@@ -131,6 +131,24 @@ class PDFHandler(FileSystemEventHandler):
         except Exception as e:
             print(f"❌ Hata: {str(e)}")
 
+def upload_existing_pdfs(config):
+    """Klasörlerdeki mevcut PDF'leri yükle."""
+    handler = PDFHandler(config)
+    
+    for folder in config["watched_folders"]:
+        folder_path = Path(folder["path"])
+        if not folder_path.exists():
+            continue
+        
+        pdf_files = sorted(folder_path.glob("*.pdf"))
+        if not pdf_files:
+            continue
+        
+        print(f"\n📤 {folder['label']}'de {len(pdf_files)} PDF bulundu, yükleniyor...")
+        for pdf_file in pdf_files:
+            handler._upload_pdf(str(pdf_file), folder)
+            time.sleep(0.5)  # API'yi fazla yüklememeк için ara
+
 def main():
     """Ana program."""
     print("=" * 60)
@@ -160,6 +178,9 @@ def main():
         path = Path(folder["path"])
         exists = "✅" if path.exists() else "❌"
         print(f"   {exists} {folder['label']}: {folder['path']}")
+    
+    # Mevcut PDF'leri yükle
+    upload_existing_pdfs(CONFIG)
     
     print("\n🚀 İzleme başlatılıyor...")
     print("   Yeni PDF dosyaları otomatik olarak yüklenir.")

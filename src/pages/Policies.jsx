@@ -38,7 +38,13 @@ export default function Policies() {
   const [processingIds, setProcessingIds] = useState(new Set());
   const [visibleColumns, setVisibleColumns] = useState(() => {
     const saved = localStorage.getItem('policiesVisibleColumns');
-    return saved ? JSON.parse(saved) : ['file_name', 'branch_name', 'company_name', 'policy_type_name', 'police_no', 'prim'];
+    return saved ? JSON.parse(saved) : ['file_name', 'branch_name', 'company_name', 'policy_type_name', { label: 'Poliçe No', subColumns: ['police_no'] }, 'prim'];
+  });
+  const [columnGroups, setColumnGroups] = useState(() => {
+    const saved = localStorage.getItem('policiesColumnGroups');
+    return saved ? JSON.parse(saved) : {
+      'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno']
+    };
   });
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);
@@ -46,7 +52,8 @@ export default function Policies() {
 
   useEffect(() => {
     localStorage.setItem('policiesVisibleColumns', JSON.stringify(visibleColumns));
-  }, [visibleColumns]);
+    localStorage.setItem('policiesColumnGroups', JSON.stringify(columnGroups));
+  }, [visibleColumns, columnGroups]);
 
   const closeColumnManager = () => {
     setShowColumnManager(false);
@@ -303,11 +310,11 @@ export default function Policies() {
             {/* Column Manager Modal */}
             {showColumnManager && (
               <Dialog open={showColumnManager} onOpenChange={closeColumnManager}>
-                <DialogContent className="max-w-md">
+                <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle>Sütunları Yönet</DialogTitle>
                   </DialogHeader>
-                  <div className="space-y-6 max-h-[60vh] overflow-y-auto">
+                  <div className="space-y-6">
                     <div>
                       <p className="text-sm font-semibold mb-3">Görünen Sütunlar</p>
                       <DragDropContext
@@ -328,15 +335,17 @@ export default function Policies() {
                               className={`space-y-2 p-3 rounded-lg border ${snapshot.isDraggingOver ? 'bg-primary/5 border-primary/30' : 'border-border/50 bg-muted/10'}`}
                             >
                               {visibleColumns.map((col, index) => {
+                                const isGroup = typeof col === 'object';
                                 const baseLabels = {
                                   file_name: 'Dosya',
                                   branch_name: 'Şube',
                                   company_name: 'Şirket',
                                   policy_type_name: 'Tür'
                                 };
-                                const label = baseLabels[col] || allDataKeys.find(k => k.key === col)?.label || col;
+                                const label = isGroup ? col.label : (baseLabels[col] || allDataKeys.find(k => k.key === col)?.label || col);
+                                const colId = isGroup ? col.label : col;
                                 return (
-                                  <Draggable key={col} draggableId={col} index={index}>
+                                  <Draggable key={colId} draggableId={colId} index={index}>
                                     {(provided, snapshot) => (
                                       <div
                                         ref={provided.innerRef}
@@ -348,12 +357,37 @@ export default function Policies() {
                                         <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing">
                                           <GripVertical className={`w-4 h-4 ${snapshot.isDragging ? 'text-white' : 'text-muted-foreground'}`} />
                                         </div>
-                                        <label className={`cursor-pointer flex-1 text-sm font-medium ${snapshot.isDragging ? 'text-white' : ''}`}>{label}</label>
+                                        <div className="flex-1">
+                                          <label className={`cursor-pointer text-sm font-medium ${snapshot.isDragging ? 'text-white' : ''}`}>{label}</label>
+                                          {isGroup && (
+                                            <p className="text-xs text-muted-foreground mt-0.5">{col.subColumns.length} alt sütun</p>
+                                          )}
+                                        </div>
+                                        {isGroup && (
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-6 text-xs"
+                                            onClick={() => {
+                                              const groupLabel = col.label;
+                                              const dialog = document.createElement('div');
+                                              const newSubColumn = prompt(`${groupLabel} grubuna eklenecek sütun adını girin:`);
+                                              if (newSubColumn) {
+                                                setColumnGroups({
+                                                  ...columnGroups,
+                                                  [groupLabel]: [...col.subColumns, newSubColumn]
+                                                });
+                                              }
+                                            }}
+                                          >
+                                            <Plus className="w-3 h-3" />
+                                          </Button>
+                                        )}
                                         <Button
                                           variant="ghost"
                                           size="icon"
                                           className="h-5 w-5"
-                                          onClick={() => setVisibleColumns(visibleColumns.filter(c => c !== col))}
+                                          onClick={() => setVisibleColumns(visibleColumns.filter((c, i) => i !== index))}
                                         >
                                           <X className="w-3 h-3" />
                                         </Button>
@@ -370,41 +404,71 @@ export default function Policies() {
                     </div>
 
                     <div>
-                      <p className="text-sm font-semibold mb-2">Gizli Sütunlar</p>
-                      <div className="space-y-1">
-                        {['file_name', 'branch_name', 'company_name', 'policy_type_name'].filter(col => !visibleColumns.includes(col)).map(col => {
-                          const labels = {
-                            file_name: 'Dosya',
-                            branch_name: 'Şube',
-                            company_name: 'Şirket',
-                            policy_type_name: 'Tür'
-                          };
-                          return (
-                            <div key={col} className="flex items-center gap-2 p-2 bg-muted/30 rounded hover:bg-muted/50 transition-colors">
-                              <span className="flex-1 text-sm text-muted-foreground">{labels[col]}</span>
+                      <p className="text-sm font-semibold mb-3">Ana Sütunlar Tanımla</p>
+                      <div className="space-y-3 max-h-96 overflow-y-auto">
+                        {Object.entries(columnGroups).map(([groupName, subColumns]) => (
+                          <div key={groupName} className="p-3 border border-border rounded-lg">
+                            <div className="flex items-center justify-between mb-2">
+                              <h4 className="font-medium text-sm">{groupName}</h4>
                               <Button
-                                variant="outline"
+                                variant="ghost"
                                 size="sm"
                                 className="h-6 text-xs"
-                                onClick={() => setVisibleColumns([...visibleColumns, col])}
+                                onClick={() => {
+                                  const newName = prompt('Yeni adı girin:', groupName);
+                                  if (newName && newName !== groupName) {
+                                    const newGroups = { ...columnGroups };
+                                    newGroups[newName] = newGroups[groupName];
+                                    delete newGroups[groupName];
+                                    setColumnGroups(newGroups);
+                                    setVisibleColumns(visibleColumns.map(c => 
+                                      typeof c === 'object' && c.label === groupName ? { ...c, label: newName } : c
+                                    ));
+                                  }
+                                }}
                               >
-                                <Plus className="w-3 h-3 mr-1" />
-                                Ekle
+                                Adını Değiştir
                               </Button>
                             </div>
-                          );
-                        })}
-                        {allDataKeys.filter(k => !visibleColumns.includes(k.key)).map(k => (
-                          <div key={k.key} className="flex items-center gap-2 p-2 bg-muted/30 rounded hover:bg-muted/50 transition-colors">
-                            <span className="flex-1 text-sm text-muted-foreground">{k.label}</span>
+                            <div className="space-y-1">
+                              {subColumns.map((subCol, idx) => (
+                                <div key={idx} className="flex items-center justify-between px-2 py-1.5 bg-muted/30 rounded text-xs">
+                                  <span>{subCol}</span>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-4 w-4"
+                                    onClick={() => {
+                                      const newGroups = { ...columnGroups };
+                                      newGroups[groupName] = subColumns.filter((_, i) => i !== idx);
+                                      if (newGroups[groupName].length === 0) {
+                                        delete newGroups[groupName];
+                                        setVisibleColumns(visibleColumns.filter(c => !(typeof c === 'object' && c.label === groupName)));
+                                      }
+                                      setColumnGroups(newGroups);
+                                    }}
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
                             <Button
                               variant="outline"
                               size="sm"
-                              className="h-6 text-xs"
-                              onClick={() => setVisibleColumns([...visibleColumns, k.key])}
+                              className="w-full h-7 text-xs mt-2"
+                              onClick={() => {
+                                const newSubColumn = prompt(`${groupName} grubuna eklenecek sütun adını girin:`);
+                                if (newSubColumn && !subColumns.includes(newSubColumn)) {
+                                  setColumnGroups({
+                                    ...columnGroups,
+                                    [groupName]: [...subColumns, newSubColumn]
+                                  });
+                                }
+                              }}
                             >
                               <Plus className="w-3 h-3 mr-1" />
-                              Ekle
+                              Alt Sütun Ekle
                             </Button>
                           </div>
                         ))}
@@ -412,7 +476,7 @@ export default function Policies() {
                     </div>
 
                     <div>
-                      <p className="text-sm font-semibold mb-2">Yeni Sütun Ekle</p>
+                      <p className="text-sm font-semibold mb-2">Yeni Ana Sütun Ekle</p>
                       <div className="flex gap-2">
                         <Input
                           placeholder="Sütun adı..."
@@ -425,8 +489,11 @@ export default function Policies() {
                           className="h-8"
                           onClick={() => {
                             if (newColumnName.trim()) {
-                              const columnKey = newColumnName.toLowerCase().replace(/\s+/g, '_');
-                              setVisibleColumns([...visibleColumns, columnKey]);
+                              setColumnGroups({
+                                ...columnGroups,
+                                [newColumnName]: []
+                              });
+                              setVisibleColumns([...visibleColumns, { label: newColumnName, subColumns: [] }]);
                               setNewColumnName('');
                             }
                           }}
@@ -481,27 +548,32 @@ export default function Policies() {
           <table className="w-full text-sm">
             <thead className="bg-muted/50 border-b border-border sticky top-0">
               <tr>
-                {visibleColumns.includes('file_name') && (
+                {visibleColumns.find(c => c === 'file_name') && (
                   <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('file_name')}>
                     <div className="flex items-center gap-1">Dosya <SortIcon field="file_name" /></div>
                   </th>
                 )}
-                {visibleColumns.includes('branch_name') && (
+                {visibleColumns.find(c => c === 'branch_name') && (
                   <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('branch_name')}>
                     <div className="flex items-center gap-1">Şube <SortIcon field="branch_name" /></div>
                   </th>
                 )}
-                {visibleColumns.includes('company_name') && (
+                {visibleColumns.find(c => c === 'company_name') && (
                   <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('company_name')}>
                     <div className="flex items-center gap-1">Şirket <SortIcon field="company_name" /></div>
                   </th>
                 )}
-                {visibleColumns.includes('policy_type_name') && (
+                {visibleColumns.find(c => c === 'policy_type_name') && (
                   <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('policy_type_name')}>
                     <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
                   </th>
                 )}
-                {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => {
+                {visibleColumns.filter(col => typeof col === 'object').map(col => (
+                  <th key={col.label} className="text-left py-3 px-4 font-medium text-muted-foreground text-center" colSpan={col.subColumns.length || 1}>
+                    {col.label}
+                  </th>
+                ))}
+                {visibleColumns.filter(col => typeof col === 'string' && !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => {
                    const dataKey = allDataKeys.find(k => k.key === col);
                    const label = dataKey?.label || col;
                    return (
@@ -528,7 +600,7 @@ export default function Policies() {
                 const StatusIcon = status.icon;
                 return (
                   <tr key={r.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
-                    {visibleColumns.includes('file_name') && (
+                    {visibleColumns.find(c => c === 'file_name') && (
                        <td className="py-3 px-4">
                          <div className="flex items-center gap-2">
                            <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -536,20 +608,31 @@ export default function Policies() {
                          </div>
                        </td>
                      )}
-                    {visibleColumns.includes('branch_name') && (
+                    {visibleColumns.find(c => c === 'branch_name') && (
                       <td className="py-3 px-4">
                         <span className="font-medium">{r.branch_name || '-'}</span>
                       </td>
                     )}
-                    {visibleColumns.includes('company_name') && (
+                    {visibleColumns.find(c => c === 'company_name') && (
                       <td className="py-3 px-4 text-muted-foreground">{r.company_name || '-'}</td>
                     )}
-                    {visibleColumns.includes('policy_type_name') && (
+                    {visibleColumns.find(c => c === 'policy_type_name') && (
                       <td className="py-3 px-4">
                         <Badge variant="secondary" className="text-xs">{r.policy_type_name || '-'}</Badge>
                       </td>
                     )}
-                    {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => {
+                    {visibleColumns.filter(col => typeof col === 'object').map(group => {
+                      const values = group.subColumns.map(subCol => r.extracted_data?.[subCol]).filter(v => v != null);
+                      const displayValue = values.length > 0 ? values.join(' / ') : "—";
+                      return (
+                        <td key={group.label} className="py-3 px-4 text-sm">
+                          <span className={values.length === 0 ? "text-muted-foreground/40" : ""}>
+                            {displayValue.substring(0, 50)}
+                          </span>
+                        </td>
+                      );
+                    })}
+                    {visibleColumns.filter(col => typeof col === 'string' && !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => {
                       const value = r.extracted_data?.[col];
                       const field = allDataKeys.find(k => k.key === col);
                       let displayValue = "—";

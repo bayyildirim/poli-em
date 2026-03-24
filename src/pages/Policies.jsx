@@ -39,6 +39,7 @@ export default function Policies() {
   const [visibleColumns, setVisibleColumns] = useState(['file_name', 'branch_name', 'company_name', 'policy_type_name']);
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);
+  const [newColumnName, setNewColumnName] = useState('');
 
   const loadData = async () => {
     const [r, b, c, pt, u] = await Promise.all([
@@ -317,7 +318,7 @@ export default function Policies() {
 
                   <div className="mt-4 pt-4 border-t border-border">
                     <p className="text-sm font-semibold mb-3">Gizli Sütunlar</p>
-                    <div className="space-y-2">
+                    <div className="space-y-2 mb-4">
                       {['file_name', 'branch_name', 'company_name', 'policy_type_name'].filter(col => !visibleColumns.includes(col)).map(col => {
                         const labels = {
                           file_name: 'Dosya',
@@ -354,6 +355,31 @@ export default function Policies() {
                           </Button>
                         </div>
                       ))}
+                    </div>
+
+                    <div className="pt-4 border-t border-border">
+                      <p className="text-sm font-semibold mb-3">Yeni Sütun Ekle</p>
+                      <div className="flex gap-2">
+                        <Input
+                          placeholder="Sütun adı..."
+                          value={newColumnName}
+                          onChange={(e) => setNewColumnName(e.target.value)}
+                          className="text-sm"
+                        />
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            if (newColumnName.trim()) {
+                              const columnKey = newColumnName.toLowerCase().replace(/\s+/g, '_');
+                              setVisibleColumns([...visibleColumns, columnKey]);
+                              setNewColumnName('');
+                            }
+                          }}
+                        >
+                          <Plus className="w-3 h-3 mr-1" />
+                          Ekle
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </DialogContent>

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Upload, Search, Filter, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown } from 'lucide-react';
+import { Upload, Search, Filter, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -35,6 +35,9 @@ export default function Policies() {
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [showUpload, setShowUpload] = useState(false);
   const [processingIds, setProcessingIds] = useState(new Set());
+  const [visibleColumns, setVisibleColumns] = useState(['file_name', 'branch_name', 'company_name', 'policy_type_name']);
+  const [showColumnManager, setShowColumnManager] = useState(false);
+  const [showTraining, setShowTraining] = useState(null);
 
   const loadData = async () => {
     const [r, b, c, pt, u] = await Promise.all([
@@ -181,10 +184,10 @@ export default function Policies() {
         </div>
       </div>
 
-      {/* Filters */}
+      {/* Filters & Column Manager */}
       <Card className="border-0 shadow-sm">
         <CardContent className="p-4">
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3 items-end">
             <div className="relative flex-1 min-w-48">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
@@ -233,30 +236,151 @@ export default function Policies() {
                 <SelectItem value="failed">Hatalı</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-        </CardContent>
-      </Card>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowColumnManager(true)}
+              className="gap-2"
+            >
+              <Settings className="w-4 h-4" />
+              Sütunlar
+            </Button>
+            </div>
+            </CardContent>
+            </Card>
+
+            {/* Column Manager Modal */}
+            {showColumnManager && (
+            <Dialog open={showColumnManager} onOpenChange={setShowColumnManager}>
+            <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Sütunları Yönet</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3">
+              {/* Base columns */}
+              {['file_name', 'branch_name', 'company_name', 'policy_type_name'].map(col => {
+                const labels = {
+                  file_name: 'Dosya',
+                  branch_name: 'Şube',
+                  company_name: 'Şirket',
+                  policy_type_name: 'Tür'
+                };
+                return (
+                  <div key={col} className="flex items-center gap-2 p-2 bg-muted/30 rounded">
+                    <input
+                      type="checkbox"
+                      checked={visibleColumns.includes(col)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setVisibleColumns([...visibleColumns, col]);
+                        } else {
+                          setVisibleColumns(visibleColumns.filter(c => c !== col));
+                        }
+                      }}
+                    />
+                    <label className="cursor-pointer flex-1">{labels[col]}</label>
+                  </div>
+                );
+              })}
+
+              {/* Data columns */}
+              <div className="mt-4 pt-4 border-t border-border">
+                <p className="text-sm font-semibold mb-3">Çıkarılan Alanlar</p>
+                {allDataKeys.map(k => (
+                  <div key={k.key} className="flex items-center gap-2 p-2 bg-muted/30 rounded">
+                    <input
+                      type="checkbox"
+                      checked={visibleColumns.includes(k.key)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setVisibleColumns([...visibleColumns, k.key]);
+                        } else {
+                          setVisibleColumns(visibleColumns.filter(c => c !== k.key));
+                        }
+                      }}
+                    />
+                    <label className="cursor-pointer flex-1 text-sm">{k.label}</label>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      onClick={() => setShowTraining(k)}
+                    >
+                      <Plus className="w-3 h-3" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+            </DialogContent>
+            </Dialog>
+            )}
+
+            {/* Training Modal */}
+            {showTraining && (
+            <Dialog open={!!showTraining} onOpenChange={() => setShowTraining(null)}>
+            <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Sistem Eğitimi: {showTraining.label}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Bu alan ({showTraining.label}) PDF'lerde bulunamadığında, aşağıdaki örnekleri işaretleyerek sistemin bu alanı tanıması için yardımcı olabilirsiniz.
+              </p>
+              <div className="space-y-2 max-h-96 overflow-y-auto">
+                {filteredAndSorted.filter(r => r.extracted_data && r.extracted_data[showTraining.key] === undefined).slice(0, 5).map(r => (
+                  <div key={r.id} className="p-3 border border-border rounded-lg cursor-pointer hover:bg-muted/50 transition-colors">
+                    <div className="text-sm font-medium">{r.file_name}</div>
+                    <div className="text-xs text-muted-foreground mt-1">Kayıt ID: {r.id}</div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-2"
+                      onClick={() => setSelectedRecord(r)}
+                    >
+                      PDF'yi Aç
+                    </Button>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground italic">
+                PDF'yi açtığınızda, {showTraining.label} alanı için değeri bulup işaretleyebilirsiniz.
+              </p>
+            </div>
+            </DialogContent>
+            </Dialog>
+            )}
 
       {/* Table */}
       <Card className="border-0 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 border-b border-border">
+            <thead className="bg-muted/50 border-b border-border sticky top-0">
               <tr>
-                <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('file_name')}>
-                  <div className="flex items-center gap-1">Dosya <SortIcon field="file_name" /></div>
-                </th>
-                <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('branch_name')}>
-                  <div className="flex items-center gap-1">Şube <SortIcon field="branch_name" /></div>
-                </th>
-                <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('company_name')}>
-                  <div className="flex items-center gap-1">Şirket <SortIcon field="company_name" /></div>
-                </th>
-                <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('policy_type_name')}>
-                  <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
-                </th>
-                {allDataKeys.slice(0, 4).map(k => (
-                  <th key={k.key} className="text-left py-3 px-4 font-medium text-muted-foreground">{k.label}</th>
+                {visibleColumns.includes('file_name') && (
+                  <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('file_name')}>
+                    <div className="flex items-center gap-1">Dosya <SortIcon field="file_name" /></div>
+                  </th>
+                )}
+                {visibleColumns.includes('branch_name') && (
+                  <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('branch_name')}>
+                    <div className="flex items-center gap-1">Şube <SortIcon field="branch_name" /></div>
+                  </th>
+                )}
+                {visibleColumns.includes('company_name') && (
+                  <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('company_name')}>
+                    <div className="flex items-center gap-1">Şirket <SortIcon field="company_name" /></div>
+                  </th>
+                )}
+                {visibleColumns.includes('policy_type_name') && (
+                  <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('policy_type_name')}>
+                    <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
+                  </th>
+                )}
+                {allDataKeys.map(k => (
+                  visibleColumns.includes(k.key) && (
+                    <th key={k.key} className="text-left py-3 px-4 font-medium text-muted-foreground whitespace-nowrap">{k.label}</th>
+                  )
                 ))}
                 <th className="text-left py-3 px-4 font-medium text-muted-foreground">Durum</th>
                 <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('created_date')}>
@@ -268,7 +392,7 @@ export default function Policies() {
             <tbody>
               {filteredAndSorted.length === 0 ? (
                 <tr>
-                  <td colSpan={8 + allDataKeys.slice(0, 4).length} className="py-16 text-center text-muted-foreground">
+                  <td colSpan={visibleColumns.length + allDataKeys.length + 2} className="py-16 text-center text-muted-foreground">
                     <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
                     <p>Kayıt bulunamadı</p>
                   </td>
@@ -278,23 +402,35 @@ export default function Policies() {
                 const StatusIcon = status.icon;
                 return (
                   <tr key={r.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-2 max-w-40">
-                        <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
-                        <span className="truncate text-xs text-muted-foreground">{r.file_name || 'Adsız'}</span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="font-medium">{r.branch_name || '-'}</span>
-                    </td>
-                    <td className="py-3 px-4 text-muted-foreground">{r.company_name || '-'}</td>
-                    <td className="py-3 px-4">
-                      <Badge variant="secondary" className="text-xs">{r.policy_type_name || '-'}</Badge>
-                    </td>
-                    {allDataKeys.slice(0, 4).map(k => (
-                      <td key={k.key} className="py-3 px-4 text-sm">
-                        {r.extracted_data?.[k.key] != null ? String(r.extracted_data[k.key]) : <span className="text-muted-foreground/40">—</span>}
+                    {visibleColumns.includes('file_name') && (
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2 max-w-40">
+                          <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
+                          <span className="truncate text-xs text-muted-foreground">{r.file_name || 'Adsız'}</span>
+                        </div>
                       </td>
+                    )}
+                    {visibleColumns.includes('branch_name') && (
+                      <td className="py-3 px-4">
+                        <span className="font-medium">{r.branch_name || '-'}</span>
+                      </td>
+                    )}
+                    {visibleColumns.includes('company_name') && (
+                      <td className="py-3 px-4 text-muted-foreground">{r.company_name || '-'}</td>
+                    )}
+                    {visibleColumns.includes('policy_type_name') && (
+                      <td className="py-3 px-4">
+                        <Badge variant="secondary" className="text-xs">{r.policy_type_name || '-'}</Badge>
+                      </td>
+                    )}
+                    {allDataKeys.map(k => (
+                      visibleColumns.includes(k.key) && (
+                        <td key={k.key} className="py-3 px-4 text-sm whitespace-nowrap">
+                          <span className={r.extracted_data?.[k.key] == null ? "text-muted-foreground/40" : ""}>
+                            {r.extracted_data?.[k.key] != null ? String(r.extracted_data[k.key]).substring(0, 30) : "—"}
+                          </span>
+                        </td>
+                      )
                     ))}
                     <td className="py-3 px-4">
                       <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${status.bg} ${status.color}`}>
@@ -302,7 +438,7 @@ export default function Policies() {
                         {status.label}
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-muted-foreground text-xs">
+                    <td className="py-3 px-4 text-muted-foreground text-xs whitespace-nowrap">
                       {r.created_date ? new Date(r.created_date).toLocaleDateString('tr-TR') : '-'}
                     </td>
                     <td className="py-3 px-4">

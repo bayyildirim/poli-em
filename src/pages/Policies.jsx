@@ -41,6 +41,10 @@ export default function Policies() {
   const [showTraining, setShowTraining] = useState(null);
   const [newColumnName, setNewColumnName] = useState('');
 
+  const closeColumnManager = () => {
+    setShowColumnManager(false);
+  };
+
   const loadData = async () => {
     const [r, b, c, pt, u] = await Promise.all([
       base44.entities.PolicyRecord.list('-created_date', 500),
@@ -253,7 +257,7 @@ export default function Policies() {
 
             {/* Column Manager Modal */}
             {showColumnManager && (
-              <Dialog open={showColumnManager} onOpenChange={setShowColumnManager}>
+              <Dialog open={showColumnManager} onOpenChange={closeColumnManager}>
                 <DialogContent className="max-w-md">
                   <DialogHeader>
                     <DialogTitle>Sütunları Yönet</DialogTitle>

@@ -38,7 +38,7 @@ export default function Policies() {
   const [processingIds, setProcessingIds] = useState(new Set());
   const [visibleColumns, setVisibleColumns] = useState(() => {
     const saved = localStorage.getItem('policiesVisibleColumns');
-    return saved ? JSON.parse(saved) : ['file_name', 'branch_name', 'company_name', 'policy_type_name', 'police_no', 'bürt_prim'];
+    return saved ? JSON.parse(saved) : ['file_name', 'branch_name', 'company_name', 'policy_type_name', 'police_no', 'prim'];
   });
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);
@@ -178,9 +178,9 @@ export default function Policies() {
       : <ChevronDown className="w-3 h-3 text-primary" />;
   };
 
-  // Calculate total premium from bürt_prim field
+  // Calculate total premium from prim field
   const totalPremium = filteredAndSorted.reduce((sum, r) => {
-    const prem = r.extracted_data?.bürt_prim;
+    const prem = r.extracted_data?.prim;
     return sum + (typeof prem === 'number' ? prem : 0);
   }, 0);
 

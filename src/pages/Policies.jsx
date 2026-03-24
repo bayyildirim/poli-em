@@ -456,9 +456,8 @@ export default function Policies() {
                     <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
                   </th>
                 )}
-                {visibleColumns.map(col => {
+                {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => {
                    const dataKey = allDataKeys.find(k => k.key === col);
-                   if (['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)) return null;
                    const label = dataKey?.label || col;
                    return (
                      <th key={col} className="text-left py-3 px-4 font-medium text-muted-foreground whitespace-nowrap">{label}</th>
@@ -505,14 +504,12 @@ export default function Policies() {
                         <Badge variant="secondary" className="text-xs">{r.policy_type_name || '-'}</Badge>
                       </td>
                     )}
-                    {allDataKeys.map(k => (
-                      visibleColumns.includes(k.key) && (
-                        <td key={k.key} className="py-3 px-4 text-sm whitespace-nowrap">
-                          <span className={r.extracted_data?.[k.key] == null ? "text-muted-foreground/40" : ""}>
-                            {r.extracted_data?.[k.key] != null ? String(r.extracted_data[k.key]).substring(0, 30) : "—"}
-                          </span>
-                        </td>
-                      )
+                    {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => (
+                      <td key={col} className="py-3 px-4 text-sm whitespace-nowrap">
+                        <span className={r.extracted_data?.[col] == null ? "text-muted-foreground/40" : ""}>
+                          {r.extracted_data?.[col] != null ? String(r.extracted_data[col]).substring(0, 30) : "—"}
+                        </span>
+                      </td>
                     ))}
                     <td className="py-3 px-4">
                       <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${status.bg} ${status.color}`}>

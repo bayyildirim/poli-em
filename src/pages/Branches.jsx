@@ -55,15 +55,18 @@ export default function Branches() {
     loadData();
   };
 
-  const handleFolderSelect = async () => {
-    try {
-      const dirHandle = await window.showDirectoryPicker();
-      setForm(f => ({ ...f, folder_path: dirHandle.name }));
-    } catch (err) {
-      if (err.name !== 'AbortError') {
-        toast.error('Klasör seçilemedi');
+  const handleFolderSelect = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.webkitdirectory = true;
+    input.onchange = (e) => {
+      const files = e.target.files;
+      if (files && files.length > 0) {
+        const filePath = files[0].webkitRelativePath?.split('/')[0] || 'Seçilen Klasör';
+        setForm(f => ({ ...f, folder_path: filePath }));
       }
-    }
+    };
+    input.click();
   };
 
   if (loading) return (

@@ -155,7 +155,7 @@ export default function Branches() {
               <Input className="mt-1" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} placeholder="IST" />
             </div>
             <div>
-              <Label>Klasör Yolu (bilgi amaçlı)</Label>
+              <Label>Klasör Yolu</Label>
               <Input className="mt-1" value={form.folder_path} onChange={e => setForm(f => ({ ...f, folder_path: e.target.value }))} placeholder="C:\Policeler\Istanbul" />
             </div>
           </div>

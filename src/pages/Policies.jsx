@@ -456,11 +456,14 @@ export default function Policies() {
                     <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
                   </th>
                 )}
-                {allDataKeys.map(k => (
-                  visibleColumns.includes(k.key) && (
-                    <th key={k.key} className="text-left py-3 px-4 font-medium text-muted-foreground whitespace-nowrap">{k.label}</th>
-                  )
-                ))}
+                {visibleColumns.map(col => {
+                   const dataKey = allDataKeys.find(k => k.key === col);
+                   if (['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)) return null;
+                   const label = dataKey?.label || col;
+                   return (
+                     <th key={col} className="text-left py-3 px-4 font-medium text-muted-foreground whitespace-nowrap">{label}</th>
+                   );
+                 })}
                 <th className="text-left py-3 px-4 font-medium text-muted-foreground">Durum</th>
                 <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('created_date')}>
                   <div className="flex items-center gap-1">Tarih <SortIcon field="created_date" /></div>

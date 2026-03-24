@@ -1,0 +1,182 @@
+import { useState, useRef } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Upload, FileText, X, Loader2 } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
+import { toast } from 'sonner';
+import { Label } from '@/components/ui/label';
+
+export default function UploadModal({ branches, companies, policyTypes, user, onClose }) {
+  const [branchId, setBranchId] = useState(user?.branch_id || '');
+  const [companyId, setCompanyId] = useState('');
+  const [policyTypeId, setPolicyTypeId] = useState('');
+  const [files, setFiles] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const fileRef = useRef();
+
+  const filteredTypes = policyTypes.filter(pt => !companyId || pt.company_id === companyId);
+  const selectedBranch = branches.find(b => b.id === branchId);
+  const selectedCompany = companies.find(c => c.id === companyId);
+  const selectedType = policyTypes.find(pt => pt.id === policyTypeId);
+
+  const handleFiles = (e) => {
+    const selected = Array.from(e.target.files).filter(f => f.type === 'application/pdf');
+    setFiles(prev => [...prev, ...selected]);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    const dropped = Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf');
+    setFiles(prev => [...prev, ...dropped]);
+  };
+
+  const handleUpload = async () => {
+    if (!branchId || !companyId || !policyTypeId || files.length === 0) {
+      toast.error('Lütfen tüm alanları doldurun ve en az bir PDF seçin');
+      return;
+    }
+    setUploading(true);
+    let done = 0;
+    for (const file of files) {
+      try {
+        // Upload file
+        const { file_url } = await base44.integrations.Core.UploadFile({ file });
+
+        // Create record
+        const record = await base44.entities.PolicyRecord.create({
+          branch_id: branchId,
+          branch_name: selectedBranch?.name,
+          company_id: companyId,
+          company_name: selectedCompany?.name,
+          policy_type_id: policyTypeId,
+          policy_type_name: selectedType?.name,
+          file_name: file.name,
+          file_url,
+          extraction_status: 'pending',
+          uploaded_by: user?.email,
+        });
+
+        // Trigger extraction (fire and forget)
+        base44.functions.invoke('extractPdfData', {
+          record_id: record.id,
+          file_url,
+          policy_type_id: policyTypeId,
+        }).catch(console.error);
+
+        done++;
+        setProgress(Math.round((done / files.length) * 100));
+      } catch (e) {
+        toast.error(`${file.name} yüklenemedi: ${e.message}`);
+      }
+    }
+    toast.success(`${done} dosya başarıyla yüklendi ve işleme alındı`);
+    setUploading(false);
+    onClose();
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Upload className="w-5 h-5 text-primary" />
+            PDF Yükle
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            {user?.role === 'admin' ? (
+              <div className="col-span-2">
+                <Label className="text-xs text-muted-foreground mb-1.5 block">Şube</Label>
+                <Select value={branchId} onValueChange={setBranchId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Şube seçin" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <div className="col-span-2 p-3 bg-muted/40 rounded-lg">
+                <p className="text-xs text-muted-foreground">Şube</p>
+                <p className="font-medium">{selectedBranch?.name || 'Atanmamış'}</p>
+              </div>
+            )}
+
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1.5 block">Sigorta Şirketi</Label>
+              <Select value={companyId} onValueChange={v => { setCompanyId(v); setPolicyTypeId(''); }}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Şirket seçin" />
+                </SelectTrigger>
+                <SelectContent>
+                  {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1.5 block">Poliçe Türü</Label>
+              <Select value={policyTypeId} onValueChange={setPolicyTypeId} disabled={!companyId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Tür seçin" />
+                </SelectTrigger>
+                <SelectContent>
+                  {filteredTypes.map(pt => <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Drop Zone */}
+          <div
+            className="border-2 border-dashed border-border rounded-xl p-6 text-center cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-all"
+            onDrop={handleDrop}
+            onDragOver={e => e.preventDefault()}
+            onClick={() => fileRef.current?.click()}
+          >
+            <Upload className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+            <p className="text-sm font-medium">PDF dosyaları sürükleyip bırakın</p>
+            <p className="text-xs text-muted-foreground mt-1">veya tıklayarak seçin</p>
+            <input ref={fileRef} type="file" accept=".pdf" multiple hidden onChange={handleFiles} />
+          </div>
+
+          {files.length > 0 && (
+            <div className="space-y-1.5 max-h-32 overflow-y-auto">
+              {files.map((f, i) => (
+                <div key={i} className="flex items-center gap-2 p-2 bg-muted/40 rounded-lg text-sm">
+                  <FileText className="w-4 h-4 text-primary shrink-0" />
+                  <span className="flex-1 truncate">{f.name}</span>
+                  <button onClick={() => setFiles(prev => prev.filter((_, j) => j !== i))}>
+                    <X className="w-4 h-4 text-muted-foreground hover:text-red-500" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {uploading && (
+            <div className="space-y-1">
+              <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                <div className="h-full bg-primary transition-all rounded-full" style={{ width: `${progress}%` }} />
+              </div>
+              <p className="text-xs text-muted-foreground text-center">Yükleniyor... {progress}%</p>
+            </div>
+          )}
+
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={onClose} disabled={uploading}>İptal</Button>
+            <Button onClick={handleUpload} disabled={uploading || files.length === 0}>
+              {uploading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Upload className="w-4 h-4 mr-2" />}
+              {files.length > 0 ? `${files.length} Dosya Yükle` : 'Yükle'}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

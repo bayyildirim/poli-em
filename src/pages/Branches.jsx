@@ -1,0 +1,170 @@
+import { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { Plus, GitBranch, Pencil, Trash2, FolderOpen } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
+import { toast } from 'sonner';
+
+export default function Branches() {
+  const [branches, setBranches] = useState([]);
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ name: '', code: '', folder_path: '' });
+
+  const loadData = async () => {
+    const [b, r] = await Promise.all([
+      base44.entities.Branch.list(),
+      base44.entities.PolicyRecord.list('-created_date', 500),
+    ]);
+    setBranches(b);
+    setRecords(r);
+    setLoading(false);
+  };
+
+  useEffect(() => { loadData(); }, []);
+
+  const openModal = (branch = null) => {
+    setEditing(branch);
+    setForm(branch ? { name: branch.name, code: branch.code || '', folder_path: branch.folder_path || '' } : { name: '', code: '', folder_path: '' });
+    setShowModal(true);
+  };
+
+  const save = async () => {
+    if (!form.name) return toast.error('Şube adı gerekli');
+    if (editing) {
+      await base44.entities.Branch.update(editing.id, form);
+      toast.success('Şube güncellendi');
+    } else {
+      await base44.entities.Branch.create(form);
+      toast.success('Şube eklendi');
+    }
+    setShowModal(false);
+    loadData();
+  };
+
+  const deleteBranch = async (id) => {
+    if (!confirm('Şubeyi silmek istediğinize emin misiniz?')) return;
+    await base44.entities.Branch.delete(id);
+    toast.success('Şube silindi');
+    loadData();
+  };
+
+  if (loading) return (
+    <div className="flex items-center justify-center h-64">
+      <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+    </div>
+  );
+
+  return (
+    <div className="p-6 space-y-6 max-w-4xl mx-auto">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Şubeler</h1>
+          <p className="text-muted-foreground text-sm mt-1">Şube yönetimi ve klasör yapılandırması</p>
+        </div>
+        <Button onClick={() => openModal()}>
+          <Plus className="w-4 h-4 mr-2" /> Şube Ekle
+        </Button>
+      </div>
+
+      {branches.length === 0 ? (
+        <div className="text-center py-16 text-muted-foreground">
+          <GitBranch className="w-12 h-12 mx-auto mb-3 opacity-30" />
+          <p>Henüz şube eklenmemiş</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {branches.map(b => {
+            const branchRecords = records.filter(r => r.branch_id === b.id);
+            const completed = branchRecords.filter(r => r.extraction_status === 'completed').length;
+            const pending = branchRecords.filter(r => ['pending', 'processing'].includes(r.extraction_status)).length;
+            const failed = branchRecords.filter(r => r.extraction_status === 'failed').length;
+            return (
+              <Card key={b.id} className="border-0 shadow-sm">
+                <CardContent className="p-5">
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                        <GitBranch className="w-5 h-5 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-semibold">{b.name}</p>
+                        {b.code && <p className="text-xs text-muted-foreground">{b.code}</p>}
+                      </div>
+                    </div>
+                    <div className="flex gap-1">
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openModal(b)}>
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500" onClick={() => deleteBranch(b.id)}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {b.folder_path && (
+                    <div className="flex items-center gap-2 mb-3 p-2 bg-muted/40 rounded-lg">
+                      <FolderOpen className="w-4 h-4 text-muted-foreground" />
+                      <span className="text-xs text-muted-foreground font-mono truncate">{b.folder_path}</span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    <div className="p-2 bg-muted/30 rounded-lg">
+                      <p className="text-lg font-bold">{branchRecords.length}</p>
+                      <p className="text-xs text-muted-foreground">Toplam</p>
+                    </div>
+                    <div className="p-2 bg-green-50 rounded-lg">
+                      <p className="text-lg font-bold text-green-600">{completed}</p>
+                      <p className="text-xs text-green-600/70">Tamam</p>
+                    </div>
+                    <div className="p-2 bg-amber-50 rounded-lg">
+                      <p className="text-lg font-bold text-amber-500">{pending}</p>
+                      <p className="text-xs text-amber-500/70">Bekliyor</p>
+                    </div>
+                    <div className="p-2 bg-red-50 rounded-lg">
+                      <p className="text-lg font-bold text-red-500">{failed}</p>
+                      <p className="text-xs text-red-500/70">Hata</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <Dialog open={showModal} onOpenChange={setShowModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editing ? 'Şube Düzenle' : 'Yeni Şube'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label>Şube Adı *</Label>
+              <Input className="mt-1" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="İstanbul Şubesi" />
+            </div>
+            <div>
+              <Label>Kısa Kod</Label>
+              <Input className="mt-1" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} placeholder="IST" />
+            </div>
+            <div>
+              <Label>Klasör Yolu (bilgi amaçlı)</Label>
+              <Input className="mt-1" value={form.folder_path} onChange={e => setForm(f => ({ ...f, folder_path: e.target.value }))} placeholder="C:\Policeler\Istanbul" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowModal(false)}>İptal</Button>
+            <Button onClick={save}>Kaydet</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,0 +1,251 @@
+import { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
+
+export default function Dashboard() {
+  const [records, setRecords] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [policyTypes, setPolicyTypes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedBranch, setSelectedBranch] = useState('all');
+
+  useEffect(() => {
+    Promise.all([
+      base44.entities.PolicyRecord.list('-created_date', 500),
+      base44.entities.Branch.list(),
+      base44.entities.Company.list(),
+      base44.entities.PolicyType.list(),
+    ]).then(([r, b, c, pt]) => {
+      setRecords(r);
+      setBranches(b);
+      setCompanies(c);
+      setPolicyTypes(pt);
+    }).finally(() => setLoading(false));
+  }, []);
+
+  const filteredRecords = selectedBranch === 'all'
+    ? records
+    : records.filter(r => r.branch_id === selectedBranch);
+
+  const completedRecords = filteredRecords.filter(r => r.extraction_status === 'completed');
+  const pendingRecords = filteredRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing');
+  const failedRecords = filteredRecords.filter(r => r.extraction_status === 'failed');
+
+  // Branch production stats
+  const branchStats = branches.map(b => {
+    const branchRecords = records.filter(r => r.branch_id === b.id && r.extraction_status === 'completed');
+    return {
+      name: b.name,
+      count: branchRecords.length,
+      id: b.id
+    };
+  }).filter(b => b.count > 0).sort((a, b) => b.count - a.count);
+
+  // Policy type stats for filtered records
+  const typeStats = policyTypes.map(pt => {
+    const count = filteredRecords.filter(r => r.policy_type_id === pt.id && r.extraction_status === 'completed').length;
+    return { name: pt.name, count };
+  }).filter(t => t.count > 0).sort((a, b) => b.count - a.count);
+
+  // Company stats
+  const companyStats = companies.map(c => {
+    const count = filteredRecords.filter(r => r.company_id === c.id && r.extraction_status === 'completed').length;
+    return { name: c.name, count };
+  }).filter(c => c.count > 0).sort((a, b) => b.count - a.count);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
+          <p className="text-muted-foreground text-sm mt-1">Şube üretim özeti</p>
+        </div>
+        <Select value={selectedBranch} onValueChange={setSelectedBranch}>
+          <SelectTrigger className="w-48">
+            <SelectValue placeholder="Şube seç" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tüm Şubeler</SelectItem>
+            {branches.map(b => (
+              <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Toplam Poliçe</p>
+                <p className="text-3xl font-bold text-foreground mt-1">{filteredRecords.length}</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                <FileText className="w-5 h-5 text-primary" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Tamamlanan</p>
+                <p className="text-3xl font-bold text-green-600 mt-1">{completedRecords.length}</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center">
+                <CheckCircle className="w-5 h-5 text-green-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Bekleyen</p>
+                <p className="text-3xl font-bold text-amber-500 mt-1">{pendingRecords.length}</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
+                <Clock className="w-5 h-5 text-amber-500" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Hatalı</p>
+                <p className="text-3xl font-bold text-red-500 mt-1">{failedRecords.length}</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center">
+                <AlertCircle className="w-5 h-5 text-red-500" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Branch Production Chart */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold">Şube Bazlı Üretim</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {branchStats.length === 0 ? (
+              <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
+            ) : (
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={branchStats} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                  <YAxis tick={{ fontSize: 12 }} />
+                  <Tooltip />
+                  <Bar dataKey="count" name="Poliçe Sayısı" radius={[6, 6, 0, 0]}>
+                    {branchStats.map((_, i) => (
+                      <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Policy Type Chart */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold">
+              {selectedBranch === 'all' ? 'Poliçe Türü Dağılımı' : `Poliçe Türü - ${branches.find(b => b.id === selectedBranch)?.name}`}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {typeStats.length === 0 ? (
+              <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
+            ) : (
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={typeStats} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                  <YAxis tick={{ fontSize: 12 }} />
+                  <Tooltip />
+                  <Bar dataKey="count" name="Adet" radius={[6, 6, 0, 0]}>
+                    {typeStats.map((_, i) => (
+                      <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Branch Summary Table */}
+      <Card className="border-0 shadow-sm">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base font-semibold">Şube Detay Tablosu</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="text-left py-3 px-4 text-muted-foreground font-medium">Şube</th>
+                  <th className="text-right py-3 px-4 text-muted-foreground font-medium">Toplam</th>
+                  <th className="text-right py-3 px-4 text-muted-foreground font-medium">Tamamlanan</th>
+                  <th className="text-right py-3 px-4 text-muted-foreground font-medium">Bekleyen</th>
+                  <th className="text-right py-3 px-4 text-muted-foreground font-medium">Hatalı</th>
+                </tr>
+              </thead>
+              <tbody>
+                {branches.map(b => {
+                  const br = records.filter(r => r.branch_id === b.id);
+                  const done = br.filter(r => r.extraction_status === 'completed').length;
+                  const pend = br.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing').length;
+                  const fail = br.filter(r => r.extraction_status === 'failed').length;
+                  return (
+                    <tr key={b.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
+                      <td className="py-3 px-4 font-medium">{b.name}</td>
+                      <td className="py-3 px-4 text-right font-semibold">{br.length}</td>
+                      <td className="py-3 px-4 text-right"><span className="text-green-600 font-medium">{done}</span></td>
+                      <td className="py-3 px-4 text-right"><span className="text-amber-500 font-medium">{pend}</span></td>
+                      <td className="py-3 px-4 text-right"><span className="text-red-500 font-medium">{fail}</span></td>
+                    </tr>
+                  );
+                })}
+                <tr className="bg-muted/40">
+                  <td className="py-3 px-4 font-bold">Genel Toplam</td>
+                  <td className="py-3 px-4 text-right font-bold">{records.length}</td>
+                  <td className="py-3 px-4 text-right font-bold text-green-600">{records.filter(r => r.extraction_status === 'completed').length}</td>
+                  <td className="py-3 px-4 text-right font-bold text-amber-500">{records.filter(r => ['pending','processing'].includes(r.extraction_status)).length}</td>
+                  <td className="py-3 px-4 text-right font-bold text-red-500">{records.filter(r => r.extraction_status === 'failed').length}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

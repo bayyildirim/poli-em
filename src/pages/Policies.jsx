@@ -1,0 +1,368 @@
+import { useState, useEffect, useRef } from 'react';
+import { base44 } from '@/api/base44Client';
+import { Upload, Search, Filter, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { toast } from 'sonner';
+import PolicyDetailModal from '@/components/PolicyDetailModal';
+import UploadModal from '@/components/UploadModal';
+
+const STATUS_CONFIG = {
+  completed: { label: 'Tamamlandı', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
+  processing: { label: 'İşleniyor', icon: Loader2, color: 'text-blue-600', bg: 'bg-blue-100', spin: true },
+  pending: { label: 'Bekliyor', icon: Clock, color: 'text-amber-500', bg: 'bg-amber-100' },
+  failed: { label: 'Hatalı', icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-100' },
+};
+
+export default function Policies() {
+  const [records, setRecords] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [policyTypes, setPolicyTypes] = useState([]);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [filterBranch, setFilterBranch] = useState('all');
+  const [filterCompany, setFilterCompany] = useState('all');
+  const [filterType, setFilterType] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [sortField, setSortField] = useState('created_date');
+  const [sortDir, setSortDir] = useState('desc');
+  const [selectedRecord, setSelectedRecord] = useState(null);
+  const [showUpload, setShowUpload] = useState(false);
+  const [processingIds, setProcessingIds] = useState(new Set());
+
+  const loadData = async () => {
+    const [r, b, c, pt, u] = await Promise.all([
+      base44.entities.PolicyRecord.list('-created_date', 500),
+      base44.entities.Branch.list(),
+      base44.entities.Company.list(),
+      base44.entities.PolicyType.list(),
+      base44.auth.me(),
+    ]);
+    setRecords(r);
+    setBranches(b);
+    setCompanies(c);
+    setPolicyTypes(pt);
+    setUser(u);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    loadData();
+    // Poll for processing records
+    const interval = setInterval(async () => {
+      const fresh = await base44.entities.PolicyRecord.list('-created_date', 500);
+      setRecords(fresh);
+    }, 8000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleSort = (field) => {
+    if (sortField === field) {
+      setSortDir(d => d === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDir('asc');
+    }
+  };
+
+  const handleRetry = async (record) => {
+    if (processingIds.has(record.id)) return;
+    setProcessingIds(prev => new Set([...prev, record.id]));
+    await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'pending' });
+    try {
+      await base44.functions.invoke('extractPdfData', {
+        record_id: record.id,
+        file_url: record.file_url,
+        policy_type_id: record.policy_type_id,
+      });
+      toast.success('Yeniden işleme başlatıldı');
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+    }
+    setProcessingIds(prev => { const s = new Set(prev); s.delete(record.id); return s; });
+    loadData();
+  };
+
+  const handleDelete = async (record) => {
+    if (!confirm('Bu kaydı silmek istediğinize emin misiniz?')) return;
+    await base44.entities.PolicyRecord.delete(record.id);
+    toast.success('Kayıt silindi');
+    loadData();
+  };
+
+  const filteredAndSorted = records
+    .filter(r => {
+      if (filterBranch !== 'all' && r.branch_id !== filterBranch) return false;
+      if (filterCompany !== 'all' && r.company_id !== filterCompany) return false;
+      if (filterType !== 'all' && r.policy_type_id !== filterType) return false;
+      if (filterStatus !== 'all' && r.extraction_status !== filterStatus) return false;
+      if (search) {
+        const s = search.toLowerCase();
+        const data = r.extracted_data || {};
+        const matchedInData = Object.values(data).some(v =>
+          String(v).toLowerCase().includes(s)
+        );
+        if (
+          !r.file_name?.toLowerCase().includes(s) &&
+          !r.branch_name?.toLowerCase().includes(s) &&
+          !r.company_name?.toLowerCase().includes(s) &&
+          !r.policy_type_name?.toLowerCase().includes(s) &&
+          !matchedInData
+        ) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      let av = a[sortField] || '';
+      let bv = b[sortField] || '';
+      if (typeof av === 'string') av = av.toLowerCase();
+      if (typeof bv === 'string') bv = bv.toLowerCase();
+      if (av < bv) return sortDir === 'asc' ? -1 : 1;
+      if (av > bv) return sortDir === 'asc' ? 1 : -1;
+      return 0;
+    });
+
+  // Collect all unique keys from extracted_data
+  const allDataKeys = [];
+  if (filterType !== 'all') {
+    const pt = policyTypes.find(p => p.id === filterType);
+    if (pt?.extraction_fields) {
+      pt.extraction_fields.forEach(f => allDataKeys.push({ key: f.key, label: f.label }));
+    }
+  } else {
+    const keySet = new Set();
+    records.forEach(r => {
+      if (r.extracted_data) {
+        Object.keys(r.extracted_data).forEach(k => keySet.add(k));
+      }
+    });
+    keySet.forEach(k => allDataKeys.push({ key: k, label: k }));
+  }
+
+  const SortIcon = ({ field }) => {
+    if (sortField !== field) return <ChevronUp className="w-3 h-3 opacity-20" />;
+    return sortDir === 'asc'
+      ? <ChevronUp className="w-3 h-3 text-primary" />
+      : <ChevronDown className="w-3 h-3 text-primary" />;
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-4 max-w-full">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Poliçeler</h1>
+          <p className="text-muted-foreground text-sm mt-1">{filteredAndSorted.length} kayıt</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={loadData}>
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Yenile
+          </Button>
+          {(user?.role === 'admin' || user?.role === 'operator') && (
+            <Button size="sm" onClick={() => setShowUpload(true)}>
+              <Upload className="w-4 h-4 mr-2" />
+              PDF Yükle
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Filters */}
+      <Card className="border-0 shadow-sm">
+        <CardContent className="p-4">
+          <div className="flex flex-wrap gap-3">
+            <div className="relative flex-1 min-w-48">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input
+                placeholder="Ara..."
+                className="pl-9"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+              />
+            </div>
+            <Select value={filterBranch} onValueChange={setFilterBranch}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="Şube" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Şubeler</SelectItem>
+                {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={filterCompany} onValueChange={setFilterCompany}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Şirket" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Şirketler</SelectItem>
+                {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={filterType} onValueChange={setFilterType}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Poliçe Türü" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Türler</SelectItem>
+                {policyTypes.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="Durum" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Durumlar</SelectItem>
+                <SelectItem value="completed">Tamamlandı</SelectItem>
+                <SelectItem value="pending">Bekliyor</SelectItem>
+                <SelectItem value="processing">İşleniyor</SelectItem>
+                <SelectItem value="failed">Hatalı</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Table */}
+      <Card className="border-0 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 border-b border-border">
+              <tr>
+                <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('file_name')}>
+                  <div className="flex items-center gap-1">Dosya <SortIcon field="file_name" /></div>
+                </th>
+                <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('branch_name')}>
+                  <div className="flex items-center gap-1">Şube <SortIcon field="branch_name" /></div>
+                </th>
+                <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('company_name')}>
+                  <div className="flex items-center gap-1">Şirket <SortIcon field="company_name" /></div>
+                </th>
+                <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('policy_type_name')}>
+                  <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
+                </th>
+                {allDataKeys.slice(0, 4).map(k => (
+                  <th key={k.key} className="text-left py-3 px-4 font-medium text-muted-foreground">{k.label}</th>
+                ))}
+                <th className="text-left py-3 px-4 font-medium text-muted-foreground">Durum</th>
+                <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('created_date')}>
+                  <div className="flex items-center gap-1">Tarih <SortIcon field="created_date" /></div>
+                </th>
+                <th className="py-3 px-4"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredAndSorted.length === 0 ? (
+                <tr>
+                  <td colSpan={8 + allDataKeys.slice(0, 4).length} className="py-16 text-center text-muted-foreground">
+                    <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                    <p>Kayıt bulunamadı</p>
+                  </td>
+                </tr>
+              ) : filteredAndSorted.map(r => {
+                const status = STATUS_CONFIG[r.extraction_status] || STATUS_CONFIG.pending;
+                const StatusIcon = status.icon;
+                return (
+                  <tr key={r.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2 max-w-40">
+                        <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
+                        <span className="truncate text-xs text-muted-foreground">{r.file_name || 'Adsız'}</span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <span className="font-medium">{r.branch_name || '-'}</span>
+                    </td>
+                    <td className="py-3 px-4 text-muted-foreground">{r.company_name || '-'}</td>
+                    <td className="py-3 px-4">
+                      <Badge variant="secondary" className="text-xs">{r.policy_type_name || '-'}</Badge>
+                    </td>
+                    {allDataKeys.slice(0, 4).map(k => (
+                      <td key={k.key} className="py-3 px-4 text-sm">
+                        {r.extracted_data?.[k.key] != null ? String(r.extracted_data[k.key]) : <span className="text-muted-foreground/40">—</span>}
+                      </td>
+                    ))}
+                    <td className="py-3 px-4">
+                      <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${status.bg} ${status.color}`}>
+                        <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
+                        {status.label}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 text-muted-foreground text-xs">
+                      {r.created_date ? new Date(r.created_date).toLocaleDateString('tr-TR') : '-'}
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => setSelectedRecord(r)}
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </Button>
+                        {r.extraction_status === 'failed' && (user?.role === 'admin' || user?.role === 'operator') && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-amber-500"
+                            onClick={() => handleRetry(r)}
+                            disabled={processingIds.has(r.id)}
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${processingIds.has(r.id) ? 'animate-spin' : ''}`} />
+                          </Button>
+                        )}
+                        {user?.role === 'admin' && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-red-500 hover:text-red-600"
+                            onClick={() => handleDelete(r)}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {selectedRecord && (
+        <PolicyDetailModal
+          record={selectedRecord}
+          policyTypes={policyTypes}
+          onClose={() => setSelectedRecord(null)}
+        />
+      )}
+
+      {showUpload && (
+        <UploadModal
+          branches={branches}
+          companies={companies}
+          policyTypes={policyTypes}
+          user={user}
+          onClose={() => { setShowUpload(false); loadData(); }}
+        />
+      )}
+    </div>
+  );
+}

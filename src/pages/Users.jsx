@@ -1,0 +1,190 @@
+import { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { UserPlus, ShieldCheck, Eye, Wrench, Pencil } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { toast } from 'sonner';
+
+const ROLE_CONFIG = {
+  admin: { label: 'Admin', icon: ShieldCheck, color: 'bg-purple-100 text-purple-700' },
+  operator: { label: 'Operatör', icon: Wrench, color: 'bg-blue-100 text-blue-700' },
+  viewer: { label: 'Okuyucu', icon: Eye, color: 'bg-gray-100 text-gray-600' },
+};
+
+export default function Users() {
+  const [users, setUsers] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showInvite, setShowInvite] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState('viewer');
+  const [editForm, setEditForm] = useState({});
+
+  const loadData = async () => {
+    const [u, b] = await Promise.all([
+      base44.entities.User.list(),
+      base44.entities.Branch.list(),
+    ]);
+    setUsers(u);
+    setBranches(b);
+    setLoading(false);
+  };
+
+  useEffect(() => { loadData(); }, []);
+
+  const handleInvite = async () => {
+    if (!inviteEmail) return toast.error('E-posta gerekli');
+    await base44.users.inviteUser(inviteEmail, inviteRole);
+    toast.success('Davet gönderildi');
+    setShowInvite(false);
+    setInviteEmail('');
+  };
+
+  const openEdit = (user) => {
+    setEditingUser(user);
+    setEditForm({ role: user.role || 'viewer', branch_id: user.branch_id || '', branch_name: user.branch_name || '' });
+    setShowEdit(true);
+  };
+
+  const saveEdit = async () => {
+    const selectedBranch = branches.find(b => b.id === editForm.branch_id);
+    await base44.entities.User.update(editingUser.id, {
+      ...editForm,
+      branch_name: selectedBranch?.name || '',
+    });
+    toast.success('Kullanıcı güncellendi');
+    setShowEdit(false);
+    loadData();
+  };
+
+  if (loading) return (
+    <div className="flex items-center justify-center h-64">
+      <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+    </div>
+  );
+
+  return (
+    <div className="p-6 space-y-6 max-w-4xl mx-auto">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Kullanıcılar</h1>
+          <p className="text-muted-foreground text-sm mt-1">Kullanıcı ve yetki yönetimi</p>
+        </div>
+        <Button onClick={() => setShowInvite(true)}>
+          <UserPlus className="w-4 h-4 mr-2" /> Kullanıcı Davet Et
+        </Button>
+      </div>
+
+      <div className="space-y-2">
+        {users.map(u => {
+          const role = ROLE_CONFIG[u.role || 'viewer'];
+          const RoleIcon = role.icon;
+          return (
+            <Card key={u.id} className="border-0 shadow-sm">
+              <CardContent className="p-4 flex items-center gap-4">
+                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                  <span className="font-semibold text-primary text-sm">
+                    {u.full_name?.[0]?.toUpperCase() || u.email?.[0]?.toUpperCase() || '?'}
+                  </span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium truncate">{u.full_name || 'İsimsiz'}</p>
+                  <p className="text-sm text-muted-foreground truncate">{u.email}</p>
+                </div>
+                {u.branch_name && (
+                  <Badge variant="outline" className="text-xs shrink-0">{u.branch_name}</Badge>
+                )}
+                <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${role.color} shrink-0`}>
+                  <RoleIcon className="w-3 h-3" />
+                  {role.label}
+                </div>
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => openEdit(u)}>
+                  <Pencil className="w-4 h-4" />
+                </Button>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Invite Modal */}
+      <Dialog open={showInvite} onOpenChange={setShowInvite}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Kullanıcı Davet Et</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label>E-posta Adresi</Label>
+              <Input className="mt-1" type="email" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="ornek@email.com" />
+            </div>
+            <div>
+              <Label>Rol</Label>
+              <Select value={inviteRole} onValueChange={setInviteRole}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="operator">Operatör</SelectItem>
+                  <SelectItem value="viewer">Okuyucu</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowInvite(false)}>İptal</Button>
+            <Button onClick={handleInvite}>Davet Gönder</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Modal */}
+      <Dialog open={showEdit} onOpenChange={setShowEdit}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Kullanıcı Düzenle</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label>Rol</Label>
+              <Select value={editForm.role || 'viewer'} onValueChange={v => setEditForm(f => ({ ...f, role: v }))}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="operator">Operatör</SelectItem>
+                  <SelectItem value="viewer">Okuyucu</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Atandığı Şube (operatörler için)</Label>
+              <Select value={editForm.branch_id || ''} onValueChange={v => setEditForm(f => ({ ...f, branch_id: v }))}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="Şube seçin (opsiyonel)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={null}>Atanmamış</SelectItem>
+                  {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEdit(false)}>İptal</Button>
+            <Button onClick={saveEdit}>Kaydet</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

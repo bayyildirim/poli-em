@@ -1,0 +1,103 @@
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
+import { FileText, ExternalLink } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+
+export default function PolicyDetailModal({ record, policyTypes, onClose }) {
+  const policyType = policyTypes.find(p => p.id === record.policy_type_id);
+  const fields = policyType?.extraction_fields || [];
+
+  const getFieldLabel = (key) => {
+    const f = fields.find(f => f.key === key);
+    return f?.label || key;
+  };
+
+  const formatValue = (key, value) => {
+    if (value == null) return <span className="text-muted-foreground/40">—</span>;
+    const f = fields.find(f => f.key === key);
+    if (f?.type === 'currency') {
+      return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(value);
+    }
+    if (f?.type === 'date') {
+      try { return new Date(value).toLocaleDateString('tr-TR'); } catch { return String(value); }
+    }
+    return String(value);
+  };
+
+  const extractedEntries = record.extracted_data ? Object.entries(record.extracted_data) : [];
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <FileText className="w-5 h-5 text-primary" />
+            Poliçe Detayı
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-5">
+          {/* Meta */}
+          <div className="grid grid-cols-2 gap-3 p-4 bg-muted/40 rounded-xl">
+            <div>
+              <p className="text-xs text-muted-foreground">Şube</p>
+              <p className="font-medium mt-0.5">{record.branch_name || '-'}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Şirket</p>
+              <p className="font-medium mt-0.5">{record.company_name || '-'}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Poliçe Türü</p>
+              <Badge variant="secondary" className="mt-0.5">{record.policy_type_name || '-'}</Badge>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Durum</p>
+              <p className="font-medium mt-0.5 capitalize">{record.extraction_status}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Dosya</p>
+              <p className="font-medium mt-0.5 text-sm truncate">{record.file_name || '-'}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Yükleme Tarihi</p>
+              <p className="font-medium mt-0.5">{record.created_date ? new Date(record.created_date).toLocaleDateString('tr-TR') : '-'}</p>
+            </div>
+          </div>
+
+          {/* Error */}
+          {record.extraction_error && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+              <strong>Hata:</strong> {record.extraction_error}
+            </div>
+          )}
+
+          {/* Extracted Data */}
+          {extractedEntries.length > 0 && (
+            <div>
+              <h3 className="font-semibold mb-3 text-sm text-muted-foreground uppercase tracking-wide">Çıkarılan Veriler</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {extractedEntries.map(([key, value]) => (
+                  <div key={key} className="p-3 border border-border rounded-lg">
+                    <p className="text-xs text-muted-foreground">{getFieldLabel(key)}</p>
+                    <p className="font-semibold mt-0.5 text-sm">{formatValue(key, value)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* PDF Link */}
+          {record.file_url && (
+            <Button variant="outline" size="sm" asChild>
+              <a href={record.file_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
+                <ExternalLink className="w-4 h-4" />
+                PDF'i Görüntüle
+              </a>
+            </Button>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

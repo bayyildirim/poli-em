@@ -1,0 +1,148 @@
+import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import {
+  LayoutDashboard,
+  FileText,
+  Building2,
+  Settings,
+  ChevronRight,
+  LogOut,
+  Menu,
+  X,
+  GitBranch,
+  ShieldCheck
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+
+const navItems = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'operator', 'viewer'] },
+  { to: '/policies', label: 'Poliçeler', icon: FileText, roles: ['admin', 'operator', 'viewer'] },
+  { to: '/branches', label: 'Şubeler', icon: GitBranch, roles: ['admin'] },
+  { to: '/companies', label: 'Şirketler & Türler', icon: Building2, roles: ['admin'] },
+  { to: '/users', label: 'Kullanıcılar', icon: ShieldCheck, roles: ['admin'] },
+];
+
+export default function Layout() {
+  const [user, setUser] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
+  }, []);
+
+  const handleLogout = () => {
+    base44.auth.logout('/');
+  };
+
+  const allowedNav = navItems.filter(item =>
+    !user || item.roles.includes(user.role || 'viewer')
+  );
+
+  return (
+    <div className="flex h-screen bg-background overflow-hidden">
+      {/* Mobile overlay */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-20 bg-black/50 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside className={cn(
+        "fixed inset-y-0 left-0 z-30 flex flex-col w-64 bg-sidebar transition-transform duration-300 lg:relative lg:translate-x-0",
+        sidebarOpen ? "translate-x-0" : "-translate-x-full"
+      )}>
+        {/* Logo */}
+        <div className="flex items-center gap-3 px-6 py-5 border-b border-sidebar-border">
+          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
+            <FileText className="w-4 h-4 text-white" />
+          </div>
+          <span className="text-sidebar-foreground font-semibold text-lg tracking-tight">PoliçeVeri</span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ml-auto lg:hidden text-sidebar-foreground hover:bg-sidebar-accent"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <X className="w-4 h-4" />
+          </Button>
+        </div>
+
+        {/* Nav */}
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+          {allowedNav.map(item => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              onClick={() => setSidebarOpen(false)}
+              className={({ isActive }) => cn(
+                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all group",
+                isActive
+                  ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                  : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              )}
+            >
+              {({ isActive }) => (
+                <>
+                  <item.icon className="w-4 h-4 shrink-0" />
+                  <span className="flex-1">{item.label}</span>
+                  {isActive && <ChevronRight className="w-3 h-3 opacity-60" />}
+                </>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+
+        {/* User */}
+        <div className="px-3 py-4 border-t border-sidebar-border">
+          {user && (
+            <div className="flex items-center gap-3 px-3 py-2 mb-2">
+              <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                <span className="text-xs font-semibold text-primary">
+                  {user.full_name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase()}
+                </span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-medium text-sidebar-accent-foreground truncate">{user.full_name || user.email}</p>
+                <p className="text-xs text-sidebar-foreground/60 capitalize">{user.role || 'viewer'}</p>
+              </div>
+            </div>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start gap-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            onClick={handleLogout}
+          >
+            <LogOut className="w-4 h-4" />
+            Çıkış
+          </Button>
+        </div>
+      </aside>
+
+      {/* Main */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Top bar (mobile) */}
+        <header className="lg:hidden flex items-center gap-3 px-4 py-3 bg-card border-b border-border">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <Menu className="w-5 h-5" />
+          </Button>
+          <span className="font-semibold text-foreground">PoliçeVeri</span>
+        </header>
+
+        <main className="flex-1 overflow-y-auto">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}

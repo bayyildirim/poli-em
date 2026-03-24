@@ -9,7 +9,15 @@ export default function ColumnManagerTable({ columnGroups, allDataKeys, visibleC
   const [editingName, setEditingName] = useState('');
   const [newGroupName, setNewGroupName] = useState('');
   const [draggingItem, setDraggingItem] = useState(null);
-  const [groups, setGroups] = useState(Object.entries(columnGroups));
+  
+  // Sırayı visibleColumns'a göre düzenle
+  const sortedEntries = Object.entries(columnGroups).sort((a, b) => {
+    const indexA = visibleColumns.findIndex(col => typeof col === 'object' && col.label === a[0]);
+    const indexB = visibleColumns.findIndex(col => typeof col === 'object' && col.label === b[0]);
+    return (indexA === -1 ? 999 : indexA) - (indexB === -1 ? 999 : indexB);
+  });
+  
+  const [groups, setGroups] = useState(sortedEntries);
 
   const handleAddGroup = () => {
     if (newGroupName.trim()) {

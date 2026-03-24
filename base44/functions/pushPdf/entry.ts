@@ -35,15 +35,20 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
-    // Convert base64 to binary and upload
+    // Convert base64 to File
     const binaryStr = atob(file_base64);
     const bytes = new Uint8Array(binaryStr.length);
     for (let i = 0; i < binaryStr.length; i++) {
       bytes[i] = binaryStr.charCodeAt(i);
     }
+    
+    // Create FormData and upload
+    const formData = new FormData();
     const blob = new Blob([bytes], { type: 'application/pdf' });
+    const file = new File([blob], file_name, { type: 'application/pdf' });
+    formData.append('file', file);
 
-    const { file_url } = await base44.asServiceRole.integrations.Core.UploadFile({ file: blob });
+    const { file_url } = await base44.asServiceRole.integrations.Core.UploadFile({ file: file });
 
     // Create policy record WITHOUT company_id and policy_type_id (will be auto-detected)
     const record = await base44.asServiceRole.entities.PolicyRecord.create({

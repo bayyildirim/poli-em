@@ -57,18 +57,10 @@ export default function WatcherSetup() {
     window.open('/watcher.py', '_blank');
   };
 
-  const configExample = selectedBranch ? `CONFIG = {
-    "api_url": "https://api.base44.com/api/apps/APP_ID/functions/pushPdf",
+  const configExample = `CONFIG = {
+    "config_url": "https://api.base44.com/api/apps/APP_ID/functions/getWatcherConfig",
     "agent_token": "buraya-agent-secret-token-yazin",
-
-    "watched_folders": [
-        {
-            "path": r"${selectedBranch.folder_path || 'C:\\Policeler\\' + selectedBranch.name}",
-            "branch_id": "${selectedBranch.id}",
-            "label": "${selectedBranch.name}"
-        },
-    ]
-}` : 'Şube yükleniyor...';
+}`;
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-6">
@@ -116,8 +108,8 @@ export default function WatcherSetup() {
               <div className="flex items-start gap-2 p-3 bg-muted/50 rounded-lg">
                 <Link className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-medium text-foreground">api_url</p>
-                  <p>Dashboard → Code → Functions → pushPdf → URL kopyalayın</p>
+                  <p className="font-medium text-foreground">config_url</p>
+                  <p>Dashboard → Code → Functions → getWatcherConfig → URL kopyalayın</p>
                 </div>
               </div>
               <div className="flex items-start gap-2 p-3 bg-muted/50 rounded-lg">
@@ -127,18 +119,14 @@ export default function WatcherSetup() {
                   <p>Dashboard → Settings → Secrets → AGENT_SECRET_TOKEN değerini kopyalayın</p>
                 </div>
               </div>
-              <div className="flex items-start gap-2 p-3 bg-muted/50 rounded-lg">
-                <FolderOpen className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-medium text-foreground">watched_folders</p>
-                  <p>Aşağıdaki örnek config'i kopyalayın. Script otomatik olarak PDF'den şirket ve poliçe türünü belirler.</p>
-                </div>
-              </div>
             </div>
           </Step>
 
           <Step number="5" title="Örnek CONFIG">
             <CodeBlock code={configExample} language="python" />
+            <p className="text-sm text-muted-foreground mt-3">
+              Script bu URL'den şubeleri ve klasörleri otomatik olarak çekecek. Artık script'i yeniden kurmanıza gerek yok - sadece uygulamadan şube veya klasör ekleyin/silin.
+            </p>
           </Step>
 
           <Step number="6" title="Scripti Başlatın">
@@ -152,23 +140,7 @@ export default function WatcherSetup() {
         </CardContent>
       </Card>
 
-      {/* Branch Reference */}
-      <Card className="border-0 shadow-sm">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Şube Bilgileri</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {selectedBranch && (
-            <div className="p-3 bg-muted/30 rounded-lg text-sm">
-              <p className="font-medium">{selectedBranch.name}</p>
-              <p className="text-xs text-muted-foreground mt-1">ID: <code className="text-xs bg-background px-2 py-0.5 rounded">{selectedBranch.id}</code></p>
-              {selectedBranch.folder_path && (
-                <p className="text-xs text-muted-foreground mt-1">Klasör: <code className="text-xs bg-background px-2 py-0.5 rounded">{selectedBranch.folder_path}</code></p>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+
     </div>
   );
 }

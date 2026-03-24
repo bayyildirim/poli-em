@@ -484,13 +484,13 @@ export default function Policies() {
                 return (
                   <tr key={r.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
                     {visibleColumns.includes('file_name') && (
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2 max-w-40">
-                          <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
-                          <span className="truncate text-xs text-muted-foreground">{r.file_name || 'Adsız'}</span>
-                        </div>
-                      </td>
-                    )}
+                       <td className="py-3 px-4">
+                         <div className="flex items-center gap-2">
+                           <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
+                           <span className="text-xs text-muted-foreground">{r.file_name || 'Adsız'}</span>
+                         </div>
+                       </td>
+                     )}
                     {visibleColumns.includes('branch_name') && (
                       <td className="py-3 px-4">
                         <span className="font-medium">{r.branch_name || '-'}</span>

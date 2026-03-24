@@ -268,8 +268,8 @@ export default function Policies() {
                       <DragDropContext
                         onDragEnd={(result) => {
                           const { source, destination } = result;
-                          if (!destination) return;
-                          const newColumns = Array.from(visibleColumns);
+                          if (!destination || source.index === destination.index) return;
+                          const newColumns = [...visibleColumns];
                           const [movedItem] = newColumns.splice(source.index, 1);
                           newColumns.splice(destination.index, 0, movedItem);
                           setVisibleColumns(newColumns);

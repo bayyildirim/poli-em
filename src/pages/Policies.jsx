@@ -450,16 +450,16 @@ export default function Policies() {
                       </td>
                     )}
                     {visibleColumns.filter(col => typeof col === 'object').map(group => {
-                      const values = group.subColumns.map(subCol => r.extracted_data?.[subCol]).filter(v => v != null);
-                      const displayValue = values.length > 0 ? values.join(' / ') : "—";
-                      return (
-                        <td key={group.label} className="py-3 px-4 text-sm">
-                          <span className={values.length === 0 ? "text-muted-foreground/40" : ""}>
-                            {displayValue.substring(0, 50)}
-                          </span>
-                        </td>
-                      );
-                    })}
+                       const values = group.subColumns.map(subCol => r.extracted_data?.[subCol]).filter(v => v != null);
+                       const displayValue = values.length > 0 ? String(values[0]) : "—";
+                       return (
+                         <td key={group.label} className="py-3 px-4 text-sm">
+                           <span className={values.length === 0 ? "text-muted-foreground/40" : ""}>
+                             {displayValue.substring(0, 50)}
+                           </span>
+                         </td>
+                       );
+                     })}
 
                     <td className="py-3 px-4">
                       <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${status.bg} ${status.color}`}>

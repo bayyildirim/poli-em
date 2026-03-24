@@ -39,7 +39,7 @@ export default function Dashboard() {
   const failedRecords = filteredRecords.filter(r => r.extraction_status === 'failed');
   
   const totalPremium = filteredRecords.reduce((sum, r) => {
-    const prem = r.extracted_data?.büyüt_prim;
+    const prem = r.extracted_data?.b̈ürt_prim;
     return sum + (typeof prem === 'number' ? prem : 0);
   }, 0);
 

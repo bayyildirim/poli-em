@@ -3,14 +3,18 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const policyTypes = await base44.entities.PolicyType.list();
+    const records = await base44.entities.PolicyRecord.list('-created_date', 5);
     
-    const result = policyTypes.map(pt => ({
-      name: pt.name,
-      extraction_fields: pt.extraction_fields || []
-    }));
+    const withData = records.filter(r => r.extracted_data && Object.keys(r.extracted_data).length > 0);
     
-    return Response.json({ data: result });
+    const result = {
+      recordsWithData: withData.map(r => ({
+        file_name: r.file_name,
+        extracted_data: r.extracted_data
+      }))
+    };
+    
+    return Response.json(result);
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

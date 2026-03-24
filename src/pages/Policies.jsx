@@ -178,9 +178,9 @@ export default function Policies() {
       : <ChevronDown className="w-3 h-3 text-primary" />;
   };
 
-  // Calculate total premium from büyüt_prim field
+  // Calculate total premium from b̈ürt_prim field
   const totalPremium = filteredAndSorted.reduce((sum, r) => {
-    const prem = r.extracted_data?.büyüt_prim;
+    const prem = r.extracted_data?.b̈ürt_prim;
     return sum + (typeof prem === 'number' ? prem : 0);
   }, 0);
 

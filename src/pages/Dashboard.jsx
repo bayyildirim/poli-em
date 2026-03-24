@@ -23,6 +23,12 @@ export default function Dashboard() {
       base44.entities.Company.list(),
       base44.entities.PolicyType.list(),
     ]).then(([r, b, c, pt]) => {
+      console.log('Dashboard records:', r);
+      const completed = r.filter(x => x.extraction_status === 'completed');
+      console.log('Completed records:', completed);
+      if (completed.length > 0) {
+        console.log('First completed sample:', completed[0].extracted_data);
+      }
       setRecords(r);
       setBranches(b);
       setCompanies(c);

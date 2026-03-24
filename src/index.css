@@ -81,3 +81,15 @@
     @apply bg-background text-foreground font-inter antialiased;
   }
 }
+
+@layer components {
+  .policies-table th,
+  .policies-table td {
+    @apply border-r border-border;
+  }
+  
+  .policies-table th:last-child,
+  .policies-table td:last-child {
+    @apply border-r-0;
+  }
+}

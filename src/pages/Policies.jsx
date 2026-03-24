@@ -407,13 +407,7 @@ export default function Policies() {
                     {col.label}
                   </th>
                 ))}
-                {visibleColumns.filter(col => typeof col === 'string' && !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => {
-                   const dataKey = allDataKeys.find(k => k.key === col);
-                   const label = dataKey?.label || col;
-                   return (
-                     <th key={col} className="text-left py-3 px-4 font-medium text-muted-foreground whitespace-nowrap">{label}</th>
-                   );
-                 })}
+
                 <th className="text-left py-3 px-4 font-medium text-muted-foreground">Durum</th>
                 <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('created_date')}>
                   <div className="flex items-center gap-1">Tarih <SortIcon field="created_date" /></div>
@@ -466,33 +460,7 @@ export default function Policies() {
                         </td>
                       );
                     })}
-                    {visibleColumns.filter(col => typeof col === 'string' && !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => {
-                      const value = r.extracted_data?.[col];
-                      const field = allDataKeys.find(k => k.key === col);
-                      let displayValue = "—";
-                      
-                      if (value != null) {
-                        if (field?.type === 'currency') {
-                          displayValue = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(value);
-                        } else if (field?.type === 'date') {
-                          try {
-                            displayValue = new Date(value).toLocaleDateString('tr-TR');
-                          } catch {
-                            displayValue = String(value).substring(0, 30);
-                          }
-                        } else {
-                          displayValue = String(value).substring(0, 30);
-                        }
-                      }
-                      
-                      return (
-                        <td key={col} className="py-3 px-4 text-sm whitespace-nowrap">
-                          <span className={value == null ? "text-muted-foreground/40" : ""}>
-                            {displayValue}
-                          </span>
-                        </td>
-                      );
-                    })}
+
                     <td className="py-3 px-4">
                       <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${status.bg} ${status.color}`}>
                         <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />

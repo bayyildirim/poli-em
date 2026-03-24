@@ -43,18 +43,13 @@ const CodeBlock = ({ code, language = 'bash' }) => {
 
 export default function WatcherSetup() {
   const [branches, setBranches] = useState([]);
-  const [companies, setCompanies] = useState([]);
-  const [policyTypes, setPolicyTypes] = useState([]);
+  const [selectedBranch, setSelectedBranch] = useState(null);
 
   useEffect(() => {
-    Promise.all([
-      base44.entities.Branch.list(),
-      base44.entities.Company.list(),
-      base44.entities.PolicyType.list(),
-    ]).then(([b, c, p]) => {
+    base44.entities.Branch.list().then(b => {
       setBranches(b);
-      setCompanies(c);
-      setPolicyTypes(p);
+      const pelinBranch = b.find(br => br.id === '69c2d57b9bec06e14de5cfc2');
+      setSelectedBranch(pelinBranch || b[0]);
     });
   }, []);
 
@@ -62,20 +57,18 @@ export default function WatcherSetup() {
     window.open('/watcher.py', '_blank');
   };
 
-  const configExample = `CONFIG = {
+  const configExample = selectedBranch ? `CONFIG = {
     "api_url": "https://api.base44.com/api/apps/APP_ID/functions/pushPdf",
     "agent_token": "buraya-agent-secret-token-yazin",
 
     "watched_folders": [
         {
-            "path": r"C:\\Policeler\\Istanbul",
-${branches[0] ? `            "branch_id": "${branches[0].id}",` : '            "branch_id": "SUBE_ID",'}
-${companies[0] ? `            "company_id": "${companies[0].id}",` : '            "company_id": "SIRKET_ID",'}
-${policyTypes[0] ? `            "policy_type_id": "${policyTypes[0].id}",` : '            "policy_type_id": "POLICE_TURU_ID",'}
-            "label": "${branches[0]?.name || 'İstanbul Şubesi'}"
+            "path": r"${selectedBranch.folder_path || 'C:\\Policeler\\' + selectedBranch.name}",
+            "branch_id": "${selectedBranch.id}",
+            "label": "${selectedBranch.name}"
         },
     ]
-}`;
+}` : 'Şube yükleniyor...';
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-6">
@@ -138,7 +131,7 @@ ${policyTypes[0] ? `            "policy_type_id": "${policyTypes[0].id}",` : '  
                 <FolderOpen className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
                 <div>
                   <p className="font-medium text-foreground">watched_folders</p>
-                  <p>Her şube için klasör yolu ve ID'leri aşağıdaki tablodan alın</p>
+                  <p>Aşağıdaki örnek config'i kopyalayın. Script otomatik olarak PDF'den şirket ve poliçe türünü belirler.</p>
                 </div>
               </div>
             </div>
@@ -159,48 +152,21 @@ ${policyTypes[0] ? `            "policy_type_id": "${policyTypes[0].id}",` : '  
         </CardContent>
       </Card>
 
-      {/* ID Reference Table */}
+      {/* Branch Reference */}
       <Card className="border-0 shadow-sm">
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">ID Referans Tablosu</CardTitle>
+          <CardTitle className="text-base">Şube Bilgileri</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase mb-2">Şubeler</p>
-            <div className="space-y-1">
-              {branches.map(b => (
-                <div key={b.id} className="flex items-center justify-between p-2 bg-muted/30 rounded-lg text-sm">
-                  <span className="font-medium">{b.name}</span>
-                  <code className="text-xs bg-background px-2 py-0.5 rounded border select-all">{b.id}</code>
-                </div>
-              ))}
+        <CardContent>
+          {selectedBranch && (
+            <div className="p-3 bg-muted/30 rounded-lg text-sm">
+              <p className="font-medium">{selectedBranch.name}</p>
+              <p className="text-xs text-muted-foreground mt-1">ID: <code className="text-xs bg-background px-2 py-0.5 rounded">{selectedBranch.id}</code></p>
+              {selectedBranch.folder_path && (
+                <p className="text-xs text-muted-foreground mt-1">Klasör: <code className="text-xs bg-background px-2 py-0.5 rounded">{selectedBranch.folder_path}</code></p>
+              )}
             </div>
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase mb-2">Şirketler</p>
-            <div className="space-y-1">
-              {companies.map(c => (
-                <div key={c.id} className="flex items-center justify-between p-2 bg-muted/30 rounded-lg text-sm">
-                  <span className="font-medium">{c.name}</span>
-                  <code className="text-xs bg-background px-2 py-0.5 rounded border select-all">{c.id}</code>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase mb-2">Poliçe Türleri</p>
-            <div className="space-y-1">
-              {policyTypes.map(p => (
-                <div key={p.id} className="flex items-center justify-between p-2 bg-muted/30 rounded-lg text-sm">
-                  <div>
-                    <span className="font-medium">{p.name}</span>
-                    <Badge variant="secondary" className="ml-2 text-xs">{p.company_name}</Badge>
-                  </div>
-                  <code className="text-xs bg-background px-2 py-0.5 rounded border select-all">{p.id}</code>
-                </div>
-              ))}
-            </div>
-          </div>
+          )}
         </CardContent>
       </Card>
     </div>

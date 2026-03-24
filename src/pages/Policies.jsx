@@ -38,7 +38,7 @@ export default function Policies() {
   const [processingIds, setProcessingIds] = useState(new Set());
   const [visibleColumns, setVisibleColumns] = useState(() => {
     const saved = localStorage.getItem('policiesVisibleColumns');
-    return saved ? JSON.parse(saved) : ['file_name', 'branch_name', 'company_name', 'policy_type_name'];
+    return saved ? JSON.parse(saved) : ['file_name', 'branch_name', 'company_name', 'policy_type_name', 'police_no', 'bürt_prim'];
   });
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);

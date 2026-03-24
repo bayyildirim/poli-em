@@ -7,16 +7,31 @@ Deno.serve(async (req) => {
     
     const completed = records.filter(r => r.extraction_status === 'completed');
     
-    const result = {
-      totalCompleted: completed.length,
-      completedSamples: completed.slice(0, 5).map(r => ({
-        file_name: r.file_name,
-        extracted_data_keys: Object.keys(r.extracted_data || {}),
-        extracted_data: r.extracted_data
-      }))
-    };
+    // Test all possible field name variations
+    const premiumValues = completed.map(r => {
+      const data = r.extracted_data || {};
+      const allKeys = Object.keys(data);
+      const premiumKey = allKeys.find(k => k.includes('prim'));
+      return {
+        file: r.file_name,
+        keys: allKeys,
+        premiumKey: premiumKey,
+        premiumValue: premiumKey ? data[premiumKey] : null
+      };
+    });
     
-    return Response.json(result);
+    const total = completed.reduce((sum, r) => {
+      const data = r.extracted_data || {};
+      const key = Object.keys(data).find(k => k.includes('prim'));
+      const val = key ? data[key] : 0;
+      return sum + (typeof val === 'number' ? val : 0);
+    }, 0);
+    
+    return Response.json({
+      totalCompleted: completed.length,
+      premiumValues,
+      calculatedTotal: total
+    });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

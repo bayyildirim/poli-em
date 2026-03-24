@@ -82,12 +82,18 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         });
       }
 
-      // Find matching policy type
+      // Find or create matching policy type
       const policyTypes = await base44.asServiceRole.entities.PolicyType.filter({ company_id: company.id });
       policyType = policyTypes.find(pt => pt.name.toLowerCase().includes(detectionResult.policy_type_name.toLowerCase()));
 
       if (!policyType) {
-        throw new Error(`Poliçe türü bulunamadı: ${detectionResult.policy_type_name}`);
+        // Auto-create the detected policy type
+        policyType = await base44.asServiceRole.entities.PolicyType.create({
+          name: detectionResult.policy_type_name,
+          company_id: company.id,
+          company_name: company.name,
+          extraction_fields: []
+        });
       }
 
       // Update record with detected company and policy type

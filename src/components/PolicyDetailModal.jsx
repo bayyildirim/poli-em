@@ -6,15 +6,18 @@ import { Button } from '@/components/ui/button';
 export default function PolicyDetailModal({ record, policyTypes, onClose }) {
   const policyType = policyTypes.find(p => p.id === record.policy_type_id);
   const fields = policyType?.extraction_fields || [];
+  const policeNoVariants = ['yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
 
   const getFieldLabel = (key) => {
+    if (policeNoVariants.includes(key.toLowerCase())) return 'Poliçe No';
     const f = fields.find(f => f.key === key);
     return f?.label || key;
   };
 
   const formatValue = (key, value) => {
     if (value == null) return <span className="text-muted-foreground/40">—</span>;
-    const f = fields.find(f => f.key === key);
+    const actualKey = policeNoVariants.includes(key.toLowerCase()) ? 'police_no' : key;
+    const f = fields.find(f => f.key === actualKey);
     if (f?.type === 'currency') {
       return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(value);
     }
@@ -24,7 +27,10 @@ export default function PolicyDetailModal({ record, policyTypes, onClose }) {
     return String(value);
   };
 
-  const extractedEntries = record.extracted_data ? Object.entries(record.extracted_data) : [];
+  // Filter out police_no variants, keep only 'police_no'
+  const extractedEntries = record.extracted_data ? Object.entries(record.extracted_data).filter(([key]) => 
+    !policeNoVariants.includes(key.toLowerCase()) || key === 'police_no'
+  ) : [];
 
   return (
     <Dialog open onOpenChange={onClose}>

@@ -205,30 +205,28 @@ export default function Policies() {
       : <ChevronDown className="w-3 h-3 text-primary" />;
   };
 
-  // Calculate total premium from prim field or first premium field in group
+  // Calculate total premium from all numeric fields in extracted_data
   const totalPremium = filteredAndSorted.reduce((sum, r) => {
-    let prem = r.extracted_data?.prim;
-    
-    // If prim not found, try to find first value from BRÜT PRİM group
-    if (!prem && columnGroups['BRÜT PRİM']) {
-      for (const key of columnGroups['BRÜT PRİM']) {
-        if (r.extracted_data?.[key]) {
-          prem = r.extracted_data[key];
-          break;
+    let total = 0;
+    if (r.extracted_data && typeof r.extracted_data === 'object') {
+      // Look for premium-like fields (containing 'prim', 'brut', 'tutar', etc.)
+      Object.entries(r.extracted_data).forEach(([key, value]) => {
+        const keyLower = key.toLowerCase();
+        if (keyLower.includes('prim') || keyLower.includes('brut') || keyLower.includes('tutar')) {
+          let numValue = 0;
+          if (typeof value === 'number') {
+            numValue = value;
+          } else if (typeof value === 'string') {
+            const cleaned = value.replace(/\s/g, '').replace(/,/g, '.');
+            numValue = parseFloat(cleaned);
+          }
+          if (!isNaN(numValue)) {
+            total += numValue;
+          }
         }
-      }
+      });
     }
-    
-    // Handle string numbers with thousand separators and Turkish formatting
-    let numValue = 0;
-    if (typeof prem === 'number') {
-      numValue = prem;
-    } else if (typeof prem === 'string') {
-      // Remove spaces and commas, replace Turkish decimal comma with dot
-      const cleaned = prem.replace(/\s/g, '').replace(/,/g, '.');
-      numValue = parseFloat(cleaned);
-    }
-    return sum + (isNaN(numValue) ? 0 : numValue);
+    return sum + total;
   }, 0);
 
   if (loading) {

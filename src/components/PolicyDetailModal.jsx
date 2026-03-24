@@ -2,6 +2,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Badge } from '@/components/ui/badge';
 import { FileText, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { format } from 'date-fns';
+import { tr } from 'date-fns/locale';
 
 export default function PolicyDetailModal({ record, policyTypes, onClose }) {
   const policyType = policyTypes.find(p => p.id === record.policy_type_id);
@@ -22,7 +24,10 @@ export default function PolicyDetailModal({ record, policyTypes, onClose }) {
       return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(value);
     }
     if (f?.type === 'date') {
-      try { return new Date(value).toLocaleDateString('tr-TR'); } catch { return String(value); }
+      try { 
+        const date = new Date(value);
+        return format(date, 'd MMMM yyyy', { locale: tr });
+      } catch { return String(value); }
     }
     return String(value);
   };

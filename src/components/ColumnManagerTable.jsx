@@ -141,7 +141,7 @@ export default function ColumnManagerTable({ columnGroups, allDataKeys, visibleC
                                 </div>
                               </td>
                               
-                              <td className="p-4 font-semibold text-foreground flex-1 bg-muted/50">
+                              <td className="p-4 font-semibold text-foreground w-48 bg-muted/50">
                                 {editingGroup === groupName ? (
                                   <div className="flex gap-2">
                                     <Input

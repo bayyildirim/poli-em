@@ -78,7 +78,7 @@ function FieldEditor({ fields, onChange }) {
             </div>
           </div>
           <div>
-            <Label className="text-xs">AI İpucu (opsiyonel)</Label>
+            <Label className="text-xs">Al İpucu (opsiyonel)</Label>
             <Input
               placeholder="Örn: Sağ üst köşede bulunur"
               value={f.extraction_hint || ''}

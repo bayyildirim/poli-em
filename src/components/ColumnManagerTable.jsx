@@ -1,13 +1,15 @@
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { X, Edit2, Trash2 } from 'lucide-react';
+import { X, Edit2, Trash2, GripVertical } from 'lucide-react';
 import { useState } from 'react';
+import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 
 export default function ColumnManagerTable({ columnGroups, allDataKeys, visibleColumns, onGroupsChange, onColumnsChange }) {
   const [editingGroup, setEditingGroup] = useState(null);
   const [editingName, setEditingName] = useState('');
   const [newGroupName, setNewGroupName] = useState('');
   const [draggingItem, setDraggingItem] = useState(null);
+  const [draggedColumns, setDraggedColumns] = useState(visibleColumns);
 
   const handleAddGroup = () => {
     if (newGroupName.trim()) {
@@ -90,8 +92,59 @@ export default function ColumnManagerTable({ columnGroups, allDataKeys, visibleC
 
   const usedCols = getUsedSystemCols();
 
+  const handleDragEndColumns = (result) => {
+    const { source, destination } = result;
+    if (!destination || (source.index === destination.index && source.droppableId === destination.droppableId)) return;
+
+    const newColumns = Array.from(draggedColumns);
+    const [moved] = newColumns.splice(source.index, 1);
+    newColumns.splice(destination.index, 0, moved);
+    setDraggedColumns(newColumns);
+    onColumnsChange(newColumns);
+  };
+
   return (
     <div className="space-y-6">
+      {/* Sütun Sıralaması */}
+      <div>
+        <h3 className="font-semibold mb-3 text-sm">SÜTUN SIRALAMASI</h3>
+        <DragDropContext onDragEnd={handleDragEndColumns}>
+          <Droppable droppableId="columns-list">
+            {(provided) => (
+              <div
+                {...provided.droppableProps}
+                ref={provided.innerRef}
+                className="space-y-2 p-4 border border-border rounded-lg bg-muted/20"
+              >
+                {draggedColumns.map((col, index) => {
+                  const label = typeof col === 'string' ? 
+                    { file_name: 'Dosya', branch_name: 'Şube', company_name: 'Şirket', policy_type_name: 'Tür' }[col] : 
+                    col.label;
+                  
+                  return (
+                    <Draggable key={typeof col === 'string' ? col : col.label} draggableId={typeof col === 'string' ? col : col.label} index={index}>
+                      {(provided) => (
+                        <div
+                          ref={provided.innerRef}
+                          {...provided.draggableProps}
+                          className="flex items-center gap-2 p-3 bg-white border border-border rounded-lg hover:bg-muted/30"
+                        >
+                          <div {...provided.dragHandleProps}>
+                            <GripVertical className="w-4 h-4 text-muted-foreground" />
+                          </div>
+                          <span className="flex-1 font-medium text-sm">{label}</span>
+                        </div>
+                      )}
+                    </Draggable>
+                  );
+                })}
+                {provided.placeholder}
+              </div>
+            )}
+          </Droppable>
+        </DragDropContext>
+      </div>
+
       {/* Ana Sütunlar Tablosu */}
       <div>
         <h3 className="font-semibold mb-3 text-sm">ANA SÜTUNLAR</h3>

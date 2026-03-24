@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Plus, GitBranch, Pencil, Trash2, FolderOpen } from 'lucide-react';
+import { Plus, GitBranch, Pencil, Trash2, FolderOpen, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,7 +15,8 @@ export default function Branches() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ name: '', code: '', folder_path: '' });
+  const [form, setForm] = useState({ name: '', code: '', folder_paths: [] });
+  const [newFolderPath, setNewFolderPath] = useState('');
 
   const loadData = async () => {
     const [b, r] = await Promise.all([
@@ -31,7 +32,8 @@ export default function Branches() {
 
   const openModal = (branch = null) => {
     setEditing(branch);
-    setForm(branch ? { name: branch.name, code: branch.code || '', folder_path: branch.folder_path || '' } : { name: '', code: '', folder_path: '' });
+    setForm(branch ? { name: branch.name, code: branch.code || '', folder_paths: branch.folder_paths || [] } : { name: '', code: '', folder_paths: [] });
+    setNewFolderPath('');
     setShowModal(true);
   };
 
@@ -63,10 +65,23 @@ export default function Branches() {
       const files = e.target.files;
       if (files && files.length > 0) {
         const filePath = files[0].webkitRelativePath?.split('/')[0] || 'Seçilen Klasör';
-        setForm(f => ({ ...f, folder_path: filePath }));
+        if (!form.folder_paths.includes(filePath)) {
+          setForm(f => ({ ...f, folder_paths: [...f.folder_paths, filePath] }));
+        }
       }
     };
     input.click();
+  };
+
+  const handleAddFolder = () => {
+    if (newFolderPath.trim() && !form.folder_paths.includes(newFolderPath)) {
+      setForm(f => ({ ...f, folder_paths: [...f.folder_paths, newFolderPath] }));
+      setNewFolderPath('');
+    }
+  };
+
+  const handleRemoveFolder = (index) => {
+    setForm(f => ({ ...f, folder_paths: f.folder_paths.filter((_, i) => i !== index) }));
   };
 
   if (loading) return (
@@ -122,10 +137,14 @@ export default function Branches() {
                     </div>
                   </div>
 
-                  {b.folder_path && (
-                    <div className="flex items-center gap-2 mb-3 p-2 bg-muted/40 rounded-lg">
-                      <FolderOpen className="w-4 h-4 text-muted-foreground" />
-                      <span className="text-xs text-muted-foreground font-mono truncate">{b.folder_path}</span>
+                  {b.folder_paths && b.folder_paths.length > 0 && (
+                    <div className="mb-3 space-y-1">
+                      {b.folder_paths.map((path, idx) => (
+                        <div key={idx} className="flex items-center gap-2 p-2 bg-muted/40 rounded-lg">
+                          <FolderOpen className="w-4 h-4 text-muted-foreground" />
+                          <span className="text-xs text-muted-foreground font-mono truncate">{path}</span>
+                        </div>
+                      ))}
                     </div>
                   )}
 
@@ -169,12 +188,40 @@ export default function Branches() {
               <Input className="mt-1" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} placeholder="IST" />
             </div>
             <div>
-              <Label>Klasör Yolu</Label>
-              <div className="flex gap-2 mt-1">
-                <Input value={form.folder_path} onChange={e => setForm(f => ({ ...f, folder_path: e.target.value }))} placeholder="C:\Policeler\Istanbul" />
-                <Button type="button" variant="outline" onClick={handleFolderSelect} className="whitespace-nowrap">
-                  <FolderOpen className="w-4 h-4" />
-                </Button>
+              <Label>Klasör Yolları</Label>
+              <div className="space-y-2 mt-1">
+                <div className="flex gap-2">
+                  <Input 
+                    value={newFolderPath} 
+                    onChange={e => setNewFolderPath(e.target.value)}
+                    onKeyPress={e => e.key === 'Enter' && handleAddFolder()}
+                    placeholder="C:\Policeler\Istanbul" 
+                  />
+                  <Button type="button" variant="outline" onClick={handleFolderSelect} className="whitespace-nowrap">
+                    <FolderOpen className="w-4 h-4" />
+                  </Button>
+                  <Button type="button" variant="outline" onClick={handleAddFolder} className="whitespace-nowrap">
+                    Ekle
+                  </Button>
+                </div>
+                {form.folder_paths && form.folder_paths.length > 0 && (
+                  <div className="space-y-1">
+                    {form.folder_paths.map((path, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-2 bg-muted rounded text-sm">
+                        <span className="truncate font-mono text-xs">{path}</span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => handleRemoveFolder(idx)}
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>

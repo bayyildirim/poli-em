@@ -85,7 +85,7 @@
 @layer components {
   .policies-table th,
   .policies-table td {
-    @apply border-r border-border;
+    @apply border-r border-border whitespace-nowrap;
   }
   
   .policies-table th:last-child,

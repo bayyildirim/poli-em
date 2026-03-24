@@ -403,7 +403,7 @@ export default function Policies() {
                   </th>
                 )}
                 {visibleColumns.filter(col => typeof col === 'object').map(col => (
-                  <th key={col.label} className="text-left py-3 px-4 font-medium text-muted-foreground text-center" colSpan={col.subColumns.length || 1}>
+                  <th key={col.label} className="text-left py-3 px-4 font-medium text-muted-foreground">
                     {col.label}
                   </th>
                 ))}

@@ -5,13 +5,13 @@ import {
   LayoutDashboard,
   FileText,
   Building2,
-  Settings,
   ChevronRight,
   LogOut,
   Menu,
   X,
   GitBranch,
-  ShieldCheck
+  ShieldCheck,
+  FolderOpen
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ const navItems = [
   { to: '/branches', label: 'Şubeler', icon: GitBranch, roles: ['admin'] },
   { to: '/companies', label: 'Şirketler & Türler', icon: Building2, roles: ['admin'] },
   { to: '/users', label: 'Kullanıcılar', icon: ShieldCheck, roles: ['admin'] },
+  { to: '/watcher', label: 'Klasör İzleme', icon: FolderOpen, roles: ['admin'] },
 ];
 
 export default function Layout() {

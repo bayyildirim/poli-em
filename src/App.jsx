@@ -11,6 +11,7 @@ import Policies from './pages/Policies';
 import Companies from './pages/Companies';
 import Branches from './pages/Branches';
 import Users from './pages/Users';
+import WatcherSetup from './pages/WatcherSetup';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -40,6 +41,7 @@ const AuthenticatedApp = () => {
         <Route path="/companies" element={<Companies />} />
         <Route path="/branches" element={<Branches />} />
         <Route path="/users" element={<Users />} />
+        <Route path="/watcher" element={<WatcherSetup />} />
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>

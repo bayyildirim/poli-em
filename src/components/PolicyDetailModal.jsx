@@ -24,11 +24,10 @@ export default function PolicyDetailModal({ record, policyTypes, onClose }) {
     if (f?.type === 'date') {
       try {
         const date = new Date(value);
-        const day = date.getDate();
-        const month = date.getMonth() + 1;
+        const day = String(date.getDate()).padStart(2, '0');
+        const month = String(date.getMonth() + 1).padStart(2, '0');
         const year = date.getFullYear();
-        const monthNames = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-        return `${day} ${monthNames[month - 1]} ${year}`;
+        return `${day}-${month}-${year}`;
       } catch { return String(value); }
     }
     return String(value);

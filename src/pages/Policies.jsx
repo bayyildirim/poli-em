@@ -458,11 +458,10 @@ export default function Policies() {
                         } else if (values.length > 0 && typeof values[0] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(values[0])) {
                           try {
                             const date = new Date(values[0]);
-                            const day = date.getDate();
-                            const month = date.getMonth() + 1;
+                            const day = String(date.getDate()).padStart(2, '0');
+                            const month = String(date.getMonth() + 1).padStart(2, '0');
                             const year = date.getFullYear();
-                            const monthNames = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-                            displayValue = `${day} ${monthNames[month - 1]} ${year}`;
+                            displayValue = `${day}-${month}-${year}`;
                           } catch {
                             displayValue = displayValue.substring(0, 50);
                           }
@@ -488,11 +487,10 @@ export default function Policies() {
                     <td className="py-3 px-4 text-muted-foreground text-xs whitespace-nowrap">
                       {r.created_date ? (() => {
                         const date = new Date(r.created_date);
-                        const day = date.getDate();
-                        const month = date.getMonth() + 1;
+                        const day = String(date.getDate()).padStart(2, '0');
+                        const month = String(date.getMonth() + 1).padStart(2, '0');
                         const year = date.getFullYear();
-                        const monthNames = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-                        return `${day} ${monthNames[month - 1]} ${year}`;
+                        return `${day}-${month}-${year}`;
                       })() : '-'}
                     </td>
                     <td className="py-3 px-4">

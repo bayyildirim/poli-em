@@ -70,12 +70,16 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         }
       });
 
-      // Find matching company
+      // Find or create matching company
       const companies = await base44.asServiceRole.entities.Company.filter({});
       company = companies.find(c => c.name.toLowerCase().includes(detectionResult.company_name.toLowerCase()));
 
       if (!company) {
-        throw new Error(`Şirket bulunamadı: ${detectionResult.company_name}`);
+        // Auto-create the detected company
+        company = await base44.asServiceRole.entities.Company.create({
+          name: detectionResult.company_name,
+          is_active: true
+        });
       }
 
       // Find matching policy type

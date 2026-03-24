@@ -501,7 +501,7 @@ export default function Policies() {
                     <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
                   </th>
                 )}
-                {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => {
+                {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col) && !policeNoVariants.includes(col.toLowerCase())).map(col => {
                    const dataKey = allDataKeys.find(k => k.key === col);
                    const label = dataKey?.label || col;
                    return (
@@ -549,7 +549,7 @@ export default function Policies() {
                         <Badge variant="secondary" className="text-xs">{r.policy_type_name || '-'}</Badge>
                       </td>
                     )}
-                    {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => {
+                    {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col) && !policeNoVariants.includes(col.toLowerCase())).map(col => {
                       const value = r.extracted_data?.[col];
                       const field = allDataKeys.find(k => k.key === col);
                       let displayValue = "—";

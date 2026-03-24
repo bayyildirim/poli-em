@@ -36,15 +36,31 @@ export default function Policies() {
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [showUpload, setShowUpload] = useState(false);
   const [processingIds, setProcessingIds] = useState(new Set());
-  const [visibleColumns, setVisibleColumns] = useState(() => {
-    const saved = localStorage.getItem('policiesVisibleColumns');
-    return saved ? JSON.parse(saved) : ['file_name', 'branch_name', 'company_name', 'policy_type_name', { label: 'Poliçe No', subColumns: ['police_no'] }, 'prim'];
-  });
   const [columnGroups, setColumnGroups] = useState(() => {
     const saved = localStorage.getItem('policiesColumnGroups');
     return saved ? JSON.parse(saved) : {
-      'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno']
+      'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
+      'BRÜT PRİM': ['prim']
     };
+  });
+  
+  const [visibleColumns, setVisibleColumns] = useState(() => {
+    const saved = localStorage.getItem('policiesVisibleColumns');
+    if (saved) return JSON.parse(saved);
+    
+    const groups = {
+      'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
+      'BRÜT PRİM': ['prim']
+    };
+    
+    return [
+      'file_name',
+      'branch_name',
+      'company_name',
+      'policy_type_name',
+      { label: 'Poliçe No', subColumns: groups['Poliçe No'] },
+      { label: 'BRÜT PRİM', subColumns: groups['BRÜT PRİM'] }
+    ];
   });
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);
@@ -362,18 +378,11 @@ export default function Policies() {
                                         <div className="flex-1">
                                           <label className={`cursor-pointer text-sm font-medium ${snapshot.isDragging ? 'text-white' : ''}`}>{label}</label>
                                           {isGroup && (
-                                            <p className="text-xs text-muted-foreground mt-0.5">{col.subColumns.length} alt sütun</p>
+                                            <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap gap-1">
+                                              {col.subColumns.map(sc => <span key={sc} className="px-1.5 py-0.5 bg-muted/50 rounded">{sc}</span>)}
+                                            </div>
                                           )}
                                         </div>
-                                        {isGroup && (
-                                          <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="h-6 text-xs"
-                                          >
-                                            <Plus className="w-3 h-3" />
-                                          </Button>
-                                        )}
                                         <Button
                                           variant="ghost"
                                           size="icon"
@@ -430,13 +439,19 @@ export default function Policies() {
                                     size="icon"
                                     className="h-4 w-4"
                                     onClick={() => {
-                                      const newGroups = { ...columnGroups };
-                                      newGroups[groupName] = subColumns.filter((_, i) => i !== idx);
-                                      if (newGroups[groupName].length === 0) {
+                                      const updated = subColumns.filter((_, i) => i !== idx);
+                                      if (updated.length === 0) {
+                                        const newGroups = { ...columnGroups };
                                         delete newGroups[groupName];
+                                        setColumnGroups(newGroups);
                                         setVisibleColumns(visibleColumns.filter(c => !(typeof c === 'object' && c.label === groupName)));
+                                      } else {
+                                        const newGroups = { ...columnGroups, [groupName]: updated };
+                                        setColumnGroups(newGroups);
+                                        setVisibleColumns(visibleColumns.map(c => 
+                                          typeof c === 'object' && c.label === groupName ? { ...c, subColumns: updated } : c
+                                        ));
                                       }
-                                      setColumnGroups(newGroups);
                                     }}
                                   >
                                     <X className="w-3 h-3" />
@@ -453,10 +468,12 @@ export default function Policies() {
                                   className="text-xs h-7"
                                   onKeyPress={(e) => {
                                     if (e.key === 'Enter' && newSubColumnName.trim()) {
-                                      setColumnGroups({
-                                        ...columnGroups,
-                                        [groupName]: [...subColumns, newSubColumnName.trim()]
-                                      });
+                                      const updated = [...subColumns, newSubColumnName.trim()];
+                                      const newGroups = { ...columnGroups, [groupName]: updated };
+                                      setColumnGroups(newGroups);
+                                      setVisibleColumns(visibleColumns.map(c => 
+                                        typeof c === 'object' && c.label === groupName ? { ...c, subColumns: updated } : c
+                                      ));
                                       setNewSubColumnName('');
                                       setEditingGroupName(null);
                                     }
@@ -467,10 +484,12 @@ export default function Policies() {
                                   className="h-7 text-xs"
                                   onClick={() => {
                                     if (newSubColumnName.trim()) {
-                                      setColumnGroups({
-                                        ...columnGroups,
-                                        [groupName]: [...subColumns, newSubColumnName.trim()]
-                                      });
+                                      const updated = [...subColumns, newSubColumnName.trim()];
+                                      const newGroups = { ...columnGroups, [groupName]: updated };
+                                      setColumnGroups(newGroups);
+                                      setVisibleColumns(visibleColumns.map(c => 
+                                        typeof c === 'object' && c.label === groupName ? { ...c, subColumns: updated } : c
+                                      ));
                                       setNewSubColumnName('');
                                       setEditingGroupName(null);
                                     }

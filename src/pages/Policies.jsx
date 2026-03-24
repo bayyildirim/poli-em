@@ -36,10 +36,17 @@ export default function Policies() {
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [showUpload, setShowUpload] = useState(false);
   const [processingIds, setProcessingIds] = useState(new Set());
-  const [visibleColumns, setVisibleColumns] = useState(['file_name', 'branch_name', 'company_name', 'policy_type_name']);
+  const [visibleColumns, setVisibleColumns] = useState(() => {
+    const saved = localStorage.getItem('policiesVisibleColumns');
+    return saved ? JSON.parse(saved) : ['file_name', 'branch_name', 'company_name', 'policy_type_name'];
+  });
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);
   const [newColumnName, setNewColumnName] = useState('');
+
+  useEffect(() => {
+    localStorage.setItem('policiesVisibleColumns', JSON.stringify(visibleColumns));
+  }, [visibleColumns]);
 
   const closeColumnManager = () => {
     setShowColumnManager(false);

@@ -38,7 +38,7 @@ export default function Dashboard() {
   const pendingRecords = filteredRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing');
   const failedRecords = filteredRecords.filter(r => r.extraction_status === 'failed');
   
-  const totalPremium = filteredRecords.reduce((sum, r) => {
+  const totalPremium = completedRecords.reduce((sum, r) => {
     const prem = r.extracted_data?.bürt_prim;
     return sum + (typeof prem === 'number' ? prem : 0);
   }, 0);

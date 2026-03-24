@@ -104,8 +104,12 @@ export default function Companies() {
   const [expandedCompany, setExpandedCompany] = useState(null);
   const [showCompanyModal, setShowCompanyModal] = useState(false);
   const [showTypeModal, setShowTypeModal] = useState(false);
+  const [showMergeModal, setShowMergeModal] = useState(false);
   const [editingCompany, setEditingCompany] = useState(null);
   const [editingType, setEditingType] = useState(null);
+  const [mergeFrom, setMergeFrom] = useState(null);
+  const [mergeTo, setMergeTo] = useState(null);
+  const [mergeCompanyId, setMergeCompanyId] = useState(null);
   const [form, setForm] = useState({});
   const [loading, setLoading] = useState(true);
 
@@ -136,6 +140,13 @@ export default function Companies() {
     setShowTypeModal(true);
   };
 
+  const openMergeModal = (company) => {
+    setMergeCompanyId(company.id);
+    setMergeFrom(null);
+    setMergeTo(null);
+    setShowMergeModal(true);
+  };
+
   const saveCompany = async () => {
     if (!form.name) return toast.error('Şirket adı gerekli');
     if (editingCompany) {
@@ -160,6 +171,24 @@ export default function Companies() {
     }
     setShowTypeModal(false);
     loadData();
+  };
+
+  const handleMerge = async () => {
+    if (!mergeFrom || !mergeTo) {
+      toast.error('Birleştirilecek iki türü seçin');
+      return;
+    }
+    try {
+      await base44.functions.invoke('mergePolicyTypes', {
+        from_policy_type_id: mergeFrom,
+        to_policy_type_id: mergeTo
+      });
+      toast.success('Poliçe türleri birleştirildi');
+      setShowMergeModal(false);
+      loadData();
+    } catch (e) {
+      toast.error(e.message);
+    }
   };
 
   const deleteCompany = async (id) => {
@@ -231,9 +260,16 @@ export default function Companies() {
                 <div className="border-t border-border px-5 py-4 space-y-3 bg-muted/10">
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Poliçe Türleri</p>
-                    <Button size="sm" variant="outline" onClick={() => openTypeModal(c)}>
-                      <Plus className="w-3.5 h-3.5 mr-1.5" /> Tür Ekle
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => openTypeModal(c)}>
+                        <Plus className="w-3.5 h-3.5 mr-1.5" /> Tür Ekle
+                      </Button>
+                      {types.length > 1 && (
+                        <Button size="sm" variant="outline" onClick={() => openMergeModal(c)}>
+                          Birleştir
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   {types.length === 0 && (
                     <p className="text-sm text-muted-foreground py-4 text-center">Henüz poliçe türü eklenmemiş</p>
@@ -318,6 +354,48 @@ export default function Companies() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowTypeModal(false)}>İptal</Button>
             <Button onClick={saveType}>Kaydet</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Merge Modal */}
+      <Dialog open={showMergeModal} onOpenChange={setShowMergeModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Poliçe Türlerini Birleştir</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">İlk türü seçin (silinecek) ve hedef türü seçin (korunacak):</p>
+            <div>
+              <Label>Birleştirilecek Tür</Label>
+              <Select value={mergeFrom || ''} onValueChange={setMergeFrom}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="Silinecek tür" />
+                </SelectTrigger>
+                <SelectContent>
+                  {policyTypes
+                    .filter(pt => pt.company_id === mergeCompanyId && pt.id !== mergeTo)
+                    .map(pt => <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Hedef Tür</Label>
+              <Select value={mergeTo || ''} onValueChange={setMergeTo}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="Korunacak tür" />
+                </SelectTrigger>
+                <SelectContent>
+                  {policyTypes
+                    .filter(pt => pt.company_id === mergeCompanyId && pt.id !== mergeFrom)
+                    .map(pt => <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowMergeModal(false)}>İptal</Button>
+            <Button onClick={handleMerge} className="bg-amber-600 hover:bg-amber-700">Birleştir</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

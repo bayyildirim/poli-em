@@ -563,26 +563,43 @@ export default function Policies() {
                             <div className="p-3 border border-border rounded-lg">
                               <div className="flex items-center justify-between mb-2">
                                 <h4 className="font-medium text-sm">{groupName}</h4>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-6 text-xs"
-                                onClick={() => {
-                                  const newName = prompt('Yeni adı girin:', groupName);
-                                  if (newName && newName !== groupName) {
-                                    const newGroups = { ...columnGroups };
-                                    newGroups[newName] = newGroups[groupName];
-                                    delete newGroups[groupName];
-                                    setColumnGroups(newGroups);
-                                    setVisibleColumns(visibleColumns.map(c => 
-                                      typeof c === 'object' && c.label === groupName ? { ...c, label: newName } : c
-                                    ));
-                                  }
-                                }}
-                              >
-                                Adını Değiştir
-                              </Button>
-                            </div>
+                                <div className="flex gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 text-xs"
+                                    onClick={() => {
+                                      const newName = prompt('Yeni adı girin:', groupName);
+                                      if (newName && newName !== groupName) {
+                                        const newGroups = { ...columnGroups };
+                                        newGroups[newName] = newGroups[groupName];
+                                        delete newGroups[groupName];
+                                        setColumnGroups(newGroups);
+                                        setVisibleColumns(visibleColumns.map(c => 
+                                          typeof c === 'object' && c.label === groupName ? { ...c, label: newName } : c
+                                        ));
+                                      }
+                                    }}
+                                  >
+                                    Düzenle
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 text-xs text-red-500 hover:text-red-600"
+                                    onClick={() => {
+                                      if (window.confirm(`"${groupName}" sütununu silmek istediğinize emin misiniz?`)) {
+                                        const newGroups = { ...columnGroups };
+                                        delete newGroups[groupName];
+                                        setColumnGroups(newGroups);
+                                        setVisibleColumns(visibleColumns.filter(c => !(typeof c === 'object' && c.label === groupName)));
+                                      }
+                                    }}
+                                  >
+                                    Sil
+                                  </Button>
+                                </div>
+                             </div>
                             <Droppable droppableId={`group-${groupName}`} type="SYSTEM_COLUMN">
                               {(provided, snapshot) => (
                                 <div

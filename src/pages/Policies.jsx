@@ -41,8 +41,7 @@ export default function Policies() {
     const saved = localStorage.getItem('policiesColumnGroups');
     return saved ? JSON.parse(saved) : {
       'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
-      'BRÜT PRİM': ['prim'],
-      'Başlangıç Tarihi': ['başlangıç_tarihi']
+      'BRÜT PRİM': ['prim']
     };
   });
   
@@ -52,8 +51,7 @@ export default function Policies() {
     
     const groups = {
       'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
-      'BRÜT PRİM': ['prim'],
-      'Başlangıç Tarihi': ['başlangıç_tarihi']
+      'BRÜT PRİM': ['prim']
     };
     
     return [
@@ -62,8 +60,7 @@ export default function Policies() {
       'company_name',
       'policy_type_name',
       { label: 'Poliçe No', subColumns: groups['Poliçe No'] },
-      { label: 'BRÜT PRİM', subColumns: groups['BRÜT PRİM'] },
-      { label: 'Başlangıç Tarihi', subColumns: groups['Başlangıç Tarihi'] }
+      { label: 'BRÜT PRİM', subColumns: groups['BRÜT PRİM'] }
     ];
   });
   const [showColumnManager, setShowColumnManager] = useState(false);

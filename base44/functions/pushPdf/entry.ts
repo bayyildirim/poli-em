@@ -35,13 +35,27 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
+    // Check if file already exists for this branch
+    const existing = await base44.asServiceRole.entities.PolicyRecord.filter({
+      branch_id,
+      file_name,
+    });
+
+    if (existing.length > 0) {
+      return Response.json({ 
+        success: true, 
+        message: 'Dosya zaten yüklenmiş',
+        record_id: existing[0].id 
+      });
+    }
+
     // Convert base64 to File
     const binaryStr = atob(file_base64);
     const bytes = new Uint8Array(binaryStr.length);
     for (let i = 0; i < binaryStr.length; i++) {
       bytes[i] = binaryStr.charCodeAt(i);
     }
-    
+
     // Create FormData and upload
     const formData = new FormData();
     const blob = new Blob([bytes], { type: 'application/pdf' });

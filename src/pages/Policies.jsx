@@ -144,21 +144,31 @@ export default function Policies() {
       return 0;
     });
 
-  // Collect all unique keys from extracted_data
+  // Collect all unique keys from extracted_data with type info
   const allDataKeys = [];
+  const fieldMap = {};
+  
+  policyTypes.forEach(pt => {
+    if (pt.extraction_fields) {
+      pt.extraction_fields.forEach(f => {
+        if (!fieldMap[f.key]) {
+          fieldMap[f.key] = { key: f.key, label: f.label, type: f.type };
+        }
+      });
+    }
+  });
+  
   if (filterType !== 'all') {
     const pt = policyTypes.find(p => p.id === filterType);
     if (pt?.extraction_fields) {
-      pt.extraction_fields.forEach(f => allDataKeys.push({ key: f.key, label: f.label }));
+      pt.extraction_fields.forEach(f => {
+        if (!allDataKeys.find(ak => ak.key === f.key)) {
+          allDataKeys.push({ key: f.key, label: f.label, type: f.type });
+        }
+      });
     }
   } else {
-    const keySet = new Set();
-    records.forEach(r => {
-      if (r.extracted_data) {
-        Object.keys(r.extracted_data).forEach(k => keySet.add(k));
-      }
-    });
-    keySet.forEach(k => allDataKeys.push({ key: k, label: k }));
+    Object.values(fieldMap).forEach(f => allDataKeys.push(f));
   }
 
   const SortIcon = ({ field }) => {
@@ -513,7 +523,7 @@ export default function Policies() {
                     )}
                     {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => {
                       const value = r.extracted_data?.[col];
-                      const field = policyTypes.find(pt => pt.id === filterType)?.extraction_fields?.find(f => f.key === col);
+                      const field = allDataKeys.find(k => k.key === col);
                       let displayValue = "—";
                       
                       if (value != null) {

@@ -450,23 +450,34 @@ export default function Policies() {
                       </td>
                     )}
                     {visibleColumns.filter(col => typeof col === 'object').map(group => {
-                       const values = group.subColumns.map(subCol => r.extracted_data?.[subCol]).filter(v => v != null);
-                       let displayValue = values.length > 0 ? String(values[0]) : "—";
-                       
-                       if (values.length > 0 && typeof values[0] === 'number') {
-                         displayValue = new Intl.NumberFormat('tr-TR').format(values[0]) + ' TL';
-                       } else {
-                         displayValue = displayValue.substring(0, 50);
-                       }
-                       
-                       return (
-                         <td key={group.label} className={`py-3 px-4 text-sm ${values.length > 0 && typeof values[0] === 'number' ? 'text-right' : ''}`}>
-                           <span className={values.length === 0 ? "text-muted-foreground/40" : ""}>
-                             {displayValue}
-                           </span>
-                         </td>
-                       );
-                     })}
+                        const values = group.subColumns.map(subCol => r.extracted_data?.[subCol]).filter(v => v != null);
+                        let displayValue = values.length > 0 ? String(values[0]) : "—";
+
+                        if (values.length > 0 && typeof values[0] === 'number') {
+                          displayValue = new Intl.NumberFormat('tr-TR').format(values[0]) + ' TL';
+                        } else if (values.length > 0 && typeof values[0] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(values[0])) {
+                          try {
+                            const date = new Date(values[0]);
+                            const day = date.getDate();
+                            const month = date.getMonth() + 1;
+                            const year = date.getFullYear();
+                            const monthNames = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+                            displayValue = `${day} ${monthNames[month - 1]} ${year}`;
+                          } catch {
+                            displayValue = displayValue.substring(0, 50);
+                          }
+                        } else {
+                          displayValue = displayValue.substring(0, 50);
+                        }
+
+                        return (
+                          <td key={group.label} className={`py-3 px-4 text-sm ${values.length > 0 && typeof values[0] === 'number' ? 'text-right' : ''}`}>
+                            <span className={values.length === 0 ? "text-muted-foreground/40" : ""}>
+                              {displayValue}
+                            </span>
+                          </td>
+                        );
+                      })}
 
                     <td className="py-3 px-4">
                       <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${status.bg} ${status.color}`}>

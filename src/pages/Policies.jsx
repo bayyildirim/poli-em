@@ -394,7 +394,7 @@ export default function Policies() {
                             </div>
                           );
                         })}
-                        {allDataKeys.filter(k => !visibleColumns.includes(k.key)).map(k => (
+                        {allDataKeys.filter(k => !visibleColumns.includes(k.key) && !policeNoVariants.includes(k.key.toLowerCase())).map(k => (
                           <div key={k.key} className="flex items-center gap-2 p-2 bg-muted/30 rounded hover:bg-muted/50 transition-colors">
                             <span className="flex-1 text-sm text-muted-foreground">{k.label}</span>
                             <Button

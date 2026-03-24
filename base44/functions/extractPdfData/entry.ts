@@ -131,7 +131,11 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         : f.type === 'date'
         ? 'Tarih YYYY-MM-DD formatında'
         : 'Metin olarak';
-      return `- ${f.label} (key: "${f.key}"): ${typeDesc}${f.extraction_hint ? ' | İpucu: ' + f.extraction_hint : ''}`;
+      let hint = f.extraction_hint || '';
+      if (f.key === 'police_no') {
+        hint = 'Poliçe, Yenileme, Zeyil veya Ürün No alanlarından herhangi biri olabilir';
+      }
+      return `- ${f.label} (key: "${f.key}"): ${typeDesc}${hint ? ' | İpucu: ' + hint : ''}`;
     }).join('\n');
 
     const prompt = `Bu bir sigorta poliçesi PDF belgesidir. Aşağıdaki alanları belgeden aynen çıkar:

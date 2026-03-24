@@ -205,9 +205,20 @@ export default function Policies() {
       : <ChevronDown className="w-3 h-3 text-primary" />;
   };
 
-  // Calculate total premium from prim field
+  // Calculate total premium from prim field or first premium field in group
   const totalPremium = filteredAndSorted.reduce((sum, r) => {
-    const prem = r.extracted_data?.prim;
+    let prem = r.extracted_data?.prim;
+    
+    // If prim not found, try to find first value from BRÜT PRİM group
+    if (!prem && columnGroups['BRÜT PRİM']) {
+      for (const key of columnGroups['BRÜT PRİM']) {
+        if (r.extracted_data?.[key]) {
+          prem = r.extracted_data[key];
+          break;
+        }
+      }
+    }
+    
     // Handle string numbers with thousand separators and Turkish formatting
     let numValue = 0;
     if (typeof prem === 'number') {

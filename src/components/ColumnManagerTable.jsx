@@ -1,13 +1,15 @@
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { X, Edit2, Trash2 } from 'lucide-react';
+import { X, Edit2, Trash2, GripVertical } from 'lucide-react';
 import { useState } from 'react';
+import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 
 export default function ColumnManagerTable({ columnGroups, allDataKeys, visibleColumns, onGroupsChange, onColumnsChange }) {
   const [editingGroup, setEditingGroup] = useState(null);
   const [editingName, setEditingName] = useState('');
   const [newGroupName, setNewGroupName] = useState('');
   const [draggingItem, setDraggingItem] = useState(null);
+  const [groups, setGroups] = useState(Object.entries(columnGroups));
 
   const handleAddGroup = () => {
     if (newGroupName.trim()) {
@@ -15,6 +17,7 @@ export default function ColumnManagerTable({ columnGroups, allDataKeys, visibleC
       onGroupsChange(newGroups);
       onColumnsChange([...visibleColumns, { label: newGroupName, subColumns: [] }]);
       setNewGroupName('');
+      setGroups(Object.entries(newGroups));
     }
   };
 
@@ -27,6 +30,7 @@ export default function ColumnManagerTable({ columnGroups, allDataKeys, visibleC
       onColumnsChange(visibleColumns.map(c => 
         typeof c === 'object' && c.label === oldName ? { ...c, label: newName } : c
       ));
+      setGroups(Object.entries(newGroups));
     }
     setEditingGroup(null);
   };
@@ -37,6 +41,7 @@ export default function ColumnManagerTable({ columnGroups, allDataKeys, visibleC
       delete newGroups[groupName];
       onGroupsChange(newGroups);
       onColumnsChange(visibleColumns.filter(c => !(typeof c === 'object' && c.label === groupName)));
+      setGroups(Object.entries(newGroups));
     }
   };
 
@@ -58,6 +63,7 @@ export default function ColumnManagerTable({ columnGroups, allDataKeys, visibleC
           ? { ...c, subColumns: newGroups[groupName] } 
           : c
       ));
+      setGroups(Object.entries(newGroups));
     }
     setDraggingItem(null);
   };
@@ -70,6 +76,7 @@ export default function ColumnManagerTable({ columnGroups, allDataKeys, visibleC
       delete newGroups[groupName];
       onGroupsChange(newGroups);
       onColumnsChange(visibleColumns.filter(c => !(typeof c === 'object' && c.label === groupName)));
+      setGroups(Object.entries(newGroups));
     } else {
       onGroupsChange(newGroups);
       onColumnsChange(visibleColumns.map(c => 
@@ -77,111 +84,150 @@ export default function ColumnManagerTable({ columnGroups, allDataKeys, visibleC
           ? { ...c, subColumns: newGroups[groupName] } 
           : c
       ));
+      setGroups(Object.entries(newGroups));
     }
   };
 
   const getUsedSystemCols = () => {
     const used = new Set();
-    Object.values(columnGroups).forEach(cols => {
-      cols.forEach(col => used.add(col));
+    groups.forEach(([_, subColumns]) => {
+      subColumns.forEach(col => used.add(col));
     });
     return used;
   };
 
   const usedCols = getUsedSystemCols();
 
+  const handleDragEndGroups = (result) => {
+    const { source, destination } = result;
+    if (!destination || source.index === destination.index) return;
+
+    const newGroups = Array.from(groups);
+    const [moved] = newGroups.splice(source.index, 1);
+    newGroups.splice(destination.index, 0, moved);
+    setGroups(newGroups);
+
+    const newColumnGroups = Object.fromEntries(newGroups);
+    onGroupsChange(newColumnGroups);
+  };
+
   return (
     <div className="space-y-6">
       {/* Ana Sütunlar Tablosu */}
       <div>
         <h3 className="font-semibold mb-3 text-sm">ANA SÜTUNLAR</h3>
-        <div className="overflow-x-auto border border-border rounded-lg">
-          <table className="w-full text-sm">
-            <tbody>
-              {Object.entries(columnGroups).map(([groupName, subColumns]) => (
-                <tr key={groupName} className="border-b border-border hover:bg-muted/30">
-                  {/* Ana Sütun Adı */}
-                  <td className="p-4 font-semibold text-foreground w-40 bg-muted/50">
-                    {editingGroup === groupName ? (
-                      <div className="flex gap-2">
-                        <Input
-                          value={editingName}
-                          onChange={(e) => setEditingName(e.target.value)}
-                          className="h-7 text-xs"
-                          onKeyPress={(e) => {
-                            if (e.key === 'Enter') handleRenameGroup(groupName, editingName);
-                          }}
-                        />
-                        <Button
-                          size="sm"
-                          className="h-7 text-xs px-2"
-                          onClick={() => handleRenameGroup(groupName, editingName)}
-                        >
-                          Kaydet
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between">
-                        <span>{groupName}</span>
-                        <div className="flex gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 w-6 p-0"
-                            onClick={() => {
-                              setEditingGroup(groupName);
-                              setEditingName(groupName);
-                            }}
-                          >
-                            <Edit2 className="w-3 h-3" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 w-6 p-0 text-red-500"
-                            onClick={() => handleDeleteGroup(groupName)}
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </Button>
-                        </div>
+        <DragDropContext onDragEnd={handleDragEndGroups}>
+          <Droppable droppableId="groups-list">
+            {(provided) => (
+              <div
+                {...provided.droppableProps}
+                ref={provided.innerRef}
+                className="space-y-2"
+              >
+                {groups.map(([groupName, subColumns], index) => (
+                  <Draggable key={groupName} draggableId={groupName} index={index}>
+                    {(provided) => (
+                      <div
+                        ref={provided.innerRef}
+                        {...provided.draggableProps}
+                        className="overflow-x-auto border border-border rounded-lg bg-white"
+                      >
+                        <table className="w-full text-sm">
+                          <tbody>
+                            <tr className="border-b border-border hover:bg-muted/30">
+                              <td className="p-4 font-semibold text-foreground w-12 bg-muted/50">
+                                <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing">
+                                  <GripVertical className="w-4 h-4 text-muted-foreground" />
+                                </div>
+                              </td>
+                              
+                              <td className="p-4 font-semibold text-foreground flex-1 bg-muted/50">
+                                {editingGroup === groupName ? (
+                                  <div className="flex gap-2">
+                                    <Input
+                                      value={editingName}
+                                      onChange={(e) => setEditingName(e.target.value)}
+                                      className="h-7 text-xs"
+                                      onKeyPress={(e) => {
+                                        if (e.key === 'Enter') handleRenameGroup(groupName, editingName);
+                                      }}
+                                    />
+                                    <Button
+                                      size="sm"
+                                      className="h-7 text-xs px-2"
+                                      onClick={() => handleRenameGroup(groupName, editingName)}
+                                    >
+                                      Kaydet
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center justify-between">
+                                    <span>{groupName}</span>
+                                    <div className="flex gap-1">
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 w-6 p-0"
+                                        onClick={() => {
+                                          setEditingGroup(groupName);
+                                          setEditingName(groupName);
+                                        }}
+                                      >
+                                        <Edit2 className="w-3 h-3" />
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 w-6 p-0 text-red-500"
+                                        onClick={() => handleDeleteGroup(groupName)}
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </Button>
+                                    </div>
+                                  </div>
+                                )}
+                              </td>
+
+                              <td 
+                                className="p-4 bg-red-50 border-l border-border min-h-[60px]"
+                                onDragOver={handleDragOver}
+                                onDrop={() => handleDropOnGroup(groupName)}
+                              >
+                                <div className="flex flex-wrap gap-2">
+                                  {subColumns.length === 0 ? (
+                                    <span className="text-muted-foreground text-xs italic">Sütun eklemek için sürükleyin</span>
+                                  ) : (
+                                    subColumns.map(subCol => (
+                                      <div
+                                        key={subCol}
+                                        className="inline-flex items-center gap-1.5 px-2 py-1 bg-red-100 text-red-700 rounded text-xs border border-red-200"
+                                      >
+                                        <span>{subCol}</span>
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="h-4 w-4 p-0 hover:text-red-900"
+                                          onClick={() => handleRemoveSubColumn(groupName, subCol)}
+                                        >
+                                          <X className="w-3 h-3" />
+                                        </Button>
+                                      </div>
+                                    ))
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
                       </div>
                     )}
-                  </td>
-
-                  {/* Sistem Sütunları (Alt sütunlar) */}
-                  <td 
-                    className="p-4 bg-red-50 border-l border-border min-h-[60px]"
-                    onDragOver={handleDragOver}
-                    onDrop={() => handleDropOnGroup(groupName)}
-                  >
-                    <div className="flex flex-wrap gap-2">
-                      {subColumns.length === 0 ? (
-                        <span className="text-muted-foreground text-xs italic">Sütun eklemek için sürükleyin</span>
-                      ) : (
-                        subColumns.map(subCol => (
-                          <div
-                            key={subCol}
-                            className="inline-flex items-center gap-1.5 px-2 py-1 bg-red-100 text-red-700 rounded text-xs border border-red-200"
-                          >
-                            <span>{subCol}</span>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-4 w-4 p-0 hover:text-red-900"
-                              onClick={() => handleRemoveSubColumn(groupName, subCol)}
-                            >
-                              <X className="w-3 h-3" />
-                            </Button>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </Draggable>
+                ))}
+                {provided.placeholder}
+              </div>
+            )}
+          </Droppable>
+        </DragDropContext>
       </div>
 
       {/* Yeni Ana Sütun Ekle */}

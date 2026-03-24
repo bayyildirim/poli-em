@@ -8,7 +8,7 @@ Deno.serve(async (req) => {
     body = await req.json();
   } catch (_) {}
 
-  const { record_id, file_url, policy_type_id } = body;
+  const { record_id, file_url } = body;
 
   try {
     const user = await base44.auth.me();
@@ -19,30 +19,87 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Bu işlem için yetkiniz yok' }, { status: 403 });
     }
 
-    if (!record_id || !file_url || !policy_type_id) {
-      return Response.json({ error: 'Eksik parametreler: record_id, file_url, policy_type_id gerekli' }, { status: 400 });
-    }
-
-    // Get policy type with extraction fields
-    const policyTypes = await base44.asServiceRole.entities.PolicyType.filter({ id: policy_type_id });
-    if (!policyTypes || policyTypes.length === 0) {
-      return Response.json({ error: 'Poliçe türü bulunamadı' }, { status: 404 });
-    }
-    const policyType = policyTypes[0];
-    const fields = policyType.extraction_fields || [];
-
-    if (fields.length === 0) {
-      await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-        extraction_status: 'failed',
-        extraction_error: 'Bu poliçe türü için çıkarılacak alan tanımlanmamış'
-      });
-      return Response.json({ error: 'Alan tanımı yok' }, { status: 400 });
+    if (!record_id || !file_url) {
+      return Response.json({ error: 'Eksik parametreler: record_id, file_url gerekli' }, { status: 400 });
     }
 
     // Update status to processing
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
       extraction_status: 'processing'
     });
+
+    // Get current record
+    const records = await base44.asServiceRole.entities.PolicyRecord.filter({ id: record_id });
+    const record = records[0];
+
+    if (!record) {
+      return Response.json({ error: 'Kayıt bulunamadı' }, { status: 404 });
+    }
+
+    let policyType;
+    let company;
+    let fields = [];
+
+    // If policy_type_id is already set, use it. Otherwise, auto-detect from PDF.
+    if (record.policy_type_id) {
+      const policyTypes = await base44.asServiceRole.entities.PolicyType.filter({ id: record.policy_type_id });
+      if (!policyTypes || policyTypes.length === 0) {
+        throw new Error('Poliçe türü bulunamadı');
+      }
+      policyType = policyTypes[0];
+      fields = policyType.extraction_fields || [];
+    } else {
+      // Auto-detect company and policy type from PDF
+      const detectionPrompt = `Bu bir sigorta poliçesi PDF belgesidir.
+      
+Lütfen aşağıdakileri belirle:
+1. Hangi sigorta şirketi tarafından düzenlenmiştir? (örn: Axa, Allianz, Zurich, Mapfre, Ergo, etc.)
+2. Bu poliçe hangi türdedir? (örn: Kasko, Trafik, Dask, Konut, Sağlık, etc.)
+
+JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
+
+      const detectionResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
+        prompt: detectionPrompt,
+        file_urls: [file_url],
+        response_json_schema: {
+          type: 'object',
+          properties: {
+            company_name: { type: 'string' },
+            policy_type_name: { type: 'string' }
+          }
+        }
+      });
+
+      // Find matching company
+      const companies = await base44.asServiceRole.entities.Company.filter({});
+      company = companies.find(c => c.name.toLowerCase().includes(detectionResult.company_name.toLowerCase()));
+
+      if (!company) {
+        throw new Error(`Şirket bulunamadı: ${detectionResult.company_name}`);
+      }
+
+      // Find matching policy type
+      const policyTypes = await base44.asServiceRole.entities.PolicyType.filter({ company_id: company.id });
+      policyType = policyTypes.find(pt => pt.name.toLowerCase().includes(detectionResult.policy_type_name.toLowerCase()));
+
+      if (!policyType) {
+        throw new Error(`Poliçe türü bulunamadı: ${detectionResult.policy_type_name}`);
+      }
+
+      // Update record with detected company and policy type
+      await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+        company_id: company.id,
+        company_name: company.name,
+        policy_type_id: policyType.id,
+        policy_type_name: policyType.name
+      });
+
+      fields = policyType.extraction_fields || [];
+    }
+
+    if (fields.length === 0) {
+      throw new Error('Bu poliçe türü için çıkarılacak alan tanımlanmamış');
+    }
 
     // Build JSON schema for extraction
     const properties = {};

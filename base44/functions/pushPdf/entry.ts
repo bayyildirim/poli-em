@@ -20,26 +20,19 @@ Deno.serve(async (req) => {
     return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
-  const { branch_id, company_id, policy_type_id, file_name, file_base64 } = body;
+  const { branch_id, file_name, file_base64 } = body;
 
-  if (!branch_id || !company_id || !policy_type_id || !file_name || !file_base64) {
-    return Response.json({ error: 'Eksik parametreler: branch_id, company_id, policy_type_id, file_name, file_base64 gerekli' }, { status: 400 });
+  if (!branch_id || !file_name || !file_base64) {
+    return Response.json({ error: 'Eksik parametreler: branch_id, file_name, file_base64 gerekli' }, { status: 400 });
   }
 
   try {
-    // Fetch related names for denormalization
-    const [branches, companies, policyTypes] = await Promise.all([
-      base44.asServiceRole.entities.Branch.filter({ id: branch_id }),
-      base44.asServiceRole.entities.Company.filter({ id: company_id }),
-      base44.asServiceRole.entities.PolicyType.filter({ id: policy_type_id }),
-    ]);
-
+    // Fetch branch
+    const branches = await base44.asServiceRole.entities.Branch.filter({ id: branch_id });
     const branch = branches[0];
-    const company = companies[0];
-    const policyType = policyTypes[0];
 
-    if (!branch || !company || !policyType) {
-      return Response.json({ error: 'Şube, şirket veya poliçe türü bulunamadı' }, { status: 404 });
+    if (!branch) {
+      return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
     // Convert base64 to binary and upload
@@ -52,25 +45,20 @@ Deno.serve(async (req) => {
 
     const { file_url } = await base44.asServiceRole.integrations.Core.UploadFile({ file: blob });
 
-    // Create policy record
+    // Create policy record WITHOUT company_id and policy_type_id (will be auto-detected)
     const record = await base44.asServiceRole.entities.PolicyRecord.create({
       branch_id,
       branch_name: branch.name,
-      company_id,
-      company_name: company.name,
-      policy_type_id,
-      policy_type_name: policyType.name,
       file_name,
       file_url,
       extraction_status: 'pending',
       uploaded_by: 'watcher-agent',
     });
 
-    // Trigger extraction
+    // Trigger extraction (will auto-detect company and policy type from PDF)
     base44.asServiceRole.functions.invoke('extractPdfData', {
       record_id: record.id,
       file_url,
-      policy_type_id,
     }).catch(console.error);
 
     return Response.json({ success: true, record_id: record.id });

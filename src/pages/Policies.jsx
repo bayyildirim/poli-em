@@ -453,7 +453,7 @@ export default function Policies() {
                        const values = group.subColumns.map(subCol => r.extracted_data?.[subCol]).filter(v => v != null);
                        let displayValue = values.length > 0 ? String(values[0]) : "—";
                        
-                       if (values.length > 0 && group.label === 'BRÜT PRİM' && typeof values[0] === 'number') {
+                       if (values.length > 0 && typeof values[0] === 'number') {
                          displayValue = new Intl.NumberFormat('tr-TR').format(values[0]) + ' TL';
                        } else {
                          displayValue = displayValue.substring(0, 50);

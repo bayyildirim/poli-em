@@ -460,7 +460,7 @@ export default function Policies() {
                        }
                        
                        return (
-                         <td key={group.label} className="py-3 px-4 text-sm">
+                         <td key={group.label} className={`py-3 px-4 text-sm ${values.length > 0 && typeof values[0] === 'number' ? 'text-right' : ''}`}>
                            <span className={values.length === 0 ? "text-muted-foreground/40" : ""}>
                              {displayValue}
                            </span>

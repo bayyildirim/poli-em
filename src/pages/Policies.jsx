@@ -247,7 +247,7 @@ export default function Policies() {
             <div>
               <p className="text-muted-foreground text-sm">Toplam Brüt Prim</p>
               <p className="text-3xl font-bold text-primary mt-1">
-                {new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(totalPremium)}
+                {new Intl.NumberFormat('tr-TR').format(totalPremium)} TL
               </p>
             </div>
             <div className="text-right">

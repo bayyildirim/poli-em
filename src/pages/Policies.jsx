@@ -451,7 +451,12 @@ export default function Policies() {
                     )}
                     {visibleColumns.filter(col => typeof col === 'object').map(group => {
                        const values = group.subColumns.map(subCol => r.extracted_data?.[subCol]).filter(v => v != null);
-                       const displayValue = values.length > 0 ? String(values[0]) : "—";
+                       let displayValue = values.length > 0 ? String(values[0]) : "—";
+                       
+                       if (values.length > 0 && group.label === 'BRÜT PRİM' && typeof values[0] === 'number') {
+                         displayValue = new Intl.NumberFormat('tr-TR').format(values[0]) + ' TL';
+                       }
+                       
                        return (
                          <td key={group.label} className="py-3 px-4 text-sm">
                            <span className={values.length === 0 ? "text-muted-foreground/40" : ""}>

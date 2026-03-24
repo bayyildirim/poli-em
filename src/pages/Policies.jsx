@@ -394,7 +394,7 @@ export default function Policies() {
                             </div>
                           );
                         })}
-                        {allDataKeys.filter(k => !visibleColumns.includes(k.key) && !policeNoVariants.includes(k.key.toLowerCase())).map(k => (
+                        {allDataKeys.filter(k => !visibleColumns.includes(k.key)).map(k => (
                           <div key={k.key} className="flex items-center gap-2 p-2 bg-muted/30 rounded hover:bg-muted/50 transition-colors">
                             <span className="flex-1 text-sm text-muted-foreground">{k.label}</span>
                             <Button
@@ -501,7 +501,7 @@ export default function Policies() {
                     <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
                   </th>
                 )}
-                {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col) && !policeNoVariants.includes(col.toLowerCase())).map(col => {
+                {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => {
                    const dataKey = allDataKeys.find(k => k.key === col);
                    const label = dataKey?.label || col;
                    return (
@@ -549,7 +549,7 @@ export default function Policies() {
                         <Badge variant="secondary" className="text-xs">{r.policy_type_name || '-'}</Badge>
                       </td>
                     )}
-                    {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col) && !policeNoVariants.includes(col.toLowerCase())).map(col => {
+                    {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => {
                       const value = r.extracted_data?.[col];
                       const field = allDataKeys.find(k => k.key === col);
                       let displayValue = "—";

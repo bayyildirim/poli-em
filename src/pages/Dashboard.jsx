@@ -37,6 +37,11 @@ export default function Dashboard() {
   const completedRecords = filteredRecords.filter(r => r.extraction_status === 'completed');
   const pendingRecords = filteredRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing');
   const failedRecords = filteredRecords.filter(r => r.extraction_status === 'failed');
+  
+  const totalPremium = filteredRecords.reduce((sum, r) => {
+    const prem = r.extracted_data?.brüt_prim;
+    return sum + (typeof prem === 'number' ? prem : 0);
+  }, 0);
 
   // Branch production stats
   const branchStats = branches.map(b => {
@@ -89,7 +94,7 @@ export default function Dashboard() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="p-5">
             <div className="flex items-start justify-between">
@@ -99,6 +104,22 @@ export default function Dashboard() {
               </div>
               <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
                 <FileText className="w-5 h-5 text-primary" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm bg-gradient-to-br from-primary/5 to-primary/10">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Toplam Prim</p>
+                <p className="text-2xl font-bold text-primary mt-1">
+                  {new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(totalPremium)}
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
+                <TrendingUp className="w-5 h-5 text-primary" />
               </div>
             </div>
           </CardContent>

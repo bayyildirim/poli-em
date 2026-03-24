@@ -1,153 +1,189 @@
 #!/usr/bin/env python3
 """
-PoliçeVeri - Klasör İzleme Scripti
-====================================
-Bu script belirlenen klasörleri izler ve yeni PDF dosyaları
-geldiğinde otomatik olarak PoliçeVeri sistemine gönderir.
-
-Gereksinimler:
-    pip install watchdog requests
-
-Kullanım:
-    python watcher.py
+PoliçeVeri - Klasör İzleme Script
+PDF dosyalarını izlenilen klasörlerden otomatik olarak sisteme yükler.
 """
 
 import os
 import time
 import base64
-import json
 import requests
+import json
+from pathlib import Path
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
 
-# ============================================================
-# YAPILANDIRMA - Kendi bilgilerinizle güncelleyin
-# ============================================================
+# ==================== CONFIGURATION ====================
 CONFIG = {
-    "api_url": "BURAYA_FONKSIYON_URL_YAZIN",  # Dashboard > Code > Functions > pushPdf URL'si
-    "agent_token": "BURAYA_AGENT_SECRET_TOKEN_YAZIN",  # Dashboard > Settings > Secrets
-
-    # İzlenecek klasörler listesi
-    # Her klasör için branch_id, company_id, policy_type_id belirtin
+    "api_url": "https://api.base44.com/api/apps/YOUR_APP_ID/functions/pushPdf",
+    "agent_token": "YOUR_AGENT_SECRET_TOKEN_HERE",
+    
     "watched_folders": [
         {
-            "path": r"C:\Policeler\Istanbul",
-            "branch_id": "SUBE_ID",
-            "company_id": "SIRKET_ID",
-            "policy_type_id": "POLICE_TURU_ID",
-            "label": "İstanbul Şubesi"
+            "path": r"C:\Policeler\Pelin",
+            "branch_id": "69c2d57b9bec06e14de5cfc2",
+            "label": "Pelin Şubesi"
         },
-        # Başka klasör eklemek için kopyalayın:
+        # Başka şubeler için ekleyin:
         # {
-        #     "path": r"C:\Policeler\Ankara",
-        #     "branch_id": "ANKARA_SUBE_ID",
-        #     "company_id": "SIRKET_ID",
-        #     "policy_type_id": "POLICE_TURU_ID",
-        #     "label": "Ankara Şubesi"
+        #     "path": r"C:\Policeler\Istanbul",
+        #     "branch_id": "SUBE_ID_2",
+        #     "label": "İstanbul Şubesi"
         # },
     ]
 }
-# ============================================================
-
-def send_pdf(file_path, folder_config):
-    """PDF dosyasını API'ye gönderir."""
-    file_name = os.path.basename(file_path)
-    print(f"[→] Gönderiliyor: {file_name} ({folder_config['label']})")
-
-    with open(file_path, "rb") as f:
-        file_base64 = base64.b64encode(f.read()).decode("utf-8")
-
-    payload = {
-        "branch_id": folder_config["branch_id"],
-        "company_id": folder_config["company_id"],
-        "policy_type_id": folder_config["policy_type_id"],
-        "file_name": file_name,
-        "file_base64": file_base64,
-    }
-
-    headers = {
-        "Content-Type": "application/json",
-        "x-agent-token": CONFIG["agent_token"],
-    }
-
-    response = requests.post(CONFIG["api_url"], json=payload, headers=headers, timeout=120)
-    result = response.json()
-
-    if response.status_code == 200 and result.get("success"):
-        print(f"[✓] Başarılı: {file_name} → Kayıt ID: {result.get('record_id')}")
-    else:
-        print(f"[✗] Hata: {file_name} → {result.get('error', 'Bilinmeyen hata')}")
-
+# ========================================================
 
 class PDFHandler(FileSystemEventHandler):
-    def __init__(self, folder_config):
-        self.folder_config = folder_config
-        self.processed = set()
-
+    """PDF dosyalarını izler ve karşıya yükler."""
+    
+    def __init__(self, config):
+        self.config = config
+        self.uploaded_files = set()
+    
     def on_created(self, event):
+        """Yeni dosya eklendiğinde tetiklenir."""
         if event.is_directory:
             return
-        path = event.src_path
-        if path.lower().endswith(".pdf") and path not in self.processed:
-            # Dosyanın tamamen yazılmasını bekle
-            time.sleep(1)
-            if os.path.exists(path) and os.path.getsize(path) > 0:
-                self.processed.add(path)
-                send_pdf(path, self.folder_config)
-
-    def on_moved(self, event):
-        """Taşınan/yeniden adlandırılan dosyaları da yakala."""
-        if event.is_directory:
+        
+        file_path = event.src_path
+        if not file_path.lower().endswith('.pdf'):
             return
-        path = event.dest_path
-        if path.lower().endswith(".pdf") and path not in self.processed:
+        
+        # Dosya tamamen yazıldığına emin olmak için biraz bekle
+        time.sleep(1)
+        
+        # Dosya boyutunun değişmediğinden emin olmak için tekrar bekle
+        try:
+            initial_size = os.path.getsize(file_path)
             time.sleep(1)
-            if os.path.exists(path) and os.path.getsize(path) > 0:
-                self.processed.add(path)
-                send_pdf(path, self.folder_config)
-
+            current_size = os.path.getsize(file_path)
+            
+            if initial_size != current_size:
+                print(f"⏳ {Path(file_path).name} hala yazılıyor, biraz sonra tekrar deneneceği...")
+                return
+        except OSError:
+            return
+        
+        # Dizini kontrol et - hangi şubenin klasörü
+        branch_config = self._get_branch_config(file_path)
+        if not branch_config:
+            print(f"❌ {Path(file_path).name} - Eşleşen şube klasörü bulunamadı")
+            return
+        
+        print(f"📄 Bulundu: {Path(file_path).name}")
+        self._upload_pdf(file_path, branch_config)
+    
+    def _get_branch_config(self, file_path):
+        """Dosyanın hangi şube klasöründe olduğunu belirle."""
+        file_path = Path(file_path).resolve()
+        
+        for folder in self.config["watched_folders"]:
+            folder_path = Path(folder["path"]).resolve()
+            try:
+                file_path.relative_to(folder_path)
+                return folder
+            except ValueError:
+                continue
+        
+        return None
+    
+    def _upload_pdf(self, file_path, branch_config):
+        """PDF'i API'ye yükle."""
+        try:
+            file_name = Path(file_path).name
+            
+            # Dosyayı base64 kodla
+            with open(file_path, 'rb') as f:
+                file_content = f.read()
+            file_base64 = base64.b64encode(file_content).decode('utf-8')
+            
+            # API'ye gönder
+            headers = {
+                'x-agent-token': self.config["agent_token"],
+                'Content-Type': 'application/json'
+            }
+            
+            payload = {
+                "branch_id": branch_config["branch_id"],
+                "file_name": file_name,
+                "file_base64": file_base64
+            }
+            
+            print(f"⬆️  Yükleniyor: {file_name} ({branch_config['label']})")
+            
+            response = requests.post(
+                self.config["api_url"],
+                json=payload,
+                headers=headers,
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                result = response.json()
+                print(f"✅ Başarıyla yüklendi! Kayıt ID: {result.get('record_id')}")
+                print(f"   Veri çıkarma başlatıldı...")
+                self.uploaded_files.add(file_path)
+            else:
+                print(f"❌ Yükleme hatalı: {response.status_code}")
+                print(f"   Hata: {response.text}")
+        
+        except Exception as e:
+            print(f"❌ Hata: {str(e)}")
 
 def main():
-    print("=" * 50)
-    print("  PoliçeVeri - Klasör İzleme Scripti")
-    print("=" * 50)
-
-    if "BURAYA" in CONFIG["api_url"] or "BURAYA" in CONFIG["agent_token"]:
-        print("\n[!] HATA: Lütfen CONFIG bölümündeki bilgileri doldurun!")
-        print("    api_url ve agent_token ayarlanmamış.\n")
+    """Ana program."""
+    print("=" * 60)
+    print("🔍 PoliçeVeri - Klasör İzleme Scripti")
+    print("=" * 60)
+    
+    # Config kontrol et
+    if CONFIG["agent_token"] == "YOUR_AGENT_SECRET_TOKEN_HERE":
+        print("\n⚠️  HATA: AGENT_SECRET_TOKEN ayarlanmamış!")
+        print("   1. Dashboard → Settings → Secrets")
+        print("   2. AGENT_SECRET_TOKEN değerini kopyalayın")
+        print("   3. Scriptte bu satırı düzenleyin:")
+        print('      "agent_token": "KOPYALANAN_TOKEN"')
         return
-
-    observers = []
+    
+    if CONFIG["api_url"] == "https://api.base44.com/api/apps/YOUR_APP_ID/functions/pushPdf":
+        print("\n⚠️  HATA: API_URL ayarlanmamış!")
+        print("   1. Dashboard → Code → Functions → pushPdf")
+        print("   2. URL'i kopyalayın")
+        print("   3. Scriptte bu satırı düzenleyin:")
+        print('      "api_url": "KOPYALANAN_URL"')
+        return
+    
+    # Klasörleri kontrol et
+    print("\n📂 İzlenecek Klasörler:")
     for folder in CONFIG["watched_folders"]:
-        path = folder["path"]
-        if not os.path.exists(path):
-            print(f"[!] Klasör bulunamadı, atlanıyor: {path}")
-            continue
-
-        handler = PDFHandler(folder)
-        observer = Observer()
-        observer.schedule(handler, path, recursive=False)
-        observer.start()
-        observers.append(observer)
-        print(f"[✓] İzleniyor: {path} → {folder['label']}")
-
-    if not observers:
-        print("[!] İzlenecek aktif klasör yok. CONFIG'i kontrol edin.")
-        return
-
-    print(f"\n[*] {len(observers)} klasör izleniyor. Durdurmak için Ctrl+C\n")
-
+        path = Path(folder["path"])
+        exists = "✅" if path.exists() else "❌"
+        print(f"   {exists} {folder['label']}: {folder['path']}")
+    
+    print("\n🚀 İzleme başlatılıyor...")
+    print("   Yeni PDF dosyaları otomatik olarak yüklenir.")
+    print("   Çıkmak için CTRL+C basın.\n")
+    
+    # Observer başlat
+    observer = Observer()
+    handler = PDFHandler(CONFIG)
+    
+    for folder in CONFIG["watched_folders"]:
+        folder_path = folder["path"]
+        os.makedirs(folder_path, exist_ok=True)
+        observer.schedule(handler, folder_path, recursive=False)
+    
+    observer.start()
+    
     try:
         while True:
-            time.sleep(5)
+            time.sleep(1)
     except KeyboardInterrupt:
-        print("\n[*] Durduruluyor...")
-        for obs in observers:
-            obs.stop()
-        for obs in observers:
-            obs.join()
-        print("[✓] Script durduruldu.")
-
+        print("\n\n⏹️  Script durduruldu.")
+        observer.stop()
+    
+    observer.join()
 
 if __name__ == "__main__":
     main()

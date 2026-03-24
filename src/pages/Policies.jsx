@@ -455,12 +455,14 @@ export default function Policies() {
                        
                        if (values.length > 0 && group.label === 'BRÜT PRİM' && typeof values[0] === 'number') {
                          displayValue = new Intl.NumberFormat('tr-TR').format(values[0]) + ' TL';
+                       } else {
+                         displayValue = displayValue.substring(0, 50);
                        }
                        
                        return (
                          <td key={group.label} className="py-3 px-4 text-sm">
                            <span className={values.length === 0 ? "text-muted-foreground/40" : ""}>
-                             {displayValue.substring(0, 50)}
+                             {displayValue}
                            </span>
                          </td>
                        );

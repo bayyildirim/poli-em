@@ -38,7 +38,8 @@ export default function Dashboard() {
   const pendingRecords = filteredRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing');
   const failedRecords = filteredRecords.filter(r => r.extraction_status === 'failed');
   
-  const totalPremium = completedRecords.reduce((sum, r) => {
+  // Calculate total premium from all completed records (bürt_prim field)
+  const totalPremium = records.filter(r => r.extraction_status === 'completed').reduce((sum, r) => {
     const prem = r.extracted_data?.bürt_prim;
     return sum + (typeof prem === 'number' ? prem : 0);
   }, 0);

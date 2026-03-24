@@ -254,120 +254,126 @@ export default function Policies() {
             {/* Column Manager Modal */}
             {showColumnManager && (
               <Dialog open={showColumnManager} onOpenChange={setShowColumnManager}>
-                <DialogContent>
+                <DialogContent className="max-w-md">
                   <DialogHeader>
                     <DialogTitle>Sütunları Yönet</DialogTitle>
                   </DialogHeader>
-                  <DragDropContext
-                    onDragEnd={(result) => {
-                      const { source, destination } = result;
-                      if (!destination) return;
-                      const newColumns = Array.from(visibleColumns);
-                      const [movedItem] = newColumns.splice(source.index, 1);
-                      newColumns.splice(destination.index, 0, movedItem);
-                      setVisibleColumns(newColumns);
-                    }}
-                  >
-                    <Droppable droppableId="columns">
-                      {(provided) => (
-                        <div
-                          ref={provided.innerRef}
-                          {...provided.droppableProps}
-                          className="space-y-2"
-                        >
-                          {visibleColumns.map((col, index) => {
-                            const baseLabels = {
-                              file_name: 'Dosya',
-                              branch_name: 'Şube',
-                              company_name: 'Şirket',
-                              policy_type_name: 'Tür'
-                            };
-                            const label = baseLabels[col] || allDataKeys.find(k => k.key === col)?.label || col;
-                            return (
-                              <Draggable key={col} draggableId={col} index={index}>
-                                {(provided, snapshot) => (
-                                  <div
-                                    ref={provided.innerRef}
-                                    {...provided.draggableProps}
-                                    className={`flex items-center gap-2 p-2 rounded transition-colors ${
-                                      snapshot.isDragging ? 'bg-primary/10 shadow-md' : 'bg-muted/30'
-                                    }`}
-                                  >
-                                    <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing">
-                                      <GripVertical className="w-4 h-4 text-muted-foreground" />
-                                    </div>
-                                    <label className="cursor-pointer flex-1 text-sm font-medium">{label}</label>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-6 w-6"
-                                      onClick={() => setVisibleColumns(visibleColumns.filter(c => c !== col))}
-                                    >
-                                      <X className="w-3 h-3" />
-                                    </Button>
-                                  </div>
-                                )}
-                              </Draggable>
-                            );
-                          })}
-                          {provided.placeholder}
-                        </div>
-                      )}
-                    </Droppable>
-                  </DragDropContext>
+                  <div className="space-y-6 max-h-[60vh] overflow-y-auto">
+                    <div>
+                      <p className="text-sm font-semibold mb-3">Görünen Sütunlar</p>
+                      <DragDropContext
+                        onDragEnd={(result) => {
+                          const { source, destination } = result;
+                          if (!destination) return;
+                          const newColumns = Array.from(visibleColumns);
+                          const [movedItem] = newColumns.splice(source.index, 1);
+                          newColumns.splice(destination.index, 0, movedItem);
+                          setVisibleColumns(newColumns);
+                        }}
+                      >
+                        <Droppable droppableId="columns">
+                          {(provided, snapshot) => (
+                            <div
+                              ref={provided.innerRef}
+                              {...provided.droppableProps}
+                              className={`space-y-2 p-3 rounded-lg border ${snapshot.isDraggingOver ? 'bg-primary/5 border-primary/30' : 'border-border/50 bg-muted/10'}`}
+                            >
+                              {visibleColumns.map((col, index) => {
+                                const baseLabels = {
+                                  file_name: 'Dosya',
+                                  branch_name: 'Şube',
+                                  company_name: 'Şirket',
+                                  policy_type_name: 'Tür'
+                                };
+                                const label = baseLabels[col] || allDataKeys.find(k => k.key === col)?.label || col;
+                                return (
+                                  <Draggable key={col} draggableId={col} index={index}>
+                                    {(provided, snapshot) => (
+                                      <div
+                                        ref={provided.innerRef}
+                                        {...provided.draggableProps}
+                                        className={`flex items-center gap-2 px-3 py-2 rounded transition-colors ${
+                                          snapshot.isDragging ? 'bg-primary shadow-md' : 'bg-card border border-border'
+                                        }`}
+                                      >
+                                        <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing">
+                                          <GripVertical className={`w-4 h-4 ${snapshot.isDragging ? 'text-white' : 'text-muted-foreground'}`} />
+                                        </div>
+                                        <label className={`cursor-pointer flex-1 text-sm font-medium ${snapshot.isDragging ? 'text-white' : ''}`}>{label}</label>
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="h-5 w-5"
+                                          onClick={() => setVisibleColumns(visibleColumns.filter(c => c !== col))}
+                                        >
+                                          <X className="w-3 h-3" />
+                                        </Button>
+                                      </div>
+                                    )}
+                                  </Draggable>
+                                );
+                              })}
+                              {provided.placeholder}
+                            </div>
+                          )}
+                        </Droppable>
+                      </DragDropContext>
+                    </div>
 
-                  <div className="mt-4 pt-4 border-t border-border">
-                    <p className="text-sm font-semibold mb-3">Gizli Sütunlar</p>
-                    <div className="space-y-2 mb-4">
-                      {['file_name', 'branch_name', 'company_name', 'policy_type_name'].filter(col => !visibleColumns.includes(col)).map(col => {
-                        const labels = {
-                          file_name: 'Dosya',
-                          branch_name: 'Şube',
-                          company_name: 'Şirket',
-                          policy_type_name: 'Tür'
-                        };
-                        return (
-                          <div key={col} className="flex items-center gap-2 p-2 bg-muted/20 rounded">
-                            <label className="cursor-pointer flex-1 text-sm text-muted-foreground">{labels[col]}</label>
+                    <div>
+                      <p className="text-sm font-semibold mb-2">Gizli Sütunlar</p>
+                      <div className="space-y-1">
+                        {['file_name', 'branch_name', 'company_name', 'policy_type_name'].filter(col => !visibleColumns.includes(col)).map(col => {
+                          const labels = {
+                            file_name: 'Dosya',
+                            branch_name: 'Şube',
+                            company_name: 'Şirket',
+                            policy_type_name: 'Tür'
+                          };
+                          return (
+                            <div key={col} className="flex items-center gap-2 p-2 bg-muted/30 rounded hover:bg-muted/50 transition-colors">
+                              <span className="flex-1 text-sm text-muted-foreground">{labels[col]}</span>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-6 text-xs"
+                                onClick={() => setVisibleColumns([...visibleColumns, col])}
+                              >
+                                <Plus className="w-3 h-3 mr-1" />
+                                Ekle
+                              </Button>
+                            </div>
+                          );
+                        })}
+                        {allDataKeys.filter(k => !visibleColumns.includes(k.key)).map(k => (
+                          <div key={k.key} className="flex items-center gap-2 p-2 bg-muted/30 rounded hover:bg-muted/50 transition-colors">
+                            <span className="flex-1 text-sm text-muted-foreground">{k.label}</span>
                             <Button
                               variant="outline"
                               size="sm"
-                              className="h-7"
-                              onClick={() => setVisibleColumns([...visibleColumns, col])}
+                              className="h-6 text-xs"
+                              onClick={() => setVisibleColumns([...visibleColumns, k.key])}
                             >
                               <Plus className="w-3 h-3 mr-1" />
                               Ekle
                             </Button>
                           </div>
-                        );
-                      })}
-                      {allDataKeys.filter(k => !visibleColumns.includes(k.key)).map(k => (
-                        <div key={k.key} className="flex items-center gap-2 p-2 bg-muted/20 rounded">
-                          <label className="cursor-pointer flex-1 text-sm text-muted-foreground">{k.label}</label>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7"
-                            onClick={() => setVisibleColumns([...visibleColumns, k.key])}
-                          >
-                            <Plus className="w-3 h-3 mr-1" />
-                            Ekle
-                          </Button>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
 
-                    <div className="pt-4 border-t border-border">
-                      <p className="text-sm font-semibold mb-3">Yeni Sütun Ekle</p>
+                    <div>
+                      <p className="text-sm font-semibold mb-2">Yeni Sütun Ekle</p>
                       <div className="flex gap-2">
                         <Input
                           placeholder="Sütun adı..."
                           value={newColumnName}
                           onChange={(e) => setNewColumnName(e.target.value)}
-                          className="text-sm"
+                          className="text-sm h-8"
                         />
                         <Button
                           size="sm"
+                          className="h-8"
                           onClick={() => {
                             if (newColumnName.trim()) {
                               const columnKey = newColumnName.toLowerCase().replace(/\s+/g, '_');
@@ -376,8 +382,7 @@ export default function Policies() {
                             }
                           }}
                         >
-                          <Plus className="w-3 h-3 mr-1" />
-                          Ekle
+                          <Plus className="w-3 h-3" />
                         </Button>
                       </div>
                     </div>

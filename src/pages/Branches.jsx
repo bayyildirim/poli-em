@@ -55,6 +55,17 @@ export default function Branches() {
     loadData();
   };
 
+  const handleFolderSelect = async () => {
+    try {
+      const dirHandle = await window.showDirectoryPicker();
+      setForm(f => ({ ...f, folder_path: dirHandle.name }));
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        toast.error('Klasör seçilemedi');
+      }
+    }
+  };
+
   if (loading) return (
     <div className="flex items-center justify-center h-64">
       <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
@@ -156,7 +167,12 @@ export default function Branches() {
             </div>
             <div>
               <Label>Klasör Yolu</Label>
-              <Input className="mt-1" value={form.folder_path} onChange={e => setForm(f => ({ ...f, folder_path: e.target.value }))} placeholder="C:\Policeler\Istanbul" />
+              <div className="flex gap-2 mt-1">
+                <Input value={form.folder_path} onChange={e => setForm(f => ({ ...f, folder_path: e.target.value }))} placeholder="C:\Policeler\Istanbul" />
+                <Button type="button" variant="outline" onClick={handleFolderSelect} className="whitespace-nowrap">
+                  <FolderOpen className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
           </div>
           <DialogFooter>

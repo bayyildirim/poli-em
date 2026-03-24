@@ -511,13 +511,33 @@ export default function Policies() {
                         <Badge variant="secondary" className="text-xs">{r.policy_type_name || '-'}</Badge>
                       </td>
                     )}
-                    {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => (
-                      <td key={col} className="py-3 px-4 text-sm whitespace-nowrap">
-                        <span className={r.extracted_data?.[col] == null ? "text-muted-foreground/40" : ""}>
-                          {r.extracted_data?.[col] != null ? String(r.extracted_data[col]).substring(0, 30) : "—"}
-                        </span>
-                      </td>
-                    ))}
+                    {visibleColumns.filter(col => !['file_name', 'branch_name', 'company_name', 'policy_type_name'].includes(col)).map(col => {
+                      const value = r.extracted_data?.[col];
+                      const field = policyTypes.find(pt => pt.id === filterType)?.extraction_fields?.find(f => f.key === col);
+                      let displayValue = "—";
+                      
+                      if (value != null) {
+                        if (field?.type === 'currency') {
+                          displayValue = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(value);
+                        } else if (field?.type === 'date') {
+                          try {
+                            displayValue = new Date(value).toLocaleDateString('tr-TR');
+                          } catch {
+                            displayValue = String(value).substring(0, 30);
+                          }
+                        } else {
+                          displayValue = String(value).substring(0, 30);
+                        }
+                      }
+                      
+                      return (
+                        <td key={col} className="py-3 px-4 text-sm whitespace-nowrap">
+                          <span className={value == null ? "text-muted-foreground/40" : ""}>
+                            {displayValue}
+                          </span>
+                        </td>
+                      );
+                    })}
                     <td className="py-3 px-4">
                       <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${status.bg} ${status.color}`}>
                         <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />

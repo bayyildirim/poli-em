@@ -337,54 +337,9 @@ export default function Policies() {
                     onGroupsChange={setColumnGroups}
                     onColumnsChange={setVisibleColumns}
                   />
-                            onDragEnd={(result) => {
-                              const { source, destination } = result;
-                              if (!destination || source.index === destination.index) return;
-                              const newColumns = [...visibleColumns];
-                              const [movedItem] = newColumns.splice(source.index, 1);
-                              newColumns.splice(destination.index, 0, movedItem);
-                              setVisibleColumns(newColumns);
-                            }}
-                          >
-                            <Droppable droppableId="columns">
-                              {(provided, snapshot) => (
-                                <div
-                                  ref={provided.innerRef}
-                                  {...provided.droppableProps}
-                                  className={`space-y-2 p-3 rounded-lg border ${snapshot.isDraggingOver ? 'bg-primary/5 border-primary/30' : 'border-border/50 bg-muted/10'}`}
-                                >
-                                  {visibleColumns.map((col, index) => {
-                                    const isGroup = typeof col === 'object';
-                                    const baseLabels = { file_name: 'Dosya', branch_name: 'Şube', company_name: 'Şirket', policy_type_name: 'Tür' };
-                                    const label = isGroup ? col.label : (baseLabels[col] || col);
-                                    const colId = isGroup ? col.label : col;
-                                    return (
-                                      <Draggable key={colId} draggableId={colId} index={index}>
-                                        {(provided, snapshot) => (
-                                          <div ref={provided.innerRef} {...provided.draggableProps} className={`flex items-center gap-2 px-3 py-2 rounded transition-colors ${snapshot.isDragging ? 'bg-primary shadow-md' : 'bg-card border border-border'}`}>
-                                            <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing">
-                                              <GripVertical className={`w-4 h-4 ${snapshot.isDragging ? 'text-white' : 'text-muted-foreground'}`} />
-                                            </div>
-                                            <div className="flex-1">
-                                              <label className={`cursor-pointer text-sm font-medium ${snapshot.isDragging ? 'text-white' : ''}`}>{label}</label>
-                                            </div>
-                                            <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => setVisibleColumns(visibleColumns.filter((c, i) => i !== index))}>
-                                              <X className="w-3 h-3" />
-                                            </Button>
-                                          </div>
-                                        )}
-                                      </Draggable>
-                                    );
-                                  })}
-                                  {provided.placeholder}
-                                </div>
-                              )}
-                            </Droppable>
-                          </DragDropContext>
-                          </div>
-                          </DialogContent>
-                          </Dialog>
-                          )}
+                </DialogContent>
+              </Dialog>
+            )}
 
             {/* Training Modal */}
             {showTraining && (

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Upload, Search, Filter, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus } from 'lucide-react';
+import { Upload, Search, Filter, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, GripVertical } from 'lucide-react';
+import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -251,69 +252,112 @@ export default function Policies() {
 
             {/* Column Manager Modal */}
             {showColumnManager && (
-            <Dialog open={showColumnManager} onOpenChange={setShowColumnManager}>
-            <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Sütunları Yönet</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-3">
-              {/* Base columns */}
-              {['file_name', 'branch_name', 'company_name', 'policy_type_name'].map(col => {
-                const labels = {
-                  file_name: 'Dosya',
-                  branch_name: 'Şube',
-                  company_name: 'Şirket',
-                  policy_type_name: 'Tür'
-                };
-                return (
-                  <div key={col} className="flex items-center gap-2 p-2 bg-muted/30 rounded">
-                    <input
-                      type="checkbox"
-                      checked={visibleColumns.includes(col)}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setVisibleColumns([...visibleColumns, col]);
-                        } else {
-                          setVisibleColumns(visibleColumns.filter(c => c !== col));
-                        }
-                      }}
-                    />
-                    <label className="cursor-pointer flex-1">{labels[col]}</label>
-                  </div>
-                );
-              })}
+              <Dialog open={showColumnManager} onOpenChange={setShowColumnManager}>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Sütunları Yönet</DialogTitle>
+                  </DialogHeader>
+                  <DragDropContext
+                    onDragEnd={(result) => {
+                      const { source, destination } = result;
+                      if (!destination) return;
+                      const newColumns = Array.from(visibleColumns);
+                      const [movedItem] = newColumns.splice(source.index, 1);
+                      newColumns.splice(destination.index, 0, movedItem);
+                      setVisibleColumns(newColumns);
+                    }}
+                  >
+                    <Droppable droppableId="columns">
+                      {(provided) => (
+                        <div
+                          ref={provided.innerRef}
+                          {...provided.droppableProps}
+                          className="space-y-2"
+                        >
+                          {visibleColumns.map((col, index) => {
+                            const baseLabels = {
+                              file_name: 'Dosya',
+                              branch_name: 'Şube',
+                              company_name: 'Şirket',
+                              policy_type_name: 'Tür'
+                            };
+                            const label = baseLabels[col] || allDataKeys.find(k => k.key === col)?.label || col;
+                            return (
+                              <Draggable key={col} draggableId={col} index={index}>
+                                {(provided, snapshot) => (
+                                  <div
+                                    ref={provided.innerRef}
+                                    {...provided.draggableProps}
+                                    className={`flex items-center gap-2 p-2 rounded transition-colors ${
+                                      snapshot.isDragging ? 'bg-primary/10 shadow-md' : 'bg-muted/30'
+                                    }`}
+                                  >
+                                    <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing">
+                                      <GripVertical className="w-4 h-4 text-muted-foreground" />
+                                    </div>
+                                    <label className="cursor-pointer flex-1 text-sm font-medium">{label}</label>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6"
+                                      onClick={() => setVisibleColumns(visibleColumns.filter(c => c !== col))}
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </Button>
+                                  </div>
+                                )}
+                              </Draggable>
+                            );
+                          })}
+                          {provided.placeholder}
+                        </div>
+                      )}
+                    </Droppable>
+                  </DragDropContext>
 
-              {/* Data columns */}
-              <div className="mt-4 pt-4 border-t border-border">
-                <p className="text-sm font-semibold mb-3">Çıkarılan Alanlar</p>
-                {allDataKeys.map(k => (
-                  <div key={k.key} className="flex items-center gap-2 p-2 bg-muted/30 rounded">
-                    <input
-                      type="checkbox"
-                      checked={visibleColumns.includes(k.key)}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setVisibleColumns([...visibleColumns, k.key]);
-                        } else {
-                          setVisibleColumns(visibleColumns.filter(c => c !== k.key));
-                        }
-                      }}
-                    />
-                    <label className="cursor-pointer flex-1 text-sm">{k.label}</label>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      onClick={() => setShowTraining(k)}
-                    >
-                      <Plus className="w-3 h-3" />
-                    </Button>
+                  <div className="mt-4 pt-4 border-t border-border">
+                    <p className="text-sm font-semibold mb-3">Gizli Sütunlar</p>
+                    <div className="space-y-2">
+                      {['file_name', 'branch_name', 'company_name', 'policy_type_name'].filter(col => !visibleColumns.includes(col)).map(col => {
+                        const labels = {
+                          file_name: 'Dosya',
+                          branch_name: 'Şube',
+                          company_name: 'Şirket',
+                          policy_type_name: 'Tür'
+                        };
+                        return (
+                          <div key={col} className="flex items-center gap-2 p-2 bg-muted/20 rounded">
+                            <label className="cursor-pointer flex-1 text-sm text-muted-foreground">{labels[col]}</label>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7"
+                              onClick={() => setVisibleColumns([...visibleColumns, col])}
+                            >
+                              <Plus className="w-3 h-3 mr-1" />
+                              Ekle
+                            </Button>
+                          </div>
+                        );
+                      })}
+                      {allDataKeys.filter(k => !visibleColumns.includes(k.key)).map(k => (
+                        <div key={k.key} className="flex items-center gap-2 p-2 bg-muted/20 rounded">
+                          <label className="cursor-pointer flex-1 text-sm text-muted-foreground">{k.label}</label>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7"
+                            onClick={() => setVisibleColumns([...visibleColumns, k.key])}
+                          >
+                            <Plus className="w-3 h-3 mr-1" />
+                            Ekle
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
-            </DialogContent>
-            </Dialog>
+                </DialogContent>
+              </Dialog>
             )}
 
             {/* Training Modal */}

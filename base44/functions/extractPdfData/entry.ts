@@ -158,8 +158,24 @@ Kurallar:
       }
     });
 
+    // Normalize policy number variants into single 'police_no' field
+    const policeNoVariants = ['yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
+    const normalizedData = { ...result };
+    let policeNoValue = result.police_no;
+    
+    for (const variant of policeNoVariants) {
+      if (result[variant] && !policeNoValue) {
+        policeNoValue = result[variant];
+      }
+      delete normalizedData[variant];
+    }
+    
+    if (policeNoValue) {
+      normalizedData.police_no = policeNoValue;
+    }
+
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-      extracted_data: result,
+      extracted_data: normalizedData,
       extraction_status: 'completed',
       extraction_error: null
     });

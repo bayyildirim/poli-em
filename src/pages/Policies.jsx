@@ -537,11 +537,11 @@ export default function Policies() {
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </Button>
-                        {r.extraction_status === 'failed' && (user?.role === 'admin' || user?.role === 'operator') && (
+                        {(user?.role === 'admin' || user?.role === 'operator') && (
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 text-amber-500"
+                            className="h-7 w-7"
                             onClick={() => handleRetry(r)}
                             disabled={processingIds.has(r.id)}
                           >

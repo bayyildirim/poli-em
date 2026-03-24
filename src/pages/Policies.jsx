@@ -49,6 +49,8 @@ export default function Policies() {
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);
   const [newColumnName, setNewColumnName] = useState('');
+  const [newSubColumnName, setNewSubColumnName] = useState('');
+  const [editingGroupName, setEditingGroupName] = useState(null);
 
   useEffect(() => {
     localStorage.setItem('policiesVisibleColumns', JSON.stringify(visibleColumns));
@@ -368,17 +370,6 @@ export default function Policies() {
                                             variant="ghost"
                                             size="sm"
                                             className="h-6 text-xs"
-                                            onClick={() => {
-                                              const groupLabel = col.label;
-                                              const dialog = document.createElement('div');
-                                              const newSubColumn = prompt(`${groupLabel} grubuna eklenecek sütun adını girin:`);
-                                              if (newSubColumn) {
-                                                setColumnGroups({
-                                                  ...columnGroups,
-                                                  [groupLabel]: [...col.subColumns, newSubColumn]
-                                                });
-                                              }
-                                            }}
                                           >
                                             <Plus className="w-3 h-3" />
                                           </Button>
@@ -430,7 +421,7 @@ export default function Policies() {
                                 Adını Değiştir
                               </Button>
                             </div>
-                            <div className="space-y-1">
+                            <div className="space-y-1 mb-2">
                               {subColumns.map((subCol, idx) => (
                                 <div key={idx} className="flex items-center justify-between px-2 py-1.5 bg-muted/30 rounded text-xs">
                                   <span>{subCol}</span>
@@ -453,23 +444,66 @@ export default function Policies() {
                                 </div>
                               ))}
                             </div>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="w-full h-7 text-xs mt-2"
-                              onClick={() => {
-                                const newSubColumn = prompt(`${groupName} grubuna eklenecek sütun adını girin:`);
-                                if (newSubColumn && !subColumns.includes(newSubColumn)) {
-                                  setColumnGroups({
-                                    ...columnGroups,
-                                    [groupName]: [...subColumns, newSubColumn]
-                                  });
-                                }
-                              }}
-                            >
-                              <Plus className="w-3 h-3 mr-1" />
-                              Alt Sütun Ekle
-                            </Button>
+                            {editingGroupName === groupName ? (
+                              <div className="flex gap-2">
+                                <Input
+                                  placeholder="Sütun adı..."
+                                  value={newSubColumnName}
+                                  onChange={(e) => setNewSubColumnName(e.target.value)}
+                                  className="text-xs h-7"
+                                  onKeyPress={(e) => {
+                                    if (e.key === 'Enter' && newSubColumnName.trim()) {
+                                      setColumnGroups({
+                                        ...columnGroups,
+                                        [groupName]: [...subColumns, newSubColumnName.trim()]
+                                      });
+                                      setNewSubColumnName('');
+                                      setEditingGroupName(null);
+                                    }
+                                  }}
+                                />
+                                <Button
+                                  size="sm"
+                                  className="h-7 text-xs"
+                                  onClick={() => {
+                                    if (newSubColumnName.trim()) {
+                                      setColumnGroups({
+                                        ...columnGroups,
+                                        [groupName]: [...subColumns, newSubColumnName.trim()]
+                                      });
+                                      setNewSubColumnName('');
+                                      setEditingGroupName(null);
+                                    }
+                                  }}
+                                >
+                                  Ekle
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-7 text-xs"
+                                  onClick={() => {
+                                    setEditingGroupName(null);
+                                    setNewSubColumnName('');
+                                  }}
+                                >
+                                  İptal
+                                </Button>
+                              </div>
+                            ) : (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="w-full h-7 text-xs"
+                                onClick={() => {
+                                  setEditingGroupName(groupName);
+                                  setNewSubColumnName('');
+                                }}
+                              >
+                                <Plus className="w-3 h-3 mr-1" />
+                                Alt Sütun Ekle
+                              </Button>
+                            )}
                           </div>
                         ))}
                       </div>

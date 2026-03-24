@@ -333,6 +333,143 @@ export default function Policies() {
                     <DialogTitle>Sütunları Yönet</DialogTitle>
                   </DialogHeader>
                   <div className="space-y-6">
+                    <div className="grid grid-cols-2 gap-4 h-[70vh]">
+                      {/* Sol Taraf - Tanımlı Sütunlar */}
+                      <div className="flex flex-col border border-border rounded-lg overflow-hidden">
+                        <div className="bg-muted/50 p-3 border-b border-border">
+                          <p className="text-sm font-semibold">Tanımlı Sütunlar</p>
+                        </div>
+                        <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                          <DragDropContext
+                            onDragEnd={(result) => {
+                              const { source, destination } = result;
+                              if (!destination || source.index === destination.index) return;
+                              const newColumns = [...visibleColumns];
+                              const [movedItem] = newColumns.splice(source.index, 1);
+                              newColumns.splice(destination.index, 0, movedItem);
+                              setVisibleColumns(newColumns);
+                            }}
+                          >
+                            <Droppable droppableId="defined-columns">
+                              {(provided, snapshot) => (
+                                <div
+                                  ref={provided.innerRef}
+                                  {...provided.droppableProps}
+                                  className={`space-y-2 min-h-[200px] ${snapshot.isDraggingOver ? 'bg-primary/5' : ''}`}
+                                >
+                                  {visibleColumns.map((col, index) => {
+                                    const isGroup = typeof col === 'object';
+                                    const baseLabels = {
+                                      file_name: 'Dosya',
+                                      branch_name: 'Şube',
+                                      company_name: 'Şirket',
+                                      policy_type_name: 'Tür'
+                                    };
+                                    const label = isGroup ? col.label : (baseLabels[col] || col);
+                                    const colId = isGroup ? col.label : col;
+                                    return (
+                                      <Draggable key={colId} draggableId={colId} index={index}>
+                                        {(provided, snapshot) => (
+                                          <div
+                                            ref={provided.innerRef}
+                                            {...provided.draggableProps}
+                                            className={`p-2.5 rounded border ${
+                                              snapshot.isDragging ? 'bg-primary text-white border-primary shadow-lg' : 'bg-card border-border'
+                                            }`}
+                                          >
+                                            <div {...provided.dragHandleProps} className="flex items-center gap-2">
+                                              <GripVertical className={`w-3.5 h-3.5 ${snapshot.isDragging ? 'text-white' : 'text-muted-foreground'}`} />
+                                              <div className="flex-1">
+                                                <p className={`text-xs font-medium ${snapshot.isDragging ? 'text-white' : ''}`}>{label}</p>
+                                                {isGroup && col.subColumns.length > 0 && (
+                                                  <p className={`text-xs mt-1 ${snapshot.isDragging ? 'text-white/80' : 'text-muted-foreground'}`}>
+                                                    {col.subColumns.join(', ').substring(0, 30)}...
+                                                  </p>
+                                                )}
+                                              </div>
+                                            </div>
+                                          </div>
+                                        )}
+                                      </Draggable>
+                                    );
+                                  })}
+                                  {provided.placeholder}
+                                </div>
+                              )}
+                            </Droppable>
+                          </DragDropContext>
+                        </div>
+                      </div>
+
+                      {/* Sağ Taraf - Sistem Sütunları */}
+                      <div className="flex flex-col border border-border rounded-lg overflow-hidden">
+                        <div className="bg-muted/50 p-3 border-b border-border">
+                          <p className="text-sm font-semibold">Sistem Tanımlı Sütunlar</p>
+                        </div>
+                        <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                          <DragDropContext
+                            onDragEnd={(result) => {
+                              if (!result.destination) return;
+                              const systemColName = result.draggableId;
+                              const targetGroupLabel = result.destination.droppableId.replace('group-', '');
+                              const targetCol = visibleColumns.find(c => typeof c === 'object' && c.label === targetGroupLabel);
+                              
+                              if (targetCol && !targetCol.subColumns.includes(systemColName)) {
+                                const newVisibleColumns = visibleColumns.map(c => 
+                                  typeof c === 'object' && c.label === targetGroupLabel 
+                                    ? { ...c, subColumns: [...c.subColumns, systemColName] }
+                                    : c
+                                );
+                                setVisibleColumns(newVisibleColumns);
+                                
+                                const newColumnGroups = { ...columnGroups };
+                                if (!newColumnGroups[targetGroupLabel].includes(systemColName)) {
+                                  newColumnGroups[targetGroupLabel] = [...newColumnGroups[targetGroupLabel], systemColName];
+                                }
+                                setColumnGroups(newColumnGroups);
+                              }
+                            }}
+                          >
+                            <Droppable droppableId="system-columns" isDropDisabled={true}>
+                              {(provided) => (
+                                <div ref={provided.innerRef} {...provided.droppableProps} className="space-y-2">
+                                  {allDataKeys.map((key) => {
+                                    const isAlreadyUsed = visibleColumns.some(col => 
+                                      typeof col === 'object' && col.subColumns.includes(key.key)
+                                    );
+                                    return (
+                                      <Draggable key={key.key} draggableId={key.key} index={allDataKeys.indexOf(key)}>
+                                        {(provided, snapshot) => (
+                                          <div
+                                            ref={provided.innerRef}
+                                            {...provided.draggableProps}
+                                            {...provided.dragHandleProps}
+                                            className={`p-2.5 rounded border text-xs cursor-move transition-all ${
+                                              snapshot.isDragging 
+                                                ? 'bg-primary text-white border-primary shadow-lg' 
+                                                : isAlreadyUsed
+                                                ? 'bg-muted/30 border-border opacity-60'
+                                                : 'bg-card border-border hover:bg-muted/50'
+                                            }`}
+                                          >
+                                            <p className="font-medium">{key.key}</p>
+                                            {!isAlreadyUsed && <p className={`text-xs mt-0.5 ${snapshot.isDragging ? 'text-white/70' : 'text-muted-foreground'}`}>Sürükle ve bırak</p>}
+                                            {isAlreadyUsed && <p className="text-xs mt-0.5 opacity-70">Zaten kullanılıyor</p>}
+                                          </div>
+                                        )}
+                                      </Draggable>
+                                    );
+                                  })}
+                                  {provided.placeholder}
+                                </div>
+                              )}
+                            </Droppable>
+                          </DragDropContext>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Ana Sütunlar Tanımı */}
                     <div>
                       <p className="text-sm font-semibold mb-3">Görünen Sütunlar</p>
                       <DragDropContext
@@ -405,11 +542,27 @@ export default function Policies() {
 
                     <div>
                       <p className="text-sm font-semibold mb-3">Ana Sütunlar Tanımla</p>
-                      <div className="space-y-3 max-h-96 overflow-y-auto">
+                      <div className="space-y-3 max-h-96 overflow-y-auto" id="column-groups-section">
                         {Object.entries(columnGroups).map(([groupName, subColumns]) => (
-                          <div key={groupName} className="p-3 border border-border rounded-lg">
-                            <div className="flex items-center justify-between mb-2">
-                              <h4 className="font-medium text-sm">{groupName}</h4>
+                          <DragDropContext
+                            key={groupName}
+                            onDragEnd={(result) => {
+                              if (result.destination?.droppableId === `group-${groupName}`) {
+                                const systemColName = result.draggableId;
+                                if (!subColumns.includes(systemColName)) {
+                                  const updated = [...subColumns, systemColName];
+                                  const newGroups = { ...columnGroups, [groupName]: updated };
+                                  setColumnGroups(newGroups);
+                                  setVisibleColumns(visibleColumns.map(c => 
+                                    typeof c === 'object' && c.label === groupName ? { ...c, subColumns: updated } : c
+                                  ));
+                                }
+                              }
+                            }}
+                          >
+                            <div className="p-3 border border-border rounded-lg">
+                              <div className="flex items-center justify-between mb-2">
+                                <h4 className="font-medium text-sm">{groupName}</h4>
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -430,35 +583,44 @@ export default function Policies() {
                                 Adını Değiştir
                               </Button>
                             </div>
-                            <div className="space-y-1 mb-2">
-                              {subColumns.map((subCol, idx) => (
-                                <div key={idx} className="flex items-center justify-between px-2 py-1.5 bg-muted/30 rounded text-xs">
-                                  <span>{subCol}</span>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-4 w-4"
-                                    onClick={() => {
-                                      const updated = subColumns.filter((_, i) => i !== idx);
-                                      if (updated.length === 0) {
-                                        const newGroups = { ...columnGroups };
-                                        delete newGroups[groupName];
-                                        setColumnGroups(newGroups);
-                                        setVisibleColumns(visibleColumns.filter(c => !(typeof c === 'object' && c.label === groupName)));
-                                      } else {
-                                        const newGroups = { ...columnGroups, [groupName]: updated };
-                                        setColumnGroups(newGroups);
-                                        setVisibleColumns(visibleColumns.map(c => 
-                                          typeof c === 'object' && c.label === groupName ? { ...c, subColumns: updated } : c
-                                        ));
-                                      }
-                                    }}
-                                  >
-                                    <X className="w-3 h-3" />
-                                  </Button>
+                            <Droppable droppableId={`group-${groupName}`} type="SYSTEM_COLUMN">
+                              {(provided, snapshot) => (
+                                <div
+                                  ref={provided.innerRef}
+                                  {...provided.droppableProps}
+                                  className={`space-y-1 mb-2 p-2 rounded min-h-[40px] ${snapshot.isDraggingOver ? 'bg-primary/10 border border-primary/30' : 'bg-muted/30'}`}
+                                >
+                                  {subColumns.map((subCol, idx) => (
+                                    <div key={idx} className="flex items-center justify-between px-2 py-1.5 bg-card rounded text-xs border border-border/50">
+                                      <span>{subCol}</span>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-4 w-4"
+                                        onClick={() => {
+                                          const updated = subColumns.filter((_, i) => i !== idx);
+                                          if (updated.length === 0) {
+                                            const newGroups = { ...columnGroups };
+                                            delete newGroups[groupName];
+                                            setColumnGroups(newGroups);
+                                            setVisibleColumns(visibleColumns.filter(c => !(typeof c === 'object' && c.label === groupName)));
+                                          } else {
+                                            const newGroups = { ...columnGroups, [groupName]: updated };
+                                            setColumnGroups(newGroups);
+                                            setVisibleColumns(visibleColumns.map(c => 
+                                              typeof c === 'object' && c.label === groupName ? { ...c, subColumns: updated } : c
+                                            ));
+                                          }
+                                        }}
+                                      >
+                                        <X className="w-3 h-3" />
+                                      </Button>
+                                    </div>
+                                  ))}
+                                  {provided.placeholder}
                                 </div>
-                              ))}
-                            </div>
+                              )}
+                            </Droppable>
                             {editingGroupName === groupName ? (
                               <div className="flex gap-2">
                                 <Input
@@ -523,10 +685,11 @@ export default function Policies() {
                                 Alt Sütun Ekle
                               </Button>
                             )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                            </div>
+                            </DragDropContext>
+                            ))}
+                            </div>
+                            </div>
 
                     <div>
                       <p className="text-sm font-semibold mb-2">Yeni Ana Sütun Ekle</p>

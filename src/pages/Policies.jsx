@@ -208,7 +208,15 @@ export default function Policies() {
   // Calculate total premium from prim field
   const totalPremium = filteredAndSorted.reduce((sum, r) => {
     const prem = r.extracted_data?.prim;
-    const numValue = typeof prem === 'number' ? prem : (typeof prem === 'string' ? parseFloat(prem) : 0);
+    // Handle string numbers with thousand separators and Turkish formatting
+    let numValue = 0;
+    if (typeof prem === 'number') {
+      numValue = prem;
+    } else if (typeof prem === 'string') {
+      // Remove spaces and commas, replace Turkish decimal comma with dot
+      const cleaned = prem.replace(/\s/g, '').replace(/,/g, '.');
+      numValue = parseFloat(cleaned);
+    }
     return sum + (isNaN(numValue) ? 0 : numValue);
   }, 0);
 

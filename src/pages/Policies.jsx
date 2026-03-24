@@ -475,7 +475,14 @@ export default function Policies() {
                       </div>
                     </td>
                     <td className="py-3 px-4 text-muted-foreground text-xs whitespace-nowrap">
-                      {r.created_date ? new Date(r.created_date).toLocaleDateString('tr-TR') : '-'}
+                      {r.created_date ? (() => {
+                        const date = new Date(r.created_date);
+                        const day = date.getDate();
+                        const month = date.getMonth() + 1;
+                        const year = date.getFullYear();
+                        const monthNames = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+                        return `${day} ${monthNames[month - 1]} ${year}`;
+                      })() : '-'}
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-1">

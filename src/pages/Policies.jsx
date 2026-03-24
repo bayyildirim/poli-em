@@ -208,7 +208,8 @@ export default function Policies() {
   // Calculate total premium from prim field
   const totalPremium = filteredAndSorted.reduce((sum, r) => {
     const prem = r.extracted_data?.prim;
-    return sum + (typeof prem === 'number' ? prem : 0);
+    const numValue = typeof prem === 'number' ? prem : (typeof prem === 'string' ? parseFloat(prem) : 0);
+    return sum + (isNaN(numValue) ? 0 : numValue);
   }, 0);
 
   if (loading) {

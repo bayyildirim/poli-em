@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
+import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,27 +10,34 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
 
 export default function Dashboard() {
-  const [records, setRecords] = useState([]);
-  const [branches, setBranches] = useState([]);
-  const [companies, setCompanies] = useState([]);
-  const [policyTypes, setPolicyTypes] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [selectedBranch, setSelectedBranch] = useState('all');
 
+  const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
+  const { data: companies = [], isLoading: loadingCompanies } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
+  const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
+  const { data: records = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => base44.entities.PolicyRecord.list('-created_date', 500) });
+
+  const loading = loadingBranches || loadingCompanies || loadingRecords;
+
+  // Track type groups from localStorage with sync
+  const [typeGroupsStr, setTypeGroupsStr] = useState(() => {
+    try { return localStorage.getItem('policiesTypeGroups') || '{}'; } catch { return '{}'; }
+  });
 
   useEffect(() => {
-    const loadData = async () => {
-      const b = await base44.entities.Branch.list();
-      const c = await base44.entities.Company.list();
-      const pt = await base44.entities.PolicyType.list();
-      const r = await base44.entities.PolicyRecord.list('-created_date', 500);
-      setBranches(b);
-      setCompanies(c);
-      setPolicyTypes(pt);
-      setRecords(r);
-      setLoading(false);
+    const handleSync = () => {
+      try {
+        const current = localStorage.getItem('policiesTypeGroups') || '{}';
+        setTypeGroupsStr(prev => prev !== current ? current : prev);
+      } catch { /* ignore */ }
     };
-    loadData();
+    window.addEventListener('focus', handleSync);
+    window.addEventListener('storage', handleSync);
+    handleSync();
+    return () => {
+      window.removeEventListener('focus', handleSync);
+      window.removeEventListener('storage', handleSync);
+    };
   }, []);
 
 
@@ -72,10 +80,9 @@ export default function Dashboard() {
 
   // Policy type stats — grouped by typeGroups if defined
   const typeStats = useMemo(() => {
-    // Always read the latest typeGroups from localStorage
     let typeGroupsData = {};
     try {
-      typeGroupsData = JSON.parse(localStorage.getItem('policiesTypeGroups') || '{}');
+      typeGroupsData = JSON.parse(typeGroupsStr);
     } catch {
       typeGroupsData = {};
     }
@@ -96,7 +103,7 @@ export default function Dashboard() {
     });
 
     return Object.values(grouped).sort((a, b) => b.count - a.count);
-  }, [filteredRecords, selectedBranch]);
+  }, [filteredRecords, typeGroupsStr]);
 
   // Company stats
   const companyStats = companies.map(c => {
@@ -154,7 +161,7 @@ export default function Dashboard() {
               <div>
                 <p className="text-sm text-muted-foreground">Toplam Prim</p>
                 <p className="text-2xl font-bold text-primary mt-1">
-                  {new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(totalPremium)}
+                  {formatPrim(totalPremium)}
                 </p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">

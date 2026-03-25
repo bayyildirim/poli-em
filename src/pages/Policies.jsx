@@ -220,20 +220,23 @@ export default function Policies() {
       toast.error('Bu kayıt zaten işleniyor');
       return;
     }
+
     setProcessingIds(prev => new Set([...prev, record.id]));
+
     try {
-      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'pending' });
-      await base44.functions.invoke('extractPdfData', {
-        record_id: record.id,
-        file_url: record.file_url,
-        policy_type_id: record.policy_type_id,
+      await base44.functions.invoke('queuePolicyReruns', {
+        record_ids: [record.id]
       });
-      toast.success('Yeniden işleme başlatıldı');
-      // Small delay before polling to avoid rate limit
-      setTimeout(() => loadData(), 2000);
+      toast.success('Yeniden çalıştırma arka planda başlatıldı');
+      setTimeout(() => loadData(), 1000);
     } catch (e) {
       toast.error('Hata: ' + e.message);
-      setProcessingIds(prev => { const s = new Set(prev); s.delete(record.id); return s; });
+    } finally {
+      setProcessingIds(prev => {
+        const next = new Set(prev);
+        next.delete(record.id);
+        return next;
+      });
     }
   };
 
@@ -248,37 +251,18 @@ export default function Policies() {
     }
 
     setBulkRetrying(true);
-    setProcessingIds(prev => new Set([...prev, ...retryableRecords.map(record => record.id)]));
 
-    const failedIds = [];
-    let successCount = 0;
-
-    for (const record of retryableRecords) {
-      try {
-        await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'pending' });
-        await base44.functions.invoke('extractPdfData', {
-          record_id: record.id,
-          file_url: record.file_url,
-          policy_type_id: record.policy_type_id,
-        });
-        successCount += 1;
-        await new Promise(resolve => setTimeout(resolve, 300));
-      } catch (e) {
-        failedIds.push(record.id);
-      }
-    }
-
-    if (failedIds.length > 0) {
-      setProcessingIds(prev => {
-        const next = new Set(prev);
-        failedIds.forEach(id => next.delete(id));
-        return next;
+    try {
+      await base44.functions.invoke('queuePolicyReruns', {
+        record_ids: retryableRecords.map(record => record.id)
       });
+      toast.success(`${retryableRecords.length} kayıt arka planda yeniden başlatıldı`);
+      setTimeout(() => loadData(), 1000);
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+    } finally {
+      setBulkRetrying(false);
     }
-
-    setBulkRetrying(false);
-    toast.success(`${successCount} kayıt yeniden işleme alındı`);
-    setTimeout(() => loadData(), 2000);
   };
 
   const handleDelete = async (record) => {

@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
+const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'Hayat', 'Nakliyat', 'Ferdi Kaza', 'Sorumluluk'];
 
 const getMainPolicyTypeName = (typeName = '') => {
   const normalizedTypeName = String(typeName).trim();
@@ -70,7 +71,29 @@ export default function Dashboard() {
     };
   }, []);
 
+  const parsedTypeGroups = useMemo(() => {
+    try {
+      return JSON.parse(typeGroupsStr || '{}');
+    } catch {
+      return {};
+    }
+  }, [typeGroupsStr]);
 
+  const getDashboardTypeName = (typeName = '') => {
+    const normalizedTypeName = String(typeName).trim();
+    const lowerTypeName = normalizedTypeName.toLocaleLowerCase('tr-TR');
+
+    const matchedGroup = Object.entries(parsedTypeGroups).find(([, typeNames]) =>
+      (typeNames || []).some((name) => String(name).trim().toLocaleLowerCase('tr-TR') === lowerTypeName)
+    );
+
+    if (matchedGroup) {
+      return matchedGroup[0];
+    }
+
+    const mainTypeName = getMainPolicyTypeName(normalizedTypeName);
+    return CORE_MAIN_TYPES.includes(mainTypeName) ? mainTypeName : null;
+  };
 
   // Convert record's brüt_prim to TRY using kur (for EUR policies)
   const getPrimTRY = (r) => {
@@ -120,7 +143,9 @@ export default function Dashboard() {
 
     filteredRecords.forEach(r => {
       if (r.extraction_status !== 'completed') return;
-      const mainTypeName = getMainPolicyTypeName(r.policy_type_name);
+
+      const mainTypeName = getDashboardTypeName(r.policy_type_name);
+      if (!mainTypeName) return;
 
       if (!grouped[mainTypeName]) {
         grouped[mainTypeName] = { name: mainTypeName, count: 0, prim: 0 };
@@ -131,7 +156,7 @@ export default function Dashboard() {
     });
 
     return Object.values(grouped).sort((a, b) => b.count - a.count);
-  }, [filteredRecords]);
+  }, [filteredRecords, parsedTypeGroups]);
 
   // Company stats
   const companyStats = useMemo(() => {

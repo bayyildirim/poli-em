@@ -54,6 +54,7 @@ export default function Policies() {
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [showUpload, setShowUpload] = useState(false);
   const [processingIds, setProcessingIds] = useState(new Set());
+  const [bulkRetrying, setBulkRetrying] = useState(false);
   const [columnGroups, setColumnGroups] = useState(DEFAULT_COLUMN_GROUPS);
   const [typeGroups, setTypeGroups] = useState({});
   const [visibleColumns, setVisibleColumns] = useState(DEFAULT_VISIBLE_COLUMNS);
@@ -227,6 +228,50 @@ export default function Policies() {
       toast.error('Hata: ' + e.message);
       setProcessingIds(prev => { const s = new Set(prev); s.delete(record.id); return s; });
     }
+  };
+
+  const handleBulkRetry = async () => {
+    const retryableRecords = filteredAndSorted.filter(
+      record => record.extraction_status === 'failed' && !processingIds.has(record.id)
+    );
+
+    if (retryableRecords.length === 0) {
+      toast.error('Yeniden çalıştırılacak hatalı kayıt yok');
+      return;
+    }
+
+    setBulkRetrying(true);
+    setProcessingIds(prev => new Set([...prev, ...retryableRecords.map(record => record.id)]));
+
+    const failedIds = [];
+    let successCount = 0;
+
+    for (const record of retryableRecords) {
+      try {
+        await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'pending' });
+        await base44.functions.invoke('extractPdfData', {
+          record_id: record.id,
+          file_url: record.file_url,
+          policy_type_id: record.policy_type_id,
+        });
+        successCount += 1;
+        await new Promise(resolve => setTimeout(resolve, 300));
+      } catch (e) {
+        failedIds.push(record.id);
+      }
+    }
+
+    if (failedIds.length > 0) {
+      setProcessingIds(prev => {
+        const next = new Set(prev);
+        failedIds.forEach(id => next.delete(id));
+        return next;
+      });
+    }
+
+    setBulkRetrying(false);
+    toast.success(`${successCount} kayıt yeniden işleme alındı`);
+    setTimeout(() => loadData(), 2000);
   };
 
   const handleDelete = async (record) => {
@@ -531,6 +576,18 @@ export default function Policies() {
                 <SelectItem value="failed">Hatalı</SelectItem>
               </SelectContent>
             </Select>
+            {(user?.role === 'admin' || user?.role === 'operator') && filteredAndSorted.some(r => r.extraction_status === 'failed') && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleBulkRetry}
+                disabled={bulkRetrying}
+                className="gap-2"
+              >
+                <RefreshCw className={`w-4 h-4 ${bulkRetrying ? 'animate-spin' : ''}`} />
+                Toplu Yeniden Çalıştır
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"

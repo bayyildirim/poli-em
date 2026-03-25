@@ -34,9 +34,9 @@ export default function Dashboard() {
     loadData();
   }, []);
 
-  // Listen for localStorage changes to sync with Policies page
+  // Reload typeGroups when window focus returns (user coming back from Policies)
   useEffect(() => {
-    const handleStorageChange = () => {
+    const handleFocus = () => {
       try {
         const updated = JSON.parse(localStorage.getItem('policiesTypeGroups') || '{}');
         setTypeGroups(updated);
@@ -44,8 +44,8 @@ export default function Dashboard() {
         setTypeGroups({});
       }
     };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
   }, []);
 
   const filteredRecords = selectedBranch === 'all'

@@ -70,12 +70,24 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         }
       });
 
-      // Find or create matching company
+      // Find matching company — normalize both sides for robust comparison
       const companies = await base44.asServiceRole.entities.Company.filter({});
-      company = companies.find(c => c.name.toLowerCase().includes(detectionResult.company_name.toLowerCase()));
+      
+      const normalize = (s) => s.toLowerCase()
+        .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
+        .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
+        .replace(/[^a-z0-9]/g, '');
+      
+      const detectedCompanyNorm = normalize(detectionResult.company_name);
+      
+      // Try exact normalized match first, then partial
+      company = companies.find(c => normalize(c.name) === detectedCompanyNorm)
+        || companies.find(c => normalize(c.name).includes(detectedCompanyNorm))
+        || companies.find(c => detectedCompanyNorm.includes(normalize(c.name).replace(/sigorta|anonim|turk|sirketi|as/g, '').trim()));
 
       if (!company) {
-        // Auto-create the detected company
+        // Last resort: create new company — but log it clearly
+        console.error(`[AUTO-CREATE COMPANY] Eşleşme bulunamadı: "${detectionResult.company_name}" — yeni şirket oluşturuluyor`);
         company = await base44.asServiceRole.entities.Company.create({
           name: detectionResult.company_name.toUpperCase(),
           is_active: true
@@ -84,10 +96,13 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
 
       // Find or create matching policy type
       const policyTypes = await base44.asServiceRole.entities.PolicyType.filter({ company_id: company.id });
-      policyType = policyTypes.find(pt => pt.name.toLowerCase().includes(detectionResult.policy_type_name.toLowerCase()));
+      const detectedTypeNorm = normalize(detectionResult.policy_type_name);
+      policyType = policyTypes.find(pt => normalize(pt.name) === detectedTypeNorm)
+        || policyTypes.find(pt => normalize(pt.name).includes(detectedTypeNorm))
+        || policyTypes.find(pt => detectedTypeNorm.includes(normalize(pt.name)));
 
       if (!policyType) {
-        // Auto-create the detected policy type
+        console.error(`[AUTO-CREATE TYPE] Eşleşme bulunamadı: "${detectionResult.policy_type_name}" — yeni tür oluşturuluyor`);
         policyType = await base44.asServiceRole.entities.PolicyType.create({
           name: detectionResult.policy_type_name,
           company_id: company.id,

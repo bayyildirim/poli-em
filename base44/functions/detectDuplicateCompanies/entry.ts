@@ -15,7 +15,8 @@ Deno.serve(async (req) => {
 
     // Normalize function: remove special chars, lowercase, trim
     const normalize = (str) => {
-      return str
+      if (!str) return '';
+      return String(str)
         .toLowerCase()
         .replace(/a\.ş\.?/g, '')
         .replace(/inc\.?/g, '')
@@ -27,7 +28,6 @@ Deno.serve(async (req) => {
         .replace(/ı/g, 'i')
         .replace(/ç/g, 'c')
         .replace(/[^a-z0-9]/g, '')
-        .replace(/\s+/g, '')
         .trim();
     };
 

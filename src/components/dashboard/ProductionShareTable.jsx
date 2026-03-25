@@ -44,20 +44,35 @@ export default function ProductionShareTable({
   const rows = useMemo(() => {
     const grouped = {};
     const showBranchesUnderTypes = basis === 'type' && companyFilter !== 'all';
+    const branchTotals = {};
 
     filteredRecords.forEach((record) => {
       const typeName = getDashboardTypeName(record.policy_type_name);
       if (!typeName) return;
 
+      const prim = getPrimTRY(record);
+      const branchKey = record.branch_id || 'unknown';
+      const branchLabel = record.branch_name || 'Tanımsız Şube';
+
+      if (showBranchesUnderTypes) {
+        if (!branchTotals[branchKey]) {
+          branchTotals[branchKey] = {
+            key: branchKey,
+            label: branchLabel,
+            prim: 0,
+          };
+        }
+        branchTotals[branchKey].prim += prim;
+      }
+
       const parentKey = basis === 'type' ? typeName : (record.company_id || record.company_name || 'unknown');
       const parentLabel = basis === 'type' ? typeName : (record.company_name || 'Tanımsız Şirket');
       const childKey = basis === 'type'
-        ? (showBranchesUnderTypes ? (record.branch_id || record.branch_name || 'unknown') : (record.company_id || record.company_name || 'unknown'))
+        ? (showBranchesUnderTypes ? branchKey : (record.company_id || record.company_name || 'unknown'))
         : typeName;
       const childLabel = basis === 'type'
-        ? (showBranchesUnderTypes ? (record.branch_name || 'Tanımsız Şube') : (record.company_name || 'Tanımsız Şirket'))
+        ? (showBranchesUnderTypes ? branchLabel : (record.company_name || 'Tanımsız Şirket'))
         : typeName;
-      const prim = getPrimTRY(record);
 
       if (!grouped[parentKey]) {
         grouped[parentKey] = {
@@ -85,20 +100,43 @@ export default function ProductionShareTable({
     });
 
     return Object.values(grouped)
-      .map((row) => ({
-        ...row,
-        share: totalPrim > 0 ? (row.prim / totalPrim) * 100 : 0,
-        children: Object.values(row.children)
-          .map((child) => ({
-            ...child,
-            share: basis === 'type' && companyFilter !== 'all'
-              ? (totalPrim > 0 ? (child.prim / totalPrim) * 100 : 0)
-              : (row.prim > 0 ? (child.prim / row.prim) * 100 : 0),
-          }))
-          .sort((a, b) => b.prim - a.prim),
-      }))
+      .map((row) => {
+        const children = showBranchesUnderTypes
+          ? [
+              ...(branchFilter === 'all'
+                ? branches.map((branch) => ({ key: branch.id, label: branch.name }))
+                : branches
+                    .filter((branch) => branch.id === branchFilter)
+                    .map((branch) => ({ key: branch.id, label: branch.name }))),
+              ...Object.values(branchTotals)
+                .filter((branch) => !branches.some((item) => item.id === branch.key))
+                .map((branch) => ({ key: branch.key, label: branch.label })),
+            ]
+              .map((branch) => {
+                const current = row.children[branch.key] || { count: 0, prim: 0 };
+                const branchTotalPrim = branchTotals[branch.key]?.prim || 0;
+
+                return {
+                  key: branch.key,
+                  label: branch.label,
+                  count: current.count,
+                  prim: current.prim,
+                  share: branchTotalPrim > 0 ? (current.prim / branchTotalPrim) * 100 : 0,
+                };
+              })
+          : Object.values(row.children).map((child) => ({
+              ...child,
+              share: row.prim > 0 ? (child.prim / row.prim) * 100 : 0,
+            }));
+
+        return {
+          ...row,
+          share: totalPrim > 0 ? (row.prim / totalPrim) * 100 : 0,
+          children: children.sort((a, b) => b.prim - a.prim),
+        };
+      })
       .sort((a, b) => b.prim - a.prim);
-  }, [basis, companyFilter, filteredRecords, getDashboardTypeName, getPrimTRY, totalPrim]);
+  }, [basis, branchFilter, branches, companyFilter, filteredRecords, getDashboardTypeName, getPrimTRY, totalPrim]);
 
   const toggleRow = (key) => {
     setExpandedRows((current) => ({

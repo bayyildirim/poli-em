@@ -96,7 +96,7 @@ export default function Dashboard() {
     });
 
     return Object.values(grouped).sort((a, b) => b.count - a.count);
-  }, [filteredRecords]);
+  }, [filteredRecords, selectedBranch]);
 
   // Company stats
   const companyStats = companies.map(c => {

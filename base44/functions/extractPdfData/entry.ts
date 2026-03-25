@@ -141,6 +141,8 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
     const prompt = `Bu bir sigorta poliçesi PDF belgesidir. Aşağıdaki alanları belgeden aynen çıkar:
 
 ${fieldDescriptions}
+- para_birimi (key: "para_birimi"): Poliçenin para birimi (TRY, EUR, USD vb.). Eğer açıkça belirtilmemişse TRY yaz.
+- kur (key: "kur"): Poliçede yazılı döviz kuru (sayısal değer). Örn: "1 EUR = 38.50 TL" ise 38.50 yaz. TRY ise 1 yaz. Ödeme planı tablosunda veya poliçe detaylarında bulunabilir.
 
 Kurallar:
 - Para birimi alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50)
@@ -154,7 +156,11 @@ Kurallar:
       file_urls: [file_url],
       response_json_schema: {
         type: 'object',
-        properties
+        properties: {
+          ...properties,
+          para_birimi: { type: 'string', description: 'Para birimi kodu (TRY, EUR, USD vb.)' },
+          kur: { type: 'number', description: 'Döviz kuru (TRY için 1)' }
+        }
       }
     });
 

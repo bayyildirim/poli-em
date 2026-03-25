@@ -225,29 +225,18 @@ export default function Policies() {
       : <ChevronDown className="w-3 h-3 text-primary" />;
   };
 
-  // Calculate total premium from all numeric fields in extracted_data
-  const totalPremium = filteredAndSorted.reduce((sum, r) => {
-    let total = 0;
-    if (r.extracted_data && typeof r.extracted_data === 'object') {
-      // Look for premium-like fields (containing 'prim', 'brut', 'tutar', etc.)
-      Object.entries(r.extracted_data).forEach(([key, value]) => {
-        const keyLower = key.toLowerCase();
-        if (keyLower.includes('prim') || keyLower.includes('brut') || keyLower.includes('tutar')) {
-          let numValue = 0;
-          if (typeof value === 'number') {
-            numValue = value;
-          } else if (typeof value === 'string') {
-            const cleaned = value.replace(/\s/g, '').replace(/,/g, '.');
-            numValue = parseFloat(cleaned);
-          }
-          if (!isNaN(numValue)) {
-            total += numValue;
-          }
-        }
-      });
-    }
-    return sum + total;
-  }, 0);
+  // Convert record's brüt_prim to TRY using kur field
+  const getPrimTRY = (r) => {
+    const data = r.extracted_data || {};
+    let prim = 0;
+    if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
+    else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
+    const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
+    return prim * kur;
+  };
+
+  // Calculate total premium from filtered records (TRY equivalent)
+  const totalPremium = filteredAndSorted.reduce((sum, r) => sum + getPrimTRY(r), 0);
 
   if (loading) {
     return (
@@ -502,11 +491,28 @@ export default function Policies() {
                       </td>
                     )}
                     {visibleColumns.filter(col => typeof col === 'object').map(group => {
+                        const isPrimGroup = group.subColumns.some(sc => sc.includes('prim') || sc.includes('brut'));
                         const values = group.subColumns.map(subCol => r.extracted_data?.[subCol]).filter(v => v != null);
                         let displayValue = values.length > 0 ? String(values[0]) : "—";
+                        let isNumber = false;
 
-                        if (values.length > 0 && typeof values[0] === 'number') {
-                          displayValue = new Intl.NumberFormat('tr-TR').format(values[0]) + ' TL';
+                        if (isPrimGroup) {
+                          const primTRY = getPrimTRY(r);
+                          const paraBirimi = r.extracted_data?.['para_birimi'];
+                          const kur = r.extracted_data?.['kur'];
+                          if (primTRY > 0) {
+                            displayValue = new Intl.NumberFormat('tr-TR').format(primTRY) + ' TL';
+                            if (paraBirimi && paraBirimi !== 'TRY' && kur && kur !== 1) {
+                              const orijinalPrim = typeof r.extracted_data?.['brüt_prim'] === 'number' ? r.extracted_data['brüt_prim'] : 0;
+                              displayValue = `${new Intl.NumberFormat('tr-TR').format(primTRY)} TL`;
+                            }
+                          } else {
+                            displayValue = "—";
+                          }
+                          isNumber = true;
+                        } else if (values.length > 0 && typeof values[0] === 'number') {
+                          displayValue = new Intl.NumberFormat('tr-TR').format(values[0]);
+                          isNumber = true;
                         } else if (values.length > 0 && typeof values[0] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(values[0])) {
                           try {
                             const date = new Date(values[0]);
@@ -518,17 +524,20 @@ export default function Policies() {
                             displayValue = displayValue.substring(0, 50);
                           }
                         } else {
-                          displayValue = displayValue.substring(0, 50);
+                          displayValue = values.length > 0 ? displayValue.substring(0, 50) : "—";
                         }
 
-                        const isNumber = values.length > 0 && typeof values[0] === 'number';
+                        const paraBirimi = isPrimGroup ? r.extracted_data?.['para_birimi'] : null;
+                        const isEur = paraBirimi && paraBirimi !== 'TRY';
+
                         return (
                           <td key={group.label} className={`py-1.5 px-3 ${isNumber ? 'text-right' : ''}`}>
                             <span
-                              className={`block ${!isNumber ? 'max-w-[120px] break-words whitespace-normal line-clamp-2' : ''} ${values.length === 0 ? "text-muted-foreground/40" : ""}`}
+                              className={`block ${!isNumber ? 'max-w-[120px] break-words whitespace-normal line-clamp-2' : ''} ${values.length === 0 && !isPrimGroup ? "text-muted-foreground/40" : ""}`}
                               title={values.length > 0 ? String(values[0]) : undefined}
                             >
                               {displayValue}
+                              {isEur && <span className="ml-1 text-xs text-blue-500 font-medium">({paraBirimi})</span>}
                             </span>
                           </td>
                         );

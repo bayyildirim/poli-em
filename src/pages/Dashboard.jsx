@@ -39,11 +39,18 @@ export default function Dashboard() {
   const pendingRecords = filteredRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing');
   const failedRecords = filteredRecords.filter(r => r.extraction_status === 'failed');
   
-  // Calculate total premium from all completed records (prim field)
-  const totalPremium = records.filter(r => r.extraction_status === 'completed').reduce((sum, r) => {
-    const prem = r.extracted_data?.prim;
-    return sum + (typeof prem === 'number' ? prem : 0);
-  }, 0);
+  // Convert record's brüt_prim to TRY using kur (for EUR policies)
+  const getPrimTRY = (r) => {
+    const data = r.extracted_data || {};
+    let prim = 0;
+    if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
+    else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
+    const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
+    return prim * kur;
+  };
+
+  // Calculate total premium from all completed records (TRY equivalent)
+  const totalPremium = records.filter(r => r.extraction_status === 'completed').reduce((sum, r) => sum + getPrimTRY(r), 0);
 
   // Branch production stats
   const branchStats = branches.map(b => {

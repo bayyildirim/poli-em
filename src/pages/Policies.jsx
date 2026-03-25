@@ -198,32 +198,6 @@ export default function Policies() {
 
   useEffect(() => {
     loadData();
-
-    const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
-      setRecords(prev => {
-        if (event.type === 'create') return [event.data, ...prev];
-        if (event.type === 'update') return prev.map(record => record.id === event.id ? event.data : record);
-        if (event.type === 'delete') return prev.filter(record => record.id !== event.id);
-        return prev;
-      });
-    });
-
-    const interval = setInterval(async () => {
-      try {
-        const fresh = await base44.entities.PolicyRecord.list('-created_date');
-        setRecords(fresh);
-      } catch (error) {
-        console.error('Poll error:', error);
-        if (shouldRetryLoad(error)) {
-          loadData(1);
-        }
-      }
-    }, 15000);
-
-    return () => {
-      clearInterval(interval);
-      unsubscribe();
-    };
   }, []);
 
   const handleSort = (field) => {

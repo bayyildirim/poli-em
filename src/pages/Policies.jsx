@@ -278,6 +278,13 @@ export default function Policies() {
     return sum + getPrimTRY(r);
   }, 0);
 
+  const statusCounts = {
+    completed: filteredAndSorted.filter(r => r.extraction_status === 'completed').length,
+    pending: filteredAndSorted.filter(r => r.extraction_status === 'pending').length,
+    processing: filteredAndSorted.filter(r => r.extraction_status === 'processing').length,
+    failed: filteredAndSorted.filter(r => r.extraction_status === 'failed').length,
+  };
+
   return (
     <div className="p-6 space-y-4 max-w-full">
       <div className="flex items-center justify-between">
@@ -312,6 +319,25 @@ export default function Policies() {
             <div className="text-right">
               <p className="text-muted-foreground text-sm">Filtrelenen Kayıtlar</p>
               <div className="text-2xl font-semibold text-foreground mt-1 flex justify-end">{loading ? <Loader2 className="w-5 h-5 animate-spin" /> : filteredAndSorted.length}</div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-4 mt-4 pt-4 border-t border-primary/10">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-green-100/50 text-green-700">
+              <CheckCircle className="w-4 h-4" />
+              <span className="text-sm font-medium">Tamamlandı: {loading ? '-' : statusCounts.completed}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-100/50 text-amber-600">
+              <Clock className="w-4 h-4" />
+              <span className="text-sm font-medium">Bekliyor: {loading ? '-' : statusCounts.pending}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-100/50 text-blue-600">
+              <Loader2 className={`w-4 h-4 ${statusCounts.processing > 0 ? 'animate-spin' : ''}`} />
+              <span className="text-sm font-medium">İşleniyor: {loading ? '-' : statusCounts.processing}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-red-100/50 text-red-600">
+              <AlertCircle className="w-4 h-4" />
+              <span className="text-sm font-medium">Hatalı: {loading ? '-' : statusCounts.failed}</span>
             </div>
           </div>
         </CardContent>

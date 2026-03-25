@@ -242,11 +242,11 @@ export default function Policies() {
 
   const handleBulkRetry = async () => {
     const retryableRecords = filteredAndSorted.filter(
-      record => record.extraction_status === 'failed' && !processingIds.has(record.id)
+      record => ['failed', 'pending', 'processing'].includes(record.extraction_status) && !processingIds.has(record.id)
     );
 
     if (retryableRecords.length === 0) {
-      toast.error('Yeniden çalıştırılacak hatalı kayıt yok');
+      toast.error('Yeniden çalıştırılacak uygun kayıt yok');
       return;
     }
 
@@ -567,7 +567,7 @@ export default function Policies() {
                 <SelectItem value="failed">Hatalı</SelectItem>
               </SelectContent>
             </Select>
-            {(user?.role === 'admin' || user?.role === 'operator') && filteredAndSorted.some(r => r.extraction_status === 'failed') && (
+            {(user?.role === 'admin' || user?.role === 'operator') && filteredAndSorted.some(r => ['failed', 'pending', 'processing'].includes(r.extraction_status)) && (
               <Button
                 variant="outline"
                 size="sm"

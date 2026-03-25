@@ -124,12 +124,12 @@ export default function ProductionShareTable({
       .map((type) => {
         const branchRows = Object.values(type.branches)
           .map((branch) => {
+            const branchTotalForShare = branchTotals[branch.id] || 0;
             const companyRows = Object.values(branch.companies)
               .map((company) => {
-                const companyTotalInBranch = companyBranchTotals[`${company.id}__${branch.id}`] || 0;
                 return {
                   ...company,
-                  share: companyTotalInBranch > 0 ? (company.prim / companyTotalInBranch) * 100 : 0,
+                  share: branchTotalForShare > 0 ? (company.prim / branchTotalForShare) * 100 : 0,
                 };
               })
               .filter((c) => c.count > 0)

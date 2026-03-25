@@ -136,7 +136,26 @@ export default function Dashboard() {
         prim: branchRecords.reduce((s, r) => s + getPrimTRY(r), 0),
         id: b.id
       };
-    }).sort((a, b) => b.count - a.count);
+    }).sort((a, b) => b.prim - a.prim);
+  }, [branches, records]);
+
+  const branchTableStats = useMemo(() => {
+    return branches.map(b => {
+      const branchRecords = records.filter(r => r.branch_id === b.id);
+      const completed = branchRecords.filter(r => r.extraction_status === 'completed');
+      const pending = branchRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing').length;
+      const failed = branchRecords.filter(r => r.extraction_status === 'failed').length;
+
+      return {
+        id: b.id,
+        name: b.name,
+        total: branchRecords.length,
+        completed: completed.length,
+        pending,
+        failed,
+        prim: completed.reduce((s, r) => s + getPrimTRY(r), 0)
+      };
+    }).sort((a, b) => b.prim - a.prim);
   }, [branches, records]);
 
 
@@ -159,7 +178,7 @@ export default function Dashboard() {
       grouped[mainTypeName].prim += getPrimTRY(r);
     });
 
-    return Object.values(grouped).sort((a, b) => b.count - a.count);
+    return Object.values(grouped).sort((a, b) => b.prim - a.prim);
   }, [filteredRecords, parsedTypeGroups]);
 
   // Company stats
@@ -167,7 +186,7 @@ export default function Dashboard() {
     return companies.map(c => {
       const recs = filteredRecords.filter(r => r.company_id === c.id && r.extraction_status === 'completed');
       return { name: c.name, count: recs.length, prim: recs.reduce((s, r) => s + getPrimTRY(r), 0) };
-    }).sort((a, b) => b.count - a.count);
+    }).sort((a, b) => b.prim - a.prim);
   }, [companies, filteredRecords]);
 
   return (
@@ -349,23 +368,16 @@ export default function Dashboard() {
               <tbody>
                 {loading ? (
                   <tr><td colSpan={6} className="py-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
-                ) : branches.map(b => {
-                  const br = records.filter(r => r.branch_id === b.id);
-                  const done = br.filter(r => r.extraction_status === 'completed');
-                  const pend = br.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing').length;
-                  const fail = br.filter(r => r.extraction_status === 'failed').length;
-                  const brPrim = done.reduce((s, r) => s + getPrimTRY(r), 0);
-                  return (
-                    <tr key={b.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
-                      <td className="py-3 px-4 font-medium">{b.name}</td>
-                      <td className="py-3 px-4 text-right font-semibold">{br.length}</td>
-                      <td className="py-3 px-4 text-right"><span className="text-green-600 font-medium">{done.length}</span></td>
-                      <td className="py-3 px-4 text-right"><span className="text-amber-500 font-medium">{pend}</span></td>
-                      <td className="py-3 px-4 text-right"><span className="text-red-500 font-medium">{fail}</span></td>
-                      <td className="py-3 px-4 text-right font-semibold text-primary">{formatPrim(brPrim)}</td>
-                    </tr>
-                  );
-                })}
+                ) : branchTableStats.map(branch => (
+                  <tr key={branch.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
+                    <td className="py-3 px-4 font-medium">{branch.name}</td>
+                    <td className="py-3 px-4 text-right font-semibold">{branch.total}</td>
+                    <td className="py-3 px-4 text-right"><span className="text-green-600 font-medium">{branch.completed}</span></td>
+                    <td className="py-3 px-4 text-right"><span className="text-amber-500 font-medium">{branch.pending}</span></td>
+                    <td className="py-3 px-4 text-right"><span className="text-red-500 font-medium">{branch.failed}</span></td>
+                    <td className="py-3 px-4 text-right font-semibold text-primary">{formatPrim(branch.prim)}</td>
+                  </tr>
+                ))}
                 <tr className="bg-muted/40">
                   <td className="py-3 px-4 font-bold">Genel Toplam</td>
                   <td className="py-3 px-4 text-right font-bold">{records.length}</td>

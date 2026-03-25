@@ -97,6 +97,9 @@ def initial_scan(watched_folders):
     print("\n[INIT] Klasörler taranıyor ve dosyalar kontrol ediliyor...")
     
     uploaded_count = 0
+    skipped_count = 0
+    failed_count = 0
+    
     for folder_path in watched_folders:
         if not os.path.exists(folder_path):
             continue
@@ -106,30 +109,34 @@ def initial_scan(watched_folders):
         for pdf_file in pdf_files:
             file_path = os.path.join(folder_path, pdf_file)
             try:
-                # Dosyayı yükle
                 file_size = os.path.getsize(file_path)
-                if file_size > 0:
-                    print(f"[INIT-UPLOAD] {pdf_file}")
-                    
-                    with open(file_path, 'rb') as f:
-                        files = {'file': (pdf_file, f, 'application/pdf')}
-                        response = requests.post(
-                            PUSH_URL,
-                            files=files,
-                            headers={'X-Agent-Token': CONFIG['agent_token']},
-                            timeout=60
-                        )
-                    
-                    if response.status_code == 200:
-                        print(f"[OK] {pdf_file} yüklendi")
-                        uploaded_count += 1
-                    else:
-                        print(f"[SKIP] {pdf_file} (zaten sistemde veya hata)")
+                if file_size == 0:
+                    print(f"[SKIP] {pdf_file} (boş dosya)")
+                    skipped_count += 1
+                    continue
+                
+                with open(file_path, 'rb') as f:
+                    files = {'file': (pdf_file, f, 'application/pdf')}
+                    response = requests.post(
+                        PUSH_URL,
+                        files=files,
+                        headers={'X-Agent-Token': CONFIG['agent_token']},
+                        timeout=60
+                    )
+                
+                if response.status_code == 200:
+                    uploaded_count += 1
+                elif response.status_code == 409:  # Zaten sistemde
+                    skipped_count += 1
+                else:
+                    print(f"[ERROR] {pdf_file} ({response.status_code})")
+                    failed_count += 1
             
             except Exception as e:
-                print(f"[SKIP] {pdf_file} ({e})")
+                print(f"[ERROR] {pdf_file} ({str(e)[:50]})")
+                failed_count += 1
     
-    print(f"[INIT] {uploaded_count} dosya yüklendi/kontrol edildi")
+    print(f"[INIT] Tamamlandı: {uploaded_count} yüklendi, {skipped_count} zaten sistemde, {failed_count} hata")
 
 # ============================================================================
 # SİNKRONİZASYON

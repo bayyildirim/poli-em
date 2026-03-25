@@ -148,12 +148,17 @@ export default function ProductionShareTable({
               .map((branch) => {
                 const current = row.children[branch.key] || { count: 0, prim: 0 };
 
+                // Branch's total prim across ALL types for the selected company
+                const branchTotalForCompany = filteredRecords
+                  .filter((r) => r.branch_id === branch.key)
+                  .reduce((sum, r) => sum + getPrimTRY(r), 0);
+
                 return {
                   key: branch.key,
                   label: branch.label,
                   count: current.count,
                   prim: current.prim,
-                  share: row.prim > 0 ? (current.prim / row.prim) * 100 : 0,
+                  share: branchTotalForCompany > 0 ? (current.prim / branchTotalForCompany) * 100 : 0,
                 };
               })
           : showCompaniesUnderTypesWithBranch

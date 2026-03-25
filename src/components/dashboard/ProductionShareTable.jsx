@@ -57,6 +57,7 @@ export default function ProductionShareTable({
     return filteredRecords.reduce((sum, record) => sum + getPrimTRY(record), 0);
   }, [filteredRecords, getPrimTRY]);
 
+  const isSingleBranchCompanyTypeView = basis === 'type' && branchFilter !== 'all' && companyFilter !== 'all' && mainTypeFilter !== 'all';
   const shareDenominator = totalPrim;
 
   const rows = useMemo(() => {
@@ -153,17 +154,17 @@ export default function ProductionShareTable({
                   label: branch.label,
                   count: current.count,
                   prim: current.prim,
-                  share: shareDenominator > 0 ? (current.prim / shareDenominator) * 100 : 0,
+                  share: isSingleBranchCompanyTypeView ? 100 : (shareDenominator > 0 ? (current.prim / shareDenominator) * 100 : 0),
                 };
               })
           : Object.values(row.children).map((child) => ({
               ...child,
-              share: shareDenominator > 0 ? (child.prim / shareDenominator) * 100 : 0,
+              share: isSingleBranchCompanyTypeView ? 100 : (shareDenominator > 0 ? (child.prim / shareDenominator) * 100 : 0),
             }));
 
         return {
           ...row,
-          share: shareDenominator > 0 ? (row.prim / shareDenominator) * 100 : 0,
+          share: isSingleBranchCompanyTypeView ? 100 : (shareDenominator > 0 ? (row.prim / shareDenominator) * 100 : 0),
           children: children.sort((a, b) => b.share - a.share),
         };
       })
@@ -301,7 +302,7 @@ export default function ProductionShareTable({
                   <td className="py-3 px-3 font-semibold">Genel Toplam</td>
                   <td className="py-3 px-3 text-right font-semibold">{filteredRecords.length}</td>
                   <td className="py-3 px-3 text-right font-semibold">{formatPrim(totalPrim)}</td>
-                  <td className="py-3 px-3 text-right font-semibold">%{(shareDenominator > 0 ? (totalPrim / shareDenominator) * 100 : 0).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                  <td className="py-3 px-3 text-right font-semibold">%{(isSingleBranchCompanyTypeView ? 100 : (shareDenominator > 0 ? (totalPrim / shareDenominator) * 100 : 0)).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
                 </tr>
               )}
             </tbody>

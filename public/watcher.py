@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 PoliçeVeri PDF Watcher - Otomatik klasör izleme ve senkronizasyon scripti
+Sürüm: watcher-v2026.03.25-4
 Bilgisayarınızda arka planda çalışır ve belirlediğiniz klasörleri izler.
 """
 
@@ -9,6 +10,7 @@ import sys
 import json
 import requests
 import time
+import threading
 from collections import Counter
 from pathlib import Path
 from watchdog.observers import Observer
@@ -25,8 +27,11 @@ CONFIG = {
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
 SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatabase"
 SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
-WATCHER_VERSION = "watcher-v2026.03.25-3"
+WATCHER_VERSION = "watcher-v2026.03.25-4"
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
+REQUEST_GAP_SECONDS = 2.5
+_request_lock = threading.Lock()
+_last_request_at = 0.0
 
 
 def normalize_path(path):
@@ -36,6 +41,17 @@ def normalize_path(path):
 def get_branch_id_for_file(file_path, folder_branch_map):
     folder_path = normalize_path(Path(file_path).parent)
     return folder_branch_map.get(folder_path)
+
+
+def throttle_upload_request():
+    global _last_request_at
+
+    with _request_lock:
+        now = time.monotonic()
+        wait_seconds = REQUEST_GAP_SECONDS - (now - _last_request_at)
+        if wait_seconds > 0:
+            time.sleep(wait_seconds)
+        _last_request_at = time.monotonic()
 
 # ============================================================================
 # PDF EVENT HANDLER
@@ -89,6 +105,7 @@ def upload_pdf_file(file_path, branch_id):
         with open(file_path, 'rb') as f:
             files = {'file': (file_name, f, 'application/pdf')}
             data = {'branch_id': branch_id}
+            throttle_upload_request()
             response = requests.post(
                 PUSH_URL,
                 data=data,

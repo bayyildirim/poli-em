@@ -77,8 +77,10 @@ export default function Dashboard() {
     filteredRecords.forEach(r => {
       if (r.extraction_status !== 'completed') return;
       const typeName = r.policy_type_name || 'Diğer';
-      // Find which group this type belongs to
-      const groupName = Object.entries(typeGroups).find(([, types]) => types.includes(typeName))?.[0];
+      // Find which group this type belongs to (case-insensitive)
+      const groupName = Object.entries(typeGroups).find(([, types]) => 
+        types.some(t => t.toLowerCase() === typeName.toLowerCase())
+      )?.[0];
       const key = groupName || typeName;
       if (!grouped[key]) grouped[key] = { name: key, count: 0, prim: 0, isGroup: !!groupName };
       grouped[key].count += 1;

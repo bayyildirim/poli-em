@@ -148,10 +148,17 @@ export default function Companies() {
   };
 
   const openTypeModal = (company, type = null) => {
+    const defaultFields = [
+      { key: "police_no", label: "Poliçe No", type: "text", extraction_hint: "Poliçe, Yenileme veya Zeyil Numarası" },
+      { key: "plaka", label: "Plaka", type: "text", extraction_hint: "Araç Plakası (Eğer araçla ilgili değilse boş bırak)" },
+      { key: "adi_soyadi", label: "Adı Soyadı", type: "text", extraction_hint: "Sigortalı veya Ettiren Adı Soyadı" },
+      { key: "baslangic_tarihi", label: "Başlangıç Tarihi", type: "date", extraction_hint: "Poliçe başlangıç tarihi (YYYY-MM-DD)" },
+      { key: "brüt_prim", label: "Brüt Prim", type: "number", extraction_hint: "Sadece sayısal değer (örn: 15000.50)" }
+    ];
     setEditingType(type);
     setForm(type
       ? { name: type.name, description: type.description, extraction_fields: type.extraction_fields || [], company_id: company.id, company_name: company.name }
-      : { name: '', description: '', extraction_fields: [], company_id: company.id, company_name: company.name }
+      : { name: '', description: '', extraction_fields: defaultFields, company_id: company.id, company_name: company.name }
     );
     setShowTypeModal(true);
   };

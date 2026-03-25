@@ -54,11 +54,17 @@ Deno.serve(async (req) => {
       }
     } else {
       // Auto-detect company and policy type from PDF
+      const companies = await base44.asServiceRole.entities.Company.filter({});
+      const allPolicyTypes = await base44.asServiceRole.entities.PolicyType.filter({});
+      
+      const companyNamesList = [...new Set(companies.map(c => c.name))].join(', ');
+      const typeNamesList = [...new Set(allPolicyTypes.map(t => t.name))].join(', ');
+
       const detectionPrompt = `Bu bir sigorta poliçesi PDF belgesidir.
       
 Lütfen aşağıdakileri belirle:
-1. Hangi sigorta şirketi tarafından düzenlenmiştir? (örn: Axa, Allianz, Zurich, Mapfre, Ergo, vb.)
-2. Bu poliçe hangi türdedir? Poliçe üzerinde yazan poliçe türünü (Trafik, Kasko, DASK, Konut, Sağlık, Tamamlayıcı Sağlık, Seyahat Sağlık, Hayat, Ferdi Kaza, Nakliyat, İhtiyari Mali Sorumluluk, İşyeri vb.) bul. Eğer bu listede yoksa, poliçede tam olarak hangi tür yazıyorsa onu çıkar. KESİNLİKLE "Diğer" yazma, belgede mutlaka bir poliçe türü yazıyordur, onu bul ve yaz.
+1. Hangi sigorta şirketi tarafından düzenlenmiştir? Sistemimizde kayıtlı şu şirketlerden biri olabilir: [${companyNamesList}]. Eğer bunlardan biri değilse, belgede yazan şirketi yaz.
+2. Bu poliçe hangi türdedir? Sistemimizde daha önce kaydedilmiş şu poliçe türlerinden biri olabilir: [${typeNamesList}]. Eğer bunlardan birine uyuyorsa TAM OLARAK listedeki adıyla yaz. Uymuyorsa, belgede tam olarak hangi tür yazıyorsa onu çıkar. KESİNLİKLE "Diğer" yazma.
 
 JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
 
@@ -73,9 +79,6 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
           }
         }
       });
-
-      // Find matching company — normalize both sides for robust comparison
-      const companies = await base44.asServiceRole.entities.Company.filter({});
       
       const normalize = (s) => s.toLowerCase()
         .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
@@ -111,7 +114,13 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
           name: detectionResult.policy_type_name,
           company_id: company.id,
           company_name: company.name,
-          extraction_fields: []
+          extraction_fields: [
+            { key: "police_no", label: "Poliçe No", type: "text", extraction_hint: "Poliçe, Yenileme veya Zeyil Numarası" },
+            { key: "plaka", label: "Plaka", type: "text", extraction_hint: "Araç Plakası (Eğer araçla ilgili değilse boş bırak)" },
+            { key: "adi_soyadi", label: "Adı Soyadı", type: "text", extraction_hint: "Sigortalı veya Ettiren Adı Soyadı" },
+            { key: "baslangic_tarihi", label: "Başlangıç Tarihi", type: "date", extraction_hint: "Poliçe başlangıç tarihi (YYYY-MM-DD)" },
+            { key: "brüt_prim", label: "Brüt Prim", type: "number", extraction_hint: "Sadece sayısal değer (örn: 15000.50)" }
+          ]
         });
       }
 

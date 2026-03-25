@@ -117,10 +117,10 @@ export default function ColumnManagerTable({
   const usedCols = new Set(Object.values(columnGroups).flat());
 
   // ---- Type groups ----
-  const usedTypes = new Set(Object.values(typeGroups || {}).flat());
+  const usedTypes = new Set(Object.values(typeGroups || {}).flat().map(t => t.toLowerCase()));
 
   const handleDropOnTypeGroup = (groupName) => {
-    if (draggingType && !(typeGroups[groupName] || []).includes(draggingType)) {
+    if (draggingType && !(typeGroups[groupName] || []).some(t => t.toLowerCase() === draggingType.toLowerCase())) {
       onTypeGroupsChange({ ...typeGroups, [groupName]: [...(typeGroups[groupName] || []), draggingType] });
     }
     setDraggingType(null);
@@ -298,7 +298,7 @@ export default function ColumnManagerTable({
             <h3 className="font-semibold mb-3 text-sm text-muted-foreground">POLİÇE TÜRLERİ (Gruplara sürükleyin)</h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
               {(allPolicyTypes || []).map((pt) => {
-                const isUsed = usedTypes.has(pt.name);
+                const isUsed = usedTypes.has(pt.name.toLowerCase());
                 return (
                   <div key={pt.id} draggable={!isUsed} onDragStart={() => setDraggingType(pt.name)}
                     className={`p-3 rounded border text-xs text-center transition-all ${isUsed ? 'bg-muted/30 border-border opacity-50 cursor-not-allowed' : 'bg-white border-border hover:bg-blue-50 hover:border-blue-400 cursor-move'}`}>

@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
-const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'Hayat', 'Nakliyat', 'Ferdi Kaza', 'Sorumluluk'];
+const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
 const getMainPolicyTypeName = (typeName = '') => {
   const normalizedTypeName = String(typeName).trim();
@@ -24,13 +24,14 @@ const getMainPolicyTypeName = (typeName = '') => {
   if (tLower.includes('kasko')) return 'Kasko';
   if (tLower.includes('dask') || tLower.includes('doğal afet')) return 'DASK';
   if (tLower.includes('konut')) return 'Konut';
-  if (tLower.includes('tamamlayıcı') || tLower.includes('seyahat') || tLower.includes('sağlık')) return 'Sağlık';
+  if (tLower.includes('tamamlayıcı') || tLower.includes('sağlık')) return 'Sağlık';
+  if (tLower.includes('işyeri')) return 'İşyeri';
+  if (tLower.includes('imm') || tLower.includes('ihtiyari mali mesuliyet')) return 'İMM';
+  if (tLower.includes('ferdi kaza') || tLower === 'fk') return 'FK';
+  if (tLower.includes('seyahat')) return 'Seyahat';
   if (tLower.includes('hayat')) return 'Hayat';
   if (tLower.includes('nakliyat')) return 'Nakliyat';
-  if (tLower.includes('ferdi kaza')) return 'Ferdi Kaza';
   if (
-    tLower.includes('ihtiyari') ||
-    tLower.includes('imm') ||
     tLower.includes('mali mesuliyet') ||
     tLower.includes('mesuliyet') ||
     tLower.includes('işletme sorumluluğu') ||

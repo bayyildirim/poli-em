@@ -348,41 +348,8 @@ export default function Dashboard() {
         </CardContent>
       </Card>
 
-      {/* Policy Type & Company Prim Tables */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">Poliçe Türü — Brüt Prim</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="text-left py-2 px-3 text-muted-foreground font-medium">Tür</th>
-                  <th className="text-right py-2 px-3 text-muted-foreground font-medium">Adet</th>
-                  <th className="text-right py-2 px-3 text-muted-foreground font-medium">Brüt Prim</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr><td colSpan={3} className="py-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
-                ) : typeStats.map((t, i) => (
-                  <tr key={i} className={`border-b border-border/50 hover:bg-muted/30 ${t.isGroup ? 'bg-primary/5' : ''}`}>
-                    <td className="py-2 px-3">
-                      <span className={t.isGroup ? 'font-bold text-foreground' : 'font-medium'}>
-                        {t.isGroup ? '📁 ' : ''}{t.name}
-                      </span>
-                    </td>
-                    <td className="py-2 px-3 text-right">{t.count}</td>
-                    <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(t.prim)}</td>
-                  </tr>
-                ))}
-                {typeStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Tanımlı tür yok</td></tr>}
-              </tbody>
-            </table>
-          </CardContent>
-        </Card>
-
+      {/* Company Prim Table */}
+      <div className="grid grid-cols-1 gap-6">
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">Şirket Bazlı — Brüt Prim</CardTitle>

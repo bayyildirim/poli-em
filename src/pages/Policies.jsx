@@ -114,25 +114,42 @@ export default function Policies() {
     loadSettings();
   }, []);
 
+  const saveSettingsToDB = async () => {
+    const u = await base44.auth.me();
+    if (!u) return;
+    const existing = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'policies' }, '', 1);
+    const data = {
+      user_email: u.email,
+      page: 'policies',
+      visible_columns: JSON.stringify(visibleColumns),
+      column_groups: JSON.stringify(columnGroups),
+      type_groups: JSON.stringify(typeGroups)
+    };
+    if (existing.length > 0) {
+      await base44.entities.UserSettings.update(existing[0].id, data);
+    } else {
+      await base44.entities.UserSettings.create(data);
+    }
+  };
+
   const closeColumnManager = async () => {
     try {
-      const u = await base44.auth.me();
-      if (u) {
-        const existing = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'policies' }, '', 1);
-        const data = { user_email: u.email, page: 'policies', visible_columns: JSON.stringify(visibleColumns), column_groups: JSON.stringify(columnGroups), type_groups: JSON.stringify(typeGroups) };
-        
-        if (existing.length > 0) {
-          await base44.entities.UserSettings.update(existing[0].id, data);
-        } else {
-          await base44.entities.UserSettings.create(data);
-        }
-        toast.success('Ayarlar kaydedildi');
-      }
+      await saveSettingsToDB();
+      toast.success('Ayarlar kaydedildi');
     } catch (e) {
       console.error('Save error:', e);
       toast.error('Kaydedilemedi: ' + e.message);
     }
     setShowColumnManager(false);
+  };
+
+  const handleSaveNow = async () => {
+    try {
+      await saveSettingsToDB();
+      toast.success('Ayarlar kaydedildi');
+    } catch (e) {
+      toast.error('Kaydedilemedi: ' + e.message);
+    }
   };
 
   const loadData = async () => {
@@ -427,7 +444,7 @@ export default function Policies() {
             <p className="text-sm text-blue-900">Sütun ayarlarını veritabanına kaydet</p>
             <Button
               size="sm"
-              onClick={closeColumnManager}
+              onClick={handleSaveNow}
               className="bg-blue-600 hover:bg-blue-700"
             >
               Şimdi Kaydet

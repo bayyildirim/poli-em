@@ -123,7 +123,24 @@ export default function Companies() {
     setLoading(false);
   };
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => {
+    loadData();
+    // Gerçek zamanlı güncellemeler için subscribe
+    const unsubCompany = base44.entities.Company.subscribe((event) => {
+      if (event.type === 'delete' || event.type === 'create' || event.type === 'update') {
+        loadData();
+      }
+    });
+    const unsubType = base44.entities.PolicyType.subscribe((event) => {
+      if (event.type === 'delete' || event.type === 'create' || event.type === 'update') {
+        loadData();
+      }
+    });
+    return () => {
+      unsubCompany();
+      unsubType();
+    };
+  }, []);
 
   const openCompanyModal = (company = null) => {
     setEditingCompany(company);

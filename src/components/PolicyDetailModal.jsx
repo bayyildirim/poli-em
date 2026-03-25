@@ -1,9 +1,16 @@
+import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { FileText, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { base44 } from '@/api/base44Client';
+import { toast } from 'sonner';
 
-export default function PolicyDetailModal({ record, policyTypes, onClose }) {
+export default function PolicyDetailModal({ record: initialRecord, policyTypes, onClose }) {
+  const [record, setRecord] = useState(initialRecord);
+  const [isUpdatingType, setIsUpdatingType] = useState(false);
+
   const policyType = policyTypes.find(p => p.id === record.policy_type_id);
   const fields = policyType?.extraction_fields || [];
   const policeNoVariants = ['yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
@@ -60,8 +67,38 @@ export default function PolicyDetailModal({ record, policyTypes, onClose }) {
               <p className="font-medium mt-0.5">{record.company_name || '-'}</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">Poliçe Türü</p>
-              <Badge variant="secondary" className="mt-0.5">{record.policy_type_name || '-'}</Badge>
+              <p className="text-xs text-muted-foreground mb-1">Poliçe Türü</p>
+              <Select
+                value={record.policy_type_id || ''}
+                disabled={isUpdatingType}
+                onValueChange={async (newTypeId) => {
+                  setIsUpdatingType(true);
+                  try {
+                    const selectedType = policyTypes.find(p => p.id === newTypeId);
+                    await base44.entities.PolicyRecord.update(record.id, {
+                      policy_type_id: selectedType.id,
+                      policy_type_name: selectedType.name
+                    });
+                    setRecord({ ...record, policy_type_id: selectedType.id, policy_type_name: selectedType.name });
+                    toast.success('Poliçe türü güncellendi. Listeye yansıması için tabloyu yenileyin.');
+                  } catch (e) {
+                    toast.error('Güncelleme hatası: ' + e.message);
+                  } finally {
+                    setIsUpdatingType(false);
+                  }
+                }}
+              >
+                <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
+                  <SelectValue placeholder="Tür Seçin" />
+                </SelectTrigger>
+                <SelectContent>
+                  {policyTypes
+                    .filter(pt => !record.company_id || pt.company_id === record.company_id)
+                    .map(pt => (
+                      <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Durum</p>

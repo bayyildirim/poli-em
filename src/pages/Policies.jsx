@@ -420,18 +420,18 @@ export default function Policies() {
     return prim * kur;
   };
 
-  // Calculate total premium from filtered records (TRY equivalent) — includes 0 and negative
-  const totalPremium = filteredAndSorted.reduce((sum, r) => {
+  // Calculate total premium from all records so the top summary stays global
+  const totalPremium = records.reduce((sum, r) => {
     const rawPrim = r.extracted_data?.['brüt_prim'];
     if (rawPrim === null || rawPrim === undefined || rawPrim === '') return sum;
     return sum + getPrimTRY(r);
   }, 0);
 
   const statusCounts = {
-    completed: filteredAndSorted.filter(r => r.extraction_status === 'completed').length,
-    pending: filteredAndSorted.filter(r => r.extraction_status === 'pending').length,
-    processing: filteredAndSorted.filter(r => r.extraction_status === 'processing').length,
-    failed: filteredAndSorted.filter(r => r.extraction_status === 'failed').length,
+    completed: records.filter(r => r.extraction_status === 'completed').length,
+    pending: records.filter(r => r.extraction_status === 'pending').length,
+    processing: records.filter(r => r.extraction_status === 'processing').length,
+    failed: records.filter(r => r.extraction_status === 'failed').length,
   };
 
   return (

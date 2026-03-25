@@ -85,7 +85,7 @@ export default function Dashboard() {
       grouped[key].prim += getPrimTRY(r);
     });
 
-    return Object.values(grouped).sort((a, b) => b.prim - a.prim);
+    return Object.values(grouped).sort((a, b) => b.count - a.count);
   })();
 
   // Company stats

@@ -42,6 +42,7 @@ const getMainPolicyTypeName = (typeName = '') => {
 
 export default function Dashboard() {
   const [selectedBranch, setSelectedBranch] = useState('all');
+  const [selectedCompany, setSelectedCompany] = useState('all');
   const [expandedTypes, setExpandedTypes] = useState(true);
 
   const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
@@ -185,9 +186,47 @@ export default function Dashboard() {
   const companyStats = useMemo(() => {
     return companies.map(c => {
       const recs = filteredRecords.filter(r => r.company_id === c.id && r.extraction_status === 'completed');
-      return { name: c.name, count: recs.length, prim: recs.reduce((s, r) => s + getPrimTRY(r), 0) };
+      return { id: c.id, name: c.name, count: recs.length, prim: recs.reduce((s, r) => s + getPrimTRY(r), 0) };
     }).sort((a, b) => b.prim - a.prim);
   }, [companies, filteredRecords]);
+
+  const selectedCompanyBranchStats = useMemo(() => {
+    if (selectedCompany === 'all') return [];
+
+    const branchMap = {};
+    const selectedCompanyRecords = filteredRecords.filter(
+      r => r.company_id === selectedCompany && r.extraction_status === 'completed'
+    );
+    const totalCompanyPrim = selectedCompanyRecords.reduce((sum, r) => sum + getPrimTRY(r), 0);
+
+    selectedCompanyRecords.forEach(record => {
+      const key = record.branch_id || 'unknown';
+      if (!branchMap[key]) {
+        branchMap[key] = {
+          id: key,
+          name: record.branch_name || 'Tanımsız Şube',
+          count: 0,
+          prim: 0,
+          share: 0,
+        };
+      }
+
+      branchMap[key].count += 1;
+      branchMap[key].prim += getPrimTRY(record);
+    });
+
+    return Object.values(branchMap)
+      .map(branch => ({
+        ...branch,
+        share: totalCompanyPrim > 0 ? (branch.prim / totalCompanyPrim) * 100 : 0,
+      }))
+      .sort((a, b) => b.prim - a.prim);
+  }, [filteredRecords, selectedCompany]);
+
+  const selectedCompanyName = useMemo(() => {
+    if (selectedCompany === 'all') return '';
+    return companies.find(company => company.id === selectedCompany)?.name || '';
+  }, [companies, selectedCompany]);
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
@@ -408,18 +447,46 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr><td colSpan={3} className="py-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
-                ) : companyStats.map((c, i) => (
-                  <tr key={i} className="border-b border-border/50 hover:bg-muted/30">
-                    <td className="py-2 px-3 font-medium">{c.name}</td>
-                    <td className="py-2 px-3 text-right">{c.count}</td>
-                    <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(c.prim)}</td>
-                  </tr>
-                ))}
-                {companyStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Tanımlı şirket yok</td></tr>}
+...
               </tbody>
             </table>
+
+            {selectedCompany !== 'all' && (
+              <div className="mt-6 rounded-xl border border-border bg-muted/20 p-4">
+                <div className="mb-3">
+                  <h3 className="text-sm font-semibold text-foreground">{selectedCompanyName} — Şube Oranları</h3>
+                  <p className="text-xs text-muted-foreground">Şirkete tıklayınca şube dağılımı burada gösterilir.</p>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm tabular-nums">
+                    <thead>
+                      <tr className="border-b border-border">
+                        <th className="py-2 px-3 text-left text-muted-foreground font-medium">Şube</th>
+                        <th className="py-2 px-3 text-right text-muted-foreground font-medium">Adet</th>
+                        <th className="py-2 px-3 text-right text-muted-foreground font-medium">Brüt Prim</th>
+                        <th className="py-2 px-3 text-right text-muted-foreground font-medium">Pay</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedCompanyBranchStats.map((branch) => (
+                        <tr key={branch.id} className="border-b border-border/50 last:border-b-0">
+                          <td className="py-2 px-3 font-medium">{branch.name}</td>
+                          <td className="py-2 px-3 text-right">{branch.count}</td>
+                          <td className="py-2 px-3 text-right font-medium text-primary">{formatPrim(branch.prim)}</td>
+                          <td className="py-2 px-3 text-right font-medium">%{branch.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                        </tr>
+                      ))}
+                      {selectedCompanyBranchStats.length === 0 && (
+                        <tr>
+                          <td colSpan={4} className="py-4 text-center text-xs text-muted-foreground">Bu şirket için şube verisi bulunamadı.</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

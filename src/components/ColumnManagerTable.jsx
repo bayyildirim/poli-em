@@ -1,7 +1,7 @@
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { X, Edit2, Trash2, GripVertical } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 
 export default function ColumnManagerTable({ 
@@ -11,27 +11,41 @@ export default function ColumnManagerTable({
   const [editingGroup, setEditingGroup] = useState(null);
   const [editingName, setEditingName] = useState('');
   const [newGroupName, setNewGroupName] = useState('');
+  const [newTypeGroupName, setNewTypeGroupName] = useState('');
   const [draggingItem, setDraggingItem] = useState(null);
   const [draggingType, setDraggingType] = useState(null);
-  const [activeTab, setActiveTab] = useState('fields'); // 'fields' | 'types'
-  
-  const sortedEntries = Object.entries(columnGroups).sort((a, b) => {
-    const indexA = visibleColumns.findIndex(col => typeof col === 'object' && col.label === a[0]);
-    const indexB = visibleColumns.findIndex(col => typeof col === 'object' && col.label === b[0]);
-    return (indexA === -1 ? 999 : indexA) - (indexB === -1 ? 999 : indexB);
-  });
-  
-  const [groups, setGroups] = useState(sortedEntries);
+  const [activeTab, setActiveTab] = useState('fields');
 
-  // ---- Field groups logic ----
+  // Ordered list of group names for drag-and-drop reordering
+  const [groupOrder, setGroupOrder] = useState(() =>
+    Object.keys(columnGroups).sort((a, b) => {
+      const ia = visibleColumns.findIndex(c => typeof c === 'object' && c.label === a);
+      const ib = visibleColumns.findIndex(c => typeof c === 'object' && c.label === b);
+      return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+    })
+  );
+
+  // Keep groupOrder in sync when columnGroups keys change (add/remove)
+  useEffect(() => {
+    const keys = Object.keys(columnGroups);
+    setGroupOrder(prev => {
+      const kept = prev.filter(k => keys.includes(k));
+      const added = keys.filter(k => !prev.includes(k));
+      return [...kept, ...added];
+    });
+  }, [JSON.stringify(Object.keys(columnGroups).sort())]);
+
+  const orderedGroups = groupOrder
+    .filter(name => columnGroups[name] !== undefined)
+    .map(name => [name, columnGroups[name]]);
+
+  // ---- Field groups ----
   const handleAddGroup = () => {
-    if (newGroupName.trim()) {
-      const newGroups = { ...columnGroups, [newGroupName]: [] };
-      onGroupsChange(newGroups);
-      onColumnsChange([...visibleColumns, { label: newGroupName, subColumns: [] }]);
-      setNewGroupName('');
-      setGroups(Object.entries(newGroups));
-    }
+    if (!newGroupName.trim()) return;
+    const newGroups = { ...columnGroups, [newGroupName]: [] };
+    onGroupsChange(newGroups);
+    onColumnsChange([...visibleColumns, { label: newGroupName, subColumns: [] }]);
+    setNewGroupName('');
   };
 
   const handleRenameGroup = (oldName, newName) => {
@@ -40,38 +54,32 @@ export default function ColumnManagerTable({
       newGroups[newName] = newGroups[oldName];
       delete newGroups[oldName];
       onGroupsChange(newGroups);
-      onColumnsChange(visibleColumns.map(c => 
+      onColumnsChange(visibleColumns.map(c =>
         typeof c === 'object' && c.label === oldName ? { ...c, label: newName } : c
       ));
-      setGroups(Object.entries(newGroups));
+      setGroupOrder(prev => prev.map(k => k === oldName ? newName : k));
     }
     setEditingGroup(null);
   };
 
   const handleDeleteGroup = (groupName) => {
-    if (window.confirm(`"${groupName}" sütununu silmek istediğinize emin misiniz?`)) {
-      const newGroups = { ...columnGroups };
-      delete newGroups[groupName];
-      onGroupsChange(newGroups);
-      onColumnsChange(visibleColumns.filter(c => !(typeof c === 'object' && c.label === groupName)));
-      setGroups(Object.entries(newGroups));
-    }
+    if (!window.confirm(`"${groupName}" sütununu silmek istediğinize emin misiniz?`)) return;
+    const newGroups = { ...columnGroups };
+    delete newGroups[groupName];
+    onGroupsChange(newGroups);
+    onColumnsChange(visibleColumns.filter(c => !(typeof c === 'object' && c.label === groupName)));
   };
-
-  const handleDragStart = (e, systemCol) => setDraggingItem(systemCol);
-  const handleDragOver = (e) => e.preventDefault();
 
   const handleDropOnGroup = (groupName) => {
     if (draggingItem && !columnGroups[groupName]?.includes(draggingItem)) {
       const newGroups = { ...columnGroups };
       newGroups[groupName] = [...(newGroups[groupName] || []), draggingItem];
       onGroupsChange(newGroups);
-      onColumnsChange(visibleColumns.map(c => 
-        typeof c === 'object' && c.label === groupName 
-          ? { ...c, subColumns: newGroups[groupName] } 
+      onColumnsChange(visibleColumns.map(c =>
+        typeof c === 'object' && c.label === groupName
+          ? { ...c, subColumns: newGroups[groupName] }
           : c
       ));
-      setGroups(Object.entries(newGroups));
     }
     setDraggingItem(null);
   };
@@ -83,62 +91,48 @@ export default function ColumnManagerTable({
       delete newGroups[groupName];
       onGroupsChange(newGroups);
       onColumnsChange(visibleColumns.filter(c => !(typeof c === 'object' && c.label === groupName)));
-      setGroups(Object.entries(newGroups));
     } else {
       onGroupsChange(newGroups);
-      onColumnsChange(visibleColumns.map(c => 
-        typeof c === 'object' && c.label === groupName 
-          ? { ...c, subColumns: newGroups[groupName] } 
+      onColumnsChange(visibleColumns.map(c =>
+        typeof c === 'object' && c.label === groupName
+          ? { ...c, subColumns: newGroups[groupName] }
           : c
       ));
-      setGroups(Object.entries(newGroups));
     }
   };
-
-  const getUsedSystemCols = () => {
-    const used = new Set();
-    groups.forEach(([_, subColumns]) => subColumns.forEach(col => used.add(col)));
-    return used;
-  };
-  const usedCols = getUsedSystemCols();
 
   const handleDragEndGroups = (result) => {
     const { source, destination } = result;
     if (!destination || source.index === destination.index) return;
-    const newGroups = Array.from(groups);
-    const [moved] = newGroups.splice(source.index, 1);
-    newGroups.splice(destination.index, 0, moved);
-    setGroups(newGroups);
-    onGroupsChange(Object.fromEntries(newGroups));
+    const newOrder = Array.from(groupOrder.filter(k => columnGroups[k] !== undefined));
+    const [moved] = newOrder.splice(source.index, 1);
+    newOrder.splice(destination.index, 0, moved);
+    setGroupOrder(newOrder);
+    // Rebuild columnGroups in new order
+    const reordered = {};
+    newOrder.forEach(k => { reordered[k] = columnGroups[k]; });
+    onGroupsChange(reordered);
   };
 
-  // ---- Type groups logic ----
-  const getUsedTypes = () => {
-    const used = new Set();
-    Object.values(typeGroups || {}).forEach(types => types.forEach(t => used.add(t)));
-    return used;
-  };
-  const usedTypes = getUsedTypes();
+  const usedCols = new Set(Object.values(columnGroups).flat());
+
+  // ---- Type groups ----
+  const usedTypes = new Set(Object.values(typeGroups || {}).flat());
 
   const handleDropOnTypeGroup = (groupName) => {
     if (draggingType && !(typeGroups[groupName] || []).includes(draggingType)) {
-      const newTypeGroups = { ...typeGroups };
-      newTypeGroups[groupName] = [...(newTypeGroups[groupName] || []), draggingType];
-      onTypeGroupsChange(newTypeGroups);
+      onTypeGroupsChange({ ...typeGroups, [groupName]: [...(typeGroups[groupName] || []), draggingType] });
     }
     setDraggingType(null);
   };
 
   const handleRemoveTypeFromGroup = (groupName, typeName) => {
-    const newTypeGroups = { ...typeGroups };
-    newTypeGroups[groupName] = newTypeGroups[groupName].filter(t => t !== typeName);
-    if (newTypeGroups[groupName].length === 0) {
-      delete newTypeGroups[groupName];
-    }
-    onTypeGroupsChange(newTypeGroups);
+    const updated = { ...typeGroups };
+    updated[groupName] = updated[groupName].filter(t => t !== typeName);
+    if (updated[groupName].length === 0) delete updated[groupName];
+    onTypeGroupsChange(updated);
   };
 
-  const [newTypeGroupName, setNewTypeGroupName] = useState('');
   const handleAddTypeGroup = () => {
     if (newTypeGroupName.trim() && !typeGroups[newTypeGroupName]) {
       onTypeGroupsChange({ ...typeGroups, [newTypeGroupName]: [] });
@@ -147,27 +141,23 @@ export default function ColumnManagerTable({
   };
 
   const handleDeleteTypeGroup = (groupName) => {
-    if (window.confirm(`"${groupName}" tür grubunu silmek istediğinize emin misiniz?`)) {
-      const newTypeGroups = { ...typeGroups };
-      delete newTypeGroups[groupName];
-      onTypeGroupsChange(newTypeGroups);
-    }
+    if (!window.confirm(`"${groupName}" tür grubunu silmek istediğinize emin misiniz?`)) return;
+    const updated = { ...typeGroups };
+    delete updated[groupName];
+    onTypeGroupsChange(updated);
   };
+
+  const handleDragOver = (e) => e.preventDefault();
 
   return (
     <div className="space-y-4">
-      {/* Tab switcher */}
       <div className="flex gap-2 border-b border-border pb-2">
-        <button
-          onClick={() => setActiveTab('fields')}
-          className={`px-4 py-1.5 text-sm rounded-md font-medium transition-colors ${activeTab === 'fields' ? 'bg-primary text-white' : 'text-muted-foreground hover:text-foreground'}`}
-        >
+        <button onClick={() => setActiveTab('fields')}
+          className={`px-4 py-1.5 text-sm rounded-md font-medium transition-colors ${activeTab === 'fields' ? 'bg-primary text-white' : 'text-muted-foreground hover:text-foreground'}`}>
           Alan Sütunları
         </button>
-        <button
-          onClick={() => setActiveTab('types')}
-          className={`px-4 py-1.5 text-sm rounded-md font-medium transition-colors ${activeTab === 'types' ? 'bg-primary text-white' : 'text-muted-foreground hover:text-foreground'}`}
-        >
+        <button onClick={() => setActiveTab('types')}
+          className={`px-4 py-1.5 text-sm rounded-md font-medium transition-colors ${activeTab === 'types' ? 'bg-primary text-white' : 'text-muted-foreground hover:text-foreground'}`}>
           Tür Grupları
         </button>
       </div>
@@ -180,56 +170,50 @@ export default function ColumnManagerTable({
               <Droppable droppableId="groups-list">
                 {(provided) => (
                   <div {...provided.droppableProps} ref={provided.innerRef} className="space-y-2">
-                    {groups.map(([groupName, subColumns], index) => (
+                    {orderedGroups.map(([groupName, subColumns], index) => (
                       <Draggable key={groupName} draggableId={groupName} index={index}>
                         {(provided) => (
-                          <div ref={provided.innerRef} {...provided.draggableProps} className="overflow-x-auto border border-border rounded-lg bg-white">
-                            <table className="w-full text-sm">
-                              <tbody>
-                                <tr className="border-b border-border hover:bg-muted/30">
-                                  <td className="p-4 w-12 bg-muted/50">
-                                    <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing">
-                                      <GripVertical className="w-4 h-4 text-muted-foreground" />
+                          <div ref={provided.innerRef} {...provided.draggableProps} className="border border-border rounded-lg bg-white overflow-hidden">
+                            <div className="flex items-stretch">
+                              <div {...provided.dragHandleProps} className="flex items-center px-3 bg-muted/50 cursor-grab active:cursor-grabbing border-r border-border">
+                                <GripVertical className="w-4 h-4 text-muted-foreground" />
+                              </div>
+                              <div className="flex items-center px-4 py-3 font-semibold text-foreground w-48 bg-muted/50 border-r border-border shrink-0">
+                                {editingGroup === groupName ? (
+                                  <div className="flex gap-1 w-full">
+                                    <Input value={editingName} onChange={(e) => setEditingName(e.target.value)} className="h-7 text-xs"
+                                      onKeyPress={(e) => { if (e.key === 'Enter') handleRenameGroup(groupName, editingName); }} />
+                                    <Button size="sm" className="h-7 text-xs px-2 shrink-0" onClick={() => handleRenameGroup(groupName, editingName)}>Kaydet</Button>
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center justify-between w-full">
+                                    <span className="text-sm">{groupName}</span>
+                                    <div className="flex gap-1">
+                                      <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => { setEditingGroup(groupName); setEditingName(groupName); }}>
+                                        <Edit2 className="w-3 h-3" />
+                                      </Button>
+                                      <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-500" onClick={() => handleDeleteGroup(groupName)}>
+                                        <Trash2 className="w-3 h-3" />
+                                      </Button>
                                     </div>
-                                  </td>
-                                  <td className="p-4 font-semibold text-foreground w-48 bg-muted/50">
-                                    {editingGroup === groupName ? (
-                                      <div className="flex gap-2">
-                                        <Input value={editingName} onChange={(e) => setEditingName(e.target.value)} className="h-7 text-xs"
-                                          onKeyPress={(e) => { if (e.key === 'Enter') handleRenameGroup(groupName, editingName); }} />
-                                        <Button size="sm" className="h-7 text-xs px-2" onClick={() => handleRenameGroup(groupName, editingName)}>Kaydet</Button>
-                                      </div>
-                                    ) : (
-                                      <div className="flex items-center justify-between">
-                                        <span>{groupName}</span>
-                                        <div className="flex gap-1">
-                                          <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => { setEditingGroup(groupName); setEditingName(groupName); }}>
-                                            <Edit2 className="w-3 h-3" />
-                                          </Button>
-                                          <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-500" onClick={() => handleDeleteGroup(groupName)}>
-                                            <Trash2 className="w-3 h-3" />
-                                          </Button>
-                                        </div>
-                                      </div>
-                                    )}
-                                  </td>
-                                  <td className="p-4 bg-red-50 border-l border-border min-h-[60px]" onDragOver={handleDragOver} onDrop={() => handleDropOnGroup(groupName)}>
-                                    <div className="flex flex-wrap gap-2">
-                                      {subColumns.length === 0 ? (
-                                        <span className="text-muted-foreground text-xs italic">Sütun eklemek için sürükleyin</span>
-                                      ) : subColumns.map(subCol => (
-                                        <div key={subCol} className="inline-flex items-center gap-1.5 px-2 py-1 bg-red-100 text-red-700 rounded text-xs border border-red-200">
-                                          <span>{subCol}</span>
-                                          <Button variant="ghost" size="icon" className="h-4 w-4 p-0 hover:text-red-900" onClick={() => handleRemoveSubColumn(groupName, subCol)}>
-                                            <X className="w-3 h-3" />
-                                          </Button>
-                                        </div>
-                                      ))}
+                                  </div>
+                                )}
+                              </div>
+                              <div className="flex-1 p-3 bg-red-50 min-h-[52px]" onDragOver={handleDragOver} onDrop={() => handleDropOnGroup(groupName)}>
+                                <div className="flex flex-wrap gap-2">
+                                  {subColumns.length === 0 ? (
+                                    <span className="text-muted-foreground text-xs italic">Sütun eklemek için sürükleyin</span>
+                                  ) : subColumns.map(subCol => (
+                                    <div key={subCol} className="inline-flex items-center gap-1.5 px-2 py-1 bg-red-100 text-red-700 rounded text-xs border border-red-200">
+                                      <span>{subCol}</span>
+                                      <button className="hover:text-red-900" onClick={() => handleRemoveSubColumn(groupName, subCol)}>
+                                        <X className="w-3 h-3" />
+                                      </button>
                                     </div>
-                                  </td>
-                                </tr>
-                              </tbody>
-                            </table>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
                           </div>
                         )}
                       </Draggable>
@@ -251,16 +235,15 @@ export default function ColumnManagerTable({
           </div>
 
           <div>
-            <h3 className="font-semibold mb-3 text-sm text-muted-foreground">SİSTEM TARAFINDEN TANIMLANAN SÜTUNLAR (Ana sütunlara sürükleyin)</h3>
+            <h3 className="font-semibold mb-3 text-sm text-muted-foreground">SİSTEM SÜTUNLARI (Ana sütunlara sürükleyin)</h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
               {allDataKeys.map((key) => {
                 const isUsed = usedCols.has(key.key);
                 return (
-                  <div key={key.key} draggable onDragStart={(e) => handleDragStart(e, key.key)}
-                    className={`p-3 rounded border cursor-move transition-all text-xs text-center ${isUsed ? 'bg-muted/30 border-border opacity-50 cursor-not-allowed' : 'bg-white border-border hover:bg-primary/5 hover:border-primary'}`}>
+                  <div key={key.key} draggable={!isUsed} onDragStart={() => setDraggingItem(key.key)}
+                    className={`p-3 rounded border text-xs text-center transition-all ${isUsed ? 'bg-muted/30 border-border opacity-50 cursor-not-allowed' : 'bg-white border-border hover:bg-primary/5 hover:border-primary cursor-move'}`}>
                     <p className="font-medium truncate">{key.key}</p>
-                    {!isUsed && <p className="text-muted-foreground text-xs mt-1">Sürükle</p>}
-                    {isUsed && <p className="text-muted-foreground text-xs mt-1">Kullanılıyor</p>}
+                    <p className={`text-xs mt-1 ${isUsed ? 'text-muted-foreground' : 'text-muted-foreground'}`}>{isUsed ? 'Kullanılıyor' : 'Sürükle'}</p>
                   </div>
                 );
               })}
@@ -273,11 +256,11 @@ export default function ColumnManagerTable({
         <div className="space-y-6">
           <div>
             <h3 className="font-semibold mb-3 text-sm">TÜR GRUPLARI</h3>
-            <p className="text-xs text-muted-foreground mb-3">Birden fazla poliçe türünü tek bir sütun altında birleştirin. Tabloda o sütun için eşleşen türün değeri gösterilir.</p>
+            <p className="text-xs text-muted-foreground mb-3">Birden fazla poliçe türünü tek bir sütun altında birleştirin.</p>
             <div className="space-y-2">
               {Object.entries(typeGroups || {}).map(([groupName, types]) => (
                 <div key={groupName} className="border border-border rounded-lg bg-white overflow-hidden">
-                  <div className="flex items-center gap-2 p-3 bg-muted/50">
+                  <div className="flex items-center gap-2 p-3 bg-muted/50 border-b border-border">
                     <span className="font-semibold text-sm flex-1">{groupName}</span>
                     <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-500" onClick={() => handleDeleteTypeGroup(groupName)}>
                       <Trash2 className="w-3 h-3" />
@@ -290,9 +273,9 @@ export default function ColumnManagerTable({
                       ) : types.map(typeName => (
                         <div key={typeName} className="inline-flex items-center gap-1.5 px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs border border-blue-200">
                           <span>{typeName}</span>
-                          <Button variant="ghost" size="icon" className="h-4 w-4 p-0 hover:text-blue-900" onClick={() => handleRemoveTypeFromGroup(groupName, typeName)}>
+                          <button className="hover:text-blue-900" onClick={() => handleRemoveTypeFromGroup(groupName, typeName)}>
                             <X className="w-3 h-3" />
-                          </Button>
+                          </button>
                         </div>
                       ))}
                     </div>
@@ -312,17 +295,16 @@ export default function ColumnManagerTable({
           </div>
 
           <div>
-            <h3 className="font-semibold mb-3 text-sm text-muted-foreground">SİSTEM TARAFINDEN TANIMLANAN TÜR ADLARI (Tür gruplarına sürükleyin)</h3>
+            <h3 className="font-semibold mb-3 text-sm text-muted-foreground">POLİÇE TÜRLERİ (Gruplara sürükleyin)</h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
               {(allPolicyTypes || []).map((pt) => {
                 const isUsed = usedTypes.has(pt.name);
                 return (
-                  <div key={pt.id} draggable onDragStart={(e) => setDraggingType(pt.name)}
-                    className={`p-3 rounded border cursor-move transition-all text-xs text-center ${isUsed ? 'bg-muted/30 border-border opacity-50 cursor-not-allowed' : 'bg-white border-border hover:bg-blue-50 hover:border-blue-400'}`}>
+                  <div key={pt.id} draggable={!isUsed} onDragStart={() => setDraggingType(pt.name)}
+                    className={`p-3 rounded border text-xs text-center transition-all ${isUsed ? 'bg-muted/30 border-border opacity-50 cursor-not-allowed' : 'bg-white border-border hover:bg-blue-50 hover:border-blue-400 cursor-move'}`}>
                     <p className="font-medium truncate">{pt.name}</p>
                     {pt.company_name && <p className="text-muted-foreground text-xs mt-0.5 truncate">{pt.company_name}</p>}
-                    {!isUsed && <p className="text-muted-foreground text-xs mt-1">Sürükle</p>}
-                    {isUsed && <p className="text-green-600 text-xs mt-1">Kullanılıyor</p>}
+                    <p className={`text-xs mt-1 ${isUsed ? 'text-green-600' : 'text-muted-foreground'}`}>{isUsed ? 'Kullanılıyor' : 'Sürükle'}</p>
                   </div>
                 );
               })}

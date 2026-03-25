@@ -8,15 +8,13 @@ Deno.serve(async (req) => {
     body = await req.json();
   } catch (_) {}
 
-  const { record_id, file_url } = body;
+  const { record_id, file_url, internal_secret } = body;
 
   try {
-    const user = await base44.auth.me();
-    if (!user) {
+    const isInternalCall = internal_secret && internal_secret === Deno.env.get('AGENT_SECRET_TOKEN');
+    const user = isInternalCall ? null : await base44.auth.me();
+    if (!isInternalCall && !user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    if (user.role === 'viewer') {
-      return Response.json({ error: 'Bu işlem için yetkiniz yok' }, { status: 403 });
     }
 
     if (!record_id || !file_url) {

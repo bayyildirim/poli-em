@@ -441,7 +441,7 @@ export default function Dashboard() {
       </Card>
 
       {/* Company Prim Table */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">Şirket Bazlı — Brüt Prim</CardTitle>

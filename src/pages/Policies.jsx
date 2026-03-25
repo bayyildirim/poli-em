@@ -170,7 +170,7 @@ export default function Policies() {
         base44.entities.Branch.list(),
         base44.entities.Company.list(),
         base44.entities.PolicyType.list(),
-        base44.entities.PolicyRecord.list('-created_date', 500),
+        base44.entities.PolicyRecord.list('-created_date'),
       ]);
       setUser(u);
       setBranches(b);
@@ -196,7 +196,7 @@ export default function Policies() {
     // Poll for processing records every 15 seconds
     const interval = setInterval(async () => {
       try {
-        const fresh = await base44.entities.PolicyRecord.list('-created_date', 500);
+        const fresh = await base44.entities.PolicyRecord.list('-created_date');
         setRecords(fresh);
       } catch (error) {
         console.error('Poll error:', error);

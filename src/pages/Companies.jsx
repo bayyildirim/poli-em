@@ -123,24 +123,7 @@ export default function Companies() {
     setLoading(false);
   };
 
-  useEffect(() => {
-    loadData();
-    // Gerçek zamanlı güncellemeler için subscribe
-    const unsubCompany = base44.entities.Company.subscribe((event) => {
-      if (event.type === 'delete' || event.type === 'create' || event.type === 'update') {
-        loadData();
-      }
-    });
-    const unsubType = base44.entities.PolicyType.subscribe((event) => {
-      if (event.type === 'delete' || event.type === 'create' || event.type === 'update') {
-        loadData();
-      }
-    });
-    return () => {
-      unsubCompany();
-      unsubType();
-    };
-  }, []);
+  useEffect(() => { loadData(); }, []);
 
   const openCompanyModal = (company = null) => {
     setEditingCompany(company);
@@ -168,26 +151,28 @@ export default function Companies() {
     if (!form.name) return toast.error('Şirket adı gerekli');
     if (editingCompany) {
       await base44.entities.Company.update(editingCompany.id, form);
+      setCompanies(prev => prev.map(c => c.id === editingCompany.id ? { ...c, ...form } : c));
       toast.success('Şirket güncellendi');
     } else {
-      await base44.entities.Company.create(form);
+      const newCompany = await base44.entities.Company.create(form);
+      setCompanies(prev => [...prev, newCompany]);
       toast.success('Şirket eklendi');
     }
     setShowCompanyModal(false);
-    loadData();
   };
 
   const saveType = async () => {
     if (!form.name) return toast.error('Poliçe türü adı gerekli');
     if (editingType) {
       await base44.entities.PolicyType.update(editingType.id, form);
+      setPolicyTypes(prev => prev.map(pt => pt.id === editingType.id ? { ...pt, ...form } : pt));
       toast.success('Poliçe türü güncellendi');
     } else {
-      await base44.entities.PolicyType.create(form);
+      const newType = await base44.entities.PolicyType.create(form);
+      setPolicyTypes(prev => [...prev, newType]);
       toast.success('Poliçe türü eklendi');
     }
     setShowTypeModal(false);
-    loadData();
   };
 
   const handleMerge = async () => {
@@ -211,15 +196,15 @@ export default function Companies() {
   const deleteCompany = async (id) => {
     if (!confirm('Şirketi silmek istediğinize emin misiniz?')) return;
     await base44.entities.Company.delete(id);
+    setCompanies(prev => prev.filter(c => c.id !== id));
     toast.success('Silindi');
-    loadData();
   };
 
   const deleteType = async (id) => {
     if (!confirm('Poliçe türünü silmek istediğinize emin misiniz?')) return;
     await base44.entities.PolicyType.delete(id);
+    setPolicyTypes(prev => prev.filter(pt => pt.id !== id));
     toast.success('Silindi');
-    loadData();
   };
 
   if (loading) return (

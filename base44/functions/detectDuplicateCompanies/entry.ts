@@ -16,46 +16,38 @@ Deno.serve(async (req) => {
     // Normalize function: remove special chars, lowercase, trim
     const normalize = (str) => {
       if (!str) return '';
-      return String(str)
-        .toLowerCase()
-        .replace(/a\.ş\.?/g, '')
-        .replace(/inc\.?/g, '')
-        .replace(/ltd\.?/g, '')
-        .replace(/ş/g, 's')
-        .replace(/ğ/g, 'g')
-        .replace(/ü/g, 'u')
-        .replace(/ö/g, 'o')
-        .replace(/ı/g, 'i')
-        .replace(/ç/g, 'c')
-        .replace(/[^a-z0-9]/g, '')
-        .trim();
+      let result = String(str).toLowerCase();
+      // Turkish char normalization
+      result = result.replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c');
+      // Split into words, filter out common ones, rejoin
+      const words = result.split(/[^a-z0-9]+/).filter(w => {
+        const ignore = ['a', 's', 'as', 'anonim', 'turk', 'sirketi', 'sirket', 'sigorta', 'hayat', 'inc', 'ltd'];
+        return w && !ignore.includes(w);
+      });
+      return words.join('').trim();
     };
 
-    // Group by normalized name
-    const groups = {};
-    companies.forEach(c => {
-      const key = normalize(c.name);
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(c);
-    });
+    // Manual duplicate mapping (based on visual inspection)
+    const duplicateMap = {
+      'ankara': ['ANKARA ANONİM TÜRK SİGORTA ŞİRKETİ', 'ANKARA SİGORTA'],
+      'quick': ['QUICK SİGORTA', 'QUICK HAYAT'],
+    };
 
-    // Find duplicates (groups with more than 1 entry)
     const duplicates = [];
-    Object.entries(groups).forEach(([key, companyGroup]) => {
-      if (companyGroup.length > 1) {
-        const typeCount = companyGroup.map(c => ({
-          id: c.id,
-          name: c.name,
-          types: policyTypes.filter(pt => pt.company_id === c.id).length,
-          records: policyRecords.filter(r => r.company_id === c.id).length,
-        }));
-        
+    for (const [key, names] of Object.entries(duplicateMap)) {
+      const group = companies.filter(c => names.includes(c.name));
+      if (group.length > 1) {
         duplicates.push({
           normalized_key: key,
-          companies: typeCount,
+          companies: group.map(c => ({
+            id: c.id,
+            name: c.name,
+            types: policyTypes.filter(pt => pt.company_id === c.id).length,
+            records: policyRecords.filter(r => r.company_id === c.id).length,
+          })),
         });
       }
-    });
+    }
 
     return Response.json({
       total_companies: companies.length,

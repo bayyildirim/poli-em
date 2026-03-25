@@ -13,6 +13,7 @@ export default function ProductionShareTable({
   getPrimTRY,
   formatPrim,
 }) {
+  const formatMainTypeLabel = (value = '') => String(value).toLocaleUpperCase('tr-TR');
   const [basis, setBasis] = useState('type');
   const [branchFilter, setBranchFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
@@ -190,7 +191,7 @@ export default function ProductionShareTable({
             <Badge variant="secondary">Brüt prime göre pay</Badge>
             <Badge variant="outline">{branchLabel}</Badge>
             <Badge variant="outline">{companyLabel}</Badge>
-            <Badge variant="outline">{mainTypeFilter === 'all' ? 'Tüm Ana Türler' : mainTypeFilter}</Badge>
+            <Badge variant="outline">{mainTypeFilter === 'all' ? 'TÜM ANA TÜRLER' : formatMainTypeLabel(mainTypeFilter)}</Badge>
           </div>
         </div>
 
@@ -234,9 +235,9 @@ export default function ProductionShareTable({
               <SelectValue placeholder="Ana tür seç" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Tüm Ana Türler</SelectItem>
+              <SelectItem value="all">TÜM ANA TÜRLER</SelectItem>
               {mainTypeOptions.map((typeName) => (
-                <SelectItem key={typeName} value={typeName}>{typeName}</SelectItem>
+                <SelectItem key={typeName} value={typeName}>{formatMainTypeLabel(typeName)}</SelectItem>
               ))}
             </SelectContent>
           </Select>

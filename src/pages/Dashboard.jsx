@@ -172,7 +172,7 @@ export default function Dashboard() {
       if (!mainTypeName) return;
 
       if (!grouped[mainTypeName]) {
-        grouped[mainTypeName] = { name: mainTypeName, count: 0, prim: 0 };
+        grouped[mainTypeName] = { name: mainTypeName.toLocaleUpperCase('tr-TR'), count: 0, prim: 0 };
       }
 
       grouped[mainTypeName].count += 1;

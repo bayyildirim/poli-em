@@ -387,7 +387,7 @@ export default function Dashboard() {
                      <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                      <YAxis tick={{ fontSize: 12 }} />
                      <Tooltip />
-                     <Bar dataKey="count" name="Adet" radius={[6, 6, 0, 0]} isAnimationActive={false}>
+                     <Bar dataKey="prim" name="Brüt Prim" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                        {typeStats.map((_, i) => (
                          <Cell key={i} fill={COLORS[i % COLORS.length]} />
                        ))}

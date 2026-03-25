@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Download, Copy, Check, Terminal, FolderOpen, Key, Link, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';

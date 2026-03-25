@@ -119,23 +119,30 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       }
 
       // Update record with detected company and policy type
-      const updatedRecord = await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+      await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         company_id: company.id,
         company_name: company.name,
         policy_type_id: policyType.id,
         policy_type_name: policyType.name
       });
 
-      // Re-fetch the policy type to ensure we have the latest extraction fields
-      const updatedPolicyType = await base44.asServiceRole.entities.PolicyType.filter({ id: policyType.id });
-      if (!updatedPolicyType || updatedPolicyType.length === 0) {
+      // Re-fetch the policy type to get latest extraction fields
+      const updatedPolicyTypes = await base44.asServiceRole.entities.PolicyType.filter({ id: policyType.id });
+      if (!updatedPolicyTypes || updatedPolicyTypes.length === 0) {
         throw new Error(`Poliçe türü güncellemesi başarısız: ${policyType.name}`);
       }
-
-      fields = updatedPolicyType[0].extraction_fields || [];
+      policyType = updatedPolicyTypes[0];
+      fields = policyType.extraction_fields || [];
 
       if (fields.length === 0) {
-        throw new Error(`"${policyType.name}" türü için çıkarma alanları tanımlanmamış. Lütfen admin panelinde bu türe alanlar ekleyin.`);
+        // Extraction fields tanımlanmamışsa, pending durumda bırak ve otomatik retry'a devret
+        await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+          extraction_status: 'pending',
+          extraction_error: `"${policyType.name}" türü için çıkarma alanları henüz tanımlanmamış`
+        });
+        return Response.json({ 
+          message: `"${policyType.name}" türü tanımlanmış fakat çıkarma alanları eksik, otomatik retry yapılacak` 
+        });
       }
       }
 

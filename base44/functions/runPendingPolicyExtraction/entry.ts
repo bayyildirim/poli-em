@@ -46,11 +46,14 @@ Deno.serve(async (req) => {
       return Response.json({ skipped: true, reason: 'Missing file_url', record_id: recordId });
     }
 
+    const rerunBatchId = record.rerun_batch_id || null;
+
     try {
       const response = await base44.asServiceRole.functions.invoke('extractPdfData', {
         record_id: record.id,
         file_url: record.file_url,
         policy_type_id: record.policy_type_id,
+        rerun_batch_id: rerunBatchId,
         internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
       });
 

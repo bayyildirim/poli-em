@@ -26,6 +26,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'record_ids gerekli' }, { status: 400 });
     }
 
+    const rerunBatchId = `batch_${Date.now()}_${crypto.randomUUID()}`;
     let queued = 0;
     let failed = 0;
 
@@ -33,7 +34,8 @@ Deno.serve(async (req) => {
       try {
         await base44.asServiceRole.entities.PolicyRecord.update(recordId, {
           extraction_status: 'pending',
-          extraction_error: null
+          extraction_error: null,
+          rerun_batch_id: rerunBatchId
         });
         queued += 1;
         await new Promise(resolve => setTimeout(resolve, 120));
@@ -43,7 +45,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    return Response.json({ success: true, queued, failed });
+    return Response.json({ success: true, queued, failed, rerun_batch_id: rerunBatchId });
   } catch (error) {
     console.error('queuePolicyReruns error:', error);
     return Response.json({ error: error.message }, { status: 500 });

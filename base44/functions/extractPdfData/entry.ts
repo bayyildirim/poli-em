@@ -77,6 +77,16 @@ const isTemporaryExtractionError = (message = '') => {
   return normalized.includes('rate limit') || normalized.includes('too many requests') || normalized.includes('502') || normalized.includes('bad gateway') || normalized.includes('gateway');
 };
 
+const getPolicyRecord = async (base44, recordId) => {
+  const records = await base44.asServiceRole.entities.PolicyRecord.filter({ id: recordId });
+  return records[0] || null;
+};
+
+const isStaleRerun = (record, rerunBatchId) => {
+  if (!rerunBatchId) return false;
+  return record?.rerun_batch_id !== rerunBatchId;
+};
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
 
@@ -85,7 +95,7 @@ Deno.serve(async (req) => {
     body = await req.json();
   } catch (_) {}
 
-  const { record_id, file_url, internal_secret } = body;
+  const { record_id, file_url, internal_secret, rerun_batch_id } = body;
 
   try {
     const isInternalCall = internal_secret && internal_secret === Deno.env.get('AGENT_SECRET_TOKEN');
@@ -98,15 +108,21 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Eksik parametreler: record_id, file_url gerekli' }, { status: 400 });
     }
 
-    // Get current record first
-    const records = await base44.asServiceRole.entities.PolicyRecord.filter({ id: record_id });
-    const record = records[0];
+    const record = await getPolicyRecord(base44, record_id);
 
     if (!record) {
       return Response.json({ error: 'Kayıt bulunamadı' }, { status: 404 });
     }
 
-    // Update status to processing
+    if (isStaleRerun(record, rerun_batch_id)) {
+      return Response.json({
+        skipped: true,
+        stale: true,
+        record_id,
+        message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.'
+      });
+    }
+
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
       extraction_status: 'processing'
     });
@@ -200,6 +216,16 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         });
       }
 
+      const latestRecordBeforeStaging = await getPolicyRecord(base44, record_id);
+      if (isStaleRerun(latestRecordBeforeStaging, rerun_batch_id)) {
+        return Response.json({
+          skipped: true,
+          stale: true,
+          record_id,
+          message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.'
+        });
+      }
+
       // Önce şirket ve türü kaydet, detay çıkarımı ikinci aşamada çalışsın
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         company_id: company.id,
@@ -225,6 +251,16 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
     const shouldExtractCurrencyFields = !hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi')) || !hasMeaningfulValue(getExistingFieldValue(existingData, 'kur'));
 
     if (missingFields.length === 0 && !shouldExtractCurrencyFields) {
+      const latestRecordBeforeSkipComplete = await getPolicyRecord(base44, record_id);
+      if (isStaleRerun(latestRecordBeforeSkipComplete, rerun_batch_id)) {
+        return Response.json({
+          skipped: true,
+          stale: true,
+          record_id,
+          message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.'
+        });
+      }
+
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         extracted_data: existingData,
         extraction_status: 'completed',
@@ -298,6 +334,16 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       ...result
     });
 
+    const latestRecordBeforeComplete = await getPolicyRecord(base44, record_id);
+    if (isStaleRerun(latestRecordBeforeComplete, rerun_batch_id)) {
+      return Response.json({
+        skipped: true,
+        stale: true,
+        record_id,
+        message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.'
+      });
+    }
+
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
       extracted_data: normalizedData,
       extraction_status: 'completed',
@@ -309,11 +355,20 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
   } catch (error) {
     console.error('Extraction error:', error.message);
     if (record_id) {
-      const isTemporaryError = isTemporaryExtractionError(error.message);
-      await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-        extraction_status: isTemporaryError ? 'pending' : 'failed',
-        extraction_error: isTemporaryError ? 'Sistem yoğun, otomatik olarak tekrar denenecek.' : error.message
-      }).catch(() => {});
+      let shouldUpdateFailure = true;
+
+      if (rerun_batch_id) {
+        const latestRecordOnError = await getPolicyRecord(base44, record_id).catch(() => null);
+        shouldUpdateFailure = latestRecordOnError?.rerun_batch_id === rerun_batch_id;
+      }
+
+      if (shouldUpdateFailure) {
+        const isTemporaryError = isTemporaryExtractionError(error.message);
+        await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+          extraction_status: isTemporaryError ? 'pending' : 'failed',
+          extraction_error: isTemporaryError ? 'Sistem yoğun, otomatik olarak tekrar denenecek.' : error.message
+        }).catch(() => {});
+      }
     }
     return Response.json({ error: error.message }, { status: 500 });
   }

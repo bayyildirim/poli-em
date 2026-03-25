@@ -43,6 +43,7 @@ export default function ProductionShareTable({
 
   const rows = useMemo(() => {
     const grouped = {};
+    const showBranchesUnderTypes = basis === 'type' && companyFilter !== 'all';
 
     filteredRecords.forEach((record) => {
       const typeName = getDashboardTypeName(record.policy_type_name);
@@ -50,8 +51,12 @@ export default function ProductionShareTable({
 
       const parentKey = basis === 'type' ? typeName : (record.company_id || record.company_name || 'unknown');
       const parentLabel = basis === 'type' ? typeName : (record.company_name || 'Tanımsız Şirket');
-      const childKey = basis === 'type' ? (record.company_id || record.company_name || 'unknown') : typeName;
-      const childLabel = basis === 'type' ? (record.company_name || 'Tanımsız Şirket') : typeName;
+      const childKey = basis === 'type'
+        ? (showBranchesUnderTypes ? (record.branch_id || record.branch_name || 'unknown') : (record.company_id || record.company_name || 'unknown'))
+        : typeName;
+      const childLabel = basis === 'type'
+        ? (showBranchesUnderTypes ? (record.branch_name || 'Tanımsız Şube') : (record.company_name || 'Tanımsız Şirket'))
+        : typeName;
       const prim = getPrimTRY(record);
 
       if (!grouped[parentKey]) {
@@ -91,7 +96,7 @@ export default function ProductionShareTable({
           .sort((a, b) => b.prim - a.prim),
       }))
       .sort((a, b) => b.prim - a.prim);
-  }, [basis, filteredRecords, getDashboardTypeName, getPrimTRY, totalPrim]);
+  }, [basis, companyFilter, filteredRecords, getDashboardTypeName, getPrimTRY, totalPrim]);
 
   const toggleRow = (key) => {
     setExpandedRows((current) => ({

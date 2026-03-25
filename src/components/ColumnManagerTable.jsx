@@ -273,43 +273,45 @@ export default function ColumnManagerTable({
 
       {activeTab === 'types' && (
         <div className="space-y-6">
-          <div>
-            <h3 className="font-semibold mb-3 text-sm">TÜR GRUPLARI</h3>
-            <p className="text-xs text-muted-foreground mb-3">Birden fazla poliçe türünü tek bir sütun altında birleştirin.</p>
-            <div className="space-y-2">
-              {Object.entries(typeGroups || {}).map(([groupName, types]) => (
-                <div key={groupName} className="border border-border rounded-lg bg-white overflow-hidden">
-                  <div className="flex items-center gap-2 p-3 bg-muted/50 border-b border-border">
-                    <span className="font-semibold text-sm flex-1">{groupName}</span>
-                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-500" onClick={() => handleDeleteTypeGroup(groupName)}>
-                      <Trash2 className="w-3 h-3" />
-                    </Button>
-                  </div>
-                  <div className="p-3 bg-blue-50 min-h-[50px]" onDragOver={handleDragOver} onDrop={() => handleDropOnTypeGroup(groupName)}>
-                    <div className="flex flex-wrap gap-2">
-                      {types.length === 0 ? (
-                        <span className="text-muted-foreground text-xs italic">Tür eklemek için sürükleyin</span>
-                      ) : types.map(typeName => (
-                        <div key={typeName} className="inline-flex items-center gap-1.5 px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs border border-blue-200">
-                          <span>{typeName}</span>
-                          <button className="hover:text-blue-900" onClick={() => handleRemoveTypeFromGroup(groupName, typeName)}>
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))}
+          <div className="sticky top-0 z-10 space-y-4 bg-background pb-4">
+            <div>
+              <h3 className="font-semibold mb-3 text-sm">TÜR GRUPLARI</h3>
+              <p className="text-xs text-muted-foreground mb-3">Birden fazla poliçe türünü tek bir sütun altında birleştirin.</p>
+              <div className="space-y-2 max-h-[28vh] overflow-y-auto pr-1">
+                {Object.entries(typeGroups || {}).map(([groupName, types]) => (
+                  <div key={groupName} className="border border-border rounded-lg bg-white overflow-hidden">
+                    <div className="flex items-center gap-2 p-3 bg-muted/50 border-b border-border">
+                      <span className="font-semibold text-sm flex-1">{groupName}</span>
+                      <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-500" onClick={() => handleDeleteTypeGroup(groupName)}>
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    </div>
+                    <div className="p-3 bg-blue-50 min-h-[50px]" onDragOver={handleDragOver} onDrop={() => handleDropOnTypeGroup(groupName)}>
+                      <div className="flex flex-wrap gap-2">
+                        {types.length === 0 ? (
+                          <span className="text-muted-foreground text-xs italic">Tür eklemek için sürükleyin</span>
+                        ) : types.map(typeName => (
+                          <div key={typeName} className="inline-flex items-center gap-1.5 px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs border border-blue-200">
+                            <span>{typeName}</span>
+                            <button className="hover:text-blue-900" onClick={() => handleRemoveTypeFromGroup(groupName, typeName)}>
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
 
-          <div className="p-4 border border-border rounded-lg bg-muted/20">
-            <p className="text-sm font-medium mb-2">Yeni Tür Grubu Ekle</p>
-            <div className="flex gap-2">
-              <Input placeholder="Grup adı (örn: Araç Sigortası)..." value={newTypeGroupName} onChange={(e) => setNewTypeGroupName(e.target.value)} className="text-sm h-8"
-                onKeyPress={(e) => { if (e.key === 'Enter') handleAddTypeGroup(); }} />
-              <Button size="sm" onClick={handleAddTypeGroup} className="h-8">Ekle</Button>
+            <div className="p-4 border border-border rounded-lg bg-muted/20">
+              <p className="text-sm font-medium mb-2">Yeni Tür Grubu Ekle</p>
+              <div className="flex gap-2">
+                <Input placeholder="Grup adı (örn: Araç Sigortası)..." value={newTypeGroupName} onChange={(e) => setNewTypeGroupName(e.target.value)} className="text-sm h-8"
+                  onKeyPress={(e) => { if (e.key === 'Enter') handleAddTypeGroup(); }} />
+                <Button size="sm" onClick={handleAddTypeGroup} className="h-8">Ekle</Button>
+              </div>
             </div>
           </div>
 

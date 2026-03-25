@@ -72,10 +72,6 @@ export default function Policies() {
     localStorage.setItem('policiesVisibleColumns', JSON.stringify(visibleColumns));
     localStorage.setItem('policiesColumnGroups', JSON.stringify(columnGroups));
     localStorage.setItem('policiesTypeGroups', JSON.stringify(typeGroups));
-    
-    base44.auth.updateMe({
-      policies_column_config: JSON.stringify({ columnGroups, visibleColumns, typeGroups })
-    }).catch(() => {});
   }, [visibleColumns, columnGroups, typeGroups]);
 
 

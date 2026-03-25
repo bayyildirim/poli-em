@@ -57,18 +57,34 @@ export default function ProductionShareTable({
     return filteredRecords.reduce((sum, record) => sum + getPrimTRY(record), 0);
   }, [filteredRecords, getPrimTRY]);
 
-  const shareBasePrim = useMemo(() => {
+  const shareScopePrim = useMemo(() => {
     const scopedRecords = records.filter((record) => {
       if (record.extraction_status !== 'completed') return false;
-      if (companyFilter !== 'all' && record.company_id !== companyFilter) return false;
       if (mainTypeFilter !== 'all' && getDashboardTypeName(record.policy_type_name) !== mainTypeFilter) return false;
+
+      if (basis === 'type' && companyFilter !== 'all' && record.company_id !== companyFilter) {
+        return false;
+      }
+
+      if (basis === 'company' && branchFilter !== 'all' && record.branch_id !== branchFilter) {
+        return false;
+      }
+
+      if (basis === 'company' && companyFilter !== 'all' && record.company_id !== companyFilter) {
+        return false;
+      }
+
+      if (basis === 'type' && companyFilter === 'all' && branchFilter !== 'all' && record.branch_id !== branchFilter) {
+        return false;
+      }
+
       return true;
     });
 
     return scopedRecords.reduce((sum, record) => sum + getPrimTRY(record), 0);
-  }, [records, companyFilter, mainTypeFilter, getDashboardTypeName, getPrimTRY]);
+  }, [records, basis, branchFilter, companyFilter, mainTypeFilter, getDashboardTypeName, getPrimTRY]);
 
-  const shareDenominator = companyFilter !== 'all' || mainTypeFilter !== 'all' ? shareBasePrim : totalPrim;
+  const shareDenominator = shareScopePrim > 0 ? shareScopePrim : totalPrim;
 
   const rows = useMemo(() => {
     const grouped = {};

@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
+import { useToast } from '@/components/ui/use-toast';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import UploadModal from '@/components/UploadModal';
 import ColumnManagerTable from '@/components/ColumnManagerTable';
@@ -22,6 +23,7 @@ const STATUS_CONFIG = {
 };
 
 export default function Policies() {
+  const { toast: toastUi } = useToast();
   const [records, setRecords] = useState([]);
   const [branches, setBranches] = useState([]);
   const [companies, setCompanies] = useState([]);
@@ -128,11 +130,11 @@ export default function Policies() {
           } else {
             await base44.entities.UserSettings.create(data);
           }
-          toast.success('Ayarlar kaydedildi');
+          toast.success('Ayarlar kaydedildi', { duration: 2000 });
         }
       } catch (e) {
         console.error('Settings save error:', e);
-        toast.error('Ayarlar kaydedilemedi');
+        toast.error('Ayarlar kaydedilemedi', { duration: 2000 });
       }
     };
     

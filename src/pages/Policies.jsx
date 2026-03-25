@@ -22,6 +22,20 @@ const STATUS_CONFIG = {
   failed: { label: 'Hatalı', icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-100' },
 };
 
+const DEFAULT_COLUMN_GROUPS = {
+  'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
+  'BRÜT PRİM': ['prim']
+};
+
+const DEFAULT_VISIBLE_COLUMNS = [
+  'file_name',
+  'branch_name',
+  'company_name',
+  'policy_type_name',
+  { label: 'Poliçe No', subColumns: ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'] },
+  { label: 'BRÜT PRİM', subColumns: ['prim'] }
+];
+
 export default function Policies() {
   const { toast: toastUi } = useToast();
   const [records, setRecords] = useState([]);
@@ -40,60 +54,65 @@ export default function Policies() {
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [showUpload, setShowUpload] = useState(false);
   const [processingIds, setProcessingIds] = useState(new Set());
-  const [columnGroups, setColumnGroups] = useState(() => {
-    try {
-      const saved = localStorage.getItem('policiesColumnGroups');
-      return saved ? JSON.parse(saved) : {
-        'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
-        'BRÜT PRİM': ['prim']
-      };
-    } catch (e) {
-      return {
-        'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
-        'BRÜT PRİM': ['prim']
-      };
-    }
-  });
-
-  const [typeGroups, setTypeGroups] = useState(() => {
-    try {
-      const saved = localStorage.getItem('policiesTypeGroups');
-      return saved ? JSON.parse(saved) : {};
-    } catch (e) {
-      return {};
-    }
-  });
-  
-  const [visibleColumns, setVisibleColumns] = useState(() => {
-    try {
-      const saved = localStorage.getItem('policiesVisibleColumns');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const isValid = parsed.every(col => 
-            typeof col === 'string' || (typeof col === 'object' && col.label && Array.isArray(col.subColumns))
-          );
-          if (isValid) return parsed;
-        }
-      }
-    } catch (e) {}
-
-    return [
-      'file_name',
-      'branch_name',
-      'company_name',
-      'policy_type_name',
-      { label: 'Poliçe No', subColumns: ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'] },
-      { label: 'BRÜT PRİM', subColumns: ['prim'] }
-    ];
-  });
+  const [columnGroups, setColumnGroups] = useState(DEFAULT_COLUMN_GROUPS);
+  const [typeGroups, setTypeGroups] = useState({});
+  const [visibleColumns, setVisibleColumns] = useState(DEFAULT_VISIBLE_COLUMNS);
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
 
-  // Load settings from DB — skip loading to avoid 422 errors from corrupted data
   useEffect(() => {
-    setSettingsLoaded(true);
+    let mounted = true;
+
+    const loadSettings = async () => {
+      const u = await base44.auth.me();
+      if (!u) {
+        if (mounted) setSettingsLoaded(true);
+        return;
+      }
+
+      const storagePrefix = `policies:${u.email}`;
+      const parseValue = (value, fallback) => {
+        try {
+          return value ? JSON.parse(value) : fallback;
+        } catch {
+          return fallback;
+        }
+      };
+      const isValidVisibleColumns = (value) => Array.isArray(value) && value.length > 0 && value.every(col =>
+        typeof col === 'string' || (typeof col === 'object' && col.label && Array.isArray(col.subColumns))
+      );
+
+      const dbSettings = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'policies' }, '', 1);
+      const settings = dbSettings[0];
+
+      const nextColumnGroups = parseValue(
+        settings?.column_groups || localStorage.getItem(`${storagePrefix}:column_groups`),
+        DEFAULT_COLUMN_GROUPS
+      );
+      const nextTypeGroups = parseValue(
+        settings?.type_groups || localStorage.getItem(`${storagePrefix}:type_groups`),
+        {}
+      );
+      const parsedVisibleColumns = parseValue(
+        settings?.visible_columns || localStorage.getItem(`${storagePrefix}:visible_columns`),
+        DEFAULT_VISIBLE_COLUMNS
+      );
+      const nextVisibleColumns = isValidVisibleColumns(parsedVisibleColumns) ? parsedVisibleColumns : DEFAULT_VISIBLE_COLUMNS;
+
+      if (!mounted) return;
+
+      setColumnGroups(nextColumnGroups);
+      setTypeGroups(nextTypeGroups);
+      setVisibleColumns(nextVisibleColumns);
+      setSettingsLoaded(true);
+    };
+
+    loadSettings();
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const saveSettingsToDB = async () => {
@@ -107,6 +126,11 @@ export default function Policies() {
       column_groups: JSON.stringify(columnGroups),
       type_groups: JSON.stringify(typeGroups)
     };
+
+    localStorage.setItem(`policies:${u.email}:visible_columns`, data.visible_columns);
+    localStorage.setItem(`policies:${u.email}:column_groups`, data.column_groups);
+    localStorage.setItem(`policies:${u.email}:type_groups`, data.type_groups);
+
     if (existing.length > 0) {
       await base44.entities.UserSettings.update(existing[0].id, data);
     } else {

@@ -1,8 +1,40 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Loader2, TrendingUp } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+const ShareBar = ({ share, color = 'primary' }) => {
+  const pct = Math.min(share, 100);
+  const colorMap = {
+    primary: 'from-blue-500 to-blue-600',
+    sky: 'from-sky-400 to-cyan-500',
+    slate: 'from-slate-400 to-slate-500',
+  };
+  return (
+    <div className="flex items-center gap-2 min-w-[120px]">
+      <div className="flex-1 h-2.5 rounded-full bg-muted/60 overflow-hidden">
+        <div
+          className={`h-full rounded-full bg-gradient-to-r ${colorMap[color]} transition-all duration-500`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+};
+
+const ShareBadge = ({ share }) => {
+  const val = share;
+  let cls = 'text-red-600';
+  if (val >= 80) cls = 'text-emerald-600';
+  else if (val >= 50) cls = 'text-blue-600';
+  else if (val >= 25) cls = 'text-amber-600';
+  return (
+    <span className={`font-bold tabular-nums ${cls}`}>
+      %{val.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+    </span>
+  );
+};
 
 export default function ProductionShareTable({
   records,
@@ -218,48 +250,47 @@ export default function ProductionShareTable({
         </div>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="px-0 pb-0">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm tabular-nums">
+          <table className="w-full min-w-[800px] text-sm">
             <thead>
-              <tr className="border-b-2 border-foreground/20">
-                <th className="py-3 px-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tür / Şube / Şirket</th>
-                <th className="py-3 px-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Adet</th>
-                <th className="py-3 px-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
-                <th className="py-3 px-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Pay</th>
-                <th className="py-3 px-3 w-32"></th>
+              <tr className="border-b-2 border-border">
+                <th className="py-3.5 px-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">Tür / Şube / Şirket</th>
+                <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-20">Adet</th>
+                <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
+                <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-20">Pay</th>
+                <th className="py-3.5 px-4 w-36"></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border/40">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center">
-                    <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
+                  <td colSpan={5} className="py-16 text-center">
+                    <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary" />
                   </td>
                 </tr>
               ) : typeRows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-sm text-muted-foreground">Gösterilecek üretim verisi yok</td>
+                  <td colSpan={5} className="py-12 text-center text-sm text-muted-foreground">Gösterilecek üretim verisi yok</td>
                 </tr>
               ) : (
-                typeRows.map((type) => (
+                typeRows.map((type, typeIdx) => (
                   <React.Fragment key={type.label}>
-                    {/* Level 1: Type */}
-                    <tr className="border-b-2 border-border">
-                      <td className="py-3.5 px-3">
-                        <button type="button" onClick={() => toggleType(type.label)} className="flex items-center gap-2 font-bold text-foreground text-sm tracking-wide">
-                          {isTypeExpanded(type.label) ? <ChevronDown className="h-4 w-4 text-primary" /> : <ChevronRight className="h-4 w-4 text-primary" />}
-                          <span>{type.label.toLocaleUpperCase('tr-TR')}</span>
-                        </button>
-                      </td>
-                      <td className="py-3.5 px-3 text-right font-semibold">{type.count}</td>
-                      <td className="py-3.5 px-3 text-right font-semibold">{formatPrim(type.prim)}</td>
-                      <td className="py-3.5 px-3 text-right font-bold text-primary">%{type.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
-                      <td className="py-3.5 px-3 w-32">
-                        <div className="h-2.5 rounded-full border border-border overflow-hidden">
-                          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.min(type.share, 100)}%` }} />
+                    {/* Level 1: Type — bold row with left accent */}
+                    <tr className="group border-b-2 border-border/60 hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => toggleType(type.label)}>
+                      <td className="py-4 px-4 border-l-4 border-l-blue-500">
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex items-center justify-center w-6 h-6 rounded-md bg-blue-50 text-blue-600">
+                            {isTypeExpanded(type.label) ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                          </div>
+                          <span className="font-bold text-foreground tracking-wide">{type.label.toLocaleUpperCase('tr-TR')}</span>
+                          <span className="text-xs text-muted-foreground ml-1">({type.count})</span>
                         </div>
                       </td>
+                      <td className="py-4 px-4 text-right font-semibold tabular-nums">{type.count}</td>
+                      <td className="py-4 px-4 text-right font-bold tabular-nums">{formatPrim(type.prim)}</td>
+                      <td className="py-4 px-4 text-right"><ShareBadge share={type.share} /></td>
+                      <td className="py-4 px-4"><ShareBar share={type.share} color="primary" /></td>
                     </tr>
 
                     {/* Level 2: Branches under type */}
@@ -267,37 +298,35 @@ export default function ProductionShareTable({
                       const branchKey = `${type.label}__${branch.id}`;
                       return (
                         <React.Fragment key={branchKey}>
-                          <tr className="border-b border-border/60">
-                            <td className="py-2.5 px-3 pl-10">
-                              <button type="button" onClick={() => toggleBranch(branchKey)} className="flex items-center gap-2">
-                                {isBranchExpanded(branchKey) ? <ChevronDown className="h-3.5 w-3.5 text-sky-600" /> : <ChevronRight className="h-3.5 w-3.5 text-sky-600" />}
+                          <tr className="group hover:bg-sky-50/40 transition-colors cursor-pointer" onClick={() => toggleBranch(branchKey)}>
+                            <td className="py-3 px-4 pl-8 border-l-4 border-l-sky-400">
+                              <div className="flex items-center gap-2 pl-4">
+                                <div className="flex items-center justify-center w-5 h-5 rounded bg-sky-50 text-sky-600">
+                                  {isBranchExpanded(branchKey) ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                                </div>
                                 <span className="text-sm font-semibold text-sky-700">{branch.label.toLocaleUpperCase('tr-TR')}</span>
-                              </button>
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-medium">{branch.count}</td>
-                            <td className="py-2.5 px-3 text-right font-medium">{formatPrim(branch.prim)}</td>
-                            <td className="py-2.5 px-3 text-right font-semibold text-sky-700">%{branch.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
-                            <td className="py-2.5 px-3 w-32">
-                              <div className="h-2 rounded-full border border-border overflow-hidden">
-                                <div className="h-full rounded-full bg-sky-400 transition-all" style={{ width: `${Math.min(branch.share, 100)}%` }} />
+                                <span className="text-xs text-muted-foreground">({branch.count})</span>
                               </div>
                             </td>
+                            <td className="py-3 px-4 text-right font-medium tabular-nums">{branch.count}</td>
+                            <td className="py-3 px-4 text-right font-semibold tabular-nums">{formatPrim(branch.prim)}</td>
+                            <td className="py-3 px-4 text-right"><ShareBadge share={branch.share} /></td>
+                            <td className="py-3 px-4"><ShareBar share={branch.share} color="sky" /></td>
                           </tr>
 
                           {/* Level 3: Companies under branch */}
-                          {isBranchExpanded(branchKey) && branch.companies.map((company) => (
-                            <tr key={`${branchKey}__${company.id}`} className="border-b border-border/30">
-                              <td className="py-2 px-3 pl-20">
-                                <span className="text-xs font-medium text-muted-foreground">{company.label.toLocaleUpperCase('tr-TR')}</span>
-                              </td>
-                              <td className="py-2 px-3 text-right text-xs text-muted-foreground">{company.count}</td>
-                              <td className="py-2 px-3 text-right text-xs text-muted-foreground">{formatPrim(company.prim)}</td>
-                              <td className="py-2 px-3 text-right text-xs font-semibold text-foreground">%{company.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
-                              <td className="py-2 px-3 w-32">
-                                <div className="h-1.5 rounded-full border border-border/50 overflow-hidden">
-                                  <div className="h-full rounded-full bg-muted-foreground/40 transition-all" style={{ width: `${Math.min(company.share, 100)}%` }} />
+                          {isBranchExpanded(branchKey) && branch.companies.map((company, cIdx) => (
+                            <tr key={`${branchKey}__${company.id}`} className="group hover:bg-slate-50/60 transition-colors">
+                              <td className="py-2.5 px-4 pl-8 border-l-4 border-l-slate-200">
+                                <div className="flex items-center gap-2 pl-12">
+                                  <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                                  <span className="text-xs font-medium text-foreground/70">{company.label.toLocaleUpperCase('tr-TR')}</span>
                                 </div>
                               </td>
+                              <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{company.count}</td>
+                              <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{formatPrim(company.prim)}</td>
+                              <td className="py-2.5 px-4 text-right text-xs"><ShareBadge share={company.share} /></td>
+                              <td className="py-2.5 px-4"><ShareBar share={company.share} color="slate" /></td>
                             </tr>
                           ))}
                         </React.Fragment>
@@ -306,17 +335,23 @@ export default function ProductionShareTable({
                   </React.Fragment>
                 ))
               )}
-
-              {!loading && typeRows.length > 0 && (
-                <tr className="border-t-2 border-foreground/20">
-                  <td className="py-3.5 px-3 font-bold text-sm">Genel Toplam</td>
-                  <td className="py-3.5 px-3 text-right font-bold">{filteredRecords.length}</td>
-                  <td className="py-3.5 px-3 text-right font-bold">{formatPrim(totalPrim)}</td>
-                  <td className="py-3.5 px-3 text-right font-bold">%100,0</td>
-                  <td className="py-3.5 px-3 w-32"></td>
-                </tr>
-              )}
             </tbody>
+            {!loading && typeRows.length > 0 && (
+              <tfoot>
+                <tr className="border-t-2 border-border bg-muted/30">
+                  <td className="py-4 px-4 border-l-4 border-l-transparent">
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="h-4 w-4 text-primary" />
+                      <span className="font-bold text-sm">Genel Toplam</span>
+                    </div>
+                  </td>
+                  <td className="py-4 px-4 text-right font-bold tabular-nums">{filteredRecords.length}</td>
+                  <td className="py-4 px-4 text-right font-bold tabular-nums text-primary">{formatPrim(totalPrim)}</td>
+                  <td className="py-4 px-4 text-right font-bold text-primary">%100,0</td>
+                  <td className="py-4 px-4 w-36"></td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       </CardContent>

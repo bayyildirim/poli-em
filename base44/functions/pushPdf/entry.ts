@@ -1,5 +1,34 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isRateLimitError = (error) => {
+  const message = String(error?.response?.data?.message || error?.response?.data?.detail || error?.message || '').toLowerCase();
+  return error?.response?.status === 429 || message.includes('rate limit');
+};
+
+const withRateLimitRetry = async (operation, label) => {
+  let lastError;
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+
+      if (!isRateLimitError(error) || attempt === 3) {
+        throw error;
+      }
+
+      const delay = 1200 * (attempt + 1);
+      console.warn(`${label} rate limit, retrying in ${delay}ms`);
+      await wait(delay);
+    }
+  }
+
+  throw lastError;
+};
+
 Deno.serve(async (req) => {
   const secretToken = Deno.env.get('AGENT_SECRET_TOKEN');
   const incomingToken = req.headers.get('x-watcher-token');
@@ -44,17 +73,23 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Eksik parametreler: branch_id ve file gerekli' }, { status: 400 });
     }
 
-    const branches = await base44.asServiceRole.entities.Branch.filter({ id: branchId });
+    const branches = await withRateLimitRetry(
+      () => base44.asServiceRole.entities.Branch.filter({ id: branchId }),
+      'Branch lookup'
+    );
     const branch = branches[0];
 
     if (!branch) {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
-    const existing = await base44.asServiceRole.entities.PolicyRecord.filter({
-      branch_id: branchId,
-      file_name: fileName,
-    });
+    const existing = await withRateLimitRetry(
+      () => base44.asServiceRole.entities.PolicyRecord.filter({
+        branch_id: branchId,
+        file_name: fileName,
+      }),
+      'Duplicate check'
+    );
 
     if (existing.length > 0) {
       return Response.json({
@@ -64,16 +99,22 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { file_url } = await base44.asServiceRole.integrations.Core.UploadFile({ file });
+    const { file_url } = await withRateLimitRetry(
+      () => base44.asServiceRole.integrations.Core.UploadFile({ file }),
+      'File upload'
+    );
 
-    const record = await base44.asServiceRole.entities.PolicyRecord.create({
-      branch_id: branchId,
-      branch_name: branch.name,
-      file_name: fileName,
-      file_url,
-      extraction_status: 'pending',
-      uploaded_by: 'watcher-agent',
-    });
+    const record = await withRateLimitRetry(
+      () => base44.asServiceRole.entities.PolicyRecord.create({
+        branch_id: branchId,
+        branch_name: branch.name,
+        file_name: fileName,
+        file_url,
+        extraction_status: 'pending',
+        uploaded_by: 'watcher-agent',
+      }),
+      'Policy record create'
+    );
 
     return Response.json({ success: true, record_id: record.id });
   } catch (error) {

@@ -7,6 +7,24 @@ import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import { Label } from '@/components/ui/label';
 
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const isRateLimitError = (error) => String(error?.response?.data?.message || error?.response?.data?.detail || error?.message || '').toLowerCase().includes('rate limit');
+const withRateLimitRetry = async (operation) => {
+  let lastError;
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      if (!isRateLimitError(error) || attempt === 3) throw error;
+      await wait(1000 * (attempt + 1));
+    }
+  }
+
+  throw lastError;
+};
+
 export default function UploadModal({ branches, companies, policyTypes, user, onClose }) {
   const [branchId, setBranchId] = useState(user?.branch_id || '');
   const [companyId, setCompanyId] = useState('');
@@ -42,7 +60,7 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
     let done = 0;
     for (const file of files) {
       try {
-        const { file_url } = await base44.integrations.Core.UploadFile({ file });
+        const { file_url } = await withRateLimitRetry(() => base44.integrations.Core.UploadFile({ file }));
 
         const recordData = {
           branch_id: branchId,
@@ -62,10 +80,14 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
           if (pt) recordData.policy_type_name = pt.name;
         }
 
-        await base44.entities.PolicyRecord.create(recordData);
+        await withRateLimitRetry(() => base44.entities.PolicyRecord.create(recordData));
 
         done++;
         setProgress(Math.round((done / files.length) * 100));
+
+        if (done < files.length) {
+          await wait(750);
+        }
       } catch (e) {
         toast.error(`${file.name} yüklenemedi: ${e.message}`);
       }

@@ -9,6 +9,7 @@ import sys
 import json
 import requests
 import time
+import base64
 from pathlib import Path
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
@@ -29,8 +30,8 @@ SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatab
 # ============================================================================
 
 class PDFEventHandler(FileSystemEventHandler):
-    def __init__(self, watched_folders):
-        self.watched_folders = watched_folders
+    def __init__(self, folder_to_branch_map):
+        self.folder_to_branch_map = folder_to_branch_map  # {folder_path: branch_id}
         self.processing = set()
     
     def on_created(self, event):
@@ -63,20 +64,36 @@ class PDFEventHandler(FileSystemEventHandler):
             file_name = os.path.basename(file_path)
             print(f"[UPLOAD] {file_name} ({file_size / 1024 / 1024:.1f} MB)")
             
+            # Şube ID'yi bul
+            branch_id = self._get_branch_id_for_file(file_path)
+            if not branch_id:
+                print(f"[ERROR] {file_name}: Şube ID bulunamadı")
+                return
+            
+            # Dosyayı oku ve base64'e dönüştür
             with open(file_path, 'rb') as f:
-                files = {'file': (file_name, f, 'application/pdf')}
-                response = requests.post(
-                    PUSH_URL,
-                    files=files,
-                    headers={'X-Agent-Token': CONFIG['agent_token']},
-                    timeout=60
-                )
+                file_base64 = base64.b64encode(f.read()).decode('utf-8')
+            
+            # API'ye gönder
+            response = requests.post(
+                PUSH_URL,
+                json={
+                    'branch_id': branch_id,
+                    'file_name': file_name,
+                    'file_base64': file_base64
+                },
+                headers={'X-Agent-Token': CONFIG['agent_token']},
+                timeout=60
+            )
             
             if response.status_code == 200:
                 print(f"[OK] {file_name} başarıyla yüklendi")
             else:
                 print(f"[ERROR] {file_name} yüklenemedi: {response.status_code}")
-                print(f"        {response.text[:200]}")
+                try:
+                    print(f"        {response.text[:200]}")
+                except:
+                    pass
         
         except FileNotFoundError:
             print(f"[ERROR] Dosya bulunamadı: {file_path}")
@@ -84,12 +101,19 @@ class PDFEventHandler(FileSystemEventHandler):
             print(f"[ERROR] İstek başarısız: {e}")
         except Exception as e:
             print(f"[ERROR] {file_path} işlenirken hata: {e}")
+    
+    def _get_branch_id_for_file(self, file_path):
+        """Dosya yolundan branch_id'yi bul"""
+        for folder, branch_id in self.folder_to_branch_map.items():
+            if file_path.startswith(folder):
+                return branch_id
+        return None
 
 # ============================================================================
 # BAŞLANGIÇ TARAMASI
 # ============================================================================
 
-def scan_and_sync(watched_folders):
+def scan_and_sync(watched_folders, folder_to_branch_map):
     """Klasörleri tarayıp sistemle senkronize et"""
     print("\n" + "=" * 60)
     print("BAŞLANGIÇ TARAMASI")
@@ -116,6 +140,8 @@ def scan_and_sync(watched_folders):
             all_pdfs.extend(pdf_files)
             
             folder_stats[folder_path] = {"count": file_count, "error": None}
+            
+            branch_id = folder_to_branch_map.get(folder_path, 'UNKNOWN')
             print(f"[SCAN] {folder_path}")
             print(f"       → {file_count} PDF dosyası bulundu - yükleniyor...")
             
@@ -123,13 +149,18 @@ def scan_and_sync(watched_folders):
             for pdf in pdf_files:
                 try:
                     with open(str(pdf), 'rb') as f:
-                        files = {'file': (pdf.name, f, 'application/pdf')}
-                        response = requests.post(
-                            PUSH_URL,
-                            files=files,
-                            headers={'X-Agent-Token': CONFIG['agent_token']},
-                            timeout=60
-                        )
+                        file_base64 = base64.b64encode(f.read()).decode('utf-8')
+                    
+                    response = requests.post(
+                        PUSH_URL,
+                        json={
+                            'branch_id': branch_id,
+                            'file_name': pdf.name,
+                            'file_base64': file_base64
+                        },
+                        headers={'X-Agent-Token': CONFIG['agent_token']},
+                        timeout=60
+                    )
                     if response.status_code == 200:
                         print(f"       ✓ {pdf.name}")
                     else:
@@ -218,10 +249,13 @@ def main():
     # Gözlemci oluştur
     observer = Observer()
     watched_folders = []
+    folder_to_branch_map = {}
     
     # Her şube için klasörleri izlemeye başla
     for branch in config_data.get('branches', []):
+        branch_id = branch.get('id')
         branch_name = branch.get('name', 'Bilinmeyen')
+        
         for folder_path in branch.get('folder_paths', []):
             # Klasörün var olduğunu kontrol et
             if not os.path.exists(folder_path):
@@ -229,17 +263,21 @@ def main():
                 continue
             
             # İzlemeye başla
-            event_handler = PDFEventHandler(watched_folders)
-            observer.schedule(event_handler, folder_path, recursive=False)
             watched_folders.append(folder_path)
+            folder_to_branch_map[folder_path] = branch_id
             print(f"[WATCH] {folder_path}")
     
     if not watched_folders:
         print("\n[ERROR] İzlenecek klasör bulunamadı.")
         sys.exit(1)
     
+    # Handler'ı oluştur ve tüm klasörleri ekle
+    event_handler = PDFEventHandler(folder_to_branch_map)
+    for folder_path in watched_folders:
+        observer.schedule(event_handler, folder_path, recursive=False)
+    
     # Başlangıç taraması yap
-    scan_and_sync(watched_folders)
+    scan_and_sync(watched_folders, folder_to_branch_map)
     
     print(f"\n[OK] {len(watched_folders)} klasör izleniyor...")
     print("Yeni PDF dosyaları otomatik olarak yüklenecektir.")

@@ -126,23 +126,10 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         policy_type_name: policyType.name
       });
 
-      // Re-fetch the policy type to get latest extraction fields
-      const updatedPolicyTypes = await base44.asServiceRole.entities.PolicyType.filter({ id: policyType.id });
-      if (!updatedPolicyTypes || updatedPolicyTypes.length === 0) {
-        throw new Error(`Poliçe türü güncellemesi başarısız: ${policyType.name}`);
-      }
-      policyType = updatedPolicyTypes[0];
       fields = policyType.extraction_fields || [];
 
       if (fields.length === 0) {
-        // Extraction fields tanımlanmamışsa, pending durumda bırak ve otomatik retry'a devret
-        await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-          extraction_status: 'pending',
-          extraction_error: `"${policyType.name}" türü için çıkarma alanları henüz tanımlanmamış`
-        });
-        return Response.json({ 
-          message: `"${policyType.name}" türü tanımlanmış fakat çıkarma alanları eksik, otomatik retry yapılacak` 
-        });
+        throw new Error(`"${policyType.name}" türü için çıkarma alanları tanımlanmamış. Lütfen admin panelinde bu türe alanlar ekleyin.`);
       }
       }
 
@@ -226,8 +213,16 @@ Kurallar:
   } catch (error) {
     console.error('Extraction error:', error.message);
     if (record_id) {
+      // Geçici hatalar için pending'e devret otomatik retry'a, kalıcı hatalar için failed
+      const isTemporaryError = error.message?.includes('Rate limit') || 
+                               error.message?.includes('timeout') ||
+                               error.message?.includes('ECONNREFUSED') ||
+                               error.message?.includes('503') ||
+                               error.message?.includes('429');
+      
+      const status = isTemporaryError ? 'pending' : 'failed';
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-        extraction_status: 'failed',
+        extraction_status: status,
         extraction_error: error.message
       }).catch(() => {});
     }

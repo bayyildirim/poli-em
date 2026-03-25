@@ -449,57 +449,58 @@ export default function Dashboard() {
               <tbody>
                 {loading ? (
                   <tr><td colSpan={3} className="py-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
-                ) : companyStats.map((c, i) => (
-                  <tr
-                    key={i}
-                    className={`border-b border-border/50 cursor-pointer transition-colors ${selectedCompany === c.id ? 'bg-primary/5' : 'hover:bg-muted/30'}`}
-                    onClick={() => setSelectedCompany(selectedCompany === c.id ? 'all' : c.id)}
-                  >
-                    <td className="py-2 px-3 font-medium">{c.name}</td>
-                    <td className="py-2 px-3 text-right">{c.count}</td>
-                    <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(c.prim)}</td>
-                  </tr>
+                ) : companyStats.map((c) => (
+                  <React.Fragment key={c.id}>
+                    <tr
+                      className={`border-b border-border/50 cursor-pointer transition-colors ${selectedCompany === c.id ? 'bg-primary/5' : 'hover:bg-muted/30'}`}
+                      onClick={() => setSelectedCompany(selectedCompany === c.id ? 'all' : c.id)}
+                    >
+                      <td className="py-2 px-3 font-medium">{c.name}</td>
+                      <td className="py-2 px-3 text-right">{c.count}</td>
+                      <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(c.prim)}</td>
+                    </tr>
+                    {selectedCompany === c.id && (
+                      <tr className="bg-muted/20">
+                        <td colSpan={3} className="p-4">
+                          <div className="mb-3">
+                            <h3 className="text-sm font-semibold text-foreground">{selectedCompanyName} — Şube Oranları</h3>
+                            <p className="text-xs text-muted-foreground">Şirkete tıklayınca şube dağılımı burada gösterilir.</p>
+                          </div>
+                          <div className="overflow-x-auto rounded-lg border border-border bg-background">
+                            <table className="w-full text-sm tabular-nums">
+                              <thead>
+                                <tr className="border-b border-border">
+                                  <th className="py-2 px-3 text-left text-muted-foreground font-medium">Şube</th>
+                                  <th className="py-2 px-3 text-right text-muted-foreground font-medium">Adet</th>
+                                  <th className="py-2 px-3 text-right text-muted-foreground font-medium">Brüt Prim</th>
+                                  <th className="py-2 px-3 text-right text-muted-foreground font-medium">Pay</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {selectedCompanyBranchStats.map((branch) => (
+                                  <tr key={branch.id} className="border-b border-border/50 last:border-b-0">
+                                    <td className="py-2 px-3 font-medium">{branch.name}</td>
+                                    <td className="py-2 px-3 text-right">{branch.count}</td>
+                                    <td className="py-2 px-3 text-right font-medium text-primary">{formatPrim(branch.prim)}</td>
+                                    <td className="py-2 px-3 text-right font-medium">%{branch.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                                  </tr>
+                                ))}
+                                {selectedCompanyBranchStats.length === 0 && (
+                                  <tr>
+                                    <td colSpan={4} className="py-4 text-center text-xs text-muted-foreground">Bu şirket için şube verisi bulunamadı.</td>
+                                  </tr>
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 ))}
                 {companyStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Tanımlı şirket yok</td></tr>}
               </tbody>
-            </table>
-
-            {selectedCompany !== 'all' && (
-              <div className="mt-6 rounded-xl border border-border bg-muted/20 p-4">
-                <div className="mb-3">
-                  <h3 className="text-sm font-semibold text-foreground">{selectedCompanyName} — Şube Oranları</h3>
-                  <p className="text-xs text-muted-foreground">Şirkete tıklayınca şube dağılımı burada gösterilir.</p>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm tabular-nums">
-                    <thead>
-                      <tr className="border-b border-border">
-                        <th className="py-2 px-3 text-left text-muted-foreground font-medium">Şube</th>
-                        <th className="py-2 px-3 text-right text-muted-foreground font-medium">Adet</th>
-                        <th className="py-2 px-3 text-right text-muted-foreground font-medium">Brüt Prim</th>
-                        <th className="py-2 px-3 text-right text-muted-foreground font-medium">Pay</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {selectedCompanyBranchStats.map((branch) => (
-                        <tr key={branch.id} className="border-b border-border/50 last:border-b-0">
-                          <td className="py-2 px-3 font-medium">{branch.name}</td>
-                          <td className="py-2 px-3 text-right">{branch.count}</td>
-                          <td className="py-2 px-3 text-right font-medium text-primary">{formatPrim(branch.prim)}</td>
-                          <td className="py-2 px-3 text-right font-medium">%{branch.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
-                        </tr>
-                      ))}
-                      {selectedCompanyBranchStats.length === 0 && (
-                        <tr>
-                          <td colSpan={4} className="py-4 text-center text-xs text-muted-foreground">Bu şirket için şube verisi bulunamadı.</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
+              </table>
           </CardContent>
         </Card>
       </div>

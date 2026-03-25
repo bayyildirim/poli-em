@@ -235,8 +235,12 @@ export default function Policies() {
     return prim * kur;
   };
 
-  // Calculate total premium from filtered records (TRY equivalent)
-  const totalPremium = filteredAndSorted.reduce((sum, r) => sum + getPrimTRY(r), 0);
+  // Calculate total premium from filtered records (TRY equivalent) — includes 0 and negative
+  const totalPremium = filteredAndSorted.reduce((sum, r) => {
+    const rawPrim = r.extracted_data?.['brüt_prim'];
+    if (rawPrim === null || rawPrim === undefined || rawPrim === '') return sum;
+    return sum + getPrimTRY(r);
+  }, 0);
 
   if (loading) {
     return (
@@ -499,13 +503,10 @@ export default function Policies() {
                         if (isPrimGroup) {
                           const primTRY = getPrimTRY(r);
                           const paraBirimi = r.extracted_data?.['para_birimi'];
-                          const kur = r.extracted_data?.['kur'];
-                          if (primTRY > 0) {
+                          const rawPrim = r.extracted_data?.['brüt_prim'];
+                          const hasPrimData = rawPrim !== null && rawPrim !== undefined && rawPrim !== '';
+                          if (hasPrimData) {
                             displayValue = new Intl.NumberFormat('tr-TR').format(primTRY) + ' TL';
-                            if (paraBirimi && paraBirimi !== 'TRY' && kur && kur !== 1) {
-                              const orijinalPrim = typeof r.extracted_data?.['brüt_prim'] === 'number' ? r.extracted_data['brüt_prim'] : 0;
-                              displayValue = `${new Intl.NumberFormat('tr-TR').format(primTRY)} TL`;
-                            }
                           } else {
                             displayValue = "—";
                           }

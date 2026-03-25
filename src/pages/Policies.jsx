@@ -83,18 +83,16 @@ export default function Policies() {
   };
 
   const loadData = async () => {
-    const [r, b, c, pt, u] = await Promise.all([
-      base44.entities.PolicyRecord.list('-created_date', 500),
-      base44.entities.Branch.list(),
-      base44.entities.Company.list(),
-      base44.entities.PolicyType.list(),
-      base44.auth.me(),
-    ]);
-    setRecords(r);
+    const u = await base44.auth.me();
+    const b = await base44.entities.Branch.list();
+    const c = await base44.entities.Company.list();
+    const pt = await base44.entities.PolicyType.list();
+    const r = await base44.entities.PolicyRecord.list('-created_date', 500);
+    setUser(u);
     setBranches(b);
     setCompanies(c);
     setPolicyTypes(pt);
-    setUser(u);
+    setRecords(r);
     setLoading(false);
   };
 

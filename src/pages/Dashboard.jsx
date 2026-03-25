@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock } from 'lucide-react';
@@ -85,7 +85,7 @@ export default function Dashboard() {
 
 
   // Policy type stats — grouped by typeGroups if defined
-  const typeStats = (() => {
+  const typeStats = useMemo(() => {
     const grouped = {};
 
     filteredRecords.forEach(r => {
@@ -102,7 +102,7 @@ export default function Dashboard() {
     });
 
     return Object.values(grouped).sort((a, b) => b.count - a.count);
-  })();
+  }, [filteredRecords, typeGroups]);
 
   // Company stats
   const companyStats = companies.map(c => {

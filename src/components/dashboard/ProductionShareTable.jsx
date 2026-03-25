@@ -222,38 +222,44 @@ export default function ProductionShareTable({
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm tabular-nums">
             <thead>
-              <tr className="border-b border-border">
-                <th className="py-3 px-3 text-left font-medium text-muted-foreground">Tür / Şube / Şirket</th>
-                <th className="py-3 px-3 text-right font-medium text-muted-foreground">Adet</th>
-                <th className="py-3 px-3 text-right font-medium text-muted-foreground">Brüt Prim</th>
-                <th className="py-3 px-3 text-right font-medium text-muted-foreground">Pay</th>
+              <tr className="border-b-2 border-foreground/20">
+                <th className="py-3 px-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tür / Şube / Şirket</th>
+                <th className="py-3 px-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Adet</th>
+                <th className="py-3 px-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
+                <th className="py-3 px-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Pay</th>
+                <th className="py-3 px-3 w-32"></th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={4} className="py-10 text-center">
+                  <td colSpan={5} className="py-10 text-center">
                     <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
                   </td>
                 </tr>
               ) : typeRows.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-8 text-center text-sm text-muted-foreground">Gösterilecek üretim verisi yok</td>
+                  <td colSpan={5} className="py-8 text-center text-sm text-muted-foreground">Gösterilecek üretim verisi yok</td>
                 </tr>
               ) : (
                 typeRows.map((type) => (
                   <React.Fragment key={type.label}>
                     {/* Level 1: Type */}
-                    <tr className="border-b border-border/60">
-                      <td className="py-3 px-3">
-                        <button type="button" onClick={() => toggleType(type.label)} className="flex items-center gap-2 font-medium text-foreground">
-                          {isTypeExpanded(type.label) ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+                    <tr className="border-b-2 border-border">
+                      <td className="py-3.5 px-3">
+                        <button type="button" onClick={() => toggleType(type.label)} className="flex items-center gap-2 font-bold text-foreground text-sm tracking-wide">
+                          {isTypeExpanded(type.label) ? <ChevronDown className="h-4 w-4 text-primary" /> : <ChevronRight className="h-4 w-4 text-primary" />}
                           <span>{type.label.toLocaleUpperCase('tr-TR')}</span>
                         </button>
                       </td>
-                      <td className="py-3 px-3 text-right font-medium">{type.count}</td>
-                      <td className="py-3 px-3 text-right font-medium">{formatPrim(type.prim)}</td>
-                      <td className="py-3 px-3 text-right font-semibold">%{type.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                      <td className="py-3.5 px-3 text-right font-semibold">{type.count}</td>
+                      <td className="py-3.5 px-3 text-right font-semibold">{formatPrim(type.prim)}</td>
+                      <td className="py-3.5 px-3 text-right font-bold text-primary">%{type.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                      <td className="py-3.5 px-3 w-32">
+                        <div className="h-2.5 rounded-full border border-border overflow-hidden">
+                          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.min(type.share, 100)}%` }} />
+                        </div>
+                      </td>
                     </tr>
 
                     {/* Level 2: Branches under type */}
@@ -261,31 +267,37 @@ export default function ProductionShareTable({
                       const branchKey = `${type.label}__${branch.id}`;
                       return (
                         <React.Fragment key={branchKey}>
-                          <tr className="border-b border-border/40 bg-muted/20">
-                            <td className="py-2 px-3 pl-10">
+                          <tr className="border-b border-border/60">
+                            <td className="py-2.5 px-3 pl-10">
                               <button type="button" onClick={() => toggleBranch(branchKey)} className="flex items-center gap-2">
-                                {isBranchExpanded(branchKey) ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
-                                <Badge variant="secondary" className="border-transparent bg-sky-100 text-sky-700">
-                                  {branch.label.toLocaleUpperCase('tr-TR')}
-                                </Badge>
+                                {isBranchExpanded(branchKey) ? <ChevronDown className="h-3.5 w-3.5 text-sky-600" /> : <ChevronRight className="h-3.5 w-3.5 text-sky-600" />}
+                                <span className="text-sm font-semibold text-sky-700">{branch.label.toLocaleUpperCase('tr-TR')}</span>
                               </button>
                             </td>
-                            <td className="py-2 px-3 text-right">{branch.count}</td>
-                            <td className="py-2 px-3 text-right">{formatPrim(branch.prim)}</td>
-                            <td className="py-2 px-3 text-right font-medium">%{branch.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                            <td className="py-2.5 px-3 text-right font-medium">{branch.count}</td>
+                            <td className="py-2.5 px-3 text-right font-medium">{formatPrim(branch.prim)}</td>
+                            <td className="py-2.5 px-3 text-right font-semibold text-sky-700">%{branch.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                            <td className="py-2.5 px-3 w-32">
+                              <div className="h-2 rounded-full border border-border overflow-hidden">
+                                <div className="h-full rounded-full bg-sky-400 transition-all" style={{ width: `${Math.min(branch.share, 100)}%` }} />
+                              </div>
+                            </td>
                           </tr>
 
                           {/* Level 3: Companies under branch */}
                           {isBranchExpanded(branchKey) && branch.companies.map((company) => (
-                            <tr key={`${branchKey}__${company.id}`} className="border-b border-border/30 bg-muted/10">
-                              <td className="py-1.5 px-3 pl-20">
-                                <Badge variant="outline" className="text-xs">
-                                  {company.label.toLocaleUpperCase('tr-TR')}
-                                </Badge>
+                            <tr key={`${branchKey}__${company.id}`} className="border-b border-border/30">
+                              <td className="py-2 px-3 pl-20">
+                                <span className="text-xs font-medium text-muted-foreground">{company.label.toLocaleUpperCase('tr-TR')}</span>
                               </td>
-                              <td className="py-1.5 px-3 text-right text-muted-foreground">{company.count}</td>
-                              <td className="py-1.5 px-3 text-right text-muted-foreground">{formatPrim(company.prim)}</td>
-                              <td className="py-1.5 px-3 text-right font-medium">%{company.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                              <td className="py-2 px-3 text-right text-xs text-muted-foreground">{company.count}</td>
+                              <td className="py-2 px-3 text-right text-xs text-muted-foreground">{formatPrim(company.prim)}</td>
+                              <td className="py-2 px-3 text-right text-xs font-semibold text-foreground">%{company.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                              <td className="py-2 px-3 w-32">
+                                <div className="h-1.5 rounded-full border border-border/50 overflow-hidden">
+                                  <div className="h-full rounded-full bg-muted-foreground/40 transition-all" style={{ width: `${Math.min(company.share, 100)}%` }} />
+                                </div>
+                              </td>
                             </tr>
                           ))}
                         </React.Fragment>
@@ -296,11 +308,12 @@ export default function ProductionShareTable({
               )}
 
               {!loading && typeRows.length > 0 && (
-                <tr className="bg-muted/35">
-                  <td className="py-3 px-3 font-semibold">Genel Toplam</td>
-                  <td className="py-3 px-3 text-right font-semibold">{filteredRecords.length}</td>
-                  <td className="py-3 px-3 text-right font-semibold">{formatPrim(totalPrim)}</td>
-                  <td className="py-3 px-3 text-right font-semibold">%100,0</td>
+                <tr className="border-t-2 border-foreground/20">
+                  <td className="py-3.5 px-3 font-bold text-sm">Genel Toplam</td>
+                  <td className="py-3.5 px-3 text-right font-bold">{filteredRecords.length}</td>
+                  <td className="py-3.5 px-3 text-right font-bold">{formatPrim(totalPrim)}</td>
+                  <td className="py-3.5 px-3 text-right font-bold">%100,0</td>
+                  <td className="py-3.5 px-3 w-32"></td>
                 </tr>
               )}
             </tbody>

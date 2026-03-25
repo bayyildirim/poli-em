@@ -451,6 +451,39 @@ export default function Policies() {
         </CardContent>
       </Card>
 
+      {/* Sync to DB Button */}
+      {JSON.stringify(columnGroups) !== '{}' && (
+        <Card className="border-0 shadow-sm bg-blue-50 border border-blue-200">
+          <CardContent className="p-4 flex items-center justify-between">
+            <p className="text-sm text-blue-900">Sütun ayarlarını veritabanına kaydet</p>
+            <Button
+              size="sm"
+              onClick={async () => {
+                try {
+                  const u = await base44.auth.me();
+                  if (u) {
+                    const existing = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'policies' }, '', 1);
+                    const data = { user_email: u.email, page: 'policies', visible_columns: visibleColumns, column_groups: columnGroups, type_groups: typeGroups };
+                    
+                    if (existing.length > 0) {
+                      await base44.entities.UserSettings.update(existing[0].id, data);
+                    } else {
+                      await base44.entities.UserSettings.create(data);
+                    }
+                    toast.success('Ayarlar veritabanına kaydedildi');
+                  }
+                } catch (e) {
+                  toast.error('Hata: ' + e.message);
+                }
+              }}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              Şimdi Kaydet
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Filters & Column Manager */}
       <Card className="border-0 shadow-sm">
         <CardContent className="p-4">

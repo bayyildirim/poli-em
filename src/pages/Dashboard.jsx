@@ -190,6 +190,15 @@ export default function Dashboard() {
     }).sort((a, b) => b.prim - a.prim);
   }, [companies, filteredRecords]);
 
+  const companyShareStats = useMemo(() => {
+    const totalCompanyPrim = companyStats.reduce((sum, company) => sum + company.prim, 0);
+
+    return companyStats.map(company => ({
+      ...company,
+      share: totalCompanyPrim > 0 ? (company.prim / totalCompanyPrim) * 100 : 0,
+    }));
+  }, [companyStats]);
+
   const selectedCompanyBranchStats = useMemo(() => {
     if (selectedCompany === 'all') return [];
 
@@ -432,7 +441,7 @@ export default function Dashboard() {
       </Card>
 
       {/* Company Prim Table */}
-      <div className="grid grid-cols-1 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">Şirket Bazlı — Brüt Prim</CardTitle>
@@ -449,9 +458,10 @@ export default function Dashboard() {
               <tbody>
                 {loading ? (
                   <tr><td colSpan={3} className="py-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
-                ) : companyStats.map((c) => (
-                  <React.Fragment key={c.id}>
+                ) : companyStats.flatMap((c) => {
+                  const rows = [
                     <tr
+                      key={c.id}
                       className={`border-b border-border/50 cursor-pointer transition-colors ${selectedCompany === c.id ? 'bg-primary/5' : 'hover:bg-muted/30'}`}
                       onClick={() => setSelectedCompany(selectedCompany === c.id ? 'all' : c.id)}
                     >
@@ -459,8 +469,11 @@ export default function Dashboard() {
                       <td className="py-2 px-3 text-right">{c.count}</td>
                       <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(c.prim)}</td>
                     </tr>
-                    {selectedCompany === c.id && (
-                      <tr className="bg-muted/20">
+                  ];
+
+                  if (selectedCompany === c.id) {
+                    rows.push(
+                      <tr key={`detail-${c.id}`} className="bg-muted/20">
                         <td colSpan={3} className="p-4">
                           <div className="mb-3">
                             <h3 className="text-sm font-semibold text-foreground">{selectedCompanyName} — Şube Oranları</h3>
@@ -495,12 +508,43 @@ export default function Dashboard() {
                           </div>
                         </td>
                       </tr>
-                    )}
-                  </React.Fragment>
-                ))}
+                    );
+                  }
+
+                  return rows;
+                })}
                 {companyStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Tanımlı şirket yok</td></tr>}
               </tbody>
-              </table>
+            </table>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold">Toplam Üretim Payı</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <table className="w-full text-sm tabular-nums">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="text-left py-2 px-3 text-muted-foreground font-medium">Şirket</th>
+                  <th className="text-right py-2 px-3 text-muted-foreground font-medium">Pay</th>
+                  <th className="text-right py-2 px-3 text-muted-foreground font-medium">Brüt Prim</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan={3} className="py-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
+                ) : companyShareStats.map((company) => (
+                  <tr key={company.id} className="border-b border-border/50 last:border-b-0">
+                    <td className="py-2 px-3 font-medium">{company.name}</td>
+                    <td className="py-2 px-3 text-right font-semibold">%{company.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                    <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(company.prim)}</td>
+                  </tr>
+                ))}
+                {companyShareStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Pay hesaplanacak veri yok</td></tr>}
+              </tbody>
+            </table>
           </CardContent>
         </Card>
       </div>

@@ -307,7 +307,8 @@ export default function Policies() {
       if (filterBranch !== 'all' && r.branch_id !== filterBranch) return false;
       if (filterCompany !== 'all' && r.company_id !== filterCompany) return false;
       if (matchingTypeIds && !matchingTypeIds.has(r.policy_type_id)) return false;
-      if (filterStatus !== 'all' && r.extraction_status !== filterStatus) return false;
+      if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
+      if (filterStatus !== 'all' && filterStatus !== 'incomplete' && r.extraction_status !== filterStatus) return false;
       if (search) {
         const s = search.toLowerCase();
         const data = r.extracted_data || {};
@@ -587,6 +588,7 @@ export default function Policies() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tüm Durumlar</SelectItem>
+                <SelectItem value="incomplete">Tamamlanmayanlar</SelectItem>
                 <SelectItem value="completed">Tamamlandı</SelectItem>
                 <SelectItem value="pending">Bekliyor</SelectItem>
                 <SelectItem value="processing">İşleniyor</SelectItem>

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-PoliçeVeri PDF Watcher - Otomatik klasör izleme ve PDF yükleme scripti
+PoliçeVeri PDF Watcher - Otomatik klasör izleme ve senkronizasyon scripti
 Bilgisayarınızda arka planda çalışır ve belirlediğiniz klasörleri izler.
-Yeni PDF dosyaları eklendiğinde otomatik olarak sisteme yükler.
+- Sistemde olmayan PDF'leri algılar ve yükler
+- Sistemde olan ama klasörde olmayan PDF'leri siler
 """
 
 import os
@@ -17,21 +18,21 @@ from watchdog.events import FileSystemEventHandler
 # ============================================================================
 # KONFİGURASYON
 # ============================================================================
-# Aşağıdaki değerleri düzenleyin:
 CONFIG = {
     "config_url": "https://pdf-pulse-track.base44.app/api/functions/getWatcherConfig",
-    "agent_token": "Kj8uYTVmRzEyM3E0dzVyczZkN2Y4ZzloMGowazFscG9tbmJ2Y3h6YXM",  # AGENT_SECRET_TOKEN
+    "agent_token": "Kj8uYTVmRzEyM3E0dzVyczZkN2Y4ZzloMGowazFscG9tbmJ2Y3h6YXM",
 }
 
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
+SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatabase"
 
 # ============================================================================
 # PDF EVENT HANDLER
 # ============================================================================
 
 class PDFEventHandler(FileSystemEventHandler):
-    def __init__(self, config_data):
-        self.config_data = config_data
+    def __init__(self, watched_folders):
+        self.watched_folders = watched_folders
         self.processing = set()
     
     def on_created(self, event):
@@ -41,13 +42,12 @@ class PDFEventHandler(FileSystemEventHandler):
         if not event.src_path.lower().endswith('.pdf'):
             return
         
-        # Dosya tam yazılıncaya kadar bekle
         file_path = event.src_path
         if file_path in self.processing:
             return
         
         self.processing.add(file_path)
-        time.sleep(1)
+        time.sleep(2)  # Dosya yazılmasını bekle
         
         try:
             self.upload_pdf(file_path)
@@ -65,7 +65,6 @@ class PDFEventHandler(FileSystemEventHandler):
             file_name = os.path.basename(file_path)
             print(f"[UPLOAD] {file_name} ({file_size / 1024 / 1024:.1f} MB)")
             
-            # Dosyayı oku ve gönder
             with open(file_path, 'rb') as f:
                 files = {'file': (file_name, f, 'application/pdf')}
                 response = requests.post(
@@ -87,6 +86,45 @@ class PDFEventHandler(FileSystemEventHandler):
             print(f"[ERROR] İstek başarısız: {e}")
         except Exception as e:
             print(f"[ERROR] {file_path} işlenirken hata: {e}")
+
+# ============================================================================
+# SİNKRONİZASYON
+# ============================================================================
+
+def sync_with_database(watched_folders):
+    """Klasörlerdeki dosyaları veritabanı ile senkronize et"""
+    print("\n[SYNC] Senkronizasyon başlamak üzere...")
+    
+    try:
+        # Tüm klasörlerdeki PDF dosyalarını topla
+        all_files = []
+        for folder_path in watched_folders:
+            if os.path.exists(folder_path):
+                pdf_files = [f for f in os.listdir(folder_path) if f.lower().endswith('.pdf')]
+                all_files.extend(pdf_files)
+        
+        print(f"[SYNC] {len(all_files)} PDF dosyası bulundu klasörlerde")
+        
+        # API'ye gönder
+        response = requests.post(
+            SYNC_URL,
+            json={'folder_files': all_files},
+            headers={'X-Agent-Token': CONFIG['agent_token']},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            result = response.json()
+            print(f"[OK] Senkronizasyon tamamlandı")
+            print(f"     - {result.get('removed', 0)} dosya silindi (sistemde ama klasörde yok)")
+            return True
+        else:
+            print(f"[ERROR] Senkronizasyon başarısız: {response.status_code}")
+            return False
+    
+    except Exception as e:
+        print(f"[ERROR] Senkronizasyon hatası: {e}")
+        return False
 
 # ============================================================================
 # MAIN
@@ -127,10 +165,9 @@ def main():
     
     # Gözlemci oluştur
     observer = Observer()
-    event_handler = PDFEventHandler(config_data)
+    watched_folders = []
     
     # Her şube için klasörleri izlemeye başla
-    watched_paths = []
     for branch in config_data.get('branches', []):
         branch_name = branch.get('name', 'Bilinmeyen')
         for folder_path in branch.get('folder_paths', []):
@@ -140,23 +177,38 @@ def main():
                 continue
             
             # İzlemeye başla
+            event_handler = PDFEventHandler(watched_folders)
             observer.schedule(event_handler, folder_path, recursive=False)
-            watched_paths.append((folder_path, branch_name))
+            watched_folders.append(folder_path)
             print(f"[WATCH] {folder_path}")
     
-    if not watched_paths:
+    if not watched_folders:
         print("\n[ERROR] İzlenecek klasör bulunamadı.")
         sys.exit(1)
     
-    print(f"\n[OK] {len(watched_paths)} klasör izleniyor...")
-    print("Yeni PDF dosyaları otomatik olarak yüklenecektir.")
+    print(f"\n[OK] {len(watched_folders)} klasör izleniyor...")
+    
+    # İlk senkronizasyonu yap
+    sync_with_database(watched_folders)
+    
+    print("\nYeni PDF dosyaları otomatik olarak yüklenecektir.")
+    print("Her 1 saatte bir senkronizasyon yapılır.")
     print("Çıkmak için CTRL+C tuşuna basın.\n")
     
     observer.start()
     
+    last_sync = time.time()
+    sync_interval = 3600  # 1 saat
+    
     try:
         while True:
             time.sleep(1)
+            
+            # Periyodik senkronizasyon (1 saatte bir)
+            if time.time() - last_sync > sync_interval:
+                sync_with_database(watched_folders)
+                last_sync = time.time()
+    
     except KeyboardInterrupt:
         print("\n[INFO] Kapatılıyor...")
         observer.stop()

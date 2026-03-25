@@ -284,7 +284,7 @@ export default function ProductionShareTable({
                 <th className="py-3 px-3 text-left font-medium text-muted-foreground">{basis === 'type' ? 'Tür' : 'Şirket'}</th>
                 <th className="py-3 px-3 text-right font-medium text-muted-foreground">Adet</th>
                 <th className="py-3 px-3 text-right font-medium text-muted-foreground">Brüt Prim</th>
-                <th className="py-3 px-3 text-right font-medium text-muted-foreground">Toplam İçindeki Pay</th>
+                <th className="py-3 px-3 text-right font-medium text-muted-foreground">Şirket İçindeki Pay</th>
               </tr>
             </thead>
             <tbody>

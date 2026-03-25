@@ -574,7 +574,7 @@ export default function Policies() {
               <SelectTrigger className="w-44">
                 <SelectValue placeholder="Poliçe Türü" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="max-h-[28rem]">
                 <SelectItem value="all">Tüm Türler</SelectItem>
                 {/* Type Groups */}
                 {Object.keys(typeGroups || {}).length > 0 && (

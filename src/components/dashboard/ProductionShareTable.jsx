@@ -169,10 +169,10 @@ export default function ProductionShareTable({
         return {
           ...row,
           share: totalPrim > 0 ? (row.prim / totalPrim) * 100 : 0,
-          children: children.sort((a, b) => b.prim - a.prim),
+          children: children.sort((a, b) => b.share - a.share),
         };
       })
-      .sort((a, b) => b.prim - a.prim);
+      .sort((a, b) => b.share - a.share);
   }, [basis, branchFilter, branches, companyFilter, filteredRecords, getDashboardTypeName, getPrimTRY, totalPrim]);
 
   const toggleRow = (key) => {

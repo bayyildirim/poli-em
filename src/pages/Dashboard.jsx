@@ -447,7 +447,20 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-...
+                {loading ? (
+                  <tr><td colSpan={3} className="py-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
+                ) : companyStats.map((c, i) => (
+                  <tr
+                    key={i}
+                    className={`border-b border-border/50 cursor-pointer transition-colors ${selectedCompany === c.id ? 'bg-primary/5' : 'hover:bg-muted/30'}`}
+                    onClick={() => setSelectedCompany(selectedCompany === c.id ? 'all' : c.id)}
+                  >
+                    <td className="py-2 px-3 font-medium">{c.name}</td>
+                    <td className="py-2 px-3 text-right">{c.count}</td>
+                    <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(c.prim)}</td>
+                  </tr>
+                ))}
+                {companyStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Tanımlı şirket yok</td></tr>}
               </tbody>
             </table>
 

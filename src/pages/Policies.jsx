@@ -273,8 +273,7 @@ export default function Policies() {
 
     try {
       await base44.functions.invoke('queuePolicyReruns', {
-        record_ids: retryableIds,
-        cancel_old_pending: true
+        record_ids: retryableIds
       });
       toast.success(`${retryableRecords.length} kayıt arka planda yeniden başlatıldı`);
       await wait(1500);

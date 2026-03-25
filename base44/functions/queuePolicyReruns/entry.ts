@@ -45,7 +45,6 @@ Deno.serve(async (req) => {
     const recordIds = Array.isArray(body.record_ids)
       ? [...new Set(body.record_ids.filter(Boolean))]
       : [];
-    const cancelOldPending = body.cancel_old_pending === true;
     const forceRequeuePending = body.force_requeue_pending === true;
 
     if (recordIds.length === 0) {
@@ -55,7 +54,6 @@ Deno.serve(async (req) => {
     const rerunBatchId = `batch_${Date.now()}_${crypto.randomUUID()}`;
     let queued = 0;
     let failed = 0;
-    let cancelled_pending = 0;
 
     const stalePendingCutoff = Date.now() - 90 * 1000;
     const currentRecords = await Promise.all(
@@ -79,25 +77,6 @@ Deno.serve(async (req) => {
     });
     failed += currentRecords.filter(record => !record).length;
 
-    if (cancelOldPending) {
-      const pendingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, 'updated_date', 1000));
-      const pendingToCancel = pendingRecords.filter(record => !recordIds.includes(record.id));
-
-      for (const record of pendingToCancel) {
-        try {
-          await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
-            extraction_status: 'failed',
-            extraction_error: 'Yeni toplu yeniden çalıştırma ile iptal edildi.',
-            rerun_batch_id: rerunBatchId
-          }));
-          cancelled_pending += 1;
-          await wait(900);
-        } catch (error) {
-          console.error(`Cancel pending error for ${record.id}:`, error.message);
-        }
-      }
-    }
-
     for (const record of recordsToQueue) {
       try {
         await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
@@ -113,7 +92,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    return Response.json({ success: true, queued, failed, cancelled_pending, rerun_batch_id: rerunBatchId });
+    return Response.json({ success: true, queued, failed, rerun_batch_id: rerunBatchId });
   } catch (error) {
     console.error('queuePolicyReruns error:', error);
     return Response.json({ error: error.message }, { status: 500 });

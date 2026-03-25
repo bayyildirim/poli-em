@@ -6,7 +6,7 @@ const isRateLimitError = (error) => {
   return error?.status === 429 || message.includes('rate limit') || message.includes('too many requests');
 };
 
-const withRateLimitRetry = async (operation, maxAttempts = 6) => {
+const withRateLimitRetry = async (operation, maxAttempts = 8) => {
   let lastError;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -17,7 +17,7 @@ const withRateLimitRetry = async (operation, maxAttempts = 6) => {
       if (!isRateLimitError(error) || attempt === maxAttempts - 1) {
         throw error;
       }
-      await wait(1800 * (attempt + 1));
+      await wait(2200 * (attempt + 1));
     }
   }
 
@@ -56,8 +56,18 @@ Deno.serve(async (req) => {
     let failed = 0;
     let cancelled_pending = 0;
 
+    const currentRecords = await Promise.all(
+      recordIds.map(async (recordId) => {
+        const records = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ id: recordId }, null, 1));
+        return records[0] || null;
+      })
+    );
+
+    const recordsToQueue = currentRecords.filter(record => record && record.extraction_status !== 'pending');
+    failed += currentRecords.filter(record => !record).length;
+
     if (cancelOldPending) {
-      const pendingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, '-updated_date', 1000));
+      const pendingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, 'updated_date', 1000));
       const pendingToCancel = pendingRecords.filter(record => !recordIds.includes(record.id));
 
       for (const record of pendingToCancel) {
@@ -68,24 +78,24 @@ Deno.serve(async (req) => {
             rerun_batch_id: rerunBatchId
           }));
           cancelled_pending += 1;
-          await wait(250);
+          await wait(900);
         } catch (error) {
           console.error(`Cancel pending error for ${record.id}:`, error.message);
         }
       }
     }
 
-    for (const recordId of recordIds) {
+    for (const record of recordsToQueue) {
       try {
-        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(recordId, {
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
           extraction_status: 'pending',
           extraction_error: null,
           rerun_batch_id: rerunBatchId
         }));
         queued += 1;
-        await wait(600);
+        await wait(1200);
       } catch (error) {
-        console.error(`Queue error for ${recordId}:`, error.message);
+        console.error(`Queue error for ${record.id}:`, error.message);
         failed += 1;
       }
     }

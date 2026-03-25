@@ -61,6 +61,8 @@ export default function Policies() {
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const retryLocksRef = useRef(new Set());
+  const bulkRetryLockRef = useRef(false);
 
   useEffect(() => {
     let mounted = true;
@@ -210,7 +212,7 @@ export default function Policies() {
   };
 
   const handleRetry = async (record) => {
-    if (processingIds.has(record.id)) {
+    if (processingIds.has(record.id) || retryLocksRef.current.has(record.id)) {
       toast.error('Bu kayıt zaten işleniyor');
       return;
     }
@@ -220,6 +222,7 @@ export default function Policies() {
       return;
     }
 
+    retryLocksRef.current.add(record.id);
     setProcessingIds(prev => new Set([...prev, record.id]));
 
     try {
@@ -231,6 +234,7 @@ export default function Policies() {
     } catch (e) {
       toast.error('Hata: ' + e.message);
     } finally {
+      retryLocksRef.current.delete(record.id);
       setProcessingIds(prev => {
         const next = new Set(prev);
         next.delete(record.id);
@@ -240,6 +244,10 @@ export default function Policies() {
   };
 
   const handleBulkRetry = async () => {
+    if (bulkRetryLockRef.current) {
+      return;
+    }
+
     const retryableRecords = filteredAndSorted.filter(
       record => ['failed', 'processing'].includes(record.extraction_status) && !processingIds.has(record.id)
     );
@@ -250,6 +258,7 @@ export default function Policies() {
     }
 
     const retryableIds = retryableRecords.map(record => record.id);
+    bulkRetryLockRef.current = true;
     setBulkRetrying(true);
     setProcessingIds(prev => new Set([...prev, ...retryableIds]));
     setRecords(prev => prev.map(record =>
@@ -270,6 +279,7 @@ export default function Policies() {
       toast.error('Hata: ' + e.message);
       await loadData();
     } finally {
+      bulkRetryLockRef.current = false;
       setBulkRetrying(false);
       setProcessingIds(prev => {
         const next = new Set(prev);

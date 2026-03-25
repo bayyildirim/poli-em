@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 PoliçeVeri PDF Watcher - Otomatik klasör izleme ve senkronizasyon scripti
+Sürüm: watcher-v2026.03.25-4
 Bilgisayarınızda arka planda çalışır ve belirlediğiniz klasörleri izler.
 """
 

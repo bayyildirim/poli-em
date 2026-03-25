@@ -215,6 +215,11 @@ export default function Policies() {
       return;
     }
 
+    if (record.extraction_status === 'pending') {
+      toast.success('Bu kayıt zaten sırada bekliyor');
+      return;
+    }
+
     setProcessingIds(prev => new Set([...prev, record.id]));
 
     try {
@@ -236,7 +241,7 @@ export default function Policies() {
 
   const handleBulkRetry = async () => {
     const retryableRecords = filteredAndSorted.filter(
-      record => ['failed', 'pending', 'processing'].includes(record.extraction_status) && !processingIds.has(record.id)
+      record => ['failed', 'processing'].includes(record.extraction_status) && !processingIds.has(record.id)
     );
 
     if (retryableRecords.length === 0) {
@@ -594,7 +599,7 @@ export default function Policies() {
                 <SelectItem value="failed">Hatalı</SelectItem>
               </SelectContent>
             </Select>
-            {(user?.role === 'admin' || user?.role === 'operator') && filteredAndSorted.some(r => ['failed', 'pending', 'processing'].includes(r.extraction_status)) && (
+            {(user?.role === 'admin' || user?.role === 'operator') && filteredAndSorted.some(r => ['failed', 'processing'].includes(r.extraction_status)) && (
               <Button
                 variant="outline"
                 size="sm"

@@ -15,9 +15,7 @@ export default function Dashboard() {
   const [policyTypes, setPolicyTypes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedBranch, setSelectedBranch] = useState('all');
-  const [typeGroups, setTypeGroups] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('policiesTypeGroups') || '{}'); } catch { return {}; }
-  });
+
 
   useEffect(() => {
     const loadData = async () => {
@@ -34,22 +32,7 @@ export default function Dashboard() {
     loadData();
   }, []);
 
-  // Reload typeGroups when window focus returns (user coming back from Policies)
-  useEffect(() => {
-    const handleFocus = () => {
-      try {
-        const updated = JSON.parse(localStorage.getItem('policiesTypeGroups') || '{}');
-        // Only update if value actually changed
-        if (JSON.stringify(updated) !== JSON.stringify(typeGroups)) {
-          setTypeGroups(updated);
-        }
-      } catch {
-        // ignore
-      }
-    };
-    window.addEventListener('focus', handleFocus);
-    return () => window.removeEventListener('focus', handleFocus);
-  }, [typeGroups]);
+
 
   const filteredRecords = selectedBranch === 'all'
     ? records

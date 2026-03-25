@@ -63,19 +63,19 @@ export default function Dashboard() {
       prim: branchRecords.reduce((s, r) => s + getPrimTRY(r), 0),
       id: b.id
     };
-  }).filter(b => b.count > 0).sort((a, b) => b.count - a.count);
+  }).sort((a, b) => b.count - a.count);
 
   // Policy type stats for filtered records
   const typeStats = policyTypes.map(pt => {
     const recs = filteredRecords.filter(r => r.policy_type_id === pt.id && r.extraction_status === 'completed');
     return { name: pt.name, count: recs.length, prim: recs.reduce((s, r) => s + getPrimTRY(r), 0) };
-  }).filter(t => t.count > 0).sort((a, b) => b.prim - a.prim);
+  }).sort((a, b) => b.prim - a.prim);
 
   // Company stats
   const companyStats = companies.map(c => {
     const recs = filteredRecords.filter(r => r.company_id === c.id && r.extraction_status === 'completed');
     return { name: c.name, count: recs.length, prim: recs.reduce((s, r) => s + getPrimTRY(r), 0) };
-  }).filter(c => c.count > 0).sort((a, b) => b.count - a.count);
+  }).sort((a, b) => b.count - a.count);
 
   if (loading) {
     return (
@@ -307,7 +307,7 @@ export default function Dashboard() {
                     <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(t.prim)}</td>
                   </tr>
                 ))}
-                {typeStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Veri yok</td></tr>}
+                {typeStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Tanımlı tür yok</td></tr>}
               </tbody>
             </table>
           </CardContent>
@@ -334,7 +334,7 @@ export default function Dashboard() {
                     <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(c.prim)}</td>
                   </tr>
                 ))}
-                {companyStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Veri yok</td></tr>}
+                {companyStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Tanımlı şirket yok</td></tr>}
               </tbody>
             </table>
           </CardContent>

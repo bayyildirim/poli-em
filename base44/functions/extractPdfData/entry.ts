@@ -50,7 +50,14 @@ Deno.serve(async (req) => {
       fields = policyType.extraction_fields || [];
 
       if (fields.length === 0) {
-        throw new Error(`"${policyType.name}" türü için çıkarma alanları tanımlanmamış. Lütfen admin panelinde bu türe alanlar ekleyin.`);
+        await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+          extraction_status: 'failed',
+          extraction_error: `"${policyType.name}" türü için çıkarma alanları tanımlanmamış. Lütfen admin panelinde bu türe alanlar ekleyin.`
+        });
+        return Response.json({ 
+          error: `"${policyType.name}" türü için çıkarma alanları tanımlanmamış.`,
+          details: 'Lütfen admin panelinde bu türe alanlar ekleyin.'
+        }, { status: 400 });
       }
     } else {
       // Auto-detect company and policy type from PDF
@@ -129,9 +136,16 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       fields = policyType.extraction_fields || [];
 
       if (fields.length === 0) {
-        throw new Error(`"${policyType.name}" türü için çıkarma alanları tanımlanmamış. Lütfen admin panelinde bu türe alanlar ekleyin.`);
+        await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+          extraction_status: 'failed',
+          extraction_error: `"${policyType.name}" türü için çıkarma alanları tanımlanmamış. Lütfen admin panelinde bu türe alanlar ekleyin.`
+        });
+        return Response.json({ 
+          error: `"${policyType.name}" türü için çıkarma alanları tanımlanmamış.`,
+          details: 'Lütfen admin panelinde bu türe alanlar ekleyin.'
+        }, { status: 400 });
       }
-      }
+    }
 
     // Build JSON schema for extraction
     const properties = {};

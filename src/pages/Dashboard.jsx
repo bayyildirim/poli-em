@@ -2,15 +2,17 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2 } from 'lucide-react';
+import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
 
 export default function Dashboard() {
   const [selectedBranch, setSelectedBranch] = useState('all');
+  const [expandedTypes, setExpandedTypes] = useState(true);
 
   const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: loadingCompanies } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
@@ -267,33 +269,38 @@ export default function Dashboard() {
         </Card>
 
         {/* Policy Type Chart */}
-        <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">
-              {selectedBranch === 'all' ? 'Poliçe Türü Dağılımı' : `Poliçe Türü - ${branches.find(b => b.id === selectedBranch)?.name}`}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="flex items-center justify-center h-40"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
-            ) : typeStats.length === 0 ? (
-              <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
-            ) : (
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={typeStats} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
-                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
-                  <Tooltip />
-                  <Bar dataKey="count" name="Adet" radius={[6, 6, 0, 0]} isAnimationActive={false}>
-                    {typeStats.map((_, i) => (
-                      <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
+         <Card className="border-0 shadow-sm">
+           <CardHeader className="pb-2 flex items-center justify-between">
+             <CardTitle className="text-base font-semibold">
+               {selectedBranch === 'all' ? 'Poliçe Türü Dağılımı' : `Poliçe Türü - ${branches.find(b => b.id === selectedBranch)?.name}`}
+             </CardTitle>
+             <Button variant="ghost" size="sm" onClick={() => setExpandedTypes(!expandedTypes)} className="p-1 h-auto">
+               {expandedTypes ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+             </Button>
+           </CardHeader>
+           {expandedTypes && (
+             <CardContent>
+               {loading ? (
+                 <div className="flex items-center justify-center h-40"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+               ) : typeStats.length === 0 ? (
+                 <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
+               ) : (
+                 <ResponsiveContainer width="100%" height={220}>
+                   <BarChart data={typeStats} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                     <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                     <YAxis tick={{ fontSize: 12 }} />
+                     <Tooltip />
+                     <Bar dataKey="count" name="Adet" radius={[6, 6, 0, 0]} isAnimationActive={false}>
+                       {typeStats.map((_, i) => (
+                         <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                       ))}
+                     </Bar>
+                   </BarChart>
+                 </ResponsiveContainer>
+               )}
+             </CardContent>
+           )}
+         </Card>
       </div>
 
       {/* Branch Summary Table */}

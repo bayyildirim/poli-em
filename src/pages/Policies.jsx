@@ -278,14 +278,6 @@ export default function Policies() {
     return sum + getPrimTRY(r);
   }, 0);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
-      </div>
-    );
-  }
-
   return (
     <div className="p-6 space-y-4 max-w-full">
       <div className="flex items-center justify-between">
@@ -313,13 +305,13 @@ export default function Policies() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-muted-foreground text-sm">Toplam Brüt Prim</p>
-              <p className="text-3xl font-bold text-primary mt-1">
-                {new Intl.NumberFormat('tr-TR').format(totalPremium)} TL
-              </p>
+              <div className="text-3xl font-bold text-primary mt-1">
+                {loading ? <Loader2 className="w-6 h-6 animate-spin text-primary mt-1" /> : `${new Intl.NumberFormat('tr-TR').format(totalPremium)} TL`}
+              </div>
             </div>
             <div className="text-right">
               <p className="text-muted-foreground text-sm">Filtrelenen Kayıtlar</p>
-              <p className="text-2xl font-semibold text-foreground mt-1">{filteredAndSorted.length}</p>
+              <div className="text-2xl font-semibold text-foreground mt-1 flex justify-end">{loading ? <Loader2 className="w-5 h-5 animate-spin" /> : filteredAndSorted.length}</div>
             </div>
           </div>
         </CardContent>
@@ -509,9 +501,16 @@ export default function Policies() {
               </tr>
             </thead>
             <tbody>
-              {filteredAndSorted.length === 0 ? (
+              {loading ? (
                 <tr>
-                  <td colSpan={visibleColumns.length + allDataKeys.length + 2} className="py-16 text-center text-muted-foreground">
+                  <td colSpan={100} className="py-16 text-center text-muted-foreground">
+                    <Loader2 className="w-8 h-8 animate-spin mx-auto mb-3 text-primary" />
+                    <p>Veriler yükleniyor...</p>
+                  </td>
+                </tr>
+              ) : filteredAndSorted.length === 0 ? (
+                <tr>
+                  <td colSpan={100} className="py-16 text-center text-muted-foreground">
                     <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
                     <p>Kayıt bulunamadı</p>
                   </td>

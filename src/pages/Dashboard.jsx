@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock } from 'lucide-react';
+import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -143,14 +143,6 @@ export default function Dashboard() {
     }).sort((a, b) => b.count - a.count);
   }, [companies, filteredRecords]);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
-      </div>
-    );
-  }
-
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
       <div className="flex items-center justify-between">
@@ -178,7 +170,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Toplam Poliçe</p>
-                <p className="text-3xl font-bold text-foreground mt-1">{filteredRecords.length}</p>
+                <div className="text-3xl font-bold text-foreground mt-1">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : filteredRecords.length}</div>
               </div>
               <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
                 <FileText className="w-5 h-5 text-primary" />
@@ -192,9 +184,9 @@ export default function Dashboard() {
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Toplam Prim</p>
-                <p className="text-2xl font-bold text-primary mt-1">
-                  {formatPrim(totalPremium)}
-                </p>
+                <div className="text-2xl font-bold text-primary mt-1">
+                  {loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : formatPrim(totalPremium)}
+                </div>
               </div>
               <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
                 <TrendingUp className="w-5 h-5 text-primary" />
@@ -208,7 +200,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Tamamlanan</p>
-                <p className="text-3xl font-bold text-green-600 mt-1">{completedRecords.length}</p>
+                <div className="text-3xl font-bold text-green-600 mt-1">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : completedRecords.length}</div>
               </div>
               <div className="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center">
                 <CheckCircle className="w-5 h-5 text-green-600" />
@@ -222,7 +214,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Bekleyen</p>
-                <p className="text-3xl font-bold text-amber-500 mt-1">{pendingRecords.length}</p>
+                <div className="text-3xl font-bold text-amber-500 mt-1">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : pendingRecords.length}</div>
               </div>
               <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
                 <Clock className="w-5 h-5 text-amber-500" />
@@ -236,7 +228,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Hatalı</p>
-                <p className="text-3xl font-bold text-red-500 mt-1">{failedRecords.length}</p>
+                <div className="text-3xl font-bold text-red-500 mt-1">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : failedRecords.length}</div>
               </div>
               <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center">
                 <AlertCircle className="w-5 h-5 text-red-500" />
@@ -253,7 +245,9 @@ export default function Dashboard() {
             <CardTitle className="text-base font-semibold">Şube Bazlı Üretim</CardTitle>
           </CardHeader>
           <CardContent>
-            {branchStats.length === 0 ? (
+            {loading ? (
+              <div className="flex items-center justify-center h-40"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+            ) : branchStats.length === 0 ? (
               <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
             ) : (
               <ResponsiveContainer width="100%" height={220}>
@@ -280,7 +274,9 @@ export default function Dashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {typeStats.length === 0 ? (
+            {loading ? (
+              <div className="flex items-center justify-center h-40"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+            ) : typeStats.length === 0 ? (
               <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
             ) : (
               <ResponsiveContainer width="100%" height={220}>
@@ -319,7 +315,9 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {branches.map(b => {
+                {loading ? (
+                  <tr><td colSpan={6} className="py-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
+                ) : branches.map(b => {
                   const br = records.filter(r => r.branch_id === b.id);
                   const done = br.filter(r => r.extraction_status === 'completed');
                   const pend = br.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing').length;
@@ -366,7 +364,9 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {typeStats.map((t, i) => (
+                {loading ? (
+                  <tr><td colSpan={3} className="py-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
+                ) : typeStats.map((t, i) => (
                   <tr key={i} className={`border-b border-border/50 hover:bg-muted/30 ${t.isGroup ? 'bg-primary/5' : ''}`}>
                     <td className="py-2 px-3">
                       <span className={t.isGroup ? 'font-bold text-foreground' : 'font-medium'}>
@@ -397,7 +397,9 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {companyStats.map((c, i) => (
+                {loading ? (
+                  <tr><td colSpan={3} className="py-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
+                ) : companyStats.map((c, i) => (
                   <tr key={i} className="border-b border-border/50 hover:bg-muted/30">
                     <td className="py-2 px-3 font-medium">{c.name}</td>
                     <td className="py-2 px-3 text-right">{c.count}</td>

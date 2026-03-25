@@ -1,5 +1,17 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
+const STANDARD_EXTRACTION_FIELDS = [
+  { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi', is_required: false },
+  { key: 'adi_soyadi', label: 'Adı Soyadı', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
+  { key: 'sigortali_adi', label: 'Sigortalı Adı', type: 'text', extraction_hint: 'Sigortalının adı', is_required: false },
+  { key: 'police_no', label: 'Poliçe No', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
+  { key: 'plaka', label: 'Plaka', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
+  { key: 'arac_plaka', label: 'Araç Plakası', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
+  { key: 'prim', label: 'Prim', type: 'currency', extraction_hint: 'Sigorta primi', is_required: false },
+  { key: 'brüt_prim', label: 'Brüt Prim', type: 'currency', extraction_hint: 'Brüt sigorta primi', is_required: false },
+  { key: 'prim_tutarı', label: 'Prim Tutarı', type: 'currency', extraction_hint: 'Sigorta primi tutarı', is_required: false }
+];
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
 
@@ -45,17 +57,13 @@ Deno.serve(async (req) => {
         throw new Error(`Poliçe türü bulunamadı (ID: ${record.policy_type_id}). Lütfen kaydı silin ve yeniden yükleyin.`);
       }
       policyType = policyTypes[0];
-      fields = policyType.extraction_fields || [];
+      fields = Array.isArray(policyType.extraction_fields) ? policyType.extraction_fields : [];
 
       if (fields.length === 0) {
-        await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-          extraction_status: 'failed',
-          extraction_error: `"${policyType.name}" türü için çıkarma alanları tanımlanmamış. Lütfen admin panelinde bu türe alanlar ekleyin.`
+        fields = STANDARD_EXTRACTION_FIELDS;
+        await base44.asServiceRole.entities.PolicyType.update(policyType.id, {
+          extraction_fields: STANDARD_EXTRACTION_FIELDS
         });
-        return Response.json({ 
-          error: `"${policyType.name}" türü için çıkarma alanları tanımlanmamış.`,
-          details: 'Lütfen admin panelinde bu türe alanlar ekleyin.'
-        }, { status: 400 });
       }
     } else {
       // Auto-detect company and policy type from PDF
@@ -85,10 +93,14 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         }
       });
       
-      const normalize = (s) => s.toLowerCase()
+      const normalize = (s = '') => String(s).trim().toLowerCase()
         .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
         .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
         .replace(/[^a-z0-9]/g, '');
+
+      if (!detectionResult?.company_name || !detectionResult?.policy_type_name) {
+        throw new Error('PDF içinden şirket veya poliçe türü güvenli şekilde tespit edilemedi');
+      }
       
       const detectedCompanyNorm = normalize(detectionResult.company_name);
       
@@ -119,7 +131,7 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
           name: detectionResult.policy_type_name,
           company_id: company.id,
           company_name: company.name,
-          extraction_fields: []
+          extraction_fields: STANDARD_EXTRACTION_FIELDS
         });
       }
 

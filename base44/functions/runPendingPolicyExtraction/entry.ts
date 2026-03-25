@@ -37,18 +37,28 @@ Deno.serve(async (req) => {
       return Response.json({ skipped: true, reason: 'Missing file_url', record_id: recordId });
     }
 
-    const response = await base44.asServiceRole.functions.invoke('extractPdfData', {
-      record_id: record.id,
-      file_url: record.file_url,
-      policy_type_id: record.policy_type_id,
-      internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
-    });
+    try {
+      const response = await base44.asServiceRole.functions.invoke('extractPdfData', {
+        record_id: record.id,
+        file_url: record.file_url,
+        policy_type_id: record.policy_type_id,
+        internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
+      });
 
-    return Response.json({
-      success: true,
-      record_id: record.id,
-      result: response?.data || null
-    });
+      return Response.json({
+        success: true,
+        record_id: record.id,
+        result: response?.data || null
+      });
+    } catch (invokeError) {
+      console.error('extractPdfData invoke error:', invokeError?.response?.data || invokeError.message);
+      return Response.json({
+        success: false,
+        record_id: record.id,
+        error: invokeError?.response?.data?.error || invokeError.message,
+        details: invokeError?.response?.data || null
+      });
+    }
   } catch (error) {
     console.error('runPendingPolicyExtraction error:', error);
     return Response.json({ error: error.message }, { status: 500 });

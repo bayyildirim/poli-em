@@ -12,10 +12,12 @@ Deno.serve(async (req) => {
 
   try {
     const user = await base44.auth.me();
-    if (!user) {
+    const isInternalCall = body.internal_secret === Deno.env.get("AGENT_SECRET_TOKEN");
+
+    if (!user && !isInternalCall) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    if (user.role === 'viewer') {
+    if (user && user.role === 'viewer') {
       return Response.json({ error: 'Bu işlem için yetkiniz yok' }, { status: 403 });
     }
 
@@ -114,13 +116,7 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
           name: detectionResult.policy_type_name,
           company_id: company.id,
           company_name: company.name,
-          extraction_fields: [
-            { key: "police_no", label: "Poliçe No", type: "text", extraction_hint: "Poliçe, Yenileme veya Zeyil Numarası" },
-            { key: "plaka", label: "Plaka", type: "text", extraction_hint: "Araç Plakası (Eğer araçla ilgili değilse boş bırak)" },
-            { key: "adi_soyadi", label: "Adı Soyadı", type: "text", extraction_hint: "Sigortalı veya Ettiren Adı Soyadı" },
-            { key: "baslangic_tarihi", label: "Başlangıç Tarihi", type: "date", extraction_hint: "Poliçe başlangıç tarihi (YYYY-MM-DD)" },
-            { key: "brüt_prim", label: "Brüt Prim", type: "number", extraction_hint: "Sadece sayısal değer (örn: 15000.50)" }
-          ]
+          extraction_fields: []
         });
       }
 

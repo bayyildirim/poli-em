@@ -112,6 +112,14 @@ export default function ColumnManagerTable({
     const reordered = {};
     newOrder.forEach(k => { reordered[k] = columnGroups[k]; });
     onGroupsChange(reordered);
+    // Update visible columns order
+    const reorderedColumns = visibleColumns.map(c => {
+      if (typeof c === 'object' && reordered[c.label]) {
+        return { ...c, subColumns: reordered[c.label] };
+      }
+      return c;
+    });
+    onColumnsChange(reorderedColumns);
   };
 
   const usedCols = new Set(Object.values(columnGroups).flat());

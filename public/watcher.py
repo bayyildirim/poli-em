@@ -27,13 +27,45 @@ SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatab
 GET_SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
 
 # ============================================================================
+# CACHE (Sunucu dosyaları bellekte tut)
+# ============================================================================
+server_files_cache = set()
+cache_time = 0
+
+def get_server_files_cached():
+    """Sunucuda kayıtlı dosyaları al (5 sn cache)"""
+    global server_files_cache, cache_time
+    
+    current_time = time.time()
+    if current_time - cache_time < 5:
+        return server_files_cache
+    
+    try:
+        response = requests.post(
+            GET_SERVER_FILES_URL,
+            headers={'X-Agent-Token': CONFIG['agent_token']},
+            timeout=5
+        )
+        if response.status_code == 200:
+            data = response.json()
+            server_files_cache = set(data.get('files', []))
+            cache_time = current_time
+    except:
+        pass
+    
+    return server_files_cache
+
+def file_exists_on_server(file_name):
+    """Dosya sunucuda kayıtlı mı kontrol et"""
+    return file_name in get_server_files_cached()
+
+# ============================================================================
 # PDF EVENT HANDLER
 # ============================================================================
 
 class PDFEventHandler(FileSystemEventHandler):
-    def __init__(self, folder_to_branch_map, uploaded_state):
+    def __init__(self, folder_to_branch_map):
         self.folder_to_branch_map = folder_to_branch_map
-        self.uploaded_state = uploaded_state
         self.processing = set()
     
     def on_created(self, event):
@@ -51,11 +83,12 @@ class PDFEventHandler(FileSystemEventHandler):
         time.sleep(2)
         
         try:
-            file_key = f"{os.path.dirname(file_path)}/{os.path.basename(file_path)}"
-            if file_key not in self.uploaded_state or not self.uploaded_state[file_key]:
+            file_name = os.path.basename(file_path)
+            # Sunucuda var mı kontrol et
+            if not file_exists_on_server(file_name):
                 self.upload_pdf(file_path)
-                self.uploaded_state[file_key] = True
-                save_uploaded_files(self.uploaded_state)
+            else:
+                print(f"[SKIP] {file_name} (sunucuda kayıtlı)")
         finally:
             self.processing.discard(file_path)
     
@@ -95,6 +128,8 @@ class PDFEventHandler(FileSystemEventHandler):
             
             if response.status_code == 200:
                 print(f"[OK] {file_name} başarıyla yüklendi")
+                # Cache'i güncelle
+                server_files_cache.add(file_name)
                 return True
             else:
                 if attempt < max_attempts:
@@ -128,50 +163,11 @@ class PDFEventHandler(FileSystemEventHandler):
         return None
 
 # ============================================================================
-# DURUM YÖNETİMİ
-# ============================================================================
-
-def load_uploaded_files():
-    """Daha önce upload edilen dosyaları yükle"""
-    state_file = os.path.expanduser('~/.watcher_state.json')
-    if os.path.exists(state_file):
-        try:
-            with open(state_file, 'r') as f:
-                return json.load(f)
-        except:
-            return {}
-    return {}
-
-def save_uploaded_files(uploaded):
-    """Upload edilen dosyaları kaydet"""
-    state_file = os.path.expanduser('~/.watcher_state.json')
-    try:
-        with open(state_file, 'w') as f:
-            json.dump(uploaded, f)
-    except:
-        pass
-
-def get_server_files():
-    """Sunucuda kayıtlı dosyaları al"""
-    try:
-        response = requests.post(
-            GET_SERVER_FILES_URL,
-            headers={'X-Agent-Token': CONFIG['agent_token']},
-            timeout=10
-        )
-        if response.status_code == 200:
-            data = response.json()
-            return set(data.get('files', []))
-    except:
-        pass
-    return set()
-
-# ============================================================================
 # BAŞLANGIÇ TARAMASI
 # ============================================================================
 
 def scan_and_sync(watched_folders, folder_to_branch_map):
-    """Klasörleri tarayıp sadece yeni dosyaları senkronize et"""
+    """Klasörleri tarayıp yüklenmemişleri senkronize et"""
     print("\n" + "=" * 60)
     print("BAŞLANGIÇ TARAMASI")
     print("=" * 60)
@@ -182,22 +178,12 @@ def scan_and_sync(watched_folders, folder_to_branch_map):
     failed = []
     all_pdfs = []
     
-    # Daha önceki yükleme durumunu al
-    uploaded_state = load_uploaded_files()
-    
     # Sunucudaki mevcut dosyaları al
-    server_files = get_server_files()
-    print(f"[INFO] Sunucuda {len(server_files)} dosya kayıtlı")
+    print("[INFO] Sunucuda kayıtlı dosyalar kontrol ediliyor...")
+    server_files = get_server_files_cached()
+    print(f"[OK] Sunucuda {len(server_files)} dosya bulundu")
     
-    # Sunucuda olmayan dosyaları state'ten kaldır (silinmiş olabilir)
-    initial_state_count = len(uploaded_state)
-    uploaded_state = {k: v for k, v in uploaded_state.items() if k.split('/')[-1] in server_files}
-    removed_count = initial_state_count - len(uploaded_state)
-    if removed_count > 0:
-        print(f"[INFO] {removed_count} silinmiş dosya tekrar yüklenecek")
-        save_uploaded_files(uploaded_state)
-    
-    handler = PDFEventHandler(folder_to_branch_map, uploaded_state)
+    handler = PDFEventHandler(folder_to_branch_map)
     
     # Her klasörü tara
     for folder_path in watched_folders:
@@ -213,33 +199,28 @@ def scan_and_sync(watched_folders, folder_to_branch_map):
             total_files += file_count
             all_pdfs.extend(pdf_files)
             
-            branch_id = folder_to_branch_map.get(folder_path, 'UNKNOWN')
             print(f"\n[SCAN] {folder_path}")
             print(f"       {file_count} PDF dosyası bulundu")
             
             # PDF dosyalarını yükle
             for pdf in pdf_files:
-                file_key = f"{folder_path}/{pdf.name}"
+                file_name = pdf.name
                 
-                # Dosya daha yüklenmiş mi kontrol et
-                if file_key in uploaded_state and uploaded_state[file_key]:
-                    print(f"[SKIP] {pdf.name}")
+                # Dosya sunucuda kayıtlı mı kontrol et
+                if file_name in server_files:
+                    print(f"[SKIP] {file_name}")
                     skipped += 1
                     continue
                 
                 success = handler.upload_pdf(str(pdf))
                 if success:
                     successful += 1
-                    uploaded_state[file_key] = True
                 else:
-                    failed.append((pdf.name, "API hatası"))
+                    failed.append((file_name, "API hatası"))
         
         except Exception as e:
             print(f"[ERROR] {folder_path} taranırken hata: {e}")
             failed.append((folder_path, str(e)))
-    
-    # Durumu kaydet
-    save_uploaded_files(uploaded_state)
     
     # Senkronizasyon
     print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
@@ -268,8 +249,8 @@ def scan_and_sync(watched_folders, folder_to_branch_map):
     print("ÖZET RAPOR")
     print("=" * 60)
     print(f"Toplam dosya: {total_files}")
-    print(f"Yeni yüklenenler: {successful}")
-    print(f"Atlanmış (zaten var): {skipped}")
+    print(f"Yüklenenler: {successful}")
+    print(f"Atlanmış: {skipped}")
     if failed:
         print(f"Başarısız: {len(failed)}")
         print("\n❌ BAŞARISIZ DOSYALAR:")
@@ -314,7 +295,7 @@ def main():
     # Yapılandırmayı indir
     config_data = load_config()
     if not config_data:
-        print("\n[ERROR] Yapılandırma yüklenemedi. Lütfen CONFIG değerlerini kontrol edin.")
+        print("\n[ERROR] Yapılandırma yüklenemedi.")
         sys.exit(1)
     
     # Gözlemci oluştur
@@ -340,11 +321,8 @@ def main():
         print("\n[ERROR] İzlenecek klasör bulunamadı.")
         sys.exit(1)
     
-    # Durumu yükle
-    uploaded_state = load_uploaded_files()
-    
     # Handler'ı oluştur
-    event_handler = PDFEventHandler(folder_to_branch_map, uploaded_state)
+    event_handler = PDFEventHandler(folder_to_branch_map)
     for folder_path in watched_folders:
         observer.schedule(event_handler, folder_path, recursive=False)
     

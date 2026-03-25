@@ -13,6 +13,15 @@ const STANDARD_EXTRACTION_FIELDS = [
 ];
 
 const POLICY_NUMBER_KEYS = ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
+const FIELD_EQUIVALENTS = {
+  police_no: POLICY_NUMBER_KEYS,
+  plaka: ['plaka', 'arac_plaka', 'araç_plaka'],
+  arac_plaka: ['plaka', 'arac_plaka', 'araç_plaka'],
+  adi_soyadi: ['adi_soyadi', 'adı_soyadı', 'sigortali_adi', 'sigortalı_adi', 'sigortalı_adı'],
+  sigortali_adi: ['adi_soyadi', 'adı_soyadı', 'sigortali_adi', 'sigortalı_adi', 'sigortalı_adı'],
+  baslangic_tarihi: ['baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi'],
+  'başlangıç_tarihi': ['baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi']
+};
 
 const hasMeaningfulValue = (value) => {
   if (value === null || value === undefined) return false;
@@ -20,17 +29,45 @@ const hasMeaningfulValue = (value) => {
   return true;
 };
 
+const normalizeFieldKey = (value = '') => String(value).trim().toLowerCase()
+  .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
+  .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
+  .replace(/[^a-z0-9]/g, '');
+
+const getExistingFieldValue = (data = {}, key) => {
+  const candidates = new Set([key, ...(FIELD_EQUIVALENTS[key] || [])]);
+  const normalizedCandidates = new Set([...candidates].map(normalizeFieldKey));
+
+  for (const [existingKey, existingValue] of Object.entries(data)) {
+    if (!hasMeaningfulValue(existingValue)) continue;
+    if (candidates.has(existingKey) || normalizedCandidates.has(normalizeFieldKey(existingKey))) {
+      return existingValue;
+    }
+  }
+
+  return undefined;
+};
+
 const normalizeExistingExtractedData = (data = {}) => {
   const normalized = { ...data };
-  const policeNoValue = POLICY_NUMBER_KEYS.map((key) => normalized[key]).find(hasMeaningfulValue);
+  const policeNoValue = getExistingFieldValue(normalized, 'police_no');
+  const baslangicTarihiValue = getExistingFieldValue(normalized, 'baslangic_tarihi');
+  const plakaValue = getExistingFieldValue(normalized, 'plaka');
+  const sigortaliValue = getExistingFieldValue(normalized, 'sigortali_adi');
+  const adiSoyadiValue = getExistingFieldValue(normalized, 'adi_soyadi');
 
   POLICY_NUMBER_KEYS.forEach((key) => {
     if (key !== 'police_no') delete normalized[key];
   });
 
-  if (hasMeaningfulValue(policeNoValue)) {
-    normalized.police_no = policeNoValue;
+  if (hasMeaningfulValue(policeNoValue)) normalized.police_no = policeNoValue;
+  if (hasMeaningfulValue(baslangicTarihiValue)) normalized.baslangic_tarihi = baslangicTarihiValue;
+  if (hasMeaningfulValue(plakaValue)) {
+    normalized.plaka = plakaValue;
+    normalized.arac_plaka = plakaValue;
   }
+  if (hasMeaningfulValue(adiSoyadiValue)) normalized.adi_soyadi = adiSoyadiValue;
+  if (hasMeaningfulValue(sigortaliValue || adiSoyadiValue)) normalized.sigortali_adi = sigortaliValue || adiSoyadiValue;
 
   return normalized;
 };
@@ -179,8 +216,8 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
     }
 
     const existingData = normalizeExistingExtractedData(record.extracted_data || {});
-    const missingFields = fields.filter((field) => !hasMeaningfulValue(existingData[field.key]));
-    const shouldExtractCurrencyFields = !hasMeaningfulValue(existingData.para_birimi) || !hasMeaningfulValue(existingData.kur);
+    const missingFields = fields.filter((field) => !hasMeaningfulValue(getExistingFieldValue(existingData, field.key)));
+    const shouldExtractCurrencyFields = !hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi')) || !hasMeaningfulValue(getExistingFieldValue(existingData, 'kur'));
 
     if (missingFields.length === 0 && !shouldExtractCurrencyFields) {
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
@@ -225,20 +262,20 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
     }).join('\n');
 
     const currencyDescriptions = [];
-    if (!hasMeaningfulValue(existingData.para_birimi)) {
+    if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi'))) {
       currencyDescriptions.push('- para_birimi (key: "para_birimi"): Poliçenin para birimi (TRY, EUR, USD vb.). Eğer açıkça belirtilmemişse TRY yaz.');
     }
-    if (!hasMeaningfulValue(existingData.kur)) {
+    if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'kur'))) {
       currencyDescriptions.push('- kur (key: "kur"): Poliçede yazılı döviz kuru (sayısal değer). Örn: "1 EUR = 38.50 TL" ise 38.50 yaz. TRY ise 1 yaz. Ödeme planı tablosunda veya poliçe detaylarında bulunabilir.');
     }
 
     const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyDescriptions].filter(Boolean).join('\n')}\n\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;
 
     const responseProperties = { ...properties };
-    if (!hasMeaningfulValue(existingData.para_birimi)) {
+    if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi'))) {
       responseProperties.para_birimi = { type: 'string', description: 'Para birimi kodu (TRY, EUR, USD vb.)' };
     }
-    if (!hasMeaningfulValue(existingData.kur)) {
+    if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'kur'))) {
       responseProperties.kur = { type: 'number', description: 'Döviz kuru (TRY için 1)' };
     }
 

@@ -156,6 +156,17 @@ export default function ProductionShareTable({
                   share: row.prim > 0 ? (current.prim / row.prim) * 100 : 0,
                 };
               })
+          : showCompaniesUnderTypesWithBranch
+          ? companies.map((company) => {
+              const current = row.children[company.id] || { count: 0, prim: 0 };
+              return {
+                key: company.id,
+                label: company.name,
+                count: current.count,
+                prim: current.prim,
+                share: row.prim > 0 ? (current.prim / row.prim) * 100 : 0,
+              };
+            })
           : Object.values(row.children).map((child) => ({
               ...child,
               share: row.prim > 0 ? (child.prim / row.prim) * 100 : 0,

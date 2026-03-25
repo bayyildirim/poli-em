@@ -460,19 +460,25 @@ export default function Policies() {
               size="sm"
               onClick={async () => {
                 try {
+                  console.log('Save başladı');
                   const u = await base44.auth.me();
+                  console.log('User:', u);
                   if (u) {
                     const existing = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'policies' }, '', 1);
+                    console.log('Existing:', existing);
                     const data = { user_email: u.email, page: 'policies', visible_columns: visibleColumns, column_groups: columnGroups, type_groups: typeGroups };
                     
                     if (existing.length > 0) {
                       await base44.entities.UserSettings.update(existing[0].id, data);
+                      console.log('Updated');
                     } else {
                       await base44.entities.UserSettings.create(data);
+                      console.log('Created');
                     }
                     toast.success('Ayarlar veritabanına kaydedildi');
                   }
                 } catch (e) {
+                  console.error('Error:', e);
                   toast.error('Hata: ' + e.message);
                 }
               }}

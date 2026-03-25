@@ -196,7 +196,7 @@ export default function ProductionShareTable({
         return {
           ...row,
           share: shareDenominator > 0 ? (row.prim / shareDenominator) * 100 : 0,
-          children: children.sort((a, b) => b.share - a.share),
+          children: children.filter((c) => c.count > 0).sort((a, b) => b.share - a.share),
         };
       })
       .sort((a, b) => b.share - a.share);

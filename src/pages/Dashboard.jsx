@@ -15,6 +15,9 @@ export default function Dashboard() {
   const [policyTypes, setPolicyTypes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedBranch, setSelectedBranch] = useState('all');
+  const [typeGroups, setTypeGroups] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('policiesTypeGroups') || '{}'); } catch { return {}; }
+  });
 
   useEffect(() => {
     const loadData = async () => {
@@ -29,6 +32,20 @@ export default function Dashboard() {
       setLoading(false);
     };
     loadData();
+  }, []);
+
+  // Listen for localStorage changes to sync with Policies page
+  useEffect(() => {
+    const handleStorageChange = () => {
+      try {
+        const updated = JSON.parse(localStorage.getItem('policiesTypeGroups') || '{}');
+        setTypeGroups(updated);
+      } catch {
+        setTypeGroups({});
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
   const filteredRecords = selectedBranch === 'all'
@@ -65,10 +82,7 @@ export default function Dashboard() {
     };
   }).sort((a, b) => b.count - a.count);
 
-  // Load type groups from localStorage (same as Policies page)
-  const typeGroups = (() => {
-    try { return JSON.parse(localStorage.getItem('policiesTypeGroups') || '{}'); } catch { return {}; }
-  })();
+
 
   // Policy type stats — grouped by typeGroups if defined
   const typeStats = (() => {

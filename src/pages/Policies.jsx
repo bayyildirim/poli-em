@@ -381,14 +381,14 @@ export default function Policies() {
     durum: 90, tarih: 85, actions: 80,
   });
 
-  const ResizeHandle = ({ colKey }) => (
+  const ResizeHandle = ({ colKey, alwaysVisible = false }) => (
     <span
       onMouseDown={(e) => onMouseDown(colKey, e)}
       onClick={(e) => e.stopPropagation()}
-      className="absolute right-0 top-0 z-10 h-full w-3 cursor-col-resize touch-none flex items-center justify-center opacity-0 group-hover:opacity-100 hover:opacity-100 transition-opacity"
+      className={`absolute right-0 top-0 z-20 h-full w-4 cursor-col-resize touch-none flex items-center justify-center ${alwaysVisible ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 hover:opacity-100'} transition-opacity`}
       style={{ userSelect: 'none' }}
     >
-      <span className="w-px h-4 bg-border" />
+      <span className="w-px h-full bg-border/80" />
     </span>
   );
 
@@ -729,26 +729,32 @@ export default function Policies() {
                 return (
                   <tr key={r.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
                     {visibleColumns.find(c => c === 'file_name') && (
-                       <td className="py-1.5 px-3">
-                         <div className="flex items-center gap-1.5">
+                       <td className="relative group py-1.5 px-3" style={{ width: colWidths.file_name, minWidth: 50 }}>
+                         <div className="flex items-center gap-1.5 pr-3">
                            <FileText className="w-3 h-3 text-muted-foreground shrink-0" />
                            <span className="text-muted-foreground">{r.file_name || 'Adsız'}</span>
                          </div>
+                         <ResizeHandle colKey="file_name" alwaysVisible />
                        </td>
                      )}
                     {visibleColumns.find(c => c === 'branch_name') && (
-                      <td className="py-1.5 px-3">
-                        <span className="font-medium">{r.branch_name || '-'}</span>
+                      <td className="relative group py-1.5 px-3" style={{ width: colWidths.branch_name, minWidth: 50 }}>
+                        <span className="font-medium pr-3 block">{r.branch_name || '-'}</span>
+                        <ResizeHandle colKey="branch_name" alwaysVisible />
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'company_name') && (
-                      <td className="py-1.5 px-3 text-muted-foreground">{r.company_name || '-'}</td>
+                      <td className="relative group py-1.5 px-3 text-muted-foreground" style={{ width: colWidths.company_name, minWidth: 50 }}>
+                        <span className="pr-3 block">{r.company_name || '-'}</span>
+                        <ResizeHandle colKey="company_name" alwaysVisible />
+                      </td>
                     )}
                     {visibleColumns.find(c => c === 'policy_type_name') && (
-                      <td className="py-1.5 px-3">
-                        <span className={`text-xs font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>
+                      <td className="relative group py-1.5 px-3" style={{ width: colWidths.policy_type_name, minWidth: 50 }}>
+                        <span className={`text-xs font-semibold pr-3 block ${getPolicyTypeTextClass(r.policy_type_name)}`}>
                           {Object.entries(typeGroups || {}).find(([, types]) => types.some(t => t.toLowerCase() === r.policy_type_name?.toLowerCase()))?.[0] || r.policy_type_name || '-'}
                         </span>
+                        <ResizeHandle colKey="policy_type_name" alwaysVisible />
                       </td>
                     )}
                     {visibleColumns.filter(col => typeof col === 'object').map(group => {
@@ -790,25 +796,27 @@ export default function Policies() {
                         const showCurrency = paraBirimi && !['TRY', 'TL', 'TR'].includes(paraBirimi);
 
                         return (
-                          <td key={group.label} className={`py-1.5 px-3 ${isNumber ? 'text-right' : ''}`}>
+                          <td key={group.label} className={`relative group py-1.5 px-3 ${isNumber ? 'text-right' : ''}`} style={{ width: colWidths[group.label] || 120, minWidth: 50 }}>
                             <span
-                              className={`block ${isPrimGroup && displayValue !== '—' ? 'font-semibold text-foreground text-sm' : ''} ${!isNumber ? 'max-w-[120px] break-words whitespace-normal line-clamp-2' : ''} ${values.length === 0 && !isPrimGroup ? "text-muted-foreground/40" : ""}`}
+                              className={`block pr-3 ${isPrimGroup && displayValue !== '—' ? 'font-semibold text-foreground text-sm' : ''} ${!isNumber ? 'max-w-[120px] break-words whitespace-normal line-clamp-2' : ''} ${values.length === 0 && !isPrimGroup ? "text-muted-foreground/40" : ""}`}
                               title={values.length > 0 ? String(values[0]) : undefined}
                             >
                               {displayValue}
                               {showCurrency && <span className="ml-1 text-xs text-blue-500 font-semibold">({paraBirimi})</span>}
                             </span>
+                            <ResizeHandle colKey={group.label} alwaysVisible />
                           </td>
                         );
                       })}
 
-                    <td className="py-1.5 px-3">
+                    <td className="relative group py-1.5 px-3" style={{ width: colWidths.durum, minWidth: 50 }}>
                       <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${status.bg} ${status.color}`}>
                         <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
                         {status.label}
                       </div>
+                      <ResizeHandle colKey="durum" alwaysVisible />
                     </td>
-                    <td className="py-1.5 px-3 text-muted-foreground whitespace-nowrap">
+                    <td className="relative group py-1.5 px-3 text-muted-foreground whitespace-nowrap" style={{ width: colWidths.tarih, minWidth: 50 }}>
                       {r.created_date ? (() => {
                         const date = new Date(r.created_date);
                         const day = String(date.getDate()).padStart(2, '0');
@@ -816,6 +824,7 @@ export default function Policies() {
                         const year = date.getFullYear();
                         return `${day}-${month}-${year}`;
                       })() : '-'}
+                      <ResizeHandle colKey="tarih" alwaysVisible />
                     </td>
                     <td className="py-1.5 px-3">
                       <div className="flex items-center gap-0.5">

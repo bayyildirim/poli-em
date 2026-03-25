@@ -42,14 +42,6 @@ export default function Dashboard() {
 
 
 
-  const filteredRecords = selectedBranch === 'all'
-    ? records
-    : records.filter(r => r.branch_id === selectedBranch);
-
-  const completedRecords = filteredRecords.filter(r => r.extraction_status === 'completed');
-  const pendingRecords = filteredRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing');
-  const failedRecords = filteredRecords.filter(r => r.extraction_status === 'failed');
-  
   // Convert record's brüt_prim to TRY using kur (for EUR policies)
   const getPrimTRY = (r) => {
     const data = r.extracted_data || {};
@@ -60,21 +52,35 @@ export default function Dashboard() {
     return prim * kur;
   };
 
-  // Calculate total premium from all completed records (TRY equivalent)
-  const totalPremium = records.filter(r => r.extraction_status === 'completed').reduce((sum, r) => sum + getPrimTRY(r), 0);
-
   const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
 
-  // Branch production stats
-  const branchStats = branches.map(b => {
-    const branchRecords = records.filter(r => r.branch_id === b.id && r.extraction_status === 'completed');
-    return {
-      name: b.name,
-      count: branchRecords.length,
-      prim: branchRecords.reduce((s, r) => s + getPrimTRY(r), 0),
-      id: b.id
-    };
-  }).sort((a, b) => b.count - a.count);
+  const filteredRecords = useMemo(() => {
+    return selectedBranch === 'all'
+      ? records
+      : records.filter(r => r.branch_id === selectedBranch);
+  }, [records, selectedBranch]);
+
+  const completedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'completed'), [filteredRecords]);
+  const pendingRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing'), [filteredRecords]);
+  const failedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'failed'), [filteredRecords]);
+  
+  // Calculate total premium from filtered completed records (TRY equivalent)
+  const totalPremium = useMemo(() => {
+    return completedRecords.reduce((sum, r) => sum + getPrimTRY(r), 0);
+  }, [completedRecords]);
+
+  // Branch production stats (always shows all branches)
+  const branchStats = useMemo(() => {
+    return branches.map(b => {
+      const branchRecords = records.filter(r => r.branch_id === b.id && r.extraction_status === 'completed');
+      return {
+        name: b.name,
+        count: branchRecords.length,
+        prim: branchRecords.reduce((s, r) => s + getPrimTRY(r), 0),
+        id: b.id
+      };
+    }).sort((a, b) => b.count - a.count);
+  }, [branches, records]);
 
 
 
@@ -106,10 +112,12 @@ export default function Dashboard() {
   }, [filteredRecords, typeGroupsStr]);
 
   // Company stats
-  const companyStats = companies.map(c => {
-    const recs = filteredRecords.filter(r => r.company_id === c.id && r.extraction_status === 'completed');
-    return { name: c.name, count: recs.length, prim: recs.reduce((s, r) => s + getPrimTRY(r), 0) };
-  }).sort((a, b) => b.count - a.count);
+  const companyStats = useMemo(() => {
+    return companies.map(c => {
+      const recs = filteredRecords.filter(r => r.company_id === c.id && r.extraction_status === 'completed');
+      return { name: c.name, count: recs.length, prim: recs.reduce((s, r) => s + getPrimTRY(r), 0) };
+    }).sort((a, b) => b.count - a.count);
+  }, [companies, filteredRecords]);
 
   if (loading) {
     return (
@@ -229,7 +237,7 @@ export default function Dashboard() {
                   <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                   <YAxis tick={{ fontSize: 12 }} />
                   <Tooltip />
-                  <Bar dataKey="count" name="Poliçe Sayısı" radius={[6, 6, 0, 0]}>
+                  <Bar dataKey="count" name="Poliçe Sayısı" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                     {branchStats.map((_, i) => (
                       <Cell key={i} fill={COLORS[i % COLORS.length]} />
                     ))}
@@ -256,7 +264,7 @@ export default function Dashboard() {
                   <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                   <YAxis tick={{ fontSize: 12 }} />
                   <Tooltip />
-                  <Bar dataKey="count" name="Adet" radius={[6, 6, 0, 0]}>
+                  <Bar dataKey="count" name="Adet" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                     {typeStats.map((_, i) => (
                       <Cell key={i} fill={COLORS[i % COLORS.length]} />
                     ))}

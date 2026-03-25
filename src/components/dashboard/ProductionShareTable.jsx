@@ -18,8 +18,12 @@ export default function ProductionShareTable({
   const [branchFilter, setBranchFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
   const [mainTypeFilter, setMainTypeFilter] = useState('all');
-  const [collapsedTypes, setCollapsedTypes] = useState({});
-  const [collapsedBranches, setCollapsedBranches] = useState({});
+  const [expandedTypes, setExpandedTypes] = useState({});
+  const [expandedBranches, setExpandedBranches] = useState({});
+
+  const hasFilter = branchFilter !== 'all' || companyFilter !== 'all' || mainTypeFilter !== 'all';
+  const isTypeExpanded = (key) => hasFilter || !!expandedTypes[key];
+  const isBranchExpanded = (key) => hasFilter || !!expandedBranches[key];
 
   const branchLabel = useMemo(() => {
     if (branchFilter === 'all') return 'Tüm Şubeler';
@@ -159,8 +163,8 @@ export default function ProductionShareTable({
       .sort((a, b) => b.share - a.share);
   }, [filteredRecords, getDashboardTypeName, getPrimTRY, baseTotalPrim]);
 
-  const toggleType = (key) => setCollapsedTypes((prev) => ({ ...prev, [key]: !prev[key] }));
-  const toggleBranch = (key) => setCollapsedBranches((prev) => ({ ...prev, [key]: !prev[key] }));
+  const toggleType = (key) => setExpandedTypes((prev) => ({ ...prev, [key]: !prev[key] }));
+  const toggleBranch = (key) => setExpandedBranches((prev) => ({ ...prev, [key]: !prev[key] }));
 
   return (
     <Card className="border-0 shadow-sm">
@@ -243,7 +247,7 @@ export default function ProductionShareTable({
                     <tr className="border-b border-border/60">
                       <td className="py-3 px-3">
                         <button type="button" onClick={() => toggleType(type.label)} className="flex items-center gap-2 font-medium text-foreground">
-                          {!collapsedTypes[type.label] ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+                          {isTypeExpanded(type.label) ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
                           <span>{type.label.toLocaleUpperCase('tr-TR')}</span>
                         </button>
                       </td>
@@ -253,14 +257,14 @@ export default function ProductionShareTable({
                     </tr>
 
                     {/* Level 2: Branches under type */}
-                    {!collapsedTypes[type.label] && type.branches.map((branch) => {
+                    {isTypeExpanded(type.label) && type.branches.map((branch) => {
                       const branchKey = `${type.label}__${branch.id}`;
                       return (
                         <React.Fragment key={branchKey}>
                           <tr className="border-b border-border/40 bg-muted/20">
                             <td className="py-2 px-3 pl-10">
                               <button type="button" onClick={() => toggleBranch(branchKey)} className="flex items-center gap-2">
-                                {!collapsedBranches[branchKey] ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
+                                {isBranchExpanded(branchKey) ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
                                 <Badge variant="secondary" className="border-transparent bg-sky-100 text-sky-700">
                                   {branch.label.toLocaleUpperCase('tr-TR')}
                                 </Badge>
@@ -272,7 +276,7 @@ export default function ProductionShareTable({
                           </tr>
 
                           {/* Level 3: Companies under branch */}
-                          {!collapsedBranches[branchKey] && branch.companies.map((company) => (
+                          {isBranchExpanded(branchKey) && branch.companies.map((company) => (
                             <tr key={`${branchKey}__${company.id}`} className="border-b border-border/30 bg-muted/10">
                               <td className="py-1.5 px-3 pl-20">
                                 <Badge variant="outline" className="text-xs">

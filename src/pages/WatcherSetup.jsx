@@ -56,7 +56,7 @@ export default function WatcherSetup() {
   }, []);
 
   const downloadScript = () => {
-    window.open('/watcher.py', '_blank');
+    window.open(`/watcher.py?v=${Date.now()}`, '_blank');
   };
 
   const handleSync = async () => {

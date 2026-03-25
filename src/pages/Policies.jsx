@@ -452,8 +452,7 @@ export default function Policies() {
       </Card>
 
       {/* Sync to DB Button */}
-      {JSON.stringify(columnGroups) !== '{}' && (
-        <Card className="border-0 shadow-sm bg-blue-50 border border-blue-200">
+      <Card className="border-0 shadow-sm bg-blue-50 border border-blue-200">
           <CardContent className="p-4 flex items-center justify-between">
             <p className="text-sm text-blue-900">Sütun ayarlarını veritabanına kaydet</p>
             <Button
@@ -488,7 +487,6 @@ export default function Policies() {
             </Button>
           </CardContent>
         </Card>
-      )}
 
       {/* Filters & Column Manager */}
       <Card className="border-0 shadow-sm">

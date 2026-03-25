@@ -9,16 +9,17 @@ Deno.serve(async (req) => {
   } catch (_) {}
 
   try {
-    // Agent token kontrolü
-    const agentToken = req.headers.get('X-Agent-Token');
-    const envToken = Deno.env.get('AGENT_SECRET_TOKEN');
-    
-    if (!agentToken || agentToken !== envToken) {
-      return Response.json({ error: 'Geçersiz agent token' }, { status: 401 });
+    const watcherToken = req.headers.get('x-watcher-token');
+    const secretToken = Deno.env.get('AGENT_SECRET_TOKEN');
+    const isWatcher = !!secretToken && watcherToken === secretToken;
+
+    if (!isWatcher) {
+      const user = await base44.auth.me();
+      if (!user) {
+        return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      }
     }
 
-    // Get branches and all policy records
-    const branches = await base44.asServiceRole.entities.Branch.list();
     const allRecords = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 5000);
 
     const results = {
@@ -27,11 +28,9 @@ Deno.serve(async (req) => {
       details: []
     };
 
-    // If folderFiles provided (from Python script), use exact sync logic
     if (body.folder_files && Array.isArray(body.folder_files)) {
-      const folderFileNames = new Set(body.folder_files.map(f => f.toLowerCase()));
-      
-      // Find and remove records that are not in the folder
+      const folderFileNames = new Set(body.folder_files.map(f => String(f).toLowerCase()));
+
       for (const record of allRecords) {
         if (!record.file_name) continue;
         if (!folderFileNames.has(record.file_name.toLowerCase())) {
@@ -41,24 +40,20 @@ Deno.serve(async (req) => {
         }
       }
     } else {
-      // Fallback: check if file URLs are accessible
       for (const record of allRecords) {
-        if (record.file_url) {
-          try {
-            const headResponse = await fetch(record.file_url, { method: 'HEAD', signal: AbortSignal.timeout(5000) });
-            if (!headResponse.ok && headResponse.status === 404) {
-              await base44.asServiceRole.entities.PolicyRecord.delete(record.id);
-              results.removed++;
-              results.details.push(`Silindi: ${record.file_name} (Dosya erişilemez)`);
-            }
-          } catch (e) {
-            // Timeout or network error, skip
+        if (!record.file_url) continue;
+        try {
+          const headResponse = await fetch(record.file_url, { method: 'HEAD', signal: AbortSignal.timeout(5000) });
+          if (!headResponse.ok && headResponse.status === 404) {
+            await base44.asServiceRole.entities.PolicyRecord.delete(record.id);
+            results.removed++;
+            results.details.push(`Silindi: ${record.file_name} (Dosya erişilemez)`);
           }
-        }
+        } catch (_) {}
       }
     }
 
-    return Response.json({ 
+    return Response.json({
       success: true,
       message: 'Klasör senkronizasyonu tamamlandı',
       added: results.added,
@@ -66,7 +61,7 @@ Deno.serve(async (req) => {
       details: results.details
     });
   } catch (error) {
-    console.error('Sync error:', error);
+    console.error('Sync error:', error.message);
     return Response.json({ error: error.message }, { status: 500 });
   }
 });

@@ -25,16 +25,25 @@ CONFIG = {
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
 SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatabase"
 SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
-WATCHER_VERSION = "watcher-v2026.03.25-2"
+WATCHER_VERSION = "watcher-v2026.03.25-3"
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
+
+
+def normalize_path(path):
+    return str(Path(path).resolve()).lower()
+
+
+def get_branch_id_for_file(file_path, folder_branch_map):
+    folder_path = normalize_path(Path(file_path).parent)
+    return folder_branch_map.get(folder_path)
 
 # ============================================================================
 # PDF EVENT HANDLER
 # ============================================================================
 
 class PDFEventHandler(FileSystemEventHandler):
-    def __init__(self, watched_folders):
-        self.watched_folders = watched_folders
+    def __init__(self, folder_branch_map):
+        self.folder_branch_map = folder_branch_map
         self.processing = set()
     
     def on_created(self, event):
@@ -49,7 +58,7 @@ class PDFEventHandler(FileSystemEventHandler):
             return
         
         self.processing.add(file_path)
-        time.sleep(2)  # Dosya yazılmasını bekle
+        time.sleep(2)
         
         try:
             self.upload_pdf(file_path)
@@ -57,15 +66,17 @@ class PDFEventHandler(FileSystemEventHandler):
             self.processing.discard(file_path)
     
     def upload_pdf(self, file_path):
-        """PDF dosyasını API'ye gönder"""
-        return upload_pdf_file(file_path)
+        branch_id = get_branch_id_for_file(file_path, self.folder_branch_map)
+        if not branch_id:
+            print(f"[ERROR] Şube bulunamadı: {file_path}")
+            return False
+        return upload_pdf_file(file_path, branch_id)
 
 # ============================================================================
 # BAŞLANGIÇ TARAMASI
 # ============================================================================
 
-def upload_pdf_file(file_path):
-    """PDF dosyasını API'ye gönder"""
+def upload_pdf_file(file_path, branch_id):
     try:
         file_size = os.path.getsize(file_path)
         if file_size == 0:
@@ -77,10 +88,12 @@ def upload_pdf_file(file_path):
 
         with open(file_path, 'rb') as f:
             files = {'file': (file_name, f, 'application/pdf')}
+            data = {'branch_id': branch_id}
             response = requests.post(
                 PUSH_URL,
+                data=data,
                 files=files,
-                headers={'X-Agent-Token': CONFIG['agent_token']},
+                headers={'X-Watcher-Token': CONFIG['agent_token']},
                 timeout=60
             )
 
@@ -132,8 +145,7 @@ def save_scan_cache(cache):
         print(f"[WARN] Tarama önbelleği kaydedilemedi: {e}")
 
 
-def scan_and_sync(watched_folders):
-    """Klasörleri tarayıp sistemle senkronize et"""
+def scan_and_sync(watched_folders, folder_branch_map):
     print("\n" + "=" * 60)
     print("BAŞLANGIÇ TARAMASI")
     print("=" * 60)
@@ -147,7 +159,6 @@ def scan_and_sync(watched_folders):
     skipped_files = 0
     uploaded_files = 0
 
-    # Her klasörü tara
     for folder_path in watched_folders:
         try:
             if not os.path.exists(folder_path):
@@ -156,7 +167,12 @@ def scan_and_sync(watched_folders):
                 folder_stats[folder_path] = {"count": 0, "error": "Klasör bulunamadı"}
                 continue
 
-            # PDF dosyalarını bul
+            branch_id = folder_branch_map.get(normalize_path(folder_path))
+            if not branch_id:
+                print(f"[WARN] Şube eşleşmesi bulunamadı: {folder_path}")
+                errors.append(f"Şube eşleşmesi bulunamadı: {folder_path}")
+                continue
+
             pdf_files = list(Path(folder_path).glob('*.pdf'))
             file_count = len(pdf_files)
             total_files += file_count
@@ -166,7 +182,6 @@ def scan_and_sync(watched_folders):
             print(f"[SCAN] {folder_path}")
             print(f"       → {file_count} PDF dosyası bulundu")
 
-            # Sadece yeni/değişen PDF dosyalarını yükle
             for pdf in pdf_files:
                 try:
                     resolved_path = str(pdf.resolve())
@@ -182,7 +197,7 @@ def scan_and_sync(watched_folders):
                     print(f"       ↷ {pdf.name} (değişmedi, atlandı)")
                     continue
 
-                if upload_pdf_file(str(pdf)):
+                if upload_pdf_file(str(pdf), branch_id):
                     updated_scan_cache[resolved_path] = signature
                     uploaded_files += 1
                 else:
@@ -193,14 +208,13 @@ def scan_and_sync(watched_folders):
             errors.append(f"{folder_path}: {str(e)}")
             folder_stats[folder_path] = {"count": 0, "error": str(e)}
 
-    # Senkronizasyon - database'i klasör durumuna göre güncelle
     print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
     folder_file_names = [pdf.name for pdf in all_pdfs]
     try:
         response = requests.post(
             SYNC_URL,
             json={"folder_files": folder_file_names},
-            headers={'X-Agent-Token': CONFIG['agent_token']},
+            headers={'X-Watcher-Token': CONFIG['agent_token']},
             timeout=30
         )
 
@@ -248,7 +262,6 @@ def scan_and_sync(watched_folders):
 
     save_scan_cache(updated_scan_cache)
 
-    # Özet
     print("\n" + "=" * 60)
     print("ÖZET")
     print("=" * 60)
@@ -269,12 +282,11 @@ def scan_and_sync(watched_folders):
 # ============================================================================
 
 def load_config():
-    """Sunucudan şube yapılandırmasını indir"""
     try:
         print("[INFO] Sunucudan yapılandırma indiriliyor...")
         response = requests.get(
             CONFIG['config_url'],
-            headers={'X-Agent-Token': CONFIG['agent_token']},
+            headers={'X-Watcher-Token': CONFIG['agent_token']},
             timeout=10
         )
         
@@ -285,17 +297,15 @@ def load_config():
         config_data = response.json()
         print(f"[OK] {len(config_data.get('branches', []))} şube bulundu")
         return config_data
-    
     except Exception as e:
         print(f"[ERROR] Yapılandırma indirme hatası: {e}")
         return None
 
 def get_server_files():
-    """Sunucudaki kayıtlı dosya isimlerini al"""
     try:
         response = requests.get(
             SERVER_FILES_URL,
-            headers={'X-Agent-Token': CONFIG['agent_token']},
+            headers={'X-Watcher-Token': CONFIG['agent_token']},
             timeout=20
         )
 
@@ -305,7 +315,6 @@ def get_server_files():
 
         data = response.json()
         return data.get('files', []) or []
-
     except Exception as e:
         print(f"[ERROR] Sunucu dosya listesi hatası: {e}")
         return []
@@ -316,27 +325,25 @@ def main():
     print(f"Sürüm: {WATCHER_VERSION}")
     print("=" * 60)
     
-    # Yapılandırmayı indir
     config_data = load_config()
     if not config_data:
         print("\n[ERROR] Yapılandırma yüklenemedi. Lütfen CONFIG değerlerini kontrol edin.")
         sys.exit(1)
     
-    # Gözlemci oluştur
     observer = Observer()
     watched_folders = []
+    folder_branch_map = {}
     
-    # Her şube için klasörleri izlemeye başla
     for branch in config_data.get('branches', []):
         branch_name = branch.get('name', 'Bilinmeyen')
+        branch_id = branch.get('id')
         for folder_path in branch.get('folder_paths', []):
-            # Klasörün var olduğunu kontrol et
             if not os.path.exists(folder_path):
                 print(f"[WARN] Klasör bulunamadı: {folder_path} ({branch_name})")
                 continue
             
-            # İzlemeye başla
-            event_handler = PDFEventHandler(watched_folders)
+            folder_branch_map[normalize_path(folder_path)] = branch_id
+            event_handler = PDFEventHandler(folder_branch_map)
             observer.schedule(event_handler, folder_path, recursive=False)
             watched_folders.append(folder_path)
             print(f"[WATCH] {folder_path}")
@@ -345,8 +352,7 @@ def main():
         print("\n[ERROR] İzlenecek klasör bulunamadı.")
         sys.exit(1)
     
-    # Başlangıç taraması yap
-    scan_and_sync(watched_folders)
+    scan_and_sync(watched_folders, folder_branch_map)
     
     print(f"\n[OK] {len(watched_folders)} klasör izleniyor...")
     print("Yeni PDF dosyaları otomatik olarak yüklenecektir.")
@@ -357,7 +363,6 @@ def main():
     try:
         while True:
             time.sleep(1)
-    
     except KeyboardInterrupt:
         print("\n[INFO] Kapatılıyor...")
         observer.stop()

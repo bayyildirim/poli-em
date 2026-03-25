@@ -1,74 +1,75 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
-// This endpoint is called by the local Python watcher script.
-// Auth: shared secret passed as X-Agent-Token header.
-
 Deno.serve(async (req) => {
-  const agentToken = Deno.env.get('AGENT_SECRET_TOKEN');
-  const incoming = req.headers.get('x-agent-token');
+  const secretToken = Deno.env.get('AGENT_SECRET_TOKEN');
+  const incomingToken = req.headers.get('x-watcher-token');
 
-  if (!agentToken || incoming !== agentToken) {
+  if (!secretToken || incomingToken !== secretToken) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const base44 = createClientFromRequest(req);
 
-  let body;
   try {
-    body = await req.json();
-  } catch {
-    return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
-  }
+    const contentType = req.headers.get('content-type') || '';
+    let branchId = '';
+    let file = null;
+    let fileName = '';
 
-  const { branch_id, file_name, file_base64 } = body;
+    if (contentType.includes('multipart/form-data')) {
+      const formData = await req.formData();
+      branchId = String(formData.get('branch_id') || '').trim();
+      const uploadedFile = formData.get('file');
+      if (uploadedFile instanceof File) {
+        file = uploadedFile;
+        fileName = uploadedFile.name;
+      }
+    } else {
+      const body = await req.json();
+      branchId = String(body.branch_id || '').trim();
+      fileName = String(body.file_name || '').trim();
+      const fileBase64 = body.file_base64;
 
-  if (!branch_id || !file_name || !file_base64) {
-    return Response.json({ error: 'Eksik parametreler: branch_id, file_name, file_base64 gerekli' }, { status: 400 });
-  }
+      if (fileBase64 && fileName) {
+        const binaryStr = atob(fileBase64);
+        const bytes = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) {
+          bytes[i] = binaryStr.charCodeAt(i);
+        }
+        file = new File([new Blob([bytes], { type: 'application/pdf' })], fileName, { type: 'application/pdf' });
+      }
+    }
 
-  try {
-    // Fetch branch
-    const branches = await base44.asServiceRole.entities.Branch.filter({ id: branch_id });
+    if (!branchId || !file || !fileName) {
+      return Response.json({ error: 'Eksik parametreler: branch_id ve file gerekli' }, { status: 400 });
+    }
+
+    const branches = await base44.asServiceRole.entities.Branch.filter({ id: branchId });
     const branch = branches[0];
 
     if (!branch) {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
-    // Check if file already exists for this branch
     const existing = await base44.asServiceRole.entities.PolicyRecord.filter({
-      branch_id,
-      file_name,
+      branch_id: branchId,
+      file_name: fileName,
     });
 
     if (existing.length > 0) {
-      return Response.json({ 
-        success: true, 
+      return Response.json({
+        success: true,
         message: 'Dosya zaten yüklenmiş',
-        record_id: existing[0].id 
+        record_id: existing[0].id,
       });
     }
 
-    // Convert base64 to File
-    const binaryStr = atob(file_base64);
-    const bytes = new Uint8Array(binaryStr.length);
-    for (let i = 0; i < binaryStr.length; i++) {
-      bytes[i] = binaryStr.charCodeAt(i);
-    }
+    const { file_url } = await base44.asServiceRole.integrations.Core.UploadFile({ file });
 
-    // Create FormData and upload
-    const formData = new FormData();
-    const blob = new Blob([bytes], { type: 'application/pdf' });
-    const file = new File([blob], file_name, { type: 'application/pdf' });
-    formData.append('file', file);
-
-    const { file_url } = await base44.asServiceRole.integrations.Core.UploadFile({ file: file });
-
-    // Create policy record WITHOUT company_id and policy_type_id (will be auto-detected)
     const record = await base44.asServiceRole.entities.PolicyRecord.create({
-      branch_id,
+      branch_id: branchId,
       branch_name: branch.name,
-      file_name,
+      file_name: fileName,
       file_url,
       extraction_status: 'pending',
       uploaded_by: 'watcher-agent',

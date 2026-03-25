@@ -3,7 +3,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 Deno.serve(async (req) => {
   try {
     // Agent token ile erişim (Python script için)
-    const agentToken = req.headers.get('x-agent-token');
+    const agentToken = req.headers.get('x-watcher-token');
     const expectedToken = Deno.env.get('AGENT_SECRET_TOKEN');
 
     if (agentToken && expectedToken && agentToken === expectedToken) {

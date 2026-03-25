@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 Deno.serve(async (req) => {
   const agentToken = Deno.env.get('AGENT_SECRET_TOKEN');
-  const incoming = req.headers.get('x-agent-token');
+  const incoming = req.headers.get('x-watcher-token');
 
   if (!agentToken || incoming !== agentToken) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });

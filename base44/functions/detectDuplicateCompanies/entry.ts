@@ -17,6 +17,9 @@ Deno.serve(async (req) => {
     const normalize = (str) => {
       return str
         .toLowerCase()
+        .replace(/a\.ş\.?/g, '')
+        .replace(/inc\.?/g, '')
+        .replace(/ltd\.?/g, '')
         .replace(/ş/g, 's')
         .replace(/ğ/g, 'g')
         .replace(/ü/g, 'u')
@@ -24,6 +27,7 @@ Deno.serve(async (req) => {
         .replace(/ı/g, 'i')
         .replace(/ç/g, 'c')
         .replace(/[^a-z0-9]/g, '')
+        .replace(/\s+/g, '')
         .trim();
     };
 

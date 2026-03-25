@@ -2,8 +2,6 @@
 """
 PoliçeVeri PDF Watcher - Otomatik klasör izleme ve senkronizasyon scripti
 Bilgisayarınızda arka planda çalışır ve belirlediğiniz klasörleri izler.
-- Sistemde olmayan PDF'leri algılar ve yükler
-- Sistemde olan ama klasörde olmayan PDF'leri siler
 """
 
 import os
@@ -88,27 +86,69 @@ class PDFEventHandler(FileSystemEventHandler):
             print(f"[ERROR] {file_path} işlenirken hata: {e}")
 
 # ============================================================================
-# SİNKRONİZASYON
+# BAŞLANGIÇ TARAMASI
 # ============================================================================
 
-def sync_with_database(watched_folders):
-    """Klasörlerdeki dosyaları veritabanı ile senkronize et"""
-    print("\n[SYNC] Senkronizasyon başlamak üzere...")
+def scan_and_sync(watched_folders):
+    """Klasörleri tarayıp sistemle senkronize et"""
+    print("\n" + "=" * 60)
+    print("BAŞLANGIÇ TARAMASI")
+    print("=" * 60)
     
+    total_files = 0
+    folder_stats = {}
+    errors = []
+    all_pdfs = []
+    
+    # Her klasörü tara
+    for folder_path in watched_folders:
+        try:
+            if not os.path.exists(folder_path):
+                print(f"[WARN] Klasör bulunamadı: {folder_path}")
+                errors.append(f"Klasör bulunamadı: {folder_path}")
+                folder_stats[folder_path] = {"count": 0, "error": "Klasör bulunamadı"}
+                continue
+            
+            # PDF dosyalarını bul
+            pdf_files = list(Path(folder_path).glob('*.pdf'))
+            file_count = len(pdf_files)
+            total_files += file_count
+            all_pdfs.extend(pdf_files)
+            
+            folder_stats[folder_path] = {"count": file_count, "error": None}
+            print(f"[SCAN] {folder_path}")
+            print(f"       → {file_count} PDF dosyası bulundu - yükleniyor...")
+            
+            # PDF dosyalarını yükle
+            for pdf in pdf_files:
+                try:
+                    with open(str(pdf), 'rb') as f:
+                        files = {'file': (pdf.name, f, 'application/pdf')}
+                        response = requests.post(
+                            PUSH_URL,
+                            files=files,
+                            headers={'X-Agent-Token': CONFIG['agent_token']},
+                            timeout=60
+                        )
+                    if response.status_code == 200:
+                        print(f"       ✓ {pdf.name}")
+                    else:
+                        print(f"       ✗ {pdf.name} ({response.status_code})")
+                except Exception as e:
+                    print(f"       ✗ {pdf.name} ({str(e)[:30]})")
+        
+        except Exception as e:
+            print(f"[ERROR] {folder_path} taranırken hata: {e}")
+            errors.append(f"{folder_path}: {str(e)}")
+            folder_stats[folder_path] = {"count": 0, "error": str(e)}
+    
+    # Senkronizasyon - database'i klasör durumuna göre güncelle
+    print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
+    folder_file_names = [pdf.name for pdf in all_pdfs]
     try:
-        # Tüm klasörlerdeki PDF dosyalarını topla
-        all_files = []
-        for folder_path in watched_folders:
-            if os.path.exists(folder_path):
-                pdf_files = [f for f in os.listdir(folder_path) if f.lower().endswith('.pdf')]
-                all_files.extend(pdf_files)
-        
-        print(f"[SYNC] {len(all_files)} PDF dosyası bulundu klasörlerde")
-        
-        # API'ye gönder
         response = requests.post(
             SYNC_URL,
-            json={'folder_files': all_files},
+            json={"folder_files": folder_file_names},
             headers={'X-Agent-Token': CONFIG['agent_token']},
             timeout=30
         )
@@ -116,15 +156,27 @@ def sync_with_database(watched_folders):
         if response.status_code == 200:
             result = response.json()
             print(f"[OK] Senkronizasyon tamamlandı")
-            print(f"     - {result.get('removed', 0)} dosya silindi (sistemde ama klasörde yok)")
-            return True
+            if result.get('removed'):
+                print(f"     → {result['removed']} eski kayıt silindi")
         else:
             print(f"[ERROR] Senkronizasyon başarısız: {response.status_code}")
-            return False
     
     except Exception as e:
         print(f"[ERROR] Senkronizasyon hatası: {e}")
-        return False
+    
+    # Özet
+    print("\n" + "=" * 60)
+    print("ÖZET")
+    print("=" * 60)
+    print(f"Toplam dosya: {total_files}")
+    print(f"İzlenen klasörler: {len(watched_folders)}")
+    
+    if errors:
+        print(f"\nHATALAR ({len(errors)}):")
+        for error in errors:
+            print(f"  • {error}")
+    else:
+        print("\n✓ Tüm klasörler başarıyla tarandı")
 
 # ============================================================================
 # MAIN
@@ -154,7 +206,7 @@ def load_config():
 
 def main():
     print("=" * 60)
-    print("PoliçeVeri PDF Watcher - Klasör İzleme Başladı")
+    print("PoliçeVeri PDF Watcher - Başlatılıyor")
     print("=" * 60)
     
     # Yapılandırmayı indir
@@ -186,28 +238,18 @@ def main():
         print("\n[ERROR] İzlenecek klasör bulunamadı.")
         sys.exit(1)
     
+    # Başlangıç taraması yap
+    scan_and_sync(watched_folders)
+    
     print(f"\n[OK] {len(watched_folders)} klasör izleniyor...")
-    
-    # İlk senkronizasyonu yap
-    sync_with_database(watched_folders)
-    
-    print("\nYeni PDF dosyaları otomatik olarak yüklenecektir.")
-    print("Her 1 saatte bir senkronizasyon yapılır.")
+    print("Yeni PDF dosyaları otomatik olarak yüklenecektir.")
     print("Çıkmak için CTRL+C tuşuna basın.\n")
     
     observer.start()
     
-    last_sync = time.time()
-    sync_interval = 3600  # 1 saat
-    
     try:
         while True:
             time.sleep(1)
-            
-            # Periyodik senkronizasyon (1 saatte bir)
-            if time.time() - last_sync > sync_interval:
-                sync_with_database(watched_folders)
-                last_sync = time.time()
     
     except KeyboardInterrupt:
         print("\n[INFO] Kapatılıyor...")

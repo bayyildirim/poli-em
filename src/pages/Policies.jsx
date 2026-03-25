@@ -459,37 +459,27 @@ export default function Policies() {
               size="sm"
               onClick={() => {
                 base44.auth.me().then(u => {
-                  console.log('User:', u);
                   if (u) {
                     base44.entities.UserSettings.filter({ user_email: u.email, page: 'policies' }, '', 1).then(existing => {
-                      console.log('Existing settings:', existing);
-                      const data = { user_email: u.email, page: 'policies', visible_columns: visibleColumns, column_groups: columnGroups, type_groups: typeGroups };
+                      const data = { 
+                        user_email: u.email, 
+                        page: 'policies', 
+                        visible_columns: JSON.stringify(visibleColumns),
+                        column_groups: JSON.stringify(columnGroups), 
+                        type_groups: JSON.stringify(typeGroups)
+                      };
                       if (existing.length > 0) {
                         base44.entities.UserSettings.update(existing[0].id, data).then(() => {
-                          console.log('Updated');
                           toast.success('Ayarlar güncellendi');
-                        }).catch(e => {
-                          console.error('Update error:', e);
-                          toast.error('Güncelleme hatası: ' + e.message);
-                        });
+                        }).catch(e => toast.error('Güncelleme hatası: ' + e.message));
                       } else {
                         base44.entities.UserSettings.create(data).then(() => {
-                          console.log('Created');
                           toast.success('Ayarlar kaydedildi');
-                        }).catch(e => {
-                          console.error('Create error:', e);
-                          toast.error('Kayıt hatası: ' + e.message);
-                        });
+                        }).catch(e => toast.error('Kayıt hatası: ' + e.message));
                       }
-                    }).catch(e => {
-                      console.error('Filter error:', e);
-                      toast.error('Sorgu hatası: ' + e.message);
-                    });
+                    }).catch(e => toast.error('Sorgu hatası: ' + e.message));
                   }
-                }).catch(e => {
-                  console.error('Auth error:', e);
-                  toast.error('Auth hatası: ' + e.message);
-                });
+                }).catch(e => toast.error('Auth hatası: ' + e.message));
               }}
               className="bg-blue-600 hover:bg-blue-700"
             >

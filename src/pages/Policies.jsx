@@ -464,9 +464,9 @@ export default function Policies() {
                       const data = { 
                         user_email: u.email, 
                         page: 'policies', 
-                        visible_columns: JSON.stringify(visibleColumns),
-                        column_groups: JSON.stringify(columnGroups), 
-                        type_groups: JSON.stringify(typeGroups)
+                        visible_columns: visibleColumns,
+                        column_groups: columnGroups, 
+                        type_groups: typeGroups
                       };
                       if (existing.length > 0) {
                         base44.entities.UserSettings.update(existing[0].id, data).then(() => {

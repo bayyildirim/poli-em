@@ -42,6 +42,7 @@ const CodeBlock = ({ code, language = 'bash' }) => {
 };
 
 export default function WatcherSetup() {
+  const watcherVersion = 'watcher-v2026.03.25-1';
   const [branches, setBranches] = useState([]);
   const [selectedBranch, setSelectedBranch] = useState(null);
   const [syncLoading, setSyncLoading] = useState(false);
@@ -84,7 +85,10 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Otomatik Klasör İzleme</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold">Otomatik Klasör İzleme</h1>
+          <Badge variant="secondary">Son sürüm: {watcherVersion}</Badge>
+        </div>
         <p className="text-muted-foreground text-sm mt-1">
           Bilgisayarınızdaki klasörleri izleyip yeni PDF'leri otomatik sisteme gönderen scripti kurun
         </p>
@@ -118,7 +122,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
           <Step number="3" title="Scripti İndirin">
             <Button onClick={downloadScript} className="gap-2">
               <Download className="w-4 h-4" />
-              watcher.py İndir
+              {watcherVersion} indir
             </Button>
           </Step>
 

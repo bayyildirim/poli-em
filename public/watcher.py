@@ -25,6 +25,7 @@ CONFIG = {
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
 SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatabase"
 SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
+WATCHER_VERSION = "watcher-v2026.03.25-1"
 
 # ============================================================================
 # PDF EVENT HANDLER
@@ -255,6 +256,7 @@ def get_server_files():
 def main():
     print("=" * 60)
     print("PoliçeVeri PDF Watcher - Başlatılıyor")
+    print(f"Sürüm: {WATCHER_VERSION}")
     print("=" * 60)
     
     config_data = load_config()

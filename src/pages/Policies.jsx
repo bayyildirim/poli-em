@@ -69,7 +69,26 @@ export default function Policies() {
     localStorage.setItem('policiesVisibleColumns', JSON.stringify(visibleColumns));
     localStorage.setItem('policiesColumnGroups', JSON.stringify(columnGroups));
     localStorage.setItem('policiesTypeGroups', JSON.stringify(typeGroups));
+    
+    base44.auth.updateMe({
+      policies_column_config: JSON.stringify({ columnGroups, visibleColumns, typeGroups })
+    }).catch(() => {});
   }, [visibleColumns, columnGroups, typeGroups]);
+
+  useEffect(() => {
+    const loadUserSettings = async () => {
+      try {
+        const currentUser = await base44.auth.me();
+        if (currentUser?.policies_column_config) {
+          const config = JSON.parse(currentUser.policies_column_config);
+          if (config.columnGroups) setColumnGroups(config.columnGroups);
+          if (config.visibleColumns) setVisibleColumns(config.visibleColumns);
+          if (config.typeGroups) setTypeGroups(config.typeGroups);
+        }
+      } catch (e) {}
+    };
+    loadUserSettings();
+  }, []);
 
   const closeColumnManager = () => {
     setShowColumnManager(false);

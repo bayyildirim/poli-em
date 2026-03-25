@@ -86,7 +86,7 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
         setProgress(Math.round((done / files.length) * 100));
 
         if (done < files.length) {
-          await wait(750);
+          await wait(250);
         }
       } catch (e) {
         toast.error(`${file.name} yüklenemedi: ${e.message}`);

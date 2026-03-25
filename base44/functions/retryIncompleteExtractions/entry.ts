@@ -13,8 +13,8 @@ Deno.serve(async (req) => {
     const pendingRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, null, 10);
     const processingRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, null, 10);
 
-    const fiveMinsAgo = Date.now() - 5 * 60 * 1000;
-    const pendingCutoff = Date.now() - 3 * 60 * 1000;
+    const staleProcessingCutoff = Date.now() - 2 * 60 * 1000;
+    const pendingCutoff = Date.now() - 90 * 1000;
     const temporaryFailureCutoff = Date.now() - 30 * 60 * 1000;
     const failedCutoff = Date.now() - 60 * 60 * 1000;
     const uniqueRecords = new Map();
@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
         }
         if (!r.updated_date) return true;
         if (r.extraction_status === 'pending') return updatedAt < pendingCutoff;
-        if (r.extraction_status === 'processing') return updatedAt < fiveMinsAgo;
+        if (r.extraction_status === 'processing') return updatedAt < staleProcessingCutoff;
         return false;
       })
       .forEach(r => {
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
         results.push({ id: record.id, error: err.message });
       }
       
-      await new Promise(r => setTimeout(r, 8000));
+      await new Promise(r => setTimeout(r, 1000));
     }
     
     return Response.json({ processed: recordsToRetry.length, results });

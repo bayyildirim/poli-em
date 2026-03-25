@@ -154,7 +154,7 @@ const processNextPendingRecord = async (base44, currentRecordId) => {
 
   if (!nextRecord) return;
 
-  await wait(1500);
+  await wait(400);
   await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData', {
     record_id: nextRecord.id,
     file_url: nextRecord.file_url,

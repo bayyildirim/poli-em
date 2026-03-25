@@ -4,16 +4,31 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     
-    // İşlem süre sınırına (timeout) takılmamak için her çalışmada maksimum 5 kayıt alıyoruz
-    const pendingRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, null, 5);
-    const processingRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, null, 5);
+    const failedRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'failed' }, null, 5);
+    const pendingRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, null, 10);
+    const processingRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, null, 10);
 
-    // Aktif işlemleri bölmemek için sadece 5 dakikadan uzun süredir "İşleniyor" durumunda olanları al
     const fiveMinsAgo = Date.now() - 5 * 60 * 1000;
-    const recordsToRetry = [...pendingRecords, ...processingRecords]
+    const pendingCutoff = Date.now() - 3 * 60 * 1000;
+    const uniqueRecords = new Map();
+
+    [...failedRecords, ...pendingRecords, ...processingRecords]
       .filter(r => r.file_url)
-      .filter(r => r.extraction_status !== 'processing' || !r.updated_date || new Date(r.updated_date).getTime() < fiveMinsAgo)
-      .slice(0, 5);
+      .filter(r => {
+        if (r.extraction_status === 'failed') return true;
+        if (!r.updated_date) return true;
+        const updatedAt = new Date(r.updated_date).getTime();
+        if (r.extraction_status === 'pending') return updatedAt < pendingCutoff;
+        if (r.extraction_status === 'processing') return updatedAt < fiveMinsAgo;
+        return false;
+      })
+      .forEach(r => {
+        if (!uniqueRecords.has(r.id)) {
+          uniqueRecords.set(r.id, r);
+        }
+      });
+
+    const recordsToRetry = Array.from(uniqueRecords.values()).slice(0, 5);
     
     if (recordsToRetry.length === 0) {
       return Response.json({ message: "No incomplete records found." });
@@ -22,15 +37,12 @@ Deno.serve(async (req) => {
     const results = [];
     
     for (const record of recordsToRetry) {
-      console.log(`Retrying record: ${record.id}`);
+      console.log(`Retrying record: ${record.id} (${record.extraction_status})`);
       try {
-        await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
-          extraction_status: 'processing'
-        });
-
-        await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
-          extraction_status: 'pending',
-          extraction_error: null
+        await base44.asServiceRole.functions.invoke('extractPdfData', {
+          record_id: record.id,
+          file_url: record.file_url,
+          internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
         });
 
         results.push({ id: record.id, status: 'requeued' });
@@ -39,8 +51,7 @@ Deno.serve(async (req) => {
         results.push({ id: record.id, error: err.message });
       }
       
-      // Hız limitine takılmamak için kısa bekleme
-      await new Promise(r => setTimeout(r, 1000));
+      await new Promise(r => setTimeout(r, 1500));
     }
     
     return Response.json({ processed: recordsToRetry.length, results });

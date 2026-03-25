@@ -10,9 +10,18 @@ Deno.serve(async (req) => {
     } catch (_) {}
 
     const recordId = body?.event?.entity_id;
+    const eventType = body?.event?.type;
+    const changedFields = Array.isArray(body?.changed_fields) ? body.changed_fields : [];
 
     if (!recordId) {
       return Response.json({ skipped: true, reason: 'No automation payload' });
+    }
+
+    if (eventType === 'update') {
+      const shouldRun = changedFields.includes('extraction_status') || changedFields.includes('policy_type_id') || changedFields.includes('file_url');
+      if (!shouldRun) {
+        return Response.json({ skipped: true, reason: 'Irrelevant update', record_id: recordId });
+      }
     }
 
     const records = body?.payload_too_large || !body?.data

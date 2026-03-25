@@ -101,8 +101,8 @@ export default function Policies() {
           if (existing.length > 0) {
             const settings = existing[0];
             if (settings.visible_columns) setVisibleColumns(settings.visible_columns);
-            if (settings.column_groups) setColumnGroups(settings.column_groups);
-            if (settings.type_groups) setTypeGroups(settings.type_groups);
+            if (settings.column_groups) setColumnGroups(JSON.parse(settings.column_groups));
+            if (settings.type_groups) setTypeGroups(JSON.parse(settings.type_groups));
           }
         }
       } catch (e) {
@@ -465,8 +465,8 @@ export default function Policies() {
                         user_email: u.email, 
                         page: 'policies', 
                         visible_columns: visibleColumns,
-                        column_groups: columnGroups, 
-                        type_groups: typeGroups
+                        column_groups: JSON.stringify(columnGroups), 
+                        type_groups: JSON.stringify(typeGroups)
                       };
                       if (existing.length > 0) {
                         base44.entities.UserSettings.update(existing[0].id, data).then(() => {

@@ -213,8 +213,16 @@ Kurallar:
   } catch (error) {
     console.error('Extraction error:', error.message);
     if (record_id) {
+      // Geçici hatalar için pending'e devret otomatik retry'a, kalıcı hatalar için failed
+      const isTemporaryError = error.message?.includes('Rate limit') || 
+                               error.message?.includes('timeout') ||
+                               error.message?.includes('ECONNREFUSED') ||
+                               error.message?.includes('503') ||
+                               error.message?.includes('429');
+      
+      const status = isTemporaryError ? 'pending' : 'failed';
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-        extraction_status: 'failed',
+        extraction_status: status,
         extraction_error: error.message
       }).catch(() => {});
     }

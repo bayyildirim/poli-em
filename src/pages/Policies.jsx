@@ -81,9 +81,18 @@ export default function Policies() {
         const currentUser = await base44.auth.me();
         if (currentUser?.policies_column_config) {
           const config = JSON.parse(currentUser.policies_column_config);
-          if (config.columnGroups) setColumnGroups(config.columnGroups);
-          if (config.visibleColumns) setVisibleColumns(config.visibleColumns);
-          if (config.typeGroups) setTypeGroups(config.typeGroups);
+          if (config.columnGroups) {
+            setColumnGroups(config.columnGroups);
+            localStorage.setItem('policiesColumnGroups', JSON.stringify(config.columnGroups));
+          }
+          if (config.visibleColumns) {
+            setVisibleColumns(config.visibleColumns);
+            localStorage.setItem('policiesVisibleColumns', JSON.stringify(config.visibleColumns));
+          }
+          if (config.typeGroups) {
+            setTypeGroups(config.typeGroups);
+            localStorage.setItem('policiesTypeGroups', JSON.stringify(config.typeGroups));
+          }
         }
       } catch (e) {}
     };

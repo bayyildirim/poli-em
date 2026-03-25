@@ -193,10 +193,19 @@ export default function ProductionShareTable({
                   };
                 });
             })()
-          : Object.values(row.children).map((child) => ({
-              ...child,
-              share: row.prim > 0 ? (child.prim / row.prim) * 100 : 0,
-            }));
+          : (() => {
+              // Calculate each company's total prim across ALL types in filtered records
+              const companyTotalMap = {};
+              filteredRecords.forEach((r) => {
+                const cId = r.company_id || r.company_name || 'unknown';
+                if (!companyTotalMap[cId]) companyTotalMap[cId] = 0;
+                companyTotalMap[cId] += getPrimTRY(r);
+              });
+              return Object.values(row.children).map((child) => ({
+                ...child,
+                share: (companyTotalMap[child.key] || 0) > 0 ? (child.prim / companyTotalMap[child.key]) * 100 : 0,
+              }));
+            })();
 
         return {
           ...row,

@@ -16,6 +16,7 @@ export default function ProductionShareTable({
   const [basis, setBasis] = useState('type');
   const [branchFilter, setBranchFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
+  const [mainTypeFilter, setMainTypeFilter] = useState('all');
   const [expandedRows, setExpandedRows] = useState({});
 
   const branchLabel = useMemo(() => {
@@ -28,14 +29,28 @@ export default function ProductionShareTable({
     return companies.find((company) => company.id === companyFilter)?.name || 'Tüm Şirketler';
   }, [companies, companyFilter]);
 
+  const mainTypeOptions = useMemo(() => {
+    const typeMap = new Map();
+
+    records.forEach((record) => {
+      const typeName = getDashboardTypeName(record.policy_type_name);
+      if (typeName) {
+        typeMap.set(typeName, typeName);
+      }
+    });
+
+    return Array.from(typeMap.values()).sort((a, b) => a.localeCompare(b, 'tr'));
+  }, [records, getDashboardTypeName]);
+
   const filteredRecords = useMemo(() => {
     return records.filter((record) => {
       if (record.extraction_status !== 'completed') return false;
       if (branchFilter !== 'all' && record.branch_id !== branchFilter) return false;
       if (companyFilter !== 'all' && record.company_id !== companyFilter) return false;
+      if (mainTypeFilter !== 'all' && getDashboardTypeName(record.policy_type_name) !== mainTypeFilter) return false;
       return true;
     });
-  }, [records, branchFilter, companyFilter]);
+  }, [records, branchFilter, companyFilter, mainTypeFilter, getDashboardTypeName]);
 
   const totalPrim = useMemo(() => {
     return filteredRecords.reduce((sum, record) => sum + getPrimTRY(record), 0);
@@ -175,10 +190,11 @@ export default function ProductionShareTable({
             <Badge variant="secondary">Brüt prime göre pay</Badge>
             <Badge variant="outline">{branchLabel}</Badge>
             <Badge variant="outline">{companyLabel}</Badge>
+            <Badge variant="outline">{mainTypeFilter === 'all' ? 'Tüm Ana Türler' : mainTypeFilter}</Badge>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 md:w-auto">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4 md:w-auto">
           <Select value={basis} onValueChange={setBasis}>
             <SelectTrigger className="w-full sm:w-[160px]">
               <SelectValue placeholder="Görünüm" />
@@ -209,6 +225,18 @@ export default function ProductionShareTable({
               <SelectItem value="all">Tüm Şirketler</SelectItem>
               {companies.map((company) => (
                 <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={mainTypeFilter} onValueChange={setMainTypeFilter}>
+            <SelectTrigger className="w-full sm:w-[180px]">
+              <SelectValue placeholder="Ana tür seç" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Ana Türler</SelectItem>
+              {mainTypeOptions.map((typeName) => (
+                <SelectItem key={typeName} value={typeName}>{typeName}</SelectItem>
               ))}
             </SelectContent>
           </Select>

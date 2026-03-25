@@ -533,10 +533,10 @@ export default function Policies() {
                     )}
                     {visibleColumns.find(c => c === 'policy_type_name') && (
                       <td className="py-1.5 px-3">
-                        <Badge variant="secondary" className="text-xs">
-                          {Object.entries(typeGroups || {}).find(([, types]) => types.includes(r.policy_type_name))?.[0] || r.policy_type_name || '-'}
-                        </Badge>
-                      </td>
+                            <Badge variant="secondary" className="text-xs">
+                              {Object.entries(typeGroups || {}).find(([, types]) => types.some(t => t.toLowerCase() === r.policy_type_name?.toLowerCase()))?.[0] || r.policy_type_name || '-'}
+                            </Badge>
+                          </td>
                     )}
                     {visibleColumns.filter(col => typeof col === 'object').map(group => {
                         const isPrimGroup = group.subColumns.some(sc => sc.includes('prim') || sc.includes('brut'));

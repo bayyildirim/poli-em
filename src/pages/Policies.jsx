@@ -406,40 +406,40 @@ export default function Policies() {
       {/* Table */}
       <Card className="border-0 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm policies-table">
+          <table className="w-full text-xs policies-table">
             <thead className="bg-muted/50 border-b border-border sticky top-0">
               <tr>
                 {visibleColumns.find(c => c === 'file_name') && (
-                  <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('file_name')}>
+                  <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('file_name')}>
                     <div className="flex items-center gap-1">Dosya <SortIcon field="file_name" /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'branch_name') && (
-                  <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('branch_name')}>
+                  <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('branch_name')}>
                     <div className="flex items-center gap-1">Şube <SortIcon field="branch_name" /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'company_name') && (
-                  <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('company_name')}>
+                  <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('company_name')}>
                     <div className="flex items-center gap-1">Şirket <SortIcon field="company_name" /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'policy_type_name') && (
-                  <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('policy_type_name')}>
+                  <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('policy_type_name')}>
                     <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
                   </th>
                 )}
                 {visibleColumns.filter(col => typeof col === 'object').map(col => (
-                  <th key={col.label} className="text-left py-3 px-4 font-medium text-muted-foreground">
+                  <th key={col.label} className="text-left py-1.5 px-3 font-medium text-muted-foreground">
                     {col.label}
                   </th>
                 ))}
 
-                <th className="text-left py-3 px-4 font-medium text-muted-foreground">Durum</th>
-                <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('created_date')}>
+                <th className="text-left py-1.5 px-3 font-medium text-muted-foreground">Durum</th>
+                <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('created_date')}>
                   <div className="flex items-center gap-1">Tarih <SortIcon field="created_date" /></div>
                 </th>
-                <th className="py-3 px-4"></th>
+                <th className="py-1.5 px-3"></th>
               </tr>
             </thead>
             <tbody>
@@ -456,23 +456,23 @@ export default function Policies() {
                 return (
                   <tr key={r.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
                     {visibleColumns.find(c => c === 'file_name') && (
-                       <td className="py-3 px-4">
-                         <div className="flex items-center gap-2">
-                           <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
-                           <span className="text-xs text-muted-foreground">{r.file_name || 'Adsız'}</span>
+                       <td className="py-1.5 px-3">
+                         <div className="flex items-center gap-1.5">
+                           <FileText className="w-3 h-3 text-muted-foreground shrink-0" />
+                           <span className="text-muted-foreground">{r.file_name || 'Adsız'}</span>
                          </div>
                        </td>
                      )}
                     {visibleColumns.find(c => c === 'branch_name') && (
-                      <td className="py-3 px-4">
+                      <td className="py-1.5 px-3">
                         <span className="font-medium">{r.branch_name || '-'}</span>
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'company_name') && (
-                      <td className="py-3 px-4 text-muted-foreground">{r.company_name || '-'}</td>
+                      <td className="py-1.5 px-3 text-muted-foreground">{r.company_name || '-'}</td>
                     )}
                     {visibleColumns.find(c => c === 'policy_type_name') && (
-                      <td className="py-3 px-4">
+                      <td className="py-1.5 px-3">
                         <Badge variant="secondary" className="text-xs">
                           {Object.entries(typeGroups || {}).find(([, types]) => types.includes(r.policy_type_name))?.[0] || r.policy_type_name || '-'}
                         </Badge>
@@ -499,7 +499,7 @@ export default function Policies() {
                         }
 
                         return (
-                          <td key={group.label} className={`py-3 px-4 text-sm ${values.length > 0 && typeof values[0] === 'number' ? 'text-right' : ''}`}>
+                          <td key={group.label} className={`py-1.5 px-3 ${values.length > 0 && typeof values[0] === 'number' ? 'text-right' : ''}`}>
                             <span className={values.length === 0 ? "text-muted-foreground/40" : ""}>
                               {displayValue}
                             </span>
@@ -507,13 +507,13 @@ export default function Policies() {
                         );
                       })}
 
-                    <td className="py-3 px-4">
-                      <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${status.bg} ${status.color}`}>
+                    <td className="py-1.5 px-3">
+                      <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${status.bg} ${status.color}`}>
                         <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
                         {status.label}
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-muted-foreground text-xs whitespace-nowrap">
+                    <td className="py-1.5 px-3 text-muted-foreground whitespace-nowrap">
                       {r.created_date ? (() => {
                         const date = new Date(r.created_date);
                         const day = String(date.getDate()).padStart(2, '0');
@@ -522,8 +522,8 @@ export default function Policies() {
                         return `${day}-${month}-${year}`;
                       })() : '-'}
                     </td>
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-1">
+                    <td className="py-1.5 px-3">
+                      <div className="flex items-center gap-0.5">
                         <Button
                           variant="ghost"
                           size="icon"

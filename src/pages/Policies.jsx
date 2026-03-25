@@ -83,26 +83,42 @@ export default function Policies() {
   };
 
   const loadData = async () => {
-    const u = await base44.auth.me();
-    const b = await base44.entities.Branch.list();
-    const c = await base44.entities.Company.list();
-    const pt = await base44.entities.PolicyType.list();
-    const r = await base44.entities.PolicyRecord.list('-created_date', 500);
-    setUser(u);
-    setBranches(b);
-    setCompanies(c);
-    setPolicyTypes(pt);
-    setRecords(r);
-    setLoading(false);
+    setLoading(true);
+    try {
+      const [u, b, c, pt, r] = await Promise.all([
+        base44.auth.me(),
+        base44.entities.Branch.list(),
+        base44.entities.Company.list(),
+        base44.entities.PolicyType.list(),
+        base44.entities.PolicyRecord.list('-created_date', 500),
+      ]);
+      setUser(u);
+      setBranches(b);
+      setCompanies(c);
+      setPolicyTypes(pt);
+      setRecords(r);
+    } catch (error) {
+      console.error('Load error:', error);
+      if (error.message?.includes('Rate limit')) {
+        toast.error('Çok hızlı istek yapılıyor, lütfen bir süre bekleyin');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     loadData();
-    // Poll for processing records
+    // Poll for processing records every 15 seconds
     const interval = setInterval(async () => {
-      const fresh = await base44.entities.PolicyRecord.list('-created_date', 500);
-      setRecords(fresh);
-    }, 8000);
+      try {
+        const fresh = await base44.entities.PolicyRecord.list('-created_date', 500);
+        setRecords(fresh);
+      } catch (error) {
+        console.error('Poll error:', error);
+        // Skip silently on rate limit
+      }
+    }, 15000);
     return () => clearInterval(interval);
   }, []);
 

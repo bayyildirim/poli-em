@@ -114,38 +114,6 @@ export default function Policies() {
     loadSettings();
   }, []);
 
-  // Save settings to DB and localStorage
-  useEffect(() => {
-    if (!settingsLoaded) return;
-    
-    const saveSettings = async () => {
-      try {
-        const u = await base44.auth.me();
-        if (u) {
-          const existing = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'policies' }, '', 1);
-          const data = { user_email: u.email, page: 'policies', visible_columns: JSON.stringify(visibleColumns), column_groups: JSON.stringify(columnGroups), type_groups: JSON.stringify(typeGroups) };
-          
-          if (existing.length > 0) {
-            await base44.entities.UserSettings.update(existing[0].id, data);
-          } else {
-            await base44.entities.UserSettings.create(data);
-          }
-          console.log('Settings saved');
-          toast.success('Ayarlar kaydedildi', { duration: 4000 });
-        }
-      } catch (e) {
-        console.error('Settings save error:', e);
-        toast.error('Ayarlar kaydedilemedi', { duration: 4000 });
-      }
-    };
-    
-    saveSettings();
-    // Also keep localStorage as backup
-    localStorage.setItem('policiesVisibleColumns', JSON.stringify(visibleColumns));
-    localStorage.setItem('policiesColumnGroups', JSON.stringify(columnGroups));
-    localStorage.setItem('policiesTypeGroups', JSON.stringify(typeGroups));
-  }, [visibleColumns, columnGroups, typeGroups, settingsLoaded]);
-
   const closeColumnManager = async () => {
     try {
       const u = await base44.auth.me();
@@ -158,9 +126,11 @@ export default function Policies() {
         } else {
           await base44.entities.UserSettings.create(data);
         }
+        toast.success('Ayarlar kaydedildi');
       }
     } catch (e) {
       console.error('Save error:', e);
+      toast.error('Kaydedilemedi: ' + e.message);
     }
     setShowColumnManager(false);
   };

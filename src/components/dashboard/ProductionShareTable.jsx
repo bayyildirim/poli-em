@@ -157,16 +157,27 @@ export default function ProductionShareTable({
                 };
               })
           : showCompaniesUnderTypesWithBranch
-          ? companies.map((company) => {
-              const current = row.children[company.id] || { count: 0, prim: 0 };
-              return {
-                key: company.id,
-                label: company.name,
-                count: current.count,
-                prim: current.prim,
-                share: row.prim > 0 ? (current.prim / row.prim) * 100 : 0,
-              };
-            })
+          ? (() => {
+              const companiesInBranch = new Set();
+              filteredRecords.forEach((r) => {
+                const typeName = getDashboardTypeName(r.policy_type_name);
+                if (typeName === row.label) {
+                  companiesInBranch.add(r.company_id);
+                }
+              });
+              return companies
+                .filter((c) => companiesInBranch.has(c.id))
+                .map((company) => {
+                  const current = row.children[company.id] || { count: 0, prim: 0 };
+                  return {
+                    key: company.id,
+                    label: company.name,
+                    count: current.count,
+                    prim: current.prim,
+                    share: row.prim > 0 ? (current.prim / row.prim) * 100 : 0,
+                  };
+                });
+            })()
           : Object.values(row.children).map((child) => ({
               ...child,
               share: row.prim > 0 ? (child.prim / row.prim) * 100 : 0,

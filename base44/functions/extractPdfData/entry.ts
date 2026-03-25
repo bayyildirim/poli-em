@@ -58,20 +58,7 @@ Deno.serve(async (req) => {
       
 Lütfen aşağıdakileri belirle:
 1. Hangi sigorta şirketi tarafından düzenlenmiştir? (örn: Axa, Allianz, Zurich, Mapfre, Ergo, vb.)
-2. Bu poliçe hangi türdedir? (LÜTFEN AŞAĞIDAKİ LİSTEDEN BİREBİR AYNI YAZILIŞIYLA SEÇ. Eğer tam uymuyorsa "Diğer" seç):
-- Trafik
-- Kasko
-- DASK
-- Konut
-- Sağlık
-- Tamamlayıcı Sağlık
-- Seyahat Sağlık
-- Hayat
-- Ferdi Kaza
-- Nakliyat
-- İhtiyari Mali Sorumluluk (İMM)
-- İşyeri
-- Diğer
+2. Bu poliçe hangi türdedir? Poliçe üzerinde yazan poliçe türünü (Trafik, Kasko, DASK, Konut, Sağlık, Tamamlayıcı Sağlık, Seyahat Sağlık, Hayat, Ferdi Kaza, Nakliyat, İhtiyari Mali Sorumluluk, İşyeri vb.) bul. Eğer bu listede yoksa, poliçede tam olarak hangi tür yazıyorsa onu çıkar. KESİNLİKLE "Diğer" yazma, belgede mutlaka bir poliçe türü yazıyordur, onu bul ve yaz.
 
 JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
 

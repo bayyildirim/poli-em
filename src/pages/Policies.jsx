@@ -146,7 +146,24 @@ export default function Policies() {
     localStorage.setItem('policiesTypeGroups', JSON.stringify(typeGroups));
   }, [visibleColumns, columnGroups, typeGroups, settingsLoaded]);
 
-  const closeColumnManager = () => {
+  const closeColumnManager = async () => {
+    // Force save before closing
+    try {
+      const u = await base44.auth.me();
+      if (u) {
+        const existing = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'policies' }, '', 1);
+        const data = { user_email: u.email, page: 'policies', visible_columns: visibleColumns, column_groups: columnGroups, type_groups: typeGroups };
+        
+        if (existing.length > 0) {
+          await base44.entities.UserSettings.update(existing[0].id, data);
+        } else {
+          await base44.entities.UserSettings.create(data);
+        }
+        toast.success('Ayarlar kaydedildi', { duration: 3000 });
+      }
+    } catch (e) {
+      toast.error('Kayıt hatası: ' + e.message, { duration: 3000 });
+    }
     setShowColumnManager(false);
   };
 

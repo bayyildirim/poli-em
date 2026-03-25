@@ -96,8 +96,10 @@ def scan_and_sync(watched_folders):
     print("=" * 60)
     
     total_files = 0
+    uploaded_files = 0
     folder_stats = {}
     errors = []
+    all_pdfs = []
     
     # Her klasörü tara
     for folder_path in watched_folders:
@@ -112,6 +114,7 @@ def scan_and_sync(watched_folders):
             pdf_files = list(Path(folder_path).glob('*.pdf'))
             file_count = len(pdf_files)
             total_files += file_count
+            all_pdfs.extend(pdf_files)
             
             folder_stats[folder_path] = {"count": file_count, "error": None}
             print(f"[SCAN] {folder_path}")
@@ -128,6 +131,31 @@ def scan_and_sync(watched_folders):
             print(f"[ERROR] {folder_path} taranırken hata: {e}")
             errors.append(f"{folder_path}: {str(e)}")
             folder_stats[folder_path] = {"count": 0, "error": str(e)}
+    
+    # Var olan dosyaları yükle
+    print(f"\n[INFO] {len(all_pdfs)} dosya yükleniyor...")
+    for pdf_path in all_pdfs:
+        try:
+            file_size = os.path.getsize(pdf_path)
+            file_name = pdf_path.name
+            
+            with open(pdf_path, 'rb') as f:
+                files = {'file': (file_name, f, 'application/pdf')}
+                response = requests.post(
+                    PUSH_URL,
+                    files=files,
+                    headers={'X-Agent-Token': CONFIG['agent_token']},
+                    timeout=60
+                )
+            
+            if response.status_code == 200:
+                uploaded_files += 1
+                print(f"[UPLOAD] {file_name}")
+            else:
+                print(f"[ERROR] {file_name} yüklenemedi: {response.status_code}")
+        
+        except Exception as e:
+            print(f"[ERROR] {file_name} yüklenirken hata: {e}")
     
     # Senkronizasyon yap
     print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
@@ -155,6 +183,7 @@ def scan_and_sync(watched_folders):
     print("ÖZET")
     print("=" * 60)
     print(f"Toplam dosya: {total_files}")
+    print(f"Yüklenen dosya: {uploaded_files}")
     print(f"İzlenen klasörler: {len(watched_folders)}")
     
     if errors:

@@ -273,7 +273,7 @@ export default function Companies() {
             <p>Henüz şirket eklenmemiş</p>
           </div>
         )}
-        {companies.map(c => {
+        {[...companies].sort((a, b) => a.name.localeCompare(b.name, 'tr')).map(c => {
           const types = policyTypes.filter(pt => pt.company_id === c.id);
           const isExpanded = expandedCompany === c.id;
           return (

@@ -12,12 +12,10 @@ Deno.serve(async (req) => {
 
   try {
     const user = await base44.auth.me();
-    const isInternalCall = body.internal_secret === Deno.env.get("AGENT_SECRET_TOKEN");
-
-    if (!user && !isInternalCall) {
+    if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    if (user && user.role === 'viewer') {
+    if (user.role === 'viewer') {
       return Response.json({ error: 'Bu işlem için yetkiniz yok' }, { status: 403 });
     }
 
@@ -121,14 +119,20 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       }
 
       // Update record with detected company and policy type
-      await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+      const updatedRecord = await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         company_id: company.id,
         company_name: company.name,
         policy_type_id: policyType.id,
         policy_type_name: policyType.name
       });
 
-      fields = policyType.extraction_fields || [];
+      // Re-fetch the policy type to ensure we have the latest extraction fields
+      const updatedPolicyType = await base44.asServiceRole.entities.PolicyType.filter({ id: policyType.id });
+      if (!updatedPolicyType || updatedPolicyType.length === 0) {
+        throw new Error(`Poliçe türü güncellemesi başarısız: ${policyType.name}`);
+      }
+
+      fields = updatedPolicyType[0].extraction_fields || [];
 
       if (fields.length === 0) {
         throw new Error(`"${policyType.name}" türü için çıkarma alanları tanımlanmamış. Lütfen admin panelinde bu türe alanlar ekleyin.`);

@@ -39,27 +39,43 @@ export default function Policies() {
   const [showUpload, setShowUpload] = useState(false);
   const [processingIds, setProcessingIds] = useState(new Set());
   const [columnGroups, setColumnGroups] = useState(() => {
-    const saved = localStorage.getItem('policiesColumnGroups');
-    return saved ? JSON.parse(saved) : {
-      'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
-      'BRÜT PRİM': ['prim']
-    };
+    try {
+      const saved = localStorage.getItem('policiesColumnGroups');
+      return saved ? JSON.parse(saved) : {
+        'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
+        'BRÜT PRİM': ['prim']
+      };
+    } catch (e) {
+      return {
+        'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
+        'BRÜT PRİM': ['prim']
+      };
+    }
   });
 
   const [typeGroups, setTypeGroups] = useState(() => {
-    const saved = localStorage.getItem('policiesTypeGroups');
-    return saved ? JSON.parse(saved) : {};
+    try {
+      const saved = localStorage.getItem('policiesTypeGroups');
+      return saved ? JSON.parse(saved) : {};
+    } catch (e) {
+      return {};
+    }
   });
   
   const [visibleColumns, setVisibleColumns] = useState(() => {
-    const saved = localStorage.getItem('policiesVisibleColumns');
-    if (saved) {
-      try {
+    try {
+      const saved = localStorage.getItem('policiesVisibleColumns');
+      if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch (e) {}
-    }
-    
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const isValid = parsed.every(col => 
+            typeof col === 'string' || (typeof col === 'object' && col.label && Array.isArray(col.subColumns))
+          );
+          if (isValid) return parsed;
+        }
+      }
+    } catch (e) {}
+
     return [
       'file_name',
       'branch_name',

@@ -441,6 +441,7 @@ export default function Policies() {
     pending: records.filter(r => r.extraction_status === 'pending').length,
     processing: records.filter(r => r.extraction_status === 'processing').length,
     failed: records.filter(r => r.extraction_status === 'failed').length,
+    incomplete: records.filter(r => r.extraction_status !== 'completed').length,
   };
 
   return (
@@ -496,6 +497,10 @@ export default function Policies() {
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-red-100/50 text-red-600">
               <AlertCircle className="w-4 h-4" />
               <span className="text-sm font-medium">Hatalı: {loading ? '-' : statusCounts.failed}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-700">
+              <AlertCircle className="w-4 h-4" />
+              <span className="text-sm font-medium">Tamamlanmayan: {loading ? '-' : statusCounts.incomplete}</span>
             </div>
           </div>
         </CardContent>

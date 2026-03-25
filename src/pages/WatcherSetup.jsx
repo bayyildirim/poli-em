@@ -42,7 +42,7 @@ const CodeBlock = ({ code, language = 'bash' }) => {
 };
 
 export default function WatcherSetup() {
-  const watcherVersion = 'watcher-v2026.03.25-1';
+  const watcherVersion = 'watcher-v2026.03.25-2';
   const [branches, setBranches] = useState([]);
   const [selectedBranch, setSelectedBranch] = useState(null);
   const [syncLoading, setSyncLoading] = useState(false);

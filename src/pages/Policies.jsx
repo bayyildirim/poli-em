@@ -498,9 +498,13 @@ export default function Policies() {
                           displayValue = displayValue.substring(0, 50);
                         }
 
+                        const isNumber = values.length > 0 && typeof values[0] === 'number';
                         return (
-                          <td key={group.label} className={`py-1.5 px-3 ${values.length > 0 && typeof values[0] === 'number' ? 'text-right' : ''}`}>
-                            <span className={values.length === 0 ? "text-muted-foreground/40" : ""}>
+                          <td key={group.label} className={`py-1.5 px-3 ${isNumber ? 'text-right' : ''}`}>
+                            <span
+                              className={`block ${!isNumber ? 'max-w-[120px] truncate' : ''} ${values.length === 0 ? "text-muted-foreground/40" : ""}`}
+                              title={values.length > 0 ? String(values[0]) : undefined}
+                            >
                               {displayValue}
                             </span>
                           </td>

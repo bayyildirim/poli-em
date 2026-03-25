@@ -132,60 +132,8 @@ def scan_and_sync(watched_folders):
             errors.append(f"{folder_path}: {str(e)}")
             folder_stats[folder_path] = {"count": 0, "error": str(e)}
     
-    # Var olan dosyaları yükle
-    print(f"\n[INFO] {len(all_pdfs)} dosya yükleniyor...")
-    for pdf_path in all_pdfs:
-        file_name = pdf_path.name
-        try:
-            file_size = os.path.getsize(pdf_path)
-            if file_size == 0:
-                print(f"[SKIP] {file_name} (boş dosya)")
-                continue
-            
-            with open(pdf_path, 'rb') as f:
-                files = {'file': (file_name, f, 'application/pdf')}
-                response = requests.post(
-                    PUSH_URL,
-                    files=files,
-                    headers={'X-Agent-Token': CONFIG['agent_token']},
-                    timeout=120
-                )
-            
-            if response.status_code == 200:
-                uploaded_files += 1
-                print(f"[OK] {file_name}")
-            else:
-                print(f"[ERROR] {file_name} - HTTP {response.status_code}")
-                try:
-                    print(f"      {response.json().get('error', response.text[:100])}")
-                except:
-                    pass
-        
-        except FileNotFoundError:
-            print(f"[ERROR] {file_name} - dosya bulunamadı")
-        except Exception as e:
-            print(f"[ERROR] {file_name} - {str(e)[:100]}")
-    
-    # Senkronizasyon yap
-    print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
-    try:
-        response = requests.post(
-            SYNC_URL,
-            json={"folder_files": []},
-            headers={'X-Agent-Token': CONFIG['agent_token']},
-            timeout=30
-        )
-        
-        if response.status_code == 200:
-            result = response.json()
-            print(f"[OK] Senkronizasyon tamamlandı")
-            if result.get('removed'):
-                print(f"     → {result['removed']} eski kayıt silindi")
-        else:
-            print(f"[ERROR] Senkronizasyon başarısız: {response.status_code}")
-    
-    except Exception as e:
-        print(f"[ERROR] Senkronizasyon hatası: {e}")
+    # Tarama tamamlandı - upload başlayacak oto izlemede
+    print(f"\n[INFO] Tarama tamamlandı. İzleme başlıyor...")
     
     # Özet
     print("\n" + "=" * 60)

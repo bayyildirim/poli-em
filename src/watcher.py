@@ -94,7 +94,7 @@ class PDFEventHandler(FileSystemEventHandler):
 
 def initial_scan(watched_folders):
     """Başlangıçta klasörleri tarayıp tüm PDF'leri yükle"""
-    print("\n[INIT] Klasörler taranıyor ve dosyalar kontrol ediliyor...")
+    print("\n[INIT] Klasörler taranıyor ve dosyalar kontrol ediliyor...\n")
     
     uploaded_count = 0
     skipped_count = 0
@@ -105,6 +105,8 @@ def initial_scan(watched_folders):
             continue
         
         pdf_files = [f for f in os.listdir(folder_path) if f.lower().endswith('.pdf')]
+        folder_name = os.path.basename(folder_path)
+        print(f"[FOLDER] {folder_name} ({len(pdf_files)} dosya)")
         
         for pdf_file in pdf_files:
             file_path = os.path.join(folder_path, pdf_file)

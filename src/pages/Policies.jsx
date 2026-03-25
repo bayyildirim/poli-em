@@ -161,6 +161,11 @@ export default function Policies() {
 
   const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+  const shouldRetryLoad = (error) => {
+    const message = String(error?.message || '').toLowerCase();
+    return error?.status === 429 || error?.status === 502 || message.includes('rate limit') || message.includes('502');
+  };
+
   const loadData = async (attempt = 0) => {
     if (attempt === 0) setLoading(true);
 
@@ -180,7 +185,7 @@ export default function Policies() {
       setLoading(false);
     } catch (error) {
       console.error('Load error:', error);
-      if (error?.status === 429 && attempt < 2) {
+      if (shouldRetryLoad(error) && attempt < 2) {
         await wait(1200 * (attempt + 1));
         return loadData(attempt + 1);
       }
@@ -193,17 +198,32 @@ export default function Policies() {
 
   useEffect(() => {
     loadData();
-    // Poll for processing records every 15 seconds
+
+    const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
+      setRecords(prev => {
+        if (event.type === 'create') return [event.data, ...prev];
+        if (event.type === 'update') return prev.map(record => record.id === event.id ? event.data : record);
+        if (event.type === 'delete') return prev.filter(record => record.id !== event.id);
+        return prev;
+      });
+    });
+
     const interval = setInterval(async () => {
       try {
         const fresh = await base44.entities.PolicyRecord.list('-created_date');
         setRecords(fresh);
       } catch (error) {
         console.error('Poll error:', error);
-        // Skip silently on rate limit
+        if (shouldRetryLoad(error)) {
+          loadData(1);
+        }
       }
     }, 15000);
-    return () => clearInterval(interval);
+
+    return () => {
+      clearInterval(interval);
+      unsubscribe();
+    };
   }, []);
 
   const handleSort = (field) => {

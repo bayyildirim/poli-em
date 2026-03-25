@@ -217,7 +217,10 @@ export default function Policies() {
       return;
     }
 
-    if (record.extraction_status === 'pending') {
+    const updatedAt = new Date(record.updated_date || record.created_date || 0).getTime();
+    const isStalePending = record.extraction_status === 'pending' && updatedAt < Date.now() - 90 * 1000;
+
+    if (record.extraction_status === 'pending' && !isStalePending) {
       toast.success('Bu kayıt zaten sırada bekliyor');
       return;
     }
@@ -227,7 +230,8 @@ export default function Policies() {
 
     try {
       await base44.functions.invoke('queuePolicyReruns', {
-        record_ids: [record.id]
+        record_ids: [record.id],
+        force_requeue_pending: isStalePending
       });
       toast.success('Yeniden çalıştırma arka planda başlatıldı');
       setTimeout(() => loadData(), 1000);

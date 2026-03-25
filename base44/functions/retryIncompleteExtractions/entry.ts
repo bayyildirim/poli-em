@@ -55,7 +55,8 @@ Deno.serve(async (req) => {
       try {
         await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
           extraction_status: 'pending',
-          extraction_error: 'Otomatik yeniden deneme sıraya alındı.'
+          extraction_error: 'Otomatik yeniden deneme sıraya alındı.',
+          rerun_batch_id: `retry_${Date.now()}_${crypto.randomUUID()}`
         });
 
         results.push({ id: record.id, status: 'requeued' });

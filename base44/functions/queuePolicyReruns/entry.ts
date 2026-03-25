@@ -46,6 +46,7 @@ Deno.serve(async (req) => {
       ? [...new Set(body.record_ids.filter(Boolean))]
       : [];
     const cancelOldPending = body.cancel_old_pending === true;
+    const forceRequeuePending = body.force_requeue_pending === true;
 
     if (recordIds.length === 0) {
       return Response.json({ error: 'record_ids gerekli' }, { status: 400 });
@@ -56,6 +57,7 @@ Deno.serve(async (req) => {
     let failed = 0;
     let cancelled_pending = 0;
 
+    const stalePendingCutoff = Date.now() - 90 * 1000;
     const currentRecords = await Promise.all(
       recordIds.map(async (recordId) => {
         const records = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ id: recordId }, null, 1));
@@ -63,7 +65,18 @@ Deno.serve(async (req) => {
       })
     );
 
-    const recordsToQueue = currentRecords.filter(record => record && record.extraction_status !== 'pending');
+    const recordsToQueue = currentRecords.filter(record => {
+      if (!record) {
+        return false;
+      }
+
+      if (record.extraction_status !== 'pending') {
+        return true;
+      }
+
+      const updatedAt = new Date(record.updated_date || record.created_date || 0).getTime();
+      return forceRequeuePending || updatedAt < stalePendingCutoff;
+    });
     failed += currentRecords.filter(record => !record).length;
 
     if (cancelOldPending) {

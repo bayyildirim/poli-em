@@ -102,8 +102,32 @@ export default function Dashboard() {
       const groupName = Object.entries(typeGroupsData).find(([, types]) => 
         types.some(t => t.toLowerCase() === typeName.toLowerCase())
       )?.[0];
-      const key = groupName || typeName;
-      if (!grouped[key]) grouped[key] = { name: key, count: 0, prim: 0, isGroup: !!groupName };
+      
+      let key = groupName;
+      let displayName = groupName;
+      let isGroup = !!groupName;
+
+      // Auto-normalize common variations to prevent duplicates like "DASK" and "Dask"
+      if (!groupName) {
+        const tLower = typeName.toLowerCase();
+        if (tLower.includes('dask') || tLower.includes('doğal afet')) displayName = 'DASK';
+        else if (tLower.includes('kasko')) displayName = 'Kasko';
+        else if (tLower.includes('tamamlayıcı')) displayName = 'Tamamlayıcı Sağlık';
+        else if (tLower.includes('seyahat')) displayName = 'Seyahat Sağlık';
+        else if (tLower.includes('ihtiyari') || tLower.includes('imm') || tLower.includes('mesuliyet')) displayName = 'İhtiyari Mali Sorumluluk (İMM)';
+        else if (tLower.includes('trafik')) displayName = 'Trafik';
+        else if (tLower.includes('sağlık') && !tLower.includes('tamamlayıcı') && !tLower.includes('seyahat')) displayName = 'Sağlık';
+        else if (tLower.includes('ferdi kaza')) displayName = 'Ferdi Kaza';
+        else if (tLower.includes('konut')) displayName = 'Konut';
+        else if (tLower.includes('nakliyat')) displayName = 'Nakliyat';
+        else if (tLower.includes('hayat')) displayName = 'Hayat';
+        else displayName = typeName.charAt(0).toLocaleUpperCase('tr-TR') + typeName.slice(1).toLocaleLowerCase('tr-TR');
+        
+        key = displayName.toLocaleUpperCase('tr-TR');
+        isGroup = false;
+      }
+
+      if (!grouped[key]) grouped[key] = { name: displayName, count: 0, prim: 0, isGroup };
       grouped[key].count += 1;
       grouped[key].prim += getPrimTRY(r);
     });

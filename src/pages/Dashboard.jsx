@@ -52,26 +52,29 @@ export default function Dashboard() {
   // Calculate total premium from all completed records (TRY equivalent)
   const totalPremium = records.filter(r => r.extraction_status === 'completed').reduce((sum, r) => sum + getPrimTRY(r), 0);
 
+  const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
+
   // Branch production stats
   const branchStats = branches.map(b => {
     const branchRecords = records.filter(r => r.branch_id === b.id && r.extraction_status === 'completed');
     return {
       name: b.name,
       count: branchRecords.length,
+      prim: branchRecords.reduce((s, r) => s + getPrimTRY(r), 0),
       id: b.id
     };
   }).filter(b => b.count > 0).sort((a, b) => b.count - a.count);
 
   // Policy type stats for filtered records
   const typeStats = policyTypes.map(pt => {
-    const count = filteredRecords.filter(r => r.policy_type_id === pt.id && r.extraction_status === 'completed').length;
-    return { name: pt.name, count };
-  }).filter(t => t.count > 0).sort((a, b) => b.count - a.count);
+    const recs = filteredRecords.filter(r => r.policy_type_id === pt.id && r.extraction_status === 'completed');
+    return { name: pt.name, count: recs.length, prim: recs.reduce((s, r) => s + getPrimTRY(r), 0) };
+  }).filter(t => t.count > 0).sort((a, b) => b.prim - a.prim);
 
   // Company stats
   const companyStats = companies.map(c => {
-    const count = filteredRecords.filter(r => r.company_id === c.id && r.extraction_status === 'completed').length;
-    return { name: c.name, count };
+    const recs = filteredRecords.filter(r => r.company_id === c.id && r.extraction_status === 'completed');
+    return { name: c.name, count: recs.length, prim: recs.reduce((s, r) => s + getPrimTRY(r), 0) };
   }).filter(c => c.count > 0).sort((a, b) => b.count - a.count);
 
   if (loading) {
@@ -246,21 +249,24 @@ export default function Dashboard() {
                   <th className="text-right py-3 px-4 text-muted-foreground font-medium">Tamamlanan</th>
                   <th className="text-right py-3 px-4 text-muted-foreground font-medium">Bekleyen</th>
                   <th className="text-right py-3 px-4 text-muted-foreground font-medium">Hatalı</th>
+                  <th className="text-right py-3 px-4 text-muted-foreground font-medium">Brüt Prim (TL)</th>
                 </tr>
               </thead>
               <tbody>
                 {branches.map(b => {
                   const br = records.filter(r => r.branch_id === b.id);
-                  const done = br.filter(r => r.extraction_status === 'completed').length;
+                  const done = br.filter(r => r.extraction_status === 'completed');
                   const pend = br.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing').length;
                   const fail = br.filter(r => r.extraction_status === 'failed').length;
+                  const brPrim = done.reduce((s, r) => s + getPrimTRY(r), 0);
                   return (
                     <tr key={b.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
                       <td className="py-3 px-4 font-medium">{b.name}</td>
                       <td className="py-3 px-4 text-right font-semibold">{br.length}</td>
-                      <td className="py-3 px-4 text-right"><span className="text-green-600 font-medium">{done}</span></td>
+                      <td className="py-3 px-4 text-right"><span className="text-green-600 font-medium">{done.length}</span></td>
                       <td className="py-3 px-4 text-right"><span className="text-amber-500 font-medium">{pend}</span></td>
                       <td className="py-3 px-4 text-right"><span className="text-red-500 font-medium">{fail}</span></td>
+                      <td className="py-3 px-4 text-right font-semibold text-primary">{formatPrim(brPrim)}</td>
                     </tr>
                   );
                 })}
@@ -270,12 +276,70 @@ export default function Dashboard() {
                   <td className="py-3 px-4 text-right font-bold text-green-600">{records.filter(r => r.extraction_status === 'completed').length}</td>
                   <td className="py-3 px-4 text-right font-bold text-amber-500">{records.filter(r => ['pending','processing'].includes(r.extraction_status)).length}</td>
                   <td className="py-3 px-4 text-right font-bold text-red-500">{records.filter(r => r.extraction_status === 'failed').length}</td>
+                  <td className="py-3 px-4 text-right font-bold text-primary">{formatPrim(totalPremium)}</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </CardContent>
       </Card>
+
+      {/* Policy Type & Company Prim Tables */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold">Poliçe Türü — Brüt Prim</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="text-left py-2 px-3 text-muted-foreground font-medium">Tür</th>
+                  <th className="text-right py-2 px-3 text-muted-foreground font-medium">Adet</th>
+                  <th className="text-right py-2 px-3 text-muted-foreground font-medium">Brüt Prim</th>
+                </tr>
+              </thead>
+              <tbody>
+                {typeStats.map((t, i) => (
+                  <tr key={i} className="border-b border-border/50 hover:bg-muted/30">
+                    <td className="py-2 px-3 font-medium">{t.name}</td>
+                    <td className="py-2 px-3 text-right">{t.count}</td>
+                    <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(t.prim)}</td>
+                  </tr>
+                ))}
+                {typeStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Veri yok</td></tr>}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold">Şirket Bazlı — Brüt Prim</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="text-left py-2 px-3 text-muted-foreground font-medium">Şirket</th>
+                  <th className="text-right py-2 px-3 text-muted-foreground font-medium">Adet</th>
+                  <th className="text-right py-2 px-3 text-muted-foreground font-medium">Brüt Prim</th>
+                </tr>
+              </thead>
+              <tbody>
+                {companyStats.map((c, i) => (
+                  <tr key={i} className="border-b border-border/50 hover:bg-muted/30">
+                    <td className="py-2 px-3 font-medium">{c.name}</td>
+                    <td className="py-2 px-3 text-right">{c.count}</td>
+                    <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(c.prim)}</td>
+                  </tr>
+                ))}
+                {companyStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Veri yok</td></tr>}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

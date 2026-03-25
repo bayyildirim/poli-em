@@ -357,18 +357,13 @@ export default function Policies() {
                 {/* Type Groups */}
                 {Object.keys(typeGroups || {}).length > 0 && (
                   <>
-                    <div className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wide border-t border-border mt-1 pt-2">Gruplar</div>
                     {Object.keys(typeGroups).map(groupName => (
                       <SelectItem key={`group:${groupName}`} value={`group:${groupName}`}>
                         📁 {groupName}
                       </SelectItem>
                     ))}
-                    <div className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wide border-t border-border mt-1 pt-2">Bireysel Türler</div>
                   </>
                 )}
-                {Array.from(new Set(policyTypes.map(p => p.name))).sort().map(name => (
-                  <SelectItem key={`name:${name}`} value={`name:${name}`}>{name}</SelectItem>
-                ))}
               </SelectContent>
             </Select>
             <Select value={filterStatus} onValueChange={setFilterStatus}>

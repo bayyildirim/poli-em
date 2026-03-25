@@ -57,6 +57,19 @@ export default function ProductionShareTable({
     return filteredRecords.reduce((sum, record) => sum + getPrimTRY(record), 0);
   }, [filteredRecords, getPrimTRY]);
 
+  const shareBasePrim = useMemo(() => {
+    const scopedRecords = records.filter((record) => {
+      if (record.extraction_status !== 'completed') return false;
+      if (companyFilter !== 'all' && record.company_id !== companyFilter) return false;
+      if (mainTypeFilter !== 'all' && getDashboardTypeName(record.policy_type_name) !== mainTypeFilter) return false;
+      return true;
+    });
+
+    return scopedRecords.reduce((sum, record) => sum + getPrimTRY(record), 0);
+  }, [records, companyFilter, mainTypeFilter, getDashboardTypeName, getPrimTRY]);
+
+  const shareDenominator = companyFilter !== 'all' || mainTypeFilter !== 'all' ? shareBasePrim : totalPrim;
+
   const rows = useMemo(() => {
     const grouped = {};
     const showBranchesUnderTypes = basis === 'type' && companyFilter !== 'all';
@@ -151,22 +164,22 @@ export default function ProductionShareTable({
                   label: branch.label,
                   count: current.count,
                   prim: current.prim,
-                  share: totalPrim > 0 ? (current.prim / totalPrim) * 100 : 0,
+                  share: shareDenominator > 0 ? (current.prim / shareDenominator) * 100 : 0,
                 };
               })
           : Object.values(row.children).map((child) => ({
               ...child,
-              share: totalPrim > 0 ? (child.prim / totalPrim) * 100 : 0,
+              share: shareDenominator > 0 ? (child.prim / shareDenominator) * 100 : 0,
             }));
 
         return {
           ...row,
-          share: totalPrim > 0 ? (row.prim / totalPrim) * 100 : 0,
+          share: shareDenominator > 0 ? (row.prim / shareDenominator) * 100 : 0,
           children: children.sort((a, b) => b.share - a.share),
         };
       })
       .sort((a, b) => b.share - a.share);
-  }, [basis, branchFilter, branches, companyFilter, filteredRecords, getDashboardTypeName, getPrimTRY, totalPrim]);
+  }, [basis, branchFilter, branches, companyFilter, filteredRecords, getDashboardTypeName, getPrimTRY, shareDenominator]);
 
   const toggleRow = (key) => {
     setExpandedRows((current) => ({
@@ -299,7 +312,7 @@ export default function ProductionShareTable({
                   <td className="py-3 px-3 font-semibold">Genel Toplam</td>
                   <td className="py-3 px-3 text-right font-semibold">{filteredRecords.length}</td>
                   <td className="py-3 px-3 text-right font-semibold">{formatPrim(totalPrim)}</td>
-                  <td className="py-3 px-3 text-right font-semibold">%100</td>
+                  <td className="py-3 px-3 text-right font-semibold">%{(shareDenominator > 0 ? (totalPrim / shareDenominator) * 100 : 0).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
                 </tr>
               )}
             </tbody>

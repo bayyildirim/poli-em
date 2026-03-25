@@ -1,0 +1,26 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+
+Deno.serve(async (req) => {
+  const agentToken = Deno.env.get('AGENT_SECRET_TOKEN');
+  const incoming = req.headers.get('x-agent-token');
+
+  if (!agentToken || incoming !== agentToken) {
+    return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  try {
+    const base44 = createClientFromRequest(req);
+
+    // Sunucuda kayıtlı tüm dosyaları getir
+    const records = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 10000);
+    const files = records.map(r => r.file_name).filter(Boolean);
+
+    return Response.json({ 
+      files: files,
+      count: files.length
+    });
+  } catch (error) {
+    console.error('getServerFiles error:', error.message);
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+});

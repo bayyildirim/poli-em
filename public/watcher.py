@@ -24,6 +24,7 @@ CONFIG = {
 
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
 SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatabase"
+GET_SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
 
 # ============================================================================
 # PDF EVENT HANDLER
@@ -150,6 +151,21 @@ def save_uploaded_files(uploaded):
     except:
         pass
 
+def get_server_files():
+    """Sunucuda kayıtlı dosyaları al"""
+    try:
+        response = requests.post(
+            GET_SERVER_FILES_URL,
+            headers={'X-Agent-Token': CONFIG['agent_token']},
+            timeout=10
+        )
+        if response.status_code == 200:
+            data = response.json()
+            return set(data.get('files', []))
+    except:
+        pass
+    return set()
+
 # ============================================================================
 # BAŞLANGIÇ TARAMASI
 # ============================================================================
@@ -168,6 +184,18 @@ def scan_and_sync(watched_folders, folder_to_branch_map):
     
     # Daha önceki yükleme durumunu al
     uploaded_state = load_uploaded_files()
+    
+    # Sunucudaki mevcut dosyaları al
+    server_files = get_server_files()
+    print(f"[INFO] Sunucuda {len(server_files)} dosya kayıtlı")
+    
+    # Sunucuda olmayan dosyaları state'ten kaldır (silinmiş olabilir)
+    initial_state_count = len(uploaded_state)
+    uploaded_state = {k: v for k, v in uploaded_state.items() if k.split('/')[-1] in server_files}
+    removed_count = initial_state_count - len(uploaded_state)
+    if removed_count > 0:
+        print(f"[INFO] {removed_count} silinmiş dosya tekrar yüklenecek")
+        save_uploaded_files(uploaded_state)
     
     handler = PDFEventHandler(folder_to_branch_map, uploaded_state)
     

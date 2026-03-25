@@ -10,6 +10,21 @@ import { Button } from '@/components/ui/button';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
 
+const getMainPolicyTypeName = (typeName = '') => {
+  const tLower = String(typeName).toLocaleLowerCase('tr-TR');
+
+  if (tLower.includes('trafik')) return 'Trafik';
+  if (tLower.includes('kasko')) return 'Kasko';
+  if (tLower.includes('dask') || tLower.includes('doğal afet')) return 'DASK';
+  if (tLower.includes('konut')) return 'Konut';
+  if (tLower.includes('tamamlayıcı') || tLower.includes('seyahat') || tLower.includes('sağlık')) return 'Sağlık';
+  if (tLower.includes('hayat')) return 'Hayat';
+  if (tLower.includes('nakliyat')) return 'Nakliyat';
+  if (tLower.includes('ferdi kaza')) return 'Ferdi Kaza';
+  if (tLower.includes('ihtiyari') || tLower.includes('imm') || tLower.includes('mesuliyet') || tLower.includes('sorumluluk')) return 'Sorumluluk';
+  return 'Diğer';
+};
+
 export default function Dashboard() {
   const [selectedBranch, setSelectedBranch] = useState('all');
   const [expandedTypes, setExpandedTypes] = useState(true);
@@ -86,56 +101,24 @@ export default function Dashboard() {
 
 
 
-  // Policy type stats — grouped by typeGroups if defined
+  // Policy type stats — always grouped by ana poliçe türleri
   const typeStats = useMemo(() => {
-    let typeGroupsData = {};
-    try {
-      typeGroupsData = JSON.parse(typeGroupsStr);
-    } catch {
-      typeGroupsData = {};
-    }
-
     const grouped = {};
 
     filteredRecords.forEach(r => {
       if (r.extraction_status !== 'completed') return;
-      const typeName = r.policy_type_name || 'Diğer';
-      // Find which group this type belongs to (case-insensitive)
-      const groupName = Object.entries(typeGroupsData).find(([, types]) => 
-        types.some(t => t.toLowerCase() === typeName.toLowerCase())
-      )?.[0];
-      
-      let key = groupName;
-      let displayName = groupName;
-      let isGroup = !!groupName;
+      const mainTypeName = getMainPolicyTypeName(r.policy_type_name);
 
-      // Auto-normalize common variations to prevent duplicates like "DASK" and "Dask"
-      if (!groupName) {
-        const tLower = typeName.toLowerCase();
-        if (tLower.includes('dask') || tLower.includes('doğal afet')) displayName = 'DASK';
-        else if (tLower.includes('kasko')) displayName = 'Kasko';
-        else if (tLower.includes('tamamlayıcı')) displayName = 'Tamamlayıcı Sağlık';
-        else if (tLower.includes('seyahat')) displayName = 'Seyahat Sağlık';
-        else if (tLower.includes('ihtiyari') || tLower.includes('imm') || tLower.includes('mesuliyet')) displayName = 'İhtiyari Mali Sorumluluk (İMM)';
-        else if (tLower.includes('trafik')) displayName = 'Trafik';
-        else if (tLower.includes('sağlık') && !tLower.includes('tamamlayıcı') && !tLower.includes('seyahat')) displayName = 'Sağlık';
-        else if (tLower.includes('ferdi kaza')) displayName = 'Ferdi Kaza';
-        else if (tLower.includes('konut')) displayName = 'Konut';
-        else if (tLower.includes('nakliyat')) displayName = 'Nakliyat';
-        else if (tLower.includes('hayat')) displayName = 'Hayat';
-        else displayName = typeName.charAt(0).toLocaleUpperCase('tr-TR') + typeName.slice(1).toLocaleLowerCase('tr-TR');
-        
-        key = displayName.toLocaleUpperCase('tr-TR');
-        isGroup = false;
+      if (!grouped[mainTypeName]) {
+        grouped[mainTypeName] = { name: mainTypeName, count: 0, prim: 0 };
       }
 
-      if (!grouped[key]) grouped[key] = { name: displayName, count: 0, prim: 0, isGroup };
-      grouped[key].count += 1;
-      grouped[key].prim += getPrimTRY(r);
+      grouped[mainTypeName].count += 1;
+      grouped[mainTypeName].prim += getPrimTRY(r);
     });
 
     return Object.values(grouped).sort((a, b) => b.count - a.count);
-  }, [filteredRecords, typeGroupsStr]);
+  }, [filteredRecords]);
 
   // Company stats
   const companyStats = useMemo(() => {

@@ -65,11 +65,28 @@ export default function Dashboard() {
     };
   }).sort((a, b) => b.count - a.count);
 
-  // Policy type stats for filtered records
-  const typeStats = policyTypes.map(pt => {
-    const recs = filteredRecords.filter(r => r.policy_type_id === pt.id && r.extraction_status === 'completed');
-    return { name: pt.name, count: recs.length, prim: recs.reduce((s, r) => s + getPrimTRY(r), 0) };
-  }).sort((a, b) => b.prim - a.prim);
+  // Load type groups from localStorage (same as Policies page)
+  const typeGroups = (() => {
+    try { return JSON.parse(localStorage.getItem('policiesTypeGroups') || '{}'); } catch { return {}; }
+  })();
+
+  // Policy type stats — grouped by typeGroups if defined
+  const typeStats = (() => {
+    const grouped = {};
+
+    filteredRecords.forEach(r => {
+      if (r.extraction_status !== 'completed') return;
+      const typeName = r.policy_type_name || 'Diğer';
+      // Find which group this type belongs to
+      const groupName = Object.entries(typeGroups).find(([, types]) => types.includes(typeName))?.[0];
+      const key = groupName || typeName;
+      if (!grouped[key]) grouped[key] = { name: key, count: 0, prim: 0, isGroup: !!groupName };
+      grouped[key].count += 1;
+      grouped[key].prim += getPrimTRY(r);
+    });
+
+    return Object.values(grouped).sort((a, b) => b.prim - a.prim);
+  })();
 
   // Company stats
   const companyStats = companies.map(c => {
@@ -301,8 +318,12 @@ export default function Dashboard() {
               </thead>
               <tbody>
                 {typeStats.map((t, i) => (
-                  <tr key={i} className="border-b border-border/50 hover:bg-muted/30">
-                    <td className="py-2 px-3 font-medium">{t.name}</td>
+                  <tr key={i} className={`border-b border-border/50 hover:bg-muted/30 ${t.isGroup ? 'bg-primary/5' : ''}`}>
+                    <td className="py-2 px-3">
+                      <span className={t.isGroup ? 'font-bold text-foreground' : 'font-medium'}>
+                        {t.isGroup ? '📁 ' : ''}{t.name}
+                      </span>
+                    </td>
                     <td className="py-2 px-3 text-right">{t.count}</td>
                     <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(t.prim)}</td>
                   </tr>

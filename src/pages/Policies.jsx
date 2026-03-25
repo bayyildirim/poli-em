@@ -57,8 +57,11 @@ export default function Policies() {
     const saved = localStorage.getItem('policiesVisibleColumns');
     if (saved) {
       try {
-        return JSON.parse(saved);
-      } catch (e) {}
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (e) {
+        localStorage.removeItem('policiesVisibleColumns');
+      }
     }
     return [];
   });

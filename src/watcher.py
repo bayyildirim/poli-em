@@ -22,6 +22,7 @@ CONFIG = {
 }
 
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
+SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatabase"
 
 # ============================================================================
 # PDF EVENT HANDLER
@@ -85,6 +86,85 @@ class PDFEventHandler(FileSystemEventHandler):
             print(f"[ERROR] {file_path} işlenirken hata: {e}")
 
 # ============================================================================
+# BAŞLANGIÇ TARAMASI
+# ============================================================================
+
+def scan_and_sync(watched_folders):
+    """Klasörleri tarayıp sistemle senkronize et"""
+    print("\n" + "=" * 60)
+    print("BAŞLANGIÇ TARAMASI")
+    print("=" * 60)
+    
+    total_files = 0
+    folder_stats = {}
+    errors = []
+    
+    # Her klasörü tara
+    for folder_path in watched_folders:
+        try:
+            if not os.path.exists(folder_path):
+                print(f"[WARN] Klasör bulunamadı: {folder_path}")
+                errors.append(f"Klasör bulunamadı: {folder_path}")
+                folder_stats[folder_path] = {"count": 0, "error": "Klasör bulunamadı"}
+                continue
+            
+            # PDF dosyalarını bul
+            pdf_files = list(Path(folder_path).glob('*.pdf'))
+            file_count = len(pdf_files)
+            total_files += file_count
+            
+            folder_stats[folder_path] = {"count": file_count, "error": None}
+            print(f"[SCAN] {folder_path}")
+            print(f"       → {file_count} PDF dosyası bulundu")
+            
+            if file_count > 0:
+                # İlk 3 dosyayı göster
+                for i, pdf in enumerate(pdf_files[:3]):
+                    print(f"       • {pdf.name}")
+                if file_count > 3:
+                    print(f"       • ... ve {file_count - 3} dosya daha")
+        
+        except Exception as e:
+            print(f"[ERROR] {folder_path} taranırken hata: {e}")
+            errors.append(f"{folder_path}: {str(e)}")
+            folder_stats[folder_path] = {"count": 0, "error": str(e)}
+    
+    # Senkronizasyon yap
+    print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
+    try:
+        response = requests.post(
+            SYNC_URL,
+            json={"folder_files": []},
+            headers={'X-Agent-Token': CONFIG['agent_token']},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            result = response.json()
+            print(f"[OK] Senkronizasyon tamamlandı")
+            if result.get('removed'):
+                print(f"     → {result['removed']} eski kayıt silindi")
+        else:
+            print(f"[ERROR] Senkronizasyon başarısız: {response.status_code}")
+    
+    except Exception as e:
+        print(f"[ERROR] Senkronizasyon hatası: {e}")
+    
+    # Özet
+    print("\n" + "=" * 60)
+    print("ÖZET")
+    print("=" * 60)
+    print(f"Toplam dosya: {total_files}")
+    print(f"İzlenen klasörler: {len(watched_folders)}")
+    
+    if errors:
+        print(f"\nHATALAR ({len(errors)}):")
+        for error in errors:
+            print(f"  • {error}")
+    else:
+        print("\n✓ Tüm klasörler başarıyla tarandı")
+
+# ============================================================================
 # MAIN
 # ============================================================================
 
@@ -112,7 +192,7 @@ def load_config():
 
 def main():
     print("=" * 60)
-    print("PoliçeVeri PDF Watcher - Klasör İzleme Başladı")
+    print("PoliçeVeri PDF Watcher - Başlatılıyor")
     print("=" * 60)
     
     # Yapılandırmayı indir
@@ -143,6 +223,9 @@ def main():
     if not watched_folders:
         print("\n[ERROR] İzlenecek klasör bulunamadı.")
         sys.exit(1)
+    
+    # Başlangıç taraması yap
+    scan_and_sync(watched_folders)
     
     print(f"\n[OK] {len(watched_folders)} klasör izleniyor...")
     print("Yeni PDF dosyaları otomatik olarak yüklenecektir.")

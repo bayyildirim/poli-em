@@ -143,7 +143,7 @@ export default function ProductionShareTable({
             };
           })
           .filter((b) => b.count > 0)
-          .sort((a, b) => b.prim - a.prim);
+          .sort((a, b) => b.share - a.share);
 
         return {
           ...type,

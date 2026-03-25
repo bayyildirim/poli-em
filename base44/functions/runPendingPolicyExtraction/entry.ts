@@ -1,5 +1,29 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const isRateLimitError = (error) => {
+  const message = String(error?.message || '').toLowerCase();
+  return error?.status === 429 || message.includes('rate limit') || message.includes('too many requests');
+};
+
+const withRateLimitRetry = async (operation, maxAttempts = 5) => {
+  let lastError;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      if (!isRateLimitError(error) || attempt === maxAttempts - 1) {
+        throw error;
+      }
+      await wait(2000 * (attempt + 1));
+    }
+  }
+
+  throw lastError;
+};
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -25,7 +49,7 @@ Deno.serve(async (req) => {
     }
 
     const records = body?.payload_too_large || !body?.data
-      ? await base44.asServiceRole.entities.PolicyRecord.filter({ id: recordId }, null, 1)
+      ? await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ id: recordId }, null, 1))
       : [body.data];
 
     const record = records[0];
@@ -39,23 +63,35 @@ Deno.serve(async (req) => {
     }
 
     if (!record.file_url) {
-      await base44.asServiceRole.entities.PolicyRecord.update(recordId, {
+      await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(recordId, {
         extraction_status: 'failed',
         extraction_error: 'Dosya bulunamadı'
-      });
+      }));
       return Response.json({ skipped: true, reason: 'Missing file_url', record_id: recordId });
     }
+
+    const processingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 10));
+    const anotherRecordIsProcessing = processingRecords.some(item => item.id !== recordId);
+
+    if (anotherRecordIsProcessing) {
+      return Response.json({ skipped: true, reason: 'Another record is already processing', record_id: recordId });
+    }
+
+    await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(recordId, {
+      extraction_status: 'processing',
+      extraction_error: null
+    }));
 
     const rerunBatchId = record.rerun_batch_id || null;
 
     try {
-      const response = await base44.asServiceRole.functions.invoke('extractPdfData', {
+      const response = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData', {
         record_id: record.id,
         file_url: record.file_url,
         policy_type_id: record.policy_type_id,
         rerun_batch_id: rerunBatchId,
         internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
-      });
+      }), 3);
 
       return Response.json({
         success: true,

@@ -40,9 +40,15 @@ export default function Policies() {
   const [processingIds, setProcessingIds] = useState(new Set());
   const [columnGroups, setColumnGroups] = useState(() => {
     const saved = localStorage.getItem('policiesColumnGroups');
-    return saved ? JSON.parse(saved) : {
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed && Object.keys(parsed).length > 0) return parsed;
+      } catch (e) {}
+    }
+    return {
       'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
-      'BRÜT PRİM': ['prim']
+      'BRÜT PRİM': ['brüt_prim']
     };
   });
 

@@ -422,7 +422,7 @@ export default function Policies() {
       {/* Table */}
       <Card className="border-0 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs policies-table">
+          <table className="text-xs policies-table" style={{ tableLayout: 'fixed', width: 'max-content', minWidth: '100%' }}>
             <thead className="bg-muted/50 border-b border-border sticky top-0">
               <tr>
                 {visibleColumns.find(c => c === 'file_name') && (

@@ -5,7 +5,7 @@ import { Upload, Search, Filter, RefreshCw, FileText, CheckCircle, Clock, AlertC
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
+
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -398,6 +398,17 @@ export default function Policies() {
       : <ChevronDown className="w-3 h-3 text-primary" />;
   };
 
+  const getPolicyTypeTextClass = (typeName) => {
+    const normalized = String(typeName || '').toLocaleLowerCase('tr-TR');
+    if (normalized.includes('trafik')) return 'text-blue-600';
+    if (normalized.includes('kasko')) return 'text-emerald-600';
+    if (normalized.includes('dask')) return 'text-orange-600';
+    if (normalized.includes('sağlık') || normalized.includes('tamamlayıcı')) return 'text-pink-600';
+    if (normalized.includes('imm') || normalized.includes('sorumluluk') || normalized.includes('mesuliyet')) return 'text-violet-600';
+    if (normalized.includes('konut')) return 'text-amber-700';
+    return 'text-slate-700';
+  };
+
   // Convert record's brüt_prim to TRY using kur field
   const getPrimTRY = (r) => {
     const data = r.extracted_data || {};
@@ -734,10 +745,10 @@ export default function Policies() {
                     )}
                     {visibleColumns.find(c => c === 'policy_type_name') && (
                       <td className="py-1.5 px-3">
-                            <Badge variant="secondary" className="text-xs">
-                              {Object.entries(typeGroups || {}).find(([, types]) => types.some(t => t.toLowerCase() === r.policy_type_name?.toLowerCase()))?.[0] || r.policy_type_name || '-'}
-                            </Badge>
-                          </td>
+                        <span className={`text-xs font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>
+                          {Object.entries(typeGroups || {}).find(([, types]) => types.some(t => t.toLowerCase() === r.policy_type_name?.toLowerCase()))?.[0] || r.policy_type_name || '-'}
+                        </span>
+                      </td>
                     )}
                     {visibleColumns.filter(col => typeof col === 'object').map(group => {
                         const isPrimGroup = group.subColumns.some(sc => sc.includes('prim') || sc.includes('brut'));

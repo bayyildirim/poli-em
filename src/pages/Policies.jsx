@@ -209,35 +209,60 @@ export default function Policies() {
     });
 
   // Collect all unique keys from extracted_data with type info
-  const allDataKeys = [];
-  const fieldMap = {};
-  const policeNoVariants = ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
-  
-  policyTypes.forEach(pt => {
-    if (pt.extraction_fields) {
-      pt.extraction_fields.forEach(f => {
-        // Merge police_no variants into single police_no
-        const key = policeNoVariants.includes(f.key.toLowerCase()) ? 'police_no' : f.key;
-        if (!fieldMap[key]) {
-          fieldMap[key] = { key: key, label: key === 'police_no' ? 'Poliçe No' : f.label, type: f.type };
-        }
-      });
-    }
-  });
-  
-  if (filterType !== 'all') {
-    const pt = policyTypes.find(p => p.id === filterType);
-    if (pt?.extraction_fields) {
-      pt.extraction_fields.forEach(f => {
-        const key = policeNoVariants.includes(f.key.toLowerCase()) ? 'police_no' : f.key;
-        if (!allDataKeys.find(ak => ak.key === key)) {
-          allDataKeys.push({ key: key, label: key === 'police_no' ? 'Poliçe No' : f.label, type: f.type });
-        }
-      });
-    }
-  } else {
-    Object.values(fieldMap).forEach(f => allDataKeys.push(f));
-  }
+   const allDataKeys = [];
+   const fieldMap = {};
+   const policeNoVariants = ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
+
+   policyTypes.forEach(pt => {
+     if (pt.extraction_fields) {
+       pt.extraction_fields.forEach(f => {
+         // Merge police_no variants into single police_no
+         const key = policeNoVariants.includes(f.key.toLowerCase()) ? 'police_no' : f.key;
+         if (!fieldMap[key]) {
+           fieldMap[key] = { key: key, label: key === 'police_no' ? 'Poliçe No' : f.label, type: f.type };
+         }
+       });
+     }
+   });
+
+   if (filterType !== 'all' && !filterType.startsWith('group:') && !filterType.startsWith('name:')) {
+     const pt = policyTypes.find(p => p.id === filterType);
+     if (pt?.extraction_fields) {
+       pt.extraction_fields.forEach(f => {
+         const key = policeNoVariants.includes(f.key.toLowerCase()) ? 'police_no' : f.key;
+         if (!allDataKeys.find(ak => ak.key === key)) {
+           allDataKeys.push({ key: key, label: key === 'police_no' ? 'Poliçe No' : f.label, type: f.type });
+         }
+       });
+     }
+   } else if (filterType.startsWith('group:')) {
+     const groupName = filterType.slice(6);
+     const groupTypeNames = typeGroups[groupName] || [];
+     const groupTypes = policyTypes.filter(pt => groupTypeNames.includes(pt.name));
+     groupTypes.forEach(pt => {
+       if (pt?.extraction_fields) {
+         pt.extraction_fields.forEach(f => {
+           const key = policeNoVariants.includes(f.key.toLowerCase()) ? 'police_no' : f.key;
+           if (!allDataKeys.find(ak => ak.key === key)) {
+             allDataKeys.push({ key: key, label: key === 'police_no' ? 'Poliçe No' : f.label, type: f.type });
+           }
+         });
+       }
+     });
+   } else if (filterType.startsWith('name:')) {
+     const typeName = filterType.slice(5);
+     const pt = policyTypes.find(p => p.name === typeName);
+     if (pt?.extraction_fields) {
+       pt.extraction_fields.forEach(f => {
+         const key = policeNoVariants.includes(f.key.toLowerCase()) ? 'police_no' : f.key;
+         if (!allDataKeys.find(ak => ak.key === key)) {
+           allDataKeys.push({ key: key, label: key === 'police_no' ? 'Poliçe No' : f.label, type: f.type });
+         }
+       });
+     }
+   } else {
+     Object.values(fieldMap).forEach(f => allDataKeys.push(f));
+   }
 
   const { colWidths, onMouseDown } = useColumnResize({
     file_name: 160, branch_name: 100, company_name: 110, policy_type_name: 90,

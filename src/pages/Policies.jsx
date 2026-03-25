@@ -384,7 +384,8 @@ export default function Policies() {
   const ResizeHandle = ({ colKey }) => (
     <span
       onMouseDown={(e) => onMouseDown(colKey, e)}
-      className="absolute right-0 top-0 h-full w-2 cursor-col-resize flex items-center justify-center opacity-0 group-hover:opacity-100 hover:opacity-100 transition-opacity"
+      onClick={(e) => e.stopPropagation()}
+      className="absolute right-0 top-0 z-10 h-full w-3 cursor-col-resize touch-none flex items-center justify-center opacity-0 group-hover:opacity-100 hover:opacity-100 transition-opacity"
       style={{ userSelect: 'none' }}
     >
       <span className="w-px h-4 bg-border" />

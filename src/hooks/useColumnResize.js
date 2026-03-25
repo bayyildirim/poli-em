@@ -9,9 +9,12 @@ export default function useColumnResize(initialWidths) {
 
   const onMouseDown = useCallback((colKey, e) => {
     e.preventDefault();
+    e.stopPropagation();
     const startX = e.clientX;
     const startWidth = colWidths[colKey] || 120;
     dragging.current = colKey;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
 
     const onMove = (me) => {
       const newWidth = Math.max(50, startWidth + me.clientX - startX);
@@ -24,6 +27,8 @@ export default function useColumnResize(initialWidths) {
 
     const onUp = () => {
       dragging.current = null;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
     };

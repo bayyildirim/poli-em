@@ -139,6 +139,9 @@ export default function ColumnManagerTable({
   // ---- Type groups ----
   const usedTypes = new Set(Object.values(typeGroups || {}).flat().map(t => t.toLowerCase()));
   const filteredPolicyTypes = (allPolicyTypes || []).filter((pt) => {
+    const normalizedName = String(pt?.name || '').trim().toLocaleLowerCase('tr-TR');
+    if (!normalizedName || normalizedName === 'diğer') return false;
+
     const search = typeSearch.trim().toLocaleLowerCase('tr-TR');
     if (!search) return true;
 

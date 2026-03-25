@@ -97,9 +97,14 @@ export default function ProductionShareTable({
       typeMap[typeName].branches[branchId].companies[companyId].prim += prim;
     });
 
-    // Compute company totals (across all types) per branch for share calculation
+    // Compute company totals (across all types) per branch — type filter excluded
     const companyBranchTotals = {};
-    filteredRecords.forEach((r) => {
+    records.filter((r) => {
+      if (r.extraction_status !== 'completed') return false;
+      if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
+      if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
+      return true;
+    }).forEach((r) => {
       const companyId = r.company_id || 'unknown';
       const branchId = r.branch_id || 'unknown';
       const key = `${companyId}__${branchId}`;
@@ -124,12 +129,12 @@ export default function ProductionShareTable({
       .map((type) => {
         const branchRows = Object.values(type.branches)
           .map((branch) => {
-            const branchTotalForShare = branchTotals[branch.id] || 0;
             const companyRows = Object.values(branch.companies)
               .map((company) => {
+                const companyTotalInBranch = companyBranchTotals[`${company.id}__${branch.id}`] || 0;
                 return {
                   ...company,
-                  share: branchTotalForShare > 0 ? (company.prim / branchTotalForShare) * 100 : 0,
+                  share: companyTotalInBranch > 0 ? (company.prim / companyTotalInBranch) * 100 : 0,
                 };
               })
               .filter((c) => c.count > 0)

@@ -147,7 +147,6 @@ export default function Policies() {
   }, [visibleColumns, columnGroups, typeGroups, settingsLoaded]);
 
   const closeColumnManager = async () => {
-    // Force save before closing
     try {
       const u = await base44.auth.me();
       if (u) {
@@ -159,10 +158,9 @@ export default function Policies() {
         } else {
           await base44.entities.UserSettings.create(data);
         }
-        toast.success('Ayarlar kaydedildi', { duration: 3000 });
       }
     } catch (e) {
-      toast.error('Kayıt hatası: ' + e.message, { duration: 3000 });
+      console.error('Save error:', e);
     }
     setShowColumnManager(false);
   };

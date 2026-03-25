@@ -54,6 +54,16 @@ export default function ProductionShareTable({
     return filteredRecords.reduce((sum, r) => sum + getPrimTRY(r), 0);
   }, [filteredRecords, getPrimTRY]);
 
+  // Base total: branch + company filters applied but WITHOUT type filter — for type share calculation
+  const baseTotalPrim = useMemo(() => {
+    return records.filter((r) => {
+      if (r.extraction_status !== 'completed') return false;
+      if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
+      if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
+      return true;
+    }).reduce((sum, r) => sum + getPrimTRY(r), 0);
+  }, [records, branchFilter, companyFilter, getPrimTRY]);
+
   // Build three-level data: Type → Branch → Company
   const typeRows = useMemo(() => {
     // type → branch → company
@@ -123,12 +133,12 @@ export default function ProductionShareTable({
 
         return {
           ...type,
-          share: totalPrim > 0 ? (type.prim / totalPrim) * 100 : 0,
+          share: baseTotalPrim > 0 ? (type.prim / baseTotalPrim) * 100 : 0,
           branches: branchRows,
         };
       })
       .sort((a, b) => b.share - a.share);
-  }, [filteredRecords, getDashboardTypeName, getPrimTRY, totalPrim]);
+  }, [filteredRecords, getDashboardTypeName, getPrimTRY, baseTotalPrim]);
 
   const toggleType = (key) => setExpandedTypes((prev) => ({ ...prev, [key]: !prev[key] }));
   const toggleBranch = (key) => setExpandedBranches((prev) => ({ ...prev, [key]: !prev[key] }));

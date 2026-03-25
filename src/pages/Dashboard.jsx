@@ -88,7 +88,10 @@ export default function Dashboard() {
     );
 
     if (matchedGroup) {
-      return matchedGroup[0];
+      const groupedMainTypeName = getMainPolicyTypeName(matchedGroup[0]);
+      if (CORE_MAIN_TYPES.includes(groupedMainTypeName)) {
+        return groupedMainTypeName;
+      }
     }
 
     const mainTypeName = getMainPolicyTypeName(normalizedTypeName);

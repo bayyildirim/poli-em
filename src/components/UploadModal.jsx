@@ -7,19 +7,14 @@ import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import { Label } from '@/components/ui/label';
 
-export default function UploadModal({ branches, companies, policyTypes, user, onClose }) {
+export default function UploadModal({ branches, user, onClose }) {
   const [branchId, setBranchId] = useState(user?.branch_id || '');
-  const [companyId, setCompanyId] = useState('');
-  const [policyTypeId, setPolicyTypeId] = useState('');
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const fileRef = useRef();
 
-  const filteredTypes = policyTypes.filter(pt => !companyId || pt.company_id === companyId);
   const selectedBranch = branches.find(b => b.id === branchId);
-  const selectedCompany = companies.find(c => c.id === companyId);
-  const selectedType = policyTypes.find(pt => pt.id === policyTypeId);
 
   const handleFiles = (e) => {
     const selected = Array.from(e.target.files).filter(f => f.type === 'application/pdf');
@@ -33,36 +28,29 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
   };
 
   const handleUpload = async () => {
-    if (!branchId || !companyId || !policyTypeId || files.length === 0) {
-      toast.error('Lütfen tüm alanları doldurun ve en az bir PDF seçin');
+    if (!branchId || files.length === 0) {
+      toast.error('Lütfen şube seçin ve en az bir PDF seçin');
       return;
     }
     setUploading(true);
     let done = 0;
     for (const file of files) {
       try {
-        // Upload file
         const { file_url } = await base44.integrations.Core.UploadFile({ file });
 
-        // Create record
         const record = await base44.entities.PolicyRecord.create({
           branch_id: branchId,
           branch_name: selectedBranch?.name,
-          company_id: companyId,
-          company_name: selectedCompany?.name,
-          policy_type_id: policyTypeId,
-          policy_type_name: selectedType?.name,
           file_name: file.name,
           file_url,
           extraction_status: 'pending',
           uploaded_by: user?.email,
         });
 
-        // Trigger extraction (fire and forget)
+        // Trigger extraction - auto-detect company and policy type
         base44.functions.invoke('extractPdfData', {
           record_id: record.id,
           file_url,
-          policy_type_id: policyTypeId,
         }).catch(console.error);
 
         done++;
@@ -87,50 +75,24 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            {user?.role === 'admin' ? (
-              <div className="col-span-2">
-                <Label className="text-xs text-muted-foreground mb-1.5 block">Şube</Label>
-                <Select value={branchId} onValueChange={setBranchId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Şube seçin" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            ) : (
-              <div className="col-span-2 p-3 bg-muted/40 rounded-lg">
-                <p className="text-xs text-muted-foreground">Şube</p>
-                <p className="font-medium">{selectedBranch?.name || 'Atanmamış'}</p>
-              </div>
-            )}
-
+          {user?.role === 'admin' ? (
             <div>
-              <Label className="text-xs text-muted-foreground mb-1.5 block">Sigorta Şirketi</Label>
-              <Select value={companyId} onValueChange={v => { setCompanyId(v); setPolicyTypeId(''); }}>
+              <Label className="text-xs text-muted-foreground mb-1.5 block">Şube</Label>
+              <Select value={branchId} onValueChange={setBranchId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Şirket seçin" />
+                  <SelectValue placeholder="Şube seçin" />
                 </SelectTrigger>
                 <SelectContent>
-                  {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                  {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
-
-            <div>
-              <Label className="text-xs text-muted-foreground mb-1.5 block">Poliçe Türü</Label>
-              <Select value={policyTypeId} onValueChange={setPolicyTypeId} disabled={!companyId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Tür seçin" />
-                </SelectTrigger>
-                <SelectContent>
-                  {filteredTypes.map(pt => <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+          ) : (
+            <div className="p-3 bg-muted/40 rounded-lg">
+              <p className="text-xs text-muted-foreground">Şube</p>
+              <p className="font-medium">{selectedBranch?.name || 'Atanmamış'}</p>
             </div>
-          </div>
+          )}
 
           {/* Drop Zone */}
           <div

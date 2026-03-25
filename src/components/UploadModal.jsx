@@ -7,12 +7,18 @@ import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import { Label } from '@/components/ui/label';
 
-export default function UploadModal({ branches, user, onClose }) {
+export default function UploadModal({ branches, companies, policyTypes, user, onClose }) {
   const [branchId, setBranchId] = useState(user?.branch_id || '');
+  const [companyId, setCompanyId] = useState('');
+  const [policyTypeId, setPolicyTypeId] = useState('');
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const fileRef = useRef();
+  
+  const selectedCompany = companies?.find(c => c.id === companyId);
+  const availablePolicyTypes = policyTypeId ? [policyTypes?.find(pt => pt.id === policyTypeId)] : 
+                               companyId ? policyTypes?.filter(pt => pt.company_id === companyId) : [];
 
   const selectedBranch = branches.find(b => b.id === branchId);
 
@@ -38,16 +44,27 @@ export default function UploadModal({ branches, user, onClose }) {
       try {
         const { file_url } = await base44.integrations.Core.UploadFile({ file });
 
-        const record = await base44.entities.PolicyRecord.create({
+        const recordData = {
           branch_id: branchId,
           branch_name: selectedBranch?.name,
           file_name: file.name,
           file_url,
           extraction_status: 'pending',
           uploaded_by: user?.email,
-        });
+        };
 
-        // Trigger extraction - auto-detect company and policy type
+        // Add company/policy type if selected, otherwise auto-detect
+        if (companyId) recordData.company_id = companyId;
+        if (companyId) recordData.company_name = selectedCompany?.name;
+        if (policyTypeId) recordData.policy_type_id = policyTypeId;
+        if (policyTypeId) {
+          const pt = policyTypes?.find(p => p.id === policyTypeId);
+          if (pt) recordData.policy_type_name = pt.name;
+        }
+
+        const record = await base44.entities.PolicyRecord.create(recordData);
+
+        // Trigger extraction
         base44.functions.invoke('extractPdfData', {
           record_id: record.id,
           file_url,
@@ -91,6 +108,34 @@ export default function UploadModal({ branches, user, onClose }) {
             <div className="p-3 bg-muted/40 rounded-lg">
               <p className="text-xs text-muted-foreground">Şube</p>
               <p className="font-medium">{selectedBranch?.name || 'Atanmamış'}</p>
+            </div>
+          )}
+
+          <div>
+            <Label className="text-xs text-muted-foreground mb-1.5 block">Şirket (opsiyonel — otomatik algılanır)</Label>
+            <Select value={companyId} onValueChange={setCompanyId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Otomatik algıla" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={null}>Otomatik Algıla</SelectItem>
+                {companies?.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {companyId && (
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1.5 block">Poliçe Türü (opsiyonel)</Label>
+              <Select value={policyTypeId} onValueChange={setPolicyTypeId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Otomatik algıla" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={null}>Otomatik Algıla</SelectItem>
+                  {availablePolicyTypes?.map(pt => pt && <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
           )}
 

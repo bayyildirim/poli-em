@@ -44,10 +44,14 @@ Deno.serve(async (req) => {
     if (record.policy_type_id) {
       const policyTypes = await base44.asServiceRole.entities.PolicyType.filter({ id: record.policy_type_id });
       if (!policyTypes || policyTypes.length === 0) {
-        throw new Error('Poliçe türü bulunamadı');
+        throw new Error(`Poliçe türü bulunamadı (ID: ${record.policy_type_id}). Lütfen kaydı silin ve yeniden yükleyin.`);
       }
       policyType = policyTypes[0];
       fields = policyType.extraction_fields || [];
+
+      if (fields.length === 0) {
+        throw new Error(`"${policyType.name}" türü için çıkarma alanları tanımlanmamış. Lütfen admin panelinde bu türe alanlar ekleyin.`);
+      }
     } else {
       // Auto-detect company and policy type from PDF
       const detectionPrompt = `Bu bir sigorta poliçesi PDF belgesidir.
@@ -120,11 +124,11 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       });
 
       fields = policyType.extraction_fields || [];
-    }
 
-    if (fields.length === 0) {
-      throw new Error('Bu poliçe türü için çıkarılacak alan tanımlanmamış');
-    }
+      if (fields.length === 0) {
+        throw new Error(`"${policyType.name}" türü için çıkarma alanları tanımlanmamış. Lütfen admin panelinde bu türe alanlar ekleyin.`);
+      }
+      }
 
     // Build JSON schema for extraction
     const properties = {};

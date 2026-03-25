@@ -11,7 +11,8 @@ import { Button } from '@/components/ui/button';
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
 
 const getMainPolicyTypeName = (typeName = '') => {
-  const tLower = String(typeName).toLocaleLowerCase('tr-TR');
+  const normalizedTypeName = String(typeName).trim();
+  const tLower = normalizedTypeName.toLocaleLowerCase('tr-TR');
 
   if (
     tLower.includes('trafik') ||
@@ -34,7 +35,7 @@ const getMainPolicyTypeName = (typeName = '') => {
     tLower.includes('işletme sorumluluğu') ||
     tLower.includes('sorumluluk')
   ) return 'Sorumluluk';
-  return 'Diğer';
+  return normalizedTypeName || 'Tanımsız';
 };
 
 export default function Dashboard() {

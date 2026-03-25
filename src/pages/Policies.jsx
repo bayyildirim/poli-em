@@ -425,19 +425,9 @@ export default function Policies() {
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'policy_type_name') && (
-                  <>
-                    {Object.keys(typeGroups).length === 0 ? (
-                      <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('policy_type_name')}>
-                        <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
-                      </th>
-                    ) : (
-                      Object.keys(typeGroups).map(groupName => (
-                        <th key={groupName} className="text-left py-3 px-4 font-medium text-muted-foreground">
-                          {groupName}
-                        </th>
-                      ))
-                    )}
-                  </>
+                  <th className="text-left py-3 px-4 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('policy_type_name')}>
+                    <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
+                  </th>
                 )}
                 {visibleColumns.filter(col => typeof col === 'object').map(col => (
                   <th key={col.label} className="text-left py-3 px-4 font-medium text-muted-foreground">
@@ -482,26 +472,9 @@ export default function Policies() {
                       <td className="py-3 px-4 text-muted-foreground">{r.company_name || '-'}</td>
                     )}
                     {visibleColumns.find(c => c === 'policy_type_name') && (
-                      <>
-                        {Object.keys(typeGroups).length === 0 ? (
-                          <td className="py-3 px-4">
-                            <Badge variant="secondary" className="text-xs">{r.policy_type_name || '-'}</Badge>
-                          </td>
-                        ) : (
-                          Object.entries(typeGroups).map(([groupName, types]) => {
-                            const matched = types.includes(r.policy_type_name);
-                            return (
-                              <td key={groupName} className="py-3 px-4">
-                                {matched ? (
-                                  <Badge variant="secondary" className="text-xs">{r.policy_type_name}</Badge>
-                                ) : (
-                                  <span className="text-muted-foreground/30 text-xs">—</span>
-                                )}
-                              </td>
-                            );
-                          })
-                        )}
-                      </>
+                      <td className="py-3 px-4">
+                        <Badge variant="secondary" className="text-xs">{r.policy_type_name || '-'}</Badge>
+                      </td>
                     )}
                     {visibleColumns.filter(col => typeof col === 'object').map(group => {
                         const values = group.subColumns.map(subCol => r.extracted_data?.[subCol]).filter(v => v != null);

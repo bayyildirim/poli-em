@@ -101,7 +101,7 @@ export default function Users() {
                 {u.branch_name && (
                   <Badge variant="outline" className="text-xs shrink-0">{u.branch_name}</Badge>
                 )}
-                <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${role.color} shrink-0`}>
+                <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm text-xs font-medium ${role.color} shrink-0`}>
                   <RoleIcon className="w-3 h-3" />
                   {role.label}
                 </div>

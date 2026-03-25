@@ -57,22 +57,6 @@ export default function Branches() {
     loadData();
   };
 
-  const handleFolderSelect = () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.webkitdirectory = true;
-    input.onchange = (e) => {
-      const files = e.target.files;
-      if (files && files.length > 0) {
-        const filePath = files[0].webkitRelativePath?.split('/')[0] || 'Seçilen Klasör';
-        if (!form.folder_paths.includes(filePath)) {
-          setForm(f => ({ ...f, folder_paths: [...f.folder_paths, filePath] }));
-        }
-      }
-    };
-    input.click();
-  };
-
   const handleAddFolder = () => {
     if (newFolderPath.trim() && !form.folder_paths.includes(newFolderPath)) {
       setForm(f => ({ ...f, folder_paths: [...f.folder_paths, newFolderPath] }));
@@ -189,6 +173,7 @@ export default function Branches() {
             </div>
             <div>
               <Label>Klasör Yolları</Label>
+              <p className="text-xs text-muted-foreground mt-0.5 mb-1">Tam yolu elle yazın, örn: <span className="font-mono bg-muted px-1 rounded">C:\Policeler\Balkan\Mart2026</span></p>
               <div className="space-y-2 mt-1">
                 <div className="flex gap-2">
                   <Input 
@@ -197,9 +182,6 @@ export default function Branches() {
                     onKeyPress={e => e.key === 'Enter' && handleAddFolder()}
                     placeholder="C:\Policeler\Istanbul" 
                   />
-                  <Button type="button" variant="outline" onClick={handleFolderSelect} className="whitespace-nowrap">
-                    <FolderOpen className="w-4 h-4" />
-                  </Button>
                   <Button type="button" variant="outline" onClick={handleAddFolder} className="whitespace-nowrap">
                     Ekle
                   </Button>

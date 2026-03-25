@@ -14,18 +14,32 @@ export default function Branches() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+
+  const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ name: '', code: '', folder_paths: [] });
   const [newFolderPath, setNewFolderPath] = useState('');
 
-  const loadData = async () => {
-    const [b, r] = await Promise.all([
-      base44.entities.Branch.list(),
-      base44.entities.PolicyRecord.list('-created_date', 500),
-    ]);
-    setBranches(b);
-    setRecords(r);
-    setLoading(false);
+  const loadData = async (attempt = 0) => {
+    if (attempt === 0) setLoading(true);
+
+    try {
+      const [b, r] = await Promise.all([
+        base44.entities.Branch.list(),
+        base44.entities.PolicyRecord.list('-created_date', 500),
+      ]);
+      setBranches(b);
+      setRecords(r);
+      setLoading(false);
+    } catch (error) {
+      if (error?.status === 429 && attempt < 2) {
+        await wait(1200 * (attempt + 1));
+        return loadData(attempt + 1);
+      }
+
+      toast.error(error?.status === 429 ? 'Çok fazla istek var, lütfen tekrar deneyin' : 'Veriler yüklenemedi');
+      setLoading(false);
+    }
   };
 
   useEffect(() => { loadData(); }, []);

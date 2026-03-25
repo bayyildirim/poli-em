@@ -159,8 +159,11 @@ export default function Policies() {
     }
   };
 
-  const loadData = async () => {
-    setLoading(true);
+  const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+  const loadData = async (attempt = 0) => {
+    if (attempt === 0) setLoading(true);
+
     try {
       const [u, b, c, pt, r] = await Promise.all([
         base44.auth.me(),
@@ -174,12 +177,16 @@ export default function Policies() {
       setCompanies(c);
       setPolicyTypes(pt);
       setRecords(r);
+      setLoading(false);
     } catch (error) {
       console.error('Load error:', error);
-      if (error.message?.includes('Rate limit')) {
-        toast.error('Çok hızlı istek yapılıyor, lütfen bir süre bekleyin');
+      if (error?.status === 429 && attempt < 2) {
+        await wait(1200 * (attempt + 1));
+        return loadData(attempt + 1);
       }
-    } finally {
+      if (error.message?.includes('Rate limit') || error?.status === 429) {
+        toast.error('Çok hızlı istek yapılıyor, lütfen kısa süre sonra tekrar deneyin');
+      }
       setLoading(false);
     }
   };

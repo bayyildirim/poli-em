@@ -91,7 +91,9 @@ export default function ProductionShareTable({
         children: Object.values(row.children)
           .map((child) => ({
             ...child,
-            share: row.prim > 0 ? (child.prim / row.prim) * 100 : 0,
+            share: basis === 'type' && companyFilter !== 'all'
+              ? (totalPrim > 0 ? (child.prim / totalPrim) * 100 : 0)
+              : (row.prim > 0 ? (child.prim / row.prim) * 100 : 0),
           }))
           .sort((a, b) => b.prim - a.prim),
       }))

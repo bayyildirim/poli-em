@@ -547,7 +547,12 @@ export default function Policies() {
                   </>
                 )}
                 {/* Individual Types */}
-                {policyTypes.map(pt => (
+                {policyTypes
+                  .reduce((acc, pt) => {
+                    if (!acc.find(p => p.name === pt.name)) acc.push(pt);
+                    return acc;
+                  }, [])
+                  .map(pt => (
                   <SelectItem key={pt.id} value={`name:${pt.name}`}>
                     {pt.name}
                   </SelectItem>

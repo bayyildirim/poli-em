@@ -158,23 +158,33 @@ export default function ProductionShareTable({
               })
           : showCompaniesUnderTypesWithBranch
           ? (() => {
-              const companiesInBranch = new Set();
+              // Calculate each company's total prim across ALL types in filtered records
+              const companyTotalPrimMap = {};
+              filteredRecords.forEach((r) => {
+                const cId = r.company_id;
+                if (!cId) return;
+                if (!companyTotalPrimMap[cId]) companyTotalPrimMap[cId] = 0;
+                companyTotalPrimMap[cId] += getPrimTRY(r);
+              });
+
+              const companiesInType = new Set();
               filteredRecords.forEach((r) => {
                 const typeName = getDashboardTypeName(r.policy_type_name);
                 if (typeName === row.label) {
-                  companiesInBranch.add(r.company_id);
+                  companiesInType.add(r.company_id);
                 }
               });
               return companies
-                .filter((c) => companiesInBranch.has(c.id))
+                .filter((c) => companiesInType.has(c.id))
                 .map((company) => {
                   const current = row.children[company.id] || { count: 0, prim: 0 };
+                  const companyTotal = companyTotalPrimMap[company.id] || 0;
                   return {
                     key: company.id,
                     label: company.name,
                     count: current.count,
                     prim: current.prim,
-                    share: row.prim > 0 ? (current.prim / row.prim) * 100 : 0,
+                    share: companyTotal > 0 ? (current.prim / companyTotal) * 100 : 0,
                   };
                 });
             })()

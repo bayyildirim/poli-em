@@ -57,8 +57,21 @@ Deno.serve(async (req) => {
       const detectionPrompt = `Bu bir sigorta poliçesi PDF belgesidir.
       
 Lütfen aşağıdakileri belirle:
-1. Hangi sigorta şirketi tarafından düzenlenmiştir? (örn: Axa, Allianz, Zurich, Mapfre, Ergo, etc.)
-2. Bu poliçe hangi türdedir? (örn: Kasko, Trafik, Dask, Konut, Sağlık, etc.)
+1. Hangi sigorta şirketi tarafından düzenlenmiştir? (örn: Axa, Allianz, Zurich, Mapfre, Ergo, vb.)
+2. Bu poliçe hangi türdedir? (LÜTFEN AŞAĞIDAKİ LİSTEDEN BİREBİR AYNI YAZILIŞIYLA SEÇ. Eğer tam uymuyorsa "Diğer" seç):
+- Trafik
+- Kasko
+- DASK
+- Konut
+- Sağlık
+- Tamamlayıcı Sağlık
+- Seyahat Sağlık
+- Hayat
+- Ferdi Kaza
+- Nakliyat
+- İhtiyari Mali Sorumluluk (İMM)
+- İşyeri
+- Diğer
 
 JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
 

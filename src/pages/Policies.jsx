@@ -169,6 +169,10 @@ export default function Policies() {
       const groupTypeNames = typeGroups[groupName] || [];
       return new Set(policyTypes.filter(pt => groupTypeNames.includes(pt.name)).map(pt => pt.id));
     }
+    if (filterType.startsWith('name:')) {
+      const typeName = filterType.slice(5);
+      return new Set(policyTypes.filter(pt => pt.name === typeName).map(pt => pt.id));
+    }
     return new Set([filterType]);
   })();
 
@@ -370,7 +374,9 @@ export default function Policies() {
                     <div className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wide border-t border-border mt-1 pt-2">Bireysel Türler</div>
                   </>
                 )}
-                {policyTypes.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                {Array.from(new Set(policyTypes.map(p => p.name))).sort().map(name => (
+                  <SelectItem key={`name:${name}`} value={`name:${name}`}>{name}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <Select value={filterStatus} onValueChange={setFilterStatus}>

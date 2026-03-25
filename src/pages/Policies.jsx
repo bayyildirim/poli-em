@@ -598,8 +598,9 @@ export default function Policies() {
                           displayValue = values.length > 0 ? displayValue.substring(0, 50) : "—";
                         }
 
-                        const paraBirimi = isPrimGroup ? r.extracted_data?.['para_birimi'] : null;
-                        const isEur = paraBirimi && paraBirimi !== 'TRY';
+                        const rawParaBirimi = isPrimGroup ? r.extracted_data?.['para_birimi'] : null;
+                        const paraBirimi = rawParaBirimi ? String(rawParaBirimi).trim().toUpperCase() : null;
+                        const showCurrency = paraBirimi && !['TRY', 'TL', 'TR'].includes(paraBirimi);
 
                         return (
                           <td key={group.label} className={`py-1.5 px-3 ${isNumber ? 'text-right' : ''}`}>
@@ -608,7 +609,7 @@ export default function Policies() {
                               title={values.length > 0 ? String(values[0]) : undefined}
                             >
                               {displayValue}
-                              {isEur && <span className="ml-1 text-xs text-blue-500 font-semibold">({paraBirimi})</span>}
+                              {showCurrency && <span className="ml-1 text-xs text-blue-500 font-semibold">({paraBirimi})</span>}
                             </span>
                           </td>
                         );

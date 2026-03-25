@@ -77,7 +77,7 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       if (!company) {
         // Auto-create the detected company
         company = await base44.asServiceRole.entities.Company.create({
-          name: detectionResult.company_name,
+          name: detectionResult.company_name.toUpperCase(),
           is_active: true
         });
       }

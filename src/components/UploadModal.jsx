@@ -62,13 +62,7 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
           if (pt) recordData.policy_type_name = pt.name;
         }
 
-        const record = await base44.entities.PolicyRecord.create(recordData);
-
-        // Trigger extraction
-        base44.functions.invoke('extractPdfData', {
-          record_id: record.id,
-          file_url,
-        }).catch(console.error);
+        await base44.entities.PolicyRecord.create(recordData);
 
         done++;
         setProgress(Math.round((done / files.length) * 100));

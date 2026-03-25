@@ -123,26 +123,24 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         });
       }
 
-      // Update record with detected company and policy type
+      // Önce şirket ve türü kaydet, detay çıkarımı ikinci aşamada çalışsın
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         company_id: company.id,
         company_name: company.name,
         policy_type_id: policyType.id,
-        policy_type_name: policyType.name
+        policy_type_name: policyType.name,
+        extraction_status: 'pending',
+        extraction_error: null
       });
 
-      fields = policyType.extraction_fields || [];
-
-      if (fields.length === 0) {
-        await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-          extraction_status: 'failed',
-          extraction_error: `"${policyType.name}" türü için çıkarma alanları tanımlanmamış. Lütfen admin panelinde bu türe alanlar ekleyin.`
-        });
-        return Response.json({ 
-          error: `"${policyType.name}" türü için çıkarma alanları tanımlanmamış.`,
-          details: 'Lütfen admin panelinde bu türe alanlar ekleyin.'
-        }, { status: 400 });
-      }
+      return Response.json({
+        success: true,
+        staged: true,
+        record_id,
+        company_name: company.name,
+        policy_type_name: policyType.name,
+        message: 'Şirket ve tür belirlendi, detay çıkarımı yeniden sıraya alındı.'
+      });
     }
 
     // Build JSON schema for extraction

@@ -74,12 +74,6 @@ Deno.serve(async (req) => {
       uploaded_by: 'watcher-agent',
     });
 
-    // Trigger extraction (will auto-detect company and policy type from PDF)
-    base44.asServiceRole.functions.invoke('extractPdfData', {
-      record_id: record.id,
-      file_url,
-    }).catch(console.error);
-
     return Response.json({ success: true, record_id: record.id });
   } catch (error) {
     console.error('pushPdf error:', error.message);

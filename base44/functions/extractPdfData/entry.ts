@@ -77,6 +77,30 @@ const isTemporaryExtractionError = (message = '') => {
   return normalized.includes('rate limit') || normalized.includes('too many requests') || normalized.includes('502') || normalized.includes('bad gateway') || normalized.includes('gateway');
 };
 
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const isRateLimitError = (error) => {
+  const message = String(error?.message || '').toLowerCase();
+  return error?.status === 429 || message.includes('rate limit') || message.includes('too many requests');
+};
+
+const withRateLimitRetry = async (operation, maxAttempts = 4) => {
+  let lastError;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      if (!isRateLimitError(error) || attempt === maxAttempts - 1) {
+        throw error;
+      }
+      await wait(1500 * (attempt + 1));
+    }
+  }
+
+  throw lastError;
+};
+
 const getPolicyRecord = async (base44, recordId) => {
   const records = await base44.asServiceRole.entities.PolicyRecord.filter({ id: recordId });
   return records[0] || null;
@@ -108,7 +132,8 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Eksik parametreler: record_id, file_url gerekli' }, { status: 400 });
     }
 
-    const record = await getPolicyRecord(base44, record_id);
+    return await withRateLimitRetry(async () => {
+      const record = await getPolicyRecord(base44, record_id);
 
     if (!record) {
       return Response.json({ error: 'Kayıt bulunamadı' }, { status: 404 });
@@ -351,6 +376,7 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
     });
 
     return Response.json({ success: true, extracted_data: normalizedData });
+    });
 
   } catch (error) {
     console.error('Extraction error:', error.message);
@@ -364,10 +390,10 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
 
       if (shouldUpdateFailure) {
         const isTemporaryError = isTemporaryExtractionError(error.message);
-        await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
           extraction_status: isTemporaryError ? 'pending' : 'failed',
           extraction_error: isTemporaryError ? 'Sistem yoğun, otomatik olarak tekrar denenecek.' : error.message
-        }).catch(() => {});
+        })).catch(() => {});
       }
     }
     return Response.json({ error: error.message }, { status: 500 });

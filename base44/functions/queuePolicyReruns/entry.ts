@@ -1,5 +1,29 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const isRateLimitError = (error) => {
+  const message = String(error?.message || '').toLowerCase();
+  return error?.status === 429 || message.includes('rate limit') || message.includes('too many requests');
+};
+
+const withRateLimitRetry = async (operation, maxAttempts = 4) => {
+  let lastError;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      if (!isRateLimitError(error) || attempt === maxAttempts - 1) {
+        throw error;
+      }
+      await wait(1200 * (attempt + 1));
+    }
+  }
+
+  throw lastError;
+};
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -32,13 +56,13 @@ Deno.serve(async (req) => {
 
     for (const recordId of recordIds) {
       try {
-        await base44.asServiceRole.entities.PolicyRecord.update(recordId, {
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(recordId, {
           extraction_status: 'pending',
           extraction_error: null,
           rerun_batch_id: rerunBatchId
-        });
+        }));
         queued += 1;
-        await new Promise(resolve => setTimeout(resolve, 120));
+        await wait(2500);
       } catch (error) {
         console.error(`Queue error for ${recordId}:`, error.message);
         failed += 1;

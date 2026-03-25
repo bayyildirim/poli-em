@@ -250,18 +250,32 @@ export default function Policies() {
       return;
     }
 
+    const retryableIds = retryableRecords.map(record => record.id);
     setBulkRetrying(true);
+    setProcessingIds(prev => new Set([...prev, ...retryableIds]));
+    setRecords(prev => prev.map(record =>
+      retryableIds.includes(record.id)
+        ? { ...record, extraction_status: 'pending', extraction_error: null }
+        : record
+    ));
 
     try {
       await base44.functions.invoke('queuePolicyReruns', {
-        record_ids: retryableRecords.map(record => record.id)
+        record_ids: retryableIds
       });
       toast.success(`${retryableRecords.length} kayıt arka planda yeniden başlatıldı`);
-      setTimeout(() => loadData(), 1000);
+      await wait(1500);
+      await loadData();
     } catch (e) {
       toast.error('Hata: ' + e.message);
+      await loadData();
     } finally {
       setBulkRetrying(false);
+      setProcessingIds(prev => {
+        const next = new Set(prev);
+        retryableIds.forEach(id => next.delete(id));
+        return next;
+      });
     }
   };
 
@@ -588,7 +602,7 @@ export default function Policies() {
                 className="gap-2"
               >
                 <RefreshCw className={`w-4 h-4 ${bulkRetrying ? 'animate-spin' : ''}`} />
-                Toplu Yeniden Çalıştır
+                {bulkRetrying ? 'Toplu Yeniden Çalıştırılıyor...' : 'Toplu Yeniden Çalıştır'}
               </Button>
             )}
             <Button

@@ -132,21 +132,25 @@ export default function Policies() {
   };
 
   const handleRetry = async (record) => {
-    if (processingIds.has(record.id)) return;
+    if (processingIds.has(record.id)) {
+      toast.error('Bu kayıt zaten işleniyor');
+      return;
+    }
     setProcessingIds(prev => new Set([...prev, record.id]));
-    await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'pending' });
     try {
+      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'pending' });
       await base44.functions.invoke('extractPdfData', {
         record_id: record.id,
         file_url: record.file_url,
         policy_type_id: record.policy_type_id,
       });
       toast.success('Yeniden işleme başlatıldı');
+      // Small delay before polling to avoid rate limit
+      setTimeout(() => loadData(), 2000);
     } catch (e) {
       toast.error('Hata: ' + e.message);
+      setProcessingIds(prev => { const s = new Set(prev); s.delete(record.id); return s; });
     }
-    setProcessingIds(prev => { const s = new Set(prev); s.delete(record.id); return s; });
-    loadData();
   };
 
   const handleDelete = async (record) => {

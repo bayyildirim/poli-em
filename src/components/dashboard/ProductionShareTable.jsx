@@ -44,7 +44,9 @@ export default function ProductionShareTable({
   const rows = useMemo(() => {
     const grouped = {};
     const showBranchesUnderTypes = basis === 'type' && companyFilter !== 'all';
+    const showCompaniesUnderTypesWithBranch = basis === 'type' && branchFilter !== 'all' && companyFilter === 'all';
     const branchTotals = {};
+    const companyTotals = {};
 
     filteredRecords.forEach((record) => {
       const typeName = getDashboardTypeName(record.policy_type_name);
@@ -53,6 +55,8 @@ export default function ProductionShareTable({
       const prim = getPrimTRY(record);
       const branchKey = record.branch_id || 'unknown';
       const branchLabel = record.branch_name || 'Tanımsız Şube';
+      const companyKey = record.company_id || record.company_name || 'unknown';
+      const companyLabel = record.company_name || 'Tanımsız Şirket';
 
       if (showBranchesUnderTypes) {
         if (!branchTotals[branchKey]) {
@@ -65,13 +69,24 @@ export default function ProductionShareTable({
         branchTotals[branchKey].prim += prim;
       }
 
-      const parentKey = basis === 'type' ? typeName : (record.company_id || record.company_name || 'unknown');
-      const parentLabel = basis === 'type' ? typeName : (record.company_name || 'Tanımsız Şirket');
+      if (showCompaniesUnderTypesWithBranch) {
+        if (!companyTotals[companyKey]) {
+          companyTotals[companyKey] = {
+            key: companyKey,
+            label: companyLabel,
+            prim: 0,
+          };
+        }
+        companyTotals[companyKey].prim += prim;
+      }
+
+      const parentKey = basis === 'type' ? typeName : companyKey;
+      const parentLabel = basis === 'type' ? typeName : companyLabel;
       const childKey = basis === 'type'
-        ? (showBranchesUnderTypes ? branchKey : (record.company_id || record.company_name || 'unknown'))
+        ? (showBranchesUnderTypes ? branchKey : companyKey)
         : typeName;
       const childLabel = basis === 'type'
-        ? (showBranchesUnderTypes ? branchLabel : (record.company_name || 'Tanımsız Şirket'))
+        ? (showBranchesUnderTypes ? branchLabel : companyLabel)
         : typeName;
 
       if (!grouped[parentKey]) {
@@ -124,10 +139,16 @@ export default function ProductionShareTable({
                   share: branchTotalPrim > 0 ? (current.prim / branchTotalPrim) * 100 : 0,
                 };
               })
-          : Object.values(row.children).map((child) => ({
-              ...child,
-              share: row.prim > 0 ? (child.prim / row.prim) * 100 : 0,
-            }));
+          : Object.values(row.children).map((child) => {
+              const companyTotalPrim = companyTotals[child.key]?.prim || 0;
+
+              return {
+                ...child,
+                share: showCompaniesUnderTypesWithBranch
+                  ? (companyTotalPrim > 0 ? (child.prim / companyTotalPrim) * 100 : 0)
+                  : (row.prim > 0 ? (child.prim / row.prim) * 100 : 0),
+              };
+            });
 
         return {
           ...row,

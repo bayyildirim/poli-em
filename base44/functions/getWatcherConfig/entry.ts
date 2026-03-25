@@ -2,6 +2,30 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 Deno.serve(async (req) => {
   try {
+    // Agent token ile erişim (Python script için)
+    const agentToken = req.headers.get('x-agent-token');
+    const expectedToken = Deno.env.get('AGENT_SECRET_TOKEN');
+
+    if (agentToken && expectedToken && agentToken === expectedToken) {
+      // Agent erişimi — service role ile şubeleri çek
+      const base44 = createClientFromRequest(req);
+      const branches = await base44.asServiceRole.entities.Branch.list();
+
+      const config = {
+        appId: Deno.env.get('BASE44_APP_ID'),
+        agentToken: expectedToken,
+        branches: branches.map(b => ({
+          id: b.id,
+          name: b.name,
+          code: b.code,
+          folder_paths: b.folder_paths || []
+        }))
+      };
+
+      return Response.json(config);
+    }
+
+    // Normal kullanıcı erişimi
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
 
@@ -10,10 +34,10 @@ Deno.serve(async (req) => {
     }
 
     const branches = await base44.entities.Branch.list();
-    
+
     const config = {
       appId: Deno.env.get('BASE44_APP_ID'),
-      agentToken: Deno.env.get('AGENT_SECRET_TOKEN'),
+      agentToken: expectedToken,
       branches: branches.map(b => ({
         id: b.id,
         name: b.name,

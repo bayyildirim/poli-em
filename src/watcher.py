@@ -96,7 +96,6 @@ def scan_and_sync(watched_folders):
     print("=" * 60)
     
     total_files = 0
-    uploaded_files = 0
     folder_stats = {}
     errors = []
     all_pdfs = []
@@ -140,7 +139,6 @@ def scan_and_sync(watched_folders):
     print("ÖZET")
     print("=" * 60)
     print(f"Toplam dosya: {total_files}")
-    print(f"Yüklenen dosya: {uploaded_files}")
     print(f"İzlenen klasörler: {len(watched_folders)}")
     
     if errors:

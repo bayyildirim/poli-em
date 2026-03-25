@@ -8,11 +8,11 @@ Deno.serve(async (req) => {
     const pendingRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, null, 5);
     const processingRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, null, 5);
 
-    // Aktif işlemleri bölmemek için sadece 10 dakikadan uzun süredir "İşleniyor" durumunda olanları al
-    const tenMinsAgo = Date.now() - 10 * 60 * 1000;
+    // Aktif işlemleri bölmemek için sadece 5 dakikadan uzun süredir "İşleniyor" durumunda olanları al
+    const fiveMinsAgo = Date.now() - 5 * 60 * 1000;
     const recordsToRetry = [...pendingRecords, ...processingRecords]
       .filter(r => r.file_url)
-      .filter(r => r.extraction_status !== 'processing' || !r.updated_date || new Date(r.updated_date).getTime() < tenMinsAgo)
+      .filter(r => r.extraction_status !== 'processing' || !r.updated_date || new Date(r.updated_date).getTime() < fiveMinsAgo)
       .slice(0, 5);
     
     if (recordsToRetry.length === 0) {

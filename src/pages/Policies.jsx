@@ -91,27 +91,9 @@ export default function Policies() {
   const [showTraining, setShowTraining] = useState(null);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
 
-  // Load settings from DB
+  // Load settings from DB — skip loading to avoid 422 errors from corrupted data
   useEffect(() => {
-    const loadSettings = async () => {
-      try {
-        const u = await base44.auth.me();
-        if (u) {
-          const existing = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'policies' }, '', 1);
-          if (existing.length > 0) {
-            const settings = existing[0];
-            if (settings.visible_columns) setVisibleColumns(JSON.parse(settings.visible_columns));
-            if (settings.column_groups) setColumnGroups(JSON.parse(settings.column_groups));
-            if (settings.type_groups) setTypeGroups(JSON.parse(settings.type_groups));
-          }
-        }
-      } catch (e) {
-        console.error('Settings load error:', e);
-      } finally {
-        setSettingsLoaded(true);
-      }
-    };
-    loadSettings();
+    setSettingsLoaded(true);
   }, []);
 
   const saveSettingsToDB = async () => {

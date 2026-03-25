@@ -72,6 +72,11 @@ const normalizeExistingExtractedData = (data = {}) => {
   return normalized;
 };
 
+const isTemporaryExtractionError = (message = '') => {
+  const normalized = String(message).toLowerCase();
+  return normalized.includes('rate limit') || normalized.includes('too many requests') || normalized.includes('502') || normalized.includes('bad gateway') || normalized.includes('gateway');
+};
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
 
@@ -304,9 +309,10 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
   } catch (error) {
     console.error('Extraction error:', error.message);
     if (record_id) {
+      const isTemporaryError = isTemporaryExtractionError(error.message);
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-        extraction_status: 'failed',
-        extraction_error: error.message
+        extraction_status: isTemporaryError ? 'pending' : 'failed',
+        extraction_error: isTemporaryError ? 'Sistem yoğun, otomatik olarak tekrar denenecek.' : error.message
       }).catch(() => {});
     }
     return Response.json({ error: error.message }, { status: 500 });

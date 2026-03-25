@@ -548,7 +548,7 @@ export default function Policies() {
                 )}
                 {/* Individual Types */}
                 {policyTypes.map(pt => (
-                  <SelectItem key={`name:${pt.name}`} value={`name:${pt.name}`}>
+                  <SelectItem key={pt.id} value={`name:${pt.name}`}>
                     {pt.name}
                   </SelectItem>
                 ))}

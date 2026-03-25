@@ -117,14 +117,25 @@ def scan_and_sync(watched_folders):
             
             folder_stats[folder_path] = {"count": file_count, "error": None}
             print(f"[SCAN] {folder_path}")
-            print(f"       → {file_count} PDF dosyası bulundu")
+            print(f"       → {file_count} PDF dosyası bulundu - yükleniyor...")
             
-            if file_count > 0:
-                # İlk 3 dosyayı göster
-                for i, pdf in enumerate(pdf_files[:3]):
-                    print(f"       • {pdf.name}")
-                if file_count > 3:
-                    print(f"       • ... ve {file_count - 3} dosya daha")
+            # PDF dosyalarını yükle
+            for pdf in pdf_files:
+                try:
+                    with open(str(pdf), 'rb') as f:
+                        files = {'file': (pdf.name, f, 'application/pdf')}
+                        response = requests.post(
+                            PUSH_URL,
+                            files=files,
+                            headers={'X-Agent-Token': CONFIG['agent_token']},
+                            timeout=60
+                        )
+                    if response.status_code == 200:
+                        print(f"       ✓ {pdf.name}")
+                    else:
+                        print(f"       ✗ {pdf.name} ({response.status_code})")
+                except Exception as e:
+                    print(f"       ✗ {pdf.name} ({str(e)[:30]})")
         
         except Exception as e:
             print(f"[ERROR] {folder_path} taranırken hata: {e}")

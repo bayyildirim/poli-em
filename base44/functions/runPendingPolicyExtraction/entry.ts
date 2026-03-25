@@ -24,6 +24,8 @@ const withRateLimitRetry = async (operation, maxAttempts = 5) => {
   throw lastError;
 };
 
+const MAX_CONCURRENT_EXTRACTIONS = 5;
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -33,7 +35,7 @@ Deno.serve(async (req) => {
       body = await req.json();
     } catch (_) {}
 
-    const recordId = body?.event?.entity_id;
+    const recordId = body?.record_id || body?.event?.entity_id;
     const eventType = body?.event?.type;
     const changedFields = Array.isArray(body?.changed_fields) ? body.changed_fields : [];
 
@@ -70,11 +72,17 @@ Deno.serve(async (req) => {
       return Response.json({ skipped: true, reason: 'Missing file_url', record_id: recordId });
     }
 
-    const processingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 10));
-    const anotherRecordIsProcessing = processingRecords.some(item => item.id !== recordId);
+    const processingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 20));
+    const activeProcessingCount = processingRecords.filter(item => item.id !== recordId).length;
 
-    if (anotherRecordIsProcessing) {
-      return Response.json({ skipped: true, reason: 'Another record is already processing', record_id: recordId });
+    if (activeProcessingCount >= MAX_CONCURRENT_EXTRACTIONS) {
+      return Response.json({
+        skipped: true,
+        reason: 'Processing limit reached',
+        record_id: recordId,
+        active_processing: activeProcessingCount,
+        max_concurrent: MAX_CONCURRENT_EXTRACTIONS
+      });
     }
 
     await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(recordId, {

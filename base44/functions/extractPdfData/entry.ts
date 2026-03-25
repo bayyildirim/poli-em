@@ -43,6 +43,8 @@ const referenceCache = {
   policyTypes: null
 };
 
+const MAX_CONCURRENT_EXTRACTIONS = 5;
+
 const getReferenceData = async (base44, forceRefresh = false) => {
   const now = Date.now();
 
@@ -146,21 +148,24 @@ const isStaleRerun = (record, rerunBatchId) => {
 };
 
 const processNextPendingRecord = async (base44, currentRecordId) => {
-  const processingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 10)).catch(() => []);
-  if (processingRecords.some(record => record.id !== currentRecordId)) return;
+  const processingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 20)).catch(() => []);
+  const availableSlots = Math.max(0, MAX_CONCURRENT_EXTRACTIONS - processingRecords.length);
 
-  const pendingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, 'created_date', 10)).catch(() => []);
-  const nextRecord = pendingRecords.find(record => record.id !== currentRecordId && record.file_url);
+  if (availableSlots === 0) return;
 
-  if (!nextRecord) return;
+  const pendingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, 'created_date', 20)).catch(() => []);
+  const nextRecords = pendingRecords
+    .filter(record => record.id !== currentRecordId && record.file_url)
+    .slice(0, availableSlots);
+
+  if (nextRecords.length === 0) return;
 
   await wait(100);
-  await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData', {
-    record_id: nextRecord.id,
-    file_url: nextRecord.file_url,
-    rerun_batch_id: nextRecord.rerun_batch_id || null,
-    internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
-  }), 3).catch(() => {});
+  await Promise.all(nextRecords.map((nextRecord) =>
+    withRateLimitRetry(() => base44.asServiceRole.functions.invoke('runPendingPolicyExtraction', {
+      record_id: nextRecord.id
+    }), 3).catch(() => null)
+  ));
 };
 
 Deno.serve(async (req) => {

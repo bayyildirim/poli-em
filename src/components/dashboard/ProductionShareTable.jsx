@@ -1,0 +1,223 @@
+import React, { useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, Loader2 } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+export default function ProductionShareTable({
+  records,
+  branches,
+  companies,
+  loading,
+  getDashboardTypeName,
+  getPrimTRY,
+  formatPrim,
+}) {
+  const [basis, setBasis] = useState('type');
+  const [branchFilter, setBranchFilter] = useState('all');
+  const [companyFilter, setCompanyFilter] = useState('all');
+  const [expandedRows, setExpandedRows] = useState({});
+
+  const branchLabel = useMemo(() => {
+    if (branchFilter === 'all') return 'Tüm Şubeler';
+    return branches.find((branch) => branch.id === branchFilter)?.name || 'Tüm Şubeler';
+  }, [branches, branchFilter]);
+
+  const companyLabel = useMemo(() => {
+    if (companyFilter === 'all') return 'Tüm Şirketler';
+    return companies.find((company) => company.id === companyFilter)?.name || 'Tüm Şirketler';
+  }, [companies, companyFilter]);
+
+  const filteredRecords = useMemo(() => {
+    return records.filter((record) => {
+      if (record.extraction_status !== 'completed') return false;
+      if (branchFilter !== 'all' && record.branch_id !== branchFilter) return false;
+      if (companyFilter !== 'all' && record.company_id !== companyFilter) return false;
+      return true;
+    });
+  }, [records, branchFilter, companyFilter]);
+
+  const totalPrim = useMemo(() => {
+    return filteredRecords.reduce((sum, record) => sum + getPrimTRY(record), 0);
+  }, [filteredRecords, getPrimTRY]);
+
+  const rows = useMemo(() => {
+    const grouped = {};
+
+    filteredRecords.forEach((record) => {
+      const typeName = getDashboardTypeName(record.policy_type_name);
+      if (!typeName) return;
+
+      const parentKey = basis === 'type' ? typeName : (record.company_id || record.company_name || 'unknown');
+      const parentLabel = basis === 'type' ? typeName : (record.company_name || 'Tanımsız Şirket');
+      const childKey = basis === 'type' ? (record.company_id || record.company_name || 'unknown') : typeName;
+      const childLabel = basis === 'type' ? (record.company_name || 'Tanımsız Şirket') : typeName;
+      const prim = getPrimTRY(record);
+
+      if (!grouped[parentKey]) {
+        grouped[parentKey] = {
+          key: parentKey,
+          label: parentLabel,
+          count: 0,
+          prim: 0,
+          children: {},
+        };
+      }
+
+      if (!grouped[parentKey].children[childKey]) {
+        grouped[parentKey].children[childKey] = {
+          key: childKey,
+          label: childLabel,
+          count: 0,
+          prim: 0,
+        };
+      }
+
+      grouped[parentKey].count += 1;
+      grouped[parentKey].prim += prim;
+      grouped[parentKey].children[childKey].count += 1;
+      grouped[parentKey].children[childKey].prim += prim;
+    });
+
+    return Object.values(grouped)
+      .map((row) => ({
+        ...row,
+        share: totalPrim > 0 ? (row.prim / totalPrim) * 100 : 0,
+        children: Object.values(row.children)
+          .map((child) => ({
+            ...child,
+            share: row.prim > 0 ? (child.prim / row.prim) * 100 : 0,
+          }))
+          .sort((a, b) => b.prim - a.prim),
+      }))
+      .sort((a, b) => b.prim - a.prim);
+  }, [basis, filteredRecords, getDashboardTypeName, getPrimTRY, totalPrim]);
+
+  const toggleRow = (key) => {
+    setExpandedRows((current) => ({
+      ...current,
+      [key]: !current[key],
+    }));
+  };
+
+  return (
+    <Card className="border-0 shadow-sm">
+      <CardHeader className="gap-4 md:flex-row md:items-start md:justify-between">
+        <div className="space-y-3">
+          <CardTitle className="text-base font-semibold">Toplam Üretim Payı Tablosu</CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">Brüt prime göre pay</Badge>
+            <Badge variant="outline">{branchLabel}</Badge>
+            <Badge variant="outline">{companyLabel}</Badge>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 md:w-auto">
+          <Select value={basis} onValueChange={setBasis}>
+            <SelectTrigger className="w-full sm:w-[160px]">
+              <SelectValue placeholder="Görünüm" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="type">Tür bazında</SelectItem>
+              <SelectItem value="company">Şirket bazında</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={branchFilter} onValueChange={setBranchFilter}>
+            <SelectTrigger className="w-full sm:w-[160px]">
+              <SelectValue placeholder="Şube seç" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Şubeler</SelectItem>
+              {branches.map((branch) => (
+                <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={companyFilter} onValueChange={setCompanyFilter}>
+            <SelectTrigger className="w-full sm:w-[180px]">
+              <SelectValue placeholder="Şirket seç" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Şirketler</SelectItem>
+              {companies.map((company) => (
+                <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </CardHeader>
+
+      <CardContent>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm tabular-nums">
+            <thead>
+              <tr className="border-b border-border">
+                <th className="py-3 px-3 text-left font-medium text-muted-foreground">{basis === 'type' ? 'Tür' : 'Şirket'}</th>
+                <th className="py-3 px-3 text-right font-medium text-muted-foreground">Adet</th>
+                <th className="py-3 px-3 text-right font-medium text-muted-foreground">Brüt Prim</th>
+                <th className="py-3 px-3 text-right font-medium text-muted-foreground">Toplam İçindeki Pay</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={4} className="py-10 text-center">
+                    <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
+                  </td>
+                </tr>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="py-8 text-center text-sm text-muted-foreground">Gösterilecek üretim verisi yok</td>
+                </tr>
+              ) : (
+                rows.map((row) => (
+                  <React.Fragment key={row.key}>
+                    <tr className="border-b border-border/60">
+                      <td className="py-3 px-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleRow(row.key)}
+                          className="flex items-center gap-2 font-medium text-foreground"
+                        >
+                          {expandedRows[row.key] ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+                          <span>{row.label.toLocaleUpperCase('tr-TR')}</span>
+                        </button>
+                      </td>
+                      <td className="py-3 px-3 text-right font-medium">{row.count}</td>
+                      <td className="py-3 px-3 text-right font-medium">{formatPrim(row.prim)}</td>
+                      <td className="py-3 px-3 text-right font-semibold">%{row.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                    </tr>
+
+                    {expandedRows[row.key] && row.children.map((child) => (
+                      <tr key={`${row.key}-${child.key}`} className="border-b border-border/40 bg-muted/20">
+                        <td className="py-2 px-3 pl-10">
+                          <Badge variant="secondary" className="border-transparent bg-sky-100 text-sky-700">
+                            {child.label.toLocaleUpperCase('tr-TR')}
+                          </Badge>
+                        </td>
+                        <td className="py-2 px-3 text-right">{child.count}</td>
+                        <td className="py-2 px-3 text-right">{formatPrim(child.prim)}</td>
+                        <td className="py-2 px-3 text-right font-medium">%{child.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                      </tr>
+                    ))}
+                  </React.Fragment>
+                ))
+              )}
+
+              {!loading && rows.length > 0 && (
+                <tr className="bg-muted/35">
+                  <td className="py-3 px-3 font-semibold">Genel Toplam</td>
+                  <td className="py-3 px-3 text-right font-semibold">{filteredRecords.length}</td>
+                  <td className="py-3 px-3 text-right font-semibold">{formatPrim(totalPrim)}</td>
+                  <td className="py-3 px-3 text-right font-semibold">%100</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

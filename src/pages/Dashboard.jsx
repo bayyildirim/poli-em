@@ -4,9 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
+import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
@@ -548,6 +548,16 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      <ProductionShareTable
+        records={records}
+        branches={branches}
+        companies={companies}
+        loading={loading}
+        getDashboardTypeName={getDashboardTypeName}
+        getPrimTRY={getPrimTRY}
+        formatPrim={formatPrim}
+      />
     </div>
   );
 }

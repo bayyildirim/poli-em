@@ -40,11 +40,15 @@ export default function Policies() {
   const [processingIds, setProcessingIds] = useState(new Set());
   const [columnGroups, setColumnGroups] = useState(() => {
     const saved = localStorage.getItem('policiesColumnGroups');
-    try {
-      return saved ? JSON.parse(saved) : {};
-    } catch (e) {
-      return {};
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {}
     }
+    return {
+      'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
+      'BRÜT PRİM': ['brüt_prim']
+    };
   });
 
   const [typeGroups, setTypeGroups] = useState(() => {
@@ -54,11 +58,19 @@ export default function Policies() {
   
   const [visibleColumns, setVisibleColumns] = useState(() => {
     const saved = localStorage.getItem('policiesVisibleColumns');
-    try {
-      return saved ? JSON.parse(saved) : [];
-    } catch (e) {
-      return [];
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {}
     }
+    return [
+      'file_name',
+      'branch_name',
+      'company_name',
+      'policy_type_name',
+      { label: 'Poliçe No', subColumns: ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'] },
+      { label: 'BRÜT PRİM', subColumns: ['brüt_prim'] }
+    ];
   });
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);

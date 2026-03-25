@@ -112,6 +112,10 @@ export default function Companies() {
   const [mergeCompanyId, setMergeCompanyId] = useState(null);
   const [form, setForm] = useState({});
   const [loading, setLoading] = useState(true);
+  const [duplicates, setDuplicates] = useState([]);
+  const [showDuplicatesModal, setShowDuplicatesModal] = useState(false);
+  const [mergeFromCompany, setMergeFromCompany] = useState(null);
+  const [mergeToCompany, setMergeToCompany] = useState(null);
 
   const loadData = async () => {
     const [c, pt] = await Promise.all([
@@ -121,6 +125,18 @@ export default function Companies() {
     setCompanies(c);
     setPolicyTypes(pt);
     setLoading(false);
+    detectDuplicates(c);
+  };
+
+  const detectDuplicates = async (companiesList) => {
+    try {
+      const res = await base44.functions.invoke('detectDuplicateCompanies', {});
+      if (res.data?.duplicates?.length > 0) {
+        setDuplicates(res.data.duplicates);
+      }
+    } catch (e) {
+      console.error('Error detecting duplicates:', e);
+    }
   };
 
   useEffect(() => { loadData(); }, []);
@@ -205,6 +221,26 @@ export default function Companies() {
     loadData();
   };
 
+  const handleMergeCompanies = async () => {
+    if (!mergeFromCompany || !mergeToCompany) {
+      toast.error('Her iki şirketi de seçin');
+      return;
+    }
+    try {
+      await base44.functions.invoke('mergeCompanyDuplicates', {
+        from_company_id: mergeFromCompany,
+        to_company_id: mergeToCompany
+      });
+      toast.success('Şirketler birleştirildi');
+      setShowDuplicatesModal(false);
+      setMergeFromCompany(null);
+      setMergeToCompany(null);
+      loadData();
+    } catch (e) {
+      toast.error(e.message);
+    }
+  };
+
   if (loading) return (
     <div className="flex items-center justify-center h-64">
       <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
@@ -218,9 +254,16 @@ export default function Companies() {
           <h1 className="text-2xl font-bold">Şirketler & Poliçe Türleri</h1>
           <p className="text-muted-foreground text-sm mt-1">Şirket ve poliçe türü yapılandırması</p>
         </div>
-        <Button onClick={() => openCompanyModal()}>
-          <Plus className="w-4 h-4 mr-2" /> Şirket Ekle
-        </Button>
+        <div className="flex gap-2">
+          {duplicates.length > 0 && (
+            <Button variant="outline" onClick={() => setShowDuplicatesModal(true)} className="border-amber-200 text-amber-700 hover:bg-amber-50">
+              ⚠️ {duplicates.length} çift kayıt tespit edildi
+            </Button>
+          )}
+          <Button onClick={() => openCompanyModal()}>
+            <Plus className="w-4 h-4 mr-2" /> Şirket Ekle
+          </Button>
+        </div>
       </div>
 
       <div className="space-y-3">
@@ -396,6 +439,67 @@ export default function Companies() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowMergeModal(false)}>İptal</Button>
             <Button onClick={handleMerge} className="bg-amber-600 hover:bg-amber-700">Birleştir</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Duplicate Companies Modal */}
+      <Dialog open={showDuplicatesModal} onOpenChange={setShowDuplicatesModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>⚠️ Çift Kayıtlar Tespit Edildi</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">Bu şirketler benzer isimlerle çift kayıtlı. Birini silebilirsiniz:</p>
+            {duplicates.map((dup, idx) => {
+              const companyIds = dup.companies.map(c => c.id);
+              return (
+                <div key={idx} className="p-3 border border-amber-200 rounded-lg bg-amber-50">
+                  <div className="space-y-2">
+                    {dup.companies.map((c, i) => (
+                      <div key={i} className="text-sm">
+                        <p className="font-medium">{c.name}</p>
+                        <p className="text-xs text-muted-foreground">{c.types} tür, {c.records} poliçe</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    <div>
+                      <Label className="text-xs">Silinecek Şirket</Label>
+                      <Select value={mergeFromCompany || ''} onValueChange={setMergeFromCompany}>
+                        <SelectTrigger className="mt-1 h-8 text-sm">
+                          <SelectValue placeholder="Seç" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {dup.companies.map(c => (
+                            <SelectItem key={c.id} value={c.id}>{c.name} ({c.types} tür)</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label className="text-xs">Korunacak Şirket</Label>
+                      <Select value={mergeToCompany || ''} onValueChange={setMergeToCompany}>
+                        <SelectTrigger className="mt-1 h-8 text-sm">
+                          <SelectValue placeholder="Seç" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {dup.companies.map(c => (
+                            <SelectItem key={c.id} value={c.id}>{c.name} ({c.types} tür)</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Button onClick={handleMergeCompanies} className="w-full mt-2 bg-amber-600 hover:bg-amber-700">
+                      Birleştir
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDuplicatesModal(false)}>Kapat</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

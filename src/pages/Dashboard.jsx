@@ -385,7 +385,7 @@ export default function Dashboard() {
                  <ResponsiveContainer width="100%" height={220}>
                    <BarChart data={typeStats} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                      <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                     <YAxis tick={{ fontSize: 12 }} scale="log" domain={[1, 'auto']} allowDataOverflow tickFormatter={(v) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
+                     <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
                      <Tooltip formatter={(v) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
                      <Bar dataKey="prim" name="Brüt Prim" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                        {typeStats.map((_, i) => (

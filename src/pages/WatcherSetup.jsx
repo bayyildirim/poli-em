@@ -58,9 +58,10 @@ export default function WatcherSetup() {
   };
 
   const configExample = `CONFIG = {
-    "config_url": "https://api.base44.com/api/apps/APP_ID/functions/getWatcherConfig",
-    "agent_token": "buraya-agent-secret-token-yazin",
-}`;
+    "config_url": "https://pdf-pulse-track.base44.app/api/functions/getWatcherConfig",
+    "agent_token": "Kj8uYTVmRzEyM3E0dzVyczZkN2Y4ZzloMGowazFscG9tbmJ2Y3h6YXM",
+}
+PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-6">

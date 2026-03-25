@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import useColumnResize from '@/hooks/useColumnResize';
 import { base44 } from '@/api/base44Client';
 import { Upload, Search, Filter, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, GripVertical } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
@@ -203,6 +204,21 @@ export default function Policies() {
   } else {
     Object.values(fieldMap).forEach(f => allDataKeys.push(f));
   }
+
+  const { colWidths, onMouseDown } = useColumnResize({
+    file_name: 160, branch_name: 100, company_name: 110, policy_type_name: 90,
+    durum: 90, tarih: 85, actions: 80,
+  });
+
+  const ResizeHandle = ({ colKey }) => (
+    <span
+      onMouseDown={(e) => onMouseDown(colKey, e)}
+      className="absolute right-0 top-0 h-full w-2 cursor-col-resize flex items-center justify-center opacity-0 group-hover:opacity-100 hover:opacity-100 transition-opacity"
+      style={{ userSelect: 'none' }}
+    >
+      <span className="w-px h-4 bg-border" />
+    </span>
+  );
 
   const SortIcon = ({ field }) => {
     if (sortField !== field) return <ChevronUp className="w-3 h-3 opacity-20" />;
@@ -410,36 +426,45 @@ export default function Policies() {
             <thead className="bg-muted/50 border-b border-border sticky top-0">
               <tr>
                 {visibleColumns.find(c => c === 'file_name') && (
-                  <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('file_name')}>
+                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.file_name, minWidth: 50 }} onClick={() => handleSort('file_name')}>
                     <div className="flex items-center gap-1">Dosya <SortIcon field="file_name" /></div>
+                    <ResizeHandle colKey="file_name" />
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'branch_name') && (
-                  <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('branch_name')}>
+                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.branch_name, minWidth: 50 }} onClick={() => handleSort('branch_name')}>
                     <div className="flex items-center gap-1">Şube <SortIcon field="branch_name" /></div>
+                    <ResizeHandle colKey="branch_name" />
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'company_name') && (
-                  <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('company_name')}>
+                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.company_name, minWidth: 50 }} onClick={() => handleSort('company_name')}>
                     <div className="flex items-center gap-1">Şirket <SortIcon field="company_name" /></div>
+                    <ResizeHandle colKey="company_name" />
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'policy_type_name') && (
-                  <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('policy_type_name')}>
+                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.policy_type_name, minWidth: 50 }} onClick={() => handleSort('policy_type_name')}>
                     <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
+                    <ResizeHandle colKey="policy_type_name" />
                   </th>
                 )}
                 {visibleColumns.filter(col => typeof col === 'object').map(col => (
-                  <th key={col.label} className="text-left py-1.5 px-3 font-medium text-muted-foreground">
+                  <th key={col.label} className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground" style={{ width: colWidths[col.label] || 120, minWidth: 50 }}>
                     {col.label}
+                    <ResizeHandle colKey={col.label} />
                   </th>
                 ))}
 
-                <th className="text-left py-1.5 px-3 font-medium text-muted-foreground">Durum</th>
-                <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('created_date')}>
-                  <div className="flex items-center gap-1">Tarih <SortIcon field="created_date" /></div>
+                <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground" style={{ width: colWidths.durum, minWidth: 50 }}>
+                  Durum
+                  <ResizeHandle colKey="durum" />
                 </th>
-                <th className="py-1.5 px-3"></th>
+                <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.tarih, minWidth: 50 }} onClick={() => handleSort('created_date')}>
+                  <div className="flex items-center gap-1">Tarih <SortIcon field="created_date" /></div>
+                  <ResizeHandle colKey="tarih" />
+                </th>
+                <th className="py-1.5 px-3" style={{ width: colWidths.actions }}></th>
               </tr>
             </thead>
             <tbody>

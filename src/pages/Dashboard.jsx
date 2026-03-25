@@ -350,11 +350,11 @@ export default function Dashboard() {
               <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
             ) : (
               <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={branchStats} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                <BarChart data={branchStats} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                   <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
-                  <Tooltip />
-                  <Bar dataKey="count" name="Poliçe Sayısı" radius={[6, 6, 0, 0]} isAnimationActive={false}>
+                  <YAxis tick={{ fontSize: 12 }} scale="sqrt" domain={[0, 'auto']} tickFormatter={(v) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
+                  <Tooltip formatter={(v) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
+                  <Bar dataKey="prim" name="Brüt Prim" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                     {branchStats.map((_, i) => (
                       <Cell key={i} fill={COLORS[i % COLORS.length]} />
                     ))}

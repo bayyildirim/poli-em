@@ -12,6 +12,29 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'prim_tutarı', label: 'Prim Tutarı', type: 'currency', extraction_hint: 'Sigorta primi tutarı', is_required: false }
 ];
 
+const POLICY_NUMBER_KEYS = ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
+
+const hasMeaningfulValue = (value) => {
+  if (value === null || value === undefined) return false;
+  if (typeof value === 'string') return value.trim() !== '';
+  return true;
+};
+
+const normalizeExistingExtractedData = (data = {}) => {
+  const normalized = { ...data };
+  const policeNoValue = POLICY_NUMBER_KEYS.map((key) => normalized[key]).find(hasMeaningfulValue);
+
+  POLICY_NUMBER_KEYS.forEach((key) => {
+    if (key !== 'police_no') delete normalized[key];
+  });
+
+  if (hasMeaningfulValue(policeNoValue)) {
+    normalized.police_no = policeNoValue;
+  }
+
+  return normalized;
+};
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
 
@@ -155,9 +178,28 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       });
     }
 
+    const existingData = normalizeExistingExtractedData(record.extracted_data || {});
+    const missingFields = fields.filter((field) => !hasMeaningfulValue(existingData[field.key]));
+    const shouldExtractCurrencyFields = !hasMeaningfulValue(existingData.para_birimi) || !hasMeaningfulValue(existingData.kur);
+
+    if (missingFields.length === 0 && !shouldExtractCurrencyFields) {
+      await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+        extracted_data: existingData,
+        extraction_status: 'completed',
+        extraction_error: null
+      });
+
+      return Response.json({
+        success: true,
+        skipped: true,
+        extracted_data: existingData,
+        message: 'Eksik alan bulunmadı, mevcut veriler korundu.'
+      });
+    }
+
     // Build JSON schema for extraction
     const properties = {};
-    for (const field of fields) {
+    for (const field of missingFields) {
       let fieldSchema = { description: field.extraction_hint || field.label };
       if (field.type === 'number' || field.type === 'currency') {
         fieldSchema.type = 'number';
@@ -167,7 +209,7 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       properties[field.key] = fieldSchema;
     }
 
-    const fieldDescriptions = fields.map(f => {
+    const fieldDescriptions = missingFields.map(f => {
       const typeDesc = f.type === 'currency'
         ? 'Para birimi olarak sadece sayısal değer (örn: 15000.50)'
         : f.type === 'number'
@@ -182,47 +224,37 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       return `- ${f.label} (key: "${f.key}"): ${typeDesc}${hint ? ' | İpucu: ' + hint : ''}`;
     }).join('\n');
 
-    const prompt = `Bu bir sigorta poliçesi PDF belgesidir. Aşağıdaki alanları belgeden aynen çıkar:
+    const currencyDescriptions = [];
+    if (!hasMeaningfulValue(existingData.para_birimi)) {
+      currencyDescriptions.push('- para_birimi (key: "para_birimi"): Poliçenin para birimi (TRY, EUR, USD vb.). Eğer açıkça belirtilmemişse TRY yaz.');
+    }
+    if (!hasMeaningfulValue(existingData.kur)) {
+      currencyDescriptions.push('- kur (key: "kur"): Poliçede yazılı döviz kuru (sayısal değer). Örn: "1 EUR = 38.50 TL" ise 38.50 yaz. TRY ise 1 yaz. Ödeme planı tablosunda veya poliçe detaylarında bulunabilir.');
+    }
 
-${fieldDescriptions}
-- para_birimi (key: "para_birimi"): Poliçenin para birimi (TRY, EUR, USD vb.). Eğer açıkça belirtilmemişse TRY yaz.
-- kur (key: "kur"): Poliçede yazılı döviz kuru (sayısal değer). Örn: "1 EUR = 38.50 TL" ise 38.50 yaz. TRY ise 1 yaz. Ödeme planı tablosunda veya poliçe detaylarında bulunabilir.
+    const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyDescriptions].filter(Boolean).join('\n')}\n\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;
 
-Kurallar:
-- Para birimi alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50)
-- Tarihler için YYYY-MM-DD formatını kullan
-- Bulamadığın alanlar için null döndür  
-- Veriyi olduğu gibi al, yorum yapma
-- Sadece JSON formatında yanıt ver`;
+    const responseProperties = { ...properties };
+    if (!hasMeaningfulValue(existingData.para_birimi)) {
+      responseProperties.para_birimi = { type: 'string', description: 'Para birimi kodu (TRY, EUR, USD vb.)' };
+    }
+    if (!hasMeaningfulValue(existingData.kur)) {
+      responseProperties.kur = { type: 'number', description: 'Döviz kuru (TRY için 1)' };
+    }
 
     const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
       prompt,
       file_urls: [file_url],
       response_json_schema: {
         type: 'object',
-        properties: {
-          ...properties,
-          para_birimi: { type: 'string', description: 'Para birimi kodu (TRY, EUR, USD vb.)' },
-          kur: { type: 'number', description: 'Döviz kuru (TRY için 1)' }
-        }
+        properties: responseProperties
       }
     });
 
-    // Normalize policy number variants into single 'police_no' field
-    const policeNoVariants = ['yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
-    const normalizedData = { ...result };
-    let policeNoValue = result.police_no;
-    
-    for (const variant of policeNoVariants) {
-      if (result[variant] && !policeNoValue) {
-        policeNoValue = result[variant];
-      }
-      delete normalizedData[variant];
-    }
-    
-    if (policeNoValue) {
-      normalizedData.police_no = policeNoValue;
-    }
+    const normalizedData = normalizeExistingExtractedData({
+      ...existingData,
+      ...result
+    });
 
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
       extracted_data: normalizedData,
@@ -230,7 +262,7 @@ Kurallar:
       extraction_error: null
     });
 
-    return Response.json({ success: true, extracted_data: result });
+    return Response.json({ success: true, extracted_data: normalizedData });
 
   } catch (error) {
     console.error('Extraction error:', error.message);

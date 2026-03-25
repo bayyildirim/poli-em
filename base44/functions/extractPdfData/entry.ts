@@ -23,18 +23,18 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Eksik parametreler: record_id, file_url gerekli' }, { status: 400 });
     }
 
-    // Update status to processing
-    await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-      extraction_status: 'processing'
-    });
-
-    // Get current record
+    // Get current record first
     const records = await base44.asServiceRole.entities.PolicyRecord.filter({ id: record_id });
     const record = records[0];
 
     if (!record) {
       return Response.json({ error: 'Kayıt bulunamadı' }, { status: 404 });
     }
+
+    // Update status to processing
+    await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+      extraction_status: 'processing'
+    });
 
     let policyType;
     let company;

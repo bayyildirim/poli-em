@@ -53,22 +53,26 @@ class PDFEventHandler(FileSystemEventHandler):
         finally:
             self.processing.discard(file_path)
     
-    def upload_pdf(self, file_path):
-        """PDF dosyasını API'ye gönder"""
+    def upload_pdf(self, file_path, attempt=1, max_attempts=3):
+        """PDF dosyasını API'ye gönder (3 kere deneme)"""
         try:
             file_size = os.path.getsize(file_path)
             if file_size == 0:
                 print(f"[SKIP] Boş dosya: {file_path}")
-                return
+                return True
             
             file_name = os.path.basename(file_path)
-            print(f"[UPLOAD] {file_name} ({file_size / 1024 / 1024:.1f} MB)")
+            
+            if attempt == 1:
+                print(f"[UPLOAD] {file_name} ({file_size / 1024 / 1024:.1f} MB)")
+            else:
+                print(f"[RETRY {attempt}/{max_attempts}] {file_name}")
             
             # Şube ID'yi bul
             branch_id = self._get_branch_id_for_file(file_path)
             if not branch_id:
                 print(f"[ERROR] {file_name}: Şube ID bulunamadı")
-                return
+                return False
             
             # Dosyayı oku ve base64'e dönüştür
             with open(file_path, 'rb') as f:
@@ -88,19 +92,30 @@ class PDFEventHandler(FileSystemEventHandler):
             
             if response.status_code == 200:
                 print(f"[OK] {file_name} başarıyla yüklendi")
+                return True
             else:
-                print(f"[ERROR] {file_name} yüklenemedi: {response.status_code}")
-                try:
-                    print(f"        {response.text[:200]}")
-                except:
-                    pass
+                if attempt < max_attempts:
+                    print(f"[WARN] {file_name} ({response.status_code}) - {attempt + 1}. denemede...")
+                    time.sleep(2)
+                    return self.upload_pdf(file_path, attempt + 1, max_attempts)
+                else:
+                    print(f"[ERROR] {file_name} {response.status_code}")
+                    return False
         
         except FileNotFoundError:
             print(f"[ERROR] Dosya bulunamadı: {file_path}")
+            return False
         except requests.exceptions.RequestException as e:
-            print(f"[ERROR] İstek başarısız: {e}")
+            if attempt < max_attempts:
+                print(f"[WARN] {os.path.basename(file_path)} - Ağ hatası, {attempt + 1}. deneme...")
+                time.sleep(2)
+                return self.upload_pdf(file_path, attempt + 1, max_attempts)
+            else:
+                print(f"[ERROR] {os.path.basename(file_path)}: Ağ hatası")
+                return False
         except Exception as e:
-            print(f"[ERROR] {file_path} işlenirken hata: {e}")
+            print(f"[ERROR] {file_path}: {str(e)[:50]}")
+            return False
     
     def _get_branch_id_for_file(self, file_path):
         """Dosya yolundan branch_id'yi bul"""
@@ -120,60 +135,43 @@ def scan_and_sync(watched_folders, folder_to_branch_map):
     print("=" * 60)
     
     total_files = 0
-    folder_stats = {}
-    errors = []
+    successful = 0
+    failed = []
     all_pdfs = []
+    
+    handler = PDFEventHandler(folder_to_branch_map)
     
     # Her klasörü tara
     for folder_path in watched_folders:
         try:
             if not os.path.exists(folder_path):
                 print(f"[WARN] Klasör bulunamadı: {folder_path}")
-                errors.append(f"Klasör bulunamadı: {folder_path}")
-                folder_stats[folder_path] = {"count": 0, "error": "Klasör bulunamadı"}
+                failed.append((folder_path, "Klasör bulunamadı"))
                 continue
             
             # PDF dosyalarını bul
-            pdf_files = list(Path(folder_path).glob('*.pdf'))
+            pdf_files = sorted(list(Path(folder_path).glob('*.pdf')))
             file_count = len(pdf_files)
             total_files += file_count
             all_pdfs.extend(pdf_files)
             
-            folder_stats[folder_path] = {"count": file_count, "error": None}
-            
             branch_id = folder_to_branch_map.get(folder_path, 'UNKNOWN')
-            print(f"[SCAN] {folder_path}")
-            print(f"       → {file_count} PDF dosyası bulundu - yükleniyor...")
+            print(f"\n[SCAN] {folder_path}")
+            print(f"       {file_count} PDF dosyası bulundu")
             
             # PDF dosyalarını yükle
             for pdf in pdf_files:
-                try:
-                    with open(str(pdf), 'rb') as f:
-                        file_base64 = base64.b64encode(f.read()).decode('utf-8')
-                    
-                    response = requests.post(
-                        PUSH_URL,
-                        json={
-                            'branch_id': branch_id,
-                            'file_name': pdf.name,
-                            'file_base64': file_base64
-                        },
-                        headers={'X-Agent-Token': CONFIG['agent_token']},
-                        timeout=60
-                    )
-                    if response.status_code == 200:
-                        print(f"       ✓ {pdf.name}")
-                    else:
-                        print(f"       ✗ {pdf.name} ({response.status_code})")
-                except Exception as e:
-                    print(f"       ✗ {pdf.name} ({str(e)[:30]})")
+                success = handler.upload_pdf(str(pdf))
+                if success:
+                    successful += 1
+                else:
+                    failed.append((pdf.name, "API hatası"))
         
         except Exception as e:
             print(f"[ERROR] {folder_path} taranırken hata: {e}")
-            errors.append(f"{folder_path}: {str(e)}")
-            folder_stats[folder_path] = {"count": 0, "error": str(e)}
+            failed.append((folder_path, str(e)))
     
-    # Senkronizasyon - database'i klasör durumuna göre güncelle
+    # Senkronizasyon
     print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
     folder_file_names = [pdf.name for pdf in all_pdfs]
     try:
@@ -188,26 +186,27 @@ def scan_and_sync(watched_folders, folder_to_branch_map):
             result = response.json()
             print(f"[OK] Senkronizasyon tamamlandı")
             if result.get('removed'):
-                print(f"     → {result['removed']} eski kayıt silindi")
+                print(f"     {result['removed']} eski kayıt silindi")
         else:
             print(f"[ERROR] Senkronizasyon başarısız: {response.status_code}")
     
     except Exception as e:
         print(f"[ERROR] Senkronizasyon hatası: {e}")
     
-    # Özet
+    # RAPOR
     print("\n" + "=" * 60)
-    print("ÖZET")
+    print("ÖZET RAPOR")
     print("=" * 60)
     print(f"Toplam dosya: {total_files}")
-    print(f"İzlenen klasörler: {len(watched_folders)}")
-    
-    if errors:
-        print(f"\nHATALAR ({len(errors)}):")
-        for error in errors:
-            print(f"  • {error}")
+    print(f"Başarılı: {successful}")
+    if failed:
+        print(f"Başarısız: {len(failed)}")
+        print("\n❌ BAŞARISIZ DOSYALAR:")
+        for filename, reason in failed:
+            print(f"  • {filename} ({reason})")
     else:
-        print("\n✓ Tüm klasörler başarıyla tarandı")
+        print(f"❌ Başarısız: 0")
+        print("\n✓ Tüm dosyalar başarıyla yüklendi!")
 
 # ============================================================================
 # MAIN

@@ -131,8 +131,27 @@ def scan_and_sync(watched_folders):
             errors.append(f"{folder_path}: {str(e)}")
             folder_stats[folder_path] = {"count": 0, "error": str(e)}
     
-    # Tarama tamamlandı - upload başlayacak oto izlemede
-    print(f"\n[INFO] Tarama tamamlandı. İzleme başlıyor...")
+    # Senkronizasyon - database'i klasör durumuna göre güncelle
+    print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
+    folder_file_names = [pdf.name for pdf in all_pdfs]
+    try:
+        response = requests.post(
+            SYNC_URL,
+            json={"folder_files": folder_file_names},
+            headers={'X-Agent-Token': CONFIG['agent_token']},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            result = response.json()
+            print(f"[OK] Senkronizasyon tamamlandı")
+            if result.get('removed'):
+                print(f"     → {result['removed']} eski kayıt silindi")
+        else:
+            print(f"[ERROR] Senkronizasyon başarısız: {response.status_code}")
+    
+    except Exception as e:
+        print(f"[ERROR] Senkronizasyon hatası: {e}")
     
     # Özet
     print("\n" + "=" * 60)

@@ -24,19 +24,23 @@ Deno.serve(async (req) => {
     for (const record of recordsToRetry) {
       console.log(`Retrying record: ${record.id}`);
       try {
-        await base44.asServiceRole.functions.invoke('extractPdfData', {
-          record_id: record.id,
-          file_url: record.file_url,
-          internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
+        await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+          extraction_status: 'processing'
         });
-        results.push({ id: record.id, status: 'triggered' });
+
+        await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+          extraction_status: 'pending',
+          extraction_error: null
+        });
+
+        results.push({ id: record.id, status: 'requeued' });
       } catch (err) {
         console.error(`Error triggering ${record.id}:`, err);
         results.push({ id: record.id, error: err.message });
       }
       
-      // Yapay zeka hız limitlerine (rate limit) takılmamak için 2 saniye bekliyoruz
-      await new Promise(r => setTimeout(r, 2000));
+      // Hız limitine takılmamak için kısa bekleme
+      await new Promise(r => setTimeout(r, 1000));
     }
     
     return Response.json({ processed: recordsToRetry.length, results });

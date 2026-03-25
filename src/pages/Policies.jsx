@@ -60,7 +60,7 @@ export default function Policies() {
         return JSON.parse(saved);
       } catch (e) {}
     }
-    return [];
+    return ['file_name', 'branch_name', 'company_name', 'policy_type_name'];
   });
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);

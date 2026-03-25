@@ -502,7 +502,7 @@ export default function Policies() {
                         return (
                           <td key={group.label} className={`py-1.5 px-3 ${isNumber ? 'text-right' : ''}`}>
                             <span
-                              className={`block ${!isNumber ? 'max-w-[120px] truncate' : ''} ${values.length === 0 ? "text-muted-foreground/40" : ""}`}
+                              className={`block ${!isNumber ? 'max-w-[120px] break-words whitespace-normal line-clamp-2' : ''} ${values.length === 0 ? "text-muted-foreground/40" : ""}`}
                               title={values.length > 0 ? String(values[0]) : undefined}
                             >
                               {displayValue}

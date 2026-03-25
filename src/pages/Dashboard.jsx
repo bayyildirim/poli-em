@@ -86,13 +86,21 @@ export default function Dashboard() {
 
   // Policy type stats — grouped by typeGroups if defined
   const typeStats = useMemo(() => {
+    // Always read the latest typeGroups from localStorage
+    let typeGroupsData = {};
+    try {
+      typeGroupsData = JSON.parse(localStorage.getItem('policiesTypeGroups') || '{}');
+    } catch {
+      typeGroupsData = {};
+    }
+
     const grouped = {};
 
     filteredRecords.forEach(r => {
       if (r.extraction_status !== 'completed') return;
       const typeName = r.policy_type_name || 'Diğer';
       // Find which group this type belongs to (case-insensitive)
-      const groupName = Object.entries(typeGroups).find(([, types]) => 
+      const groupName = Object.entries(typeGroupsData).find(([, types]) => 
         types.some(t => t.toLowerCase() === typeName.toLowerCase())
       )?.[0];
       const key = groupName || typeName;
@@ -102,7 +110,7 @@ export default function Dashboard() {
     });
 
     return Object.values(grouped).sort((a, b) => b.count - a.count);
-  }, [filteredRecords, typeGroups]);
+  }, [filteredRecords]);
 
   // Company stats
   const companyStats = companies.map(c => {

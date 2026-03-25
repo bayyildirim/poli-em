@@ -15,6 +15,7 @@ export default function ColumnManagerTable({
   const [draggingItem, setDraggingItem] = useState(null);
   const [draggingType, setDraggingType] = useState(null);
   const [activeTab, setActiveTab] = useState('fields');
+  const [typeSearch, setTypeSearch] = useState('');
 
   // Ordered list of group names for drag-and-drop reordering
   const [groupOrder, setGroupOrder] = useState(() =>
@@ -137,6 +138,14 @@ export default function ColumnManagerTable({
 
   // ---- Type groups ----
   const usedTypes = new Set(Object.values(typeGroups || {}).flat().map(t => t.toLowerCase()));
+  const filteredPolicyTypes = (allPolicyTypes || []).filter((pt) => {
+    const search = typeSearch.trim().toLocaleLowerCase('tr-TR');
+    if (!search) return true;
+
+    return [pt.name, pt.company_name]
+      .filter(Boolean)
+      .some((value) => value.toLocaleLowerCase('tr-TR').includes(search));
+  });
 
   const handleDropOnTypeGroup = (groupName) => {
     if (draggingType && !(typeGroups[groupName] || []).some(t => t.toLowerCase() === draggingType.toLowerCase())) {
@@ -316,16 +325,31 @@ export default function ColumnManagerTable({
           </div>
 
           <div>
-            <h3 className="font-semibold mb-3 text-sm text-muted-foreground">POLİÇE TÜRLERİ (Gruplara sürükleyin)</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-              {(allPolicyTypes || []).map((pt) => {
+            <div className="flex flex-col gap-3 mb-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="font-semibold text-sm text-muted-foreground">POLİÇE TÜRLERİ (Gruplara sürükleyin)</h3>
+                <p className="text-xs text-muted-foreground mt-1">{filteredPolicyTypes.length} tür gösteriliyor</p>
+              </div>
+              <Input
+                value={typeSearch}
+                onChange={(e) => setTypeSearch(e.target.value)}
+                placeholder="Poliçe türü veya şirket ara..."
+                className="h-8 w-full sm:w-72"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+              {filteredPolicyTypes.length === 0 ? (
+                <div className="col-span-full rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                  Aramanıza uygun poliçe türü bulunamadı.
+                </div>
+              ) : filteredPolicyTypes.map((pt) => {
                 const isUsed = usedTypes.has(pt.name.toLowerCase());
                 return (
                   <div key={pt.id} draggable={!isUsed} onDragStart={() => setDraggingType(pt.name)}
-                    className={`p-3 rounded border text-xs text-center transition-all ${isUsed ? 'bg-muted/30 border-border opacity-50 cursor-not-allowed' : 'bg-white border-border hover:bg-blue-50 hover:border-blue-400 cursor-move'}`}>
-                    <p className="font-medium truncate">{pt.name}</p>
-                    {pt.company_name && <p className="text-muted-foreground text-xs mt-0.5 truncate">{pt.company_name}</p>}
-                    <p className={`text-xs mt-1 ${isUsed ? 'text-green-600' : 'text-muted-foreground'}`}>{isUsed ? 'Kullanılıyor' : 'Sürükle'}</p>
+                    className={`p-3 rounded border text-xs text-left transition-all ${isUsed ? 'bg-muted/30 border-border opacity-50 cursor-not-allowed' : 'bg-white border-border hover:bg-blue-50 hover:border-blue-400 cursor-move'}`}>
+                    <p className="font-medium whitespace-normal break-words leading-5" title={pt.name}>{pt.name}</p>
+                    {pt.company_name && <p className="text-muted-foreground text-xs mt-1 whitespace-normal break-words leading-4" title={pt.company_name}>{pt.company_name}</p>}
+                    <p className={`text-xs mt-2 ${isUsed ? 'text-green-600' : 'text-muted-foreground'}`}>{isUsed ? 'Kullanılıyor' : 'Sürükle'}</p>
                   </div>
                 );
               })}

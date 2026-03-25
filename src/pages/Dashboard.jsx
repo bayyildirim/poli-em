@@ -39,14 +39,17 @@ export default function Dashboard() {
     const handleFocus = () => {
       try {
         const updated = JSON.parse(localStorage.getItem('policiesTypeGroups') || '{}');
-        setTypeGroups(updated);
+        // Only update if value actually changed
+        if (JSON.stringify(updated) !== JSON.stringify(typeGroups)) {
+          setTypeGroups(updated);
+        }
       } catch {
-        setTypeGroups({});
+        // ignore
       }
     };
     window.addEventListener('focus', handleFocus);
     return () => window.removeEventListener('focus', handleFocus);
-  }, []);
+  }, [typeGroups]);
 
   const filteredRecords = selectedBranch === 'all'
     ? records

@@ -112,14 +112,25 @@ export default function ColumnManagerTable({
     const reordered = {};
     newOrder.forEach(k => { reordered[k] = columnGroups[k]; });
     onGroupsChange(reordered);
-    // Update visible columns order
-    const reorderedColumns = visibleColumns.map(c => {
-      if (typeof c === 'object' && reordered[c.label]) {
-        return { ...c, subColumns: reordered[c.label] };
+    // Reorder visibleColumns based on new group order
+    const reorderedCols = [];
+    visibleColumns.forEach(c => {
+      if (typeof c === 'string') {
+        reorderedCols.push(c);
+      } else if (typeof c === 'object') {
+        if (newOrder.includes(c.label)) {
+          reorderedCols.push(c);
+        }
       }
-      return c;
     });
-    onColumnsChange(reorderedColumns);
+    // Sort groups by newOrder
+    reorderedCols.sort((a, b) => {
+      if (typeof a === 'string' || typeof b === 'string') return 0;
+      const aIdx = newOrder.indexOf(a.label);
+      const bIdx = newOrder.indexOf(b.label);
+      return aIdx - bIdx;
+    });
+    onColumnsChange(reorderedCols);
   };
 
   const usedCols = new Set(Object.values(columnGroups).flat());

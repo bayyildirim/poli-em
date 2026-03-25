@@ -128,7 +128,7 @@ const withRateLimitRetry = async (operation, maxAttempts = 4) => {
       if (!isRateLimitError(error) || attempt === maxAttempts - 1) {
         throw error;
       }
-      await wait(1500 * (attempt + 1));
+      await wait(600 * (attempt + 1));
     }
   }
 
@@ -154,7 +154,7 @@ const processNextPendingRecord = async (base44, currentRecordId) => {
 
   if (!nextRecord) return;
 
-  await wait(400);
+  await wait(100);
   await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData', {
     record_id: nextRecord.id,
     file_url: nextRecord.file_url,
@@ -308,24 +308,24 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         });
       }
 
-      // Önce şirket ve türü kaydet, detay çıkarımı ikinci aşamada çalışsın
+      fields = Array.isArray(policyType.extraction_fields) ? policyType.extraction_fields : [];
+
+      if (fields.length === 0) {
+        fields = STANDARD_EXTRACTION_FIELDS;
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.update(policyType.id, {
+          extraction_fields: STANDARD_EXTRACTION_FIELDS
+        }));
+        policyType.extraction_fields = STANDARD_EXTRACTION_FIELDS;
+      }
+
       await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         company_id: company.id,
         company_name: company.name,
         policy_type_id: policyType.id,
         policy_type_name: policyType.name,
-        extraction_status: 'pending',
+        extraction_status: 'processing',
         extraction_error: null
       }));
-
-      return Response.json({
-        success: true,
-        staged: true,
-        record_id,
-        company_name: company.name,
-        policy_type_name: policyType.name,
-        message: 'Şirket ve tür belirlendi, detay çıkarımı yeniden sıraya alındı.'
-      });
     }
 
     const existingData = normalizeExistingExtractedData(record.extracted_data || {});

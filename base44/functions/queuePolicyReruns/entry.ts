@@ -17,7 +17,7 @@ const withRateLimitRetry = async (operation, maxAttempts = 6) => {
       if (!isRateLimitError(error) || attempt === maxAttempts - 1) {
         throw error;
       }
-      await wait(3000 * (attempt + 1));
+      await wait(1200 * (attempt + 1));
     }
   }
 
@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
           rerun_batch_id: rerunBatchId
         }));
         queued += 1;
-        await wait(900);
+        await wait(200);
       } catch (error) {
         console.error(`Queue error for ${recordId}:`, error.message);
         failed += 1;

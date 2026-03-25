@@ -17,7 +17,7 @@ const withRateLimitRetry = async (operation, maxAttempts = 5) => {
       if (!isRateLimitError(error) || attempt === maxAttempts - 1) {
         throw error;
       }
-      await wait(2000 * (attempt + 1));
+      await wait(800 * (attempt + 1));
     }
   }
 

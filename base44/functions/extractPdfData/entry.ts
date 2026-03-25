@@ -29,10 +29,44 @@ const hasMeaningfulValue = (value) => {
   return true;
 };
 
-const normalizeFieldKey = (value = '') => String(value).trim().toLowerCase()
+const normalizeText = (value = '') => String(value).trim().toLowerCase()
   .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
   .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
   .replace(/[^a-z0-9]/g, '');
+
+const normalizeFieldKey = (value = '') => normalizeText(value);
+
+const REFERENCE_CACHE_TTL = 5 * 60 * 1000;
+const referenceCache = {
+  expiresAt: 0,
+  companies: null,
+  policyTypes: null
+};
+
+const getReferenceData = async (base44, forceRefresh = false) => {
+  const now = Date.now();
+
+  if (!forceRefresh && referenceCache.companies && referenceCache.policyTypes && referenceCache.expiresAt > now) {
+    return {
+      companies: referenceCache.companies,
+      policyTypes: referenceCache.policyTypes
+    };
+  }
+
+  const [companies, policyTypes] = await Promise.all([
+    withRateLimitRetry(() => base44.asServiceRole.entities.Company.list()),
+    withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.list())
+  ]);
+
+  referenceCache.companies = companies || [];
+  referenceCache.policyTypes = policyTypes || [];
+  referenceCache.expiresAt = now + REFERENCE_CACHE_TTL;
+
+  return {
+    companies: referenceCache.companies,
+    policyTypes: referenceCache.policyTypes
+  };
+};
 
 const getExistingFieldValue = (data = {}, key) => {
   const candidates = new Set([key, ...(FIELD_EQUIVALENTS[key] || [])]);
@@ -102,7 +136,7 @@ const withRateLimitRetry = async (operation, maxAttempts = 4) => {
 };
 
 const getPolicyRecord = async (base44, recordId) => {
-  const records = await base44.asServiceRole.entities.PolicyRecord.filter({ id: recordId });
+  const records = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ id: recordId }, null, 1));
   return records[0] || null;
 };
 
@@ -166,9 +200,11 @@ Deno.serve(async (req) => {
       });
     }
 
-    await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-      extraction_status: 'processing'
-    });
+    if (record.extraction_status !== 'processing') {
+      await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+        extraction_status: 'processing'
+      }));
+    }
 
     let policyType;
     let company;
@@ -176,23 +212,29 @@ Deno.serve(async (req) => {
 
     // If policy_type_id is already set, use it. Otherwise, auto-detect from PDF.
     if (record.policy_type_id) {
-      const policyTypes = await base44.asServiceRole.entities.PolicyType.filter({ id: record.policy_type_id });
-      if (!policyTypes || policyTypes.length === 0) {
-        throw new Error(`Poliçe türü bulunamadı (ID: ${record.policy_type_id}). Lütfen kaydı silin ve yeniden yükleyin.`);
+      const { policyTypes: cachedPolicyTypes } = await getReferenceData(base44);
+      policyType = cachedPolicyTypes.find(item => item.id === record.policy_type_id);
+
+      if (!policyType) {
+        const policyTypes = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.filter({ id: record.policy_type_id }, null, 1));
+        if (!policyTypes || policyTypes.length === 0) {
+          throw new Error(`Poliçe türü bulunamadı (ID: ${record.policy_type_id}). Lütfen kaydı silin ve yeniden yükleyin.`);
+        }
+        policyType = policyTypes[0];
       }
-      policyType = policyTypes[0];
+
       fields = Array.isArray(policyType.extraction_fields) ? policyType.extraction_fields : [];
 
       if (fields.length === 0) {
         fields = STANDARD_EXTRACTION_FIELDS;
-        await base44.asServiceRole.entities.PolicyType.update(policyType.id, {
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.update(policyType.id, {
           extraction_fields: STANDARD_EXTRACTION_FIELDS
-        });
+        }));
+        policyType.extraction_fields = STANDARD_EXTRACTION_FIELDS;
       }
     } else {
       // Auto-detect company and policy type from PDF
-      const companies = await base44.asServiceRole.entities.Company.filter({});
-      const allPolicyTypes = await base44.asServiceRole.entities.PolicyType.filter({});
+      const { companies, policyTypes: allPolicyTypes } = await getReferenceData(base44);
       
       const companyNamesList = [...new Set(companies.map(c => c.name))].join(', ');
       const typeNamesList = [...new Set(allPolicyTypes.map(t => t.name))].join(', ');
@@ -217,46 +259,43 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         }
       });
       
-      const normalize = (s = '') => String(s).trim().toLowerCase()
-        .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
-        .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
-        .replace(/[^a-z0-9]/g, '');
-
       if (!detectionResult?.company_name || !detectionResult?.policy_type_name) {
         throw new Error('PDF içinden şirket veya poliçe türü güvenli şekilde tespit edilemedi');
       }
       
-      const detectedCompanyNorm = normalize(detectionResult.company_name);
+      const detectedCompanyNorm = normalizeText(detectionResult.company_name);
       
       // Try exact normalized match first, then partial
-      company = companies.find(c => normalize(c.name) === detectedCompanyNorm)
-        || companies.find(c => normalize(c.name).includes(detectedCompanyNorm))
-        || companies.find(c => detectedCompanyNorm.includes(normalize(c.name).replace(/sigorta|anonim|turk|sirketi|as/g, '').trim()));
+      company = companies.find(c => normalizeText(c.name) === detectedCompanyNorm)
+        || companies.find(c => normalizeText(c.name).includes(detectedCompanyNorm))
+        || companies.find(c => detectedCompanyNorm.includes(normalizeText(c.name).replace(/sigorta|anonim|turk|sirketi|as/g, '').trim()));
 
       if (!company) {
         // Last resort: create new company — but log it clearly
         console.error(`[AUTO-CREATE COMPANY] Eşleşme bulunamadı: "${detectionResult.company_name}" — yeni şirket oluşturuluyor`);
-        company = await base44.asServiceRole.entities.Company.create({
+        company = await withRateLimitRetry(() => base44.asServiceRole.entities.Company.create({
           name: detectionResult.company_name.toUpperCase(),
           is_active: true
-        });
+        }));
+        referenceCache.companies = [...(referenceCache.companies || []), company];
       }
 
       // Find or create matching policy type
-      const policyTypes = await base44.asServiceRole.entities.PolicyType.filter({ company_id: company.id });
-      const detectedTypeNorm = normalize(detectionResult.policy_type_name);
-      policyType = policyTypes.find(pt => normalize(pt.name) === detectedTypeNorm)
-        || policyTypes.find(pt => normalize(pt.name).includes(detectedTypeNorm))
-        || policyTypes.find(pt => detectedTypeNorm.includes(normalize(pt.name)));
+      const companyPolicyTypes = allPolicyTypes.filter(pt => pt.company_id === company.id);
+      const detectedTypeNorm = normalizeText(detectionResult.policy_type_name);
+      policyType = companyPolicyTypes.find(pt => normalizeText(pt.name) === detectedTypeNorm)
+        || companyPolicyTypes.find(pt => normalizeText(pt.name).includes(detectedTypeNorm))
+        || companyPolicyTypes.find(pt => detectedTypeNorm.includes(normalizeText(pt.name)));
 
       if (!policyType) {
         console.error(`[AUTO-CREATE TYPE] Eşleşme bulunamadı: "${detectionResult.policy_type_name}" — yeni tür oluşturuluyor`);
-        policyType = await base44.asServiceRole.entities.PolicyType.create({
+        policyType = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.create({
           name: detectionResult.policy_type_name,
           company_id: company.id,
           company_name: company.name,
           extraction_fields: STANDARD_EXTRACTION_FIELDS
-        });
+        }));
+        referenceCache.policyTypes = [...(referenceCache.policyTypes || []), policyType];
       }
 
       const latestRecordBeforeStaging = await getPolicyRecord(base44, record_id);
@@ -270,14 +309,14 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       }
 
       // Önce şirket ve türü kaydet, detay çıkarımı ikinci aşamada çalışsın
-      await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+      await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         company_id: company.id,
         company_name: company.name,
         policy_type_id: policyType.id,
         policy_type_name: policyType.name,
         extraction_status: 'pending',
         extraction_error: null
-      });
+      }));
 
       return Response.json({
         success: true,

@@ -130,11 +130,12 @@ export default function Policies() {
           } else {
             await base44.entities.UserSettings.create(data);
           }
-          toast.success('Ayarlar kaydedildi', { duration: 2000 });
+          console.log('Settings saved');
+          toast.success('Ayarlar kaydedildi', { duration: 4000 });
         }
       } catch (e) {
         console.error('Settings save error:', e);
-        toast.error('Ayarlar kaydedilemedi', { duration: 2000 });
+        toast.error('Ayarlar kaydedilemedi', { duration: 4000 });
       }
     };
     

@@ -107,6 +107,19 @@ export default function ProductionShareTable({
       companyBranchTotals[key] += getPrimTRY(r);
     });
 
+    // Compute branch totals (across all types, respecting branch+company filters only) for branch share
+    const branchTotals = {};
+    records.filter((r) => {
+      if (r.extraction_status !== 'completed') return false;
+      if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
+      if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
+      return true;
+    }).forEach((r) => {
+      const branchId = r.branch_id || 'unknown';
+      if (!branchTotals[branchId]) branchTotals[branchId] = 0;
+      branchTotals[branchId] += getPrimTRY(r);
+    });
+
     return Object.values(typeMap)
       .map((type) => {
         const branchRows = Object.values(type.branches)
@@ -122,9 +135,10 @@ export default function ProductionShareTable({
               .filter((c) => c.count > 0)
               .sort((a, b) => b.share - a.share);
 
+            const branchTotal = branchTotals[branch.id] || 0;
             return {
               ...branch,
-              share: type.prim > 0 ? (branch.prim / type.prim) * 100 : 0,
+              share: branchTotal > 0 ? (branch.prim / branchTotal) * 100 : 0,
               companies: companyRows,
             };
           })

@@ -9,6 +9,7 @@ import sys
 import json
 import requests
 import time
+from collections import Counter
 from pathlib import Path
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
@@ -23,6 +24,7 @@ CONFIG = {
 
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
 SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatabase"
+SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
 
 # ============================================================================
 # PDF EVENT HANDLER
@@ -163,6 +165,37 @@ def scan_and_sync(watched_folders):
     
     except Exception as e:
         print(f"[ERROR] Senkronizasyon hatası: {e}")
+
+    print(f"\n[INFO] Sistem kayıtları kontrol ediliyor...")
+    server_files = get_server_files()
+
+    local_counter = Counter()
+    local_display_names = {}
+    for pdf in all_pdfs:
+        normalized_name = pdf.name.strip().lower()
+        local_counter[normalized_name] += 1
+        local_display_names.setdefault(normalized_name, pdf.name)
+
+    server_counter = Counter()
+    for file_name in server_files:
+        normalized_name = str(file_name).strip().lower()
+        if normalized_name:
+            server_counter[normalized_name] += 1
+
+    missing_entries = []
+    for normalized_name, local_count in local_counter.items():
+        server_count = server_counter.get(normalized_name, 0)
+        if local_count > server_count:
+            missing_entries.append((local_display_names[normalized_name], local_count - server_count))
+
+    if missing_entries:
+        total_missing = sum(diff for _, diff in missing_entries)
+        print(f"[WARN] Sistemde eksik görünen dosyalar: {total_missing}")
+        for file_name, diff in sorted(missing_entries, key=lambda item: item[0].lower()):
+            suffix = f" (eksik adet: {diff})" if diff > 1 else ""
+            print(f"       - {file_name}{suffix}")
+    else:
+        print("[OK] Klasördeki tüm dosyalar sistemde görünüyor")
     
     # Özet
     print("\n" + "=" * 60)
@@ -203,6 +236,26 @@ def load_config():
     except Exception as e:
         print(f"[ERROR] Yapılandırma indirme hatası: {e}")
         return None
+
+def get_server_files():
+    """Sunucudaki kayıtlı dosya isimlerini al"""
+    try:
+        response = requests.get(
+            SERVER_FILES_URL,
+            headers={'X-Agent-Token': CONFIG['agent_token']},
+            timeout=20
+        )
+
+        if response.status_code != 200:
+            print(f"[ERROR] Sunucu dosya listesi alınamadı: {response.status_code}")
+            return []
+
+        data = response.json()
+        return data.get('files', []) or []
+
+    except Exception as e:
+        print(f"[ERROR] Sunucu dosya listesi hatası: {e}")
+        return []
 
 def main():
     print("=" * 60)

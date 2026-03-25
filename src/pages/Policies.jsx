@@ -388,8 +388,15 @@ export default function Policies() {
                         📁 {groupName}
                       </SelectItem>
                     ))}
+                    <hr className="my-1" />
                   </>
                 )}
+                {/* Individual Types */}
+                {policyTypes.map(pt => (
+                  <SelectItem key={`name:${pt.name}`} value={`name:${pt.name}`}>
+                    {pt.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <Select value={filterStatus} onValueChange={setFilterStatus}>

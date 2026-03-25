@@ -9,9 +9,12 @@ Deno.serve(async (req) => {
   } catch (_) {}
 
   try {
-    const user = await base44.auth.me();
-    if (!user || user.role !== 'admin') {
-      return Response.json({ error: 'Admin erişimi gerekli' }, { status: 403 });
+    // Agent token kontrolü
+    const agentToken = req.headers.get('X-Agent-Token');
+    const envToken = Deno.env.get('AGENT_SECRET_TOKEN');
+    
+    if (!agentToken || agentToken !== envToken) {
+      return Response.json({ error: 'Geçersiz agent token' }, { status: 401 });
     }
 
     // Get branches and all policy records

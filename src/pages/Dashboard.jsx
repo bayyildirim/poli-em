@@ -17,23 +17,18 @@ export default function Dashboard() {
   const [selectedBranch, setSelectedBranch] = useState('all');
 
   useEffect(() => {
-    Promise.all([
-      base44.entities.PolicyRecord.list('-created_date', 500),
-      base44.entities.Branch.list(),
-      base44.entities.Company.list(),
-      base44.entities.PolicyType.list(),
-    ]).then(([r, b, c, pt]) => {
-      console.log('Dashboard records:', r);
-      const completed = r.filter(x => x.extraction_status === 'completed');
-      console.log('Completed records:', completed);
-      if (completed.length > 0) {
-        console.log('First completed sample:', completed[0].extracted_data);
-      }
-      setRecords(r);
+    const loadData = async () => {
+      const b = await base44.entities.Branch.list();
+      const c = await base44.entities.Company.list();
+      const pt = await base44.entities.PolicyType.list();
+      const r = await base44.entities.PolicyRecord.list('-created_date', 500);
       setBranches(b);
       setCompanies(c);
       setPolicyTypes(pt);
-    }).finally(() => setLoading(false));
+      setRecords(r);
+      setLoading(false);
+    };
+    loadData();
   }, []);
 
   const filteredRecords = selectedBranch === 'all'

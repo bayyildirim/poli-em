@@ -140,11 +140,23 @@ export default function Policies() {
     loadData();
   };
 
+  // Build a set of matching policy_type_ids for the type filter
+  // filterType can be: 'all', 'group:GroupName', or a policy_type_id
+  const matchingTypeIds = (() => {
+    if (filterType === 'all') return null;
+    if (filterType.startsWith('group:')) {
+      const groupName = filterType.slice(6);
+      const groupTypeNames = typeGroups[groupName] || [];
+      return new Set(policyTypes.filter(pt => groupTypeNames.includes(pt.name)).map(pt => pt.id));
+    }
+    return new Set([filterType]);
+  })();
+
   const filteredAndSorted = records
     .filter(r => {
       if (filterBranch !== 'all' && r.branch_id !== filterBranch) return false;
       if (filterCompany !== 'all' && r.company_id !== filterCompany) return false;
-      if (filterType !== 'all' && r.policy_type_id !== filterType) return false;
+      if (matchingTypeIds && !matchingTypeIds.has(r.policy_type_id)) return false;
       if (filterStatus !== 'all' && r.extraction_status !== filterStatus) return false;
       if (search) {
         const s = search.toLowerCase();
@@ -326,6 +338,18 @@ export default function Policies() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tüm Türler</SelectItem>
+                {/* Type Groups */}
+                {Object.keys(typeGroups || {}).length > 0 && (
+                  <>
+                    <div className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wide border-t border-border mt-1 pt-2">Gruplar</div>
+                    {Object.keys(typeGroups).map(groupName => (
+                      <SelectItem key={`group:${groupName}`} value={`group:${groupName}`}>
+                        📁 {groupName}
+                      </SelectItem>
+                    ))}
+                    <div className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wide border-t border-border mt-1 pt-2">Bireysel Türler</div>
+                  </>
+                )}
                 {policyTypes.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
               </SelectContent>
             </Select>

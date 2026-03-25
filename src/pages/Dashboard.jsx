@@ -241,11 +241,11 @@ export default function Dashboard() {
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
-          <p className="text-muted-foreground text-sm mt-1">Şube üretim özeti</p>
+          <h1 className="text-3xl font-extrabold text-foreground tracking-tight">Dashboard</h1>
+          <p className="text-muted-foreground text-sm mt-1.5">Şube üretim özeti ve performans analizi</p>
         </div>
         <Select value={selectedBranch} onValueChange={setSelectedBranch}>
-          <SelectTrigger className="w-48">
+          <SelectTrigger className="w-52 font-medium">
             <SelectValue placeholder="Şube seç" />
           </SelectTrigger>
           <SelectContent>
@@ -259,72 +259,77 @@ export default function Dashboard() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <Card className="border-0 shadow-sm">
-          <CardContent className="p-5">
-            <div className="flex items-start justify-between">
+        <Card className="border-0 shadow-sm overflow-hidden">
+          <CardContent className="p-5 relative">
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-blue-600" />
+            <div className="flex items-start justify-between pt-1">
               <div>
-                <p className="text-sm text-muted-foreground">Toplam Poliçe</p>
-                <div className="text-3xl font-bold text-foreground mt-1">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : filteredRecords.length}</div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
+                <div className="text-3xl font-extrabold text-foreground mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : filteredRecords.length.toLocaleString('tr-TR')}</div>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                <FileText className="w-5 h-5 text-primary" />
+              <div className="w-11 h-11 rounded-xl bg-blue-50 flex items-center justify-center">
+                <FileText className="w-5 h-5 text-blue-600" />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-primary/5 to-primary/10">
-          <CardContent className="p-5">
-            <div className="flex items-start justify-between">
+        <Card className="border-0 shadow-sm overflow-hidden">
+          <CardContent className="p-5 relative">
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-indigo-500" />
+            <div className="flex items-start justify-between pt-1">
               <div>
-                <p className="text-sm text-muted-foreground">Toplam Prim</p>
-                <div className="text-2xl font-bold text-primary mt-1">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Prim</p>
+                <div className="text-2xl font-extrabold text-primary mt-2 tabular-nums">
                   {loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : formatPrim(totalPremium)}
                 </div>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
+              <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center">
                 <TrendingUp className="w-5 h-5 text-primary" />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm">
-          <CardContent className="p-5">
-            <div className="flex items-start justify-between">
+        <Card className="border-0 shadow-sm overflow-hidden">
+          <CardContent className="p-5 relative">
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-400 to-green-500" />
+            <div className="flex items-start justify-between pt-1">
               <div>
-                <p className="text-sm text-muted-foreground">Tamamlanan</p>
-                <div className="text-3xl font-bold text-green-600 mt-1">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : completedRecords.length}</div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tamamlanan</p>
+                <div className="text-3xl font-extrabold text-emerald-600 mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : completedRecords.length.toLocaleString('tr-TR')}</div>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center">
-                <CheckCircle className="w-5 h-5 text-green-600" />
+              <div className="w-11 h-11 rounded-xl bg-emerald-50 flex items-center justify-center">
+                <CheckCircle className="w-5 h-5 text-emerald-600" />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm">
-          <CardContent className="p-5">
-            <div className="flex items-start justify-between">
+        <Card className="border-0 shadow-sm overflow-hidden">
+          <CardContent className="p-5 relative">
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-400 to-orange-500" />
+            <div className="flex items-start justify-between pt-1">
               <div>
-                <p className="text-sm text-muted-foreground">Bekleyen</p>
-                <div className="text-3xl font-bold text-amber-500 mt-1">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : pendingRecords.length}</div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Bekleyen</p>
+                <div className="text-3xl font-extrabold text-amber-500 mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : pendingRecords.length.toLocaleString('tr-TR')}</div>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
+              <div className="w-11 h-11 rounded-xl bg-amber-50 flex items-center justify-center">
                 <Clock className="w-5 h-5 text-amber-500" />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm">
-          <CardContent className="p-5">
-            <div className="flex items-start justify-between">
+        <Card className="border-0 shadow-sm overflow-hidden">
+          <CardContent className="p-5 relative">
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-rose-400 to-red-500" />
+            <div className="flex items-start justify-between pt-1">
               <div>
-                <p className="text-sm text-muted-foreground">Hatalı</p>
-                <div className="text-3xl font-bold text-red-500 mt-1">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : failedRecords.length}</div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Hatalı</p>
+                <div className="text-3xl font-extrabold text-red-500 mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : failedRecords.length.toLocaleString('tr-TR')}</div>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center">
+              <div className="w-11 h-11 rounded-xl bg-red-50 flex items-center justify-center">
                 <AlertCircle className="w-5 h-5 text-red-500" />
               </div>
             </div>
@@ -336,7 +341,7 @@ export default function Dashboard() {
         {/* Branch Production Chart */}
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">Şube Bazlı Üretim</CardTitle>
+            <CardTitle className="text-lg font-bold tracking-tight">Şube Bazlı Üretim</CardTitle>
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -363,7 +368,7 @@ export default function Dashboard() {
         {/* Policy Type Chart */}
          <Card className="border-0 shadow-sm">
            <CardHeader className="pb-2 flex items-center justify-between">
-             <CardTitle className="text-base font-semibold">
+             <CardTitle className="text-lg font-bold tracking-tight">
                {selectedBranch === 'all' ? 'Poliçe Türü Dağılımı' : `Poliçe Türü - ${branches.find(b => b.id === selectedBranch)?.name}`}
              </CardTitle>
              <Button variant="ghost" size="sm" onClick={() => setExpandedTypes(!expandedTypes)} className="p-1 h-auto">
@@ -397,44 +402,46 @@ export default function Dashboard() {
 
       {/* Branch Summary Table */}
       <Card className="border-0 shadow-sm">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base font-semibold">Şube Detay Tablosu</CardTitle>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg font-bold tracking-tight">Şube Detay Tablosu</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-0 pb-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm tabular-nums">
+            <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border">
-                  <th className="text-left py-3 px-4 text-muted-foreground font-medium">Şube</th>
-                  <th className="text-right py-3 px-4 text-muted-foreground font-medium">Toplam</th>
-                  <th className="text-right py-3 px-4 text-muted-foreground font-medium">Tamamlanan</th>
-                  <th className="text-right py-3 px-4 text-muted-foreground font-medium">Bekleyen</th>
-                  <th className="text-right py-3 px-4 text-muted-foreground font-medium">Hatalı</th>
-                  <th className="text-right py-3 px-4 text-muted-foreground font-medium">Brüt Prim (TL)</th>
+                <tr className="border-b-2 border-border">
+                  <th className="text-left py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
+                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Toplam</th>
+                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Tamamlanan</th>
+                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Bekleyen</th>
+                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Hatalı</th>
+                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-border/40">
                 {loading ? (
-                  <tr><td colSpan={6} className="py-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
-                ) : branchTableStats.map(branch => (
-                  <tr key={branch.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
-                    <td className="py-3 px-4 font-medium">{branch.name}</td>
-                    <td className="py-3 px-4 text-right font-semibold">{branch.total}</td>
-                    <td className="py-3 px-4 text-right"><span className="text-green-600 font-medium">{branch.completed}</span></td>
-                    <td className="py-3 px-4 text-right"><span className="text-amber-500 font-medium">{branch.pending}</span></td>
-                    <td className="py-3 px-4 text-right"><span className="text-red-500 font-medium">{branch.failed}</span></td>
-                    <td className="py-3 px-4 text-right font-semibold text-primary">{formatPrim(branch.prim)}</td>
+                  <tr><td colSpan={6} className="py-12 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
+                ) : branchTableStats.map((branch, idx) => (
+                  <tr key={branch.id} className="hover:bg-muted/30 transition-colors">
+                    <td className="py-3.5 px-5 font-semibold">{branch.name}</td>
+                    <td className="py-3.5 px-5 text-right font-bold tabular-nums">{branch.total.toLocaleString('tr-TR')}</td>
+                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1.5 text-emerald-600 font-semibold"><span className="w-2 h-2 rounded-full bg-emerald-500" />{branch.completed.toLocaleString('tr-TR')}</span></td>
+                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1.5 text-amber-500 font-semibold"><span className="w-2 h-2 rounded-full bg-amber-400" />{branch.pending.toLocaleString('tr-TR')}</span></td>
+                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1.5 text-red-500 font-semibold"><span className="w-2 h-2 rounded-full bg-red-500" />{branch.failed.toLocaleString('tr-TR')}</span></td>
+                    <td className="py-3.5 px-5 text-right font-bold tabular-nums text-primary">{formatPrim(branch.prim)}</td>
                   </tr>
                 ))}
-                <tr className="bg-muted/40">
-                  <td className="py-3 px-4 font-bold">Genel Toplam</td>
-                  <td className="py-3 px-4 text-right font-bold">{records.length}</td>
-                  <td className="py-3 px-4 text-right font-bold text-green-600">{records.filter(r => r.extraction_status === 'completed').length}</td>
-                  <td className="py-3 px-4 text-right font-bold text-amber-500">{records.filter(r => ['pending','processing'].includes(r.extraction_status)).length}</td>
-                  <td className="py-3 px-4 text-right font-bold text-red-500">{records.filter(r => r.extraction_status === 'failed').length}</td>
-                  <td className="py-3 px-4 text-right font-bold text-primary">{formatPrim(totalPremium)}</td>
-                </tr>
               </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-border bg-muted/30">
+                  <td className="py-4 px-5 font-extrabold text-sm">Genel Toplam</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums">{records.length.toLocaleString('tr-TR')}</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-emerald-600">{records.filter(r => r.extraction_status === 'completed').length.toLocaleString('tr-TR')}</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-amber-500">{records.filter(r => ['pending','processing'].includes(r.extraction_status)).length.toLocaleString('tr-TR')}</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-red-500">{records.filter(r => r.extraction_status === 'failed').length.toLocaleString('tr-TR')}</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-primary">{formatPrim(totalPremium)}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </CardContent>
@@ -443,64 +450,64 @@ export default function Dashboard() {
       {/* Company Prim Table */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">Şirket Bazlı — Brüt Prim</CardTitle>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg font-bold tracking-tight">Şirket Bazlı — Brüt Prim</CardTitle>
           </CardHeader>
-          <CardContent>
-            <table className="w-full text-sm tabular-nums">
+          <CardContent className="px-0 pb-0">
+            <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border">
-                  <th className="text-left py-2 px-3 text-muted-foreground font-medium">Şirket</th>
-                  <th className="text-right py-2 px-3 text-muted-foreground font-medium">Adet</th>
-                  <th className="text-right py-2 px-3 text-muted-foreground font-medium">Brüt Prim</th>
+                <tr className="border-b-2 border-border">
+                  <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şirket</th>
+                  <th className="text-right py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Adet</th>
+                  <th className="text-right py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-border/40">
                 {loading ? (
-                  <tr><td colSpan={3} className="py-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
+                  <tr><td colSpan={3} className="py-12 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
                 ) : companyStats.flatMap((c) => {
                   const rows = [
                     <tr
                       key={c.id}
-                      className={`border-b border-border/50 cursor-pointer transition-colors ${selectedCompany === c.id ? 'bg-primary/5' : 'hover:bg-muted/30'}`}
+                      className={`cursor-pointer transition-colors ${selectedCompany === c.id ? 'bg-primary/5 border-l-4 border-l-primary' : 'hover:bg-muted/30 border-l-4 border-l-transparent'}`}
                       onClick={() => setSelectedCompany(selectedCompany === c.id ? 'all' : c.id)}
                     >
-                      <td className="py-2 px-3 font-medium">{c.name}</td>
-                      <td className="py-2 px-3 text-right">{c.count}</td>
-                      <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(c.prim)}</td>
+                      <td className="py-3 px-4 font-semibold">{c.name}</td>
+                      <td className="py-3 px-4 text-right tabular-nums font-medium">{c.count.toLocaleString('tr-TR')}</td>
+                      <td className="py-3 px-4 text-right font-bold tabular-nums text-primary">{formatPrim(c.prim)}</td>
                     </tr>
                   ];
 
                   if (selectedCompany === c.id) {
                     rows.push(
-                      <tr key={`detail-${c.id}`} className="bg-muted/20">
-                        <td colSpan={3} className="p-4">
+                      <tr key={`detail-${c.id}`}>
+                        <td colSpan={3} className="p-4 bg-muted/10">
                           <div className="mb-3">
-                            <h3 className="text-sm font-semibold text-foreground">{selectedCompanyName} — Şube Oranları</h3>
-                            <p className="text-xs text-muted-foreground">Şirkete tıklayınca şube dağılımı burada gösterilir.</p>
+                            <h3 className="text-sm font-bold text-foreground">{selectedCompanyName} — Şube Oranları</h3>
+                            <p className="text-xs text-muted-foreground mt-0.5">Şirkete tıklayarak şube dağılımını görüntüleyin</p>
                           </div>
-                          <div className="overflow-x-auto rounded-lg border border-border bg-background">
-                            <table className="w-full text-sm tabular-nums">
+                          <div className="overflow-x-auto rounded-lg border border-border bg-card">
+                            <table className="w-full text-sm">
                               <thead>
-                                <tr className="border-b border-border">
-                                  <th className="py-2 px-3 text-left text-muted-foreground font-medium">Şube</th>
-                                  <th className="py-2 px-3 text-right text-muted-foreground font-medium">Adet</th>
-                                  <th className="py-2 px-3 text-right text-muted-foreground font-medium">Brüt Prim</th>
-                                  <th className="py-2 px-3 text-right text-muted-foreground font-medium">Pay</th>
+                                <tr className="border-b-2 border-border">
+                                  <th className="py-2.5 px-3 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
+                                  <th className="py-2.5 px-3 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Adet</th>
+                                  <th className="py-2.5 px-3 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
+                                  <th className="py-2.5 px-3 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Pay</th>
                                 </tr>
                               </thead>
-                              <tbody>
+                              <tbody className="divide-y divide-border/40">
                                 {selectedCompanyBranchStats.map((branch) => (
-                                  <tr key={branch.id} className="border-b border-border/50 last:border-b-0">
-                                    <td className="py-2 px-3 font-medium">{branch.name}</td>
-                                    <td className="py-2 px-3 text-right">{branch.count}</td>
-                                    <td className="py-2 px-3 text-right font-medium text-primary">{formatPrim(branch.prim)}</td>
-                                    <td className="py-2 px-3 text-right font-medium">%{branch.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                                  <tr key={branch.id} className="hover:bg-muted/20 transition-colors">
+                                    <td className="py-2.5 px-3 font-semibold">{branch.name}</td>
+                                    <td className="py-2.5 px-3 text-right tabular-nums">{branch.count.toLocaleString('tr-TR')}</td>
+                                    <td className="py-2.5 px-3 text-right font-semibold tabular-nums text-primary">{formatPrim(branch.prim)}</td>
+                                    <td className="py-2.5 px-3 text-right font-bold tabular-nums">%{branch.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
                                   </tr>
                                 ))}
                                 {selectedCompanyBranchStats.length === 0 && (
                                   <tr>
-                                    <td colSpan={4} className="py-4 text-center text-xs text-muted-foreground">Bu şirket için şube verisi bulunamadı.</td>
+                                    <td colSpan={4} className="py-6 text-center text-xs text-muted-foreground">Bu şirket için şube verisi bulunamadı.</td>
                                   </tr>
                                 )}
                               </tbody>
@@ -513,36 +520,42 @@ export default function Dashboard() {
 
                   return rows;
                 })}
-                {companyStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Tanımlı şirket yok</td></tr>}
+                {companyStats.length === 0 && <tr><td colSpan={3} className="py-8 text-center text-muted-foreground text-xs">Tanımlı şirket yok</td></tr>}
               </tbody>
             </table>
           </CardContent>
         </Card>
 
         <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">Toplam Üretim Payı</CardTitle>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg font-bold tracking-tight">Toplam Üretim Payı</CardTitle>
           </CardHeader>
-          <CardContent>
-            <table className="w-full text-sm tabular-nums">
+          <CardContent className="px-0 pb-0">
+            <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border">
-                  <th className="text-left py-2 px-3 text-muted-foreground font-medium">Şirket</th>
-                  <th className="text-right py-2 px-3 text-muted-foreground font-medium">Pay</th>
-                  <th className="text-right py-2 px-3 text-muted-foreground font-medium">Brüt Prim</th>
+                <tr className="border-b-2 border-border">
+                  <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şirket</th>
+                  <th className="text-right py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Pay</th>
+                  <th className="text-right py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
+                  <th className="py-3 px-4 w-28"></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-border/40">
                 {loading ? (
-                  <tr><td colSpan={3} className="py-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
+                  <tr><td colSpan={4} className="py-12 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
                 ) : companyShareStats.map((company) => (
-                  <tr key={company.id} className="border-b border-border/50 last:border-b-0">
-                    <td className="py-2 px-3 font-medium">{company.name}</td>
-                    <td className="py-2 px-3 text-right font-semibold">%{company.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
-                    <td className="py-2 px-3 text-right font-semibold text-primary">{formatPrim(company.prim)}</td>
+                  <tr key={company.id} className="hover:bg-muted/20 transition-colors">
+                    <td className="py-3 px-4 font-semibold">{company.name}</td>
+                    <td className="py-3 px-4 text-right font-bold tabular-nums text-primary">%{company.share.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                    <td className="py-3 px-4 text-right font-semibold tabular-nums">{formatPrim(company.prim)}</td>
+                    <td className="py-3 px-4 w-28">
+                      <div className="h-2 rounded-full bg-muted/60 overflow-hidden">
+                        <div className="h-full rounded-full bg-gradient-to-r from-primary to-indigo-500 transition-all duration-500" style={{ width: `${Math.min(company.share, 100)}%` }} />
+                      </div>
+                    </td>
                   </tr>
                 ))}
-                {companyShareStats.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground text-xs">Pay hesaplanacak veri yok</td></tr>}
+                {companyShareStats.length === 0 && <tr><td colSpan={4} className="py-8 text-center text-muted-foreground text-xs">Pay hesaplanacak veri yok</td></tr>}
               </tbody>
             </table>
           </CardContent>

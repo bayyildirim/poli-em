@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Download, Copy, Check, Terminal, FolderOpen, Key, Link, AlertCircle } from 'lucide-react';
+import { Download, Copy, Check, Terminal, FolderOpen, Key, Link, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -44,6 +45,8 @@ const CodeBlock = ({ code, language = 'bash' }) => {
 export default function WatcherSetup() {
   const [branches, setBranches] = useState([]);
   const [selectedBranch, setSelectedBranch] = useState(null);
+  const [syncLoading, setSyncLoading] = useState(false);
+  const [syncResult, setSyncResult] = useState(null);
 
   useEffect(() => {
     base44.entities.Branch.list().then(b => {
@@ -55,6 +58,22 @@ export default function WatcherSetup() {
 
   const downloadScript = () => {
     window.open('/watcher.py', '_blank');
+  };
+
+  const handleSync = async () => {
+    setSyncLoading(true);
+    setSyncResult(null);
+    try {
+      const res = await base44.functions.invoke('syncFolderWithDatabase', {});
+      setSyncResult(res.data);
+      if (res.data.success) {
+        toast.success(`Senkronizasyon tamamlandı: ${res.data.removed} kayıt silindi`);
+      }
+    } catch (e) {
+      toast.error('Senkronizasyon başarısız: ' + e.message);
+    } finally {
+      setSyncLoading(false);
+    }
   };
 
   const configExample = `CONFIG = {
@@ -141,6 +160,48 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
         </CardContent>
       </Card>
 
+      <Card className="border-0 shadow-sm bg-gradient-to-r from-blue-50 to-blue-100/50">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-base">Klasör Senkronizasyonu</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Sistemde olan ama klasörde olmayan dosyaları kontrol edin. Silinmiş dosyaların kayıtlarını otomatik temizleyebilirsiniz.
+          </p>
+          <Button 
+            onClick={handleSync} 
+            disabled={syncLoading}
+            className="gap-2"
+          >
+            {syncLoading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Senkronize Ediliyor...
+              </>
+            ) : (
+              <>
+                <RefreshCw className="w-4 h-4" />
+                Senkronizasyonu Başlat
+              </>
+            )}
+          </Button>
+          
+          {syncResult && (
+            <div className="p-3 bg-white rounded-lg border border-blue-200 space-y-2">
+              <p className="text-sm font-medium">
+                ✓ {syncResult.removed} dosya kaydı silindi
+              </p>
+              {syncResult.details?.length > 0 && (
+                <div className="space-y-1 max-h-48 overflow-y-auto">
+                  {syncResult.details.map((detail, i) => (
+                    <p key={i} className="text-xs text-muted-foreground">{detail}</p>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
     </div>
   );

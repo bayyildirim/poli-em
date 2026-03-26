@@ -56,12 +56,17 @@ Deno.serve(async (req) => {
     let failed = 0;
 
     const stalePendingCutoff = Date.now() - 90 * 1000;
-    const currentRecords = await Promise.all(
-      recordIds.map(async (recordId) => {
+    const currentRecords = [];
+    for (const recordId of recordIds) {
+      try {
         const records = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ id: recordId }, null, 1));
-        return records[0] || null;
-      })
-    );
+        currentRecords.push(records[0] || null);
+        await wait(300);
+      } catch (error) {
+        console.error(`Fetch error for ${recordId}:`, error.message);
+        currentRecords.push(null);
+      }
+    }
 
     const recordsToQueue = currentRecords.filter(record => {
       if (!record) {

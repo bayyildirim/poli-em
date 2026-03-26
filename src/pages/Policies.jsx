@@ -872,7 +872,7 @@ export default function Policies() {
                 const status = STATUS_CONFIG[r.extraction_status] || STATUS_CONFIG.pending;
                 const StatusIcon = status.icon;
                 return (
-                  <tr key={r.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
+                  <tr key={r.id} className={`border-b border-border/50 hover:bg-muted/20 transition-colors ${r.extraction_status === 'processing' ? 'animate-pulse bg-blue-50/50' : r.extraction_status === 'pending' ? 'bg-amber-50/30' : ''}`}>
                     {visibleColumns.find(c => c === 'file_name') && (
                        <td className="py-1.5 px-3 max-w-[250px]">
                          <div className="flex items-center gap-1.5">

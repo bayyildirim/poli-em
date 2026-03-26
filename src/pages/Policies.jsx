@@ -688,7 +688,7 @@ export default function Policies() {
                 <SelectItem value="failed">Hatalı</SelectItem>
               </SelectContent>
             </Select>
-            {(user?.role === 'admin' || user?.role === 'operator') && filteredAndSorted.some(r => ['failed', 'processing'].includes(r.extraction_status)) && (
+            {(user?.role === 'admin' || user?.role === 'operator') && (
               <Button
                 variant="outline"
                 size="sm"

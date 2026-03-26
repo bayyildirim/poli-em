@@ -27,11 +27,7 @@ function ColumnWidthButton({ colKey, colWidths, setColWidths }) {
 
   const commitEdit = () => {
     const num = Math.max(50, parseInt(val) || 50);
-    setColWidths(prev => {
-      const updated = { ...prev, [colKey]: num };
-      localStorage.setItem('policiesColWidths', JSON.stringify(updated));
-      return updated;
-    });
+    setColWidths(prev => ({ ...prev, [colKey]: num }));
     setEditing(false);
   };
 

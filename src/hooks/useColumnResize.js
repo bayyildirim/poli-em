@@ -1,18 +1,27 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 
 export default function useColumnResize(initialWidths) {
   const [colWidths, setColWidths] = useState(() => {
     const saved = localStorage.getItem('policiesColWidths');
-    return saved ? JSON.parse(saved) : initialWidths;
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      // Merge saved with initial so new columns get defaults
+      return { ...initialWidths, ...parsed };
+    }
+    return initialWidths;
   });
-  const dragging = useRef(null);
+
+  const colWidthsRef = useRef(colWidths);
+  useEffect(() => {
+    colWidthsRef.current = colWidths;
+  }, [colWidths]);
 
   const onMouseDown = useCallback((colKey, e) => {
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
-    const startWidth = colWidths[colKey] || 120;
-    dragging.current = colKey;
+    const startWidth = colWidthsRef.current[colKey] || 120;
+
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
 
@@ -26,7 +35,6 @@ export default function useColumnResize(initialWidths) {
     };
 
     const onUp = () => {
-      dragging.current = null;
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
       window.removeEventListener('mousemove', onMove);
@@ -35,7 +43,7 @@ export default function useColumnResize(initialWidths) {
 
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
-  }, [colWidths]);
+  }, []);
 
   return { colWidths, onMouseDown };
 }

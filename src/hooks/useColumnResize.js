@@ -5,59 +5,50 @@ export default function useColumnResize(initialWidths) {
     const saved = localStorage.getItem('policiesColWidths');
     if (saved) {
       const parsed = JSON.parse(saved);
-      // Merge saved with initial so new columns get defaults
       return { ...initialWidths, ...parsed };
     }
     return initialWidths;
   });
 
-  const colWidthsRef = useRef(colWidths);
-  useEffect(() => {
-    colWidthsRef.current = colWidths;
-  }, [colWidths]);
+  const dragRef = useRef(null); // { colKey, startX, startWidth }
 
-  const draggingRef = useRef(false);
-
-  const onMouseDown = useCallback((colKey, e) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const startX = e.clientX;
-    const startWidth = colWidthsRef.current[colKey] || 120;
-    draggingRef.current = true;
-
+  const onResizeStart = useCallback((colKey, clientX) => {
+    const currentWidths = { ...colWidths };
+    // Read latest from state via functional approach
+    setColWidths(prev => {
+      dragRef.current = { colKey, startX: clientX, startWidth: prev[colKey] || 120 };
+      return prev;
+    });
     document.body.style.userSelect = 'none';
     document.body.style.cursor = 'col-resize';
+  }, []);
 
-    const onMove = (me) => {
-      if (!draggingRef.current) return;
-      me.preventDefault();
-      me.stopPropagation();
-      const delta = me.clientX - startX;
-      const newWidth = Math.max(50, startWidth + delta);
+  useEffect(() => {
+    const onMove = (e) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const delta = e.detail.clientX - drag.startX;
+      const newWidth = Math.max(50, drag.startWidth + delta);
       setColWidths(prev => {
-        const updated = { ...prev, [colKey]: newWidth };
+        const updated = { ...prev, [drag.colKey]: newWidth };
         localStorage.setItem('policiesColWidths', JSON.stringify(updated));
         return updated;
       });
     };
 
-    const onUp = () => {
-      draggingRef.current = false;
+    const onEnd = () => {
+      dragRef.current = null;
       document.body.style.userSelect = '';
       document.body.style.cursor = '';
-      document.removeEventListener('pointermove', onMove, true);
-      document.removeEventListener('pointerup', onUp, true);
-      document.removeEventListener('mousemove', onMove, true);
-      document.removeEventListener('mouseup', onUp, true);
     };
 
-    // Listen to both pointer and mouse events for maximum compatibility
-    document.addEventListener('pointermove', onMove, true);
-    document.addEventListener('pointerup', onUp, true);
-    document.addEventListener('mousemove', onMove, true);
-    document.addEventListener('mouseup', onUp, true);
+    window.addEventListener('col-resize-move', onMove);
+    window.addEventListener('col-resize-end', onEnd);
+    return () => {
+      window.removeEventListener('col-resize-move', onMove);
+      window.removeEventListener('col-resize-end', onEnd);
+    };
   }, []);
 
-  return { colWidths, onMouseDown };
+  return { colWidths, onResizeStart };
 }

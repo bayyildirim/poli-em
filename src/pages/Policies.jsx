@@ -873,7 +873,7 @@ export default function Policies() {
                         const showCurrency = paraBirimi && !['TRY', 'TL', 'TR'].includes(paraBirimi);
 
                         return (
-                          <td key={group.label} className={`py-1.5 px-3 ${isNumber ? 'text-right' : ''}`}>
+                          <td key={group.label} className={`py-1.5 px-3 overflow-hidden ${isNumber ? 'text-right' : ''}`}>
                             <span
                               className={`block pr-3 truncate ${isPrimGroup && displayValue !== '—' ? 'font-semibold text-foreground text-sm' : ''} ${values.length === 0 && !isPrimGroup ? "text-muted-foreground/40" : ""}`}
                               title={values.length > 0 ? String(values[0]) : undefined}

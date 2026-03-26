@@ -18,7 +18,7 @@ import ColumnManagerTable from '@/components/ColumnManagerTable';
 function ResizeHandle({ colKey, onMouseDown }) {
   return (
     <div
-      onPointerDown={(e) => {
+      onMouseDown={(e) => {
         e.preventDefault();
         e.stopPropagation();
         onMouseDown(colKey, e);
@@ -34,7 +34,7 @@ function ResizeHandle({ colKey, onMouseDown }) {
         zIndex: 50,
         userSelect: 'none',
         touchAction: 'none',
-        background: 'rgba(0,100,255,0.08)',
+        background: 'rgba(0,100,255,0.15)',
       }}
     />
   );

@@ -22,14 +22,16 @@ export default function useColumnResize(initialWidths) {
     e.preventDefault();
     e.stopPropagation();
 
-    const target = e.currentTarget;
-    target.setPointerCapture(e.pointerId);
-
     const startX = e.clientX;
     const startWidth = colWidthsRef.current[colKey] || 120;
     draggingRef.current = true;
 
+    // Disable text selection during drag
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'col-resize';
+
     const onMove = (me) => {
+      if (!draggingRef.current) return;
       me.preventDefault();
       me.stopPropagation();
       const delta = me.clientX - startX;
@@ -41,15 +43,16 @@ export default function useColumnResize(initialWidths) {
       });
     };
 
-    const onUp = (me) => {
+    const onUp = () => {
       draggingRef.current = false;
-      target.releasePointerCapture(me.pointerId);
-      target.removeEventListener('pointermove', onMove);
-      target.removeEventListener('pointerup', onUp);
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+      document.removeEventListener('mousemove', onMove, true);
+      document.removeEventListener('mouseup', onUp, true);
     };
 
-    target.addEventListener('pointermove', onMove);
-    target.addEventListener('pointerup', onUp);
+    document.addEventListener('mousemove', onMove, true);
+    document.addEventListener('mouseup', onUp, true);
   }, []);
 
   return { colWidths, onMouseDown };

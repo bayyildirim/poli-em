@@ -335,6 +335,18 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
     }
 
     const existingData = normalizeExistingExtractedData(record.extracted_data || {});
+
+    // Allianz sağlık poliçelerinde düzenleme_tarihi her zaman çıkarılmalı
+    const recCompanyName = (record.company_name || company?.name || '').toLocaleLowerCase('tr-TR');
+    const recTypeName = (record.policy_type_name || policyType?.name || '').toLocaleLowerCase('tr-TR');
+    const isAllianzSaglik = recCompanyName.includes('allianz') && (recTypeName.includes('sağlık') || recTypeName.includes('saglik') || recTypeName.includes('tamamlayıcı') || recTypeName.includes('tamamlayici'));
+
+    if (isAllianzSaglik) {
+      // Düzenleme tarihini zorla yeniden çıkar
+      delete existingData['düzenleme_tarihi'];
+      delete existingData['duzenleme_tarihi'];
+    }
+
     const missingFields = fields.filter((field) => !hasMeaningfulValue(getExistingFieldValue(existingData, field.key)));
     const shouldExtractCurrencyFields = !hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi')) || !hasMeaningfulValue(getExistingFieldValue(existingData, 'kur'));
 
@@ -424,10 +436,6 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
     };
 
     // Allianz sağlık poliçelerinde düzenleme tarihini başlangıç tarihi olarak kullan
-    const companyName = (record.company_name || company?.name || '').toLocaleLowerCase('tr-TR');
-    const typeName = (record.policy_type_name || policyType?.name || '').toLocaleLowerCase('tr-TR');
-    const isAllianzSaglik = companyName.includes('allianz') && (typeName.includes('sağlık') || typeName.includes('saglik') || typeName.includes('tamamlayıcı') || typeName.includes('tamamlayici'));
-
     if (isAllianzSaglik) {
       const duzenleme = mergedData['düzenleme_tarihi'] || mergedData['duzenleme_tarihi'];
       if (hasMeaningfulValue(duzenleme)) {

@@ -104,7 +104,7 @@ export default function Policies() {
         settings?.visible_columns || localStorage.getItem(`${storagePrefix}:visible_columns`),
         DEFAULT_VISIBLE_COLUMNS
       );
-      const nextVisibleColumns = isValidVisibleColumns(parsedVisibleColumns) ? parsedVisibleColumns : DEFAULT_VISIBLE_COLUMNS;
+      let nextVisibleColumns = isValidVisibleColumns(parsedVisibleColumns) ? parsedVisibleColumns : DEFAULT_VISIBLE_COLUMNS;
 
       if (!mounted) return;
 

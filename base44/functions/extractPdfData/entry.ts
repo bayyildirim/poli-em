@@ -345,6 +345,18 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       // Düzenleme tarihini zorla yeniden çıkar
       delete existingData['düzenleme_tarihi'];
       delete existingData['duzenleme_tarihi'];
+
+      // Düzenleme tarihi alanını extraction fields'e ekle (yoksa)
+      const hasDuzenlemeField = fields.some(f => f.key === 'düzenleme_tarihi' || f.key === 'duzenleme_tarihi');
+      if (!hasDuzenlemeField) {
+        fields = [...fields, {
+          key: 'düzenleme_tarihi',
+          label: 'Düzenleme Tarihi',
+          type: 'date',
+          extraction_hint: 'Poliçenin düzenlenme/tanzim tarihi. "... tarihinde düzenlenmiştir" gibi ifadelerde geçen tarih',
+          is_required: false
+        }];
+      }
     }
 
     const missingFields = fields.filter((field) => !hasMeaningfulValue(getExistingFieldValue(existingData, field.key)));
@@ -435,15 +447,16 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       ...result
     };
 
-    // Allianz sağlık poliçelerinde düzenleme tarihini başlangıç tarihi olarak kullan
+    const normalizedData = normalizeExistingExtractedData(mergedData);
+
+    // Allianz sağlık poliçelerinde düzenleme tarihini başlangıç tarihi olarak kullan (normalize sonrası)
     if (isAllianzSaglik) {
-      const duzenleme = mergedData['düzenleme_tarihi'] || mergedData['duzenleme_tarihi'];
+      const duzenleme = normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
       if (hasMeaningfulValue(duzenleme)) {
-        mergedData.baslangic_tarihi = duzenleme;
+        normalizedData.baslangic_tarihi = duzenleme;
+        normalizedData['başlangıç_tarihi'] = duzenleme;
       }
     }
-
-    const normalizedData = normalizeExistingExtractedData(mergedData);
 
     const latestRecordBeforeComplete = await getPolicyRecord(base44, record_id);
     if (isStaleRerun(latestRecordBeforeComplete, rerun_batch_id)) {

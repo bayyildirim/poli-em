@@ -92,7 +92,7 @@ export default function Policies() {
       const dbSettings = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'policies' }, '', 1);
       const settings = dbSettings[0];
 
-      const nextColumnGroups = parseValue(
+      let nextColumnGroups = parseValue(
         settings?.column_groups || localStorage.getItem(`${storagePrefix}:column_groups`),
         DEFAULT_COLUMN_GROUPS
       );

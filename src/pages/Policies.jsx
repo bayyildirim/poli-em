@@ -16,25 +16,33 @@ import UploadModal from '@/components/UploadModal';
 import ColumnManagerTable from '@/components/ColumnManagerTable';
 
 function ResizeHandle({ colKey, onMouseDown }) {
+  const handleDown = (e) => {
+    console.log('ResizeHandle EVENT FIRED', colKey, e.type);
+    e.preventDefault();
+    e.stopPropagation();
+    onMouseDown(colKey, e);
+  };
+
   return (
     <div
-      onMouseDown={(e) => {
-        e.preventDefault();
+      onMouseDown={handleDown}
+      onPointerDown={handleDown}
+      onTouchStart={handleDown}
+      onClick={(e) => {
+        console.log('ResizeHandle CLICK', colKey);
         e.stopPropagation();
-        onMouseDown(colKey, e);
       }}
-      onClick={(e) => e.stopPropagation()}
       style={{
         position: 'absolute',
         right: 0,
         top: 0,
         bottom: 0,
-        width: 12,
+        width: 16,
         cursor: 'col-resize',
         zIndex: 50,
         userSelect: 'none',
         touchAction: 'none',
-        background: 'rgba(0,100,255,0.15)',
+        background: 'rgba(255,0,0,0.3)',
       }}
     />
   );

@@ -15,37 +15,31 @@ import PolicyDetailModal from '@/components/PolicyDetailModal';
 import UploadModal from '@/components/UploadModal';
 import ColumnManagerTable from '@/components/ColumnManagerTable';
 
-const ResizeHandle = ({ colKey, onMouseDown }) => (
-  <div
-    onMouseDown={(e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      onMouseDown(colKey, e);
-    }}
-    onClick={(e) => e.stopPropagation()}
-    style={{
-      position: 'absolute',
-      right: 0,
-      top: 0,
-      width: 8,
-      height: '100%',
-      cursor: 'col-resize',
-      zIndex: 30,
-      userSelect: 'none',
-      touchAction: 'none',
-    }}
-  >
-    <div style={{
-      position: 'absolute',
-      right: 3,
-      top: '20%',
-      width: 2,
-      height: '60%',
-      borderRadius: 2,
-      backgroundColor: 'hsl(var(--border))',
-    }} />
-  </div>
-);
+function ResizeHandle({ colKey, onMouseDown }) {
+  return (
+    <div
+      onMouseDown={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        console.log('RESIZE mousedown', colKey);
+        onMouseDown(colKey, e);
+      }}
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        position: 'absolute',
+        right: 0,
+        top: 0,
+        bottom: 0,
+        width: 12,
+        cursor: 'col-resize',
+        zIndex: 50,
+        userSelect: 'none',
+        touchAction: 'none',
+        background: 'rgba(0,100,255,0.08)',
+      }}
+    />
+  );
+}
 
 const STATUS_CONFIG = {
   completed: { label: 'Tamamlandı', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },

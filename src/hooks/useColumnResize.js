@@ -26,6 +26,7 @@ export default function useColumnResize(initialWidths) {
     document.body.style.userSelect = 'none';
 
     const onMove = (me) => {
+      me.preventDefault();
       const newWidth = Math.max(50, startWidth + me.clientX - startX);
       setColWidths(prev => {
         const updated = { ...prev, [colKey]: newWidth };
@@ -37,12 +38,12 @@ export default function useColumnResize(initialWidths) {
     const onUp = () => {
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      document.removeEventListener('mousemove', onMove, true);
+      document.removeEventListener('mouseup', onUp, true);
     };
 
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    document.addEventListener('mousemove', onMove, true);
+    document.addEventListener('mouseup', onUp, true);
   }, []);
 
   return { colWidths, onMouseDown };

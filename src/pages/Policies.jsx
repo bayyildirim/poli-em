@@ -15,6 +15,17 @@ import PolicyDetailModal from '@/components/PolicyDetailModal';
 import UploadModal from '@/components/UploadModal';
 import ColumnManagerTable from '@/components/ColumnManagerTable';
 
+const ResizeHandle = ({ colKey, onMouseDown, alwaysVisible = false }) => (
+  <div
+    onMouseDown={(e) => onMouseDown(colKey, e)}
+    onClick={(e) => e.stopPropagation()}
+    className={`absolute right-0 top-0 z-20 h-full w-6 cursor-col-resize touch-none flex items-center justify-center ${alwaysVisible ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 hover:opacity-100'} transition-opacity`}
+    style={{ userSelect: 'none' }}
+  >
+    <div className="w-0.5 h-3/5 rounded bg-border" />
+  </div>
+);
+
 const STATUS_CONFIG = {
   completed: { label: 'Tamamlandı', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
   processing: { label: 'İşleniyor', icon: Loader2, color: 'text-blue-600', bg: 'bg-blue-100', spin: true },
@@ -452,17 +463,6 @@ export default function Policies() {
     durum: 90, tarih: 85, actions: 80,
   });
 
-  const ResizeHandle = ({ colKey, alwaysVisible = false }) => (
-    <span
-      onMouseDown={(e) => onMouseDown(colKey, e)}
-      onClick={(e) => e.stopPropagation()}
-      className={`absolute right-0 top-0 z-20 h-full w-4 cursor-col-resize touch-none flex items-center justify-center ${alwaysVisible ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 hover:opacity-100'} transition-opacity`}
-      style={{ userSelect: 'none' }}
-    >
-      <span className="w-px h-full bg-border/80" />
-    </span>
-  );
-
   const SortIcon = ({ field }) => {
     if (sortField !== field) return <ChevronUp className="w-3 h-3 opacity-20" />;
     return sortDir === 'asc'
@@ -764,41 +764,41 @@ export default function Policies() {
                 {visibleColumns.find(c => c === 'file_name') && (
                   <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.file_name, minWidth: 50 }} onClick={() => handleSort('file_name')}>
                     <div className="flex items-center gap-1">Dosya <SortIcon field="file_name" /></div>
-                    <ResizeHandle colKey="file_name" />
+                    <ResizeHandle colKey="file_name" onMouseDown={onMouseDown} />
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'branch_name') && (
                   <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.branch_name, minWidth: 50 }} onClick={() => handleSort('branch_name')}>
                     <div className="flex items-center gap-1">Şube <SortIcon field="branch_name" /></div>
-                    <ResizeHandle colKey="branch_name" />
+                    <ResizeHandle colKey="branch_name" onMouseDown={onMouseDown} />
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'company_name') && (
                   <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.company_name, minWidth: 50 }} onClick={() => handleSort('company_name')}>
                     <div className="flex items-center gap-1">Şirket <SortIcon field="company_name" /></div>
-                    <ResizeHandle colKey="company_name" />
+                    <ResizeHandle colKey="company_name" onMouseDown={onMouseDown} />
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'policy_type_name') && (
                   <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.policy_type_name, minWidth: 50 }} onClick={() => handleSort('policy_type_name')}>
                     <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
-                    <ResizeHandle colKey="policy_type_name" />
+                    <ResizeHandle colKey="policy_type_name" onMouseDown={onMouseDown} />
                   </th>
                 )}
                 {visibleColumns.filter(col => typeof col === 'object').map(col => (
                   <th key={col.label} className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground" style={{ width: colWidths[col.label] || 120, minWidth: 50 }}>
                     {col.label}
-                    <ResizeHandle colKey={col.label} />
+                    <ResizeHandle colKey={col.label} onMouseDown={onMouseDown} />
                   </th>
                 ))}
 
                 <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground" style={{ width: colWidths.durum, minWidth: 50 }}>
                   Durum
-                  <ResizeHandle colKey="durum" />
+                  <ResizeHandle colKey="durum" onMouseDown={onMouseDown} />
                 </th>
                 <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.tarih, minWidth: 50 }} onClick={() => handleSort('created_date')}>
                   <div className="flex items-center gap-1">Tarih <SortIcon field="created_date" /></div>
-                  <ResizeHandle colKey="tarih" />
+                  <ResizeHandle colKey="tarih" onMouseDown={onMouseDown} />
                 </th>
                 <th className="py-1.5 px-3" style={{ width: colWidths.actions }}></th>
               </tr>
@@ -829,19 +829,19 @@ export default function Policies() {
                            <FileText className="w-3 h-3 text-muted-foreground shrink-0" />
                            <span className="text-muted-foreground">{r.file_name || 'Adsız'}</span>
                          </div>
-                         <ResizeHandle colKey="file_name" alwaysVisible />
+                         <ResizeHandle colKey="file_name" onMouseDown={onMouseDown} alwaysVisible />
                        </td>
                      )}
                     {visibleColumns.find(c => c === 'branch_name') && (
                       <td className="relative group py-1.5 px-3" style={{ width: colWidths.branch_name, minWidth: 50 }}>
                         <span className="font-medium pr-3 block">{r.branch_name || '-'}</span>
-                        <ResizeHandle colKey="branch_name" alwaysVisible />
+                        <ResizeHandle colKey="branch_name" onMouseDown={onMouseDown} alwaysVisible />
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'company_name') && (
                       <td className="relative group py-1.5 px-3 text-muted-foreground" style={{ width: colWidths.company_name, minWidth: 50 }}>
                         <span className="pr-3 block">{r.company_name || '-'}</span>
-                        <ResizeHandle colKey="company_name" alwaysVisible />
+                        <ResizeHandle colKey="company_name" onMouseDown={onMouseDown} alwaysVisible />
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'policy_type_name') && (
@@ -849,7 +849,7 @@ export default function Policies() {
                         <span className={`text-xs font-semibold pr-3 block ${getPolicyTypeTextClass(r.policy_type_name)}`}>
                           {Object.entries(typeGroups || {}).find(([, types]) => types.some(t => t.toLowerCase() === r.policy_type_name?.toLowerCase()))?.[0] || r.policy_type_name || '-'}
                         </span>
-                        <ResizeHandle colKey="policy_type_name" alwaysVisible />
+                        <ResizeHandle colKey="policy_type_name" onMouseDown={onMouseDown} alwaysVisible />
                       </td>
                     )}
                     {visibleColumns.filter(col => typeof col === 'object').map(group => {
@@ -899,7 +899,7 @@ export default function Policies() {
                               {displayValue}
                               {showCurrency && <span className="ml-1 text-xs text-blue-500 font-semibold">({paraBirimi})</span>}
                             </span>
-                            <ResizeHandle colKey={group.label} alwaysVisible />
+                            <ResizeHandle colKey={group.label} onMouseDown={onMouseDown} alwaysVisible />
                           </td>
                         );
                       })}
@@ -909,7 +909,7 @@ export default function Policies() {
                         <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
                         {status.label}
                       </div>
-                      <ResizeHandle colKey="durum" alwaysVisible />
+                      <ResizeHandle colKey="durum" onMouseDown={onMouseDown} alwaysVisible />
                     </td>
                     <td className="relative group py-1.5 px-3 text-muted-foreground whitespace-nowrap" style={{ width: colWidths.tarih, minWidth: 50 }}>
                       {r.created_date ? (() => {
@@ -919,7 +919,7 @@ export default function Policies() {
                         const year = date.getFullYear();
                         return `${day}-${month}-${year}`;
                       })() : '-'}
-                      <ResizeHandle colKey="tarih" alwaysVisible />
+                      <ResizeHandle colKey="tarih" onMouseDown={onMouseDown} alwaysVisible />
                     </td>
                     <td className="py-1.5 px-3">
                       <div className="flex items-center gap-0.5">

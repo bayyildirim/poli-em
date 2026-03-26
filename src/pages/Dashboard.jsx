@@ -6,8 +6,7 @@ import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loade
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
-import BranchPerformanceTable from '@/components/dashboard/BranchPerformanceTable';
+
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
@@ -448,22 +447,7 @@ export default function Dashboard() {
         </CardContent>
       </Card>
 
-      <BranchPerformanceTable
-        records={records}
-        branches={branches}
-        loading={loading}
-        getPrimTRY={getPrimTRY}
-      />
 
-      <ProductionShareTable
-        records={records}
-        branches={branches}
-        companies={companies}
-        loading={loading}
-        getDashboardTypeName={getDashboardTypeName}
-        getPrimTRY={getPrimTRY}
-        formatPrim={formatPrim}
-      />
     </div>
   );
 }

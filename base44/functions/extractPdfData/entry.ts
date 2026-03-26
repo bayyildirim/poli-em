@@ -381,14 +381,6 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         });
       }
 
-      // Poliçe türünde tanımlı olmayan standart alanlar için "NULL" yaz
-      const typeFieldKeysSkip = new Set(fields.map(f => f.key));
-      for (const stdField of STANDARD_EXTRACTION_FIELDS) {
-        if (!typeFieldKeysSkip.has(stdField.key) && !hasMeaningfulValue(existingData[stdField.key])) {
-          existingData[stdField.key] = 'NULL';
-        }
-      }
-
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         extracted_data: existingData,
         extraction_status: 'completed',
@@ -471,14 +463,6 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       if (hasMeaningfulValue(duzenleme)) {
         normalizedData.baslangic_tarihi = duzenleme;
         normalizedData['başlangıç_tarihi'] = duzenleme;
-      }
-    }
-
-    // Poliçe türünde tanımlı olmayan standart alanlar için "NULL" yaz
-    const typeFieldKeys = new Set(fields.map(f => f.key));
-    for (const stdField of STANDARD_EXTRACTION_FIELDS) {
-      if (!typeFieldKeys.has(stdField.key) && !hasMeaningfulValue(normalizedData[stdField.key])) {
-        normalizedData[stdField.key] = 'NULL';
       }
     }
 

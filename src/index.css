@@ -86,7 +86,8 @@
   .policies-table th,
   .policies-table td {
     @apply border-r border-border whitespace-nowrap;
-    overflow: visible;
+    overflow: hidden;
+    text-overflow: ellipsis;
     position: relative;
   }
   

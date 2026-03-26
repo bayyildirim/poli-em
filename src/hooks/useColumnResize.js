@@ -16,18 +16,24 @@ export default function useColumnResize(initialWidths) {
     colWidthsRef.current = colWidths;
   }, [colWidths]);
 
+  const draggingRef = useRef(false);
+
   const onMouseDown = useCallback((colKey, e) => {
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
     const startWidth = colWidthsRef.current[colKey] || 120;
+    draggingRef.current = true;
 
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
+    // Create a full-screen overlay to capture all mouse events reliably
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;cursor:col-resize;';
+    document.body.appendChild(overlay);
 
     const onMove = (me) => {
       me.preventDefault();
-      const newWidth = Math.max(50, startWidth + me.clientX - startX);
+      const delta = me.clientX - startX;
+      const newWidth = Math.max(50, startWidth + delta);
       setColWidths(prev => {
         const updated = { ...prev, [colKey]: newWidth };
         localStorage.setItem('policiesColWidths', JSON.stringify(updated));
@@ -36,14 +42,14 @@ export default function useColumnResize(initialWidths) {
     };
 
     const onUp = () => {
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      document.removeEventListener('mousemove', onMove, true);
-      document.removeEventListener('mouseup', onUp, true);
+      draggingRef.current = false;
+      overlay.remove();
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
     };
 
-    document.addEventListener('mousemove', onMove, true);
-    document.addEventListener('mouseup', onUp, true);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
   }, []);
 
   return { colWidths, onMouseDown };

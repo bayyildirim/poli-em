@@ -293,20 +293,18 @@ export default function Policies() {
     }
   };
 
-  // Check if a record has missing data in visible column groups
-  // Checks fields defined in the record's policy type extraction_fields
-  // Also checks fields that already exist in extracted_data (even if not in extraction_fields)
+  // Check if a record has missing data in ANY visible column group
+  // A record is considered "empty" if ANY group has no valid values
   const hasEmptyColumns = (record) => {
     if (!record.extracted_data) return true;
-    const pt = policyTypes.find(p => p.id === record.policy_type_id);
-    const expectedKeys = new Set((pt?.extraction_fields || []).map(f => f.key));
-    const existingKeys = new Set(Object.keys(record.extracted_data));
+    const data = record.extracted_data;
     const objectCols = visibleColumns.filter(col => typeof col === 'object');
     for (const group of objectCols) {
-      // Check subColumns that are expected OR already exist in the record's data
-      const relevantSubs = group.subColumns.filter(sc => expectedKeys.has(sc) || existingKeys.has(sc));
-      if (relevantSubs.length === 0) continue;
-      const values = relevantSubs.map(sc => record.extracted_data[sc]).filter(v => v != null && v !== '' && v !== 'NULL');
+      if (!group.subColumns || group.subColumns.length === 0) continue;
+      // Check ALL subColumns in the group for any non-empty value
+      const values = group.subColumns
+        .map(sc => data[sc])
+        .filter(v => v != null && v !== '' && v !== 'NULL');
       if (values.length === 0) return true;
     }
     return false;

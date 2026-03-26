@@ -18,10 +18,9 @@ import ColumnManagerTable from '@/components/ColumnManagerTable';
 function ResizeHandle({ colKey, onMouseDown }) {
   return (
     <div
-      onMouseDown={(e) => {
+      onPointerDown={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        console.log('RESIZE mousedown', colKey);
         onMouseDown(colKey, e);
       }}
       onClick={(e) => e.stopPropagation()}

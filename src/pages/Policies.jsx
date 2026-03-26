@@ -15,7 +15,7 @@ import PolicyDetailModal from '@/components/PolicyDetailModal';
 import UploadModal from '@/components/UploadModal';
 import ColumnManagerTable from '@/components/ColumnManagerTable';
 
-const ResizeHandle = ({ colKey, onMouseDown, alwaysVisible = false }) => (
+const ResizeHandle = ({ colKey, onMouseDown }) => (
   <div
     onMouseDown={(e) => {
       e.preventDefault();
@@ -23,10 +23,27 @@ const ResizeHandle = ({ colKey, onMouseDown, alwaysVisible = false }) => (
       onMouseDown(colKey, e);
     }}
     onClick={(e) => e.stopPropagation()}
-    className={`absolute top-0 z-30 h-full cursor-col-resize touch-none flex items-center justify-center ${alwaysVisible ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 hover:opacity-100'} transition-opacity`}
-    style={{ userSelect: 'none', right: '-6px', width: '12px' }}
+    style={{
+      position: 'absolute',
+      right: 0,
+      top: 0,
+      width: 8,
+      height: '100%',
+      cursor: 'col-resize',
+      zIndex: 30,
+      userSelect: 'none',
+      touchAction: 'none',
+    }}
   >
-    <div className="w-0.5 h-3/5 rounded bg-border pointer-events-none" />
+    <div style={{
+      position: 'absolute',
+      right: 3,
+      top: '20%',
+      width: 2,
+      height: '60%',
+      borderRadius: 2,
+      backgroundColor: 'hsl(var(--border))',
+    }} />
   </div>
 );
 
@@ -833,19 +850,19 @@ export default function Policies() {
                            <FileText className="w-3 h-3 text-muted-foreground shrink-0" />
                            <span className="text-muted-foreground">{r.file_name || 'Adsız'}</span>
                          </div>
-                         <ResizeHandle colKey="file_name" onMouseDown={onMouseDown} alwaysVisible />
+                         <ResizeHandle colKey="file_name" onMouseDown={onMouseDown} />
                        </td>
                      )}
                     {visibleColumns.find(c => c === 'branch_name') && (
                       <td className="relative group py-1.5 px-3" style={{ width: colWidths.branch_name, minWidth: 50 }}>
                         <span className="font-medium pr-3 block">{r.branch_name || '-'}</span>
-                        <ResizeHandle colKey="branch_name" onMouseDown={onMouseDown} alwaysVisible />
+                        <ResizeHandle colKey="branch_name" onMouseDown={onMouseDown} />
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'company_name') && (
                       <td className="relative group py-1.5 px-3 text-muted-foreground" style={{ width: colWidths.company_name, minWidth: 50 }}>
                         <span className="pr-3 block">{r.company_name || '-'}</span>
-                        <ResizeHandle colKey="company_name" onMouseDown={onMouseDown} alwaysVisible />
+                        <ResizeHandle colKey="company_name" onMouseDown={onMouseDown} />
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'policy_type_name') && (
@@ -853,7 +870,7 @@ export default function Policies() {
                         <span className={`text-xs font-semibold pr-3 block ${getPolicyTypeTextClass(r.policy_type_name)}`}>
                           {Object.entries(typeGroups || {}).find(([, types]) => types.some(t => t.toLowerCase() === r.policy_type_name?.toLowerCase()))?.[0] || r.policy_type_name || '-'}
                         </span>
-                        <ResizeHandle colKey="policy_type_name" onMouseDown={onMouseDown} alwaysVisible />
+                        <ResizeHandle colKey="policy_type_name" onMouseDown={onMouseDown} />
                       </td>
                     )}
                     {visibleColumns.filter(col => typeof col === 'object').map(group => {
@@ -903,7 +920,7 @@ export default function Policies() {
                               {displayValue}
                               {showCurrency && <span className="ml-1 text-xs text-blue-500 font-semibold">({paraBirimi})</span>}
                             </span>
-                            <ResizeHandle colKey={group.label} onMouseDown={onMouseDown} alwaysVisible />
+                            <ResizeHandle colKey={group.label} onMouseDown={onMouseDown} />
                           </td>
                         );
                       })}
@@ -913,7 +930,7 @@ export default function Policies() {
                         <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
                         {status.label}
                       </div>
-                      <ResizeHandle colKey="durum" onMouseDown={onMouseDown} alwaysVisible />
+                      <ResizeHandle colKey="durum" onMouseDown={onMouseDown} />
                     </td>
                     <td className="relative group py-1.5 px-3 text-muted-foreground whitespace-nowrap" style={{ width: colWidths.tarih, minWidth: 50 }}>
                       {r.created_date ? (() => {
@@ -923,7 +940,7 @@ export default function Policies() {
                         const year = date.getFullYear();
                         return `${day}-${month}-${year}`;
                       })() : '-'}
-                      <ResizeHandle colKey="tarih" onMouseDown={onMouseDown} alwaysVisible />
+                      <ResizeHandle colKey="tarih" onMouseDown={onMouseDown} />
                     </td>
                     <td className="py-1.5 px-3">
                       <div className="flex items-center gap-0.5">

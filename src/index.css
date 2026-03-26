@@ -83,7 +83,12 @@
 }
 
 @layer components {
-  .policies-table th,
+  .policies-table th {
+    @apply border-r border-border whitespace-nowrap;
+    overflow: visible;
+    position: relative;
+  }
+  
   .policies-table td {
     @apply border-r border-border whitespace-nowrap;
     overflow: hidden;

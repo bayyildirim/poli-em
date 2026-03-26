@@ -26,7 +26,6 @@ export default function useColumnResize(initialWidths) {
     const startWidth = colWidthsRef.current[colKey] || 120;
     draggingRef.current = true;
 
-    // Disable text selection during drag
     document.body.style.userSelect = 'none';
     document.body.style.cursor = 'col-resize';
 
@@ -47,10 +46,15 @@ export default function useColumnResize(initialWidths) {
       draggingRef.current = false;
       document.body.style.userSelect = '';
       document.body.style.cursor = '';
+      document.removeEventListener('pointermove', onMove, true);
+      document.removeEventListener('pointerup', onUp, true);
       document.removeEventListener('mousemove', onMove, true);
       document.removeEventListener('mouseup', onUp, true);
     };
 
+    // Listen to both pointer and mouse events for maximum compatibility
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('pointerup', onUp, true);
     document.addEventListener('mousemove', onMove, true);
     document.addEventListener('mouseup', onUp, true);
   }, []);

@@ -688,18 +688,24 @@ export default function Policies() {
                 <SelectItem value="failed">Hatalı</SelectItem>
               </SelectContent>
             </Select>
-            {(user?.role === 'admin' || user?.role === 'operator') && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleBulkRetry}
-                disabled={bulkRetrying}
-                className="gap-2"
-              >
-                <RefreshCw className={`w-4 h-4 ${bulkRetrying ? 'animate-spin' : ''}`} />
-                {bulkRetrying ? 'Toplu Yeniden Çalıştırılıyor...' : 'Toplu Yeniden Çalıştır'}
-              </Button>
-            )}
+            {(user?.role === 'admin' || user?.role === 'operator') && (() => {
+              const retryableCount = filteredAndSorted.filter(
+                record => ['failed', 'processing'].includes(record.extraction_status) && !processingIds.has(record.id)
+              ).length;
+              return (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleBulkRetry}
+                  disabled={bulkRetrying || retryableCount === 0}
+                  className="gap-2"
+                  title={retryableCount === 0 ? 'Yeniden çalıştırılacak hatalı/işleniyor kayıt yok' : `${retryableCount} kayıt yeniden çalıştırılacak`}
+                >
+                  <RefreshCw className={`w-4 h-4 ${bulkRetrying ? 'animate-spin' : ''}`} />
+                  {bulkRetrying ? 'Toplu Yeniden Çalıştırılıyor...' : `Toplu Yeniden Çalıştır${retryableCount > 0 ? ` (${retryableCount})` : ''}`}
+                </Button>
+              );
+            })()}
             <Button
               variant="outline"
               size="sm"

@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const STANDARD_EXTRACTION_FIELDS = [
   { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi', is_required: false },
+  { key: 'düzenleme_tarihi', label: 'Düzenleme Tarihi', type: 'date', extraction_hint: 'Poliçenin düzenlenme/tanzim tarihi. "... tarihinde düzenlenmiştir" gibi ifadelerde geçen tarih', is_required: false },
   { key: 'adi_soyadi', label: 'Adı Soyadı', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
   { key: 'sigortali_adi', label: 'Sigortalı Adı', type: 'text', extraction_hint: 'Sigortalının adı', is_required: false },
   { key: 'police_no', label: 'Poliçe No', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
@@ -417,10 +418,24 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
       }
     });
 
-    const normalizedData = normalizeExistingExtractedData({
+    const mergedData = {
       ...existingData,
       ...result
-    });
+    };
+
+    // Allianz sağlık poliçelerinde düzenleme tarihini başlangıç tarihi olarak kullan
+    const companyName = (record.company_name || company?.name || '').toLocaleLowerCase('tr-TR');
+    const typeName = (record.policy_type_name || policyType?.name || '').toLocaleLowerCase('tr-TR');
+    const isAllianzSaglik = companyName.includes('allianz') && (typeName.includes('sağlık') || typeName.includes('saglik') || typeName.includes('tamamlayıcı') || typeName.includes('tamamlayici'));
+
+    if (isAllianzSaglik) {
+      const duzenleme = mergedData['düzenleme_tarihi'] || mergedData['duzenleme_tarihi'];
+      if (hasMeaningfulValue(duzenleme)) {
+        mergedData.baslangic_tarihi = duzenleme;
+      }
+    }
+
+    const normalizedData = normalizeExistingExtractedData(mergedData);
 
     const latestRecordBeforeComplete = await getPolicyRecord(base44, record_id);
     if (isStaleRerun(latestRecordBeforeComplete, rerun_batch_id)) {

@@ -765,11 +765,18 @@ export default function Policies() {
                     <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
                   </th>
                 )}
-                {visibleColumns.filter(col => typeof col === 'object').map(col => (
-                  <th key={col.label} className="text-left py-1.5 px-3 font-medium text-muted-foreground">
-                    {col.label}
-                  </th>
-                ))}
+                {visibleColumns.filter(col => typeof col === 'object').map(col => {
+                  const label = col.label.trim().toLocaleLowerCase('tr-TR');
+                  const isPrim = label.includes('prim') || label.includes('brüt');
+                  const isPlaka = label.includes('plaka');
+                  const isSigortali = label.includes('sigortalı') || label.includes('sigortali') || label.includes('ad');
+                  const widthClass = isPrim ? 'w-28' : isPlaka ? 'w-24' : isSigortali ? 'w-48' : '';
+                  return (
+                    <th key={col.label} className={`text-left py-1.5 px-3 font-medium text-muted-foreground ${widthClass}`}>
+                      {col.label}
+                    </th>
+                  );
+                })}
 
                 <th className="text-left py-1.5 px-3 font-medium text-muted-foreground">Durum</th>
                 <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort('created_date')}>

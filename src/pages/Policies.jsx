@@ -204,6 +204,20 @@ export default function Policies() {
     loadData();
   }, []);
 
+  // Real-time subscription for PolicyRecord changes
+  useEffect(() => {
+    const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
+      if (event.type === 'create') {
+        setRecords(prev => [event.data, ...prev]);
+      } else if (event.type === 'update') {
+        setRecords(prev => prev.map(r => r.id === event.id ? { ...r, ...event.data } : r));
+      } else if (event.type === 'delete') {
+        setRecords(prev => prev.filter(r => r.id !== event.id));
+      }
+    });
+    return unsubscribe;
+  }, []);
+
   const handleSort = (field) => {
     if (sortField === field) {
       setSortDir(d => d === 'asc' ? 'desc' : 'asc');

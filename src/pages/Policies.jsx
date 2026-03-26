@@ -53,6 +53,7 @@ export default function Policies() {
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterYear, setFilterYear] = useState('all');
   const [filterMonth, setFilterMonth] = useState('all');
+  const [filterZeyil, setFilterZeyil] = useState('all');
   const [sortField, setSortField] = useState('created_date');
   const [sortDir, setSortDir] = useState('desc');
   const [selectedRecord, setSelectedRecord] = useState(null);
@@ -427,6 +428,14 @@ export default function Policies() {
       if (matchingTypeIds && !matchingTypeIds.has(r.policy_type_id)) return false;
       if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
       if (filterStatus !== 'all' && filterStatus !== 'incomplete' && r.extraction_status !== filterStatus) return false;
+      if (filterZeyil !== 'all') {
+        const zeyilVal = r.extracted_data?.police_zeyil_adi;
+        if (filterZeyil === '__empty__') {
+          if (zeyilVal != null && zeyilVal !== '') return false;
+        } else {
+          if (String(zeyilVal || '').toLocaleLowerCase('tr-TR') !== filterZeyil.toLocaleLowerCase('tr-TR')) return false;
+        }
+      }
       if (filterYear !== 'all' || filterMonth !== 'all') {
         const d = getRecordDate(r);
         if (!d) return false;
@@ -715,6 +724,25 @@ export default function Policies() {
                     {pt.name}
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+            <Select value={filterZeyil} onValueChange={setFilterZeyil}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Poliçe/Zeyil" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tümü</SelectItem>
+                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
+                {(() => {
+                  const vals = new Set();
+                  records.forEach(r => {
+                    const v = r.extracted_data?.police_zeyil_adi;
+                    if (v != null && v !== '') vals.add(String(v).trim());
+                  });
+                  return Array.from(vals).sort((a, b) => a.localeCompare(b, 'tr')).map(v => (
+                    <SelectItem key={v} value={v}>{v}</SelectItem>
+                  ));
+                })()}
               </SelectContent>
             </Select>
             <Select value={filterStatus} onValueChange={setFilterStatus}>

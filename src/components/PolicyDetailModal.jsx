@@ -1,15 +1,36 @@
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { FileText, ExternalLink } from 'lucide-react';
+import { FileText, ExternalLink, Pencil, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 
+const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği'];
+
 export default function PolicyDetailModal({ record: initialRecord, policyTypes, onClose }) {
   const [record, setRecord] = useState(initialRecord);
   const [isUpdatingType, setIsUpdatingType] = useState(false);
+  const [editingZeyil, setEditingZeyil] = useState(false);
+  const [zeyilValue, setZeyilValue] = useState(record.extracted_data?.police_zeyil_adi || '');
+  const [savingZeyil, setSavingZeyil] = useState(false);
+
+  const handleSaveZeyil = async () => {
+    setSavingZeyil(true);
+    try {
+      const newData = { ...record.extracted_data, police_zeyil_adi: zeyilValue.trim() || null };
+      await base44.entities.PolicyRecord.update(record.id, { extracted_data: newData });
+      setRecord({ ...record, extracted_data: newData });
+      setEditingZeyil(false);
+      toast.success('Poliçe/Zeyil güncellendi');
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+    } finally {
+      setSavingZeyil(false);
+    }
+  };
 
   const policyType = policyTypes.find(p => p.id === record.policy_type_id);
   const fields = policyType?.extraction_fields || [];
@@ -103,6 +124,42 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             <div>
               <p className="text-xs text-muted-foreground">Durum</p>
               <p className="font-medium mt-0.5 capitalize">{record.extraction_status}</p>
+            </div>
+            <div className="col-span-2">
+              <p className="text-xs text-muted-foreground mb-1">Poliçe/Zeyil</p>
+              {editingZeyil ? (
+                <div className="flex items-center gap-2">
+                  <Select value={zeyilValue} onValueChange={setZeyilValue}>
+                    <SelectTrigger className="h-7 text-xs flex-1 bg-secondary border-transparent">
+                      <SelectValue placeholder="Seçin veya yazın" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ZEYIL_OPTIONS.map(opt => (
+                        <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    className="h-7 text-xs flex-1"
+                    placeholder="Veya elle yazın..."
+                    value={zeyilValue}
+                    onChange={e => setZeyilValue(e.target.value)}
+                  />
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={handleSaveZeyil} disabled={savingZeyil}>
+                    <Check className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => { setEditingZeyil(false); setZeyilValue(record.extracted_data?.police_zeyil_adi || ''); }}>
+                    <X className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-sm">{record.extracted_data?.police_zeyil_adi || <span className="text-muted-foreground/40">—</span>}</span>
+                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setEditingZeyil(true)}>
+                    <Pencil className="w-3 h-3" />
+                  </Button>
+                </div>
+              )}
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Dosya</p>

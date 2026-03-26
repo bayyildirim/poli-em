@@ -267,6 +267,12 @@ export default function Policies() {
       return;
     }
 
+    // Allow retry for completed records with empty columns
+    if (record.extraction_status === 'completed' && !hasEmptyColumns(record)) {
+      toast.success('Bu kayıtta eksik sütun yok');
+      return;
+    }
+
     retryLocksRef.current.add(record.id);
     setProcessingIds(prev => new Set([...prev, record.id]));
 
@@ -289,14 +295,34 @@ export default function Policies() {
     }
   };
 
+  // Check if a record has missing data in visible column groups
+  const hasEmptyColumns = (record) => {
+    if (!record.extracted_data) return true;
+    const objectCols = visibleColumns.filter(col => typeof col === 'object');
+    for (const group of objectCols) {
+      const values = group.subColumns.map(sc => record.extracted_data[sc]).filter(v => v != null && v !== '');
+      if (values.length === 0) return true;
+    }
+    return false;
+  };
+
+  const getRetryableRecords = () => {
+    return filteredAndSorted.filter(record => {
+      if (processingIds.has(record.id)) return false;
+      // Failed or processing → always retryable
+      if (['failed', 'processing'].includes(record.extraction_status)) return true;
+      // Completed but has empty columns → retryable
+      if (record.extraction_status === 'completed' && hasEmptyColumns(record)) return true;
+      return false;
+    });
+  };
+
   const handleBulkRetry = async () => {
     if (bulkRetryLockRef.current) {
       return;
     }
 
-    const retryableRecords = filteredAndSorted.filter(
-      record => ['failed', 'processing'].includes(record.extraction_status) && !processingIds.has(record.id)
-    );
+    const retryableRecords = getRetryableRecords();
 
     if (retryableRecords.length === 0) {
       toast.error('Yeniden çalıştırılacak uygun kayıt yok');
@@ -689,9 +715,7 @@ export default function Policies() {
               </SelectContent>
             </Select>
             {(user?.role === 'admin' || user?.role === 'operator') && (() => {
-              const retryableCount = filteredAndSorted.filter(
-                record => ['failed', 'processing'].includes(record.extraction_status) && !processingIds.has(record.id)
-              ).length;
+              const retryableCount = getRetryableRecords().length;
               return (
                 <Button
                   variant="outline"

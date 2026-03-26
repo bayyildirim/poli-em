@@ -22,6 +22,7 @@ const STATUS_CONFIG = {
 };
 
 const DEFAULT_COLUMN_GROUPS = {
+  'POLİÇE/ZEYİL': ['police_zeyil_adi'],
   'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
   'BRÜT PRİM': ['prim']
 };
@@ -31,6 +32,7 @@ const DEFAULT_VISIBLE_COLUMNS = [
   'branch_name',
   'company_name',
   'policy_type_name',
+  { label: 'POLİÇE/ZEYİL', subColumns: ['police_zeyil_adi'] },
   { label: 'Poliçe No', subColumns: ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'] },
   { label: 'BRÜT PRİM', subColumns: ['prim'] }
 ];
@@ -394,6 +396,9 @@ export default function Policies() {
    const allDataKeys = [];
    const fieldMap = {};
    const policeNoVariants = ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
+
+   // Always include police_zeyil_adi in available fields
+   fieldMap['police_zeyil_adi'] = { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil', type: 'text' };
 
    policyTypes.forEach(pt => {
      if (pt.extraction_fields) {

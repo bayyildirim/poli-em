@@ -497,9 +497,17 @@ export default function Policies() {
    }
 
   const { colWidths, setColWidths } = useColumnResize({
-    file_name: 160, branch_name: 100, company_name: 110, policy_type_name: 90,
-    durum: 90, tarih: 85, actions: 80,
+    file_name: 220, branch_name: 100, company_name: 130, policy_type_name: 100,
+    durum: 95, tarih: 90, actions: 80,
   });
+
+  // Clear stale localStorage on first load if file_name is unreasonably small
+  useEffect(() => {
+    if (colWidths.file_name < 100) {
+      localStorage.removeItem('policiesColWidths');
+      setColWidths({ file_name: 220, branch_name: 100, company_name: 130, policy_type_name: 100, durum: 95, tarih: 90, actions: 80 });
+    }
+  }, []);
 
   const SortIcon = ({ field }) => {
     if (sortField !== field) return <ChevronUp className="w-3 h-3 opacity-20" />;

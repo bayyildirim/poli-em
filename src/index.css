@@ -83,17 +83,9 @@
 }
 
 @layer components {
-  .policies-table th {
-    @apply border-r border-border whitespace-nowrap;
-    overflow: visible;
-    position: relative;
-  }
-  
+  .policies-table th,
   .policies-table td {
     @apply border-r border-border whitespace-nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    position: relative;
   }
   
   .policies-table th:last-child,

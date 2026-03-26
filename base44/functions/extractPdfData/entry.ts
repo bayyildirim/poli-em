@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const STANDARD_EXTRACTION_FIELDS = [
+  { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil Adı', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi? Eğer normal poliçe ise "Poliçe" yaz. Eğer iptal zeyilnamesi veya iptal ek belgesi ise "İptal" yaz. Eğer plaka değişikliği zeyilnamesi/ek belgesi ise "Plaka Değişikliği" yaz. Eğer adres değişikliği ise "Adres Değişikliği" yaz. Eğer bedel artışı/tenzili ise "Bedel Değişikliği" yaz. Diğer zeyilname veya ek belge türleri için ne tür bir zeyilname/ek belge olduğunu kısaca yaz (örn: "Vade Değişikliği", "Tecdit", "Sigortalı Değişikliği" vb.). Belgede "zeyilname", "zeyil", "ek belge", "tadilat" gibi ifadeler varsa bu bir zeyilnamedir, yoksa normal poliçedir.', is_required: false },
   { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi', is_required: false },
   { key: 'düzenleme_tarihi', label: 'Düzenleme Tarihi', type: 'date', extraction_hint: 'Poliçenin düzenlenme/tanzim tarihi. "... tarihinde düzenlenmiştir" gibi ifadelerde geçen tarih', is_required: false },
   { key: 'adi_soyadi', label: 'Adı Soyadı', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
@@ -332,6 +333,13 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         extraction_status: 'processing',
         extraction_error: null
       }));
+    }
+
+    // police_zeyil_adi alanını her zaman ekle (yoksa)
+    const hasPoliceZeyilField = fields.some(f => f.key === 'police_zeyil_adi');
+    if (!hasPoliceZeyilField) {
+      const zeyilField = STANDARD_EXTRACTION_FIELDS.find(f => f.key === 'police_zeyil_adi');
+      if (zeyilField) fields = [zeyilField, ...fields];
     }
 
     const existingData = normalizeExistingExtractedData(record.extracted_data || {});

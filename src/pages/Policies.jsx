@@ -108,7 +108,7 @@ export default function Policies() {
 
       if (!mounted) return;
 
-      // Ensure POLİÇE/ZEYİL group always has police_zeyil_adi
+      // Ensure POLİÇE/ZEYİL group always includes police_zeyil_adi
       if (nextColumnGroups['POLİÇE/ZEYİL'] && !nextColumnGroups['POLİÇE/ZEYİL'].includes('police_zeyil_adi')) {
         nextColumnGroups['POLİÇE/ZEYİL'] = ['police_zeyil_adi', ...nextColumnGroups['POLİÇE/ZEYİL']];
       }

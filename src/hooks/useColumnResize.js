@@ -24,15 +24,18 @@ export default function useColumnResize(initialWidths) {
     const startX = e.clientX;
     const startWidth = colWidthsRef.current[colKey] || 120;
     draggingRef.current = true;
+    console.log('RESIZE START', colKey, 'startX:', startX, 'startWidth:', startWidth);
 
-    // Create a full-screen overlay to capture all mouse events reliably
+    // Create a full-screen overlay to capture all mouse events
     const overlay = document.createElement('div');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;cursor:col-resize;';
+    overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;cursor:col-resize;background:transparent;';
     document.body.appendChild(overlay);
 
-    const onMove = (me) => {
+    overlay.onmousemove = (me) => {
       me.preventDefault();
+      me.stopPropagation();
       const delta = me.clientX - startX;
+      console.log('RESIZE MOVE', colKey, 'delta:', delta);
       const newWidth = Math.max(50, startWidth + delta);
       setColWidths(prev => {
         const updated = { ...prev, [colKey]: newWidth };
@@ -41,15 +44,13 @@ export default function useColumnResize(initialWidths) {
       });
     };
 
-    const onUp = () => {
+    overlay.onmouseup = () => {
+      console.log('RESIZE END', colKey);
       draggingRef.current = false;
+      overlay.onmousemove = null;
+      overlay.onmouseup = null;
       overlay.remove();
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
     };
-
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
   }, []);
 
   return { colWidths, onMouseDown };

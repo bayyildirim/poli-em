@@ -31,7 +31,7 @@ function ColumnWidthButton({ colKey, colWidths, setColWidths }) {
   const commitEdit = () => {
     if (committedRef.current) return;
     committedRef.current = true;
-    const num = Math.max(50, parseInt(val) || 50);
+    const num = parseInt(val) || 30;
     setColWidths(prev => ({ ...prev, [colKey]: num }));
     setEditing(false);
   };
@@ -48,7 +48,7 @@ function ColumnWidthButton({ colKey, colWidths, setColWidths }) {
           data-col-width="true"
           autoFocus
           type="number"
-          min={50}
+          min={20}
           step={10}
           value={val}
           onChange={(e) => setVal(e.target.value)}
@@ -817,35 +817,35 @@ export default function Policies() {
             <thead className="bg-muted/50 border-b border-border sticky top-0">
               <tr>
                 {visibleColumns.find(c => c === 'file_name') && (
-                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.file_name, minWidth: 50 }} onClick={(e) => handleSort('file_name', e)}>
+                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.file_name, minWidth: 20 }} onClick={(e) => handleSort('file_name', e)}>
                     <div className="flex items-center gap-1">Dosya <SortIcon field="file_name" /><ColumnWidthButton colKey="file_name" colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'branch_name') && (
-                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.branch_name, minWidth: 50 }} onClick={(e) => handleSort('branch_name', e)}>
+                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.branch_name, minWidth: 20 }} onClick={(e) => handleSort('branch_name', e)}>
                     <div className="flex items-center gap-1">Şube <SortIcon field="branch_name" /><ColumnWidthButton colKey="branch_name" colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'company_name') && (
-                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.company_name, minWidth: 50 }} onClick={(e) => handleSort('company_name', e)}>
+                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.company_name, minWidth: 20 }} onClick={(e) => handleSort('company_name', e)}>
                     <div className="flex items-center gap-1">Şirket <SortIcon field="company_name" /><ColumnWidthButton colKey="company_name" colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'policy_type_name') && (
-                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.policy_type_name, minWidth: 50 }} onClick={(e) => handleSort('policy_type_name', e)}>
+                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.policy_type_name, minWidth: 20 }} onClick={(e) => handleSort('policy_type_name', e)}>
                     <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /><ColumnWidthButton colKey="policy_type_name" colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 )}
                 {visibleColumns.filter(col => typeof col === 'object').map(col => (
-                  <th key={col.label} className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground" style={{ width: colWidths[col.label] || 120, minWidth: 50 }}>
+                  <th key={col.label} className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground" style={{ width: colWidths[col.label] || 120, minWidth: 20 }}>
                     <div className="flex items-center gap-1">{col.label}<ColumnWidthButton colKey={col.label} colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 ))}
 
-                <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground" style={{ width: colWidths.durum, minWidth: 50 }}>
+                <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground" style={{ width: colWidths.durum, minWidth: 20 }}>
                   <div className="flex items-center gap-1">Durum<ColumnWidthButton colKey="durum" colWidths={colWidths} setColWidths={setColWidths} /></div>
                 </th>
-                <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.tarih, minWidth: 50 }} onClick={(e) => handleSort('created_date', e)}>
+                <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.tarih, minWidth: 20 }} onClick={(e) => handleSort('created_date', e)}>
                   <div className="flex items-center gap-1">Tarih <SortIcon field="created_date" /><ColumnWidthButton colKey="tarih" colWidths={colWidths} setColWidths={setColWidths} /></div>
                 </th>
                 <th className="py-1.5 px-3" style={{ width: colWidths.actions }}></th>
@@ -872,7 +872,7 @@ export default function Policies() {
                 return (
                   <tr key={r.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
                     {visibleColumns.find(c => c === 'file_name') && (
-                       <td className="py-1.5 px-3 overflow-hidden" style={{ width: colWidths.file_name, minWidth: 50, maxWidth: colWidths.file_name }}>
+                       <td className="py-1.5 px-3 overflow-hidden" style={{ width: colWidths.file_name, minWidth: 20, maxWidth: colWidths.file_name }}>
                          <div className="flex items-center gap-1.5 overflow-hidden">
                            <FileText className="w-3 h-3 text-muted-foreground shrink-0" />
                            <span className="text-muted-foreground truncate" title={r.file_name}>{r.file_name || 'Adsız'}</span>
@@ -880,17 +880,17 @@ export default function Policies() {
                        </td>
                      )}
                     {visibleColumns.find(c => c === 'branch_name') && (
-                      <td className="py-1.5 px-3" style={{ width: colWidths.branch_name, minWidth: 50 }}>
+                      <td className="py-1.5 px-3" style={{ width: colWidths.branch_name, minWidth: 20 }}>
                         <span className="font-medium block">{r.branch_name || '-'}</span>
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'company_name') && (
-                      <td className="py-1.5 px-3 text-muted-foreground" style={{ width: colWidths.company_name, minWidth: 50 }}>
+                      <td className="py-1.5 px-3 text-muted-foreground" style={{ width: colWidths.company_name, minWidth: 20 }}>
                         <span className="block">{r.company_name || '-'}</span>
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'policy_type_name') && (
-                      <td className="py-1.5 px-3" style={{ width: colWidths.policy_type_name, minWidth: 50 }}>
+                      <td className="py-1.5 px-3" style={{ width: colWidths.policy_type_name, minWidth: 20 }}>
                         <span className={`text-xs font-semibold block ${getPolicyTypeTextClass(r.policy_type_name)}`}>
                           {Object.entries(typeGroups || {}).find(([, types]) => types.some(t => t.toLowerCase() === r.policy_type_name?.toLowerCase()))?.[0] || r.policy_type_name || '-'}
                         </span>
@@ -935,7 +935,7 @@ export default function Policies() {
                         const showCurrency = paraBirimi && !['TRY', 'TL', 'TR'].includes(paraBirimi);
 
                         return (
-                          <td key={group.label} className={`relative group py-1.5 px-3 ${isNumber ? 'text-right' : ''}`} style={{ width: colWidths[group.label] || 120, minWidth: 50 }}>
+                          <td key={group.label} className={`relative group py-1.5 px-3 ${isNumber ? 'text-right' : ''}`} style={{ width: colWidths[group.label] || 120, minWidth: 20 }}>
                             <span
                               className={`block pr-3 ${isPrimGroup && displayValue !== '—' ? 'font-semibold text-foreground text-sm' : ''} ${!isNumber ? 'max-w-[120px] break-words whitespace-normal line-clamp-2' : ''} ${values.length === 0 && !isPrimGroup ? "text-muted-foreground/40" : ""}`}
                               title={values.length > 0 ? String(values[0]) : undefined}
@@ -947,13 +947,13 @@ export default function Policies() {
                         );
                       })}
 
-                    <td className="relative group py-1.5 px-3" style={{ width: colWidths.durum, minWidth: 50 }}>
+                    <td className="relative group py-1.5 px-3" style={{ width: colWidths.durum, minWidth: 20 }}>
                       <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-xs font-medium ${status.bg} ${status.color}`}>
                         <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
                         {status.label}
                       </div>
                     </td>
-                    <td className="py-1.5 px-3 text-muted-foreground whitespace-nowrap" style={{ width: colWidths.tarih, minWidth: 50 }}>
+                    <td className="py-1.5 px-3 text-muted-foreground whitespace-nowrap" style={{ width: colWidths.tarih, minWidth: 20 }}>
                       {r.created_date ? (() => {
                         const date = new Date(r.created_date);
                         const day = String(date.getDate()).padStart(2, '0');

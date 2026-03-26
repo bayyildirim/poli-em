@@ -17,12 +17,16 @@ import ColumnManagerTable from '@/components/ColumnManagerTable';
 
 const ResizeHandle = ({ colKey, onMouseDown, alwaysVisible = false }) => (
   <div
-    onMouseDown={(e) => onMouseDown(colKey, e)}
+    onMouseDown={(e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onMouseDown(colKey, e);
+    }}
     onClick={(e) => e.stopPropagation()}
-    className={`absolute right-0 top-0 z-20 h-full w-6 cursor-col-resize touch-none flex items-center justify-center ${alwaysVisible ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 hover:opacity-100'} transition-opacity`}
-    style={{ userSelect: 'none' }}
+    className={`absolute top-0 z-30 h-full cursor-col-resize touch-none flex items-center justify-center ${alwaysVisible ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 hover:opacity-100'} transition-opacity`}
+    style={{ userSelect: 'none', right: '-6px', width: '12px' }}
   >
-    <div className="w-0.5 h-3/5 rounded bg-border" />
+    <div className="w-0.5 h-3/5 rounded bg-border pointer-events-none" />
   </div>
 );
 

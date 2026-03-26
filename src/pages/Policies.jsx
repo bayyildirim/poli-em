@@ -18,14 +18,19 @@ import ColumnManagerTable from '@/components/ColumnManagerTable';
 function ColumnWidthButton({ colKey, colWidths, setColWidths }) {
   const [editing, setEditing] = useState(false);
   const [val, setVal] = useState('');
+  const committedRef = useRef(false);
 
   const startEdit = (e) => {
     e.stopPropagation();
+    e.preventDefault();
+    committedRef.current = false;
     setVal(String(colWidths[colKey] || 120));
     setEditing(true);
   };
 
   const commitEdit = () => {
+    if (committedRef.current) return;
+    committedRef.current = true;
     const num = Math.max(50, parseInt(val) || 50);
     setColWidths(prev => ({ ...prev, [colKey]: num }));
     setEditing(false);
@@ -33,7 +38,11 @@ function ColumnWidthButton({ colKey, colWidths, setColWidths }) {
 
   if (editing) {
     return (
-      <span onClick={(e) => e.stopPropagation()} className="inline-flex ml-1">
+      <span
+        onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
+        onMouseDown={(e) => e.stopPropagation()}
+        className="inline-flex ml-1"
+      >
         <input
           autoFocus
           type="number"
@@ -41,9 +50,13 @@ function ColumnWidthButton({ colKey, colWidths, setColWidths }) {
           step={10}
           value={val}
           onChange={(e) => setVal(e.target.value)}
-          onBlur={commitEdit}
-          onKeyDown={(e) => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') setEditing(false); }}
-          className="w-14 h-5 text-xs border border-primary rounded px-1 bg-card shadow-lg"
+          onBlur={() => commitEdit()}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') commitEdit();
+            if (e.key === 'Escape') { committedRef.current = true; setEditing(false); }
+          }}
+          className="w-16 h-5 text-xs border border-primary rounded px-1 bg-card shadow-lg z-50"
         />
       </span>
     );
@@ -52,8 +65,9 @@ function ColumnWidthButton({ colKey, colWidths, setColWidths }) {
   return (
     <button
       onClick={startEdit}
+      onMouseDown={(e) => e.stopPropagation()}
       className="ml-1 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-primary"
-      title="Genişlik ayarla"
+      title="Genişlik ayarla (px)"
     >
       <GripVertical className="w-3 h-3" />
     </button>
@@ -497,13 +511,7 @@ export default function Policies() {
     durum: 95, tarih: 90, actions: 80,
   });
 
-  // Clear stale localStorage on first load if file_name is unreasonably small
-  useEffect(() => {
-    if (colWidths.file_name < 100) {
-      localStorage.removeItem('policiesColWidths');
-      setColWidths({ file_name: 220, branch_name: 100, company_name: 130, policy_type_name: 100, durum: 95, tarih: 90, actions: 80 });
-    }
-  }, []);
+
 
   const SortIcon = ({ field }) => {
     if (sortField !== field) return <ChevronUp className="w-3 h-3 opacity-20" />;

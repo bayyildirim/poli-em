@@ -49,6 +49,8 @@ export default function Policies() {
   const [filterCompany, setFilterCompany] = useState('all');
   const [filterType, setFilterType] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [filterYear, setFilterYear] = useState('all');
+  const [filterMonth, setFilterMonth] = useState('all');
   const [sortField, setSortField] = useState('created_date');
   const [sortDir, setSortDir] = useState('desc');
   const [selectedRecord, setSelectedRecord] = useState(null);
@@ -299,6 +301,27 @@ export default function Policies() {
     loadData();
   };
 
+  const MONTHS_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+
+  const getRecordDate = (r) => {
+    const data = r.extracted_data || {};
+    const dateStr = data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
+    if (dateStr) {
+      const d = new Date(dateStr);
+      if (!isNaN(d.getTime())) return d;
+    }
+    return r.created_date ? new Date(r.created_date) : null;
+  };
+
+  const availableYears = (() => {
+    const years = new Set();
+    records.forEach(r => {
+      const d = getRecordDate(r);
+      if (d) years.add(d.getFullYear());
+    });
+    return Array.from(years).sort((a, b) => b - a);
+  })();
+
   // Build a set of matching policy_type_ids for the type filter
   // filterType can be: 'all', 'group:GroupName', or a policy_type_id
   const matchingTypeIds = (() => {
@@ -322,6 +345,12 @@ export default function Policies() {
       if (matchingTypeIds && !matchingTypeIds.has(r.policy_type_id)) return false;
       if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
       if (filterStatus !== 'all' && filterStatus !== 'incomplete' && r.extraction_status !== filterStatus) return false;
+      if (filterYear !== 'all' || filterMonth !== 'all') {
+        const d = getRecordDate(r);
+        if (!d) return false;
+        if (filterYear !== 'all' && d.getFullYear() !== Number(filterYear)) return false;
+        if (filterMonth !== 'all' && d.getMonth() !== Number(filterMonth)) return false;
+      }
       if (search) {
         const s = search.toLowerCase();
         const data = r.extracted_data || {};
@@ -552,6 +581,24 @@ export default function Policies() {
                 onChange={e => setSearch(e.target.value)}
               />
             </div>
+            <Select value={filterYear} onValueChange={setFilterYear}>
+              <SelectTrigger className="w-28">
+                <SelectValue placeholder="Yıl" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Yıllar</SelectItem>
+                {availableYears.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={filterMonth} onValueChange={setFilterMonth}>
+              <SelectTrigger className="w-32">
+                <SelectValue placeholder="Ay" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Aylar</SelectItem>
+                {MONTHS_TR.map((m, i) => <SelectItem key={i} value={String(i)}>{m}</SelectItem>)}
+              </SelectContent>
+            </Select>
             <Select value={filterBranch} onValueChange={setFilterBranch}>
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="Şube" />

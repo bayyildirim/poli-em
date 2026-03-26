@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { toast } from 'sonner';
 import { useToast } from '@/components/ui/use-toast';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
@@ -747,13 +748,13 @@ export default function Policies() {
             </CardContent>
             </Card>
 
-            {/* Column Manager Modal */}
-            {showColumnManager && (
-              <Dialog open={showColumnManager} onOpenChange={closeColumnManager}>
-                <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
-                  <DialogHeader>
-                    <DialogTitle>Sütunları Yönet</DialogTitle>
-                  </DialogHeader>
+            {/* Column Manager Side Panel */}
+            <Sheet open={showColumnManager} onOpenChange={closeColumnManager}>
+              <SheetContent side="right" className="w-[600px] sm:max-w-[600px] overflow-y-auto">
+                <SheetHeader>
+                  <SheetTitle>Sütunları Yönet</SheetTitle>
+                </SheetHeader>
+                <div className="mt-4">
                   <ColumnManagerTable 
                     columnGroups={columnGroups}
                     allDataKeys={allDataKeys}
@@ -764,9 +765,9 @@ export default function Policies() {
                     allPolicyTypes={policyTypes}
                     onTypeGroupsChange={setTypeGroups}
                   />
-                </DialogContent>
-              </Dialog>
-            )}
+                </div>
+              </SheetContent>
+            </Sheet>
 
             {/* Training Modal */}
             {showTraining && (

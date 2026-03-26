@@ -15,54 +15,52 @@ import PolicyDetailModal from '@/components/PolicyDetailModal';
 import UploadModal from '@/components/UploadModal';
 import ColumnManagerTable from '@/components/ColumnManagerTable';
 
-function ResizeHandle({ colKey, onResizeStart }) {
-  const handleRef = useRef(null);
+function ColumnWidthButton({ colKey, colWidths, setColWidths }) {
+  const [editing, setEditing] = useState(false);
+  const [val, setVal] = useState('');
 
-  const onPointerDown = (e) => {
-    e.preventDefault();
+  const startEdit = (e) => {
     e.stopPropagation();
-    const el = handleRef.current;
-    if (!el) return;
-    el.setPointerCapture(e.pointerId);
-    onResizeStart(colKey, e.clientX);
+    setVal(String(colWidths[colKey] || 120));
+    setEditing(true);
   };
 
-  const onPointerMove = (e) => {
-    if (!handleRef.current?.hasPointerCapture(e.pointerId)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    // Dispatch custom event with clientX
-    window.dispatchEvent(new CustomEvent('col-resize-move', { detail: { clientX: e.clientX } }));
+  const commitEdit = () => {
+    const num = Math.max(50, parseInt(val) || 50);
+    setColWidths(prev => {
+      const updated = { ...prev, [colKey]: num };
+      localStorage.setItem('policiesColWidths', JSON.stringify(updated));
+      return updated;
+    });
+    setEditing(false);
   };
 
-  const onPointerUp = (e) => {
-    if (handleRef.current?.hasPointerCapture(e.pointerId)) {
-      handleRef.current.releasePointerCapture(e.pointerId);
-    }
-    window.dispatchEvent(new CustomEvent('col-resize-end'));
-  };
+  if (editing) {
+    return (
+      <span onClick={(e) => e.stopPropagation()} className="inline-flex ml-1">
+        <input
+          autoFocus
+          type="number"
+          min={50}
+          step={10}
+          value={val}
+          onChange={(e) => setVal(e.target.value)}
+          onBlur={commitEdit}
+          onKeyDown={(e) => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') setEditing(false); }}
+          className="w-14 h-5 text-xs border border-primary rounded px-1 bg-card shadow-lg"
+        />
+      </span>
+    );
+  }
 
   return (
-    <div
-      ref={handleRef}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onLostPointerCapture={onPointerUp}
-      onClick={(e) => e.stopPropagation()}
-      style={{
-        position: 'absolute',
-        right: 0,
-        top: 0,
-        bottom: 0,
-        width: 12,
-        cursor: 'col-resize',
-        zIndex: 50,
-        userSelect: 'none',
-        touchAction: 'none',
-      }}
-      className="hover:bg-primary/30"
-    />
+    <button
+      onClick={startEdit}
+      className="ml-1 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-primary"
+      title="Genişlik ayarla"
+    >
+      <GripVertical className="w-3 h-3" />
+    </button>
   );
 }
 
@@ -498,7 +496,7 @@ export default function Policies() {
      Object.values(fieldMap).forEach(f => allDataKeys.push(f));
    }
 
-  const { colWidths, onResizeStart } = useColumnResize({
+  const { colWidths, setColWidths } = useColumnResize({
     file_name: 160, branch_name: 100, company_name: 110, policy_type_name: 90,
     durum: 90, tarih: 85, actions: 80,
   });
@@ -803,42 +801,35 @@ export default function Policies() {
               <tr>
                 {visibleColumns.find(c => c === 'file_name') && (
                   <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.file_name, minWidth: 50 }} onClick={() => handleSort('file_name')}>
-                    <div className="flex items-center gap-1">Dosya <SortIcon field="file_name" /></div>
-                    <ResizeHandle colKey="file_name" onResizeStart={onResizeStart} />
+                    <div className="flex items-center gap-1">Dosya <SortIcon field="file_name" /><ColumnWidthButton colKey="file_name" colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'branch_name') && (
                   <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.branch_name, minWidth: 50 }} onClick={() => handleSort('branch_name')}>
-                    <div className="flex items-center gap-1">Şube <SortIcon field="branch_name" /></div>
-                    <ResizeHandle colKey="branch_name" onResizeStart={onResizeStart} />
+                    <div className="flex items-center gap-1">Şube <SortIcon field="branch_name" /><ColumnWidthButton colKey="branch_name" colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'company_name') && (
                   <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.company_name, minWidth: 50 }} onClick={() => handleSort('company_name')}>
-                    <div className="flex items-center gap-1">Şirket <SortIcon field="company_name" /></div>
-                    <ResizeHandle colKey="company_name" onResizeStart={onResizeStart} />
+                    <div className="flex items-center gap-1">Şirket <SortIcon field="company_name" /><ColumnWidthButton colKey="company_name" colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'policy_type_name') && (
                   <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.policy_type_name, minWidth: 50 }} onClick={() => handleSort('policy_type_name')}>
-                    <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
-                    <ResizeHandle colKey="policy_type_name" onResizeStart={onResizeStart} />
+                    <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /><ColumnWidthButton colKey="policy_type_name" colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 )}
                 {visibleColumns.filter(col => typeof col === 'object').map(col => (
                   <th key={col.label} className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground" style={{ width: colWidths[col.label] || 120, minWidth: 50 }}>
-                    {col.label}
-                    <ResizeHandle colKey={col.label} onResizeStart={onResizeStart} />
+                    <div className="flex items-center gap-1">{col.label}<ColumnWidthButton colKey={col.label} colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 ))}
 
                 <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground" style={{ width: colWidths.durum, minWidth: 50 }}>
-                  Durum
-                  <ResizeHandle colKey="durum" onResizeStart={onResizeStart} />
+                  <div className="flex items-center gap-1">Durum<ColumnWidthButton colKey="durum" colWidths={colWidths} setColWidths={setColWidths} /></div>
                 </th>
                 <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.tarih, minWidth: 50 }} onClick={() => handleSort('created_date')}>
-                  <div className="flex items-center gap-1">Tarih <SortIcon field="created_date" /></div>
-                  <ResizeHandle colKey="tarih" onResizeStart={onResizeStart} />
+                  <div className="flex items-center gap-1">Tarih <SortIcon field="created_date" /><ColumnWidthButton colKey="tarih" colWidths={colWidths} setColWidths={setColWidths} /></div>
                 </th>
                 <th className="py-1.5 px-3" style={{ width: colWidths.actions }}></th>
               </tr>
@@ -864,32 +855,28 @@ export default function Policies() {
                 return (
                   <tr key={r.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
                     {visibleColumns.find(c => c === 'file_name') && (
-                       <td className="relative group py-1.5 px-3" style={{ width: colWidths.file_name, minWidth: 50 }}>
-                         <div className="flex items-center gap-1.5 pr-3">
+                       <td className="py-1.5 px-3" style={{ width: colWidths.file_name, minWidth: 50 }}>
+                         <div className="flex items-center gap-1.5">
                            <FileText className="w-3 h-3 text-muted-foreground shrink-0" />
                            <span className="text-muted-foreground">{r.file_name || 'Adsız'}</span>
                          </div>
-                         <ResizeHandle colKey="file_name" onResizeStart={onResizeStart} />
                        </td>
                      )}
                     {visibleColumns.find(c => c === 'branch_name') && (
-                      <td className="relative group py-1.5 px-3" style={{ width: colWidths.branch_name, minWidth: 50 }}>
-                        <span className="font-medium pr-3 block">{r.branch_name || '-'}</span>
-                        <ResizeHandle colKey="branch_name" onResizeStart={onResizeStart} />
+                      <td className="py-1.5 px-3" style={{ width: colWidths.branch_name, minWidth: 50 }}>
+                        <span className="font-medium block">{r.branch_name || '-'}</span>
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'company_name') && (
-                      <td className="relative group py-1.5 px-3 text-muted-foreground" style={{ width: colWidths.company_name, minWidth: 50 }}>
-                        <span className="pr-3 block">{r.company_name || '-'}</span>
-                        <ResizeHandle colKey="company_name" onResizeStart={onResizeStart} />
+                      <td className="py-1.5 px-3 text-muted-foreground" style={{ width: colWidths.company_name, minWidth: 50 }}>
+                        <span className="block">{r.company_name || '-'}</span>
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'policy_type_name') && (
-                      <td className="relative group py-1.5 px-3" style={{ width: colWidths.policy_type_name, minWidth: 50 }}>
-                        <span className={`text-xs font-semibold pr-3 block ${getPolicyTypeTextClass(r.policy_type_name)}`}>
+                      <td className="py-1.5 px-3" style={{ width: colWidths.policy_type_name, minWidth: 50 }}>
+                        <span className={`text-xs font-semibold block ${getPolicyTypeTextClass(r.policy_type_name)}`}>
                           {Object.entries(typeGroups || {}).find(([, types]) => types.some(t => t.toLowerCase() === r.policy_type_name?.toLowerCase()))?.[0] || r.policy_type_name || '-'}
                         </span>
-                        <ResizeHandle colKey="policy_type_name" onResizeStart={onResizeStart} />
                       </td>
                     )}
                     {visibleColumns.filter(col => typeof col === 'object').map(group => {
@@ -939,7 +926,6 @@ export default function Policies() {
                               {displayValue}
                               {showCurrency && <span className="ml-1 text-xs text-blue-500 font-semibold">({paraBirimi})</span>}
                             </span>
-                            <ResizeHandle colKey={group.label} onResizeStart={onResizeStart} />
                           </td>
                         );
                       })}
@@ -949,9 +935,8 @@ export default function Policies() {
                         <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
                         {status.label}
                       </div>
-                      <ResizeHandle colKey="durum" onResizeStart={onResizeStart} />
                     </td>
-                    <td className="relative group py-1.5 px-3 text-muted-foreground whitespace-nowrap" style={{ width: colWidths.tarih, minWidth: 50 }}>
+                    <td className="py-1.5 px-3 text-muted-foreground whitespace-nowrap" style={{ width: colWidths.tarih, minWidth: 50 }}>
                       {r.created_date ? (() => {
                         const date = new Date(r.created_date);
                         const day = String(date.getDate()).padStart(2, '0');
@@ -959,7 +944,6 @@ export default function Policies() {
                         const year = date.getFullYear();
                         return `${day}-${month}-${year}`;
                       })() : '-'}
-                      <ResizeHandle colKey="tarih" onResizeStart={onResizeStart} />
                     </td>
                     <td className="py-1.5 px-3">
                       <div className="flex items-center gap-0.5">

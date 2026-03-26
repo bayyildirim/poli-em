@@ -817,7 +817,13 @@ export default function Policies() {
                     {visibleColumns.find(c => c === 'policy_type_name') && (
                       <td className="py-1.5 px-3">
                         <span className={`text-xs font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>
-                          {Object.entries(typeGroups || {}).find(([, types]) => types.some(t => t.toLowerCase() === r.policy_type_name?.toLowerCase()))?.[0] || r.policy_type_name || '-'}
+                          {Object.entries(typeGroups || {}).find(([, types]) => {
+                            const rName = (r.policy_type_name || '').toLocaleLowerCase('tr-TR');
+                            return types.some(t => {
+                              const tName = t.toLocaleLowerCase('tr-TR');
+                              return tName === rName || rName.includes(tName) || tName.includes(rName);
+                            });
+                          })?.[0] || r.policy_type_name || '-'}
                         </span>
                       </td>
                     )}

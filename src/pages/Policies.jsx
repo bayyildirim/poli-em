@@ -39,11 +39,13 @@ function ColumnWidthButton({ colKey, colWidths, setColWidths }) {
   if (editing) {
     return (
       <span
+        data-col-width="true"
         onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
-        onMouseDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); }}
         className="inline-flex ml-1"
       >
         <input
+          data-col-width="true"
           autoFocus
           type="number"
           min={50}
@@ -64,8 +66,9 @@ function ColumnWidthButton({ colKey, colWidths, setColWidths }) {
 
   return (
     <button
+      data-col-width="true"
       onClick={startEdit}
-      onMouseDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); }}
       className="ml-1 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-primary"
       title="Genişlik ayarla (px)"
     >
@@ -277,7 +280,9 @@ export default function Policies() {
     return unsubscribe;
   }, []);
 
-  const handleSort = (field) => {
+  const handleSort = (field, e) => {
+    // Don't sort if click originated from the width-edit button/input
+    if (e?.target?.closest?.('[data-col-width]')) return;
     if (sortField === field) {
       setSortDir(d => d === 'asc' ? 'desc' : 'asc');
     } else {
@@ -812,22 +817,22 @@ export default function Policies() {
             <thead className="bg-muted/50 border-b border-border sticky top-0">
               <tr>
                 {visibleColumns.find(c => c === 'file_name') && (
-                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.file_name, minWidth: 50 }} onClick={() => handleSort('file_name')}>
+                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.file_name, minWidth: 50 }} onClick={(e) => handleSort('file_name', e)}>
                     <div className="flex items-center gap-1">Dosya <SortIcon field="file_name" /><ColumnWidthButton colKey="file_name" colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'branch_name') && (
-                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.branch_name, minWidth: 50 }} onClick={() => handleSort('branch_name')}>
+                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.branch_name, minWidth: 50 }} onClick={(e) => handleSort('branch_name', e)}>
                     <div className="flex items-center gap-1">Şube <SortIcon field="branch_name" /><ColumnWidthButton colKey="branch_name" colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'company_name') && (
-                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.company_name, minWidth: 50 }} onClick={() => handleSort('company_name')}>
+                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.company_name, minWidth: 50 }} onClick={(e) => handleSort('company_name', e)}>
                     <div className="flex items-center gap-1">Şirket <SortIcon field="company_name" /><ColumnWidthButton colKey="company_name" colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'policy_type_name') && (
-                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.policy_type_name, minWidth: 50 }} onClick={() => handleSort('policy_type_name')}>
+                  <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.policy_type_name, minWidth: 50 }} onClick={(e) => handleSort('policy_type_name', e)}>
                     <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /><ColumnWidthButton colKey="policy_type_name" colWidths={colWidths} setColWidths={setColWidths} /></div>
                   </th>
                 )}
@@ -840,7 +845,7 @@ export default function Policies() {
                 <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground" style={{ width: colWidths.durum, minWidth: 50 }}>
                   <div className="flex items-center gap-1">Durum<ColumnWidthButton colKey="durum" colWidths={colWidths} setColWidths={setColWidths} /></div>
                 </th>
-                <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.tarih, minWidth: 50 }} onClick={() => handleSort('created_date')}>
+                <th className="relative group text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: colWidths.tarih, minWidth: 50 }} onClick={(e) => handleSort('created_date', e)}>
                   <div className="flex items-center gap-1">Tarih <SortIcon field="created_date" /><ColumnWidthButton colKey="tarih" colWidths={colWidths} setColWidths={setColWidths} /></div>
                 </th>
                 <th className="py-1.5 px-3" style={{ width: colWidths.actions }}></th>
@@ -867,10 +872,10 @@ export default function Policies() {
                 return (
                   <tr key={r.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
                     {visibleColumns.find(c => c === 'file_name') && (
-                       <td className="py-1.5 px-3" style={{ width: colWidths.file_name, minWidth: 50 }}>
-                         <div className="flex items-center gap-1.5">
+                       <td className="py-1.5 px-3 overflow-hidden" style={{ width: colWidths.file_name, minWidth: 50, maxWidth: colWidths.file_name }}>
+                         <div className="flex items-center gap-1.5 overflow-hidden">
                            <FileText className="w-3 h-3 text-muted-foreground shrink-0" />
-                           <span className="text-muted-foreground">{r.file_name || 'Adsız'}</span>
+                           <span className="text-muted-foreground truncate" title={r.file_name}>{r.file_name || 'Adsız'}</span>
                          </div>
                        </td>
                      )}

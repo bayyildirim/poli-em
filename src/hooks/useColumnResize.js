@@ -8,7 +8,7 @@ export default function useColumnResize(initialWidths) {
         const parsed = JSON.parse(saved);
         const merged = { ...initialWidths };
         for (const key of Object.keys(parsed)) {
-          if (typeof parsed[key] === 'number' && parsed[key] >= 50) {
+          if (typeof parsed[key] === 'number' && parsed[key] > 0) {
             merged[key] = parsed[key];
           }
         }

@@ -255,8 +255,7 @@ export default function Policies() {
 
   const handleRetry = async (record) => {
     if (processingIds.has(record.id) || retryLocksRef.current.has(record.id)) {
-      toast.error('Bu kayıt zaten işleniyor');
-      return;
+      return; // Silently ignore duplicate clicks
     }
 
     const updatedAt = new Date(record.updated_date || record.created_date || 0).getTime();
@@ -264,12 +263,6 @@ export default function Policies() {
 
     if (record.extraction_status === 'pending' && !isStalePending) {
       toast.success('Bu kayıt zaten sırada bekliyor');
-      return;
-    }
-
-    // Allow retry for completed records with empty columns
-    if (record.extraction_status === 'completed' && !hasEmptyColumns(record)) {
-      toast.success('Bu kayıtta eksik sütun yok');
       return;
     }
 
@@ -281,10 +274,15 @@ export default function Policies() {
         record_ids: [record.id],
         force_requeue_pending: isStalePending
       });
-      toast.success('Yeniden çalıştırma arka planda başlatıldı');
-      setTimeout(() => loadData(), 1000);
+      toast.success('Yeniden çalıştırma başlatıldı');
+      setTimeout(() => loadData(), 2000);
     } catch (e) {
-      toast.error('Hata: ' + e.message);
+      const msg = String(e.message || '').toLowerCase();
+      if (msg.includes('rate limit') || msg.includes('429')) {
+        toast.error('Çok hızlı istek, lütfen birkaç saniye bekleyip tekrar deneyin');
+      } else {
+        toast.error('Hata: ' + e.message);
+      }
     } finally {
       retryLocksRef.current.delete(record.id);
       setProcessingIds(prev => {

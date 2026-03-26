@@ -108,6 +108,31 @@ export default function Policies() {
 
       if (!mounted) return;
 
+      // Ensure POLİÇE/ZEYİL group always has police_zeyil_adi
+      if (nextColumnGroups['POLİÇE/ZEYİL'] && !nextColumnGroups['POLİÇE/ZEYİL'].includes('police_zeyil_adi')) {
+        nextColumnGroups['POLİÇE/ZEYİL'] = ['police_zeyil_adi', ...nextColumnGroups['POLİÇE/ZEYİL']];
+      }
+      if (!nextColumnGroups['POLİÇE/ZEYİL']) {
+        nextColumnGroups['POLİÇE/ZEYİL'] = ['police_zeyil_adi'];
+      }
+      // Sync visibleColumns with the updated group
+      const hasZeyilCol = nextVisibleColumns.some(c => typeof c === 'object' && c.label === 'POLİÇE/ZEYİL');
+      if (hasZeyilCol) {
+        nextVisibleColumns = nextVisibleColumns.map(c =>
+          typeof c === 'object' && c.label === 'POLİÇE/ZEYİL'
+            ? { ...c, subColumns: nextColumnGroups['POLİÇE/ZEYİL'] }
+            : c
+        );
+      } else {
+        // Add POLİÇE/ZEYİL after policy_type_name or at start of object columns
+        const insertIdx = nextVisibleColumns.findIndex(c => typeof c === 'object');
+        if (insertIdx >= 0) {
+          nextVisibleColumns.splice(insertIdx, 0, { label: 'POLİÇE/ZEYİL', subColumns: nextColumnGroups['POLİÇE/ZEYİL'] });
+        } else {
+          nextVisibleColumns.push({ label: 'POLİÇE/ZEYİL', subColumns: nextColumnGroups['POLİÇE/ZEYİL'] });
+        }
+      }
+
       setColumnGroups(nextColumnGroups);
       setTypeGroups(nextTypeGroups);
       setVisibleColumns(nextVisibleColumns);

@@ -1,5 +1,34 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isRateLimitError = (error) => {
+  const message = String(error?.response?.data?.message || error?.response?.data?.detail || error?.message || '').toLowerCase();
+  return error?.response?.status === 429 || message.includes('rate limit');
+};
+
+const withRateLimitRetry = async (operation, label) => {
+  let lastError;
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+
+      if (!isRateLimitError(error) || attempt === 3) {
+        throw error;
+      }
+
+      const delay = 1200 * (attempt + 1);
+      console.warn(`${label} rate limit, retrying in ${delay}ms`);
+      await wait(delay);
+    }
+  }
+
+  throw lastError;
+};
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -16,14 +45,20 @@ Deno.serve(async (req) => {
     }
 
     // Eski dosya adıyla kaydı bul
-    const records = await base44.entities.PolicyRecord.filter({ file_name: old_file_name });
+    const records = await withRateLimitRetry(
+      () => base44.entities.PolicyRecord.filter({ file_name: old_file_name }),
+      'File lookup'
+    );
 
     if (records.length === 0) {
       return Response.json({ message: 'Eski kayıt bulunamadı', updated: false });
     }
 
     // Kaydı güncelle
-    await base44.entities.PolicyRecord.update(records[0].id, { file_name: new_file_name });
+    await withRateLimitRetry(
+      () => base44.entities.PolicyRecord.update(records[0].id, { file_name: new_file_name }),
+      'File record update'
+    );
 
     return Response.json({ 
       message: `${old_file_name} → ${new_file_name} güncellendi`, 

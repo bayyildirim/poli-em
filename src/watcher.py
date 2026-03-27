@@ -445,7 +445,6 @@ def main():
     watcher_id = socket.gethostname()
     
     def send_heartbeat():
-        retry_count = 0
         while True:
             try:
                 response = requests.post(
@@ -459,14 +458,11 @@ def main():
                     timeout=10
                 )
                 if response.status_code == 200:
-                    retry_count = 0
                     print(f"[HEARTBEAT] ✓ Başarılı")
                 else:
-                    retry_count += 1
-                    print(f"[HEARTBEAT] ✗ HTTP {response.status_code} - Deneme {retry_count}")
+                    print(f"[HEARTBEAT] ✗ HTTP {response.status_code}")
             except Exception as e:
-                retry_count += 1
-                print(f"[HEARTBEAT] ✗ Hata: {str(e)[:50]} - Deneme {retry_count}")
+                print(f"[HEARTBEAT] ✗ Hata: {str(e)[:50]}")
             time.sleep(HEARTBEAT_INTERVAL)
     
     heartbeat_thread = threading.Thread(target=send_heartbeat, daemon=True)

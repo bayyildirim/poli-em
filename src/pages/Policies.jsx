@@ -603,6 +603,9 @@ export default function Policies() {
     return primTRY < 0 ? sum + Math.abs(primTRY) : sum;
   }, 0);
 
+  // Calculate net total (excluding cancelled)
+  const totalNetPremium = totalBrutPremium - totalCancelledPremium;
+
   // Format premium for display (show negative for cancelled policies)
   const formatPremium = (prim) => {
     if (prim < 0) {
@@ -649,6 +652,7 @@ export default function Policies() {
               <div className="text-3xl font-bold text-primary mt-1">
                 {loading ? <Loader2 className="w-6 h-6 animate-spin text-primary mt-1" /> : `${new Intl.NumberFormat('tr-TR').format(totalBrutPremium)} TL`}
               </div>
+              <p className="text-xs text-muted-foreground mt-1">Net: {loading ? '-' : `${new Intl.NumberFormat('tr-TR').format(totalNetPremium)} TL`}</p>
             </div>
             <div className="text-center">
               <p className="text-muted-foreground text-sm">İptal Primleri</p>

@@ -406,10 +406,22 @@ def scan_and_sync(watched_folders, folder_branch_map):
             local_count = local_counter[normalized_name]
             
             if local_count > server_count:
-                branch_id = folder_branch_map.get(normalize_path(str(pdf.parent)))
-                if branch_id and upload_pdf_file(str(pdf), branch_id):
-                    updated_scan_cache[str(pdf.resolve())] = get_file_signature(str(pdf))
-                    print(f"       ✓ {pdf.name} yüklendi")
+                # Doğru branch_id'yi bul (dosyanın klasörü hangi şubeye ait)
+                pdf_folder = normalize_path(str(pdf.parent))
+                branch_id = None
+                for folder_path, bid in folder_branch_map.items():
+                    if pdf_folder.startswith(folder_path):
+                        branch_id = bid
+                        break
+                
+                if branch_id:
+                    if upload_pdf_file(str(pdf), branch_id):
+                        updated_scan_cache[str(pdf.resolve())] = get_file_signature(str(pdf))
+                        print(f"       ✓ {pdf.name} yüklendi")
+                    else:
+                        print(f"       ✗ {pdf.name} yükleme başarısız")
+                else:
+                    print(f"       ✗ {pdf.name} için şube bulunamadı")
     else:
         print("[OK] Klasördeki tüm dosyalar sistemde görünüyor")
 

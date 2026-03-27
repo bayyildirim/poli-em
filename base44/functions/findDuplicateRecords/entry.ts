@@ -9,7 +9,27 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
-    const records = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 10000);
+    // Tüm kayıtları pagination ile al
+    const allRecords = [];
+    let pageSize = 500;
+    let skip = 0;
+    let hasMore = true;
+
+    while (hasMore) {
+      try {
+        const batch = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', pageSize, skip);
+        if (!batch || batch.length === 0) {
+          hasMore = false;
+        } else {
+          allRecords.push(...batch);
+          skip += pageSize;
+        }
+      } catch (e) {
+        hasMore = false;
+      }
+    }
+
+    const records = allRecords;
 
     // file_name'e göre grupla
     const grouped = {};

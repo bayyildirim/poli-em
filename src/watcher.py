@@ -445,8 +445,10 @@ def main():
     watcher_id = socket.gethostname()
     
     def send_heartbeat():
+        print(f"[DEBUG] send_heartbeat() thread başladı")
         while True:
             try:
+                print(f"[DEBUG] Heartbeat POST gönderiyor... URL={HEARTBEAT_URL[:50]}...")
                 response = requests.post(
                     HEARTBEAT_URL,
                     json={
@@ -457,12 +459,15 @@ def main():
                     headers={'X-Watcher-Token': CONFIG['agent_token']},
                     timeout=10
                 )
+                print(f"[DEBUG] Response status: {response.status_code}")
                 if response.status_code == 200:
                     print(f"[HEARTBEAT] ✓ Başarılı")
                 else:
                     print(f"[HEARTBEAT] ✗ HTTP {response.status_code}")
+                    print(f"[DEBUG] Response text: {response.text[:100]}")
             except Exception as e:
                 print(f"[HEARTBEAT] ✗ Hata: {str(e)[:50]}")
+            print(f"[DEBUG] {HEARTBEAT_INTERVAL}s beklenecek...")
             time.sleep(HEARTBEAT_INTERVAL)
     
     heartbeat_thread = threading.Thread(target=send_heartbeat, daemon=True)

@@ -389,6 +389,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
     for normalized_name, local_count in local_counter.items():
         server_count = server_counter.get(normalized_name, 0)
         if local_count > server_count:
+            print(f"[DEBUG] Missing: {normalized_name} (local={local_count}, server={server_count})")
             missing_entries.append((local_display_names[normalized_name], local_count - server_count))
 
     if missing_entries:

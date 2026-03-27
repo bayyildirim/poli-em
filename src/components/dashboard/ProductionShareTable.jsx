@@ -205,12 +205,7 @@ export default function ProductionShareTable({
       <CardHeader className="gap-4 md:flex-row md:items-start md:justify-between">
         <div className="space-y-3">
           <CardTitle className="text-base font-semibold">Toplam Üretim Payı Tablosu</CardTitle>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">Brüt prime göre pay</Badge>
-            <Badge variant="outline">{branchLabel}</Badge>
-            <Badge variant="outline">{companyLabel}</Badge>
-            <Badge variant="outline">{mainTypeFilter === 'all' ? 'TÜM ANA TÜRLER' : formatMainTypeLabel(mainTypeFilter)}</Badge>
-          </div>
+
         </div>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 md:w-auto">

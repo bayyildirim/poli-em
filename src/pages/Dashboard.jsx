@@ -170,21 +170,27 @@ export default function Dashboard() {
     return Array.from(years).sort((a, b) => b - a);
   }, [records]);
 
-  // Branches sorted by total production for chart ordering
-  const sortedBranchesForChart = useMemo(() => {
+  // Branches sorted by production for chart ordering (filtered by selected year & month)
+  const chartBranches = useMemo(() => {
     const completed = records.filter(r => r.extraction_status === 'completed');
-    return [...branches]
+    const filtered = completed.filter(r => {
+      const d = getRecordDate(r);
+      if (!d) return false;
+      if (d.getFullYear() !== Number(chartYear)) return false;
+      if (chartMonth !== 'all' && d.getMonth() !== Number(chartMonth)) return false;
+      return true;
+    });
+
+    const sorted = [...branches]
       .map(b => ({
         ...b,
-        totalPrim: completed.filter(r => r.branch_id === b.id).reduce((s, r) => s + getPrimTRY(r), 0)
+        totalPrim: filtered.filter(r => r.branch_id === b.id).reduce((s, r) => s + getPrimTRY(r), 0)
       }))
       .sort((a, b) => b.totalPrim - a.totalPrim);
-  }, [branches, records]);
 
-  const chartBranches = useMemo(() => {
-    if (chartBranch === 'all') return sortedBranchesForChart;
-    return sortedBranchesForChart.filter(b => b.id === chartBranch);
-  }, [sortedBranchesForChart, chartBranch]);
+    if (chartBranch === 'all') return sorted;
+    return sorted.filter(b => b.id === chartBranch);
+  }, [branches, records, chartYear, chartMonth, chartBranch]);
 
   const monthlyBranchChartData = useMemo(() => {
     const completed = records.filter(r => r.extraction_status === 'completed');

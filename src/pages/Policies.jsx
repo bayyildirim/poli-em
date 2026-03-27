@@ -594,6 +594,12 @@ export default function Policies() {
     return sum + getPrimTRY(r);
   }, 0);
 
+  // Calculate total cancelled premiums
+  const totalCancelledPremium = records.reduce((sum, r) => {
+    const primTRY = getPrimTRY(r);
+    return primTRY < 0 ? sum + Math.abs(primTRY) : sum;
+  }, 0);
+
   // Format premium for display (show negative for cancelled policies)
   const formatPremium = (prim) => {
     if (prim < 0) {
@@ -639,6 +645,12 @@ export default function Policies() {
               <p className="text-muted-foreground text-sm">Toplam Brüt Prim</p>
               <div className="text-3xl font-bold text-primary mt-1">
                 {loading ? <Loader2 className="w-6 h-6 animate-spin text-primary mt-1" /> : formatPremium(totalPremium)}
+              </div>
+            </div>
+            <div className="text-center">
+              <p className="text-muted-foreground text-sm">İptal Primleri</p>
+              <div className="text-3xl font-bold text-red-600 mt-1">
+                {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : `−${new Intl.NumberFormat('tr-TR').format(totalCancelledPremium)} TL`}
               </div>
             </div>
             <div className="text-right">

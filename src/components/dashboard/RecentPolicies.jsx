@@ -60,9 +60,13 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '-';
-    const d = new Date(dateStr);
+    // Ensure UTC parsing by adding 'Z' if missing
+    const dateStringWithZ = dateStr.includes('Z') || dateStr.includes('+') || dateStr.includes('-') 
+      ? dateStr 
+      : dateStr + 'Z';
+    const d = new Date(dateStringWithZ);
     const now = new Date();
-    const diffMs = now - d;
+    const diffMs = now.getTime() - d.getTime();
     const diffMin = Math.floor(diffMs / 60000);
     const diffHour = Math.floor(diffMs / 3600000);
     const diffDay = Math.floor(diffMs / 86400000);

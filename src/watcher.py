@@ -349,7 +349,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
             folder_stats[folder_path] = {"count": 0, "error": str(e)}
 
     print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
-    folder_file_names = [pdf.name for pdf in all_pdfs]
+    folder_file_names = [pdf.name.strip().lower() for pdf in all_pdfs]
     try:
         response = requests.post(
             SYNC_URL,

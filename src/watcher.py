@@ -192,10 +192,10 @@ def scan_and_sync(watched_folders, folder_branch_map):
                 errors.append(f"Şube eşleşmesi bulunamadı: {folder_path}")
                 continue
 
-            pdf_files = list(Path(folder_path).glob('*.pdf'))
-            file_count = len(pdf_files)
-            total_files += file_count
-            all_pdfs.extend(pdf_files)
+            pdf_files = list(Path(folder_path).rglob('*.pdf'))
+             file_count = len(pdf_files)
+             total_files += file_count
+             all_pdfs.extend(pdf_files)
 
             folder_stats[folder_path] = {"count": file_count, "error": None}
             print(f"[SCAN] {folder_path}")
@@ -362,9 +362,9 @@ def main():
                 continue
             
             folder_branch_map[normalize_path(folder_path)] = branch_id
-            event_handler = PDFEventHandler(folder_branch_map)
-            observer.schedule(event_handler, folder_path, recursive=False)
-            watched_folders.append(folder_path)
+             event_handler = PDFEventHandler(folder_branch_map)
+             observer.schedule(event_handler, folder_path, recursive=True)
+             watched_folders.append(folder_path)
             print(f"[WATCH] {folder_path}")
     
     if not watched_folders:

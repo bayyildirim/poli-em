@@ -39,6 +39,15 @@ _last_request_at = 0.0
 def normalize_path(path):
     return str(Path(path).resolve()).lower()
 
+def normalize_filename(name):
+    """Dosya adını karşılaştırma için normalize et - Türkçe karakterleri de işle"""
+    import unicodedata
+    # Unicode normalization
+    nfd = unicodedata.normalize('NFD', str(name).strip().lower())
+    # ASCII-compatible karakterlere dönüştür (aksanları kaldır)
+    ascii_str = nfd.encode('ascii', 'ignore').decode('ascii')
+    return ascii_str
+
 
 def get_branch_id_for_file(file_path, folder_branch_map):
     folder_path = normalize_path(Path(file_path).parent)
@@ -380,16 +389,13 @@ def scan_and_sync(watched_folders, folder_branch_map):
     local_counter = Counter()
     local_display_names = {}
     for pdf in all_pdfs:
-        normalized_name = pdf.name.strip().lower()
+        normalized_name = normalize_filename(pdf.name)
         local_counter[normalized_name] += 1
         local_display_names.setdefault(normalized_name, pdf.name)
-        # Debug eksik dosya için
-        if "şeref ceviriçi" in normalized_name or "şeref cevirici" in normalized_name:
-            print(f"[DEBUG] Bulundu: {pdf.name} -> normalized: {normalized_name}")
 
     server_counter = Counter()
     for file_name in server_files:
-        normalized_name = str(file_name).strip().lower()
+        normalized_name = normalize_filename(file_name)
         if normalized_name:
             server_counter[normalized_name] += 1
 
@@ -417,7 +423,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
                     # Klasörde bu adla dosya ara (tüm alt klasörleri tara)
                     for pdf_path in Path(folder_path).rglob('*'):
                         if pdf_path.is_file() and pdf_path.suffix.lower() == '.pdf':
-                            if pdf_path.name.strip().lower() == missing_file_name.strip().lower():
+                            if normalize_filename(pdf_path.name) == normalize_filename(missing_file_name):
                                 print(f"       [FOUND] {missing_file_name} bulundu: {pdf_path}")
                                 
                                 # Branch ID'sini belirle

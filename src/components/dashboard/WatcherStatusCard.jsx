@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Wifi, WifiOff, Monitor, Loader2 } from 'lucide-react';
 
-const OFFLINE_THRESHOLD_MS = 2 * 60 * 1000; // 2 dakika (heartbeat 60s aralıklı)
+const OFFLINE_THRESHOLD_MS = 3 * 60 * 1000; // 3 dakika (heartbeat 60s aralıklı)
 
 export default function WatcherStatusCard() {
   const { data: heartbeats = [], isLoading } = useQuery({

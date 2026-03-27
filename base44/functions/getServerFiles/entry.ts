@@ -13,7 +13,7 @@ Deno.serve(async (req) => {
 
     // Sunucuda kayıtlı tüm dosyaları getir
     const records = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 10000);
-    const files = records.map(r => r.file_name).filter(Boolean);
+    const files = records.map(r => r.file_name).filter(Boolean).map(f => f.trim().toLowerCase());
 
     return Response.json({ 
       files: files,

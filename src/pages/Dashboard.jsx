@@ -192,26 +192,39 @@ export default function Dashboard() {
     return sorted.filter(b => b.id === chartBranch);
   }, [branches, records, chartYear, chartMonth, chartBranch]);
 
+  // Flat data: one row per branch per month, sorted by prim within each month
   const monthlyBranchChartData = useMemo(() => {
     const completed = records.filter(r => r.extraction_status === 'completed');
     const months = chartMonth === 'all'
       ? Array.from({ length: 12 }, (_, m) => m)
       : [Number(chartMonth)];
 
-    return months.map(m => {
-      const entry = { name: MONTHS_TR[m] };
-      chartBranches.forEach((b) => {
-        entry[b.name] = completed
+    const flat = [];
+    months.forEach(m => {
+      const monthEntries = chartBranches.map((b, idx) => {
+        const prim = completed
           .filter(r => {
             if (r.branch_id !== b.id) return false;
             const d = getRecordDate(r);
             return d && d.getFullYear() === Number(chartYear) && d.getMonth() === m;
           })
           .reduce((s, r) => s + getPrimTRY(r), 0);
+        return { branch: b.name, branchId: b.id, prim, month: m, colorIdx: idx };
+      }).sort((a, b) => b.prim - a.prim);
+
+      monthEntries.forEach((entry, rank) => {
+        flat.push({ ...entry, name: MONTHS_TR[m], rank });
       });
-      return entry;
     });
+    return flat;
   }, [records, chartBranches, chartYear, chartMonth]);
+
+  // Build color map: branch name -> color (stable based on chartBranches order)
+  const branchColorMap = useMemo(() => {
+    const map = {};
+    chartBranches.forEach((b, idx) => { map[b.name] = COLORS[idx % COLORS.length]; });
+    return map;
+  }, [chartBranches]);
 
   const branchTableStats = useMemo(() => {
     return branches.map(b => {
@@ -487,27 +500,84 @@ export default function Dashboard() {
           <CardContent>
             {loading ? (
               <div className="flex items-center justify-center h-48"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
-            ) : (
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={monthlyBranchChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => {
-                    if (hideNumbers) return '•••';
-                    if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M ₺';
-                    if (v >= 1000) return (v / 1000).toFixed(0) + 'K ₺';
-                    return v + ' ₺';
-                  }} />
-                  <Tooltip
-                    formatter={(v) => hideNumbers ? '•••••' : formatPrim(v)}
-                    itemSorter={(item) => -(item.value || 0)}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  {chartBranches.map((b, idx) => (
-                    <Bar key={b.id} dataKey={b.name} fill={COLORS[idx % COLORS.length]} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-                  ))}
-                </BarChart>
-              </ResponsiveContainer>
-            )}
+            ) : (() => {
+              // Group flat data back into per-month arrays, each sorted by prim desc
+              const months = chartMonth === 'all'
+                ? Array.from({ length: 12 }, (_, m) => m)
+                : [Number(chartMonth)];
+
+              const perMonthData = months.map(m => {
+                const entry = { name: MONTHS_TR[m] };
+                const monthRows = monthlyBranchChartData
+                  .filter(d => d.month === m && d.prim > 0)
+                  .sort((a, b) => b.prim - a.prim);
+                monthRows.forEach((row, i) => {
+                  entry[`b${i}`] = row.prim;
+                  entry[`n${i}`] = row.branch;
+                  entry[`c${i}`] = branchColorMap[row.branch] || COLORS[i % COLORS.length];
+                });
+                entry._count = monthRows.length;
+                return entry;
+              });
+
+              const maxBars = Math.max(...perMonthData.map(d => d._count || 0), 0);
+
+              return (
+                <>
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={perMonthData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => {
+                        if (hideNumbers) return '•••';
+                        if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M ₺';
+                        if (v >= 1000) return (v / 1000).toFixed(0) + 'K ₺';
+                        return v + ' ₺';
+                      }} />
+                      <Tooltip
+                        content={({ active, payload, label }) => {
+                          if (!active || !payload?.length) return null;
+                          const items = payload
+                            .filter(p => p.value > 0)
+                            .map(p => {
+                              const idx = p.dataKey.replace('b', '');
+                              return { name: p.payload[`n${idx}`], value: p.value, color: p.payload[`c${idx}`] };
+                            })
+                            .sort((a, b) => b.value - a.value);
+                          return (
+                            <div className="bg-white border border-border rounded-lg shadow-lg p-3 text-xs">
+                              <p className="font-bold mb-2">{label}</p>
+                              {items.map((item, i) => (
+                                <div key={i} className="flex items-center gap-2 py-0.5">
+                                  <span className="w-3 h-3 rounded-sm shrink-0" style={{ backgroundColor: item.color }} />
+                                  <span className="font-medium">{item.name}</span>
+                                  <span className="ml-auto font-bold">{hideNumbers ? '•••••' : formatPrim(item.value)}</span>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        }}
+                      />
+                      {Array.from({ length: maxBars }, (_, i) => (
+                        <Bar key={`b${i}`} dataKey={`b${i}`} radius={[3, 3, 0, 0]} isAnimationActive={false}>
+                          {perMonthData.map((entry, j) => (
+                            <Cell key={j} fill={entry[`c${i}`] || '#e5e7eb'} />
+                          ))}
+                        </Bar>
+                      ))}
+                    </BarChart>
+                  </ResponsiveContainer>
+                  {/* Legend */}
+                  <div className="flex flex-wrap gap-3 mt-3 justify-center">
+                    {chartBranches.map((b, idx) => (
+                      <div key={b.id} className="flex items-center gap-1.5 text-xs">
+                        <span className="w-3 h-3 rounded-sm shrink-0" style={{ backgroundColor: COLORS[idx % COLORS.length] }} />
+                        <span>{b.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              );
+            })()}
           </CardContent>
         </Card>
 

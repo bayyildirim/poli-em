@@ -134,7 +134,15 @@ class PDFEventHandler(FileSystemEventHandler):
             old_name = os.path.basename(event.src_path)
             new_name = os.path.basename(dest_path)
             print(f"[RENAME/MOVE] {old_name} → {new_name}")
-            self.update_file_record(old_name, new_name)
+            
+            if self.update_file_record(old_name, new_name):
+                return
+            
+            print(f"[FALLBACK] Update başarısız, eski kayıt siliniyor ve yeni yükleniyor...")
+            if self.delete_file_record(old_name):
+                self.upload_pdf(dest_path)
+            else:
+                print(f"[ERROR] Silme başarısız, fallback iptal")
         finally:
             self.processing.discard(dest_path)
     
@@ -160,7 +168,7 @@ class PDFEventHandler(FileSystemEventHandler):
                 )
                 if response.status_code == 200:
                     print(f"[UPDATE] Veritabanında güncellendi: {old_file_name} → {new_file_name}")
-                    return
+                    return True
                 
                 if response.status_code == 429 or "rate limit" in response.text.lower():
                     if attempt < 3:
@@ -170,9 +178,10 @@ class PDFEventHandler(FileSystemEventHandler):
                         continue
                 
                 print(f"[ERROR] Güncelleme başarısız: {response.status_code}")
-                return
+                return False
         except Exception as e:
             print(f"[ERROR] updateFileRecord: {str(e)}")
+            return False
     
     def delete_file_record(self, file_name):
         try:
@@ -185,7 +194,7 @@ class PDFEventHandler(FileSystemEventHandler):
                 )
                 if response.status_code == 200:
                     print(f"[DELETE] Veritabanından silindi: {file_name}")
-                    return
+                    return True
                 
                 if response.status_code == 429 or "rate limit" in response.text.lower():
                     if attempt < 3:
@@ -195,9 +204,10 @@ class PDFEventHandler(FileSystemEventHandler):
                         continue
                 
                 print(f"[ERROR] Silme başarısız: {response.status_code}")
-                return
+                return False
         except Exception as e:
             print(f"[ERROR] deleteFileRecord: {str(e)}")
+            return False
     
     def upload_pdf(self, file_path):
         return upload_pdf_file(file_path, self.branch_id)

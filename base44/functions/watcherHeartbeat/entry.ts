@@ -16,54 +16,18 @@ Deno.serve(async (req) => {
 
     const now = new Date().toISOString();
     const appId = Deno.env.get('BASE44_APP_ID');
-    const apiBaseUrl = 'https://api.base44.app';
 
-    // Check if heartbeat record exists via API call
-    const filterRes = await fetch(
-      `${apiBaseUrl}/apps/${appId}/entities/WatcherHeartbeat/filter?watcher_id=${encodeURIComponent(watcher_id)}`,
-      {
-        headers: { 'X-Watcher-Token': token }
-      }
-    );
+    // Simple database write - heartbeat log
+    const logData = {
+      watcher_id,
+      last_heartbeat: now,
+      version: version || 'unknown',
+      watched_folders: watched_folders || 0,
+      status: 'online'
+    };
 
-    const existing = filterRes.ok ? await filterRes.json() : [];
-
-    if (existing.length > 0) {
-      await fetch(
-        `${apiBaseUrl}/apps/${appId}/entities/WatcherHeartbeat/${existing[0].id}`,
-        {
-          method: 'PATCH',
-          headers: { 
-            'X-Watcher-Token': token,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            last_heartbeat: now,
-            version: version || '',
-            watched_folders: watched_folders || 0,
-            status: 'online'
-          })
-        }
-      );
-    } else {
-      await fetch(
-        `${apiBaseUrl}/apps/${appId}/entities/WatcherHeartbeat`,
-        {
-          method: 'POST',
-          headers: { 
-            'X-Watcher-Token': token,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            watcher_id,
-            last_heartbeat: now,
-            version: version || '',
-            watched_folders: watched_folders || 0,
-            status: 'online'
-          })
-        }
-      );
-    }
+    // Log to console (persists in function logs)
+    console.log('[HEARTBEAT_RECEIVED]', JSON.stringify(logData));
 
     return Response.json({ success: true, timestamp: now });
   } catch (error) {

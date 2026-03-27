@@ -587,24 +587,20 @@ export default function Policies() {
     return 'text-slate-700';
   };
 
-  // Calculate brüt premium (all records without cancellation adjustments)
-  const totalBrutPremium = records.reduce((sum, r) => {
-    const data = r.extracted_data || {};
-    let prim = 0;
-    if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
-    else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
-    const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
-    return sum + (prim * kur);
+  // Calculate positive premiums (non-cancelled)
+  const totalPositivePremium = records.reduce((sum, r) => {
+    const primTRY = getPrimTRY(r);
+    return primTRY > 0 ? sum + primTRY : sum;
   }, 0);
 
-  // Calculate total cancelled premiums
+  // Calculate cancelled premiums (negative)
   const totalCancelledPremium = records.reduce((sum, r) => {
     const primTRY = getPrimTRY(r);
     return primTRY < 0 ? sum + Math.abs(primTRY) : sum;
   }, 0);
 
-  // Calculate net total (excluding cancelled)
-  const totalNetPremium = totalBrutPremium - totalCancelledPremium;
+  // Brüt prim = positive premiums - cancelled premiums
+  const totalBrutPremium = totalPositivePremium - totalCancelledPremium;
 
   // Format premium for display (show negative for cancelled policies)
   const formatPremium = (prim) => {
@@ -652,7 +648,7 @@ export default function Policies() {
               <div className="text-3xl font-bold text-primary mt-1">
                 {loading ? <Loader2 className="w-6 h-6 animate-spin text-primary mt-1" /> : `${new Intl.NumberFormat('tr-TR').format(totalBrutPremium)} TL`}
               </div>
-              <p className="text-xs text-muted-foreground mt-1">Net: {loading ? '-' : `${new Intl.NumberFormat('tr-TR').format(totalNetPremium)} TL`}</p>
+              <p className="text-xs text-muted-foreground mt-1">Pozitif: {loading ? '-' : `${new Intl.NumberFormat('tr-TR').format(totalPositivePremium)} TL`}</p>
             </div>
             <div className="text-center">
               <p className="text-muted-foreground text-sm">İptal Primleri</p>

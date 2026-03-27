@@ -94,11 +94,14 @@ export default function Dashboard() {
   const handleDeleteDuplicate = async (recordId) => {
     if (!window.confirm('Bu kaydı silmek istediğinize emin misiniz?')) return;
     try {
+      console.log('Siliniyor:', recordId);
       await base44.entities.PolicyRecord.delete(recordId);
+      console.log('Silindi');
       toast.success('Kayıt silindi');
-      handleFindDuplicates();
+      setTimeout(() => handleFindDuplicates(), 500);
     } catch (error) {
-      toast.error('Silme hatası: ' + error.message);
+      console.error('Silme hatası:', error);
+      toast.error('Silme hatası: ' + (error?.message || 'Bilinmeyen hata'));
     }
   };
 

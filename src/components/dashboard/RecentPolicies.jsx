@@ -1,33 +1,62 @@
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, FileText } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 
+const CUTOFF_KEY = 'recentPolicies_cutoff';
+
 export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, getDashboardTypeName }) {
-  const [newRecords, setNewRecords] = useState([]);
-  const mountedRef = useRef(false);
+  const [records, setRecords] = useState([]);
+  const [cutoff, setCutoff] = useState(() => localStorage.getItem(CUTOFF_KEY) || null);
+  const [initialLoaded, setInitialLoaded] = useState(false);
 
+  // İlk yüklemede cutoff yoksa mevcut en son kaydın tarihini cutoff yap
   useEffect(() => {
-    // İlk mount'ta flag'i set et, subscription sadece SONRADAN eklenen kayıtları yakalar
-    const timer = setTimeout(() => { mountedRef.current = true; }, 1000);
-
-    const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
-      if (!mountedRef.current) return;
-      if (event.type === 'create') {
-        setNewRecords(prev => [event.data, ...prev]);
-      } else if (event.type === 'update') {
-        setNewRecords(prev => prev.map(r => r.id === event.id ? { ...r, ...event.data } : r));
+    const init = async () => {
+      const allRecords = await base44.entities.PolicyRecord.list('-created_date', 1);
+      if (!cutoff && allRecords.length > 0) {
+        const newCutoff = allRecords[0].created_date;
+        localStorage.setItem(CUTOFF_KEY, newCutoff);
+        setCutoff(newCutoff);
       }
-    });
-
-    return () => {
-      clearTimeout(timer);
-      unsubscribe();
+      setInitialLoaded(true);
     };
+    init();
   }, []);
 
-  const recentRecords = newRecords;
+  // Cutoff sonrası bugünün kayıtlarını yükle
+  useEffect(() => {
+    if (!initialLoaded || !cutoff) return;
+    const load = async () => {
+      const all = await base44.entities.PolicyRecord.list('-created_date');
+      const today = new Date();
+      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const filtered = all.filter(r => {
+        if (!r.created_date) return false;
+        const d = new Date(r.created_date);
+        const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return dStr === todayStr && r.created_date > cutoff;
+      });
+      setRecords(filtered);
+    };
+    load();
+  }, [initialLoaded, cutoff]);
+
+  // Real-time subscription
+  useEffect(() => {
+    if (!cutoff) return;
+    const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
+      if (event.type === 'create' && event.data.created_date > cutoff) {
+        setRecords(prev => [event.data, ...prev]);
+      } else if (event.type === 'update') {
+        setRecords(prev => prev.map(r => r.id === event.id ? { ...r, ...event.data } : r));
+      }
+    });
+    return unsubscribe;
+  }, [cutoff]);
+
+  const recentRecords = records;
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '-';

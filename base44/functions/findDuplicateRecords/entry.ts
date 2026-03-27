@@ -9,7 +9,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
-    const records = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 2000);
+    const records = await base44.asServiceRole.entities.PolicyRecord.list();
 
     // file_name'e göre grupla
     const grouped = {};

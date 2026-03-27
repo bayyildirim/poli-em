@@ -378,6 +378,9 @@ def scan_and_sync(watched_folders, folder_branch_map):
         normalized_name = pdf.name.strip().lower()
         local_counter[normalized_name] += 1
         local_display_names.setdefault(normalized_name, pdf.name)
+        # Debug eksik dosya için
+        if "şeref ceviriçi" in normalized_name or "şeref cevirici" in normalized_name:
+            print(f"[DEBUG] Bulundu: {pdf.name} -> normalized: {normalized_name}")
 
     server_counter = Counter()
     for file_name in server_files:

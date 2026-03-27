@@ -6,7 +6,8 @@ Deno.serve(async (req) => {
     const expectedToken = Deno.env.get('AGENT_SECRET_TOKEN');
 
     if (!token || token !== expectedToken) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      console.log(`[HEARTBEAT AUTH] Token mismatch - received: ${token?.substring(0, 20)}... expected: ${expectedToken?.substring(0, 20)}...`);
+      return Response.json({ error: 'Unauthorized - token mismatch' }, { status: 401 });
     }
 
     const body = await req.json();

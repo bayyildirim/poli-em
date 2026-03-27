@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 PoliçeVeri PDF Watcher - Otomatik klasör izleme ve senkronizasyon scripti
-Sürüm: watcher-v2026.03.25-4
+Sürüm: watcher-v2026.03.27-6
 Bilgisayarınızda arka planda çalışır ve belirlediğiniz klasörleri izler.
 """
 
@@ -121,9 +121,9 @@ class PDFEventHandler(FileSystemEventHandler):
     def update_file_record(self, old_file_name, new_file_name):
         try:
             response = requests.post(
-                f"{self.server_url}/api/functions/updateFileRecord",
+                "https://pdf-pulse-track.base44.app/api/functions/updateFileRecord",
                 json={"old_file_name": old_file_name, "new_file_name": new_file_name},
-                headers={"Authorization": f"Bearer {self.agent_token}"},
+                headers={"Authorization": f"Bearer {CONFIG['agent_token']}"},
                 timeout=10
             )
             if response.status_code == 200:
@@ -136,9 +136,9 @@ class PDFEventHandler(FileSystemEventHandler):
     def delete_file_record(self, file_name):
         try:
             response = requests.post(
-                f"{self.server_url}/api/functions/deleteFileRecord",
+                "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord",
                 json={"file_name": file_name},
-                headers={"Authorization": f"Bearer {self.agent_token}"},
+                headers={"Authorization": f"Bearer {CONFIG['agent_token']}"},
                 timeout=10
             )
             if response.status_code == 200:
@@ -258,9 +258,9 @@ def scan_and_sync(watched_folders, folder_branch_map):
                 continue
 
             pdf_files = list(Path(folder_path).rglob('*.pdf'))
-             file_count = len(pdf_files)
-             total_files += file_count
-             all_pdfs.extend(pdf_files)
+            file_count = len(pdf_files)
+            total_files += file_count
+            all_pdfs.extend(pdf_files)
 
             folder_stats[folder_path] = {"count": file_count, "error": None}
             print(f"[SCAN] {folder_path}")
@@ -427,9 +427,9 @@ def main():
                 continue
             
             folder_branch_map[normalize_path(folder_path)] = branch_id
-             event_handler = PDFEventHandler(folder_branch_map)
-             observer.schedule(event_handler, folder_path, recursive=True)
-             watched_folders.append(folder_path)
+            event_handler = PDFEventHandler(folder_branch_map)
+            observer.schedule(event_handler, folder_path, recursive=True)
+            watched_folders.append(folder_path)
             print(f"[WATCH] {folder_path}")
     
     if not watched_folders:

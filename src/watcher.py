@@ -14,7 +14,7 @@ import threading
 from collections import Counter
 from pathlib import Path
 from watchdog.observers import Observer
-from watchdog.events import FileSystemEventHandler
+from watchdog.events import FileSystemEventHandler, DirModifiedEvent
 
 # ============================================================================
 # KONFİGURASYON
@@ -82,6 +82,37 @@ class PDFEventHandler(FileSystemEventHandler):
             self.upload_pdf(file_path)
         finally:
             self.processing.discard(file_path)
+    
+    def on_moved(self, event):
+        if event.is_directory:
+            return
+        
+        if not event.dest_path.lower().endswith('.pdf'):
+            return
+        
+        dest_path = event.dest_path
+        if dest_path in self.processing:
+            return
+        
+        self.processing.add(dest_path)
+        time.sleep(2)
+        
+        try:
+            branch_id = get_branch_id_for_file(dest_path, self.folder_branch_map)
+            if branch_id:
+                print(f"[RENAME/MOVE] {os.path.basename(event.src_path)} → {os.path.basename(dest_path)}")
+                self.upload_pdf(dest_path)
+        finally:
+            self.processing.discard(dest_path)
+    
+    def on_deleted(self, event):
+        if event.is_directory:
+            return
+        
+        if not event.src_path.lower().endswith('.pdf'):
+            return
+        
+        print(f"[DELETE] {os.path.basename(event.src_path)} silindi")
     
     def upload_pdf(self, file_path):
         branch_id = get_branch_id_for_file(file_path, self.folder_branch_map)

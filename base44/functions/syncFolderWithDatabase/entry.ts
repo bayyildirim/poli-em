@@ -32,13 +32,14 @@ Deno.serve(async (req) => {
       const folderFileNames = new Set(body.folder_files.map(f => String(f).toLowerCase()));
 
       for (const record of allRecords) {
-        if (!record.file_name) continue;
-        if (!folderFileNames.has(record.file_name.toLowerCase())) {
-          await base44.asServiceRole.entities.PolicyRecord.delete(record.id);
-          results.removed++;
-          results.details.push(`Silindi: ${record.file_name} (Klasörde bulunamadı)`);
-        }
-      }
+         if (!record.file_name) continue;
+         const normalizedName = record.file_name.trim().toLowerCase();
+         if (!folderFileNames.has(normalizedName)) {
+           await base44.asServiceRole.entities.PolicyRecord.delete(record.id);
+           results.removed++;
+           results.details.push(`Silindi: ${record.file_name} (Klasörde bulunamadı)`);
+         }
+       }
     } else {
       for (const record of allRecords) {
         if (!record.file_url) continue;

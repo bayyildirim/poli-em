@@ -44,7 +44,9 @@ export default function ProductionShareTable({
   getDashboardTypeName,
   getPrimTRY,
   formatPrim,
+  hideNumbers,
 }) {
+  const mask = (val) => hideNumbers ? '•••••' : val;
   const formatMainTypeLabel = (value = '') => String(value).toLocaleUpperCase('tr-TR');
   const [basis, setBasis] = useState('type');
   const [branchFilter, setBranchFilter] = useState('all');
@@ -287,9 +289,9 @@ export default function ProductionShareTable({
                           <span className="text-xs text-muted-foreground ml-1">({type.count})</span>
                         </div>
                       </td>
-                      <td className="py-4 px-4 text-right font-semibold tabular-nums">{type.count}</td>
-                      <td className="py-4 px-4 text-right font-bold tabular-nums">{formatPrim(type.prim)}</td>
-                      <td className="py-4 px-4 text-right"><ShareBadge share={type.share} /></td>
+                      <td className="py-4 px-4 text-right font-semibold tabular-nums">{mask(String(type.count))}</td>
+                      <td className="py-4 px-4 text-right font-bold tabular-nums">{mask(formatPrim(type.prim))}</td>
+                      <td className="py-4 px-4 text-right">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={type.share} />}</td>
                       <td className="py-4 px-4"><ShareBar share={type.share} color="primary" /></td>
                     </tr>
 
@@ -308,9 +310,9 @@ export default function ProductionShareTable({
                                 <span className="text-xs text-muted-foreground">({branch.count})</span>
                               </div>
                             </td>
-                            <td className="py-3 px-4 text-right font-medium tabular-nums">{branch.count}</td>
-                            <td className="py-3 px-4 text-right font-semibold tabular-nums">{formatPrim(branch.prim)}</td>
-                            <td className="py-3 px-4 text-right"><ShareBadge share={branch.share} /></td>
+                            <td className="py-3 px-4 text-right font-medium tabular-nums">{mask(String(branch.count))}</td>
+                            <td className="py-3 px-4 text-right font-semibold tabular-nums">{mask(formatPrim(branch.prim))}</td>
+                            <td className="py-3 px-4 text-right">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={branch.share} />}</td>
                             <td className="py-3 px-4"><ShareBar share={branch.share} color="sky" /></td>
                           </tr>
 
@@ -323,9 +325,9 @@ export default function ProductionShareTable({
                                   <span className="text-xs font-medium text-foreground/70">{company.label.toLocaleUpperCase('tr-TR')}</span>
                                 </div>
                               </td>
-                              <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{company.count}</td>
-                              <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{formatPrim(company.prim)}</td>
-                              <td className="py-2.5 px-4 text-right text-xs"><ShareBadge share={company.share} /></td>
+                              <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{mask(String(company.count))}</td>
+                              <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{mask(formatPrim(company.prim))}</td>
+                              <td className="py-2.5 px-4 text-right text-xs">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={company.share} />}</td>
                               <td className="py-2.5 px-4"><ShareBar share={company.share} color="slate" /></td>
                             </tr>
                           ))}
@@ -345,9 +347,9 @@ export default function ProductionShareTable({
                       <span className="font-bold text-sm">Genel Toplam</span>
                     </div>
                   </td>
-                  <td className="py-4 px-4 text-right font-bold tabular-nums">{filteredRecords.length}</td>
-                  <td className="py-4 px-4 text-right font-bold tabular-nums text-primary">{formatPrim(totalPrim)}</td>
-                  <td className="py-4 px-4 text-right font-bold text-primary">%100,0</td>
+                  <td className="py-4 px-4 text-right font-bold tabular-nums">{mask(String(filteredRecords.length))}</td>
+                  <td className="py-4 px-4 text-right font-bold tabular-nums text-primary">{mask(formatPrim(totalPrim))}</td>
+                  <td className="py-4 px-4 text-right font-bold text-primary">{mask('%100,0')}</td>
                   <td className="py-4 px-4 w-36"></td>
                 </tr>
               </tfoot>

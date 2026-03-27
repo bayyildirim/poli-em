@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
+import { Eye, EyeOff } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import BranchPerformanceTable from '@/components/dashboard/BranchPerformanceTable';
 import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
 
@@ -26,6 +28,7 @@ const getMainPolicyTypeName = (typeName = '') => {
 };
 
 export default function Reports() {
+  const [hideNumbers, setHideNumbers] = useState(false);
   const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: loadingCompanies } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
   const { data: records = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => base44.entities.PolicyRecord.list('-created_date') });
@@ -86,9 +89,14 @@ export default function Reports() {
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      <div>
-        <h1 className="text-3xl font-extrabold text-foreground tracking-tight">Raporlar</h1>
-        <p className="text-muted-foreground text-sm mt-1.5">Şube performans analizi ve üretim payı raporları</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-extrabold text-foreground tracking-tight">Raporlar</h1>
+          <p className="text-muted-foreground text-sm mt-1.5">Şube performans analizi ve üretim payı raporları</p>
+        </div>
+        <Button variant="outline" size="icon" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
+          {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+        </Button>
       </div>
 
       <BranchPerformanceTable
@@ -96,6 +104,7 @@ export default function Reports() {
         branches={branches}
         loading={loading}
         getPrimTRY={getPrimTRY}
+        hideNumbers={hideNumbers}
       />
 
       <ProductionShareTable
@@ -106,6 +115,7 @@ export default function Reports() {
         getDashboardTypeName={getDashboardTypeName}
         getPrimTRY={getPrimTRY}
         formatPrim={formatPrim}
+        hideNumbers={hideNumbers}
       />
     </div>
   );

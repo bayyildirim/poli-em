@@ -18,7 +18,8 @@ const getRecordDate = (r) => {
 
 const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
 
-export default function BranchPerformanceTable({ records, branches, loading, getPrimTRY }) {
+export default function BranchPerformanceTable({ records, branches, loading, getPrimTRY, hideNumbers }) {
+  const mask = (val) => hideNumbers ? '•••••' : val;
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState(String(currentYear));
   const [viewMode, setViewMode] = useState('monthly'); // monthly | comparison
@@ -178,13 +179,13 @@ export default function BranchPerformanceTable({ records, branches, loading, get
                   </div>
                   <p className="font-bold text-foreground">{row.name}</p>
                   <p className="text-xl font-extrabold mt-1 tabular-nums" style={{ color: row.color }}>
-                    {formatPrim(row.yearTotal)}
+                    {mask(formatPrim(row.yearTotal))}
                   </p>
                 </div>
                 <div className="text-right">
-                  <Badge variant="secondary" className="text-xs">%{row.share.toFixed(1)}</Badge>
-                  <p className="text-xs text-muted-foreground mt-2">{row.yearCount} poliçe</p>
-                  <p className="text-xs text-muted-foreground">Ort: {formatPrim(row.avgMonthly)}/ay</p>
+                  <Badge variant="secondary" className="text-xs">{mask('%' + row.share.toFixed(1))}</Badge>
+                  <p className="text-xs text-muted-foreground mt-2">{mask(row.yearCount + ' poliçe')}</p>
+                  <p className="text-xs text-muted-foreground">Ort: {mask(formatPrim(row.avgMonthly) + '/ay')}</p>
                 </div>
               </div>
             </CardContent>
@@ -205,11 +206,12 @@ export default function BranchPerformanceTable({ records, branches, loading, get
               <BarChart data={chartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                 <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => {
+                  if (hideNumbers) return '•••';
                   if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M ₺';
                   if (v >= 1000) return (v / 1000).toFixed(0) + 'K ₺';
                   return v + ' ₺';
                 }} />
-                <Tooltip formatter={(v) => formatPrim(v)} />
+                <Tooltip formatter={(v) => hideNumbers ? '•••••' : formatPrim(v)} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 {tableData.map((row) => (
                   <Bar key={row.id} dataKey={row.name} fill={row.color} radius={[3, 3, 0, 0]} isAnimationActive={false} />
@@ -222,15 +224,16 @@ export default function BranchPerformanceTable({ records, branches, loading, get
 
       {/* Detailed Table */}
       {viewMode === 'monthly' ? (
-        <MonthlyTable tableData={tableData} monthTotals={monthTotals} grandTotal={grandTotal} loading={loading} getGrowth={getGrowth} currentMonth={currentMonth} selectedYear={selectedYear} currentYear={currentYear} />
+        <MonthlyTable tableData={tableData} monthTotals={monthTotals} grandTotal={grandTotal} loading={loading} getGrowth={getGrowth} currentMonth={currentMonth} selectedYear={selectedYear} currentYear={currentYear} hideNumbers={hideNumbers} />
       ) : (
-        <ComparisonTable rankings={rankings} grandTotal={grandTotal} loading={loading} />
+        <ComparisonTable rankings={rankings} grandTotal={grandTotal} loading={loading} hideNumbers={hideNumbers} />
       )}
     </div>
   );
 }
 
-function MonthlyTable({ tableData, monthTotals, grandTotal, loading, getGrowth, currentMonth, selectedYear, currentYear }) {
+function MonthlyTable({ tableData, monthTotals, grandTotal, loading, getGrowth, currentMonth, selectedYear, currentYear, hideNumbers }) {
+  const mask = (val) => hideNumbers ? '•••••' : val;
   return (
     <Card className="border-0 shadow-sm">
       <CardHeader className="pb-3">
@@ -269,8 +272,8 @@ function MonthlyTable({ tableData, monthTotals, grandTotal, loading, getGrowth, 
                     const isCurrentMonth = Number(selectedYear) === currentYear && m === currentMonth;
                     return (
                       <td key={m} className={`py-3 px-3 text-right tabular-nums ${isCurrentMonth ? 'bg-primary/5' : ''}`}>
-                        <div className="text-xs font-medium">{val > 0 ? formatPrim(val) : <span className="text-muted-foreground/40">—</span>}</div>
-                        {growth !== null && val > 0 && (
+                        <div className="text-xs font-medium">{val > 0 ? mask(formatPrim(val)) : <span className="text-muted-foreground/40">—</span>}</div>
+                        {growth !== null && val > 0 && !hideNumbers && (
                           <div className={`text-[10px] flex items-center justify-end gap-0.5 mt-0.5 ${growth > 0 ? 'text-emerald-600' : growth < 0 ? 'text-red-500' : 'text-muted-foreground'}`}>
                             {growth > 0 ? <TrendingUp className="w-3 h-3" /> : growth < 0 ? <TrendingDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
                             {growth > 0 ? '+' : ''}{growth.toFixed(0)}%
@@ -280,7 +283,7 @@ function MonthlyTable({ tableData, monthTotals, grandTotal, loading, getGrowth, 
                     );
                   })}
                   <td className="py-3 px-4 text-right font-bold tabular-nums bg-muted/30" style={{ color: row.color }}>
-                    {formatPrim(row.yearTotal)}
+                    {mask(formatPrim(row.yearTotal))}
                   </td>
                 </tr>
               ))}
@@ -290,11 +293,11 @@ function MonthlyTable({ tableData, monthTotals, grandTotal, loading, getGrowth, 
                 <td className="py-3.5 px-4 font-extrabold text-sm sticky left-0 bg-muted/30 z-10">Toplam</td>
                 {Array.from({ length: 12 }, (_, m) => (
                   <td key={m} className="py-3.5 px-3 text-right font-bold tabular-nums text-xs">
-                    {monthTotals[m].prim > 0 ? formatPrim(monthTotals[m].prim) : '—'}
+                    {monthTotals[m].prim > 0 ? mask(formatPrim(monthTotals[m].prim)) : '—'}
                   </td>
                 ))}
                 <td className="py-3.5 px-4 text-right font-extrabold tabular-nums text-primary">
-                  {formatPrim(grandTotal)}
+                  {mask(formatPrim(grandTotal))}
                 </td>
               </tr>
             </tfoot>
@@ -305,7 +308,8 @@ function MonthlyTable({ tableData, monthTotals, grandTotal, loading, getGrowth, 
   );
 }
 
-function ComparisonTable({ rankings, grandTotal, loading }) {
+function ComparisonTable({ rankings, grandTotal, loading, hideNumbers }) {
+  const mask = (val) => hideNumbers ? '•••••' : val;
   return (
     <Card className="border-0 shadow-sm">
       <CardHeader className="pb-3">
@@ -347,12 +351,12 @@ function ComparisonTable({ rankings, grandTotal, loading }) {
                       <span className="font-semibold">{row.name}</span>
                     </div>
                   </td>
-                  <td className="py-3.5 px-4 text-right font-medium tabular-nums">{row.yearCount.toLocaleString('tr-TR')}</td>
-                  <td className="py-3.5 px-4 text-right font-bold tabular-nums" style={{ color: row.color }}>{formatPrim(row.yearTotal)}</td>
-                  <td className="py-3.5 px-4 text-right tabular-nums text-muted-foreground">{formatPrim(row.avgMonthly)}</td>
+                  <td className="py-3.5 px-4 text-right font-medium tabular-nums">{mask(row.yearCount.toLocaleString('tr-TR'))}</td>
+                  <td className="py-3.5 px-4 text-right font-bold tabular-nums" style={{ color: row.color }}>{mask(formatPrim(row.yearTotal))}</td>
+                  <td className="py-3.5 px-4 text-right tabular-nums text-muted-foreground">{mask(formatPrim(row.avgMonthly))}</td>
                   <td className="py-3.5 px-4 text-right">
                     <span className={`font-bold tabular-nums ${row.share >= 25 ? 'text-emerald-600' : row.share >= 15 ? 'text-blue-600' : 'text-muted-foreground'}`}>
-                      %{row.share.toFixed(1)}
+                      {mask('%' + row.share.toFixed(1))}
                     </span>
                   </td>
                   <td className="py-3.5 px-4">
@@ -371,12 +375,12 @@ function ComparisonTable({ rankings, grandTotal, loading }) {
             <tfoot>
               <tr className="border-t-2 border-border bg-muted/30">
                 <td colSpan={2} className="py-4 px-4 font-extrabold text-sm">Genel Toplam</td>
-                <td className="py-4 px-4 text-right font-extrabold tabular-nums">{rankings.reduce((s, r) => s + r.yearCount, 0).toLocaleString('tr-TR')}</td>
-                <td className="py-4 px-4 text-right font-extrabold tabular-nums text-primary">{formatPrim(grandTotal)}</td>
+                <td className="py-4 px-4 text-right font-extrabold tabular-nums">{mask(rankings.reduce((s, r) => s + r.yearCount, 0).toLocaleString('tr-TR'))}</td>
+                <td className="py-4 px-4 text-right font-extrabold tabular-nums text-primary">{mask(formatPrim(grandTotal))}</td>
                 <td className="py-4 px-4 text-right font-extrabold tabular-nums text-muted-foreground">
-                  {formatPrim(grandTotal / Math.max(rankings.length, 1))}
+                  {mask(formatPrim(grandTotal / Math.max(rankings.length, 1)))}
                 </td>
-                <td className="py-4 px-4 text-right font-extrabold text-primary">%100</td>
+                <td className="py-4 px-4 text-right font-extrabold text-primary">{mask('%100')}</td>
                 <td className="py-4 px-4"></td>
               </tr>
             </tfoot>

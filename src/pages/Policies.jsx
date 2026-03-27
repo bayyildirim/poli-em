@@ -405,6 +405,34 @@ export default function Policies() {
     return Array.from(years).sort((a, b) => b - a);
   })();
 
+  // Convert record's brüt_prim to TRY using kur field
+  const getPrimTRY = (r) => {
+    const data = r.extracted_data || {};
+    let prim = 0;
+    if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
+    else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
+    const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
+    return prim * kur;
+  };
+
+  const getSortValue = (record, field) => {
+    if (field === 'extracted_prim' || field === 'prim') {
+      const primVal = getPrimTRY(record);
+      return typeof primVal === 'number' ? primVal : 0;
+    }
+    if (field.startsWith('extracted_')) {
+      const extractKey = field.replace('extracted_', '');
+      const val = record.extracted_data?.[extractKey];
+      // Handle numeric strings for proper sorting
+      if (val !== null && val !== undefined && val !== '') {
+        const num = parseFloat(String(val).replace(/,/g, '.'));
+        return !isNaN(num) ? num : String(val).toLowerCase();
+      }
+      return '';
+    }
+    return record[field] || '';
+  };
+
   // Build a set of matching policy_type_ids for the type filter
   // filterType can be: 'all', 'group:GroupName', or a policy_type_id
   const matchingTypeIds = (() => {
@@ -551,34 +579,6 @@ export default function Policies() {
     if (normalized.includes('imm') || normalized.includes('sorumluluk') || normalized.includes('mesuliyet')) return 'text-violet-600';
     if (normalized.includes('konut')) return 'text-amber-700';
     return 'text-slate-700';
-  };
-
-  // Convert record's brüt_prim to TRY using kur field
-  const getPrimTRY = (r) => {
-    const data = r.extracted_data || {};
-    let prim = 0;
-    if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
-    else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
-    const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
-    return prim * kur;
-  };
-
-  const getSortValue = (record, field) => {
-    if (field === 'extracted_prim' || field === 'prim') {
-      const primVal = getPrimTRY(record);
-      return typeof primVal === 'number' ? primVal : 0;
-    }
-    if (field.startsWith('extracted_')) {
-      const extractKey = field.replace('extracted_', '');
-      const val = record.extracted_data?.[extractKey];
-      // Handle numeric strings for proper sorting
-      if (val !== null && val !== undefined && val !== '') {
-        const num = parseFloat(String(val).replace(/,/g, '.'));
-        return !isNaN(num) ? num : String(val).toLowerCase();
-      }
-      return '';
-    }
-    return record[field] || '';
   };
 
   // Calculate total premium from all records so the top summary stays global

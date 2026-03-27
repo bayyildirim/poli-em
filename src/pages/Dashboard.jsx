@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import BranchDailyMonthlyTracker from '@/components/dashboard/BranchDailyMonthlyTracker';
 import RecentPolicies from '@/components/dashboard/RecentPolicies';
+import ProductionSummaryCards from '@/components/dashboard/ProductionSummaryCards';
 
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
@@ -429,6 +430,15 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Günlük / Aylık / Yıllık Üretim Kartları */}
+      <ProductionSummaryCards
+        records={records}
+        getPrimTRY={getPrimTRY}
+        formatPrim={formatPrim}
+        mask={mask}
+        loading={loading}
+      />
 
       <div className="grid grid-cols-1 gap-6">
         {/* Branch Production Chart */}

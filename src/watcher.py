@@ -413,34 +413,50 @@ def scan_and_sync(watched_folders, folder_branch_map):
             suffix = f" (eksik adet: {diff})" if diff > 1 else ""
             print(f"       - {file_name}{suffix}")
         
-        # Eksik dosyaları bul ve yeniden yükle - all_pdfs listesinden kullan
-        print(f"\n[INFO] Eksik {total_missing} dosya yeniden yükleniyor...")
+        # Eksik dosyaları bul ve yeniden yükle - Klasörde direkt ara
+        print(f"\n[INFO] Eksik {total_missing} dosya klasörde aranıyor...")
         uploaded_count = 0
         for missing_file_name, _ in missing_entries:
             found = False
-            for pdf in all_pdfs:
-                if normalize_filename(pdf.name) == normalize_filename(missing_file_name):
-                    print(f"       [FOUND] {missing_file_name}: {str(pdf)}")
-                    
-                    # Branch ID'sini mevcut mapping'den al
-                    pdf_folder = normalize_path(str(pdf.parent))
-                    branch_id = folder_branch_map.get(pdf_folder)
-                    
-                    if branch_id:
-                        if upload_pdf_file(str(pdf), branch_id):
-                            updated_scan_cache[str(pdf.resolve())] = get_file_signature(str(pdf))
-                            print(f"       ✓ {missing_file_name} yüklendi")
-                            uploaded_count += 1
-                        else:
-                            print(f"       ✗ {missing_file_name} yükleme başarısız")
-                    else:
-                        print(f"       ✗ {missing_file_name} için şube bulunamadı (folder: {pdf_folder})")
-                    
-                    found = True
+            for folder_path in watched_folders:
+                if found:
                     break
+                try:
+                    for pdf_path in Path(folder_path).rglob('*.pdf'):
+                        if normalize_filename(pdf_path.name) == normalize_filename(missing_file_name):
+                            print(f"       [FOUND] {missing_file_name}")
+                            
+                            # En yakın eşleşen branch ID'sini bul
+                            pdf_folder = normalize_path(str(pdf_path.parent))
+                            branch_id = folder_branch_map.get(pdf_folder)
+                            
+                            # Eğer tam eşleşme yoksa, parent folderları kontrol et
+                            if not branch_id:
+                                parent = Path(pdf_path).parent
+                                for _ in range(5):  # Max 5 level yukarı
+                                    parent = parent.parent
+                                    parent_normalized = normalize_path(str(parent))
+                                    if parent_normalized in folder_branch_map:
+                                        branch_id = folder_branch_map[parent_normalized]
+                                        break
+                            
+                            if branch_id:
+                                if upload_pdf_file(str(pdf_path), branch_id):
+                                    updated_scan_cache[str(pdf_path.resolve())] = get_file_signature(str(pdf_path))
+                                    print(f"       ✓ {missing_file_name} yüklendi")
+                                    uploaded_count += 1
+                                else:
+                                    print(f"       ✗ {missing_file_name} yükleme başarısız")
+                            else:
+                                print(f"       ✗ {missing_file_name} için şube bulunamadı")
+                            
+                            found = True
+                            break
+                except Exception as e:
+                    print(f"       ✗ Hata: {e}")
             
             if not found:
-                print(f"       ✗ {missing_file_name} taramada bulunamadı")
+                print(f"       ✗ {missing_file_name} klasörde bulunamadı")
     else:
         print("[OK] Klasördeki tüm dosyalar sistemde görünüyor")
 

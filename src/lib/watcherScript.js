@@ -128,7 +128,7 @@ class PDFEventHandler(FileSystemEventHandler):
                 response = requests.post(
                     "https://pdf-pulse-track.base44.app/api/functions/updateFileRecord",
                     json={"old_file_name": old_file_name, "new_file_name": new_file_name},
-                    headers={"Authorization": f"Bearer {CONFIG['agent_token']}"},
+                    headers={"X-Watcher-Token": CONFIG['agent_token']},
                     timeout=10
                 )
                 if response.status_code == 200:
@@ -153,7 +153,7 @@ class PDFEventHandler(FileSystemEventHandler):
                 response = requests.post(
                     "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord",
                     json={"file_name": file_name},
-                    headers={"Authorization": f"Bearer {CONFIG['agent_token']}"},
+                    headers={"X-Watcher-Token": CONFIG['agent_token']},
                     timeout=10
                 )
                 if response.status_code == 200:

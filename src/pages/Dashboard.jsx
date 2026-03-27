@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
 import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -121,6 +121,16 @@ export default function Dashboard() {
       : records.filter(r => r.branch_id === selectedBranch);
   }, [records, selectedBranch]);
 
+  const MONTHS_TR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+
+  const getRecordDate = (r) => {
+    const data = r.extracted_data || {};
+    const dateStr = data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
+    if (!dateStr) return null;
+    const d = new Date(dateStr);
+    return isNaN(d.getTime()) ? null : d;
+  };
+
   const completedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'completed'), [filteredRecords]);
   const pendingRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing'), [filteredRecords]);
   const failedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'failed'), [filteredRecords]);
@@ -142,6 +152,37 @@ export default function Dashboard() {
       };
     }).sort((a, b) => b.prim - a.prim);
   }, [branches, records]);
+
+  // Monthly branch production chart data
+  const currentYear = new Date().getFullYear();
+  const [chartYear, setChartYear] = useState(String(currentYear));
+
+  const availableYears = useMemo(() => {
+    const years = new Set();
+    records.forEach(r => {
+      const d = getRecordDate(r);
+      if (d) years.add(d.getFullYear());
+    });
+    if (years.size === 0) years.add(currentYear);
+    return Array.from(years).sort((a, b) => b - a);
+  }, [records]);
+
+  const monthlyBranchChartData = useMemo(() => {
+    const completed = records.filter(r => r.extraction_status === 'completed');
+    return Array.from({ length: 12 }, (_, m) => {
+      const entry = { name: MONTHS_TR[m] };
+      branches.forEach((b, idx) => {
+        entry[b.name] = completed
+          .filter(r => {
+            if (r.branch_id !== b.id) return false;
+            const d = getRecordDate(r);
+            return d && d.getFullYear() === Number(chartYear) && d.getMonth() === m;
+          })
+          .reduce((s, r) => s + getPrimTRY(r), 0);
+      });
+      return entry;
+    });
+  }, [records, branches, chartYear]);
 
   const branchTableStats = useMemo(() => {
     return branches.map(b => {
@@ -367,6 +408,45 @@ export default function Dashboard() {
                       <Cell key={i} fill={COLORS[i % COLORS.length]} />
                     ))}
                   </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Monthly Branch Production Chart */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <CardTitle className="text-lg font-bold tracking-tight">Aylık Şube Üretim Grafiği</CardTitle>
+            <Select value={chartYear} onValueChange={setChartYear}>
+              <SelectTrigger className="w-28">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {availableYears.map(y => (
+                  <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="flex items-center justify-center h-48"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+            ) : (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={monthlyBranchChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => {
+                    if (hideNumbers) return '•••';
+                    if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M ₺';
+                    if (v >= 1000) return (v / 1000).toFixed(0) + 'K ₺';
+                    return v + ' ₺';
+                  }} />
+                  <Tooltip formatter={(v) => hideNumbers ? '•••••' : formatPrim(v)} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  {branches.map((b, idx) => (
+                    <Bar key={b.id} dataKey={b.name} fill={COLORS[idx % COLORS.length]} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+                  ))}
                 </BarChart>
               </ResponsiveContainer>
             )}

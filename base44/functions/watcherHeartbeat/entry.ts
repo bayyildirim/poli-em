@@ -9,7 +9,6 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const base44 = createClientFromRequest(req);
     const body = await req.json();
     const { watcher_id, version, watched_folders } = body;
 
@@ -17,6 +16,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'watcher_id is required' }, { status: 400 });
     }
 
+    const base44 = createClientFromRequest(req);
     const now = new Date().toISOString();
 
     // Check if heartbeat record exists for this watcher

@@ -587,11 +587,14 @@ export default function Policies() {
     return 'text-slate-700';
   };
 
-  // Calculate total premium from all records so the top summary stays global
-  const totalPremium = records.reduce((sum, r) => {
-    const rawPrim = r.extracted_data?.['brüt_prim'];
-    if (rawPrim === null || rawPrim === undefined || rawPrim === '') return sum;
-    return sum + getPrimTRY(r);
+  // Calculate brüt premium (all records without cancellation adjustments)
+  const totalBrutPremium = records.reduce((sum, r) => {
+    const data = r.extracted_data || {};
+    let prim = 0;
+    if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
+    else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
+    const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
+    return sum + (prim * kur);
   }, 0);
 
   // Calculate total cancelled premiums
@@ -644,7 +647,7 @@ export default function Policies() {
             <div>
               <p className="text-muted-foreground text-sm">Toplam Brüt Prim</p>
               <div className="text-3xl font-bold text-primary mt-1">
-                {loading ? <Loader2 className="w-6 h-6 animate-spin text-primary mt-1" /> : formatPremium(totalPremium)}
+                {loading ? <Loader2 className="w-6 h-6 animate-spin text-primary mt-1" /> : `${new Intl.NumberFormat('tr-TR').format(totalBrutPremium)} TL`}
               </div>
             </div>
             <div className="text-center">

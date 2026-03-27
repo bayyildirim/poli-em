@@ -133,8 +133,8 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                       <td className="py-2.5 px-4 font-medium text-xs">{r.branch_name || '-'}</td>
                       <td className="py-2.5 px-4 text-xs text-muted-foreground">{r.company_name || '-'}</td>
                       <td className="py-2.5 px-4 text-xs font-medium">{(getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name || '-'}</td>
-                      <td className="py-2.5 px-4 text-right tabular-nums text-xs font-bold text-primary">
-                        {prim > 0 ? mask(formatPrim(prim)) : '-'}
+                      <td className={`py-2.5 px-4 text-right tabular-nums text-xs font-bold ${prim < 0 ? 'text-red-600' : 'text-primary'}`}>
+                        {mask(formatPrim(prim))}
                       </td>
                       <td className="py-2.5 px-4 text-center">
                         <Badge variant="outline" className={`text-[10px] px-2 py-0.5 ${status.className}`}>

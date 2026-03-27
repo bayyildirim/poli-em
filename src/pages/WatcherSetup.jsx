@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Download, Copy, Check, Terminal, FolderOpen, Key, Link, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
+import { getWatcherScriptContent, WATCHER_VERSION as SCRIPT_VERSION } from '@/lib/watcherScript';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -42,7 +43,7 @@ const CodeBlock = ({ code, language = 'bash' }) => {
 };
 
 export default function WatcherSetup() {
-  const watcherVersion = 'watcher-v2026.03.27-5';
+  const watcherVersion = SCRIPT_VERSION;
   const [branches, setBranches] = useState([]);
   const [selectedBranch, setSelectedBranch] = useState(null);
   const [syncLoading, setSyncLoading] = useState(false);
@@ -57,7 +58,17 @@ export default function WatcherSetup() {
   }, []);
 
   const downloadScript = () => {
-    window.open(`/watcher.py?v=${Date.now()}`, '_blank');
+    const text = getWatcherScriptContent();
+    const blob = new Blob([text], { type: 'text/x-python' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'watcher.py';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success('watcher.py indirildi');
   };
 
   const handleSync = async () => {

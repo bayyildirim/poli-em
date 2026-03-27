@@ -415,13 +415,14 @@ def scan_and_sync(watched_folders, folder_branch_map):
                         break
                 
                 if branch_id:
+                    print(f"       [DEBUG] Yükleniyor: {pdf.name} (branch: {branch_id}, normalized: {normalized_name})")
                     if upload_pdf_file(str(pdf), branch_id):
                         updated_scan_cache[str(pdf.resolve())] = get_file_signature(str(pdf))
                         print(f"       ✓ {pdf.name} yüklendi")
                     else:
-                        print(f"       ✗ {pdf.name} yükleme başarısız")
+                        print(f"       ✗ {pdf.name} yükleme başarısız (bkz. yukarıdaki hata)")
                 else:
-                    print(f"       ✗ {pdf.name} için şube bulunamadı")
+                    print(f"       ✗ {pdf.name} için şube bulunamadı (pdf_folder: {pdf_folder})")
     else:
         print("[OK] Klasördeki tüm dosyalar sistemde görünüyor")
 

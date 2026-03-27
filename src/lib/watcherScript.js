@@ -64,8 +64,10 @@ def throttle_upload_request():
 # ============================================================================
 
 class PDFEventHandler(FileSystemEventHandler):
-    def __init__(self, folder_branch_map):
+    def __init__(self, folder_branch_map, base_folder, branch_id):
         self.folder_branch_map = folder_branch_map
+        self.base_folder = normalize_path(base_folder)
+        self.branch_id = branch_id
         self.processing = set()
     
     def on_created(self, event):
@@ -87,12 +89,71 @@ class PDFEventHandler(FileSystemEventHandler):
         finally:
             self.processing.discard(file_path)
     
+    def on_moved(self, event):
+        if event.is_directory:
+            return
+        
+        if not event.dest_path.lower().endswith('.pdf'):
+            return
+        
+        dest_path = event.dest_path
+        if dest_path in self.processing:
+            return
+        
+        self.processing.add(dest_path)
+        time.sleep(2)
+        
+        try:
+            old_name = os.path.basename(event.src_path)
+            new_name = os.path.basename(dest_path)
+            print(f"[RENAME/MOVE] {old_name} → {new_name}")
+            self.update_file_record(old_name, new_name)
+        finally:
+            self.processing.discard(dest_path)
+    
+    def on_deleted(self, event):
+        if event.is_directory:
+            return
+        
+        if not event.src_path.lower().endswith('.pdf'):
+            return
+        
+        file_name = os.path.basename(event.src_path)
+        print(f"[DELETE] {file_name} silindi")
+        self.delete_file_record(file_name)
+    
+    def update_file_record(self, old_file_name, new_file_name):
+        try:
+            response = requests.post(
+                "https://pdf-pulse-track.base44.app/api/functions/updateFileRecord",
+                json={"old_file_name": old_file_name, "new_file_name": new_file_name},
+                headers={"Authorization": f"Bearer {CONFIG['agent_token']}"},
+                timeout=10
+            )
+            if response.status_code == 200:
+                print(f"[UPDATE] Veritabanında güncellendi: {old_file_name} → {new_file_name}")
+            else:
+                print(f"[ERROR] Güncelleme başarısız: {response.status_code}")
+        except Exception as e:
+            print(f"[ERROR] updateFileRecord: {str(e)}")
+    
+    def delete_file_record(self, file_name):
+        try:
+            response = requests.post(
+                "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord",
+                json={"file_name": file_name},
+                headers={"Authorization": f"Bearer {CONFIG['agent_token']}"},
+                timeout=10
+            )
+            if response.status_code == 200:
+                print(f"[DELETE] Veritabanından silindi: {file_name}")
+            else:
+                print(f"[ERROR] Silme başarısız: {response.status_code}")
+        except Exception as e:
+            print(f"[ERROR] deleteFileRecord: {str(e)}")
+    
     def upload_pdf(self, file_path):
-        branch_id = get_branch_id_for_file(file_path, self.folder_branch_map)
-        if not branch_id:
-            print(f"[ERROR] Şube bulunamadı: {file_path}")
-            return False
-        return upload_pdf_file(file_path, branch_id)
+        return upload_pdf_file(file_path, self.branch_id)
 
 # ============================================================================
 # BAŞLANGIÇ TARAMASI
@@ -196,7 +257,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
                 errors.append(f"Şube eşleşmesi bulunamadı: {folder_path}")
                 continue
 
-            pdf_files = list(Path(folder_path).glob('*.pdf'))
+            pdf_files = list(Path(folder_path).rglob('*.pdf'))
             file_count = len(pdf_files)
             total_files += file_count
             all_pdfs.extend(pdf_files)
@@ -366,10 +427,10 @@ def main():
                 continue
             
             folder_branch_map[normalize_path(folder_path)] = branch_id
-            event_handler = PDFEventHandler(folder_branch_map)
-            observer.schedule(event_handler, folder_path, recursive=False)
+            event_handler = PDFEventHandler(folder_branch_map, folder_path, branch_id)
+            observer.schedule(event_handler, folder_path, recursive=True)
             watched_folders.append(folder_path)
-            print(f"[WATCH] {folder_path}")
+            print(f"[WATCH] {folder_path} (rekursif: tüm alt klasörler dahil)")
     
     if not watched_folders:
         print("\\n[ERROR] İzlenecek klasör bulunamadı.")

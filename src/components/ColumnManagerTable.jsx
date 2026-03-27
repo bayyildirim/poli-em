@@ -139,17 +139,19 @@ export default function ColumnManagerTable({
   // ---- Type groups ----
   const usedTypes = new Set(Object.values(typeGroups || {}).flat().map(t => t.toLowerCase()));
   const allPolicyTypesArray = Array.isArray(allPolicyTypes) ? allPolicyTypes : [];
-  const filteredPolicyTypes = allPolicyTypesArray.filter((pt) => {
-    const normalizedName = String(pt?.name || '').trim().toLocaleLowerCase('tr-TR');
-    if (!normalizedName || normalizedName === 'diğer') return false;
+  const filteredPolicyTypes = allPolicyTypesArray
+    .filter(pt => pt && pt.name && pt.id) // Güvenlik kontrolü
+    .filter((pt) => {
+      const normalizedName = String(pt?.name || '').trim().toLocaleLowerCase('tr-TR');
+      if (!normalizedName || normalizedName === 'diğer') return false;
 
-    const search = typeSearch.trim().toLocaleLowerCase('tr-TR');
-    if (!search) return true;
+      const search = typeSearch.trim().toLocaleLowerCase('tr-TR');
+      if (!search) return true;
 
-    return [pt.name, pt.company_name]
-      .filter(Boolean)
-      .some((value) => value.toLocaleLowerCase('tr-TR').includes(search));
-  });
+      return [pt.name, pt.company_name]
+        .filter(Boolean)
+        .some((value) => value.toLocaleLowerCase('tr-TR').includes(search));
+    });
 
   const handleDropOnTypeGroup = (groupName) => {
     if (draggingType && !(typeGroups[groupName] || []).some(t => t.toLowerCase() === draggingType.toLowerCase())) {

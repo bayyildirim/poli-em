@@ -466,8 +466,10 @@ def main():
             time.sleep(HEARTBEAT_INTERVAL)
     
     heartbeat_thread = threading.Thread(target=send_heartbeat, daemon=True)
+    heartbeat_thread.daemon = True
     heartbeat_thread.start()
     print(f"[OK] Heartbeat başlatıldı (her {HEARTBEAT_INTERVAL}s)")
+    print(f"[DEBUG] Heartbeat thread is_alive: {heartbeat_thread.is_alive()}")
     
     try:
         while True:

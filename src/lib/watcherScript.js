@@ -59,6 +59,28 @@ def throttle_upload_request():
             time.sleep(wait_seconds)
         _last_request_at = time.monotonic()
 
+
+def wait_for_file_ready(file_path, max_wait=10):
+    """Wait until file is fully written (size stable for 2 seconds)"""
+    last_size = 0
+    stable_count = 0
+    start = time.time()
+    
+    while time.time() - start < max_wait:
+        try:
+            current_size = os.path.getsize(file_path)
+            if current_size == last_size and current_size > 0:
+                stable_count += 1
+                if stable_count >= 4:  # 2 seconds (4 * 0.5s)
+                    return True
+            else:
+                stable_count = 0
+            last_size = current_size
+            time.sleep(0.5)
+        except:
+            return False
+    return False
+
 # ============================================================================
 # PDF EVENT HANDLER
 # ============================================================================
@@ -82,7 +104,12 @@ class PDFEventHandler(FileSystemEventHandler):
             return
         
         self.processing.add(file_path)
-        time.sleep(2)
+        
+        # Wait for file to be fully written
+        if not wait_for_file_ready(file_path):
+            print(f"[WARN] Dosya yazılması timeout: {os.path.basename(file_path)}")
+            self.processing.discard(file_path)
+            return
         
         try:
             self.upload_pdf(file_path)

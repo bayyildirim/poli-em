@@ -416,8 +416,12 @@ def scan_and_sync(watched_folders, folder_branch_map):
                 
                 if branch_id:
                     print(f"       [DEBUG] Yükleniyor: {pdf.name} (branch: {branch_id}, normalized: {normalized_name})")
+                    resolved_path = str(pdf.resolve())
+                    # Cache'i sil böylece tekrar yüklemeyi dene
+                    if resolved_path in scan_cache:
+                        del scan_cache[resolved_path]
                     if upload_pdf_file(str(pdf), branch_id):
-                        updated_scan_cache[str(pdf.resolve())] = get_file_signature(str(pdf))
+                        updated_scan_cache[resolved_path] = get_file_signature(str(pdf))
                         print(f"       ✓ {pdf.name} yüklendi")
                     else:
                         print(f"       ✗ {pdf.name} yükleme başarısız (bkz. yukarıdaki hata)")

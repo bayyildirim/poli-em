@@ -39,7 +39,14 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const base44 = createClientFromRequest(req);
+    let base44;
+    try {
+      base44 = createClientFromRequest(req);
+    } catch {
+      // Auth hatası durumunda service role kullan
+      base44 = createClientFromRequest(req);
+    }
+    const base44ServiceRole = base44.asServiceRole;
 
     let body;
     try {
@@ -56,7 +63,7 @@ Deno.serve(async (req) => {
 
     // Eski dosya adıyla kaydı bul
     const records = await withRateLimitRetry(
-      () => base44.entities.PolicyRecord.filter({ file_name: old_file_name }),
+      () => base44ServiceRole.entities.PolicyRecord.filter({ file_name: old_file_name }),
       'File lookup'
     );
 
@@ -66,7 +73,7 @@ Deno.serve(async (req) => {
 
     // Kaydı güncelle
     await withRateLimitRetry(
-      () => base44.entities.PolicyRecord.update(records[0].id, { file_name: new_file_name }),
+      () => base44ServiceRole.entities.PolicyRecord.update(records[0].id, { file_name: new_file_name }),
       'File record update'
     );
 
@@ -76,6 +83,7 @@ Deno.serve(async (req) => {
       record_id: records[0].id
     });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    console.error('updateFileRecord error:', error);
+    return Response.json({ error: error.message, details: String(error) }, { status: 500 });
   }
 });

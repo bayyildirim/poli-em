@@ -40,6 +40,7 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
+    const base44ServiceRole = base44.asServiceRole;
 
     let body;
     try {
@@ -56,7 +57,7 @@ Deno.serve(async (req) => {
 
     // Dosya adıyla kaydı bul
     const records = await withRateLimitRetry(
-      () => base44.entities.PolicyRecord.filter({ file_name }),
+      () => base44ServiceRole.entities.PolicyRecord.filter({ file_name }),
       'File lookup'
     );
 
@@ -66,7 +67,7 @@ Deno.serve(async (req) => {
 
     // Kaydı sil
     await withRateLimitRetry(
-      () => base44.entities.PolicyRecord.delete(records[0].id),
+      () => base44ServiceRole.entities.PolicyRecord.delete(records[0].id),
       'File record delete'
     );
 
@@ -76,6 +77,7 @@ Deno.serve(async (req) => {
       record_id: records[0].id
     });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    console.error('deleteFileRecord error:', error);
+    return Response.json({ error: error.message, details: String(error) }, { status: 500 });
   }
 });

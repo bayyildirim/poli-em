@@ -267,12 +267,19 @@ export default function Policies() {
   };
 
   const getSortValue = (record, field) => {
-    if (field === 'prim') {
-      return getPrimTRY(record);
+    if (field === 'extracted_prim' || field === 'prim') {
+      const primVal = getPrimTRY(record);
+      return typeof primVal === 'number' ? primVal : 0;
     }
     if (field.startsWith('extracted_')) {
       const extractKey = field.replace('extracted_', '');
-      return record.extracted_data?.[extractKey] || '';
+      const val = record.extracted_data?.[extractKey];
+      // Handle numeric strings for proper sorting
+      if (val !== null && val !== undefined && val !== '') {
+        const num = parseFloat(String(val).replace(/,/g, '.'));
+        return !isNaN(num) ? num : String(val).toLowerCase();
+      }
+      return '';
     }
     return record[field] || '';
   };
@@ -472,6 +479,13 @@ export default function Policies() {
     .sort((a, b) => {
       let av = getSortValue(a, sortField);
       let bv = getSortValue(b, sortField);
+      
+      // Handle numeric sorting
+      if (typeof av === 'number' && typeof bv === 'number') {
+        return sortDir === 'asc' ? av - bv : bv - av;
+      }
+      
+      // Handle string sorting
       if (typeof av === 'string') av = av.toLowerCase();
       if (typeof bv === 'string') bv = bv.toLowerCase();
       if (av < bv) return sortDir === 'asc' ? -1 : 1;

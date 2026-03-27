@@ -124,31 +124,51 @@ class PDFEventHandler(FileSystemEventHandler):
     
     def update_file_record(self, old_file_name, new_file_name):
         try:
-            response = requests.post(
-                "https://pdf-pulse-track.base44.app/api/functions/updateFileRecord",
-                json={"old_file_name": old_file_name, "new_file_name": new_file_name},
-                headers={"Authorization": f"Bearer {CONFIG['agent_token']}"},
-                timeout=10
-            )
-            if response.status_code == 200:
-                print(f"[UPDATE] Veritabanında güncellendi: {old_file_name} → {new_file_name}")
-            else:
+            for attempt in range(4):
+                response = requests.post(
+                    "https://pdf-pulse-track.base44.app/api/functions/updateFileRecord",
+                    json={"old_file_name": old_file_name, "new_file_name": new_file_name},
+                    headers={"Authorization": f"Bearer {CONFIG['agent_token']}"},
+                    timeout=10
+                )
+                if response.status_code == 200:
+                    print(f"[UPDATE] Veritabanında güncellendi: {old_file_name} → {new_file_name}")
+                    return
+                
+                if response.status_code == 429 or "rate limit" in response.text.lower():
+                    if attempt < 3:
+                        delay = 1200 * (attempt + 1)
+                        print(f"[RETRY] Güncelleme rate limit, {delay}ms sonra yeniden dene...")
+                        time.sleep(delay / 1000)
+                        continue
+                
                 print(f"[ERROR] Güncelleme başarısız: {response.status_code}")
+                return
         except Exception as e:
             print(f"[ERROR] updateFileRecord: {str(e)}")
     
     def delete_file_record(self, file_name):
         try:
-            response = requests.post(
-                "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord",
-                json={"file_name": file_name},
-                headers={"Authorization": f"Bearer {CONFIG['agent_token']}"},
-                timeout=10
-            )
-            if response.status_code == 200:
-                print(f"[DELETE] Veritabanından silindi: {file_name}")
-            else:
+            for attempt in range(4):
+                response = requests.post(
+                    "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord",
+                    json={"file_name": file_name},
+                    headers={"Authorization": f"Bearer {CONFIG['agent_token']}"},
+                    timeout=10
+                )
+                if response.status_code == 200:
+                    print(f"[DELETE] Veritabanından silindi: {file_name}")
+                    return
+                
+                if response.status_code == 429 or "rate limit" in response.text.lower():
+                    if attempt < 3:
+                        delay = 1200 * (attempt + 1)
+                        print(f"[RETRY] Silme rate limit, {delay}ms sonra yeniden dene...")
+                        time.sleep(delay / 1000)
+                        continue
+                
                 print(f"[ERROR] Silme başarısız: {response.status_code}")
+                return
         except Exception as e:
             print(f"[ERROR] deleteFileRecord: {str(e)}")
     

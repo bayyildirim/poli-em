@@ -68,6 +68,7 @@ export default function Policies() {
   const [showTraining, setShowTraining] = useState(null);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [recordToDelete, setRecordToDelete] = useState(null);
+  const [pageSize, setPageSize] = useState(50);
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
@@ -461,7 +462,7 @@ export default function Policies() {
     return new Set([filterType]);
   })();
 
-  const filteredAndSorted = records
+  const allFilteredAndSorted = records
     .filter(r => {
       if (filterBranch !== 'all' && r.branch_id !== filterBranch) return false;
       if (filterCompany !== 'all' && r.company_id !== filterCompany) return false;
@@ -514,6 +515,8 @@ export default function Policies() {
       if (av > bv) return sortDir === 'asc' ? 1 : -1;
       return 0;
     });
+
+  const filteredAndSorted = allFilteredAndSorted.slice(0, pageSize);
 
   // Collect all unique keys from extracted_data with type info
    const allDataKeys = [];
@@ -628,9 +631,9 @@ export default function Policies() {
     <div className="p-6 space-y-4 max-w-full">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Poliçeler</h1>
-          <p className="text-muted-foreground text-sm mt-1">{filteredAndSorted.length} kayıt</p>
-        </div>
+            <h1 className="text-2xl font-bold text-foreground">Poliçeler</h1>
+            <p className="text-muted-foreground text-sm mt-1">{allFilteredAndSorted.length} kayıt (gösterilen: {filteredAndSorted.length})</p>
+          </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={loadData}>
             <RefreshCw className="w-4 h-4 mr-2" />
@@ -806,18 +809,30 @@ export default function Policies() {
               </SelectContent>
             </Select>
             <Select value={filterStatus} onValueChange={setFilterStatus}>
-              <SelectTrigger className="w-40">
-                <SelectValue placeholder="Durum" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tüm Durumlar</SelectItem>
-                <SelectItem value="incomplete">Tamamlanmayanlar</SelectItem>
-                <SelectItem value="completed">Tamamlandı</SelectItem>
-                <SelectItem value="pending">Bekliyor</SelectItem>
-                <SelectItem value="processing">İşleniyor</SelectItem>
-                <SelectItem value="failed">Hatalı</SelectItem>
-              </SelectContent>
-            </Select>
+               <SelectTrigger className="w-40">
+                 <SelectValue placeholder="Durum" />
+               </SelectTrigger>
+               <SelectContent>
+                 <SelectItem value="all">Tüm Durumlar</SelectItem>
+                 <SelectItem value="incomplete">Tamamlanmayanlar</SelectItem>
+                 <SelectItem value="completed">Tamamlandı</SelectItem>
+                 <SelectItem value="pending">Bekliyor</SelectItem>
+                 <SelectItem value="processing">İşleniyor</SelectItem>
+                 <SelectItem value="failed">Hatalı</SelectItem>
+               </SelectContent>
+             </Select>
+             <Select value={String(pageSize)} onValueChange={(val) => setPageSize(Number(val))}>
+               <SelectTrigger className="w-32">
+                 <SelectValue placeholder="Sayfa Boyutu" />
+               </SelectTrigger>
+               <SelectContent>
+                 <SelectItem value="50">50 kayıt</SelectItem>
+                 <SelectItem value="100">100 kayıt</SelectItem>
+                 <SelectItem value="200">200 kayıt</SelectItem>
+                 <SelectItem value="500">500 kayıt</SelectItem>
+                 <SelectItem value="1000">1000 kayıt</SelectItem>
+               </SelectContent>
+             </Select>
             {(user?.role === 'admin' || user?.role === 'operator') && (() => {
               const retryableCount = getRetryableRecords().length;
               return (

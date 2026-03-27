@@ -394,10 +394,15 @@ def scan_and_sync(watched_folders, folder_branch_map):
         local_display_names.setdefault(normalized_name, pdf.name)
 
     server_counter = Counter()
+    server_display_names = {}
     for file_name in server_files:
         normalized_name = normalize_filename(file_name)
+        print(f"[DEBUG-NORMALIZE] '{file_name}' -> '{normalized_name}'")
         if normalized_name:
             server_counter[normalized_name] += 1
+            server_display_names.setdefault(normalized_name, file_name)
+        else:
+            print(f"[DEBUG-NORMALIZE-EMPTY] '{file_name}' boş string oldu")
 
     missing_entries = []
     for normalized_name, local_count in local_counter.items():
@@ -407,11 +412,19 @@ def scan_and_sync(watched_folders, folder_branch_map):
             missing_entries.append((local_display_names[normalized_name], local_count - server_count))
 
     if missing_entries:
-        total_missing = sum(diff for _, diff in missing_entries)
-        print(f"[WARN] Sistemde eksik görünen dosyalar: {total_missing}")
-        for file_name, diff in sorted(missing_entries, key=lambda item: item[0].lower()):
-            suffix = f" (eksik adet: {diff})" if diff > 1 else ""
-            print(f"       - {file_name}{suffix}")
+       total_missing = sum(diff for _, diff in missing_entries)
+       print(f"[WARN] Sistemde eksik görünen dosyalar: {total_missing}")
+       for file_name, diff in sorted(missing_entries, key=lambda item: item[0].lower()):
+           suffix = f" (eksik adet: {diff})" if diff > 1 else ""
+           print(f"       - {file_name}{suffix}")
+
+       # Debug: Hangi local dosyaların eksik olduğunu kontrol et
+       print(f"\n[DEBUG] Local dosya listesi ({len(all_pdfs)} dosya):")
+       for pdf in all_pdfs[:5]:
+           print(f"  - {pdf.name}")
+       print(f"[DEBUG] Server dosya listesi ({len(server_files)} dosya):")
+       for sf in server_files[:5]:
+           print(f"  - {sf}")
         
         # Eksik dosyaları bul ve yeniden yükle - Klasörde direkt ara
         print(f"\n[INFO] Eksik {total_missing} dosya klasörde aranıyor...")

@@ -82,7 +82,12 @@ export default function Reports() {
     if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
     else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
     const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
-    return prim * kur;
+    const result = prim * kur;
+    const zeyilStatus = String(data['police_zeyil_adi'] || '').toLocaleLowerCase('tr-TR');
+    if (zeyilStatus.includes('iptal')) {
+      return -Math.abs(result);
+    }
+    return result;
   };
 
   const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';

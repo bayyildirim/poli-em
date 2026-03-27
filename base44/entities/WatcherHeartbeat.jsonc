@@ -1,0 +1,34 @@
+{
+  "name": "WatcherHeartbeat",
+  "type": "object",
+  "properties": {
+    "watcher_id": {
+      "type": "string",
+      "description": "Watcher benzersiz kimli\u011fi (hostname)"
+    },
+    "version": {
+      "type": "string",
+      "description": "Watcher s\u00fcr\u00fcm\u00fc"
+    },
+    "last_heartbeat": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Son heartbeat zaman\u0131"
+    },
+    "watched_folders": {
+      "type": "number",
+      "description": "\u0130zlenen klas\u00f6r say\u0131s\u0131"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "online",
+        "offline"
+      ],
+      "default": "online"
+    }
+  },
+  "required": [
+    "watcher_id"
+  ]
+}

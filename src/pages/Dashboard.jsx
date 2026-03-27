@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import BranchDailyMonthlyTracker from '@/components/dashboard/BranchDailyMonthlyTracker';
 import RecentPolicies from '@/components/dashboard/RecentPolicies';
 import ProductionSummaryCards from '@/components/dashboard/ProductionSummaryCards';
+import WatcherStatusCard from '@/components/dashboard/WatcherStatusCard';
 
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
@@ -350,6 +351,9 @@ export default function Dashboard() {
           </Select>
         </div>
       </div>
+
+      {/* Watcher Status */}
+      <WatcherStatusCard />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">

@@ -27,7 +27,9 @@ CONFIG = {
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
 SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatabase"
 SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
+HEARTBEAT_URL = "https://pdf-pulse-track.base44.app/api/functions/watcherHeartbeat"
 WATCHER_VERSION = "watcher-v2026.03.25-4"
+HEARTBEAT_INTERVAL = 60  # saniye
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
 REQUEST_GAP_SECONDS = 2.5
 _request_lock = threading.Lock()
@@ -376,6 +378,31 @@ def main():
     print("Çıkmak için CTRL+C tuşuna basın.\n")
     
     observer.start()
+    
+    # Heartbeat thread
+    import socket
+    watcher_id = socket.gethostname()
+    
+    def send_heartbeat():
+        while True:
+            try:
+                requests.post(
+                    HEARTBEAT_URL,
+                    json={
+                        "watcher_id": watcher_id,
+                        "version": WATCHER_VERSION,
+                        "watched_folders": len(watched_folders)
+                    },
+                    headers={'X-Watcher-Token': CONFIG['agent_token']},
+                    timeout=10
+                )
+            except Exception as e:
+                print(f"[WARN] Heartbeat gönderilemedi: {e}")
+            time.sleep(HEARTBEAT_INTERVAL)
+    
+    heartbeat_thread = threading.Thread(target=send_heartbeat, daemon=True)
+    heartbeat_thread.start()
+    print(f"[OK] Heartbeat başlatıldı (her {HEARTBEAT_INTERVAL}s)")
     
     try:
         while True:

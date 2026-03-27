@@ -412,7 +412,13 @@ export default function Policies() {
     if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
     else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
     const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
-    return prim * kur;
+    const result = prim * kur;
+    // If policy is cancelled, make the premium negative
+    const zeyilStatus = String(data['police_zeyil_adi'] || '').toLocaleLowerCase('tr-TR');
+    if (zeyilStatus.includes('iptal')) {
+      return -Math.abs(result);
+    }
+    return result;
   };
 
   const getSortValue = (record, field) => {
@@ -588,6 +594,14 @@ export default function Policies() {
     return sum + getPrimTRY(r);
   }, 0);
 
+  // Format premium for display (show negative for cancelled policies)
+  const formatPremium = (prim) => {
+    if (prim < 0) {
+      return `−${new Intl.NumberFormat('tr-TR').format(Math.abs(prim))} TL`;
+    }
+    return `${new Intl.NumberFormat('tr-TR').format(prim)} TL`;
+  };
+
   const statusCounts = {
     completed: records.filter(r => r.extraction_status === 'completed').length,
     pending: records.filter(r => r.extraction_status === 'pending').length,
@@ -624,7 +638,7 @@ export default function Policies() {
             <div>
               <p className="text-muted-foreground text-sm">Toplam Brüt Prim</p>
               <div className="text-3xl font-bold text-primary mt-1">
-                {loading ? <Loader2 className="w-6 h-6 animate-spin text-primary mt-1" /> : `${new Intl.NumberFormat('tr-TR').format(totalPremium)} TL`}
+                {loading ? <Loader2 className="w-6 h-6 animate-spin text-primary mt-1" /> : formatPremium(totalPremium)}
               </div>
             </div>
             <div className="text-right">
@@ -984,7 +998,9 @@ export default function Policies() {
                           const rawPrim = r.extracted_data?.['brüt_prim'];
                           const hasPrimData = rawPrim !== null && rawPrim !== undefined && rawPrim !== '';
                           if (hasPrimData) {
-                            displayValue = new Intl.NumberFormat('tr-TR').format(primTRY) + ' TL';
+                            displayValue = primTRY < 0 
+                              ? `−${new Intl.NumberFormat('tr-TR').format(Math.abs(primTRY))} TL`
+                              : new Intl.NumberFormat('tr-TR').format(primTRY) + ' TL';
                           } else {
                             displayValue = "—";
                           }

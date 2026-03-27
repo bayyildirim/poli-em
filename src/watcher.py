@@ -92,10 +92,6 @@ class PDFEventHandler(FileSystemEventHandler):
         if not event.dest_path.lower().endswith('.pdf'):
             return
         
-        # Aynı klasör içinde rename ise update yap, başka klasöre taşınmışsa yeni yükle
-        old_dir = normalize_path(os.path.dirname(event.src_path))
-        new_dir = normalize_path(os.path.dirname(event.dest_path))
-        
         dest_path = event.dest_path
         if dest_path in self.processing:
             return
@@ -107,7 +103,16 @@ class PDFEventHandler(FileSystemEventHandler):
             old_name = os.path.basename(event.src_path)
             new_name = os.path.basename(dest_path)
             print(f"[RENAME/MOVE] {old_name} → {new_name}")
-            self.update_file_record(old_name, new_name)
+            
+            # Dosya adı güncelleme dene
+            if self.update_file_record(old_name, new_name):
+                # Başarılı ise yapılacak hiçbir şey yok
+                return
+            
+            # Güncellemeler başarısız olursa, eski kaydı sil ve yeni yükle
+            print(f"[FALLBACK] Update başarısız, eski kayıt siliniyor ve yeni yükleniyor...")
+            self.delete_file_record(old_name)
+            self.upload_pdf(dest_path)
         finally:
             self.processing.discard(dest_path)
     
@@ -133,7 +138,7 @@ class PDFEventHandler(FileSystemEventHandler):
                 )
                 if response.status_code == 200:
                     print(f"[UPDATE] Veritabanında güncellendi: {old_file_name} → {new_file_name}")
-                    return
+                    return True
                 
                 if response.status_code == 429 or "rate limit" in response.text.lower():
                     if attempt < 3:
@@ -143,9 +148,10 @@ class PDFEventHandler(FileSystemEventHandler):
                         continue
                 
                 print(f"[ERROR] Güncelleme başarısız: {response.status_code}")
-                return
+                return False
         except Exception as e:
             print(f"[ERROR] updateFileRecord: {str(e)}")
+            return False
     
     def delete_file_record(self, file_name):
         try:

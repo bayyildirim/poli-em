@@ -407,35 +407,49 @@ def scan_and_sync(watched_folders, folder_branch_map):
             suffix = f" (eksik adet: {diff})" if diff > 1 else ""
             print(f"       - {file_name}{suffix}")
         
-        # Eksik dosyaları bul ve yeniden yükle
-        print(f"\n[INFO] Eksik {total_missing} dosya yeniden yükleniyor...")
-        for pdf in all_pdfs:
-            normalized_name = pdf.name.strip().lower()
-            server_count = server_counter.get(normalized_name, 0)
-            local_count = local_counter[normalized_name]
-            
-            if local_count > server_count:
-                # Doğru branch_id'yi bul (dosyanın klasörü hangi şubeye ait)
-                pdf_folder = normalize_path(str(pdf.parent))
-                branch_id = None
-                for folder_path, bid in folder_branch_map.items():
-                    if pdf_folder.startswith(folder_path):
-                        branch_id = bid
+        # Eksik dosyaları bul ve yeniden yükle - DOĞRUDAN KLASÖRDE ARAYARAK
+        print(f"\n[INFO] Eksik {total_missing} dosya doğrudan klasörde aranıyor...")
+        uploaded_count = 0
+        for missing_file_name, _ in missing_entries:
+            found = False
+            for folder_path in watched_folders:
+                try:
+                    # Klasörde bu adla dosya ara (tüm alt klasörleri tara)
+                    for pdf_path in Path(folder_path).rglob('*'):
+                        if pdf_path.is_file() and pdf_path.suffix.lower() == '.pdf':
+                            if pdf_path.name.strip().lower() == missing_file_name.strip().lower():
+                                print(f"       [FOUND] {missing_file_name} bulundu: {pdf_path}")
+                                
+                                # Branch ID'sini belirle
+                                pdf_folder = normalize_path(str(pdf_path.parent))
+                                branch_id = None
+                                for fp, bid in folder_branch_map.items():
+                                    if pdf_folder.startswith(fp):
+                                        branch_id = bid
+                                        break
+                                
+                                if branch_id:
+                                    if upload_pdf_file(str(pdf_path), branch_id):
+                                        updated_scan_cache[str(pdf_path.resolve())] = get_file_signature(str(pdf_path))
+                                        print(f"       ✓ {missing_file_name} yüklendi")
+                                        uploaded_count += 1
+                                        found = True
+                                        break
+                                    else:
+                                        print(f"       ✗ {missing_file_name} yükleme başarısız")
+                                        found = True
+                                        break
+                                else:
+                                    print(f"       ✗ {missing_file_name} için şube bulunamadı")
+                                    found = True
+                                    break
+                    if found:
                         break
-                
-                if branch_id:
-                    print(f"       [DEBUG] Yükleniyor: {pdf.name} (branch: {branch_id}, normalized: {normalized_name})")
-                    resolved_path = str(pdf.resolve())
-                    # Cache'i sil böylece tekrar yüklemeyi dene
-                    if resolved_path in scan_cache:
-                        del scan_cache[resolved_path]
-                    if upload_pdf_file(str(pdf), branch_id):
-                        updated_scan_cache[resolved_path] = get_file_signature(str(pdf))
-                        print(f"       ✓ {pdf.name} yüklendi")
-                    else:
-                        print(f"       ✗ {pdf.name} yükleme başarısız (bkz. yukarıdaki hata)")
-                else:
-                    print(f"       ✗ {pdf.name} için şube bulunamadı (pdf_folder: {pdf_folder})")
+                except Exception as e:
+                    print(f"       ✗ {folder_path} taranırken hata: {e}")
+            
+            if not found:
+                print(f"       ✗ {missing_file_name} klasörde bulunamadı")
     else:
         print("[OK] Klasördeki tüm dosyalar sistemde görünüyor")
 

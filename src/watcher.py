@@ -100,8 +100,10 @@ class PDFEventHandler(FileSystemEventHandler):
         try:
             branch_id = get_branch_id_for_file(dest_path, self.folder_branch_map)
             if branch_id:
-                print(f"[RENAME/MOVE] {os.path.basename(event.src_path)} → {os.path.basename(dest_path)}")
-                self.upload_pdf(dest_path)
+                old_name = os.path.basename(event.src_path)
+                new_name = os.path.basename(dest_path)
+                print(f"[RENAME/MOVE] {old_name} → {new_name}")
+                self.update_file_record(old_name, new_name)
         finally:
             self.processing.discard(dest_path)
     
@@ -112,7 +114,39 @@ class PDFEventHandler(FileSystemEventHandler):
         if not event.src_path.lower().endswith('.pdf'):
             return
         
-        print(f"[DELETE] {os.path.basename(event.src_path)} silindi")
+        file_name = os.path.basename(event.src_path)
+        print(f"[DELETE] {file_name} silindi")
+        self.delete_file_record(file_name)
+    
+    def update_file_record(self, old_file_name, new_file_name):
+        try:
+            response = requests.post(
+                f"{self.server_url}/api/functions/updateFileRecord",
+                json={"old_file_name": old_file_name, "new_file_name": new_file_name},
+                headers={"Authorization": f"Bearer {self.agent_token}"},
+                timeout=10
+            )
+            if response.status_code == 200:
+                print(f"[UPDATE] Veritabanında güncellendi: {old_file_name} → {new_file_name}")
+            else:
+                print(f"[ERROR] Güncelleme başarısız: {response.status_code}")
+        except Exception as e:
+            print(f"[ERROR] updateFileRecord: {str(e)}")
+    
+    def delete_file_record(self, file_name):
+        try:
+            response = requests.post(
+                f"{self.server_url}/api/functions/deleteFileRecord",
+                json={"file_name": file_name},
+                headers={"Authorization": f"Bearer {self.agent_token}"},
+                timeout=10
+            )
+            if response.status_code == 200:
+                print(f"[DELETE] Veritabanından silindi: {file_name}")
+            else:
+                print(f"[ERROR] Silme başarısız: {response.status_code}")
+        except Exception as e:
+            print(f"[ERROR] deleteFileRecord: {str(e)}")
     
     def upload_pdf(self, file_path):
         branch_id = get_branch_id_for_file(file_path, self.folder_branch_map)

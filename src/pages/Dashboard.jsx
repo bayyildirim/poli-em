@@ -167,11 +167,22 @@ export default function Dashboard() {
     return Array.from(years).sort((a, b) => b - a);
   }, [records]);
 
+  // Branches sorted by total production for chart ordering
+  const sortedBranchesForChart = useMemo(() => {
+    const completed = records.filter(r => r.extraction_status === 'completed');
+    return [...branches]
+      .map(b => ({
+        ...b,
+        totalPrim: completed.filter(r => r.branch_id === b.id).reduce((s, r) => s + getPrimTRY(r), 0)
+      }))
+      .sort((a, b) => b.totalPrim - a.totalPrim);
+  }, [branches, records]);
+
   const monthlyBranchChartData = useMemo(() => {
     const completed = records.filter(r => r.extraction_status === 'completed');
     return Array.from({ length: 12 }, (_, m) => {
       const entry = { name: MONTHS_TR[m] };
-      branches.forEach((b, idx) => {
+      sortedBranchesForChart.forEach((b) => {
         entry[b.name] = completed
           .filter(r => {
             if (r.branch_id !== b.id) return false;
@@ -182,7 +193,7 @@ export default function Dashboard() {
       });
       return entry;
     });
-  }, [records, branches, chartYear]);
+  }, [records, sortedBranchesForChart, chartYear]);
 
   const branchTableStats = useMemo(() => {
     return branches.map(b => {
@@ -444,7 +455,7 @@ export default function Dashboard() {
                   }} />
                   <Tooltip formatter={(v) => hideNumbers ? '•••••' : formatPrim(v)} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  {branches.map((b, idx) => (
+                  {sortedBranchesForChart.map((b, idx) => (
                     <Bar key={b.id} dataKey={b.name} fill={COLORS[idx % COLORS.length]} radius={[3, 3, 0, 0]} isAnimationActive={false} />
                   ))}
                 </BarChart>

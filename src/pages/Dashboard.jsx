@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
+import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -44,6 +44,9 @@ export default function Dashboard() {
   const [selectedBranch, setSelectedBranch] = useState('all');
   const [selectedCompany, setSelectedCompany] = useState('all');
   const [expandedTypes, setExpandedTypes] = useState(true);
+  const [hideNumbers, setHideNumbers] = useState(false);
+
+  const mask = (val) => hideNumbers ? '•••••' : val;
 
   const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: loadingCompanies } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
@@ -244,17 +247,22 @@ export default function Dashboard() {
           <h1 className="text-3xl font-extrabold text-foreground tracking-tight">Dashboard</h1>
           <p className="text-muted-foreground text-sm mt-1.5">Şube üretim özeti ve performans analizi</p>
         </div>
-        <Select value={selectedBranch} onValueChange={setSelectedBranch}>
-          <SelectTrigger className="w-52 font-medium">
-            <SelectValue placeholder="Şube seç" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tüm Şubeler</SelectItem>
-            {branches.map(b => (
-              <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="icon" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
+            {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </Button>
+          <Select value={selectedBranch} onValueChange={setSelectedBranch}>
+            <SelectTrigger className="w-52 font-medium">
+              <SelectValue placeholder="Şube seç" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Şubeler</SelectItem>
+              {branches.map(b => (
+                <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -265,7 +273,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
-                <div className="text-3xl font-extrabold text-foreground mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : filteredRecords.length.toLocaleString('tr-TR')}</div>
+                <div className="text-3xl font-extrabold text-foreground mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : mask(filteredRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
               <div className="w-11 h-11 rounded-xl bg-blue-50 flex items-center justify-center">
                 <FileText className="w-5 h-5 text-blue-600" />
@@ -281,7 +289,7 @@ export default function Dashboard() {
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Prim</p>
                 <div className="text-2xl font-extrabold text-primary mt-2 tabular-nums">
-                  {loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : formatPrim(totalPremium)}
+                  {loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : mask(formatPrim(totalPremium))}
                 </div>
               </div>
               <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -297,7 +305,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tamamlanan</p>
-                <div className="text-3xl font-extrabold text-emerald-600 mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : completedRecords.length.toLocaleString('tr-TR')}</div>
+                <div className="text-3xl font-extrabold text-emerald-600 mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : mask(completedRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
               <div className="w-11 h-11 rounded-xl bg-emerald-50 flex items-center justify-center">
                 <CheckCircle className="w-5 h-5 text-emerald-600" />
@@ -312,7 +320,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Bekleyen</p>
-                <div className="text-3xl font-extrabold text-amber-500 mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : pendingRecords.length.toLocaleString('tr-TR')}</div>
+                <div className="text-3xl font-extrabold text-amber-500 mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : mask(pendingRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
               <div className="w-11 h-11 rounded-xl bg-amber-50 flex items-center justify-center">
                 <Clock className="w-5 h-5 text-amber-500" />
@@ -327,7 +335,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Hatalı</p>
-                <div className="text-3xl font-extrabold text-red-500 mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : failedRecords.length.toLocaleString('tr-TR')}</div>
+                <div className="text-3xl font-extrabold text-red-500 mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : mask(failedRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
               <div className="w-11 h-11 rounded-xl bg-red-50 flex items-center justify-center">
                 <AlertCircle className="w-5 h-5 text-red-500" />
@@ -352,8 +360,8 @@ export default function Dashboard() {
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={branchStats} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                   <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} scale="sqrt" domain={[0, 'auto']} tickFormatter={(v) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
-                  <Tooltip formatter={(v) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
+                  <YAxis tick={{ fontSize: 12 }} scale="sqrt" domain={[0, 'auto']} tickFormatter={(v) => hideNumbers ? '•••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
+                  <Tooltip formatter={(v) => hideNumbers ? '•••••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
                   <Bar dataKey="prim" name="Brüt Prim" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                     {branchStats.map((_, i) => (
                       <Cell key={i} fill={COLORS[i % COLORS.length]} />
@@ -385,8 +393,8 @@ export default function Dashboard() {
                  <ResponsiveContainer width="100%" height={220}>
                    <BarChart data={typeStats} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                      <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                     <YAxis tick={{ fontSize: 12 }} scale="sqrt" domain={[0, 'auto']} tickFormatter={(v) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
-                     <Tooltip formatter={(v) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
+                     <YAxis tick={{ fontSize: 12 }} scale="sqrt" domain={[0, 'auto']} tickFormatter={(v) => hideNumbers ? '•••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
+                     <Tooltip formatter={(v) => hideNumbers ? '•••••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
                      <Bar dataKey="prim" name="Brüt Prim" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                        {typeStats.map((_, i) => (
                          <Cell key={i} fill={COLORS[i % COLORS.length]} />
@@ -424,22 +432,22 @@ export default function Dashboard() {
                 ) : branchTableStats.map((branch, idx) => (
                   <tr key={branch.id} className="hover:bg-muted/30 transition-colors">
                     <td className="py-3.5 px-5 font-semibold">{branch.name}</td>
-                    <td className="py-3.5 px-5 text-right font-bold tabular-nums">{branch.total.toLocaleString('tr-TR')}</td>
-                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1.5 text-emerald-600 font-semibold"><span className="w-2 h-2 rounded-full bg-emerald-500" />{branch.completed.toLocaleString('tr-TR')}</span></td>
-                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1.5 text-amber-500 font-semibold"><span className="w-2 h-2 rounded-full bg-amber-400" />{branch.pending.toLocaleString('tr-TR')}</span></td>
-                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1.5 text-red-500 font-semibold"><span className="w-2 h-2 rounded-full bg-red-500" />{branch.failed.toLocaleString('tr-TR')}</span></td>
-                    <td className="py-3.5 px-5 text-right font-bold tabular-nums text-primary">{formatPrim(branch.prim)}</td>
+                    <td className="py-3.5 px-5 text-right font-bold tabular-nums">{mask(branch.total.toLocaleString('tr-TR'))}</td>
+                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1.5 text-emerald-600 font-semibold"><span className="w-2 h-2 rounded-full bg-emerald-500" />{mask(branch.completed.toLocaleString('tr-TR'))}</span></td>
+                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1.5 text-amber-500 font-semibold"><span className="w-2 h-2 rounded-full bg-amber-400" />{mask(branch.pending.toLocaleString('tr-TR'))}</span></td>
+                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1.5 text-red-500 font-semibold"><span className="w-2 h-2 rounded-full bg-red-500" />{mask(branch.failed.toLocaleString('tr-TR'))}</span></td>
+                    <td className="py-3.5 px-5 text-right font-bold tabular-nums text-primary">{mask(formatPrim(branch.prim))}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-border bg-muted/30">
                   <td className="py-4 px-5 font-extrabold text-sm">Genel Toplam</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums">{records.length.toLocaleString('tr-TR')}</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-emerald-600">{records.filter(r => r.extraction_status === 'completed').length.toLocaleString('tr-TR')}</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-amber-500">{records.filter(r => ['pending','processing'].includes(r.extraction_status)).length.toLocaleString('tr-TR')}</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-red-500">{records.filter(r => r.extraction_status === 'failed').length.toLocaleString('tr-TR')}</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-primary">{formatPrim(totalPremium)}</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums">{mask(records.length.toLocaleString('tr-TR'))}</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-emerald-600">{mask(records.filter(r => r.extraction_status === 'completed').length.toLocaleString('tr-TR'))}</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-amber-500">{mask(records.filter(r => ['pending','processing'].includes(r.extraction_status)).length.toLocaleString('tr-TR'))}</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-red-500">{mask(records.filter(r => r.extraction_status === 'failed').length.toLocaleString('tr-TR'))}</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-primary">{mask(formatPrim(totalPremium))}</td>
                 </tr>
               </tfoot>
             </table>

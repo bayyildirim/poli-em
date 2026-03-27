@@ -635,6 +635,7 @@ export default function Dashboard() {
         mask={mask}
         loading={loading}
         getPrimTRY={getPrimTRY}
+        getDashboardTypeName={getDashboardTypeName}
       />
 
       {/* Branch Summary Table */}

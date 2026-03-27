@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, FileText } from 'lucide-react';
 
-export default function RecentPolicies({ records, formatPrim, mask, loading, getPrimTRY }) {
+export default function RecentPolicies({ records, formatPrim, mask, loading, getPrimTRY, getDashboardTypeName }) {
   // Son 20 eklenen poliçe (created_date'e göre)
   const recentRecords = useMemo(() => {
     return [...records]
@@ -78,7 +78,7 @@ export default function RecentPolicies({ records, formatPrim, mask, loading, get
                       </td>
                       <td className="py-2.5 px-4 font-medium text-xs">{r.branch_name || '-'}</td>
                       <td className="py-2.5 px-4 text-xs text-muted-foreground">{r.company_name || '-'}</td>
-                      <td className="py-2.5 px-4 text-xs font-medium">{r.policy_type_name || '-'}</td>
+                      <td className="py-2.5 px-4 text-xs font-medium">{(getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name || '-'}</td>
                       <td className="py-2.5 px-4 text-right tabular-nums text-xs font-bold text-primary">
                         {prim > 0 ? mask(formatPrim(prim)) : '-'}
                       </td>

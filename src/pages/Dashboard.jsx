@@ -58,17 +58,37 @@ export default function Dashboard() {
   const mask = (val) => hideNumbers ? '•••••' : val;
 
   const handleFindDuplicates = async () => {
-    setLoadingDuplicates(true);
-    try {
-      const res = await base44.functions.invoke('findDuplicateRecords', {});
-      setDuplicates(res.data);
-      setShowDuplicates(true);
-    } catch (error) {
-      console.error('Çift kayıt bulma hatası:', error);
-      toast.error('Çift kayıtlar yüklenirken hata oluştu: ' + (error.message || 'Bilinmeyen hata'));
-    } finally {
-      setLoadingDuplicates(false);
-    }
+    const fileNames = {};
+    
+    records.forEach(record => {
+      const fileName = record.file_name || 'unnamed';
+      if (!fileNames[fileName]) fileNames[fileName] = [];
+      fileNames[fileName].push(record);
+    });
+
+    const duplicates = Object.entries(fileNames)
+      .filter(([_, recs]) => recs.length > 1)
+      .map(([fileName, recs]) => ({
+        file_name: fileName,
+        count: recs.length,
+        records: recs.map(r => ({
+          id: r.id,
+          created_date: r.created_date,
+          extraction_status: r.extraction_status,
+          company_name: r.company_name,
+          branch_name: r.branch_name,
+          policy_type_name: r.policy_type_name
+        }))
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    setDuplicates({
+      total_records: records.length,
+      duplicate_files: duplicates.length,
+      total_duplicate_records: duplicates.reduce((sum, d) => sum + d.count, 0),
+      duplicates
+    });
+    setShowDuplicates(true);
   };
 
   const handleDeleteDuplicate = async (recordId) => {
@@ -370,8 +390,8 @@ export default function Dashboard() {
            <p className="text-muted-foreground text-sm mt-1.5">Şube üretim özeti ve performans analizi</p>
          </div>
          <div className="flex items-center gap-2">
-           <Button variant="outline" size="sm" onClick={handleFindDuplicates} disabled={loadingDuplicates}>
-             {loadingDuplicates ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <AlertCircle className="w-4 h-4 mr-1" />}
+           <Button variant="outline" size="sm" onClick={handleFindDuplicates}>
+             <AlertCircle className="w-4 h-4 mr-1" />
              Çift Kayıtları Bul
            </Button>
            <Button variant="outline" size="icon" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>

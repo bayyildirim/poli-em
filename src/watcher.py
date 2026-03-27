@@ -397,6 +397,19 @@ def scan_and_sync(watched_folders, folder_branch_map):
         for file_name, diff in sorted(missing_entries, key=lambda item: item[0].lower()):
             suffix = f" (eksik adet: {diff})" if diff > 1 else ""
             print(f"       - {file_name}{suffix}")
+        
+        # Eksik dosyaları bul ve yeniden yükle
+        print(f"\n[INFO] Eksik {total_missing} dosya yeniden yükleniyor...")
+        for pdf in all_pdfs:
+            normalized_name = pdf.name.strip().lower()
+            server_count = server_counter.get(normalized_name, 0)
+            local_count = local_counter[normalized_name]
+            
+            if local_count > server_count:
+                branch_id = folder_branch_map.get(normalize_path(str(pdf.parent)))
+                if branch_id and upload_pdf_file(str(pdf), branch_id):
+                    updated_scan_cache[str(pdf.resolve())] = get_file_signature(str(pdf))
+                    print(f"       ✓ {pdf.name} yüklendi")
     else:
         print("[OK] Klasördeki tüm dosyalar sistemde görünüyor")
 

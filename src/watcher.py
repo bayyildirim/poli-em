@@ -321,6 +321,11 @@ def scan_and_sync(watched_folders, folder_branch_map):
             folder_stats[folder_path] = {"count": file_count, "error": None}
             print(f"[SCAN] {folder_path}")
             print(f"       → {file_count} PDF dosyası bulundu")
+            
+            # Debug: Tüm PDF dosyalarını listele
+            for pdf in pdf_files:
+                if "şeref" in pdf.name.lower() or "cevirici" in pdf.name.lower():
+                    print(f"[DEBUG-SCAN] Dosya bulundu: {pdf.name} (path: {str(pdf)})")
 
             for pdf in pdf_files:
                 try:

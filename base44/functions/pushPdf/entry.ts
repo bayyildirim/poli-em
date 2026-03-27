@@ -92,10 +92,25 @@ Deno.serve(async (req) => {
     );
 
     if (existing.length > 0) {
+      // Eski kayıt varsa (silmiş olsa bile) güncelle
+      const oldRecord = existing[0];
+      const { file_url } = await withRateLimitRetry(
+        () => base44.asServiceRole.integrations.Core.UploadFile({ file }),
+        'File upload'
+      );
+      
+      await withRateLimitRetry(
+        () => base44.asServiceRole.entities.PolicyRecord.update(oldRecord.id, {
+          file_url,
+          extraction_status: 'pending',
+        }),
+        'Policy record update'
+      );
+      
       return Response.json({
         success: true,
-        message: 'Dosya zaten yüklenmiş',
-        record_id: existing[0].id,
+        message: 'Dosya güncellendi',
+        record_id: oldRecord.id,
       });
     }
 

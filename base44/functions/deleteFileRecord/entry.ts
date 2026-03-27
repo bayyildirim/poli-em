@@ -31,12 +31,15 @@ const withRateLimitRetry = async (operation, label) => {
 
 Deno.serve(async (req) => {
   try {
-    const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    // Watcher token kontrolü
+    const token = req.headers.get('Authorization')?.replace('Bearer ', '') || req.headers.get('X-Watcher-Token');
+    const expectedToken = Deno.env.get('AGENT_SECRET_TOKEN');
 
-    if (!user) {
+    if (!token || token !== expectedToken) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const base44 = createClientFromRequest(req);
 
     const { file_name } = await req.json();
 

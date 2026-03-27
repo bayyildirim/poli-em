@@ -634,7 +634,19 @@ export default function Policies() {
             <h1 className="text-2xl font-bold text-foreground">Poliçeler</h1>
             <p className="text-muted-foreground text-sm mt-1">{allFilteredAndSorted.length} kayıt (gösterilen: {filteredAndSorted.length})</p>
           </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 items-center">
+          <Select value={String(pageSize)} onValueChange={(val) => setPageSize(Number(val))}>
+            <SelectTrigger className="w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="50">50 kayıt</SelectItem>
+              <SelectItem value="100">100 kayıt</SelectItem>
+              <SelectItem value="200">200 kayıt</SelectItem>
+              <SelectItem value="500">500 kayıt</SelectItem>
+              <SelectItem value="1000">1000 kayıt</SelectItem>
+            </SelectContent>
+          </Select>
           <Button variant="outline" size="sm" onClick={loadData}>
             <RefreshCw className="w-4 h-4 mr-2" />
             Yenile
@@ -819,18 +831,6 @@ export default function Policies() {
                  <SelectItem value="pending">Bekliyor</SelectItem>
                  <SelectItem value="processing">İşleniyor</SelectItem>
                  <SelectItem value="failed">Hatalı</SelectItem>
-               </SelectContent>
-             </Select>
-             <Select value={String(pageSize)} onValueChange={(val) => setPageSize(Number(val))}>
-               <SelectTrigger className="w-32">
-                 <SelectValue placeholder="Sayfa Boyutu" />
-               </SelectTrigger>
-               <SelectContent>
-                 <SelectItem value="50">50 kayıt</SelectItem>
-                 <SelectItem value="100">100 kayıt</SelectItem>
-                 <SelectItem value="200">200 kayıt</SelectItem>
-                 <SelectItem value="500">500 kayıt</SelectItem>
-                 <SelectItem value="1000">1000 kayıt</SelectItem>
                </SelectContent>
              </Select>
             {(user?.role === 'admin' || user?.role === 'operator') && (() => {

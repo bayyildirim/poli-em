@@ -4,11 +4,18 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, FileText } from 'lucide-react';
 
 export default function RecentPolicies({ records, formatPrim, mask, loading, getPrimTRY, getDashboardTypeName }) {
-  // Son 20 eklenen poliçe (created_date'e göre)
+  // Bugün eklenen poliçeler (created_date'e göre)
   const recentRecords = useMemo(() => {
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     return [...records]
-      .sort((a, b) => new Date(b.created_date) - new Date(a.created_date))
-      .slice(0, 20);
+      .filter(r => {
+        if (!r.created_date) return false;
+        const d = new Date(r.created_date);
+        const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return dStr === todayStr;
+      })
+      .sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
   }, [records]);
 
   const formatDate = (dateStr) => {
@@ -42,7 +49,7 @@ export default function RecentPolicies({ records, formatPrim, mask, loading, get
       <CardHeader className="pb-3">
         <CardTitle className="text-lg font-bold tracking-tight flex items-center gap-2">
           <Sparkles className="w-5 h-5 text-amber-500" />
-          Son Eklenen Poliçeler
+          Bugün Eklenen Poliçeler ({recentRecords.length})
         </CardTitle>
       </CardHeader>
       <CardContent className="px-0 pb-0">

@@ -156,6 +156,9 @@ export default function Dashboard() {
   // Monthly branch production chart data
   const currentYear = new Date().getFullYear();
   const [chartYear, setChartYear] = useState(String(currentYear));
+  const [chartBranch, setChartBranch] = useState('all');
+  const [chartMonth, setChartMonth] = useState('all');
+  const MONTHS_FULL = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
   const availableYears = useMemo(() => {
     const years = new Set();
@@ -178,11 +181,20 @@ export default function Dashboard() {
       .sort((a, b) => b.totalPrim - a.totalPrim);
   }, [branches, records]);
 
+  const chartBranches = useMemo(() => {
+    if (chartBranch === 'all') return sortedBranchesForChart;
+    return sortedBranchesForChart.filter(b => b.id === chartBranch);
+  }, [sortedBranchesForChart, chartBranch]);
+
   const monthlyBranchChartData = useMemo(() => {
     const completed = records.filter(r => r.extraction_status === 'completed');
-    return Array.from({ length: 12 }, (_, m) => {
+    const months = chartMonth === 'all'
+      ? Array.from({ length: 12 }, (_, m) => m)
+      : [Number(chartMonth)];
+
+    return months.map(m => {
       const entry = { name: MONTHS_TR[m] };
-      sortedBranchesForChart.forEach((b) => {
+      chartBranches.forEach((b) => {
         entry[b.name] = completed
           .filter(r => {
             if (r.branch_id !== b.id) return false;
@@ -193,7 +205,7 @@ export default function Dashboard() {
       });
       return entry;
     });
-  }, [records, sortedBranchesForChart, chartYear]);
+  }, [records, chartBranches, chartYear, chartMonth]);
 
   const branchTableStats = useMemo(() => {
     return branches.map(b => {
@@ -427,18 +439,44 @@ export default function Dashboard() {
 
         {/* Monthly Branch Production Chart */}
         <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-2 flex flex-row items-center justify-between">
-            <CardTitle className="text-lg font-bold tracking-tight">Aylık Şube Üretim Grafiği</CardTitle>
-            <Select value={chartYear} onValueChange={setChartYear}>
-              <SelectTrigger className="w-28">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {availableYears.map(y => (
-                  <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <CardHeader className="pb-2 gap-3">
+            <div className="flex flex-row items-center justify-between">
+              <CardTitle className="text-lg font-bold tracking-tight">Aylık Şube Üretim Grafiği</CardTitle>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Select value={chartYear} onValueChange={setChartYear}>
+                <SelectTrigger className="w-28">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableYears.map(y => (
+                    <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={chartMonth} onValueChange={setChartMonth}>
+                <SelectTrigger className="w-36">
+                  <SelectValue placeholder="Ay" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tüm Aylar</SelectItem>
+                  {MONTHS_FULL.map((m, i) => (
+                    <SelectItem key={i} value={String(i)}>{m}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={chartBranch} onValueChange={setChartBranch}>
+                <SelectTrigger className="w-44">
+                  <SelectValue placeholder="Şube" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tüm Şubeler</SelectItem>
+                  {branches.map(b => (
+                    <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -455,7 +493,7 @@ export default function Dashboard() {
                   }} />
                   <Tooltip formatter={(v) => hideNumbers ? '•••••' : formatPrim(v)} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  {sortedBranchesForChart.map((b, idx) => (
+                  {chartBranches.map((b, idx) => (
                     <Bar key={b.id} dataKey={b.name} fill={COLORS[idx % COLORS.length]} radius={[3, 3, 0, 0]} isAnimationActive={false} />
                   ))}
                 </BarChart>

@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
-import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff } from 'lucide-react';
+import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -49,8 +50,34 @@ export default function Dashboard() {
   const [selectedCompany, setSelectedCompany] = useState('all');
   const [expandedTypes, setExpandedTypes] = useState(true);
   const [hideNumbers, setHideNumbers] = useState(false);
+  const [showDuplicates, setShowDuplicates] = useState(false);
+  const [duplicates, setDuplicates] = useState(null);
+  const [loadingDuplicates, setLoadingDuplicates] = useState(false);
 
   const mask = (val) => hideNumbers ? '•••••' : val;
+
+  const handleFindDuplicates = async () => {
+    setLoadingDuplicates(true);
+    try {
+      const res = await base44.functions.invoke('findDuplicateRecords', {});
+      setDuplicates(res.data);
+      setShowDuplicates(true);
+    } catch (error) {
+      console.error('Çift kayıt bulma hatası:', error);
+    } finally {
+      setLoadingDuplicates(false);
+    }
+  };
+
+  const handleDeleteDuplicate = async (recordId) => {
+    if (!window.confirm('Bu kaydı silmek istediğinize emin misiniz?')) return;
+    try {
+      await base44.entities.PolicyRecord.delete(recordId);
+      handleFindDuplicates();
+    } catch (error) {
+      console.error('Silme hatası:', error);
+    }
+  };
 
   const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: loadingCompanies } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
@@ -336,27 +363,99 @@ export default function Dashboard() {
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-extrabold text-foreground tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground text-sm mt-1.5">Şube üretim özeti ve performans analizi</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
-            {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-          </Button>
-          <Select value={selectedBranch} onValueChange={setSelectedBranch}>
-            <SelectTrigger className="w-52 font-medium">
-              <SelectValue placeholder="Şube seç" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tüm Şubeler</SelectItem>
-              {branches.map(b => (
-                <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+         <div>
+           <h1 className="text-3xl font-extrabold text-foreground tracking-tight">Dashboard</h1>
+           <p className="text-muted-foreground text-sm mt-1.5">Şube üretim özeti ve performans analizi</p>
+         </div>
+         <div className="flex items-center gap-2">
+           <Button variant="outline" size="sm" onClick={handleFindDuplicates} disabled={loadingDuplicates}>
+             {loadingDuplicates ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <AlertCircle className="w-4 h-4 mr-1" />}
+             Çift Kayıtları Bul
+           </Button>
+           <Button variant="outline" size="icon" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
+             {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+           </Button>
+           <Select value={selectedBranch} onValueChange={setSelectedBranch}>
+             <SelectTrigger className="w-52 font-medium">
+               <SelectValue placeholder="Şube seç" />
+             </SelectTrigger>
+             <SelectContent>
+               <SelectItem value="all">Tüm Şubeler</SelectItem>
+               {branches.map(b => (
+                 <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+               ))}
+             </SelectContent>
+           </Select>
+         </div>
+       </div>
+
+       {/* Çift Kayıtlar Modali */}
+       <Dialog open={showDuplicates} onOpenChange={setShowDuplicates}>
+         <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+           <DialogHeader>
+             <DialogTitle>Çift Kayıtlar</DialogTitle>
+           </DialogHeader>
+           {duplicates ? (
+             <div className="space-y-4">
+               <div className="grid grid-cols-3 gap-4 p-3 bg-muted rounded-lg">
+                 <div>
+                   <p className="text-xs text-muted-foreground">Toplam Kayıt</p>
+                   <p className="text-2xl font-bold">{duplicates.total_records}</p>
+                 </div>
+                 <div>
+                   <p className="text-xs text-muted-foreground">Çift Dosya</p>
+                   <p className="text-2xl font-bold text-orange-600">{duplicates.duplicate_files}</p>
+                 </div>
+                 <div>
+                   <p className="text-xs text-muted-foreground">Toplam Çift Kayıt</p>
+                   <p className="text-2xl font-bold text-red-600">{duplicates.total_duplicate_records}</p>
+                 </div>
+               </div>
+
+               {duplicates.duplicates.length === 0 ? (
+                 <p className="text-center text-muted-foreground py-8">✓ Çift kayıt bulunamadı</p>
+               ) : (
+                 <div className="space-y-4">
+                   {duplicates.duplicates.map((dup) => (
+                     <div key={dup.file_name} className="border border-border rounded-lg p-4">
+                       <div className="flex items-start justify-between mb-3">
+                         <div>
+                           <p className="font-semibold text-sm">{dup.file_name}</p>
+                           <p className="text-xs text-muted-foreground mt-1">{dup.count} kayıt</p>
+                         </div>
+                         <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded">Çift</span>
+                       </div>
+                       <div className="space-y-2">
+                         {dup.records.map((rec, idx) => (
+                           <div key={rec.id} className="flex items-center justify-between p-2 bg-muted/50 rounded text-xs">
+                             <div className="flex-1">
+                               <p className="font-medium">{rec.company_name} - {rec.policy_type_name}</p>
+                               <p className="text-muted-foreground">{rec.branch_name} • {rec.extraction_status}</p>
+                               <p className="text-muted-foreground text-[11px]">{new Date(rec.created_date).toLocaleDateString('tr-TR')}</p>
+                             </div>
+                             <Button
+                               variant="ghost"
+                               size="sm"
+                               onClick={() => handleDeleteDuplicate(rec.id)}
+                               className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                             >
+                               <Trash2 className="w-3.5 h-3.5" />
+                             </Button>
+                           </div>
+                         ))}
+                       </div>
+                     </div>
+                   ))}
+                 </div>
+               )}
+             </div>
+           ) : (
+             <div className="flex items-center justify-center py-12">
+               <Loader2 className="w-6 h-6 animate-spin text-primary" />
+             </div>
+           )}
+         </DialogContent>
+       </Dialog>
 
       {/* Watcher Status */}
       <WatcherStatusCard />

@@ -17,21 +17,27 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'watcher_id is required' }, { status: 400 });
     }
 
-    const base44 = createClientFromRequest(req);
     const now = new Date().toISOString();
 
+    // Get app ID from env
+    const appId = Deno.env.get('BASE44_APP_ID');
+    
+    // Create service role client directly (watcher is not authenticated user)
+    const { createServiceClient } = await import('npm:@base44/sdk@0.8.23');
+    const base44 = createServiceClient(appId);
+
     // Check if heartbeat record exists for this watcher
-    const existing = await base44.asServiceRole.entities.WatcherHeartbeat.filter({ watcher_id });
+    const existing = await base44.entities.WatcherHeartbeat.filter({ watcher_id });
 
     if (existing.length > 0) {
-      await base44.asServiceRole.entities.WatcherHeartbeat.update(existing[0].id, {
+      await base44.entities.WatcherHeartbeat.update(existing[0].id, {
         last_heartbeat: now,
         version: version || '',
         watched_folders: watched_folders || 0,
         status: 'online'
       });
     } else {
-      await base44.asServiceRole.entities.WatcherHeartbeat.create({
+      await base44.entities.WatcherHeartbeat.create({
         watcher_id,
         last_heartbeat: now,
         version: version || '',

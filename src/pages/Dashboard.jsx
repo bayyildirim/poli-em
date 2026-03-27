@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
+import { useToast } from '@/components/ui/use-toast';
 import BranchDailyMonthlyTracker from '@/components/dashboard/BranchDailyMonthlyTracker';
 import RecentPolicies from '@/components/dashboard/RecentPolicies';
 import ProductionSummaryCards from '@/components/dashboard/ProductionSummaryCards';
@@ -53,6 +54,7 @@ export default function Dashboard() {
   const [showDuplicates, setShowDuplicates] = useState(false);
   const [duplicates, setDuplicates] = useState(null);
   const [loadingDuplicates, setLoadingDuplicates] = useState(false);
+  const { toast } = useToast();
 
   const mask = (val) => hideNumbers ? '•••••' : val;
 

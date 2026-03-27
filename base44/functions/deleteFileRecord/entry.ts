@@ -41,7 +41,14 @@ Deno.serve(async (req) => {
 
     const base44 = createClientFromRequest(req);
 
-    const { file_name } = await req.json();
+    let body;
+    try {
+      body = await req.json();
+    } catch (e) {
+      return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+    
+    const { file_name } = body;
 
     if (!file_name) {
       return Response.json({ error: 'file_name gerekli' }, { status: 400 });

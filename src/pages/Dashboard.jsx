@@ -497,7 +497,10 @@ export default function Dashboard() {
                     if (v >= 1000) return (v / 1000).toFixed(0) + 'K ₺';
                     return v + ' ₺';
                   }} />
-                  <Tooltip formatter={(v) => hideNumbers ? '•••••' : formatPrim(v)} />
+                  <Tooltip
+                    formatter={(v) => hideNumbers ? '•••••' : formatPrim(v)}
+                    itemSorter={(item) => -(item.value || 0)}
+                  />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   {chartBranches.map((b, idx) => (
                     <Bar key={b.id} dataKey={b.name} fill={COLORS[idx % COLORS.length]} radius={[3, 3, 0, 0]} isAnimationActive={false} />

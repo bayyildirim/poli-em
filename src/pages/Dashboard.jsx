@@ -95,9 +95,10 @@ export default function Dashboard() {
     if (!window.confirm('Bu kaydı silmek istediğinize emin misiniz?')) return;
     try {
       await base44.entities.PolicyRecord.delete(recordId);
+      toast.success('Kayıt silindi');
       handleFindDuplicates();
     } catch (error) {
-      console.error('Silme hatası:', error);
+      toast.error('Silme hatası: ' + error.message);
     }
   };
 

@@ -60,8 +60,10 @@ def throttle_upload_request():
 # ============================================================================
 
 class PDFEventHandler(FileSystemEventHandler):
-    def __init__(self, folder_branch_map):
+    def __init__(self, folder_branch_map, base_folder, branch_id):
         self.folder_branch_map = folder_branch_map
+        self.base_folder = normalize_path(base_folder)
+        self.branch_id = branch_id
         self.processing = set()
     
     def on_created(self, event):
@@ -98,12 +100,10 @@ class PDFEventHandler(FileSystemEventHandler):
         time.sleep(2)
         
         try:
-            branch_id = get_branch_id_for_file(dest_path, self.folder_branch_map)
-            if branch_id:
-                old_name = os.path.basename(event.src_path)
-                new_name = os.path.basename(dest_path)
-                print(f"[RENAME/MOVE] {old_name} → {new_name}")
-                self.update_file_record(old_name, new_name)
+            old_name = os.path.basename(event.src_path)
+            new_name = os.path.basename(dest_path)
+            print(f"[RENAME/MOVE] {old_name} → {new_name}")
+            self.update_file_record(old_name, new_name)
         finally:
             self.processing.discard(dest_path)
     
@@ -149,11 +149,7 @@ class PDFEventHandler(FileSystemEventHandler):
             print(f"[ERROR] deleteFileRecord: {str(e)}")
     
     def upload_pdf(self, file_path):
-        branch_id = get_branch_id_for_file(file_path, self.folder_branch_map)
-        if not branch_id:
-            print(f"[ERROR] Şube bulunamadı: {file_path}")
-            return False
-        return upload_pdf_file(file_path, branch_id)
+        return upload_pdf_file(file_path, self.branch_id)
 
 # ============================================================================
 # BAŞLANGIÇ TARAMASI
@@ -427,10 +423,10 @@ def main():
                 continue
             
             folder_branch_map[normalize_path(folder_path)] = branch_id
-            event_handler = PDFEventHandler(folder_branch_map)
+            event_handler = PDFEventHandler(folder_branch_map, folder_path, branch_id)
             observer.schedule(event_handler, folder_path, recursive=True)
             watched_folders.append(folder_path)
-            print(f"[WATCH] {folder_path}")
+            print(f"[WATCH] {folder_path} (rekursif: tüm alt klasörler dahil)")
     
     if not watched_folders:
         print("\n[ERROR] İzlenecek klasör bulunamadı.")

@@ -134,9 +134,9 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                           {status.label}
                         </Badge>
                       </td>
-                      <td className="py-2.5 px-5 text-right text-xs text-muted-foreground whitespace-nowrap">
+                      <td className="py-2.5 px-5 text-right text-xs text-muted-foreground whitespace-nowrap text-right">
                         {formatDate(r.created_date)}
-                      </td>
+                       </td>
                     </tr>
                   );
                 })}

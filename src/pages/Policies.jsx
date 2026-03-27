@@ -266,24 +266,6 @@ export default function Policies() {
     }
   };
 
-  const getSortValue = (record, field) => {
-    if (field === 'extracted_prim' || field === 'prim') {
-      const primVal = getPrimTRY(record);
-      return typeof primVal === 'number' ? primVal : 0;
-    }
-    if (field.startsWith('extracted_')) {
-      const extractKey = field.replace('extracted_', '');
-      const val = record.extracted_data?.[extractKey];
-      // Handle numeric strings for proper sorting
-      if (val !== null && val !== undefined && val !== '') {
-        const num = parseFloat(String(val).replace(/,/g, '.'));
-        return !isNaN(num) ? num : String(val).toLowerCase();
-      }
-      return '';
-    }
-    return record[field] || '';
-  };
-
   const handleRetry = async (record) => {
     if (processingIds.has(record.id) || retryLocksRef.current.has(record.id)) {
       return; // Silently ignore duplicate clicks
@@ -579,6 +561,24 @@ export default function Policies() {
     else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
     const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
     return prim * kur;
+  };
+
+  const getSortValue = (record, field) => {
+    if (field === 'extracted_prim' || field === 'prim') {
+      const primVal = getPrimTRY(record);
+      return typeof primVal === 'number' ? primVal : 0;
+    }
+    if (field.startsWith('extracted_')) {
+      const extractKey = field.replace('extracted_', '');
+      const val = record.extracted_data?.[extractKey];
+      // Handle numeric strings for proper sorting
+      if (val !== null && val !== undefined && val !== '') {
+        const num = parseFloat(String(val).replace(/,/g, '.'));
+        return !isNaN(num) ? num : String(val).toLowerCase();
+      }
+      return '';
+    }
+    return record[field] || '';
   };
 
   // Calculate total premium from all records so the top summary stays global

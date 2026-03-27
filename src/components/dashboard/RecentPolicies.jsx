@@ -1,22 +1,33 @@
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, FileText } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
 
-export default function RecentPolicies({ records, formatPrim, mask, loading, getPrimTRY, getDashboardTypeName }) {
-  // Bugün eklenen poliçeler (created_date'e göre)
-  const recentRecords = useMemo(() => {
-    const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    return [...records]
-      .filter(r => {
-        if (!r.created_date) return false;
-        const d = new Date(r.created_date);
-        const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        return dStr === todayStr;
-      })
-      .sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
-  }, [records]);
+export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, getDashboardTypeName }) {
+  const [newRecords, setNewRecords] = useState([]);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    // İlk mount'ta flag'i set et, subscription sadece SONRADAN eklenen kayıtları yakalar
+    const timer = setTimeout(() => { mountedRef.current = true; }, 1000);
+
+    const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
+      if (!mountedRef.current) return;
+      if (event.type === 'create') {
+        setNewRecords(prev => [event.data, ...prev]);
+      } else if (event.type === 'update') {
+        setNewRecords(prev => prev.map(r => r.id === event.id ? { ...r, ...event.data } : r));
+      }
+    });
+
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, []);
+
+  const recentRecords = newRecords;
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '-';
@@ -49,7 +60,7 @@ export default function RecentPolicies({ records, formatPrim, mask, loading, get
       <CardHeader className="pb-3">
         <CardTitle className="text-lg font-bold tracking-tight flex items-center gap-2">
           <Sparkles className="w-5 h-5 text-amber-500" />
-          Bugün Eklenen Poliçeler ({recentRecords.length})
+          Yeni Eklenen Poliçeler ({recentRecords.length})
         </CardTitle>
       </CardHeader>
       <CardContent className="px-0 pb-0">

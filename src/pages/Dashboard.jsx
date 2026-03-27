@@ -630,7 +630,6 @@ export default function Dashboard() {
 
       {/* Recent Policies */}
       <RecentPolicies
-        records={records}
         formatPrim={formatPrim}
         mask={mask}
         loading={loading}

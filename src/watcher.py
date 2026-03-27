@@ -405,11 +405,14 @@ def scan_and_sync(watched_folders, folder_branch_map):
             print(f"[DEBUG-NORMALIZE-EMPTY] '{file_name}' boş string oldu")
 
     missing_entries = []
+    print(f"[DEBUG-COMPARE] Local keys: {list(local_counter.keys())[:3]}")
+    print(f"[DEBUG-COMPARE] Server keys: {list(server_counter.keys())[:3]}")
     for normalized_name, local_count in local_counter.items():
         server_count = server_counter.get(normalized_name, 0)
         if local_count > server_count:
-            print(f"[DEBUG] Missing: {normalized_name} (local={local_count}, server={server_count})")
-            missing_entries.append((local_display_names[normalized_name], local_count - server_count))
+            display = local_display_names[normalized_name]
+            print(f"[DEBUG-MISSING] '{normalized_name}' = '{display}' (local={local_count}, server={server_count})")
+            missing_entries.append((display, local_count - server_count))
 
     if missing_entries:
        total_missing = sum(diff for _, diff in missing_entries)

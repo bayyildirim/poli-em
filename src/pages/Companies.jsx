@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Plus, Building2, Trash2, Pencil, ChevronDown, ChevronRight, Tag, Settings2 } from 'lucide-react';
+import { Plus, Building2, Trash2, Pencil, ChevronDown, ChevronRight, Tag, Settings2, Wand2, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -116,6 +116,7 @@ export default function Companies() {
   const [showDuplicatesModal, setShowDuplicatesModal] = useState(false);
   const [mergeFromCompany, setMergeFromCompany] = useState(null);
   const [mergeToCompany, setMergeToCompany] = useState(null);
+  const [suggestingCategory, setSuggestingCategory] = useState(null);
 
   const loadData = async () => {
     const [c, pt] = await Promise.all([
@@ -157,10 +158,27 @@ export default function Companies() {
     ];
     setEditingType(type);
     setForm(type
-      ? { name: type.name, description: type.description, extraction_fields: type.extraction_fields || [], company_id: company.id, company_name: company.name }
-      : { name: '', description: '', extraction_fields: defaultFields, company_id: company.id, company_name: company.name }
+      ? { name: type.name, description: type.description, extraction_fields: type.extraction_fields || [], company_id: company.id, company_name: company.name, main_category: type.main_category }
+      : { name: '', description: '', extraction_fields: defaultFields, company_id: company.id, company_name: company.name, main_category: null }
     );
     setShowTypeModal(true);
+  };
+
+  const suggestMainCategory = async () => {
+    if (!form.name) {
+      toast.error('Poliçe türü adı gerekli');
+      return;
+    }
+    setSuggestingCategory(true);
+    try {
+      const res = await base44.functions.invoke('suggestMainCategory', { policyTypeName: form.name });
+      setForm(f => ({ ...f, main_category: res.data.suggested }));
+      toast.success('Kategori önerildi');
+    } catch (e) {
+      toast.error('Öneri alınamadı');
+    } finally {
+      setSuggestingCategory(false);
+    }
   };
 
   const openMergeModal = (company) => {
@@ -337,6 +355,9 @@ export default function Companies() {
                             ))}
                           </div>
                         )}
+                        {pt.main_category && (
+                          <Badge className="mt-2 bg-primary/20 text-primary text-xs">Ana Tür: {pt.main_category}</Badge>
+                        )}
                       </div>
                       <div className="flex gap-1">
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openTypeModal(c, pt)}>
@@ -392,6 +413,35 @@ export default function Companies() {
             <div>
               <Label>Açıklama</Label>
               <Input className="mt-1" value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Opsiyonel açıklama" />
+            </div>
+            <div>
+              <Label className="block mb-2 flex items-center justify-between">
+                <span>Ana Kategori</span>
+                <Button size="sm" variant="outline" onClick={suggestMainCategory} disabled={suggestingCategory} className="h-7 text-xs gap-1">
+                  {suggestingCategory ? <Loader2 className="w-3 h-3 animate-spin" /> : <Wand2 className="w-3 h-3" />}
+                  Öner
+                </Button>
+              </Label>
+              <Select value={form.main_category || ''} onValueChange={v => setForm(f => ({ ...f, main_category: v || null }))}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="Kategori seç" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={null}>Belirtilmemiş</SelectItem>
+                  <SelectItem value="Trafik">Trafik</SelectItem>
+                  <SelectItem value="Kasko">Kasko</SelectItem>
+                  <SelectItem value="DASK">DASK</SelectItem>
+                  <SelectItem value="Konut">Konut</SelectItem>
+                  <SelectItem value="Sağlık">Sağlık</SelectItem>
+                  <SelectItem value="İşyeri">İşyeri</SelectItem>
+                  <SelectItem value="İMM">İMM</SelectItem>
+                  <SelectItem value="FK">FK</SelectItem>
+                  <SelectItem value="Sorumluluk">Sorumluluk</SelectItem>
+                  <SelectItem value="Nakliyat">Nakliyat</SelectItem>
+                  <SelectItem value="Hayat">Hayat</SelectItem>
+                  <SelectItem value="Seyahat">Seyahat</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label className="block mb-2">Veri Alanları (PDF'den çıkarılacak)</Label>

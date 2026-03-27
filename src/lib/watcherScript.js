@@ -367,6 +367,8 @@ def scan_and_sync(watched_folders, folder_branch_map):
 
 def load_config():
     try:
+        print("[DEBUG] CONFIG['config_url']:", CONFIG['config_url'][:60])
+        print("[DEBUG] TOKEN:", CONFIG['agent_token'][:20] + "...")
         print("[INFO] Sunucudan yapılandırma indiriliyor...")
         response = requests.get(
             CONFIG['config_url'],
@@ -374,15 +376,20 @@ def load_config():
             timeout=10
         )
         
+        print(f"[DEBUG] Config response status: {response.status_code}")
         if response.status_code != 200:
             print(f"[ERROR] Yapılandırma indirilemedi: {response.status_code}")
+            print(f"[DEBUG] Response: {response.text[:200]}")
             return None
         
         config_data = response.json()
+        print(f"[DEBUG] Config data: {config_data}")
         print(f"[OK] {len(config_data.get('branches', []))} şube bulundu")
         return config_data
     except Exception as e:
         print(f"[ERROR] Yapılandırma indirme hatası: {e}")
+        import traceback
+        print(f"[DEBUG] Traceback: {traceback.format_exc()}")
         return None
 
 def get_server_files():
@@ -410,18 +417,24 @@ def main():
     print("=" * 60)
     
     config_data = load_config()
+    print(f"[DEBUG] Config data loaded: {config_data is not None}")
     if not config_data:
         print("\\n[ERROR] Yapılandırma yüklenemedi. Lütfen CONFIG değerlerini kontrol edin.")
+        print("[DEBUG] Çıkmadan önce ENTER tuşuna basın...")
+        input()
         sys.exit(1)
     
     observer = Observer()
     watched_folders = []
     folder_branch_map = {}
     
+    print(f"[DEBUG] Branches in config: {len(config_data.get('branches', []))}")
     for branch in config_data.get('branches', []):
         branch_name = branch.get('name', 'Bilinmeyen')
         branch_id = branch.get('id')
+        print(f"[DEBUG] Processing branch: {branch_name} (id={branch_id})")
         for folder_path in branch.get('folder_paths', []):
+            print(f"[DEBUG] Checking folder: {folder_path}, exists={os.path.exists(folder_path)}")
             if not os.path.exists(folder_path):
                 print(f"[WARN] Klasör bulunamadı: {folder_path} ({branch_name})")
                 continue
@@ -432,8 +445,12 @@ def main():
             watched_folders.append(folder_path)
             print(f"[WATCH] {folder_path} (rekursif: tüm alt klasörler dahil)")
     
+    print(f"[DEBUG] Total watched_folders: {len(watched_folders)}")
     if not watched_folders:
         print("\\n[ERROR] İzlenecek klasör bulunamadı.")
+        print("[DEBUG] Lütfen Dashboard'da Branches'e gidip klasör yollarını kontrol edin")
+        print("[DEBUG] Çıkmadan önce ENTER tuşuna basın...")
+        input()
         sys.exit(1)
     
     scan_and_sync(watched_folders, folder_branch_map)

@@ -64,6 +64,7 @@ export default function Dashboard() {
       setShowDuplicates(true);
     } catch (error) {
       console.error('Çift kayıt bulma hatası:', error);
+      toast.error('Çift kayıtlar yüklenirken hata oluştu: ' + (error.message || 'Bilinmeyen hata'));
     } finally {
       setLoadingDuplicates(false);
     }

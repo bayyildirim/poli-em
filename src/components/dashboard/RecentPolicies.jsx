@@ -60,13 +60,16 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '-';
-    // Ensure UTC parsing by adding 'Z' if missing
+    // Parse datetime (server records in Istanbul time UTC+3)
     const dateStringWithZ = dateStr.includes('Z') || dateStr.includes('+') || dateStr.includes('-') 
       ? dateStr 
       : dateStr + 'Z';
     const d = new Date(dateStringWithZ);
+    // Adjust for Istanbul timezone offset (UTC+3)
+    const istanbulOffsetMs = 3 * 60 * 60 * 1000;
+    const adjustedD = new Date(d.getTime() + istanbulOffsetMs);
     const now = new Date();
-    const diffMs = now.getTime() - d.getTime();
+    const diffMs = now.getTime() - adjustedD.getTime();
     const diffMin = Math.floor(diffMs / 60000);
     const diffHour = Math.floor(diffMs / 3600000);
     const diffDay = Math.floor(diffMs / 86400000);

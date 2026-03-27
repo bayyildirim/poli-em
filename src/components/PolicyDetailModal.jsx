@@ -113,12 +113,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   <SelectValue placeholder="Tür Seçin" />
                 </SelectTrigger>
                 <SelectContent>
-                  {policyTypes
-                    .filter(pt => !record.company_id || pt.company_id === record.company_id)
-                    .map(pt => (
-                      <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>
-                  ))}
-                </SelectContent>
+                   {Array.isArray(policyTypes) && policyTypes
+                     .filter(pt => !record.company_id || pt.company_id === record.company_id)
+                     .map(pt => (
+                       <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>
+                   ))}
+                 </SelectContent>
               </Select>
             </div>
             <div>

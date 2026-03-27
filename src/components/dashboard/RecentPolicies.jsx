@@ -1,0 +1,103 @@
+import { useMemo } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Loader2, Sparkles, FileText } from 'lucide-react';
+
+export default function RecentPolicies({ records, formatPrim, mask, loading, getPrimTRY }) {
+  // Son 20 eklenen poliçe (created_date'e göre)
+  const recentRecords = useMemo(() => {
+    return [...records]
+      .sort((a, b) => new Date(b.created_date) - new Date(a.created_date))
+      .slice(0, 20);
+  }, [records]);
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return '-';
+    const d = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now - d;
+    const diffMin = Math.floor(diffMs / 60000);
+    const diffHour = Math.floor(diffMs / 3600000);
+    const diffDay = Math.floor(diffMs / 86400000);
+
+    if (diffMin < 1) return 'Az önce';
+    if (diffMin < 60) return `${diffMin} dk önce`;
+    if (diffHour < 24) return `${diffHour} saat önce`;
+    if (diffDay < 7) return `${diffDay} gün önce`;
+
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    return `${day}.${month}.${d.getFullYear()}`;
+  };
+
+  const statusConfig = {
+    completed: { label: 'Tamamlandı', className: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+    processing: { label: 'İşleniyor', className: 'bg-blue-100 text-blue-700 border-blue-200' },
+    pending: { label: 'Bekliyor', className: 'bg-amber-100 text-amber-700 border-amber-200' },
+    failed: { label: 'Hatalı', className: 'bg-red-100 text-red-700 border-red-200' },
+  };
+
+  return (
+    <Card className="border-0 shadow-sm">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg font-bold tracking-tight flex items-center gap-2">
+          <Sparkles className="w-5 h-5 text-amber-500" />
+          Son Eklenen Poliçeler
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="px-0 pb-0">
+        {loading ? (
+          <div className="flex items-center justify-center h-32"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+        ) : recentRecords.length === 0 ? (
+          <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">Henüz poliçe yok</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b-2 border-border">
+                  <th className="text-left py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Dosya</th>
+                  <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
+                  <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şirket</th>
+                  <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Tür</th>
+                  <th className="text-right py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Prim</th>
+                  <th className="text-center py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Durum</th>
+                  <th className="text-right py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Eklenme</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/40">
+                {recentRecords.map(r => {
+                  const status = statusConfig[r.extraction_status] || statusConfig.pending;
+                  const prim = r.extraction_status === 'completed' ? getPrimTRY(r) : 0;
+                  return (
+                    <tr key={r.id} className="hover:bg-muted/30 transition-colors">
+                      <td className="py-2.5 px-5 max-w-[180px]">
+                        <div className="flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                          <span className="truncate text-muted-foreground text-xs" title={r.file_name}>{r.file_name || 'Adsız'}</span>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-4 font-medium text-xs">{r.branch_name || '-'}</td>
+                      <td className="py-2.5 px-4 text-xs text-muted-foreground">{r.company_name || '-'}</td>
+                      <td className="py-2.5 px-4 text-xs font-medium">{r.policy_type_name || '-'}</td>
+                      <td className="py-2.5 px-4 text-right tabular-nums text-xs font-bold text-primary">
+                        {prim > 0 ? mask(formatPrim(prim)) : '-'}
+                      </td>
+                      <td className="py-2.5 px-4 text-center">
+                        <Badge variant="outline" className={`text-[10px] px-2 py-0.5 ${status.className}`}>
+                          {status.label}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-5 text-right text-xs text-muted-foreground whitespace-nowrap">
+                        {formatDate(r.created_date)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

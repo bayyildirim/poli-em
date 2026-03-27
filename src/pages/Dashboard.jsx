@@ -6,6 +6,8 @@ import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loade
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
+import BranchDailyMonthlyTracker from '@/components/dashboard/BranchDailyMonthlyTracker';
+import RecentPolicies from '@/components/dashboard/RecentPolicies';
 
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
@@ -615,6 +617,25 @@ export default function Dashboard() {
            )}
          </Card>
       </div>
+
+      {/* Daily & Monthly Branch Tracker */}
+      <BranchDailyMonthlyTracker
+        branches={branches}
+        records={records}
+        getPrimTRY={getPrimTRY}
+        formatPrim={formatPrim}
+        mask={mask}
+        loading={loading}
+      />
+
+      {/* Recent Policies */}
+      <RecentPolicies
+        records={records}
+        formatPrim={formatPrim}
+        mask={mask}
+        loading={loading}
+        getPrimTRY={getPrimTRY}
+      />
 
       {/* Branch Summary Table */}
       <Card className="border-0 shadow-sm">

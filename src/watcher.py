@@ -413,49 +413,34 @@ def scan_and_sync(watched_folders, folder_branch_map):
             suffix = f" (eksik adet: {diff})" if diff > 1 else ""
             print(f"       - {file_name}{suffix}")
         
-        # Eksik dosyaları bul ve yeniden yükle - DOĞRUDAN KLASÖRDE ARAYARAK
-        print(f"\n[INFO] Eksik {total_missing} dosya doğrudan klasörde aranıyor...")
+        # Eksik dosyaları bul ve yeniden yükle - all_pdfs listesinden kullan
+        print(f"\n[INFO] Eksik {total_missing} dosya yeniden yükleniyor...")
         uploaded_count = 0
         for missing_file_name, _ in missing_entries:
             found = False
-            for folder_path in watched_folders:
-                try:
-                    # Klasörde bu adla dosya ara (tüm alt klasörleri tara)
-                    for pdf_path in Path(folder_path).rglob('*'):
-                        if pdf_path.is_file() and pdf_path.suffix.lower() == '.pdf':
-                            if normalize_filename(pdf_path.name) == normalize_filename(missing_file_name):
-                                print(f"       [FOUND] {missing_file_name} bulundu: {pdf_path}")
-                                
-                                # Branch ID'sini belirle
-                                pdf_folder = normalize_path(str(pdf_path.parent))
-                                branch_id = None
-                                for fp, bid in folder_branch_map.items():
-                                    if pdf_folder.startswith(fp):
-                                        branch_id = bid
-                                        break
-                                
-                                if branch_id:
-                                    if upload_pdf_file(str(pdf_path), branch_id):
-                                        updated_scan_cache[str(pdf_path.resolve())] = get_file_signature(str(pdf_path))
-                                        print(f"       ✓ {missing_file_name} yüklendi")
-                                        uploaded_count += 1
-                                        found = True
-                                        break
-                                    else:
-                                        print(f"       ✗ {missing_file_name} yükleme başarısız")
-                                        found = True
-                                        break
-                                else:
-                                    print(f"       ✗ {missing_file_name} için şube bulunamadı")
-                                    found = True
-                                    break
-                    if found:
-                        break
-                except Exception as e:
-                    print(f"       ✗ {folder_path} taranırken hata: {e}")
+            for pdf in all_pdfs:
+                if normalize_filename(pdf.name) == normalize_filename(missing_file_name):
+                    print(f"       [FOUND] {missing_file_name}: {str(pdf)}")
+                    
+                    # Branch ID'sini mevcut mapping'den al
+                    pdf_folder = normalize_path(str(pdf.parent))
+                    branch_id = folder_branch_map.get(pdf_folder)
+                    
+                    if branch_id:
+                        if upload_pdf_file(str(pdf), branch_id):
+                            updated_scan_cache[str(pdf.resolve())] = get_file_signature(str(pdf))
+                            print(f"       ✓ {missing_file_name} yüklendi")
+                            uploaded_count += 1
+                        else:
+                            print(f"       ✗ {missing_file_name} yükleme başarısız")
+                    else:
+                        print(f"       ✗ {missing_file_name} için şube bulunamadı (folder: {pdf_folder})")
+                    
+                    found = True
+                    break
             
             if not found:
-                print(f"       ✗ {missing_file_name} klasörde bulunamadı")
+                print(f"       ✗ {missing_file_name} taramada bulunamadı")
     else:
         print("[OK] Klasördeki tüm dosyalar sistemde görünüyor")
 

@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { useToast } from '@/components/ui/use-toast';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
@@ -66,6 +67,7 @@ export default function Policies() {
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [recordToDelete, setRecordToDelete] = useState(null);
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
@@ -377,11 +379,15 @@ export default function Policies() {
     }
   };
 
-  const handleDelete = async (record) => {
-    if (!confirm('Bu kaydı silmek istediğinize emin misiniz?')) return;
-    await base44.entities.PolicyRecord.delete(record.id);
-    toast.success('Kayıt silindi');
-    loadData();
+  const handleDeleteConfirm = async () => {
+    try {
+      await base44.entities.PolicyRecord.delete(recordToDelete.id);
+      toast.success('Kayıt silindi');
+      setRecordToDelete(null);
+      loadData();
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+    }
   };
 
   const MONTHS_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -1095,7 +1101,7 @@ export default function Policies() {
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7 text-red-500 hover:text-red-600"
-                            onClick={() => handleDelete(r)}
+                            onClick={() => setRecordToDelete(r)}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
@@ -1127,6 +1133,21 @@ export default function Policies() {
           onClose={() => { setShowUpload(false); loadData(); }}
         />
       )}
+
+      <AlertDialog open={!!recordToDelete} onOpenChange={(open) => !open && setRecordToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogTitle>Kaydı Sil</AlertDialogTitle>
+          <AlertDialogDescription>
+            <span className="font-medium">{recordToDelete?.file_name}</span> dosyasının kaydını silmek istediğinize emin misiniz? Bu işlem geri alınamaz.
+          </AlertDialogDescription>
+          <div className="flex justify-end gap-2 pt-4">
+            <AlertDialogCancel>İptal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteConfirm} className="bg-red-500 hover:bg-red-600">
+              Sil
+            </AlertDialogAction>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -219,7 +219,8 @@ Deno.serve(async (req) => {
 
     // If policy_type_id is already set, use it. Otherwise, auto-detect from PDF.
     if (record.policy_type_id) {
-      const { policyTypes: cachedPolicyTypes } = await getReferenceData(base44);
+      const referenceData = await getReferenceData(base44);
+      const cachedPolicyTypes = Array.isArray(referenceData.policyTypes) ? referenceData.policyTypes : [];
       policyType = cachedPolicyTypes.find(item => item.id === record.policy_type_id);
 
       if (!policyType) {
@@ -241,7 +242,9 @@ Deno.serve(async (req) => {
       }
     } else {
       // Auto-detect company and policy type from PDF
-      const { companies, policyTypes: allPolicyTypes } = await getReferenceData(base44);
+      const referenceData = await getReferenceData(base44);
+      const companies = Array.isArray(referenceData.companies) ? referenceData.companies : [];
+      const allPolicyTypes = Array.isArray(referenceData.policyTypes) ? referenceData.policyTypes : [];
       
       const companyNamesList = [...new Set(companies.map(c => c.name))].join(', ');
       const typeNamesList = [...new Set(allPolicyTypes.map(t => t.name))].join(', ');

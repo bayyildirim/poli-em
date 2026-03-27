@@ -266,6 +266,17 @@ export default function Policies() {
     }
   };
 
+  const getSortValue = (record, field) => {
+    if (field === 'prim') {
+      return getPrimTRY(record);
+    }
+    if (field.startsWith('extracted_')) {
+      const extractKey = field.replace('extracted_', '');
+      return record.extracted_data?.[extractKey] || '';
+    }
+    return record[field] || '';
+  };
+
   const handleRetry = async (record) => {
     if (processingIds.has(record.id) || retryLocksRef.current.has(record.id)) {
       return; // Silently ignore duplicate clicks
@@ -459,8 +470,8 @@ export default function Policies() {
       return true;
     })
     .sort((a, b) => {
-      let av = a[sortField] || '';
-      let bv = b[sortField] || '';
+      let av = getSortValue(a, sortField);
+      let bv = getSortValue(b, sortField);
       if (typeof av === 'string') av = av.toLowerCase();
       if (typeof bv === 'string') bv = bv.toLowerCase();
       if (av < bv) return sortDir === 'asc' ? -1 : 1;
@@ -870,17 +881,26 @@ export default function Policies() {
                   </th>
                 )}
                 {visibleColumns.filter(col => typeof col === 'object').map(col => {
-                  const label = col.label.trim().toLocaleLowerCase('tr-TR');
-                  const isPrim = label.includes('prim') || label.includes('brüt');
-                  const isPlaka = label.includes('plaka');
-                  const isSigortali = label.includes('sigortalı') || label.includes('sigortali') || label.includes('ad');
-                  const width = isPrim ? '8%' : isPlaka ? '6%' : isSigortali ? '14%' : '8%';
-                  return (
-                    <th key={col.label} className="text-left py-1.5 px-3 font-medium text-muted-foreground" style={{ width }}>
-                      {col.label}
-                    </th>
-                  );
-                })}
+                   const label = col.label.trim().toLocaleLowerCase('tr-TR');
+                   const isPrim = label.includes('prim') || label.includes('brüt');
+                   const isPlaka = label.includes('plaka');
+                   const isSigortali = label.includes('sigortalı') || label.includes('sigortali') || label.includes('ad');
+                   const width = isPrim ? '8%' : isPlaka ? '6%' : isSigortali ? '14%' : '8%';
+                   const sortKey = isPrim ? 'prim' : col.subColumns?.[0] ? `extracted_${col.subColumns[0]}` : '';
+                   return (
+                     <th 
+                       key={col.label} 
+                       className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" 
+                       style={{ width }}
+                       onClick={() => sortKey && handleSort(sortKey)}
+                     >
+                       <div className="flex items-center gap-1">
+                         {col.label}
+                         {sortKey && <SortIcon field={sortKey} />}
+                       </div>
+                     </th>
+                   );
+                 })}
 
                 <th className="text-left py-1.5 px-3 font-medium text-muted-foreground" style={{ width: '7%' }}>Durum</th>
                 <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: '7%' }} onClick={() => handleSort('created_date')}>

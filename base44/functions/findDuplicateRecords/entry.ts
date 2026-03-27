@@ -9,11 +9,9 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
-    // Son 500 kaydı al (timeout önlemek için)
-    const records = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 500);
-
-    // file_name'e göre grupla ve sadece çiftleri bul
+    const records = await base44.asServiceRole.entities.PolicyRecord.list();
     const fileNames = {};
+    
     records.forEach(record => {
       const fileName = record.file_name || 'unnamed';
       if (!fileNames[fileName]) fileNames[fileName] = [];
@@ -43,7 +41,6 @@ Deno.serve(async (req) => {
       duplicates
     });
   } catch (error) {
-    console.error('Error finding duplicates:', error);
     return Response.json({ error: error.message }, { status: 500 });
   }
 });

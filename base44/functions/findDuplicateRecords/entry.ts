@@ -9,25 +9,23 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
-    const records = await base44.asServiceRole.entities.PolicyRecord.list();
+    // Son 500 kaydı al (timeout önlemek için)
+    const records = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 500);
 
-    // file_name'e göre grupla
-    const grouped = {};
+    // file_name'e göre grupla ve sadece çiftleri bul
+    const fileNames = {};
     records.forEach(record => {
       const fileName = record.file_name || 'unnamed';
-      if (!grouped[fileName]) {
-        grouped[fileName] = [];
-      }
-      grouped[fileName].push(record);
+      if (!fileNames[fileName]) fileNames[fileName] = [];
+      fileNames[fileName].push(record);
     });
 
-    // Çift kayıtları (1'den fazla kaydı olan) bul
-    const duplicates = Object.entries(grouped)
-      .filter(([_, records]) => records.length > 1)
-      .map(([fileName, records]) => ({
+    const duplicates = Object.entries(fileNames)
+      .filter(([_, recs]) => recs.length > 1)
+      .map(([fileName, recs]) => ({
         file_name: fileName,
-        count: records.length,
-        records: records.map(r => ({
+        count: recs.length,
+        records: recs.map(r => ({
           id: r.id,
           created_date: r.created_date,
           extraction_status: r.extraction_status,

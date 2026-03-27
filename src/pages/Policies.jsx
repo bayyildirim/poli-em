@@ -876,7 +876,7 @@ export default function Policies() {
                     onGroupsChange={setColumnGroups}
                     onColumnsChange={setVisibleColumns}
                     typeGroups={typeGroups}
-                    allPolicyTypes={policyTypes}
+                    allPolicyTypes={policyTypes || []}
                     onTypeGroupsChange={setTypeGroups}
                   />
                 </div>

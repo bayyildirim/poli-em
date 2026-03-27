@@ -138,7 +138,8 @@ export default function ColumnManagerTable({
 
   // ---- Type groups ----
   const usedTypes = new Set(Object.values(typeGroups || {}).flat().map(t => t.toLowerCase()));
-  const filteredPolicyTypes = Array.isArray(allPolicyTypes) ? allPolicyTypes.filter((pt) => {
+  const allPolicyTypesArray = Array.isArray(allPolicyTypes) ? allPolicyTypes : [];
+  const filteredPolicyTypes = allPolicyTypesArray.filter((pt) => {
     const normalizedName = String(pt?.name || '').trim().toLocaleLowerCase('tr-TR');
     if (!normalizedName || normalizedName === 'diğer') return false;
 
@@ -148,7 +149,7 @@ export default function ColumnManagerTable({
     return [pt.name, pt.company_name]
       .filter(Boolean)
       .some((value) => value.toLocaleLowerCase('tr-TR').includes(search));
-  }) : [];
+  });
 
   const handleDropOnTypeGroup = (groupName) => {
     if (draggingType && !(typeGroups[groupName] || []).some(t => t.toLowerCase() === draggingType.toLowerCase())) {

@@ -129,9 +129,10 @@ export default function Companies() {
   const [categoryAssignmentType, setCategoryAssignmentType] = useState(null);
 
   const loadData = async () => {
-    const [c, pt, userSettings] = await Promise.all([
+    const [c, pt, pr, userSettings] = await Promise.all([
       base44.entities.Company.list(),
       base44.entities.PolicyType.list(),
+      base44.entities.PolicyRecord.list('', 10000),
       loadMainCategories(),
     ]);
     setCompanies(c);
@@ -139,6 +140,7 @@ export default function Companies() {
     setMainCategories(userSettings || {});
     setLoading(false);
     detectDuplicates(c);
+    syncMissingPolicyTypes(c, pt, pr);
   };
 
   const loadMainCategories = async () => {
@@ -194,6 +196,48 @@ export default function Companies() {
       }
     } catch (e) {
       console.error('Error detecting duplicates:', e);
+    }
+  };
+
+  const syncMissingPolicyTypes = async (companiesList, existingTypes, policyRecords) => {
+    // Group records by company and get unique policy names
+    const policyByCompany = {};
+    for (const record of policyRecords) {
+      if (!record.company_id || !record.policy_type_name) continue;
+      if (!policyByCompany[record.company_id]) {
+        policyByCompany[record.company_id] = new Set();
+      }
+      policyByCompany[record.company_id].add(record.policy_type_name);
+    }
+
+    // Create missing PolicyType entries
+    for (const [companyId, policyNames] of Object.entries(policyByCompany)) {
+      const company = companiesList.find(c => c.id === companyId);
+      if (!company) continue;
+
+      for (const policyName of policyNames) {
+        const exists = existingTypes.find(
+          t => t.company_id === companyId && t.name === policyName
+        );
+
+        if (!exists) {
+          try {
+            await base44.entities.PolicyType.create({
+              name: policyName,
+              company_id: companyId,
+              company_name: company.name,
+              extraction_fields: [
+                { key: "police_no", label: "Poliçe No", type: "text", extraction_hint: "Poliçe numarası" },
+                { key: "adi_soyadi", label: "Adı Soyadı", type: "text", extraction_hint: "Sigortalı adı" },
+                { key: "baslangic_tarihi", label: "Başlangıç Tarihi", type: "date", extraction_hint: "Başlama tarihi" },
+                { key: "brüt_prim", label: "Brüt Prim", type: "number", extraction_hint: "Prim tutarı" }
+              ]
+            });
+          } catch (e) {
+            console.error(`Error creating PolicyType for ${policyName}:`, e);
+          }
+        }
+      }
     }
   };
 

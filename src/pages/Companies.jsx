@@ -144,11 +144,13 @@ export default function Companies() {
       const user = await base44.auth.me();
       if (!user) return {};
       const settings = await base44.entities.UserSettings.filter({ 
-        user_email: user.email, 
-        page: 'companies' 
+        user_email: user.email 
       });
-      if (settings.length > 0 && settings[0].type_groups) {
-        return JSON.parse(settings[0].type_groups);
+      // Policies veya Companies sayfasından type_groups'ı ara
+      for (const setting of settings) {
+        if ((setting.page === 'policies' || setting.page === 'companies') && setting.type_groups) {
+          return JSON.parse(setting.type_groups);
+        }
       }
     } catch (e) {
       console.error('Error loading main categories:', e);

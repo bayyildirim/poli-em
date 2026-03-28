@@ -428,60 +428,120 @@ export default function Companies() {
               </div>
 
               {isExpanded && (
-                <div className="border-t border-border px-5 py-4 space-y-3 bg-muted/10">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Poliçe Türleri</p>
-                    <div className="flex gap-2">
-                      <Button size="sm" variant="outline" onClick={() => openTypeModal(c)}>
-                        <Plus className="w-3.5 h-3.5 mr-1.5" /> Tür Ekle
-                      </Button>
-                      {types.length > 1 && (
-                        <Button size="sm" variant="outline" onClick={() => openMergeModal(c)}>
-                          Birleştir
-                        </Button>
-                      )}
-                      {types.length > 1 && (
-                        <Button size="sm" variant="outline" onClick={() => openAiMergeModal(c)} className="border-purple-200 text-purple-700 hover:bg-purple-50">
-                          <Sparkles className="w-3.5 h-3.5 mr-1.5" /> AI ile Temizle
-                        </Button>
+                <div className="border-t border-border px-5 py-4 space-y-6 bg-muted/10">
+                  {/* Ana Türler Atama */}
+                  <div>
+                    <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Ana Türlere Poliçe Atama</p>
+                    <div className="space-y-2">
+                      {Object.keys(mainCategories).length === 0 ? (
+                        <p className="text-xs text-muted-foreground italic">Önce global ana türleri tanımlayın</p>
+                      ) : (
+                        Object.entries(mainCategories).map(([categoryName, assignedTypes]) => (
+                          <div key={categoryName} className="border border-border rounded-lg bg-white overflow-hidden">
+                            <div className="px-3 py-2 bg-muted/50 flex items-center justify-between">
+                              <span className="font-semibold text-sm">{categoryName}</span>
+                              <span className="text-xs text-muted-foreground">{assignedTypes.length} tür atandı</span>
+                            </div>
+                            <div 
+                              className="p-3 bg-blue-50 min-h-[50px] flex flex-wrap gap-2 items-start content-start"
+                              onDragOver={(e) => e.preventDefault()}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                const typeId = e.dataTransfer.getData('typeId');
+                                const typeName = e.dataTransfer.getData('typeName');
+                                if (typeId && typeName) {
+                                  base44.entities.PolicyType.update(typeId, { main_category: categoryName });
+                                  loadData();
+                                }
+                              }}
+                            >
+                              {types.filter(pt => pt.main_category === categoryName).length === 0 ? (
+                                <span className="text-muted-foreground text-xs italic">Sürükleyip bırak</span>
+                              ) : (
+                                types
+                                  .filter(pt => pt.main_category === categoryName)
+                                  .map(pt => (
+                                    <div key={pt.id} className="inline-flex items-center gap-1.5 px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs border border-blue-200">
+                                      <span>{pt.name}</span>
+                                      <button 
+                                        onClick={() => base44.entities.PolicyType.update(pt.id, { main_category: null }).then(() => loadData())}
+                                        className="hover:text-blue-900">
+                                        <X className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ))
+                              )}
+                            </div>
+                          </div>
+                        ))
                       )}
                     </div>
                   </div>
-                  {types.length === 0 && (
-                    <p className="text-sm text-muted-foreground py-4 text-center">Henüz poliçe türü eklenmemiş</p>
-                  )}
-                  {types.map(pt => (
-                    <div key={pt.id} className="flex items-start gap-3 p-3 bg-card rounded-xl border border-border">
-                      <Tag className="w-4 h-4 text-primary mt-0.5 shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium">{pt.name}</p>
-                        {pt.description && <p className="text-xs text-muted-foreground mt-0.5">{pt.description}</p>}
-                        {pt.extraction_fields?.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-2">
-                            {pt.extraction_fields.map(f => (
-                              <Badge key={f.key} variant="secondary" className="text-xs">{f.label}</Badge>
-                            ))}
-                          </div>
-                        )}
-                        {pt.main_category && (
-                          <Badge className="mt-2 bg-primary/20 text-primary text-xs">Ana Tür: {pt.main_category}</Badge>
-                        )}
-                      </div>
-                      <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openTypeModal(c, pt)}>
-                          <Settings2 className="w-3.5 h-3.5" />
+
+                  {/* Poliçe Türleri */}
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Poliçe Türleri</p>
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="outline" onClick={() => openTypeModal(c)}>
+                          <Plus className="w-3.5 h-3.5 mr-1.5" /> Tür Ekle
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => deleteType(pt.id)}>
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
+                        {types.length > 1 && (
+                          <Button size="sm" variant="outline" onClick={() => openMergeModal(c)}>
+                            Birleştir
+                          </Button>
+                        )}
+                        {types.length > 1 && (
+                          <Button size="sm" variant="outline" onClick={() => openAiMergeModal(c)} className="border-purple-200 text-purple-700 hover:bg-purple-50">
+                            <Sparkles className="w-3.5 h-3.5 mr-1.5" /> AI ile Temizle
+                          </Button>
+                        )}
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </Card>
-          );
-        })}
+                    {types.length === 0 && (
+                      <p className="text-sm text-muted-foreground py-4 text-center">Henüz poliçe türü eklenmemiş</p>
+                    )}
+                    {types.map(pt => (
+                      <div 
+                        key={pt.id}
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('typeId', pt.id);
+                          e.dataTransfer.setData('typeName', pt.name);
+                        }}
+                        className="flex items-start gap-3 p-3 bg-card rounded-xl border border-border cursor-move hover:shadow-md transition-shadow">
+                        <Tag className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium">{pt.name}</p>
+                          {pt.description && <p className="text-xs text-muted-foreground mt-0.5">{pt.description}</p>}
+                          {pt.extraction_fields?.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-2">
+                              {pt.extraction_fields.map(f => (
+                                <Badge key={f.key} variant="secondary" className="text-xs">{f.label}</Badge>
+                              ))}
+                            </div>
+                          )}
+                          {pt.main_category && (
+                            <Badge className="mt-2 bg-primary/20 text-primary text-xs">Ana Tür: {pt.main_category}</Badge>
+                          )}
+                        </div>
+                        <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openTypeModal(c, pt)}>
+                            <Settings2 className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => deleteType(pt.id)}>
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                    </div>
+                    </div>
+                    )}
+                    </Card>
+                    );
+                    })}
       </div>
 
       {/* Company Modal */}

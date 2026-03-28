@@ -49,13 +49,32 @@ const playSound = (type) => {
   } catch {}
 };
 
+const requestNotificationPermission = async () => {
+  if ('Notification' in window && Notification.permission === 'default') {
+    await Notification.requestPermission();
+  }
+};
+
+const showBrowserNotification = (title, body) => {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification(title, { body, icon: '/favicon.ico' });
+  }
+};
+
 export default function NotificationBell() {
   const [notifications, setNotifications] = useState([]);
   const [open, setOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [selectedSound, setSelectedSound] = useState(() => localStorage.getItem(SOUND_KEY) || 'melody');
+  const [notifPermission, setNotifPermission] = useState(() => 'Notification' in window ? Notification.permission : 'unsupported');
   const ref = useRef(null);
+
+  useEffect(() => {
+    requestNotificationPermission().then(() => {
+      if ('Notification' in window) setNotifPermission(Notification.permission);
+    });
+  }, []);
 
   const handleSoundChange = (id) => {
     setSelectedSound(id);
@@ -78,6 +97,7 @@ export default function NotificationBell() {
         setNotifications(prev => [notif, ...prev].slice(0, MAX_NOTIFICATIONS));
         setUnreadCount(c => c + 1);
         playSound(selectedSound);
+        showBrowserNotification('Yeni Poliçe Yüklendi', `${record.branch_name || ''} · ${record.company_name || ''} · ${record.file_name || ''}`);
       }
     });
     return unsubscribe;
@@ -141,6 +161,20 @@ export default function NotificationBell() {
           <div className="px-4 py-3 border-b border-border">
             <span className="font-semibold text-sm">Bildirim Sesi</span>
           </div>
+          {notifPermission !== 'granted' && notifPermission !== 'unsupported' && (
+            <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-100 flex items-center justify-between gap-2">
+              <span className="text-xs text-amber-700">Tarayıcı bildirimleri kapalı</span>
+              <button
+                className="text-xs font-semibold text-amber-700 underline"
+                onClick={async () => {
+                  await requestNotificationPermission();
+                  setNotifPermission(Notification.permission);
+                }}
+              >
+                İzin Ver
+              </button>
+            </div>
+          )}
           <div className="py-1 max-h-72 overflow-y-auto">
             {SOUND_OPTIONS.map(opt => (
               <div

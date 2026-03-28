@@ -290,8 +290,8 @@ export default function ColumnManagerTable({
         <div className="space-y-6">
           <div className="sticky top-0 z-10 space-y-4 bg-background pb-4">
             <div>
-              <h3 className="font-semibold mb-3 text-sm">TÜR GRUPLARI</h3>
-              <p className="text-xs text-muted-foreground mb-3">Birden fazla poliçe türünü tek bir sütun altında birleştirin.</p>
+              <h3 className="font-semibold mb-3 text-sm">ANA TÜRLER (Global)</h3>
+              <p className="text-xs text-muted-foreground mb-3">Bütün şirketlerde kullanılacak ana türleri tanımlayın.</p>
               <div className="space-y-2 max-h-[28vh] overflow-y-auto pr-1">
                 {Object.entries(typeGroups || {}).map(([groupName, types]) => (
                   <div key={groupName} className="border border-border rounded-lg bg-white overflow-hidden">
@@ -321,9 +321,9 @@ export default function ColumnManagerTable({
             </div>
 
             <div className="p-4 border border-border rounded-lg bg-muted/20">
-              <p className="text-sm font-medium mb-2">Yeni Tür Grubu Ekle</p>
+              <p className="text-sm font-medium mb-2">Yeni Ana Tür Ekle</p>
               <div className="flex gap-2">
-                <Input placeholder="Grup adı (örn: Araç Sigortası)..." value={newTypeGroupName} onChange={(e) => setNewTypeGroupName(e.target.value)} className="text-sm h-8"
+                <Input placeholder="Ana tür adı (örn: Araç Sigortaları, Sağlık Sigortaları)..." value={newTypeGroupName} onChange={(e) => setNewTypeGroupName(e.target.value)} className="text-sm h-8"
                   onKeyPress={(e) => { if (e.key === 'Enter') handleAddTypeGroup(); }} />
                 <Button size="sm" onClick={handleAddTypeGroup} className="h-8">Ekle</Button>
               </div>
@@ -333,7 +333,7 @@ export default function ColumnManagerTable({
           <div>
             <div className="flex flex-col gap-3 mb-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="font-semibold text-sm text-muted-foreground">POLİÇE TÜRLERİ (Gruplara sürükleyin)</h3>
+                <h3 className="font-semibold text-sm text-muted-foreground">POLİÇE TÜRLERİ (Ana türlere atayın)</h3>
                 <p className="text-xs text-muted-foreground mt-1">{filteredPolicyTypes.length} tür gösteriliyor</p>
               </div>
               <Input

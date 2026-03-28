@@ -16,21 +16,7 @@
     },
     "main_category": {
       "type": "string",
-      "enum": [
-        "Trafik",
-        "Kasko",
-        "DASK",
-        "Konut",
-        "Sa\u011fl\u0131k",
-        "\u0130\u015fyeri",
-        "\u0130MM",
-        "FK",
-        "Sorumluluk",
-        "Nakliyat",
-        "Hayat",
-        "Seyahat"
-      ],
-      "description": "Poli\u00e7e t\u00fcr\u00fcn\u00fcn ana kategorisi"
+      "description": "Poli\u00e7e t\u00fcr\u00fcn\u00fcn ana kategorisi (kullan\u0131c\u0131 taraf\u0131ndan tan\u0131mlanabilir)"
     },
     "extraction_fields": {
       "type": "array",

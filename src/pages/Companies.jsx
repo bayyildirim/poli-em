@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
+import ColumnManagerTable from '@/components/ColumnManagerTable';
 
 const FIELD_TYPES = [
   { value: 'text', label: 'Metin' },
@@ -122,16 +123,63 @@ export default function Companies() {
   const [aiMergeLoading, setAiMergeLoading] = useState(false);
   const [aiMergePreview, setAiMergePreview] = useState(null);
   const [aiMergeApplying, setAiMergeApplying] = useState(false);
+  const [mainCategories, setMainCategories] = useState({});
+  const [showCategoryManager, setShowCategoryManager] = useState(false);
 
   const loadData = async () => {
-    const [c, pt] = await Promise.all([
+    const [c, pt, userSettings] = await Promise.all([
       base44.entities.Company.list(),
       base44.entities.PolicyType.list(),
+      loadMainCategories(),
     ]);
     setCompanies(c);
     setPolicyTypes(pt);
+    setMainCategories(userSettings || {});
     setLoading(false);
     detectDuplicates(c);
+  };
+
+  const loadMainCategories = async () => {
+    try {
+      const user = await base44.auth.me();
+      if (!user) return {};
+      const settings = await base44.entities.UserSettings.filter({ 
+        user_email: user.email, 
+        page: 'companies' 
+      });
+      if (settings.length > 0 && settings[0].type_groups) {
+        return JSON.parse(settings[0].type_groups);
+      }
+    } catch (e) {
+      console.error('Error loading main categories:', e);
+    }
+    return {};
+  };
+
+  const saveMainCategories = async (newCategories) => {
+    try {
+      const user = await base44.auth.me();
+      if (!user) return;
+      const settings = await base44.entities.UserSettings.filter({ 
+        user_email: user.email, 
+        page: 'companies' 
+      });
+      if (settings.length > 0) {
+        await base44.entities.UserSettings.update(settings[0].id, { 
+          type_groups: JSON.stringify(newCategories) 
+        });
+      } else {
+        await base44.entities.UserSettings.create({ 
+          user_email: user.email, 
+          page: 'companies', 
+          type_groups: JSON.stringify(newCategories) 
+        });
+      }
+      setMainCategories(newCategories);
+    } catch (e) {
+      console.error('Error saving main categories:', e);
+      toast.error('Ana türler kaydedilemedi');
+    }
   };
 
   const detectDuplicates = async (companiesList) => {
@@ -312,7 +360,7 @@ export default function Companies() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Şirketler & Poliçe Türleri</h1>
-          <p className="text-muted-foreground text-sm mt-1">Şirket ve poliçe türü yapılandırması</p>
+          <p className="text-muted-foreground text-sm mt-1">Şirket, poliçe türü ve ana tür yapılandırması</p>
         </div>
         <div className="flex gap-2">
           {duplicates.length > 0 && (
@@ -320,11 +368,34 @@ export default function Companies() {
               ⚠️ {duplicates.length} çift kayıt tespit edildi
             </Button>
           )}
+          <Button variant="outline" onClick={() => setShowCategoryManager(!showCategoryManager)}>
+            ⚙️ Ana Türleri Yönet
+          </Button>
           <Button onClick={() => openCompanyModal()}>
             <Plus className="w-4 h-4 mr-2" /> Şirket Ekle
           </Button>
         </div>
       </div>
+
+      {showCategoryManager && (
+        <Card className="border-primary/20 bg-primary/5">
+          <CardHeader>
+            <CardTitle className="text-base">Ana Türler Yönetimi (Global)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ColumnManagerTable
+              columnGroups={{}}
+              allDataKeys={[]}
+              visibleColumns={[]}
+              onGroupsChange={() => {}}
+              onColumnsChange={() => {}}
+              typeGroups={mainCategories}
+              allPolicyTypes={policyTypes}
+              onTypeGroupsChange={saveMainCategories}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       <div className="space-y-3">
         {companies.length === 0 && (
@@ -468,18 +539,9 @@ export default function Companies() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={null}>Belirtilmemiş</SelectItem>
-                  <SelectItem value="Trafik">Trafik</SelectItem>
-                  <SelectItem value="Kasko">Kasko</SelectItem>
-                  <SelectItem value="DASK">DASK</SelectItem>
-                  <SelectItem value="Konut">Konut</SelectItem>
-                  <SelectItem value="Sağlık">Sağlık</SelectItem>
-                  <SelectItem value="İşyeri">İşyeri</SelectItem>
-                  <SelectItem value="İMM">İMM</SelectItem>
-                  <SelectItem value="FK">FK</SelectItem>
-                  <SelectItem value="Sorumluluk">Sorumluluk</SelectItem>
-                  <SelectItem value="Nakliyat">Nakliyat</SelectItem>
-                  <SelectItem value="Hayat">Hayat</SelectItem>
-                  <SelectItem value="Seyahat">Seyahat</SelectItem>
+                  {Object.keys(mainCategories).map(cat => (
+                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

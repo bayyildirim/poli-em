@@ -201,22 +201,33 @@ export default function Companies() {
   };
 
   const getPolicyTypesForCompany = (companyId) => {
-    // Get unique policy names from records for this company
-    const uniqueNames = new Set();
+    // Get unique policy names (case-insensitive) from records for this company
+    const nameMap = new Map(); // lowercase -> original name
+    const seenNames = new Set();
+    
     for (const record of policyRecords) {
       if (record.company_id === companyId && record.policy_type_name) {
-        uniqueNames.add(record.policy_type_name);
+        const lowercase = record.policy_type_name.toLowerCase().trim();
+        if (!seenNames.has(lowercase)) {
+          seenNames.add(lowercase);
+          nameMap.set(lowercase, record.policy_type_name);
+        }
       }
     }
 
-    // Get or create PolicyType for each name
+    // Get or create PolicyType for each unique name
     const result = [];
-    for (const name of uniqueNames) {
-      let type = policyTypes.find(pt => pt.company_id === companyId && pt.name === name);
+    for (const [lowercase, originalName] of nameMap) {
+      // Try to find matching PolicyType (case-insensitive)
+      let type = policyTypes.find(pt => 
+        pt.company_id === companyId && 
+        pt.name.toLowerCase().trim() === lowercase
+      );
+      
       if (!type) {
         type = {
-          id: `temp_${name}`,
-          name: name,
+          id: `temp_${originalName}`,
+          name: originalName,
           company_id: companyId,
           company_name: companyId,
           extraction_fields: []

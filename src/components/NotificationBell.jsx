@@ -10,23 +10,6 @@ export default function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
   const ref = useRef(null);
 
-  const playSound = () => {
-    try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const oscillator = ctx.createOscillator();
-      const gain = ctx.createGain();
-      oscillator.connect(gain);
-      gain.connect(ctx.destination);
-      oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(880, ctx.currentTime);
-      oscillator.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.3);
-      gain.gain.setValueAtTime(0.3, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
-      oscillator.start(ctx.currentTime);
-      oscillator.stop(ctx.currentTime + 0.4);
-    } catch {}
-  };
-
   // Real-time subscription - yeni poliçe oluştuğunda bildirim ekle
   useEffect(() => {
     const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
@@ -41,7 +24,6 @@ export default function NotificationBell() {
         };
         setNotifications(prev => [notif, ...prev].slice(0, MAX_NOTIFICATIONS));
         setUnreadCount(c => c + 1);
-        playSound();
       }
     });
     return unsubscribe;

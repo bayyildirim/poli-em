@@ -25,7 +25,9 @@ Deno.serve(async (req) => {
           extracted_data: {},
           extraction_status: 'pending',
           extraction_error: null,
-          rerun_batch_id: null
+          rerun_batch_id: null,
+          policy_type_id: null,
+          policy_type_name: null
         }).catch(e => console.error(`Update failed for ${record.id}:`, e.message))
       ));
       await new Promise(resolve => setTimeout(resolve, 500)); // Rate limit kaçınmak için bekleme

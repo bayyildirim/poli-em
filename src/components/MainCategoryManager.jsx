@@ -1,12 +1,14 @@
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { X, Trash2 } from 'lucide-react';
+import { Edit2, Trash2, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 
 export default function MainCategoryManager({ mainCategories, onCategoriesChange }) {
   const [newCategoryName, setNewCategoryName] = useState('');
   const [editingCategory, setEditingCategory] = useState(null);
   const [editingName, setEditingName] = useState('');
+  const [showEditDialog, setShowEditDialog] = useState(false);
 
   const handleAddCategory = () => {
     if (newCategoryName.trim() && !mainCategories[newCategoryName]) {
@@ -15,12 +17,13 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
     }
   };
 
-  const handleRenameCategory = (oldName, newName) => {
-    if (newName.trim() && newName !== oldName && !mainCategories[newName]) {
+  const handleRenameCategory = () => {
+    if (editingName.trim() && editingName !== editingCategory && !mainCategories[editingName]) {
       const updated = { ...mainCategories };
-      updated[newName] = updated[oldName];
-      delete updated[oldName];
+      updated[editingName] = updated[editingCategory];
+      delete updated[editingCategory];
       onCategoriesChange(updated);
+      setShowEditDialog(false);
       setEditingCategory(null);
     }
   };
@@ -32,60 +35,92 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
     onCategoriesChange(updated);
   };
 
+  const categories = Object.keys(mainCategories || {});
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div>
-        <h3 className="font-semibold text-sm mb-3">ANA TÜRLER (Global)</h3>
-        <p className="text-xs text-muted-foreground mb-4">Bütün şirketlerde kullanılacak ana türleri tanımlayın.</p>
-        
-        {Object.keys(mainCategories || {}).length > 0 && (
-          <div className="mb-4 p-3 border border-border rounded-lg bg-muted/20">
-            <p className="text-xs text-muted-foreground font-medium mb-2">Tanımlı Ana Türler:</p>
-            <div className="flex flex-wrap gap-2">
-              {Object.keys(mainCategories || {}).map(cat => (
-                <div key={cat} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 text-primary rounded-full text-sm font-medium border border-primary/20">
-                  {editingCategory === cat ? (
-                    <div className="flex gap-1">
-                      <Input
-                        value={editingName}
-                        onChange={(e) => setEditingName(e.target.value)}
-                        className="h-6 text-xs px-2"
-                        autoFocus
-                        onKeyPress={(e) => { if (e.key === 'Enter') handleRenameCategory(cat, editingName); }}
-                      />
-                      <Button size="sm" className="h-6 px-2 text-xs" onClick={() => handleRenameCategory(cat, editingName)}>✓</Button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-1.5">
-                      <span>{cat}</span>
-                      <button onClick={() => { setEditingCategory(cat); setEditingName(cat); }} className="hover:opacity-70">
-                        ✎
-                      </button>
-                      <button onClick={() => handleDeleteCategory(cat)} className="hover:text-red-600">
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        <h2 className="text-lg font-semibold mb-1">Ana Türler Yönetimi</h2>
+        <p className="text-sm text-muted-foreground">Bütün şirketlerde kullanılacak ana kategorileri tanımlayın ve yönetin.</p>
       </div>
 
-      <div className="p-4 border border-border rounded-lg bg-muted/20">
-        <p className="text-sm font-medium mb-2">Yeni Ana Tür Ekle</p>
+      {categories.length > 0 && (
+        <div className="border border-border rounded-lg overflow-hidden bg-card">
+          <div className="p-4 border-b border-border bg-muted/30">
+            <p className="text-sm font-semibold">Tanımlı Ana Türler ({categories.length})</p>
+          </div>
+          <div className="divide-y divide-border">
+            {categories.map(cat => (
+              <div key={cat} className="flex items-center justify-between p-4 hover:bg-muted/20 transition-colors">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <span className="text-primary font-semibold text-sm">{cat.charAt(0).toUpperCase()}</span>
+                  </div>
+                  <span className="font-medium">{cat}</span>
+                </div>
+                <div className="flex gap-2">
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => { setEditingCategory(cat); setEditingName(cat); setShowEditDialog(true); }}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    <Edit2 className="w-4 h-4" />
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => handleDeleteCategory(cat)}
+                    className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="p-4 border border-primary/20 rounded-lg bg-primary/5">
+        <p className="text-sm font-semibold mb-3">Yeni Ana Tür Ekle</p>
         <div className="flex gap-2">
           <Input 
             placeholder="Ana tür adı (örn: Araç Sigortaları, Sağlık Sigortaları)..." 
             value={newCategoryName} 
             onChange={(e) => setNewCategoryName(e.target.value)} 
-            className="text-sm h-8"
+            className="text-sm"
             onKeyPress={(e) => { if (e.key === 'Enter') handleAddCategory(); }}
           />
-          <Button size="sm" onClick={handleAddCategory} className="h-8">Ekle</Button>
+          <Button onClick={handleAddCategory} className="gap-1 shrink-0">
+            <Plus className="w-4 h-4" /> Ekle
+          </Button>
         </div>
       </div>
+
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Ana Türü Düzenle</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium mb-2 block">Ana Tür Adı</label>
+              <Input 
+                value={editingName}
+                onChange={(e) => setEditingName(e.target.value)}
+                placeholder="Ana tür adı girin"
+                onKeyPress={(e) => { if (e.key === 'Enter') handleRenameCategory(); }}
+                autoFocus
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>İptal</Button>
+            <Button onClick={handleRenameCategory}>Kaydet</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

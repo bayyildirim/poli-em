@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
-import ColumnManagerTable from '@/components/ColumnManagerTable';
+import MainCategoryManager from '@/components/MainCategoryManager';
 
 const FIELD_TYPES = [
   { value: 'text', label: 'Metin' },
@@ -383,15 +383,10 @@ export default function Companies() {
             <CardTitle className="text-base">Ana Türler Yönetimi (Global)</CardTitle>
           </CardHeader>
           <CardContent>
-            <ColumnManagerTable
-              columnGroups={{}}
-              allDataKeys={[]}
-              visibleColumns={[]}
-              onGroupsChange={() => {}}
-              onColumnsChange={() => {}}
-              typeGroups={mainCategories}
+            <MainCategoryManager
+              mainCategories={mainCategories}
               allPolicyTypes={policyTypes}
-              onTypeGroupsChange={saveMainCategories}
+              onCategoriesChange={saveMainCategories}
             />
           </CardContent>
         </Card>

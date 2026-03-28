@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Plus, Building2, Trash2, Pencil, ChevronDown, ChevronRight, Tag, Settings2, Wand2, Loader2 } from 'lucide-react';
+import { Plus, Building2, Trash2, Pencil, ChevronDown, ChevronRight, Tag, Settings2, Wand2, Loader2, Sparkles, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -117,6 +117,11 @@ export default function Companies() {
   const [mergeFromCompany, setMergeFromCompany] = useState(null);
   const [mergeToCompany, setMergeToCompany] = useState(null);
   const [suggestingCategory, setSuggestingCategory] = useState(null);
+  const [showAiMergeModal, setShowAiMergeModal] = useState(false);
+  const [aiMergeCompanyId, setAiMergeCompanyId] = useState(null);
+  const [aiMergeLoading, setAiMergeLoading] = useState(false);
+  const [aiMergePreview, setAiMergePreview] = useState(null);
+  const [aiMergeApplying, setAiMergeApplying] = useState(false);
 
   const loadData = async () => {
     const [c, pt] = await Promise.all([
@@ -186,6 +191,36 @@ export default function Companies() {
     setMergeFrom(null);
     setMergeTo(null);
     setShowMergeModal(true);
+  };
+
+  const openAiMergeModal = async (company) => {
+    setAiMergeCompanyId(company.id);
+    setAiMergePreview(null);
+    setShowAiMergeModal(true);
+    setAiMergeLoading(true);
+    try {
+      const res = await base44.functions.invoke('mergeSimilarPolicyTypes', { company_id: company.id, dry_run: true });
+      setAiMergePreview(res.data);
+    } catch (e) {
+      toast.error('AI analizi başarısız: ' + e.message);
+      setShowAiMergeModal(false);
+    } finally {
+      setAiMergeLoading(false);
+    }
+  };
+
+  const applyAiMerge = async () => {
+    setAiMergeApplying(true);
+    try {
+      await base44.functions.invoke('mergeSimilarPolicyTypes', { company_id: aiMergeCompanyId, dry_run: false });
+      toast.success('Benzer türler başarıyla birleştirildi!');
+      setShowAiMergeModal(false);
+      loadData();
+    } catch (e) {
+      toast.error('Birleştirme başarısız: ' + e.message);
+    } finally {
+      setAiMergeApplying(false);
+    }
   };
 
   const saveCompany = async () => {
@@ -335,6 +370,11 @@ export default function Companies() {
                       {types.length > 1 && (
                         <Button size="sm" variant="outline" onClick={() => openMergeModal(c)}>
                           Birleştir
+                        </Button>
+                      )}
+                      {types.length > 1 && (
+                        <Button size="sm" variant="outline" onClick={() => openAiMergeModal(c)} className="border-purple-200 text-purple-700 hover:bg-purple-50">
+                          <Sparkles className="w-3.5 h-3.5 mr-1.5" /> AI ile Temizle
                         </Button>
                       )}
                     </div>
@@ -496,6 +536,70 @@ export default function Companies() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowMergeModal(false)}>İptal</Button>
             <Button onClick={handleMerge} className="bg-amber-600 hover:bg-amber-700">Birleştir</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* AI Merge Modal */}
+      <Dialog open={showAiMergeModal} onOpenChange={setShowAiMergeModal}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-purple-600" />
+              AI ile Benzer Poliçe Türlerini Birleştir
+            </DialogTitle>
+          </DialogHeader>
+          {aiMergeLoading ? (
+            <div className="flex flex-col items-center justify-center py-12 gap-3">
+              <Loader2 className="w-8 h-8 animate-spin text-purple-500" />
+              <p className="text-sm text-muted-foreground">AI benzer türler analiz ediyor...</p>
+            </div>
+          ) : aiMergePreview ? (
+            <div className="space-y-4">
+              {aiMergePreview.total_groups === 0 ? (
+                <div className="text-center py-8">
+                  <p className="text-green-600 font-medium">✓ Birleştirilecek benzer tür bulunamadı.</p>
+                  <p className="text-sm text-muted-foreground mt-1">Bu şirketin poliçe türleri zaten temiz görünüyor.</p>
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    AI <strong>{aiMergePreview.total_groups} grup</strong> benzer poliçe türü tespit etti. Aşağıdaki birleştirmeler yapılacak:
+                  </p>
+                  <div className="space-y-3">
+                    {aiMergePreview.merges.map((merge, i) => (
+                      <div key={i} className="p-3 border border-purple-100 rounded-lg bg-purple-50/50">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="text-xs font-bold text-purple-700 uppercase">Korunacak</span>
+                          <span className="text-sm font-medium">{merge.keep.name}</span>
+                        </div>
+                        <div className="space-y-1">
+                          {merge.remove.map((r, j) => (
+                            <div key={j} className="flex items-center gap-2 text-xs text-muted-foreground">
+                              <ArrowRight className="w-3 h-3 text-red-400 shrink-0" />
+                              <span className="line-through text-red-500">{r.name}</span>
+                              <span className="text-muted-foreground">silinecek, kayıtları aktarılacak</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground bg-amber-50 border border-amber-100 rounded p-2">
+                    ⚠️ Bu işlem geri alınamaz. Silinen türlere ait tüm poliçe kayıtları, korunan türe aktarılacaktır.
+                  </p>
+                </>
+              )}
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAiMergeModal(false)}>İptal</Button>
+            {aiMergePreview?.total_groups > 0 && (
+              <Button onClick={applyAiMerge} disabled={aiMergeApplying} className="bg-purple-600 hover:bg-purple-700 text-white">
+                {aiMergeApplying ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Sparkles className="w-4 h-4 mr-2" />}
+                Uygula ve Birleştir
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

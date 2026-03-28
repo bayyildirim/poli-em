@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Plus, Building2, Trash2, Pencil, ChevronDown, ChevronRight, Tag, Settings2, Wand2, Loader2, Sparkles, ArrowRight } from 'lucide-react';
+import { Plus, Building2, Trash2, Pencil, ChevronDown, ChevronRight, Tag, Settings2, Wand2, Loader2, Sparkles, ArrowRight, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -125,6 +126,8 @@ export default function Companies() {
   const [aiMergeApplying, setAiMergeApplying] = useState(false);
   const [mainCategories, setMainCategories] = useState({});
   const [showCategoryManager, setShowCategoryManager] = useState(false);
+  const [showAssignCategoryModal, setShowAssignCategoryModal] = useState(false);
+  const [categoryAssignmentType, setCategoryAssignmentType] = useState(null);
 
   const loadData = async () => {
     const [c, pt, userSettings] = await Promise.all([
@@ -504,17 +507,33 @@ export default function Companies() {
                     {types.map(pt => (
                       <div 
                         key={pt.id}
-                        draggable
+                        draggable={!pt.main_category}
                         onDragStart={(e) => {
                           e.dataTransfer.effectAllowed = 'move';
                           e.dataTransfer.setData('typeId', pt.id);
                           e.dataTransfer.setData('typeName', pt.name);
                         }}
-                        className="flex items-start gap-3 p-3 bg-card rounded-xl border border-border cursor-move hover:shadow-md transition-shadow">
-                        <Tag className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                        className={`flex items-start gap-3 p-3 bg-card rounded-xl border transition-all ${
+                          pt.main_category 
+                            ? 'border-primary/30 bg-primary/5' 
+                            : 'border-border cursor-move hover:shadow-md hover:border-amber-300'
+                        }`}>
+                        <div className="relative">
+                          <Tag className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                          {!pt.main_category && (
+                            <AlertCircle className="absolute -top-1 -right-1 w-3.5 h-3.5 text-amber-500" />
+                          )}
+                        </div>
                         <div className="flex-1 min-w-0">
-                          <p className="font-medium">{pt.name}</p>
-                          {pt.description && <p className="text-xs text-muted-foreground mt-0.5">{pt.description}</p>}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1">
+                              <p className="font-medium">{pt.name}</p>
+                              {pt.description && <p className="text-xs text-muted-foreground mt-0.5">{pt.description}</p>}
+                            </div>
+                            {pt.main_category && (
+                              <Badge className="mt-1 bg-green-100 text-green-700 text-xs shrink-0">{pt.main_category}</Badge>
+                            )}
+                          </div>
                           {pt.extraction_fields?.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-2">
                               {pt.extraction_fields.map(f => (
@@ -522,8 +541,15 @@ export default function Companies() {
                               ))}
                             </div>
                           )}
-                          {pt.main_category && (
-                            <Badge className="mt-2 bg-primary/20 text-primary text-xs">Ana Tür: {pt.main_category}</Badge>
+                          {!pt.main_category && (
+                            <Button 
+                              size="sm" 
+                              variant="outline" 
+                              className="mt-2 text-amber-600 border-amber-200 hover:bg-amber-50 h-7 text-xs"
+                              onClick={() => { setCategoryAssignmentType(pt); setShowAssignCategoryModal(true); }}
+                            >
+                              <Plus className="w-3 h-3 mr-1" /> Ana Tür Ata
+                            </Button>
                           )}
                         </div>
                         <div className="flex gap-1">
@@ -720,6 +746,55 @@ export default function Companies() {
                 Uygula ve Birleştir
               </Button>
             )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Category Assignment Modal */}
+      <Dialog open={showAssignCategoryModal} onOpenChange={setShowAssignCategoryModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Ana Tür Ata</DialogTitle>
+          </DialogHeader>
+          {categoryAssignmentType && (
+            <div className="space-y-4">
+              <div className="p-3 bg-muted/30 rounded-lg">
+                <p className="text-sm font-medium">{categoryAssignmentType.name}</p>
+                <p className="text-xs text-muted-foreground mt-1">{categoryAssignmentType.company_name}</p>
+              </div>
+              <div>
+                <Label className="text-sm font-medium mb-2 block">Ana Türü Seçin</Label>
+                <Select 
+                  value={categoryAssignmentType.main_category || ''} 
+                  onValueChange={async (v) => {
+                    if (v) {
+                      await base44.entities.PolicyType.update(categoryAssignmentType.id, { main_category: v });
+                      toast.success('Ana tür atandı');
+                      setShowAssignCategoryModal(false);
+                      loadData();
+                    }
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Kategori seç" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.keys(mainCategories).length === 0 ? (
+                      <div className="p-2 text-xs text-muted-foreground text-center">
+                        Önce global ana türleri tanımlayın
+                      </div>
+                    ) : (
+                      Object.keys(mainCategories).map(cat => (
+                        <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAssignCategoryModal(false)}>İptal</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

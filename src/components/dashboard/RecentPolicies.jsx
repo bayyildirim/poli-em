@@ -105,53 +105,94 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
         ) : recentRecords.length === 0 ? (
           <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">Henüz poliçe yok</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b-2 border-border">
-                  <th className="text-left py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Dosya</th>
-                  <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
-                  <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şirket</th>
-                  <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Tür</th>
-                  <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Poliçe/Zeyil</th>
-                  <th className="text-right py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Prim</th>
-                  <th className="text-center py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Durum</th>
-                  <th className="text-right py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Eklenme</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/40">
-                {recentRecords.map(r => {
-                  const status = statusConfig[r.extraction_status] || statusConfig.pending;
-                  const prim = r.extraction_status === 'completed' ? getPrimTRY(r) : 0;
-                  return (
-                    <tr key={r.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="py-2.5 px-5 max-w-[180px]">
-                        <div className="flex items-center gap-1.5">
-                          <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                          <span className="truncate text-muted-foreground text-xs" title={r.file_name}>{r.file_name || 'Adsız'}</span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-4 font-medium text-xs">{r.branch_name || '-'}</td>
-                      <td className="py-2.5 px-4 text-xs text-muted-foreground">{r.company_name || '-'}</td>
-                      <td className="py-2.5 px-4 text-xs font-medium">{(getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name || '-'}</td>
-                      <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.extracted_data?.police_zeyil_adi || ''}>{r.extracted_data?.police_zeyil_adi || '-'}</td>
-                      <td className={`py-2.5 px-4 text-right tabular-nums text-xs font-bold ${prim < 0 ? 'text-red-600' : 'text-primary'}`}>
-                        {mask(formatPrim(prim))}
-                      </td>
-                      <td className="py-2.5 px-4 text-center">
-                        <Badge variant="outline" className={`text-[10px] px-2 py-0.5 ${status.className}`}>
-                          {status.label}
-                        </Badge>
-                      </td>
-                      <td className="py-2.5 px-5 text-right text-xs text-muted-foreground whitespace-nowrap text-right">
-                        {formatDate(r.created_date)}
-                       </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <>
+            {/* Mobil kart görünümü */}
+            <div className="md:hidden divide-y divide-border/40">
+              {recentRecords.map(r => {
+                const status = statusConfig[r.extraction_status] || statusConfig.pending;
+                const prim = r.extraction_status === 'completed' ? getPrimTRY(r) : 0;
+                return (
+                  <div key={r.id} className="px-4 py-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <span className="truncate text-xs text-muted-foreground">{r.file_name || 'Adsız'}</span>
+                      </div>
+                      <Badge variant="outline" className={`text-[10px] px-2 py-0.5 shrink-0 ${status.className}`}>
+                        {status.label}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs space-y-0.5">
+                        <span className="font-medium">{r.branch_name || '-'}</span>
+                        <span className="text-muted-foreground"> · {r.company_name || '-'}</span>
+                        {r.policy_type_name && (
+                          <span className="text-muted-foreground"> · {(getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name}</span>
+                        )}
+                      </div>
+                      <div className="text-right shrink-0 ml-2">
+                        {prim !== 0 && (
+                          <p className={`text-xs font-bold tabular-nums ${prim < 0 ? 'text-red-600' : 'text-primary'}`}>
+                            {mask(formatPrim(prim))}
+                          </p>
+                        )}
+                        <p className="text-[10px] text-muted-foreground">{formatDate(r.created_date)}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop tablo görünümü */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b-2 border-border">
+                    <th className="text-left py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Dosya</th>
+                    <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
+                    <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şirket</th>
+                    <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Tür</th>
+                    <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Poliçe/Zeyil</th>
+                    <th className="text-right py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Prim</th>
+                    <th className="text-center py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Durum</th>
+                    <th className="text-right py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Eklenme</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/40">
+                  {recentRecords.map(r => {
+                    const status = statusConfig[r.extraction_status] || statusConfig.pending;
+                    const prim = r.extraction_status === 'completed' ? getPrimTRY(r) : 0;
+                    return (
+                      <tr key={r.id} className="hover:bg-muted/30 transition-colors">
+                        <td className="py-2.5 px-5 max-w-[180px]">
+                          <div className="flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                            <span className="truncate text-muted-foreground text-xs" title={r.file_name}>{r.file_name || 'Adsız'}</span>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-4 font-medium text-xs">{r.branch_name || '-'}</td>
+                        <td className="py-2.5 px-4 text-xs text-muted-foreground">{r.company_name || '-'}</td>
+                        <td className="py-2.5 px-4 text-xs font-medium">{(getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name || '-'}</td>
+                        <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.extracted_data?.police_zeyil_adi || ''}>{r.extracted_data?.police_zeyil_adi || '-'}</td>
+                        <td className={`py-2.5 px-4 text-right tabular-nums text-xs font-bold ${prim < 0 ? 'text-red-600' : 'text-primary'}`}>
+                          {mask(formatPrim(prim))}
+                        </td>
+                        <td className="py-2.5 px-4 text-center">
+                          <Badge variant="outline" className={`text-[10px] px-2 py-0.5 ${status.className}`}>
+                            {status.label}
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 px-5 text-right text-xs text-muted-foreground whitespace-nowrap">
+                          {formatDate(r.created_date)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </CardContent>
     </Card>

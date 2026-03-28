@@ -398,22 +398,23 @@ export default function Dashboard() {
   }, [companies, selectedCompany]);
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      <div className="flex items-center justify-between">
+    <div className="p-4 md:p-6 space-y-4 md:space-y-6 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
          <div>
-           <h1 className="text-3xl font-extrabold text-foreground tracking-tight">Dashboard</h1>
-           <p className="text-muted-foreground text-sm mt-1.5">Şube üretim özeti ve performans analizi</p>
+           <h1 className="text-2xl md:text-3xl font-extrabold text-foreground tracking-tight">Dashboard</h1>
+           <p className="text-muted-foreground text-sm mt-1">Şube üretim özeti ve performans analizi</p>
          </div>
-         <div className="flex items-center gap-2">
-           <Button variant="outline" size="sm" onClick={handleFindDuplicates}>
+         <div className="flex items-center gap-2 flex-wrap">
+           <Button variant="outline" size="sm" onClick={handleFindDuplicates} className="text-xs">
              <AlertCircle className="w-4 h-4 mr-1" />
-             Çift Kayıtları Bul
+             <span className="hidden sm:inline">Çift Kayıtları Bul</span>
+             <span className="sm:hidden">Çiftler</span>
            </Button>
            <Button variant="outline" size="icon" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
              {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
            </Button>
            <Select value={selectedBranch} onValueChange={setSelectedBranch}>
-             <SelectTrigger className="w-52 font-medium">
+             <SelectTrigger className="w-40 sm:w-52 font-medium text-sm">
                <SelectValue placeholder="Şube seç" />
              </SelectTrigger>
              <SelectContent>
@@ -494,83 +495,94 @@ export default function Dashboard() {
          </DialogContent>
        </Dialog>
 
+      {/* Mobile: Son Eklenen Poliçeler - sadece mobilde en üstte */}
+      <div className="md:hidden">
+        <RecentPolicies
+          formatPrim={formatPrim}
+          mask={mask}
+          loading={loading}
+          getPrimTRY={getPrimTRY}
+          getDashboardTypeName={getDashboardTypeName}
+        />
+      </div>
+
       {/* Watcher Status */}
       <WatcherStatusCard />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">
         <Card className="border-0 shadow-sm overflow-hidden">
-          <CardContent className="p-5 relative">
+          <CardContent className="p-3 md:p-5 relative">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-blue-600" />
             <div className="flex items-start justify-between pt-1">
               <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
-                <div className="text-3xl font-extrabold text-foreground mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : mask(filteredRecords.length.toLocaleString('tr-TR'))}</div>
+                <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
+                <div className="text-xl md:text-3xl font-extrabold text-foreground mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(filteredRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
-              <div className="w-11 h-11 rounded-xl bg-blue-50 flex items-center justify-center">
-                <FileText className="w-5 h-5 text-blue-600" />
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-blue-50 flex items-center justify-center">
+                <FileText className="w-4 h-4 md:w-5 md:h-5 text-blue-600" />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm overflow-hidden">
-          <CardContent className="p-5 relative">
+        <Card className="border-0 shadow-sm overflow-hidden col-span-2 lg:col-span-1">
+          <CardContent className="p-3 md:p-5 relative">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-indigo-500" />
             <div className="flex items-start justify-between pt-1">
               <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Prim</p>
-                <div className="text-2xl font-extrabold text-primary mt-2 tabular-nums">
-                  {loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : mask(formatPrim(totalPremium))}
+                <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Prim</p>
+                <div className="text-lg md:text-2xl font-extrabold text-primary mt-1 tabular-nums">
+                  {loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(formatPrim(totalPremium))}
                 </div>
               </div>
-              <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center">
-                <TrendingUp className="w-5 h-5 text-primary" />
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-primary/10 flex items-center justify-center">
+                <TrendingUp className="w-4 h-4 md:w-5 md:h-5 text-primary" />
               </div>
             </div>
           </CardContent>
         </Card>
 
         <Card className="border-0 shadow-sm overflow-hidden">
-          <CardContent className="p-5 relative">
+          <CardContent className="p-3 md:p-5 relative">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-400 to-green-500" />
             <div className="flex items-start justify-between pt-1">
               <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tamamlanan</p>
-                <div className="text-3xl font-extrabold text-emerald-600 mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : mask(completedRecords.length.toLocaleString('tr-TR'))}</div>
+                <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tamamlanan</p>
+                <div className="text-xl md:text-3xl font-extrabold text-emerald-600 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(completedRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
-              <div className="w-11 h-11 rounded-xl bg-emerald-50 flex items-center justify-center">
-                <CheckCircle className="w-5 h-5 text-emerald-600" />
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-emerald-50 flex items-center justify-center">
+                <CheckCircle className="w-4 h-4 md:w-5 md:h-5 text-emerald-600" />
               </div>
             </div>
           </CardContent>
         </Card>
 
         <Card className="border-0 shadow-sm overflow-hidden">
-          <CardContent className="p-5 relative">
+          <CardContent className="p-3 md:p-5 relative">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-400 to-orange-500" />
             <div className="flex items-start justify-between pt-1">
               <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Bekleyen</p>
-                <div className="text-3xl font-extrabold text-amber-500 mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : mask(pendingRecords.length.toLocaleString('tr-TR'))}</div>
+                <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Bekleyen</p>
+                <div className="text-xl md:text-3xl font-extrabold text-amber-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(pendingRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
-              <div className="w-11 h-11 rounded-xl bg-amber-50 flex items-center justify-center">
-                <Clock className="w-5 h-5 text-amber-500" />
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-amber-50 flex items-center justify-center">
+                <Clock className="w-4 h-4 md:w-5 md:h-5 text-amber-500" />
               </div>
             </div>
           </CardContent>
         </Card>
 
         <Card className="border-0 shadow-sm overflow-hidden">
-          <CardContent className="p-5 relative">
+          <CardContent className="p-3 md:p-5 relative">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-rose-400 to-red-500" />
             <div className="flex items-start justify-between pt-1">
               <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Hatalı</p>
-                <div className="text-3xl font-extrabold text-red-500 mt-2 tabular-nums">{loading ? <Loader2 className="w-6 h-6 animate-spin mt-1" /> : mask(failedRecords.length.toLocaleString('tr-TR'))}</div>
+                <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Hatalı</p>
+                <div className="text-xl md:text-3xl font-extrabold text-red-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(failedRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
-              <div className="w-11 h-11 rounded-xl bg-red-50 flex items-center justify-center">
-                <AlertCircle className="w-5 h-5 text-red-500" />
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-red-50 flex items-center justify-center">
+                <AlertCircle className="w-4 h-4 md:w-5 md:h-5 text-red-500" />
               </div>
             </div>
           </CardContent>
@@ -586,7 +598,7 @@ export default function Dashboard() {
         loading={loading}
       />
 
-      <div className="grid grid-cols-1 gap-6">
+      <div className="grid grid-cols-1 gap-4 md:gap-6">
         {/* Branch Production Chart */}
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2">
@@ -784,22 +796,24 @@ export default function Dashboard() {
         loading={loading}
       />
 
-      {/* Recent Policies */}
-      <RecentPolicies
-        formatPrim={formatPrim}
-        mask={mask}
-        loading={loading}
-        getPrimTRY={getPrimTRY}
-        getDashboardTypeName={getDashboardTypeName}
-      />
+      {/* Recent Policies - sadece desktop'ta normal konumda göster */}
+      <div className="hidden md:block">
+        <RecentPolicies
+          formatPrim={formatPrim}
+          mask={mask}
+          loading={loading}
+          getPrimTRY={getPrimTRY}
+          getDashboardTypeName={getDashboardTypeName}
+        />
+      </div>
 
       {/* Branch Summary Table */}
-      <Card className="border-0 shadow-sm">
+      <Card className="border-0 shadow-sm overflow-hidden">
         <CardHeader className="pb-3">
           <CardTitle className="text-lg font-bold tracking-tight">Şube Detay Tablosu</CardTitle>
         </CardHeader>
         <CardContent className="px-0 pb-0">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto -mx-0">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b-2 border-border">

@@ -25,19 +25,28 @@ Deno.serve(async (req) => {
       return Response.json({ message: 'Birleştirilecek yeterli poliçe türü yok.', merges: [] });
     }
 
+    const MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
     const names = allPolicyTypes.map(pt => `${pt.id}|||${pt.name}`);
-    const llmPrompt = `Aşağıdaki sigorta poliçesi türü adlarını incele. 
-Sadece yazım farklılığı, ek kelimeler (örn: "Katılım", "Sigortası", "Poliçesi") veya kısaltma farkı olan türleri AYNI grup içine koy.
-Gerçekten farklı ürünler AYRI gruplarda olmalı.
+    const mainTypesStr = MAIN_TYPES.map((t, i) => `${i}. ${t}`).join('\n');
+    const llmPrompt = `Aşağıdaki sigorta poliçesi türü adlarını incele.
+Sadece yazım farklılığı, ek kelimeler ("Sigortas"ı", "Poliçesi" vb.) veya kısaltma farkı olan türleri AYNI grup içine koy.
+Gerçekten farklı ürünler (Kasko≠Trafik, Kasko≠DASK vb.) AYRI gruplarda olmalı.
 
 Poliçe Türleri (format: ID|||Ad):
 ${names.map((n, i) => `${i + 1}. ${n}`).join('\n')}
 
-Her grup için en kısa/temiz olan adı "canonical_id" ve "canonical_name" olarak seç.
-Sadece 2 veya daha fazla üyesi olan grupları döndür.
-"members" listesine tüm üyelerin ID ve adını ekle (canonical dahil).
+ANA TÜRLER LİSTESİ (indeks numarası şart):
+${mainTypesStr}
 
-JSON formatında: { "groups": [ { "canonical_id": "id", "canonical_name": "Ad", "members": [{"id": "...", "name": "..."}] } ] }`;
+**KURAL**: canonical_type_index değeri KESINLIKLE yukarıdaki liste indekslerinden (0-${MAIN_TYPES.length - 1}) BİRİ OLMALI.
+Hiç başka bir isim yazma, sadece indeks yaz!
+
+- canonical_id: grup için en temiz orijinal adın ID'si
+- canonical_type_index: Yukarıdaki listede hangi ana tür - SADECE INDEKS (0 ile ${MAIN_TYPES.length - 1} arası)
+- members: canonical dahil tüm grup üyeleri
+
+Sadece 2+ üyeli grupları döndür.
+JSON: { "groups": [ { "canonical_id": "id", "canonical_type_index": 0, "members": [{"id": "...", "name": "..."}] } ] }`;
 
     const llmResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
       prompt: llmPrompt,
@@ -51,7 +60,7 @@ JSON formatında: { "groups": [ { "canonical_id": "id", "canonical_name": "Ad", 
               type: 'object',
               properties: {
                 canonical_id: { type: 'string' },
-                canonical_name: { type: 'string' },
+                canonical_type_index: { type: 'integer' },
                 members: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' } } } }
               }
             }
@@ -64,10 +73,14 @@ JSON formatında: { "groups": [ { "canonical_id": "id", "canonical_name": "Ad", 
     const merges = [];
 
     for (const group of groups) {
-      if (!group.canonical_id || !group.members || group.members.length < 2) continue;
+      if (!group.canonical_id || group.canonical_type_index === undefined || !group.members || group.members.length < 2) continue;
 
       const canonicalType = allPolicyTypes.find(pt => pt.id === group.canonical_id);
       if (!canonicalType) continue;
+      
+      // Validate index
+      const typeIndex = Math.max(0, Math.min(group.canonical_type_index, MAIN_TYPES.length - 1));
+      const mainTypeName = MAIN_TYPES[typeIndex];
 
       const otherMembers = group.members
         .filter(m => m.id !== canonicalType.id)
@@ -77,7 +90,7 @@ JSON formatında: { "groups": [ { "canonical_id": "id", "canonical_name": "Ad", 
       if (otherMembers.length === 0) continue;
 
       merges.push({
-        keep: { id: canonicalType.id, name: canonicalType.name },
+        keep: { id: canonicalType.id, name: canonicalType.name, main_type: mainTypeName },
         remove: otherMembers.map(pt => ({ id: pt.id, name: pt.name }))
       });
 

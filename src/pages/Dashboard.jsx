@@ -61,8 +61,22 @@ export default function Dashboard() {
   const [aiCleanupApplying, setAiCleanupApplying] = useState(false);
   const [descriptionStats, setDescriptionStats] = useState(null);
   const [checkingDescriptions, setCheckingDescriptions] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
 
   const mask = (val) => hideNumbers ? '•••••' : val;
+
+  const handleResetAllExtractions = async () => {
+    if (!window.confirm('Tüm kayıtların extracted_data alanını silecek ve yeniden işlemeye alacaksınız. Devam etmek istediğinize emin misiniz?')) return;
+    setResetLoading(true);
+    try {
+      const res = await base44.functions.invoke('resetAllExtractions', {});
+      toast.success(res.data.message);
+    } catch (e) {
+      toast.error('Sıfırlama hatası: ' + (e?.message || 'Bilinmeyen hata'));
+    } finally {
+      setResetLoading(false);
+    }
+  };
 
   const handleFindDuplicates = async () => {
     const fileNames = {};
@@ -454,6 +468,11 @@ export default function Dashboard() {
          </div>
          <div className="flex items-center gap-2 flex-wrap">
            <WatcherStatusCard />
+           <Button variant="outline" size="sm" onClick={handleResetAllExtractions} disabled={resetLoading} className="text-xs border-red-200 text-red-700 hover:bg-red-50">
+             {resetLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Trash2 className="w-4 h-4 mr-1" />}
+             <span className="hidden sm:inline">Tümünü Sıfırla</span>
+             <span className="sm:hidden">Sıfırla</span>
+           </Button>
            <Button variant="outline" size="sm" onClick={handleCheckDescriptions} disabled={checkingDescriptions} className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
              {checkingDescriptions ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <FileText className="w-4 h-4 mr-1" />}
              <span className="hidden sm:inline">Açıklamaları Kontrol Et</span>

@@ -56,7 +56,7 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
                       <Button size="sm" className="h-6 px-2 text-xs" onClick={() => handleRenameCategory(cat, editingName)}>✓</Button>
                     </div>
                   ) : (
-                    <>
+                    <div className="flex items-center gap-1.5">
                       <span>{cat}</span>
                       <button onClick={() => { setEditingCategory(cat); setEditingName(cat); }} className="hover:opacity-70">
                         ✎
@@ -64,7 +64,7 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
                       <button onClick={() => handleDeleteCategory(cat)} className="hover:text-red-600">
                         <X className="w-3 h-3" />
                       </button>
-                    </>
+                    </div>
                   )}
                 </div>
               ))}

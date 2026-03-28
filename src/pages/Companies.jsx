@@ -127,6 +127,7 @@ export default function Companies() {
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [showAssignCategoryModal, setShowAssignCategoryModal] = useState(false);
   const [categoryAssignmentType, setCategoryAssignmentType] = useState(null);
+  const [policyRecords, setPolicyRecords] = useState([]);
 
   const loadData = async () => {
     const [c, pt, pr, userSettings] = await Promise.all([
@@ -137,10 +138,10 @@ export default function Companies() {
     ]);
     setCompanies(c);
     setPolicyTypes(pt);
+    setPolicyRecords(pr);
     setMainCategories(userSettings || {});
     setLoading(false);
     detectDuplicates(c);
-    syncMissingPolicyTypes(c, pt, pr);
   };
 
   const loadMainCategories = async () => {
@@ -199,46 +200,32 @@ export default function Companies() {
     }
   };
 
-  const syncMissingPolicyTypes = async (companiesList, existingTypes, policyRecords) => {
-    // Group records by company and get unique policy names
-    const policyByCompany = {};
+  const getPolicyTypesForCompany = (companyId) => {
+    // Get unique policy names from records for this company
+    const uniqueNames = new Set();
     for (const record of policyRecords) {
-      if (!record.company_id || !record.policy_type_name) continue;
-      if (!policyByCompany[record.company_id]) {
-        policyByCompany[record.company_id] = new Set();
-      }
-      policyByCompany[record.company_id].add(record.policy_type_name);
-    }
-
-    // Create missing PolicyType entries
-    for (const [companyId, policyNames] of Object.entries(policyByCompany)) {
-      const company = companiesList.find(c => c.id === companyId);
-      if (!company) continue;
-
-      for (const policyName of policyNames) {
-        const exists = existingTypes.find(
-          t => t.company_id === companyId && t.name === policyName
-        );
-
-        if (!exists) {
-          try {
-            await base44.entities.PolicyType.create({
-              name: policyName,
-              company_id: companyId,
-              company_name: company.name,
-              extraction_fields: [
-                { key: "police_no", label: "Poliçe No", type: "text", extraction_hint: "Poliçe numarası" },
-                { key: "adi_soyadi", label: "Adı Soyadı", type: "text", extraction_hint: "Sigortalı adı" },
-                { key: "baslangic_tarihi", label: "Başlangıç Tarihi", type: "date", extraction_hint: "Başlama tarihi" },
-                { key: "brüt_prim", label: "Brüt Prim", type: "number", extraction_hint: "Prim tutarı" }
-              ]
-            });
-          } catch (e) {
-            console.error(`Error creating PolicyType for ${policyName}:`, e);
-          }
-        }
+      if (record.company_id === companyId && record.policy_type_name) {
+        uniqueNames.add(record.policy_type_name);
       }
     }
+
+    // Get or create PolicyType for each name
+    const result = [];
+    for (const name of uniqueNames) {
+      let type = policyTypes.find(pt => pt.company_id === companyId && pt.name === name);
+      if (!type) {
+        type = {
+          id: `temp_${name}`,
+          name: name,
+          company_id: companyId,
+          company_name: companyId,
+          extraction_fields: []
+        };
+      }
+      result.push(type);
+    }
+
+    return result.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
   };
 
   useEffect(() => { loadData(); }, []);
@@ -448,7 +435,7 @@ export default function Companies() {
           </div>
         )}
         {[...companies].sort((a, b) => a.name.localeCompare(b.name, 'tr')).map(c => {
-          const types = policyTypes.filter(pt => pt.company_id === c.id);
+          const types = getPolicyTypesForCompany(c.id);
           const isExpanded = expandedCompany === c.id;
           return (
             <Card key={c.id} className="border-0 shadow-sm overflow-hidden">
@@ -463,7 +450,7 @@ export default function Companies() {
                   <p className="font-semibold">{c.name}</p>
                   {c.code && <p className="text-xs text-muted-foreground">{c.code}</p>}
                 </div>
-                <Badge variant="secondary">{types.length} tür</Badge>
+                <Badge variant="secondary">{getPolicyTypesForCompany(c.id).length} tür</Badge>
                 <Button variant="ghost" size="icon" onClick={e => { e.stopPropagation(); openCompanyModal(c); }}>
                   <Pencil className="w-4 h-4" />
                 </Button>
@@ -475,63 +462,11 @@ export default function Companies() {
 
               {isExpanded && (
                 <div className="border-t border-border px-5 py-4 space-y-6 bg-muted/10">
-                  {/* Ana Türler Atama */}
+                  {/* PDF'den çekilen Poliçe Türleri */}
                   <div>
-                    <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Ana Türlere Poliçe Atama</p>
-                    <div className="space-y-2">
-                      {Object.keys(mainCategories).length === 0 ? (
-                        <p className="text-xs text-muted-foreground italic">Önce global ana türleri tanımlayın</p>
-                      ) : (
-                        Object.entries(mainCategories).map(([categoryName, assignedTypes]) => (
-                          <div key={categoryName} className="border border-border rounded-lg bg-white overflow-hidden">
-                            <div className="px-3 py-2 bg-muted/50 flex items-center justify-between">
-                              <span className="font-semibold text-sm">{categoryName}</span>
-                              <span className="text-xs text-muted-foreground">{assignedTypes.length} tür atandı</span>
-                            </div>
-                            <div 
-                              className="p-3 bg-blue-50 min-h-[50px] flex flex-wrap gap-2 items-start content-start"
-                              onDragOver={(e) => e.preventDefault()}
-                              onDrop={(e) => {
-                                e.preventDefault();
-                                const typeId = e.dataTransfer.getData('typeId');
-                                const typeName = e.dataTransfer.getData('typeName');
-                                if (typeId && typeName) {
-                                  base44.entities.PolicyType.update(typeId, { main_category: categoryName });
-                                  loadData();
-                                }
-                              }}
-                            >
-                              {types.filter(pt => pt.main_category === categoryName).length === 0 ? (
-                                <span className="text-muted-foreground text-xs italic">Sürükleyip bırak</span>
-                              ) : (
-                                types
-                                  .filter(pt => pt.main_category === categoryName)
-                                  .map(pt => (
-                                    <div key={pt.id} className="inline-flex items-center gap-1.5 px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs border border-blue-200">
-                                      <span>{pt.name}</span>
-                                      <button 
-                                        onClick={() => base44.entities.PolicyType.update(pt.id, { main_category: null }).then(() => loadData())}
-                                        className="hover:text-blue-900">
-                                        <X className="w-3 h-3" />
-                                      </button>
-                                    </div>
-                                  ))
-                              )}
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Poliçe Türleri */}
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Poliçe Türleri</p>
+                    <div className="flex items-center justify-between mb-3">
+                      <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">PDF'deki Poliçe Türleri</p>
                       <div className="flex gap-2">
-                        <Button size="sm" variant="outline" onClick={() => openTypeModal(c)}>
-                          <Plus className="w-3.5 h-3.5 mr-1.5" /> Tür Ekle
-                        </Button>
                         {types.length > 1 && (
                           <Button size="sm" variant="outline" onClick={() => openMergeModal(c)}>
                             Birleştir
@@ -545,7 +480,7 @@ export default function Companies() {
                       </div>
                     </div>
                     {types.length === 0 && (
-                      <p className="text-sm text-muted-foreground py-4 text-center">Henüz poliçe türü eklenmemiş</p>
+                      <p className="text-sm text-muted-foreground py-4 text-center">Bu şirket için PDF kaydı yok</p>
                     )}
                     {types.map(pt => (
                       <div 

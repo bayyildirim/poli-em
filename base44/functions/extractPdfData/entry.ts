@@ -297,6 +297,39 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         || companyPolicyTypes.find(pt => normalizeText(pt.name).includes(detectedTypeNorm))
         || companyPolicyTypes.find(pt => detectedTypeNorm.includes(normalizeText(pt.name)));
 
+      // LLM destekli anlamsal eşleştirme: string eşleşmesi bulunamazsa yapay zeka ile dene
+      if (!policyType && companyPolicyTypes.length > 0) {
+        try {
+          const existingNames = companyPolicyTypes.map(pt => pt.name);
+          const llmPrompt = `Yeni tespit edilen sigorta poliçesi türü: "${detectionResult.policy_type_name}"
+
+Aşağıdaki mevcut poliçe türlerinden biri ile ANLAMSAL OLARAK AYNI veya ÇOĞUNLUKLA AYNI anlama gelip gelmediğini kontrol et.
+Sadece küçük yazım farkları, ek kelimeler (örn: "Katılım", "Sigortası", "Poliçesi" gibi ekler) veya kısaltmalar olan türleri AYNI say.
+Gerçekten farklı bir sigorta ürünü ise YOK yaz.
+
+Mevcut Türler:
+${existingNames.map((n, i) => `${i + 1}. ${n}`).join('\n')}
+
+Cevap olarak SADECE eşleşen türün tam adını yaz (listeden kopyala). Eşleşme yoksa sadece YOK yaz.`;
+
+          const llmResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
+            prompt: llmPrompt,
+            model: 'gpt_5_mini'
+          });
+
+          const llmMatch = (llmResult || '').trim();
+          if (llmMatch && llmMatch !== 'YOK') {
+            const foundType = companyPolicyTypes.find(pt => pt.name === llmMatch);
+            if (foundType) {
+              console.log(`[LLM-MATCH TYPE] "${detectionResult.policy_type_name}" → "${foundType.name}" olarak eşleştirildi`);
+              policyType = foundType;
+            }
+          }
+        } catch (llmErr) {
+          console.error('[LLM-MATCH TYPE] LLM eşleştirme hatası, yeni tür oluşturulacak:', llmErr.message);
+        }
+      }
+
       if (!policyType) {
         console.error(`[AUTO-CREATE TYPE] Eşleşme bulunamadı: "${detectionResult.policy_type_name}" — yeni tür oluşturuluyor`);
         policyType = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.create({

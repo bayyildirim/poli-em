@@ -59,6 +59,8 @@ export default function Dashboard() {
   const [aiCleanupLoading, setAiCleanupLoading] = useState(false);
   const [aiCleanupPreview, setAiCleanupPreview] = useState(null);
   const [aiCleanupApplying, setAiCleanupApplying] = useState(false);
+  const [descriptionStats, setDescriptionStats] = useState(null);
+  const [checkingDescriptions, setCheckingDescriptions] = useState(false);
 
   const mask = (val) => hideNumbers ? '•••••' : val;
 
@@ -122,6 +124,18 @@ export default function Dashboard() {
       toast.error('Birleştirme başarısız: ' + (e?.message || 'Bilinmeyen hata'));
     } finally {
       setAiCleanupApplying(false);
+    }
+  };
+
+  const handleCheckDescriptions = async () => {
+    setCheckingDescriptions(true);
+    try {
+      const res = await base44.functions.invoke('checkPolicyDescriptions', {});
+      setDescriptionStats(res.data);
+    } catch (e) {
+      toast.error('Kontrol başarısız: ' + (e?.message || 'Bilinmeyen hata'));
+    } finally {
+      setCheckingDescriptions(false);
     }
   };
 
@@ -440,6 +454,11 @@ export default function Dashboard() {
          </div>
          <div className="flex items-center gap-2 flex-wrap">
            <WatcherStatusCard />
+           <Button variant="outline" size="sm" onClick={handleCheckDescriptions} disabled={checkingDescriptions} className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
+             {checkingDescriptions ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <FileText className="w-4 h-4 mr-1" />}
+             <span className="hidden sm:inline">Açıklamaları Kontrol Et</span>
+             <span className="sm:hidden">Açıklamalar</span>
+           </Button>
            <Button variant="outline" size="sm" onClick={handleOpenAiCleanup} className="text-xs border-purple-200 text-purple-700 hover:bg-purple-50">
              <Sparkles className="w-4 h-4 mr-1" />
              <span className="hidden sm:inline">Türleri Temizle</span>
@@ -466,6 +485,68 @@ export default function Dashboard() {
            </Select>
          </div>
        </div>
+
+       {/* Açıklamalar Kontrol Modali */}
+       <Dialog open={!!descriptionStats} onOpenChange={() => setDescriptionStats(null)}>
+         <DialogContent className="max-w-2xl">
+           <DialogHeader>
+             <DialogTitle>Poliçe Türü Açıklamaları Kontrol Sonuçları</DialogTitle>
+           </DialogHeader>
+           {descriptionStats && (
+             <div className="space-y-4">
+               <div className="grid grid-cols-2 gap-4 p-4 bg-muted rounded-lg">
+                 <div>
+                   <p className="text-xs text-muted-foreground mb-1">Toplam Kayıt</p>
+                   <p className="text-2xl font-bold">{descriptionStats.total}</p>
+                 </div>
+                 <div>
+                   <p className="text-xs text-muted-foreground mb-1">Açıklaması Olan</p>
+                   <p className="text-2xl font-bold text-green-600">{descriptionStats.with_description}</p>
+                 </div>
+                 <div>
+                   <p className="text-xs text-muted-foreground mb-1">Açıklaması Olmayan</p>
+                   <p className="text-2xl font-bold text-orange-600">{descriptionStats.without_description}</p>
+                 </div>
+                 <div>
+                   <p className="text-xs text-muted-foreground mb-1">Başarı Oranı</p>
+                   <p className="text-2xl font-bold text-blue-600">
+                     {descriptionStats.total > 0 ? Math.round((descriptionStats.with_description / descriptionStats.total) * 100) : 0}%
+                   </p>
+                 </div>
+               </div>
+
+               <div>
+                 <h3 className="font-semibold mb-3">Şirket Bazı Detaylar</h3>
+                 <div className="space-y-2 max-h-64 overflow-y-auto">
+                   {Object.entries(descriptionStats.by_company).map(([company, stats]) => (
+                     <div key={company} className="p-3 border border-border rounded-lg">
+                       <p className="font-medium text-sm">{company}</p>
+                       <div className="flex gap-4 text-xs mt-2">
+                         <div>
+                           <span className="text-muted-foreground">Açıklaması olan: </span>
+                           <span className="font-semibold text-green-600">{stats.with}</span>
+                         </div>
+                         <div>
+                           <span className="text-muted-foreground">Olmayan: </span>
+                           <span className="font-semibold text-orange-600">{stats.without}</span>
+                         </div>
+                       </div>
+                     </div>
+                   ))}
+                 </div>
+               </div>
+
+               {descriptionStats.sample_without && (
+                 <div className="p-3 border border-orange-200 bg-orange-50 rounded-lg">
+                   <p className="text-sm font-semibold text-orange-700 mb-2">Açıklaması olmayan örnek:</p>
+                   <p className="text-sm">{descriptionStats.sample_without.policy_name}</p>
+                   <p className="text-xs text-muted-foreground">{descriptionStats.sample_without.company}</p>
+                 </div>
+               )}
+             </div>
+           )}
+         </DialogContent>
+       </Dialog>
 
        {/* AI Cleanup Modal */}
        <Dialog open={showAiCleanup} onOpenChange={setShowAiCleanup}>

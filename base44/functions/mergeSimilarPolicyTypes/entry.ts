@@ -43,18 +43,23 @@ Deno.serve(async (req) => {
 
       const names = companyTypes.map(pt => `${pt.id}|||${pt.name}`);
       const llmResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
-        prompt: `Aşağıdaki sigorta poliçesi türü adlarını incele. 
-Sadece yazım farklılığı, ek kelimeler (örn: "Katılım", "Sigortası", "Poliçesi") veya kısaltma farkı olan türleri AYNI grup içine koy.
+        prompt: `Aşağıdaki sigorta poliçesi türü adlarını incele.
+Sadece yazım farklılığı, ek kelimeler ("Sigortas"ı", "Poliçesi" vb.) veya kısaltma farkı olan türleri AYNI grup içine koy.
 Gerçekten farklı ürünler (Kasko≠Trafik, Kasko≠DASK vb.) AYRI gruplarda olmalı.
 
 Poliçe Türleri (format: ID|||Ad):
 ${names.map((n, i) => `${i + 1}. ${n}`).join('\n')}
 
-Her grup için: canonical_id olarak en net adın ID'sini seç. canonical_name olarak AŞAĞIDAKİ ANA TÜRLERDEN BİRİNİ seç:
-${MAIN_TYPES.join(', ')}
+**ÖNEMLI**: Her grup için canonical_name, KESINLIKLE AŞAĞIDAKI TABLODAN BİRİ OLMALI:
+${MAIN_TYPES.map((t, i) => `${i + 1}. ${t}`).join('\n')}
 
-Sadece 2+ üyeli grupları döndür. "members" listesine canonical dahil tüm üyeleri ekle.
+BAŞKA HİÇBİR İSİM YAZMAYACAKSIN!
 
+- canonical_id: grup için en temiz orijinal adın ID'si (mevcut kayıtlardan biri)
+- canonical_name: YUKARIDA TABLOLANAN ANA TÜRLERDEN TAM OLARAK BİRİ
+- members: canonical dahil tüm grup üyeleri
+
+Sadece 2+ üyeli grupları döndür.
 JSON: { "groups": [ { "canonical_id": "id", "canonical_name": "AnaAd", "members": [{"id": "...", "name": "..."}] } ] }`,
         model: 'gpt_5_mini',
         response_json_schema: {

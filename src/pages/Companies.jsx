@@ -256,6 +256,7 @@ export default function Companies() {
 
   const openTypeModal = (company, type = null) => {
     const defaultFields = [
+      { key: "police_zeyil_adi", label: "Poliçe/Zeyil Adı", type: "text", extraction_hint: "Normal poliçe mi zeyilname mi? (Poliçe/İptal/Plaka Değişikliği vb.)" },
       { key: "police_no", label: "Poliçe No", type: "text", extraction_hint: "Poliçe, Yenileme veya Zeyil Numarası" },
       { key: "plaka", label: "Plaka", type: "text", extraction_hint: "Araç Plakası (Eğer araçla ilgili değilse boş bırak)" },
       { key: "adi_soyadi", label: "Adı Soyadı", type: "text", extraction_hint: "Sigortalı veya Ettiren Adı Soyadı" },
@@ -264,8 +265,8 @@ export default function Companies() {
     ];
     setEditingType(type);
     setForm(type
-      ? { name: type.name, description: type.description, extraction_fields: type.extraction_fields || [], company_id: company.id, company_name: company.name, main_category: type.main_category }
-      : { name: '', description: '', extraction_fields: defaultFields, company_id: company.id, company_name: company.name, main_category: null }
+      ? { name: type.name, description: type.description, extraction_fields: type.extraction_fields || [], company_id: company.id, company_name: company.name, main_category: type.main_category, extracted_name_source: type.extracted_name_source || null }
+      : { name: '', description: '', extraction_fields: defaultFields, company_id: company.id, company_name: company.name, main_category: null, extracted_name_source: null }
     );
     setShowTypeModal(true);
   };
@@ -339,11 +340,20 @@ export default function Companies() {
 
   const saveType = async () => {
     if (!form.name) return toast.error('Poliçe türü adı gerekli');
+    const typeData = {
+      name: form.name,
+      description: form.description,
+      company_id: form.company_id,
+      company_name: form.company_name,
+      main_category: form.main_category,
+      extraction_fields: form.extraction_fields,
+      extracted_name_source: form.extracted_name_source || null
+    };
     if (editingType) {
-      await base44.entities.PolicyType.update(editingType.id, form);
+      await base44.entities.PolicyType.update(editingType.id, typeData);
       toast.success('Poliçe türü güncellendi');
     } else {
-      await base44.entities.PolicyType.create(form);
+      await base44.entities.PolicyType.create(typeData);
       toast.success('Poliçe türü eklendi');
     }
     setShowTypeModal(false);
@@ -603,6 +613,23 @@ export default function Companies() {
             <div>
               <Label>Açıklama</Label>
               <Input className="mt-1" value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Opsiyonel açıklama" />
+            </div>
+            <div>
+              <Label className="block mb-2">Poliçe Adı Çekilecek Alan (extracted_name_source)</Label>
+              <Select value={form.extracted_name_source || ''} onValueChange={v => setForm(f => ({ ...f, extracted_name_source: v || null }))}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="Poliçe adı hangi field'dan gelecek?" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={null}>Seçilmemiş (PolicyType adını kullan)</SelectItem>
+                  <SelectItem value="description">description</SelectItem>
+                  <SelectItem value="policy_title">policy_title</SelectItem>
+                  <SelectItem value="urun_adi">urun_adi</SelectItem>
+                  <SelectItem value="ürün_adı">ürün_adı</SelectItem>
+                  <SelectItem value="poliçe_adi">poliçe_adi</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-2">PDF'den çekilen veriler içinde poliçe adını hangi field'dan alacağını belirt.</p>
             </div>
             <div>
               <Label className="block mb-2 flex items-center justify-between">

@@ -572,6 +572,7 @@ export default function Companies() {
                         <div className="flex items-center gap-2 mb-2">
                           <span className="text-xs font-bold text-purple-700 uppercase">Korunacak</span>
                           <span className="text-sm font-medium">{merge.keep.name}</span>
+                          {merge.keep.main_type && <span className="text-xs font-semibold text-yellow-600 bg-yellow-100 px-2 py-0.5 rounded">{merge.keep.main_type}</span>}
                         </div>
                         <div className="space-y-1">
                           {merge.remove.map((r, j) => (

@@ -18,11 +18,17 @@ Deno.serve(async (req) => {
       return Response.json({ message: 'Durdurulacak extraction yok', count: 0 });
     }
 
-    for (const record of toStop) {
-      await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
-        extraction_status: 'completed',
-        extraction_error: 'Kullanıcı tarafından durduruldu'
-      });
+    // Toplu güncelleme - rate limit kaçınmak için batch'ler halinde
+    const batchSize = 50;
+    for (let i = 0; i < toStop.length; i += batchSize) {
+      const batch = toStop.slice(i, i + batchSize);
+      await Promise.all(batch.map(record =>
+        base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+          extraction_status: 'completed',
+          extraction_error: 'Kullanıcı tarafından durduruldu'
+        }).catch(e => console.error(`Update failed for ${record.id}:`, e.message))
+      ));
+      await new Promise(resolve => setTimeout(resolve, 500)); // Rate limit kaçınmak için bekleme
     }
 
     return Response.json({ 

@@ -495,6 +495,9 @@ export default function Dashboard() {
          </DialogContent>
        </Dialog>
 
+      {/* Watcher Status */}
+      <WatcherStatusCard />
+
       {/* Mobile: Son Eklenen Poliçeler - sadece mobilde en üstte */}
       <div className="md:hidden">
         <RecentPolicies
@@ -505,9 +508,6 @@ export default function Dashboard() {
           getDashboardTypeName={getDashboardTypeName}
         />
       </div>
-
-      {/* Watcher Status */}
-      <WatcherStatusCard />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">

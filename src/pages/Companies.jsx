@@ -208,14 +208,12 @@ export default function Companies() {
       if (record.company_id === companyId && record.policy_type_id) {
         if (!typeMap.has(record.policy_type_id)) {
           const type = policyTypes.find(pt => pt.id === record.policy_type_id);
-          if (type) {
-            // Extract display name from first record's extracted_data using extracted_name_source
-            let displayName = type.name;
-            if (type.extracted_name_source && record.extracted_data) {
-              const sourceValue = record.extracted_data[type.extracted_name_source];
-              if (sourceValue) displayName = sourceValue;
+          if (type && type.extracted_name_source && record.extracted_data) {
+            // Sadece extracted_name_source varsa ve extracted_data'da değer varsa ekle
+            const sourceValue = record.extracted_data[type.extracted_name_source];
+            if (sourceValue) {
+              typeMap.set(record.policy_type_id, { type, displayName: sourceValue, firstRecord: record });
             }
-            typeMap.set(record.policy_type_id, { type, displayName, firstRecord: record });
           }
         }
       }

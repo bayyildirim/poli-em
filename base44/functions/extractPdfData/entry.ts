@@ -246,16 +246,38 @@ Deno.serve(async (req) => {
       const companies = Array.isArray(referenceData.companies) ? referenceData.companies : [];
       const allPolicyTypes = Array.isArray(referenceData.policyTypes) ? referenceData.policyTypes : [];
       
-      const companyNamesList = [...new Set(companies.map(c => c.name))].join(', ');
-      const typeNamesList = [...new Set(allPolicyTypes.map(t => t.name))].join(', ');
+      // Build indexed lists for LLM to pick by ID (avoids string matching issues)
+      const companiesIndexed = companies.map((c, i) => ({ idx: i + 1, id: c.id, name: c.name }));
+      const typesIndexed = allPolicyTypes.map((t, i) => ({ idx: i + 1, id: t.id, name: t.name, company_id: t.company_id }));
+
+      const companiesList = companiesIndexed.map(c => `${c.idx}. [ID:${c.id}] ${c.name}`).join('\n');
+      const typesList = typesIndexed.map(t => `${t.idx}. [ID:${t.id}] ${t.name}`).join('\n');
 
       const detectionPrompt = `Bu bir sigorta poliçesi PDF belgesidir.
-      
-Lütfen aşağıdakileri belirle:
-1. Hangi sigorta şirketi tarafından düzenlenmiştir? Sistemimizde kayıtlı şu şirketlerden biri olabilir: [${companyNamesList}]. Eğer bunlardan biri değilse, belgede yazan şirketi yaz.
-2. Bu poliçe hangi türdedir? Sistemimizde daha önce kaydedilmiş şu poliçe türlerinden biri olabilir: [${typeNamesList}]. Eğer bunlardan birine uyuyorsa TAM OLARAK listedeki adıyla yaz. Uymuyorsa, belgede tam olarak hangi tür yazıyorsa onu çıkar. KESİNLİKLE "Diğer" yazma.
 
-JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
+GÖREV:
+1. Bu poliçeyi düzenleyen sigorta şirketini belirle ve aşağıdaki LİSTEDEN eşleşeni seç. Eşleşen varsa o kaydın ID'sini döndür. Yoksa şirket adını yaz.
+2. Bu poliçenin türünü belirle ve aşağıdaki LİSTEDEN en yakın anlamsal eşleşeni seç. 
+
+ÖNEMLİ KURALLAR:
+- Aynı anlama gelen türleri EŞLEŞTİR: "Karayolları Motorlu Araçlar Zorunlu Mali Sorumluluk Sigortası" = "Trafik Sigortası" = "ZMSS" = "ZMS Poliçesi" vb. hepsi AYNI türdür.
+- Küçük yazım farkı, ek kelime (Katılım, Poliçesi, Sigortası vb.), büyük/küçük harf farkı ÖNEMSIZ - eşleştir.
+- Sadece gerçekten FARKLI bir sigorta ürünü ise (örn: Kasko ≠ Trafik) yeni tür olarak belirt.
+- Eşleşen tür varsa MUTLAKA o ID'yi döndür, yeni tür OLUŞTURMA.
+
+Sigorta Şirketleri:
+${companiesList}
+
+Poliçe Türleri:
+${typesList}
+
+JSON formatında döndür:
+{
+  "company_id": "eşleşen şirket ID'si veya null",
+  "company_name": "eşleşme yoksa şirket adı, eşleşme varsa boş bırak",
+  "policy_type_id": "eşleşen tür ID'si veya null",
+  "policy_type_name": "eşleşme yoksa tür adı, eşleşme varsa boş bırak"
+}`;
 
       const detectionResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
         prompt: detectionPrompt,
@@ -263,77 +285,68 @@ JSON formatında döndür: {"company_name": "...", "policy_type_name": "..."}`;
         response_json_schema: {
           type: 'object',
           properties: {
+            company_id: { type: 'string' },
             company_name: { type: 'string' },
+            policy_type_id: { type: 'string' },
             policy_type_name: { type: 'string' }
           }
         }
       });
       
-      if (!detectionResult?.company_name || !detectionResult?.policy_type_name) {
+      if (!detectionResult) {
         throw new Error('PDF içinden şirket veya poliçe türü güvenli şekilde tespit edilemedi');
       }
-      
-      const detectedCompanyNorm = normalizeText(detectionResult.company_name);
-      
-      // Try exact normalized match first, then partial
-      company = companies.find(c => normalizeText(c.name) === detectedCompanyNorm)
-        || companies.find(c => normalizeText(c.name).includes(detectedCompanyNorm))
-        || companies.find(c => detectedCompanyNorm.includes(normalizeText(c.name).replace(/sigorta|anonim|turk|sirketi|as/g, '').trim()));
 
+      console.log('[DETECTION] Result:', JSON.stringify(detectionResult));
+
+      // Resolve company
+      if (detectionResult.company_id) {
+        company = companies.find(c => c.id === detectionResult.company_id);
+      }
+      if (!company && detectionResult.company_name) {
+        const detectedCompanyNorm = normalizeText(detectionResult.company_name);
+        company = companies.find(c => normalizeText(c.name) === detectedCompanyNorm)
+          || companies.find(c => normalizeText(c.name).includes(detectedCompanyNorm))
+          || companies.find(c => detectedCompanyNorm.includes(normalizeText(c.name).replace(/sigorta|anonim|turk|sirketi|as/g, '').trim()));
+      }
       if (!company) {
-        // Last resort: create new company — but log it clearly
-        console.error(`[AUTO-CREATE COMPANY] Eşleşme bulunamadı: "${detectionResult.company_name}" — yeni şirket oluşturuluyor`);
+        const companyName = detectionResult.company_name || 'Bilinmeyen Şirket';
+        console.error(`[AUTO-CREATE COMPANY] Eşleşme bulunamadı: "${companyName}" — yeni şirket oluşturuluyor`);
         company = await withRateLimitRetry(() => base44.asServiceRole.entities.Company.create({
-          name: detectionResult.company_name.toUpperCase(),
+          name: companyName.toUpperCase(),
           is_active: true
         }));
         referenceCache.companies = [...(referenceCache.companies || []), company];
       }
 
-      // Find or create matching policy type
-      const companyPolicyTypes = allPolicyTypes.filter(pt => pt.company_id === company.id);
-      const detectedTypeNorm = normalizeText(detectionResult.policy_type_name);
-      policyType = companyPolicyTypes.find(pt => normalizeText(pt.name) === detectedTypeNorm)
-        || companyPolicyTypes.find(pt => normalizeText(pt.name).includes(detectedTypeNorm))
-        || companyPolicyTypes.find(pt => detectedTypeNorm.includes(normalizeText(pt.name)));
+      // Resolve policy type — ID match first (most reliable)
+      if (detectionResult.policy_type_id) {
+        policyType = allPolicyTypes.find(pt => pt.id === detectionResult.policy_type_id);
+        if (policyType) {
+          console.log(`[ID-MATCH TYPE] "${detectionResult.policy_type_id}" → "${policyType.name}" eşleştirildi`);
+        }
+      }
 
-      // LLM destekli anlamsal eşleştirme: string eşleşmesi bulunamazsa yapay zeka ile dene
-      if (!policyType && companyPolicyTypes.length > 0) {
-        try {
-          const existingNames = companyPolicyTypes.map(pt => pt.name);
-          const llmPrompt = `Yeni tespit edilen sigorta poliçesi türü: "${detectionResult.policy_type_name}"
+      // Fallback: string matching within company types
+      if (!policyType) {
+        const companyPolicyTypes = allPolicyTypes.filter(pt => pt.company_id === company.id);
+        const rawTypeName = detectionResult.policy_type_name || '';
+        const detectedTypeNorm = normalizeText(rawTypeName);
 
-Aşağıdaki mevcut poliçe türlerinden biri ile ANLAMSAL OLARAK AYNI veya ÇOĞUNLUKLA AYNI anlama gelip gelmediğini kontrol et.
-Sadece küçük yazım farkları, ek kelimeler (örn: "Katılım", "Sigortası", "Poliçesi" gibi ekler) veya kısaltmalar olan türleri AYNI say.
-Gerçekten farklı bir sigorta ürünü ise YOK yaz.
+        policyType = companyPolicyTypes.find(pt => normalizeText(pt.name) === detectedTypeNorm)
+          || companyPolicyTypes.find(pt => normalizeText(pt.name).includes(detectedTypeNorm) && detectedTypeNorm.length > 5)
+          || companyPolicyTypes.find(pt => detectedTypeNorm.includes(normalizeText(pt.name)) && normalizeText(pt.name).length > 5);
 
-Mevcut Türler:
-${existingNames.map((n, i) => `${i + 1}. ${n}`).join('\n')}
-
-Cevap olarak SADECE eşleşen türün tam adını yaz (listeden kopyala). Eşleşme yoksa sadece YOK yaz.`;
-
-          const llmResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
-            prompt: llmPrompt,
-            model: 'gpt_5_mini'
-          });
-
-          const llmMatch = (llmResult || '').trim();
-          if (llmMatch && llmMatch !== 'YOK') {
-            const foundType = companyPolicyTypes.find(pt => pt.name === llmMatch);
-            if (foundType) {
-              console.log(`[LLM-MATCH TYPE] "${detectionResult.policy_type_name}" → "${foundType.name}" olarak eşleştirildi`);
-              policyType = foundType;
-            }
-          }
-        } catch (llmErr) {
-          console.error('[LLM-MATCH TYPE] LLM eşleştirme hatası, yeni tür oluşturulacak:', llmErr.message);
+        if (policyType) {
+          console.log(`[STRING-MATCH TYPE] "${rawTypeName}" → "${policyType.name}" eşleştirildi`);
         }
       }
 
       if (!policyType) {
-        console.error(`[AUTO-CREATE TYPE] Eşleşme bulunamadı: "${detectionResult.policy_type_name}" — yeni tür oluşturuluyor`);
+        const rawTypeName = detectionResult.policy_type_name || 'Bilinmeyen Tür';
+        console.error(`[AUTO-CREATE TYPE] Eşleşme bulunamadı: "${rawTypeName}" — yeni tür oluşturuluyor`);
         policyType = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.create({
-          name: detectionResult.policy_type_name,
+          name: rawTypeName,
           company_id: company.id,
           company_name: company.name,
           extraction_fields: STANDARD_EXTRACTION_FIELDS

@@ -42,6 +42,7 @@ Deno.serve(async (req) => {
       if (companyTypes.length < 2) continue;
 
       const names = companyTypes.map(pt => `${pt.id}|||${pt.name}`);
+      const mainTypesStr = MAIN_TYPES.map((t, i) => `${i}. ${t}`).join('\n');
       const llmResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
         prompt: `Aşağıdaki sigorta poliçesi türü adlarını incele.
 Sadece yazım farklılığı, ek kelimeler ("Sigortas"ı", "Poliçesi" vb.) veya kısaltma farkı olan türleri AYNI grup içine koy.
@@ -50,17 +51,18 @@ Gerçekten farklı ürünler (Kasko≠Trafik, Kasko≠DASK vb.) AYRI gruplarda o
 Poliçe Türleri (format: ID|||Ad):
 ${names.map((n, i) => `${i + 1}. ${n}`).join('\n')}
 
-**ÖNEMLI**: Her grup için canonical_name, KESINLIKLE AŞAĞIDAKI TABLODAN BİRİ OLMALI:
-${MAIN_TYPES.map((t, i) => `${i + 1}. ${t}`).join('\n')}
+ANA TÜRLER LİSTESİ (indeks numarası şart):
+${mainTypesStr}
 
-BAŞKA HİÇBİR İSİM YAZMAYACAKSIN!
+**KURAL**: canonical_type_index değeri KESINLIKLE yukarıdaki liste indekslerinden (0-${MAIN_TYPES.length - 1}) BİRİ OLMALI.
+Hiç başka bir isim yazma, sadece indeks yaz!
 
-- canonical_id: grup için en temiz orijinal adın ID'si (mevcut kayıtlardan biri)
-- canonical_name: YUKARIDA TABLOLANAN ANA TÜRLERDEN TAM OLARAK BİRİ
+- canonical_id: grup için en temiz orijinal adın ID'si
+- canonical_type_index: Yukarıdaki listede hangi ana tür - SADECE INDEKS (0 ile ${MAIN_TYPES.length - 1} arası)
 - members: canonical dahil tüm grup üyeleri
 
 Sadece 2+ üyeli grupları döndür.
-JSON: { "groups": [ { "canonical_id": "id", "canonical_name": "AnaAd", "members": [{"id": "...", "name": "..."}] } ] }`,
+JSON: { "groups": [ { "canonical_id": "id", "canonical_type_index": 0, "members": [{"id": "...", "name": "..."}] } ] }`,
         model: 'gpt_5_mini',
         response_json_schema: {
           type: 'object',
@@ -71,7 +73,7 @@ JSON: { "groups": [ { "canonical_id": "id", "canonical_name": "AnaAd", "members"
                 type: 'object',
                 properties: {
                   canonical_id: { type: 'string' },
-                  canonical_name: { type: 'string' },
+                  canonical_type_index: { type: 'integer' },
                   members: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' } } } }
                 }
               }
@@ -84,9 +86,14 @@ JSON: { "groups": [ { "canonical_id": "id", "canonical_name": "AnaAd", "members"
       console.log(`Company ${cid}: ${companyTypes.length} types → ${groups.length} merge groups`);
 
       for (const group of groups) {
-        if (!group.canonical_id || !group.members || group.members.length < 2) continue;
+        if (!group.canonical_id || group.canonical_type_index === undefined || !group.members || group.members.length < 2) continue;
         const canonicalType = companyTypes.find(pt => pt.id === group.canonical_id);
         if (!canonicalType) continue;
+        
+        // Validate index
+        const typeIndex = Math.max(0, Math.min(group.canonical_type_index, MAIN_TYPES.length - 1));
+        const mainTypeName = MAIN_TYPES[typeIndex];
+        
         const otherMembers = group.members
           .filter(m => m.id !== canonicalType.id)
           .map(m => companyTypes.find(pt => pt.id === m.id))
@@ -94,7 +101,7 @@ JSON: { "groups": [ { "canonical_id": "id", "canonical_name": "AnaAd", "members"
         if (otherMembers.length === 0) continue;
 
         allMerges.push({
-          keep: { id: canonicalType.id, name: canonicalType.name, main_type: group.canonical_name },
+          keep: { id: canonicalType.id, name: canonicalType.name, main_type: mainTypeName },
           remove: otherMembers.map(pt => ({ id: pt.id, name: pt.name }))
         });
 

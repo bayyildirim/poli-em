@@ -201,49 +201,34 @@ export default function Companies() {
   };
 
   const getPolicyTypesForCompany = (companyId) => {
-    // Get unique policy names (case-insensitive) from records for this company
-    const nameMap = new Map(); // lowercase -> original name
-    const seenNames = new Set();
+    const typeMap = new Map(); // policy_type_id -> { type, displayName, firstRecord }
     
+    // Collect unique policy types from records
     for (const record of policyRecords) {
-      if (record.company_id === companyId && record.policy_type_name) {
-        const lowercase = record.policy_type_name.toLowerCase().trim();
-        if (!seenNames.has(lowercase)) {
-          seenNames.add(lowercase);
-          nameMap.set(lowercase, record.policy_type_name);
+      if (record.company_id === companyId && record.policy_type_id) {
+        if (!typeMap.has(record.policy_type_id)) {
+          const type = policyTypes.find(pt => pt.id === record.policy_type_id);
+          if (type) {
+            // Extract display name from first record's extracted_data using extracted_name_source
+            let displayName = type.name;
+            if (type.extracted_name_source && record.extracted_data) {
+              const sourceValue = record.extracted_data[type.extracted_name_source];
+              if (sourceValue) displayName = sourceValue;
+            }
+            typeMap.set(record.policy_type_id, { type, displayName, firstRecord: record });
+          }
         }
       }
     }
 
-    // Get or create PolicyType for each unique name
-    const result = [];
-    for (const [lowercase, originalName] of nameMap) {
-      // Try to find matching PolicyType (case-insensitive)
-      let type = policyTypes.find(pt => 
-        pt.company_id === companyId && 
-        pt.name.toLowerCase().trim() === lowercase
-      );
-      
-      // Get first matching record for description/subtitle from extracted_data
-      const firstRecord = policyRecords.find(r =>
-        r.company_id === companyId &&
-        r.policy_type_name?.toLowerCase().trim() === lowercase
-      );
-      
-      if (!type) {
-        type = {
-          id: `temp_${originalName}`,
-          name: originalName,
-          description: firstRecord?.extracted_data?.description || '',
-          company_id: companyId,
-          company_name: companyId,
-          extraction_fields: []
-        };
-      }
-      result.push(type);
-    }
+    // Build result array
+    const result = Array.from(typeMap.values()).map(item => ({
+      ...item.type,
+      display_name: item.displayName,
+      description: item.firstRecord?.extracted_data?.description || item.type.description || ''
+    }));
 
-    return result.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+    return result.sort((a, b) => a.display_name.localeCompare(b.display_name, 'tr'));
   };
 
   useEffect(() => { loadData(); }, []);
@@ -517,7 +502,7 @@ export default function Companies() {
                          onDragStart={(e) => {
                            e.dataTransfer.effectAllowed = 'move';
                            e.dataTransfer.setData('typeId', pt.id);
-                           e.dataTransfer.setData('typeName', pt.name);
+                           e.dataTransfer.setData('typeName', pt.display_name || pt.name);
                          }}
                          className={`flex items-stretch gap-3 p-3 bg-card rounded-xl border transition-all ${
                            pt.main_category 
@@ -533,7 +518,7 @@ export default function Companies() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex-1 min-w-0">
-                              <p className="font-medium whitespace-pre-wrap break-words">{pt.name}</p>
+                              <p className="font-medium whitespace-pre-wrap break-words">{pt.display_name || pt.name}</p>
                               {pt.description && <p className="text-xs text-muted-foreground mt-0.5">{pt.description}</p>}
                             </div>
                             {pt.main_category && (

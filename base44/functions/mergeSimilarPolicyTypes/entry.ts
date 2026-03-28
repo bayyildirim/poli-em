@@ -27,7 +27,9 @@ Deno.serve(async (req) => {
       return Response.json({ message: 'Birleştirilecek yeterli poliçe türü yok.', merges: [], total_groups: 0 });
     }
 
-    // Şirket bazlı gruplandır — her şirket için ayrı LLM çağrısı (timeout önlemi)
+    const MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
+
+    // Şirket bazlı gruplandır
     const byCompany = {};
     for (const pt of filtered) {
       if (!byCompany[pt.company_id]) byCompany[pt.company_id] = [];
@@ -48,9 +50,12 @@ Gerçekten farklı ürünler (Kasko≠Trafik, Kasko≠DASK vb.) AYRI gruplarda o
 Poliçe Türleri (format: ID|||Ad):
 ${names.map((n, i) => `${i + 1}. ${n}`).join('\n')}
 
-Her grup için en kısa/temiz adı seç. Sadece 2+ üyeli grupları döndür. "members" listesine canonical dahil tüm üyeleri ekle.
+Her grup için: canonical_id olarak en net adın ID'sini seç. canonical_name olarak AŞAĞIDAKİ ANA TÜRLERDEN BİRİNİ seç:
+${MAIN_TYPES.join(', ')}
 
-JSON: { "groups": [ { "canonical_id": "id", "canonical_name": "Ad", "members": [{"id": "...", "name": "..."}] } ] }`,
+Sadece 2+ üyeli grupları döndür. "members" listesine canonical dahil tüm üyeleri ekle.
+
+JSON: { "groups": [ { "canonical_id": "id", "canonical_name": "AnaAd", "members": [{"id": "...", "name": "..."}] } ] }`,
         model: 'gpt_5_mini',
         response_json_schema: {
           type: 'object',
@@ -84,7 +89,7 @@ JSON: { "groups": [ { "canonical_id": "id", "canonical_name": "Ad", "members": [
         if (otherMembers.length === 0) continue;
 
         allMerges.push({
-          keep: { id: canonicalType.id, name: canonicalType.name },
+          keep: { id: canonicalType.id, name: canonicalType.name, main_type: group.canonical_name },
           remove: otherMembers.map(pt => ({ id: pt.id, name: pt.name }))
         });
 

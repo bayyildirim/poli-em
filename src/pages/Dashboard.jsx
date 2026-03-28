@@ -497,9 +497,9 @@ export default function Dashboard() {
                      {aiCleanupPreview.merges.map((merge, i) => (
                        <div key={i} className="p-3 border border-purple-100 rounded-lg bg-purple-50/50">
                          <div className="flex items-center gap-2 mb-2">
-                           <span className="text-xs font-bold text-purple-700 bg-purple-100 px-2 py-0.5 rounded">KORUNACAK</span>
-                           <span className="text-sm font-semibold">{merge.keep.name}</span>
-                         </div>
+                             <span className="text-xs font-bold text-purple-700 bg-purple-100 px-2 py-0.5 rounded">KORUNACAK</span>
+                             <span className="text-sm font-semibold text-yellow-600 bg-yellow-100 px-2 py-0.5 rounded">{merge.keep.main_type}</span>
+                           </div>
                          <div className="space-y-1 ml-2">
                            {merge.remove.map((r, j) => (
                              <div key={j} className="flex items-center gap-2 text-xs text-muted-foreground">

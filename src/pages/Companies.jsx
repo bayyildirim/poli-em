@@ -502,9 +502,9 @@ export default function Companies() {
                             <AlertCircle className="absolute -top-1 -right-1 w-3.5 h-3.5 text-amber-500" />
                           )}
                         </div>
-                        <div className="flex-1 min-w-0">
+                        <div className="flex-1">
                           <div className="flex items-start justify-between gap-2">
-                            <div className="flex-1">
+                            <div className="flex-1 break-words">
                               <p className="font-medium">{pt.name}</p>
                               {pt.description && <p className="text-xs text-muted-foreground mt-0.5">{pt.description}</p>}
                             </div>

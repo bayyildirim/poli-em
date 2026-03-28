@@ -402,6 +402,11 @@ JSON formatında döndür:
 
     const existingData = normalizeExistingExtractedData(record.extracted_data || {});
 
+    // Rerun'da description'ı sil, yeniden çıkartsın
+    if (rerun_batch_id) {
+      delete existingData['description'];
+    }
+
     // Allianz sağlık poliçelerinde düzenleme_tarihi her zaman çıkarılmalı
     const recCompanyName = (record.company_name || company?.name || '').toLocaleLowerCase('tr-TR');
     const recTypeName = (record.policy_type_name || policyType?.name || '').toLocaleLowerCase('tr-TR');

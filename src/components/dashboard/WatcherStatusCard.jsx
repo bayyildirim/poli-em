@@ -68,7 +68,8 @@ export default function WatcherStatusCard() {
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-bold truncate">{hb.watcher_id}</p>
                     <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${isOnline ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
-                      {isOnline ? '● Çevrimiçi' : '● Çevrimdışı'}
+                      <span>●</span>
+                      <span className="hidden sm:inline">{isOnline ? 'Çevrimiçi' : 'Çevrimdışı'}</span>
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">

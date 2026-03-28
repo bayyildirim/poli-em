@@ -551,12 +551,12 @@ export default function Companies() {
                         </div>
                       </div>
                     ))}
-                    </div>
-                    </div>
-                    )}
-                    </Card>
-                    );
-                    })}
+                  </div>
+                </div>
+              )}
+            </Card>
+          );
+        })}
       </div>
 
       {/* Company Modal */}

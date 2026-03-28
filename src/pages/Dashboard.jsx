@@ -405,6 +405,7 @@ export default function Dashboard() {
            <p className="text-muted-foreground text-sm mt-1">Şube üretim özeti ve performans analizi</p>
          </div>
          <div className="flex items-center gap-2 flex-wrap">
+           <WatcherStatusCard />
            <Button variant="outline" size="sm" onClick={handleFindDuplicates} className="text-xs">
              <AlertCircle className="w-4 h-4 mr-1" />
              <span className="hidden sm:inline">Çift Kayıtları Bul</span>
@@ -494,9 +495,6 @@ export default function Dashboard() {
            )}
          </DialogContent>
        </Dialog>
-
-      {/* Watcher Status */}
-      <WatcherStatusCard />
 
       {/* Mobile: Son Eklenen Poliçeler - sadece mobilde en üstte */}
       <div className="md:hidden">

@@ -483,29 +483,29 @@ export default function Companies() {
                       <p className="text-sm text-muted-foreground py-4 text-center">Bu şirket için PDF kaydı yok</p>
                     )}
                     {types.map(pt => (
-                      <div 
-                        key={pt.id}
-                        draggable={!pt.main_category}
-                        onDragStart={(e) => {
-                          e.dataTransfer.effectAllowed = 'move';
-                          e.dataTransfer.setData('typeId', pt.id);
-                          e.dataTransfer.setData('typeName', pt.name);
-                        }}
-                        className={`flex items-start gap-3 p-3 bg-card rounded-xl border transition-all ${
-                          pt.main_category 
-                            ? 'border-primary/30 bg-primary/5' 
-                            : 'border-border cursor-move hover:shadow-md hover:border-amber-300'
-                        }`}>
+                       <div 
+                         key={pt.id}
+                         draggable={!pt.main_category}
+                         onDragStart={(e) => {
+                           e.dataTransfer.effectAllowed = 'move';
+                           e.dataTransfer.setData('typeId', pt.id);
+                           e.dataTransfer.setData('typeName', pt.name);
+                         }}
+                         className={`flex items-stretch gap-3 p-3 bg-card rounded-xl border transition-all ${
+                           pt.main_category 
+                             ? 'border-primary/30 bg-primary/5' 
+                             : 'border-border cursor-move hover:shadow-md hover:border-amber-300'
+                         }`}>
                         <div className="relative">
                           <Tag className="w-4 h-4 text-primary mt-0.5 shrink-0" />
                           {!pt.main_category && (
                             <AlertCircle className="absolute -top-1 -right-1 w-3.5 h-3.5 text-amber-500" />
                           )}
                         </div>
-                        <div className="flex-1">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex-1 break-words">
-                              <p className="font-medium">{pt.name}</p>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium whitespace-pre-wrap break-words">{pt.name}</p>
                               {pt.description && <p className="text-xs text-muted-foreground mt-0.5">{pt.description}</p>}
                             </div>
                             {pt.main_category && (

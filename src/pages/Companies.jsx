@@ -477,21 +477,16 @@ export default function Companies() {
                 <div className="border-t border-border px-5 py-4 space-y-6 bg-muted/10">
                   {/* PDF'den çekilen Poliçe Türleri */}
                   <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">PDF'deki Poliçe Türleri</p>
-                      <div className="flex gap-2">
-                        {types.length > 1 && (
-                          <Button size="sm" variant="outline" onClick={() => openMergeModal(c)}>
-                            Birleştir
-                          </Button>
-                        )}
-                        {types.length > 1 && (
-                          <Button size="sm" variant="outline" onClick={() => openAiMergeModal(c)} className="border-purple-200 text-purple-700 hover:bg-purple-50">
-                            <Sparkles className="w-3.5 h-3.5 mr-1.5" /> AI ile Temizle
-                          </Button>
-                        )}
+                    {types.length > 1 && (
+                      <div className="flex gap-2 mb-3">
+                        <Button size="sm" variant="outline" onClick={() => openMergeModal(c)}>
+                          Birleştir
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => openAiMergeModal(c)} className="border-purple-200 text-purple-700 hover:bg-purple-50">
+                          <Sparkles className="w-3.5 h-3.5 mr-1.5" /> AI ile Temizle
+                        </Button>
                       </div>
-                    </div>
+                    )}
                     {types.length === 0 && (
                       <p className="text-sm text-muted-foreground py-4 text-center">Bu şirket için PDF kaydı yok</p>
                     )}

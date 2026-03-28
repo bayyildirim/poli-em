@@ -1,39 +1,69 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Bell } from 'lucide-react';
+import { Bell, Settings, Play } from 'lucide-react';
 
 const MAX_NOTIFICATIONS = 30;
+const SOUND_KEY = 'notificationSound';
+
+const SOUND_OPTIONS = [
+  { id: 'off', label: 'Sessiz' },
+  { id: 'ding', label: 'Ding (Tek nota)' },
+  { id: 'melody', label: 'Melodi (3 nota)' },
+  { id: 'double', label: 'Çift Ding' },
+  { id: 'rise', label: 'Yükselen' },
+  { id: 'fall', label: 'Alçalan' },
+  { id: 'beep', label: 'Elektronik Bip' },
+  { id: 'chime', label: 'Çan (Chime)' },
+  { id: 'pop', label: 'Pop' },
+  { id: 'alert', label: 'Uyarı' },
+];
+
+const playSound = (type) => {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const tone = (freq, start, dur, vol = 0.4, wave = 'sine') => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(vol, start + 0.02);
+      gain.gain.setValueAtTime(vol, start + dur - 0.08);
+      gain.gain.linearRampToValueAtTime(0, start + dur);
+      osc.start(start);
+      osc.stop(start + dur);
+    };
+    const t = ctx.currentTime;
+    if (type === 'off') return;
+    if (type === 'ding') { tone(880, t, 0.6); }
+    if (type === 'melody') { tone(880, t, 0.5); tone(1100, t + 0.55, 0.5); tone(1320, t + 1.1, 0.7); }
+    if (type === 'double') { tone(1047, t, 0.3); tone(1047, t + 0.4, 0.3); }
+    if (type === 'rise') { tone(440, t, 0.2); tone(550, t + 0.22, 0.2); tone(660, t + 0.44, 0.2); tone(880, t + 0.66, 0.3); }
+    if (type === 'fall') { tone(880, t, 0.2); tone(660, t + 0.22, 0.2); tone(550, t + 0.44, 0.2); tone(440, t + 0.66, 0.3); }
+    if (type === 'beep') { tone(1200, t, 0.1, 0.3, 'square'); tone(1200, t + 0.15, 0.1, 0.3, 'square'); }
+    if (type === 'chime') { tone(523, t, 0.8, 0.3); tone(659, t + 0.1, 0.7, 0.25); tone(784, t + 0.2, 0.9, 0.3); tone(1047, t + 0.35, 1.0, 0.2); }
+    if (type === 'pop') { tone(800, t, 0.05, 0.5, 'triangle'); tone(400, t + 0.05, 0.1, 0.3, 'triangle'); }
+    if (type === 'alert') { tone(987, t, 0.15, 0.4, 'sawtooth'); tone(987, t + 0.2, 0.15, 0.4, 'sawtooth'); tone(1318, t + 0.4, 0.3, 0.4, 'sawtooth'); }
+  } catch {}
+};
 
 export default function NotificationBell() {
   const [notifications, setNotifications] = useState([]);
   const [open, setOpen] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [selectedSound, setSelectedSound] = useState(() => localStorage.getItem(SOUND_KEY) || 'melody');
   const ref = useRef(null);
 
-  const playSound = () => {
-    try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const playTone = (freq, startTime, duration) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, startTime);
-        gain.gain.setValueAtTime(0, startTime);
-        gain.gain.linearRampToValueAtTime(0.4, startTime + 0.05);
-        gain.gain.setValueAtTime(0.4, startTime + duration - 0.1);
-        gain.gain.linearRampToValueAtTime(0, startTime + duration);
-        osc.start(startTime);
-        osc.stop(startTime + duration);
-      };
-      playTone(880, ctx.currentTime, 0.5);
-      playTone(1100, ctx.currentTime + 0.55, 0.5);
-      playTone(1320, ctx.currentTime + 1.1, 0.7);
-    } catch {}
+  const handleSoundChange = (id) => {
+    setSelectedSound(id);
+    localStorage.setItem(SOUND_KEY, id);
+    playSound(id);
   };
 
-  // Real-time subscription - yeni poliçe oluştuğunda bildirim ekle
+  // Real-time subscription
   useEffect(() => {
     const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
       if (event.type === 'create') {
@@ -47,22 +77,26 @@ export default function NotificationBell() {
         };
         setNotifications(prev => [notif, ...prev].slice(0, MAX_NOTIFICATIONS));
         setUnreadCount(c => c + 1);
-        playSound();
+        playSound(selectedSound);
       }
     });
     return unsubscribe;
-  }, []);
+  }, [selectedSound]);
 
   // Dışarı tıklayınca kapat
   useEffect(() => {
     const handleClick = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+      if (ref.current && !ref.current.contains(e.target)) {
+        setOpen(false);
+        setShowSettings(false);
+      }
     };
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
   const handleOpen = () => {
+    if (showSettings) { setShowSettings(false); return; }
     setOpen(o => !o);
     if (!open) {
       setUnreadCount(0);
@@ -78,7 +112,17 @@ export default function NotificationBell() {
   };
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative flex items-center gap-1">
+      {/* Settings button */}
+      <button
+        onClick={() => { setShowSettings(s => !s); setOpen(false); }}
+        className="flex items-center justify-center w-7 h-7 rounded-lg hover:bg-muted transition-colors"
+        title="Ses ayarları"
+      >
+        <Settings className="w-3.5 h-3.5 text-muted-foreground" />
+      </button>
+
+      {/* Bell button */}
       <button
         onClick={handleOpen}
         className="relative flex items-center justify-center w-9 h-9 rounded-lg hover:bg-muted transition-colors"
@@ -91,6 +135,41 @@ export default function NotificationBell() {
         )}
       </button>
 
+      {/* Settings panel */}
+      {showSettings && (
+        <div className="absolute right-0 top-11 w-64 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
+          <div className="px-4 py-3 border-b border-border">
+            <span className="font-semibold text-sm">Bildirim Sesi</span>
+          </div>
+          <div className="py-1 max-h-72 overflow-y-auto">
+            {SOUND_OPTIONS.map(opt => (
+              <div
+                key={opt.id}
+                className={`flex items-center justify-between px-4 py-2 cursor-pointer hover:bg-muted/50 transition-colors ${selectedSound === opt.id ? 'bg-primary/5' : ''}`}
+                onClick={() => handleSoundChange(opt.id)}
+              >
+                <div className="flex items-center gap-2">
+                  <div className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${selectedSound === opt.id ? 'border-primary' : 'border-muted-foreground/40'}`}>
+                    {selectedSound === opt.id && <div className="w-1.5 h-1.5 rounded-full bg-primary" />}
+                  </div>
+                  <span className="text-sm">{opt.label}</span>
+                </div>
+                {opt.id !== 'off' && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); playSound(opt.id); }}
+                    className="p-1 rounded hover:bg-muted transition-colors"
+                    title="Önizle"
+                  >
+                    <Play className="w-3 h-3 text-muted-foreground" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Notifications panel */}
       {open && (
         <div className="absolute right-0 top-11 w-80 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
           <div className="px-4 py-3 border-b border-border flex items-center justify-between">

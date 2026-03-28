@@ -224,10 +224,17 @@ export default function Companies() {
         pt.name.toLowerCase().trim() === lowercase
       );
       
+      // Get first matching record for description/subtitle from extracted_data
+      const firstRecord = policyRecords.find(r =>
+        r.company_id === companyId &&
+        r.policy_type_name?.toLowerCase().trim() === lowercase
+      );
+      
       if (!type) {
         type = {
           id: `temp_${originalName}`,
           name: originalName,
+          description: firstRecord?.extracted_data?.description || '',
           company_id: companyId,
           company_name: companyId,
           extraction_fields: []

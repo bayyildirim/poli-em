@@ -1,7 +1,15 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
-// Belirli bir şirketin poliçe türlerini LLM ile analiz edip benzer olanları birleştirir.
+// Belirli bir şirketin (veya tüm şirketlerin) poliçe türlerini LLM ile analiz edip benzer olanları birleştirir.
 // dry_run=true ile sadece öneri döner, dry_run=false ile gerçekten birleştirir.
+
+const parseEntityList = (raw) => {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    try { const p = JSON.parse(raw); return Array.isArray(p) ? p : (p?.items || p?.data || []); } catch (_) { return []; }
+  }
+  return raw?.items || raw?.data || [];
+};
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
@@ -12,35 +20,38 @@ Deno.serve(async (req) => {
 
   try {
     const user = await base44.auth.me();
+    console.log('[mergeSimilarPolicyTypes] user:', user?.email, 'role:', user?.role);
+
     if (!user || user.role !== 'admin') {
       return Response.json({ error: 'Forbidden: Admin access required', user_role: user?.role }, { status: 403 });
     }
 
-    // Tüm poliçe türlerini al
+    // Tüm poliçe türlerini al — extractPdfData'nın başarıyla kullandığı pattern
     const rawPolicyTypes = await base44.asServiceRole.entities.PolicyType.list();
-    console.log('[DEBUG] rawPolicyTypes type:', typeof rawPolicyTypes, Array.isArray(rawPolicyTypes), JSON.stringify(rawPolicyTypes)?.slice(0, 200));
-    const allPolicyTypes = Array.isArray(rawPolicyTypes) ? rawPolicyTypes : (rawPolicyTypes?.items || rawPolicyTypes?.data || []);
-    const filtered = company_id
-      ? allPolicyTypes.filter(pt => pt.company_id === company_id)
-      : allPolicyTypes;
+    console.log('[mergeSimilarPolicyTypes] rawPolicyTypes type:', typeof rawPolicyTypes, 'isArray:', Array.isArray(rawPolicyTypes));
+    const allPolicyTypes = parseEntityList(rawPolicyTypes);
+    const filtered = company_id ? allPolicyTypes.filter(pt => pt.company_id === company_id) : allPolicyTypes;
+
+    console.log('[mergeSimilarPolicyTypes] total:', allPolicyTypes.length, 'filtered:', filtered.length);
 
     if (filtered.length < 2) {
-      return Response.json({ message: 'Birleştirilecek yeterli poliçe türü yok.', merges: [] });
+      return Response.json({ message: 'Birleştirilecek yeterli poliçe türü yok.', merges: [], total_groups: 0 });
     }
 
     // LLM ile benzer olanları grupla
-    const names = filtered.map(pt => pt.name);
+    const names = filtered.map(pt => `${pt.id}|||${pt.name}`);
     const llmPrompt = `Aşağıdaki sigorta poliçesi türü adlarını incele. 
 Sadece yazım farklılığı, ek kelimeler (örn: "Katılım", "Sigortası", "Poliçesi") veya kısaltma farkı olan türleri AYNI grup içine koy.
 Gerçekten farklı ürünler AYRI gruplarda olmalı.
 
-Poliçe Türleri:
+Poliçe Türleri (format: ID|||Ad):
 ${names.map((n, i) => `${i + 1}. ${n}`).join('\n')}
 
-Her grup için en kısa/temiz olan adı "canonical" (ana ad) olarak seç.
+Her grup için en kısa/temiz olan adı "canonical_id" ve "canonical_name" olarak seç.
 Sadece 2 veya daha fazla üyesi olan grupları döndür.
+"members" listesine tüm üyelerin ID ve adını ekle (canonical dahil).
 
-JSON formatında: { "groups": [ { "canonical": "Ana Ad", "members": ["Ad1", "Ad2", ...] } ] }`;
+JSON formatında: { "groups": [ { "canonical_id": "id", "canonical_name": "Ad", "members": [{"id": "...", "name": "..."}] } ] }`;
 
     const llmResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
       prompt: llmPrompt,
@@ -53,8 +64,9 @@ JSON formatında: { "groups": [ { "canonical": "Ana Ad", "members": ["Ad1", "Ad2
             items: {
               type: 'object',
               properties: {
-                canonical: { type: 'string' },
-                members: { type: 'array', items: { type: 'string' } }
+                canonical_id: { type: 'string' },
+                canonical_name: { type: 'string' },
+                members: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' } } } }
               }
             }
           }
@@ -66,17 +78,14 @@ JSON formatında: { "groups": [ { "canonical": "Ana Ad", "members": ["Ad1", "Ad2
     const merges = [];
 
     for (const group of groups) {
-      if (!group.canonical || !group.members || group.members.length < 2) continue;
+      if (!group.canonical_id || !group.members || group.members.length < 2) continue;
 
-      // Canonical olan poliçe türünü bul (veya üyelerden ilkini kullan)
-      let canonicalType = filtered.find(pt => pt.name === group.canonical)
-        || filtered.find(pt => group.members.includes(pt.name));
-
+      const canonicalType = filtered.find(pt => pt.id === group.canonical_id);
       if (!canonicalType) continue;
 
       const otherMembers = group.members
-        .filter(m => m !== canonicalType.name)
-        .map(m => filtered.find(pt => pt.name === m))
+        .filter(m => m.id !== canonicalType.id)
+        .map(m => filtered.find(pt => pt.id === m.id))
         .filter(Boolean);
 
       if (otherMembers.length === 0) continue;
@@ -87,16 +96,15 @@ JSON formatında: { "groups": [ { "canonical": "Ana Ad", "members": ["Ad1", "Ad2
       });
 
       if (!dry_run) {
-        // Diğer poliçe türlerine ait kayıtları canonical türe yönlendir
         for (const oldType of otherMembers) {
-          const records = await base44.asServiceRole.entities.PolicyRecord.filter({ policy_type_id: oldType.id });
+          const rawRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ policy_type_id: oldType.id });
+          const records = parseEntityList(rawRecords);
           for (const record of records) {
             await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
               policy_type_id: canonicalType.id,
               policy_type_name: canonicalType.name
             });
           }
-          // Eski poliçe türünü sil
           await base44.asServiceRole.entities.PolicyType.delete(oldType.id);
         }
       }
@@ -107,7 +115,7 @@ JSON formatında: { "groups": [ { "canonical": "Ana Ad", "members": ["Ad1", "Ad2
       total_groups: merges.length,
       merges,
       message: dry_run
-        ? `${merges.length} birleştirme önerisi bulundu. Onaylamak için dry_run: false ile çalıştırın.`
+        ? `${merges.length} birleştirme önerisi bulundu.`
         : `${merges.length} grup başarıyla birleştirildi.`
     });
 

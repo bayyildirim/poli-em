@@ -33,6 +33,7 @@ const DEFAULT_VISIBLE_COLUMNS = [
   'file_name',
   'branch_name',
   'company_name',
+  'policy_type_name',
   { label: 'POLİÇE/ZEYİL', subColumns: ['police_zeyil_adi'] },
   { label: 'Poliçe No', subColumns: ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'] },
   { label: 'BRÜT PRİM', subColumns: ['prim'] }
@@ -934,12 +935,17 @@ export default function Policies() {
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'company_name') && (
-                  <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: '9%' }} onClick={() => handleSort('company_name')}>
-                    <div className="flex items-center gap-1">Şirket <SortIcon field="company_name" /></div>
-                  </th>
-                )}
+                   <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: '9%' }} onClick={() => handleSort('company_name')}>
+                     <div className="flex items-center gap-1">Şirket <SortIcon field="company_name" /></div>
+                   </th>
+                 )}
+                 {visibleColumns.find(c => c === 'policy_type_name') && (
+                   <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: '6%' }} onClick={() => handleSort('policy_type_name')}>
+                     <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
+                   </th>
+                 )}
 
-                {visibleColumns.filter(col => typeof col === 'object').map(col => {
+                 {visibleColumns.filter(col => typeof col === 'object').map(col => {
                    const label = col.label.trim().toLocaleLowerCase('tr-TR');
                    const isPrim = label.includes('prim') || label.includes('brüt');
                    const isPlaka = label.includes('plaka');
@@ -1002,10 +1008,23 @@ export default function Policies() {
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'company_name') && (
-                      <td className="py-1.5 px-3 text-muted-foreground">{r.company_name || '-'}</td>
-                    )}
+                       <td className="py-1.5 px-3 text-muted-foreground">{r.company_name || '-'}</td>
+                     )}
+                     {visibleColumns.find(c => c === 'policy_type_name') && (
+                       <td className="py-1.5 px-3">
+                         <span className={`text-xs font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>
+                           {Object.entries(typeGroups || {}).find(([, types]) => {
+                             const rName = (r.policy_type_name || '').toLocaleLowerCase('tr-TR');
+                             return types.some(t => {
+                               const tName = t.toLocaleLowerCase('tr-TR');
+                               return tName === rName || rName.includes(tName) || tName.includes(rName);
+                             });
+                           })?.[0] || r.policy_type_name || '-'}
+                         </span>
+                       </td>
+                     )}
 
-                    {visibleColumns.filter(col => typeof col === 'object').map(group => {
+                     {visibleColumns.filter(col => typeof col === 'object').map(group => {
                         const isPrimGroup = group.subColumns.some(sc => sc.includes('prim') || sc.includes('brut'));
                         const values = group.subColumns.map(subCol => r.extracted_data?.[subCol]).filter(v => v != null);
                         let displayValue = values.length > 0 ? String(values[0]) : "—";

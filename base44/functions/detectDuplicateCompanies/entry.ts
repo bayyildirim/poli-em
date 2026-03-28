@@ -30,7 +30,6 @@ Deno.serve(async (req) => {
     // Manual duplicate mapping (based on visual inspection)
     const duplicateMap = {
       'ankara': ['ANKARA ANONİM TÜRK SİGORTA ŞİRKETİ', 'ANKARA SİGORTA'],
-      'quick': ['QUICK SİGORTA', 'QUICK HAYAT'],
     };
 
     const duplicates = [];

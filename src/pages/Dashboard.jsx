@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
-import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight } from 'lucide-react';
+import { DialogFooter } from '@/components/ui/dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -54,6 +55,10 @@ export default function Dashboard() {
   const [showDuplicates, setShowDuplicates] = useState(false);
   const [duplicates, setDuplicates] = useState(null);
   const [loadingDuplicates, setLoadingDuplicates] = useState(false);
+  const [showAiCleanup, setShowAiCleanup] = useState(false);
+  const [aiCleanupLoading, setAiCleanupLoading] = useState(false);
+  const [aiCleanupPreview, setAiCleanupPreview] = useState(null);
+  const [aiCleanupApplying, setAiCleanupApplying] = useState(false);
 
   const mask = (val) => hideNumbers ? '•••••' : val;
 
@@ -89,6 +94,35 @@ export default function Dashboard() {
       duplicates
     });
     setShowDuplicates(true);
+  };
+
+  const handleOpenAiCleanup = async () => {
+    setAiCleanupPreview(null);
+    setShowAiCleanup(true);
+    setAiCleanupLoading(true);
+    try {
+      // dry_run=true, tüm şirketler (company_id yok)
+      const res = await base44.functions.invoke('mergeSimilarPolicyTypes', { dry_run: true });
+      setAiCleanupPreview(res.data);
+    } catch (e) {
+      toast.error('AI analizi başarısız: ' + (e?.message || 'Bilinmeyen hata'));
+      setShowAiCleanup(false);
+    } finally {
+      setAiCleanupLoading(false);
+    }
+  };
+
+  const handleApplyAiCleanup = async () => {
+    setAiCleanupApplying(true);
+    try {
+      await base44.functions.invoke('mergeSimilarPolicyTypes', { dry_run: false });
+      toast.success('Benzer poliçe türleri başarıyla birleştirildi!');
+      setShowAiCleanup(false);
+    } catch (e) {
+      toast.error('Birleştirme başarısız: ' + (e?.message || 'Bilinmeyen hata'));
+    } finally {
+      setAiCleanupApplying(false);
+    }
   };
 
   const handleDeleteDuplicate = async (recordId) => {
@@ -406,6 +440,11 @@ export default function Dashboard() {
          </div>
          <div className="flex items-center gap-2 flex-wrap">
            <WatcherStatusCard />
+           <Button variant="outline" size="sm" onClick={handleOpenAiCleanup} className="text-xs border-purple-200 text-purple-700 hover:bg-purple-50">
+             <Sparkles className="w-4 h-4 mr-1" />
+             <span className="hidden sm:inline">Türleri Temizle</span>
+             <span className="sm:hidden">Temizle</span>
+           </Button>
            <Button variant="outline" size="sm" onClick={handleFindDuplicates} className="text-xs">
              <AlertCircle className="w-4 h-4 mr-1" />
              <span className="hidden sm:inline">Çift Kayıtları Bul</span>
@@ -427,6 +466,70 @@ export default function Dashboard() {
            </Select>
          </div>
        </div>
+
+       {/* AI Cleanup Modal */}
+       <Dialog open={showAiCleanup} onOpenChange={setShowAiCleanup}>
+         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+           <DialogHeader>
+             <DialogTitle className="flex items-center gap-2">
+               <Sparkles className="w-5 h-5 text-purple-600" />
+               AI ile Benzer Poliçe Türlerini Birleştir
+             </DialogTitle>
+           </DialogHeader>
+           {aiCleanupLoading ? (
+             <div className="flex flex-col items-center justify-center py-12 gap-3">
+               <Loader2 className="w-8 h-8 animate-spin text-purple-500" />
+               <p className="text-sm text-muted-foreground">Tüm poliçe türleri analiz ediliyor...</p>
+             </div>
+           ) : aiCleanupPreview ? (
+             <div className="space-y-4">
+               {aiCleanupPreview.total_groups === 0 ? (
+                 <div className="text-center py-8">
+                   <p className="text-green-600 font-medium text-lg">✓ Temizlenecek bir şey yok</p>
+                   <p className="text-sm text-muted-foreground mt-1">Tüm poliçe türleri zaten temiz görünüyor.</p>
+                 </div>
+               ) : (
+                 <>
+                   <p className="text-sm text-muted-foreground">
+                     AI <strong>{aiCleanupPreview.total_groups} grup</strong> benzer poliçe türü tespit etti:
+                   </p>
+                   <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+                     {aiCleanupPreview.merges.map((merge, i) => (
+                       <div key={i} className="p-3 border border-purple-100 rounded-lg bg-purple-50/50">
+                         <div className="flex items-center gap-2 mb-2">
+                           <span className="text-xs font-bold text-purple-700 bg-purple-100 px-2 py-0.5 rounded">KORUNACAK</span>
+                           <span className="text-sm font-semibold">{merge.keep.name}</span>
+                         </div>
+                         <div className="space-y-1 ml-2">
+                           {merge.remove.map((r, j) => (
+                             <div key={j} className="flex items-center gap-2 text-xs text-muted-foreground">
+                               <ArrowRight className="w-3 h-3 text-red-400 shrink-0" />
+                               <span className="line-through text-red-500">{r.name}</span>
+                               <span>→ silinecek, kayıtları aktarılacak</span>
+                             </div>
+                           ))}
+                         </div>
+                       </div>
+                     ))}
+                   </div>
+                   <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded p-2">
+                     ⚠️ Bu işlem geri alınamaz. Silinen türlere ait tüm poliçe kayıtları korunan türe aktarılır.
+                   </p>
+                 </>
+               )}
+             </div>
+           ) : null}
+           <DialogFooter>
+             <Button variant="outline" onClick={() => setShowAiCleanup(false)}>İptal</Button>
+             {aiCleanupPreview?.total_groups > 0 && (
+               <Button onClick={handleApplyAiCleanup} disabled={aiCleanupApplying} className="bg-purple-600 hover:bg-purple-700 text-white">
+                 {aiCleanupApplying ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Sparkles className="w-4 h-4 mr-2" />}
+                 Uygula ve Birleştir
+               </Button>
+             )}
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
 
        {/* Çift Kayıtlar Modali */}
        <Dialog open={showDuplicates} onOpenChange={setShowDuplicates}>

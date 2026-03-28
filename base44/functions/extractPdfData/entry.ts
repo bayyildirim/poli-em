@@ -374,11 +374,20 @@ JSON formatında döndür:
         policyType.extraction_fields = STANDARD_EXTRACTION_FIELDS;
       }
 
+      // Set policy_type_name from extracted_data using extracted_name_source
+      let extractedPolicyTypeName = policyType.name;
+      if (policyType.extracted_name_source && record.extracted_data) {
+        const sourceValue = record.extracted_data[policyType.extracted_name_source];
+        if (hasMeaningfulValue(sourceValue)) {
+          extractedPolicyTypeName = sourceValue;
+        }
+      }
+
       await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         company_id: company.id,
         company_name: company.name,
         policy_type_id: policyType.id,
-        policy_type_name: policyType.name,
+        policy_type_name: extractedPolicyTypeName,
         extraction_status: 'processing',
         extraction_error: null
       }));
@@ -525,8 +534,18 @@ JSON formatında döndür:
       });
     }
 
+    // Set policy_type_name from extracted_data using extracted_name_source
+    let finalPolicyTypeName = policyType.name;
+    if (policyType.extracted_name_source && normalizedData) {
+      const sourceValue = normalizedData[policyType.extracted_name_source];
+      if (hasMeaningfulValue(sourceValue)) {
+        finalPolicyTypeName = sourceValue;
+      }
+    }
+
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
       extracted_data: normalizedData,
+      policy_type_name: finalPolicyTypeName,
       extraction_status: 'completed',
       extraction_error: null
     });

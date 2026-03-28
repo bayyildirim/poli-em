@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import NotificationBell from '@/components/NotificationBell';
 
 const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'operator', 'viewer'] },
@@ -131,15 +132,17 @@ export default function Layout() {
       {/* Main */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top bar (mobile) */}
-        <header className="lg:hidden flex items-center gap-3 px-4 py-3 bg-card border-b border-border">
+        <header className="flex items-center gap-3 px-4 py-3 bg-card border-b border-border lg:justify-end">
           <Button
             variant="ghost"
             size="icon"
+            className="lg:hidden"
             onClick={() => setSidebarOpen(true)}
           >
             <Menu className="w-5 h-5" />
           </Button>
-          <span className="font-semibold text-foreground">PoliçeVeri</span>
+          <span className="font-semibold text-foreground lg:hidden flex-1">PoliçeVeri</span>
+          <NotificationBell />
         </header>
 
         <main className="flex-1 overflow-y-auto">

@@ -4,7 +4,7 @@
   "properties": {
     "name": {
       "type": "string",
-      "description": "Poli\u00e7e t\u00fcr\u00fc ad\u0131 (Kasko, Trafik, Dask, Konut, Sa\u011fl\u0131k vb.)"
+      "description": "Poli\u00e7e Ad\u0131 Tan\u0131m\u0131 (PDF'den \u00e7\u0131kar\u0131lan spesifik poli\u00e7e ad\u0131)"
     },
     "company_id": {
       "type": "string",
@@ -14,9 +14,14 @@
       "type": "string",
       "description": "\u015eirket ad\u0131 (denormalize)"
     },
+    "extracted_name_source": {
+      "type": "string",
+      "description": "PDF'den \u00e7\u0131kar\u0131lan veride poli\u00e7e ad\u0131n\u0131 i\u00e7eren alan\u0131n anahtar\u0131 (\u00f6rn: 'description', 'policy_title')",
+      "nullable": true
+    },
     "main_category": {
       "type": "string",
-      "description": "Poli\u00e7e t\u00fcr\u00fcn\u00fcn ana kategorisi (kullan\u0131c\u0131 taraf\u0131ndan tan\u0131mlanabilir)"
+      "description": "Geni\u015f kategori (Ara\u00e7 Sigortalar\u0131, Sa\u011fl\u0131k Sigortalar\u0131 vb.)"
     },
     "extraction_fields": {
       "type": "array",
@@ -44,7 +49,7 @@
           },
           "extraction_hint": {
             "type": "string",
-            "description": "AI'ya yard\u0131mc\u0131 ipucu (\u00f6rn: 'Poli\u00e7e numaras\u0131 genellikle sa\u011f \u00fcst k\u00f6\u015fede bulunur')"
+            "description": "AI'ya yard\u0131mc\u0131 ipucu"
           },
           "is_required": {
             "type": "boolean",

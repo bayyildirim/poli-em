@@ -481,6 +481,13 @@ JSON formatında döndür:
       return `- ${f.label} (key: "${f.key}"): ${typeDesc}${hint ? ' | İpucu: ' + hint : ''}`;
     }).join('\n');
 
+    // Always add description field if not already present
+    const hasDescriptionField = missingFields.some(f => f.key === 'description');
+    const currencyAndDescFields = [];
+    if (!hasDescriptionField && !hasMeaningfulValue(getExistingFieldValue(existingData, 'description'))) {
+      currencyAndDescFields.push('- description (key: "description"): Poliçe başlığı veya türü (örn: "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK SİGORTA POLİÇESİ")');
+    }
+
     const currencyDescriptions = [];
     if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi'))) {
       currencyDescriptions.push('- para_birimi (key: "para_birimi"): Poliçenin para birimi (TRY, EUR, USD vb.). Eğer açıkça belirtilmemişse TRY yaz.');
@@ -489,7 +496,7 @@ JSON formatında döndür:
       currencyDescriptions.push('- kur (key: "kur"): Poliçede yazılı döviz kuru (sayısal değer). Örn: "1 EUR = 38.50 TL" ise 38.50 yaz. TRY ise 1 yaz. Ödeme planı tablosunda veya poliçe detaylarında bulunabilir.');
     }
 
-    const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyDescriptions].filter(Boolean).join('\n')}\n\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;
+    const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}\n\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;
 
     const responseProperties = { ...properties };
     if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi'))) {
@@ -497,6 +504,9 @@ JSON formatında döndür:
     }
     if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'kur'))) {
       responseProperties.kur = { type: 'number', description: 'Döviz kuru (TRY için 1)' };
+    }
+    if (!hasDescriptionField && !hasMeaningfulValue(getExistingFieldValue(existingData, 'description'))) {
+      responseProperties.description = { type: 'string', description: 'Poliçe başlığı veya türü' };
     }
 
     const result = await base44.asServiceRole.integrations.Core.InvokeLLM({

@@ -47,10 +47,44 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTogglingTemplate, setIsTogglingTemplate] = useState(false);
 
+  const normalizeText = (value = '') => String(value).trim().toLowerCase()
+    .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
+    .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
+    .replace(/[^a-z0-9]/g, '');
+
   const handleToggleTemplate = async () => {
     setIsTogglingTemplate(true);
     try {
       const newValue = !record.is_approved_template;
+
+      if (newValue) {
+        const desc = record.extracted_data?.description;
+        if (!desc) {
+          toast.error('Poliçe açıklaması/başlığı boş olamaz. Lütfen önce YZ ile analiz edin.');
+          setIsTogglingTemplate(false);
+          return;
+        }
+
+        const existingTemplates = await base44.entities.PolicyRecord.filter({
+          company_id: record.company_id,
+          is_approved_template: true
+        });
+
+        const matchingTemplates = existingTemplates.filter(t => t.id !== record.id && normalizeText(t.extracted_data?.description) === normalizeText(desc));
+
+        if (matchingTemplates.length > 0) {
+          const confirmed = window.confirm('Bu şirket ve poliçe başlığı için zaten onaylı bir şablon var. Eski şablonun onayı kaldırılarak bu poliçe yeni referans yapılsın mı?');
+          if (!confirmed) {
+            setIsTogglingTemplate(false);
+            return;
+          }
+          // Unapprove old ones
+          for (const old of matchingTemplates) {
+            await base44.entities.PolicyRecord.update(old.id, { is_approved_template: false });
+          }
+        }
+      }
+
       await base44.entities.PolicyRecord.update(record.id, { is_approved_template: newValue });
       setRecord(prev => ({...prev, is_approved_template: newValue}));
       toast.success(newValue ? 'Referans şablon olarak onaylandı' : 'Referans şablon işareti kaldırıldı');

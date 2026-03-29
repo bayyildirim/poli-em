@@ -545,47 +545,27 @@ JSON formatında döndür:
     }
 
     let referenceInfo = '';
-    if (company || policyType) {
+    if (company) {
       try {
-        let query = { is_approved_template: true };
-        if (company && company.id) {
-          query.company_id = company.id;
-        } else if (policyType && policyType.id) {
-          query.policy_type_id = policyType.id;
-        }
+        const detectedTitleNorm = normalizeText(detectionResult?.document_title || getExistingFieldValue(existingData, 'description') || '');
         
-        // Fetch up to 30 templates for this company to give variety
-        const referenceRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter(query, '-updated_date', 30));
+        const referenceRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ 
+          company_id: company.id, 
+          is_approved_template: true 
+        }, '-updated_date', 100));
         
-        const validRefs = referenceRecords.filter(r => r.extracted_data && Object.keys(r.extracted_data).length > 0);
-
-        if (validRefs.length > 0) {
-          // Sort to prioritize templates that match the current policy_type_id (ana tür) if available
-          validRefs.sort((a, b) => {
-             if (policyType && a.policy_type_id === policyType.id && b.policy_type_id !== policyType.id) return -1;
-             if (policyType && a.policy_type_id !== policyType.id && b.policy_type_id === policyType.id) return 1;
-             return 0;
-          });
-          
-          // Get distinct templates based on description to maximize variety
-          const distinctRefs = [];
-          const seenDescriptions = new Set();
-          
-          for (const ref of validRefs) {
-            const desc = (ref.extracted_data?.description || ref.policy_type_name || 'Bilinmeyen Tür').trim().toLowerCase();
-            if (!seenDescriptions.has(desc)) {
-              seenDescriptions.add(desc);
-              distinctRefs.push(ref);
-            }
-            if (distinctRefs.length >= 10) break; // Take up to 10 distinct examples
+        let matchingTemplate = null;
+        for (const tmpl of referenceRecords) {
+          const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
+          if (tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle))) {
+             matchingTemplate = tmpl;
+             break; // Take the most recent one that matches
           }
-          
-          referenceInfo = `\n\nÖRNEK REFERANS VERİLER (Bu şirkete ait daha önce onaylanmış başarılı çıkarma örnekleri. İncelediğin belgenin türüne/başlığına en çok benzeyen spesifik örneği bul ve veri çıkarma formatı olarak o örneği rehber al):\n`;
-          distinctRefs.forEach((ref, idx) => {
-             const desc = ref.extracted_data?.description || ref.policy_type_name || 'Bilinmeyen Tür';
-             referenceInfo += `\n--- Örnek ${idx+1} (Spesifik Poliçe Türü: ${desc}) ---\n${JSON.stringify(ref.extracted_data, null, 2)}\n`;
-          });
-          referenceInfo += `\n`;
+        }
+
+        if (matchingTemplate && matchingTemplate.extracted_data) {
+          referenceInfo = `\n\nÖRNEK REFERANS VERİ (Bu şirket ve poliçe başlığı için onaylanmış TEK referans şablon. Lütfen veri çıkarma formatı olarak SADECE bu örneği rehber al):\n`;
+          referenceInfo += `\n${JSON.stringify(matchingTemplate.extracted_data, null, 2)}\n\n`;
         }
       } catch (e) {
         console.error('Error fetching reference template:', e);

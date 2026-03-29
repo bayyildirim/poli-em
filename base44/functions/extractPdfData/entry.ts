@@ -174,7 +174,7 @@ const isStaleRerun = (record, rerunBatchId) => {
 };
 
 const determineFinalStatus = async (base44, record, companyId, companyName, dataToSave, detectedTitle, policyTypeName) => {
-  if (record.is_approved_template) return { status: 'completed', error: null };
+  if (record.is_approved_template) return { status: 'completed', error: null, used_template_number: record.template_number };
   
   const finalTitleNorm = normalizeText(dataToSave.description || detectedTitle || '');
   if (!companyId) return { status: 'failed', error: 'Şirket bulunamadı.' };
@@ -185,23 +185,27 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
   }, null, 100));
   
   let hasMatchingTemplate = false;
+  let matchingTemplateNum = null;
   for (const tmpl of templates) {
     const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
     const titleMatch = tmplTitle && finalTitleNorm && (tmplTitle === finalTitleNorm || tmplTitle.includes(finalTitleNorm) || finalTitleNorm.includes(tmplTitle));
     if (titleMatch) {
        hasMatchingTemplate = true;
+       matchingTemplateNum = tmpl.template_number;
        break;
     }
   }
   
-  if (!hasMatchingTemplate) {
+  const finalTemplateNumber = record.used_template_number || matchingTemplateNum;
+
+  if (!hasMatchingTemplate || !finalTemplateNumber) {
     return {
       status: 'pending_template',
-      error: `Şirket: ${companyName} | Tür/Başlık: ${dataToSave.description || detectedTitle || policyTypeName} için henüz referans şablon yok. Lütfen kontrol edip 'Referans Yap' butonuna basın.`
+      error: `Şirket: ${companyName} | Tür/Başlık: ${dataToSave.description || detectedTitle || policyTypeName} için referans şablon yok veya şablon numarası eksik. Lütfen kontrol edip 'Referans Yap' butonuna basın.`
     };
   }
   
-  return { status: 'completed', error: null };
+  return { status: 'completed', error: null, used_template_number: finalTemplateNumber };
 };
 
 const processNextPendingRecord = async (base44, currentRecordId) => {
@@ -603,11 +607,14 @@ JSON formatında döndür:
 
       const statusInfo = await determineFinalStatus(base44, latestRecordBeforeSkipComplete, company?.id || latestRecordBeforeSkipComplete.company_id, company?.name || latestRecordBeforeSkipComplete.company_name, existingData, null, policyType?.name || latestRecordBeforeSkipComplete.policy_type_name);
 
-      await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+      const updatePayload = {
         extracted_data: existingData,
         extraction_status: statusInfo.status,
         extraction_error: statusInfo.error
-      });
+      };
+      if (statusInfo.used_template_number) updatePayload.used_template_number = statusInfo.used_template_number;
+
+      await base44.asServiceRole.entities.PolicyRecord.update(record_id, updatePayload);
       await processNextPendingRecord(base44, record_id);
 
       return Response.json({
@@ -791,12 +798,15 @@ JSON formatında döndür:
 
     const statusInfo = await determineFinalStatus(base44, latestRecordBeforeComplete, company?.id || latestRecordBeforeComplete.company_id, company?.name || latestRecordBeforeComplete.company_name, normalizedData, null, finalPolicyTypeName);
 
-    await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+    const updateFinalPayload = {
       extracted_data: normalizedData,
       policy_type_name: finalPolicyTypeName,
       extraction_status: statusInfo.status,
       extraction_error: statusInfo.error
-    });
+    };
+    if (statusInfo.used_template_number) updateFinalPayload.used_template_number = statusInfo.used_template_number;
+
+    await base44.asServiceRole.entities.PolicyRecord.update(record_id, updateFinalPayload);
     await processNextPendingRecord(base44, record_id);
 
     return Response.json({ success: true, extracted_data: normalizedData });

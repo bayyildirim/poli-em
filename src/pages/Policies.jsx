@@ -120,8 +120,10 @@ export default function Policies() {
   }, []);
 
   // Real-time subscription for PolicyRecord changes
+  const isRetryingRef = useRef(false);
   useEffect(() => {
     const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
+      if (isRetryingRef.current) return; // Ignore updates during retry
       if (event.type === 'create') {
         setRecords(prev => [event.data, ...prev]);
       } else if (event.type === 'update') {
@@ -159,6 +161,7 @@ export default function Policies() {
     }
 
     retryLocksRef.current.add(record.id);
+    isRetryingRef.current = true;
     setProcessingIds(prev => new Set([...prev, record.id]));
 
     try {
@@ -174,6 +177,8 @@ export default function Policies() {
       
       if (res.data?.success || res.data?.skipped) {
         toast.success('Yapay zeka analizi baştan yapılarak tüm veriler çekildi');
+        await wait(1000);
+        isRetryingRef.current = false;
         loadData();
       } else {
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
@@ -182,6 +187,7 @@ export default function Policies() {
       toast.error('Hata: ' + e.message);
       await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'failed', extraction_error: e.message });
       await wait(500);
+      isRetryingRef.current = false;
       loadData();
     } finally {
       retryLocksRef.current.delete(record.id);

@@ -508,8 +508,8 @@ JSON formatında döndür:
           query.policy_type_id = policyType.id;
         }
         
-        // Fetch up to 15 templates for this company to give variety
-        const referenceRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter(query, '-updated_date', 15));
+        // Fetch up to 30 templates for this company to give variety
+        const referenceRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter(query, '-updated_date', 30));
         
         const validRefs = referenceRecords.filter(r => r.extracted_data && Object.keys(r.extracted_data).length > 0);
 
@@ -521,10 +521,21 @@ JSON formatında döndür:
              return 0;
           });
           
-          const topRefs = validRefs.slice(0, 5); // Take top 5 examples
+          // Get distinct templates based on description to maximize variety
+          const distinctRefs = [];
+          const seenDescriptions = new Set();
+          
+          for (const ref of validRefs) {
+            const desc = (ref.extracted_data?.description || ref.policy_type_name || 'Bilinmeyen Tür').trim().toLowerCase();
+            if (!seenDescriptions.has(desc)) {
+              seenDescriptions.add(desc);
+              distinctRefs.push(ref);
+            }
+            if (distinctRefs.length >= 10) break; // Take up to 10 distinct examples
+          }
           
           referenceInfo = `\n\nÖRNEK REFERANS VERİLER (Bu şirkete ait daha önce onaylanmış başarılı çıkarma örnekleri. İncelediğin belgenin türüne/başlığına en çok benzeyen spesifik örneği bul ve veri çıkarma formatı olarak o örneği rehber al):\n`;
-          topRefs.forEach((ref, idx) => {
+          distinctRefs.forEach((ref, idx) => {
              const desc = ref.extracted_data?.description || ref.policy_type_name || 'Bilinmeyen Tür';
              referenceInfo += `\n--- Örnek ${idx+1} (Spesifik Poliçe Türü: ${desc}) ---\n${JSON.stringify(ref.extracted_data, null, 2)}\n`;
           });

@@ -235,7 +235,7 @@ Deno.serve(async (req) => {
     body = await req.json();
   } catch (_) {}
 
-  const { record_id, file_url, internal_secret, rerun_batch_id, force_extract, force_reextract_all } = body;
+  const { record_id, file_url, internal_secret, rerun_batch_id, force_extract, force_reextract_all, ai_prompt, police_zeyil_adi } = body;
 
   try {
     const isInternalCall = internal_secret && internal_secret === Deno.env.get('AGENT_SECRET_TOKEN');
@@ -686,7 +686,13 @@ JSON formatında döndür:
         if (matchingTemplate && matchingTemplate.extracted_data) {
           referenceInfo = `\n\nÖRNEK REFERANS VERİ (Bu şirket ve poliçe başlığı için onaylanmış TEK referans şablon. Lütfen veri çıkarma formatı olarak SADECE bu örneği rehber al):\n`;
           referenceInfo += `\n${JSON.stringify(matchingTemplate.extracted_data, null, 2)}\n\n`;
-          
+
+          // Şablonun AI notunu kullan (eğer poliçenin özel notu yoksa)
+          if (matchingTemplate.ai_prompt && !finalAiPrompt) {
+            // finalAiPrompt tanımlı olmaması için erken kontrol yapıyoruz ama burada tekrar kontrol etiyoruz
+            console.log('[TEMPLATE AI PROMPT] Şablondan AI notu kullanılıyor:', matchingTemplate.template_number);
+          }
+
           // Kullanılan şablon numarasını kaydet
           if (matchingTemplate.template_number) {
             await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
@@ -699,7 +705,16 @@ JSON formatında döndür:
       }
     }
 
-    const customNote = record.ai_prompt ? `\n\n⚠️ BU POLİÇE İÇİN ÖZEL TALİMAT (öncelikli uygula):\n${record.ai_prompt}` : '';
+    // Öncelik sırası: Frontend input > Poliçe kaydı > Şablon
+    let finalAiPrompt = ai_prompt && ai_prompt.trim() ? ai_prompt : record.ai_prompt;
+    
+    // Eğer poliçenin kendi notu yoksa ve matching template varsa, şablonun notunu kullan
+    if (!finalAiPrompt && matchedTemplate && matchedTemplate.ai_prompt) {
+      finalAiPrompt = matchedTemplate.ai_prompt;
+      console.log('[TEMPLATE AI PROMPT] Şablondan AI notu kullanılıyor:', matchedTemplate.template_number);
+    }
+    
+    const customNote = finalAiPrompt ? `\n\n⚠️ BU POLİÇE İÇİN ÖZEL TALİMAT (öncelikli uygula):\n${finalAiPrompt}` : '';
 
     const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50 veya eksi ise -15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;
 
@@ -731,6 +746,11 @@ JSON formatında döndür:
     const normalizedData = normalizeExistingExtractedData(mergedData);
 
     // Satış ve İptal zeyillerinde özel kurallar
+    // Frontend'den gelen değer varsa (yeniden sorgulama sırasında) bunu kullan
+    if (police_zeyil_adi && police_zeyil_adi.trim()) {
+      normalizedData.police_zeyil_adi = police_zeyil_adi.trim();
+    }
+
     const zeyilAdiNorm = normalizeText(normalizedData.police_zeyil_adi);
     const descNorm = normalizeText(normalizedData.description);
     const typeNameNorm = normalizeText(policyType?.name);

@@ -610,7 +610,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           {showPdf && (
             <div className="flex-1 min-w-0 h-full relative">
               <iframe
-                src={`https://docs.google.com/viewer?url=${encodeURIComponent(record.file_url)}&embedded=true`}
+                src={`${record.file_url}${pdfSearchText ? `#search=${encodeURIComponent(pdfSearchText)}` : ''}`}
                 className="w-full h-full rounded-lg border border-border bg-white"
                 title="Poliçe PDF"
               />

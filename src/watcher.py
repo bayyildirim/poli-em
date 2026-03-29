@@ -28,7 +28,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
 SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatabase"
 SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
 HEARTBEAT_URL = "https://pdf-pulse-track.base44.app/api/functions/watcherHeartbeat"
-WATCHER_VERSION = "watcher-v2026.03.29-15"
+WATCHER_VERSION = "watcher-v2026.03.27-14"
 HEARTBEAT_INTERVAL = 60  # saniye
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
 REQUEST_GAP_SECONDS = 2.5
@@ -98,41 +98,54 @@ class PDFEventHandler(FileSystemEventHandler):
         self.processing = set()
     
     def on_created(self, event):
-        if event.is_directory or not event.src_path.lower().endswith('.pdf'):
+        if event.is_directory:
             return
+        
+        if not event.src_path.lower().endswith('.pdf'):
+            return
+        
         file_path = event.src_path
-        threading.Thread(target=self._process_created, args=(file_path,), daemon=True).start()
-
-    def _process_created(self, file_path):
         if file_path in self.processing:
             return
+        
         self.processing.add(file_path)
+        
+        # Wait for file to be fully written
+        if not wait_for_file_ready(file_path):
+            print(f"[WARN] Dosya yazılması timeout: {os.path.basename(file_path)}")
+            self.processing.discard(file_path)
+            return
+        
         try:
-            if not wait_for_file_ready(file_path):
-                print(f"[WARN] Dosya yazılması timeout: {os.path.basename(file_path)}")
-                return
             self.upload_pdf(file_path)
         finally:
             self.processing.discard(file_path)
     
     def on_moved(self, event):
-        if event.is_directory or not event.dest_path.lower().endswith('.pdf'):
+        if event.is_directory:
             return
-        threading.Thread(target=self._process_moved, args=(event.src_path, event.dest_path), daemon=True).start()
-
-    def _process_moved(self, src_path, dest_path):
+        
+        if not event.dest_path.lower().endswith('.pdf'):
+            return
+        
+        dest_path = event.dest_path
         if dest_path in self.processing:
             return
+        
         self.processing.add(dest_path)
+        time.sleep(2)
+        
         try:
-            time.sleep(2)
-            old_name = os.path.basename(src_path)
+            old_name = os.path.basename(event.src_path)
             new_name = os.path.basename(dest_path)
             print(f"[RENAME/MOVE] {old_name} → {new_name}")
             
+            # Dosya adı güncelleme dene
             if self.update_file_record(old_name, new_name):
+                # Başarılı ise yapılacak hiçbir şey yok
                 return
             
+            # Güncellemeler başarısız olursa, eski kaydı sil ve yeni yükle
             print(f"[FALLBACK] Update başarısız, eski kayıt siliniyor ve yeni yükleniyor...")
             if self.delete_file_record(old_name):
                 self.upload_pdf(dest_path)
@@ -142,11 +155,15 @@ class PDFEventHandler(FileSystemEventHandler):
             self.processing.discard(dest_path)
     
     def on_deleted(self, event):
-        if event.is_directory or not event.src_path.lower().endswith('.pdf'):
+        if event.is_directory:
             return
+        
+        if not event.src_path.lower().endswith('.pdf'):
+            return
+        
         file_name = os.path.basename(event.src_path)
         print(f"[DELETE] {file_name} silindi")
-        threading.Thread(target=self.delete_file_record, args=(file_name,), daemon=True).start()
+        self.delete_file_record(file_name)
     
     def update_file_record(self, old_file_name, new_file_name):
         try:

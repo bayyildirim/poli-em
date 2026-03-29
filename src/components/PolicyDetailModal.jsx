@@ -19,7 +19,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt sigorta primi', is_required: false }
 ];
 
-export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], onClose, onRefresh }) {
+export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], typeGroups = {}, onClose, onRefresh }) {
   const [record, setRecord] = useState(initialRecord);
   const [isUpdatingType, setIsUpdatingType] = useState(false);
   const [editingZeyil, setEditingZeyil] = useState(false);
@@ -33,7 +33,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [newTypeName, setNewTypeName] = useState('');
   const [isCreatingType, setIsCreatingType] = useState(false);
 
-  const uniqueTypeNames = Array.from(new Set(policyTypes.map(pt => pt.name))).filter(Boolean).sort((a, b) => a.localeCompare(b, 'tr'));
+  const uniqueTypeNames = Object.keys(typeGroups || {}).sort((a, b) => a.localeCompare(b, 'tr'));
+  // Eğer hiç ana tür grubu yoksa, mevcut poliçe türü isimlerinden fallback olarak getir
+  if (uniqueTypeNames.length === 0) {
+    const existingNames = Array.from(new Set(policyTypes.map(pt => pt.name))).filter(Boolean);
+    uniqueTypeNames.push(...existingNames.sort((a, b) => a.localeCompare(b, 'tr')));
+  }
 
   const [editingField, setEditingField] = useState(null);
   const [fieldValues, setFieldValues] = useState(record.extracted_data || {});

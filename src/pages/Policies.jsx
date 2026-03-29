@@ -1167,6 +1167,7 @@ export default function Policies() {
           record={selectedRecord}
           policyTypes={policyTypes}
           companies={companies}
+          typeGroups={typeGroups}
           onClose={() => setSelectedRecord(null)}
           onRefresh={loadData}
         />

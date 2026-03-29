@@ -933,7 +933,9 @@ export default function Policies() {
                    );
                  })}
 
-                <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '7%' }}>DURUM</th>
+                <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '7%' }} onClick={() => handleSort('extraction_status')}>
+                  <div className="flex items-center gap-0.5">DURUM <SortIcon field="extraction_status" /></div>
+                </th>
                 <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '7%' }} onClick={() => handleSort('created_date')}>
                   <div className="flex items-center gap-0.5">TARİH <SortIcon field="created_date" /></div>
                 </th>

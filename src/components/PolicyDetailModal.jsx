@@ -324,9 +324,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     } catch { }
                   }
 
-                  navigator.clipboard.writeText(searchText);
                   setPdfSearchText(searchText);
-                  toast.success(`"${searchText}" kopyalandı! PDF içinde Ctrl+F / Cmd+F ile arayabilirsiniz.`);
+                  toast.info(`PDF yenileniyor ve aranıyor: ${searchText}`);
                 }
               }}
               title="Kopyalamak ve PDF'te aramak için tıklayın"
@@ -372,9 +371,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 className="font-semibold text-sm cursor-pointer hover:underline underline-offset-4"
                 onClick={() => {
                   if (record.company_name) {
-                    navigator.clipboard.writeText(record.company_name);
                     setPdfSearchText(record.company_name);
-                    toast.success(`"${record.company_name}" kopyalandı! PDF içinde Ctrl+F / Cmd+F ile arayabilirsiniz.`);
+                    toast.info(`PDF yenileniyor ve aranıyor: ${record.company_name}`);
                   }
                 }}
                 title="Kopyalamak ve PDF'te aramak için tıklayın"
@@ -581,7 +579,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           {showPdf && (
             <div className="flex-1 min-w-0 h-full">
               <iframe
-                src={`${record.file_url}${pdfSearchText ? `#search="${encodeURIComponent(pdfSearchText)}"` : ''}`}
+                key={pdfSearchText ? `pdf-${pdfSearchText}` : 'pdf-default'}
+                src={pdfSearchText ? `${record.file_url.split('#')[0]}#search=${encodeURIComponent(pdfSearchText)}` : record.file_url}
                 className="w-full h-full rounded-lg border border-border bg-white"
                 title="Poliçe PDF"
               />

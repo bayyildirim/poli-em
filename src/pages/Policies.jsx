@@ -675,7 +675,16 @@ export default function Policies() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tüm Şirketler</SelectItem>
-                {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                {companies.map(c => (
+                  <SelectItem key={c.id} value={c.id} className="flex items-center gap-2">
+                    <div className={`w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center bg-gradient-to-br ${
+                      ['from-blue-500 to-blue-600', 'from-emerald-500 to-emerald-600', 'from-amber-500 to-amber-600', 'from-purple-500 to-purple-600', 'from-pink-500 to-pink-600', 'from-cyan-500 to-cyan-600', 'from-indigo-500 to-indigo-600', 'from-rose-500 to-rose-600'][companies.indexOf(c) % 8]
+                    }`}>
+                      {c.name.charAt(0).toUpperCase()}
+                    </div>
+                    <span>{c.name}</span>
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <Select value={filterType} onValueChange={setFilterType}>

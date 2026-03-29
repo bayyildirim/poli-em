@@ -623,6 +623,9 @@ JSON formatında döndür:
       });
     }
 
+    // Öncelik sırası: Frontend input > Poliçe kaydı > Şablon
+    let finalAiPrompt = (ai_prompt && ai_prompt.trim()) || record.ai_prompt || (matchedTemplate?.ai_prompt);
+
     // Build JSON schema for extraction
     const properties = {};
     for (const field of missingFields) {
@@ -639,9 +642,6 @@ JSON formatında döndür:
       }
       properties[field.key] = fieldSchema;
     }
-
-    // Öncelik sırası: Frontend input > Poliçe kaydı > Şablon
-    let finalAiPrompt = (ai_prompt && ai_prompt.trim()) || record.ai_prompt || (matchedTemplate?.ai_prompt);
     
     if (matchedTemplate?.ai_prompt && !ai_prompt && !record.ai_prompt) {
       console.log('[TEMPLATE AI PROMPT] Şablondan AI notu kullanılıyor:', matchedTemplate.template_number);

@@ -911,7 +911,7 @@ export default function Policies() {
                        onClick={() => sortKey && handleSort(sortKey)}
                      >
                        <div className={`flex items-center gap-1 ${isPrim ? 'justify-end' : ''}`}>
-                         {col.label}
+                         {col.label.trim()}
                          {sortKey && <SortIcon field={sortKey} />}
                        </div>
                      </th>

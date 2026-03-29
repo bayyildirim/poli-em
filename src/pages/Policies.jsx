@@ -1040,7 +1040,7 @@ export default function Policies() {
                       </div>
                     </td>
                     <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
-                      {r.created_date ? new Date(r.created_date).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}
+                      {r.created_date ? new Date(r.created_date).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '-'}
                     </td>
                     <td className="py-2.5 px-3">
                       <div className="flex items-center gap-0.5">

@@ -972,7 +972,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Yükleme Tarihi</p>
-                <p className="font-medium mt-0.5">{record.created_date ? new Date(record.created_date).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}</p>
+                <p className="font-medium mt-0.5">{record.created_date ? new Date(record.created_date).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '-'}</p>
               </div>
             </div>
           )}

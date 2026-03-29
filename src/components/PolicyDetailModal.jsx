@@ -42,8 +42,32 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const fields = policyType?.extraction_fields || [];
   const policeNoVariants = ['yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
 
+  const labelMap = {
+    company_name: 'Şirket',
+    policy_type_name: 'Ana Tür',
+    police_zeyil_adi: 'Poliçe/Zeyil',
+    baslangic_tarihi: 'Başlangıç',
+    başlangıç_tarihi: 'Başlangıç',
+    bitis_tarihi: 'Bitiş',
+    bitiş_tarihi: 'Bitiş',
+    adi_soyadi: 'Sigortalı',
+    adı_soyadı: 'Sigortalı',
+    sigortali_adi: 'Sigortalı',
+    sigortalı_adı: 'Sigortalı',
+    police_no: 'Poliçe No',
+    plaka: 'Plaka',
+    arac_plaka: 'Plaka',
+    araç_plaka: 'Plaka',
+    brüt_prim: 'Brüt Prim',
+    prim: 'Prim',
+    düzenleme_tarihi: 'Düzenleme Tarihi',
+    para_birimi: 'Para Birimi',
+    kur: 'Kur',
+  };
+
   const getFieldLabel = (key) => {
     if (policeNoVariants.includes(key.toLowerCase())) return 'Poliçe No';
+    if (labelMap[key]) return labelMap[key];
     const f = fields.find(f => f.key === key);
     return f?.label || key;
   };

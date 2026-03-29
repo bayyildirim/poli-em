@@ -51,6 +51,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [fieldValues, setFieldValues] = useState(record.extracted_data || {});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTogglingTemplate, setIsTogglingTemplate] = useState(false);
+  const [showCompanyTemplates, setShowCompanyTemplates] = useState(false);
+  const [companyTemplates, setCompanyTemplates] = useState([]);
 
   useEffect(() => {
     if (!editingField) {
@@ -625,15 +627,45 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <p className="text-[11px] font-semibold opacity-60 mb-1">ŞİRKET</p>
               <p 
                 className="font-semibold text-sm cursor-pointer hover:underline underline-offset-4"
-                onClick={() => {
+                onClick={async () => {
                   if (record.company_name) {
                     copyToClipboard(record.company_name);
                   }
+                  if (record.company_id) {
+                    const templates = await base44.entities.PolicyTemplate.filter({ company_id: record.company_id });
+                    setCompanyTemplates(templates || []);
+                    setShowCompanyTemplates(!showCompanyTemplates);
+                  }
                 }}
-                title="Kopyalamak ve PDF'te aramak için tıklayın"
+                title="Kopyalamak ve referans şablonları görmek için tıklayın"
               >
                 {record.company_name || 'Veri Yok'}
               </p>
+              {showCompanyTemplates && companyTemplates.length > 0 && (
+                <div className="mt-3 pt-3 border-t border-slate-200/50 space-y-2">
+                  <p className="text-[10px] font-semibold text-slate-600 uppercase">Kayıtlı Referans Şablonlar</p>
+                  <div className="space-y-1.5">
+                    {companyTemplates.map(template => (
+                      <div key={template.id} className="text-[11px] p-2 bg-amber-50 border border-amber-200 rounded text-slate-700">
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          <span className="bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded text-[9px] font-semibold">
+                            {template.template_number}
+                          </span>
+                        </div>
+                        <div className="truncate font-medium" title={template.policy_type_name}>{template.policy_type_name}</div>
+                        {template.extracted_data?.description && (
+                          <div className="text-[10px] text-slate-600 mt-0.5 truncate" title={template.extracted_data.description}>
+                            {template.extracted_data.description}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {companyTemplates.length === 0 && (
+                    <p className="text-[10px] text-slate-500 italic">Bu şirket için kayıtlı referans şablon yok</p>
+                  )}
+                </div>
+              )}
             </div>
             
             <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('anatur')}`}>

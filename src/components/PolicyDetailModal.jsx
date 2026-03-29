@@ -20,7 +20,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt sigorta primi', is_required: false }
 ];
 
-export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], typeGroups = {}, isTemplateMode = false, onClose, onRefresh }) {
+export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], typeGroups = {}, globalMainTypes = [], isTemplateMode = false, onClose, onRefresh }) {
   const entityAPI = isTemplateMode ? base44.entities.PolicyTemplate : base44.entities.PolicyRecord;
   const [record, setRecord] = useState(initialRecord);
   const [isUpdatingType, setIsUpdatingType] = useState(false);
@@ -37,23 +37,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [selectedTypeName, setSelectedTypeName] = useState('');
   const [newTypeName, setNewTypeName] = useState('');
   const [isCreatingType, setIsCreatingType] = useState(false);
-
-  const [globalMainTypes, setGlobalMainTypes] = useState([]);
-
-  useEffect(() => {
-    const fetchMainTypes = async () => {
-      try {
-        const user = await base44.auth.me();
-        if (!user) return;
-        const settings = await base44.entities.UserSettings.filter({ user_email: user.email, page: 'companies' });
-        if (settings && settings.length > 0 && settings[0].column_groups) {
-          const groups = JSON.parse(settings[0].column_groups);
-          setGlobalMainTypes(Object.keys(groups).sort((a, b) => a.localeCompare(b, 'tr')));
-        }
-      } catch (e) {}
-    };
-    fetchMainTypes();
-  }, []);
 
   const uniqueTypeNames = globalMainTypes.length > 0 ? globalMainTypes : Object.keys(typeGroups || {}).sort((a, b) => a.localeCompare(b, 'tr'));
 

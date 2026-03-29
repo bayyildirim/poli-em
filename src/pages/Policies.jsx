@@ -1204,14 +1204,15 @@ export default function Policies() {
       </Card>
 
       {selectedRecord && (
-        <PolicyDetailModal
-          record={selectedRecord}
-          policyTypes={policyTypes}
-          companies={companies}
-          typeGroups={typeGroups}
-          onClose={() => setSelectedRecord(null)}
-          onRefresh={loadData}
-        />
+       <PolicyDetailModal
+         record={selectedRecord}
+         policyTypes={policyTypes}
+         companies={companies}
+         typeGroups={typeGroups}
+         globalMainTypes={globalMainTypes}
+         onClose={() => setSelectedRecord(null)}
+         onRefresh={loadData}
+       />
       )}
 
       {showUpload && (

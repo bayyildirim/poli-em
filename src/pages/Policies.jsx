@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus } from 'lucide-react';
+import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -61,6 +61,7 @@ export default function Policies() {
   const [showUpload, setShowUpload] = useState(false);
   const [processingIds, setProcessingIds] = useState(new Set());
   const [bulkRetrying, setBulkRetrying] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const [columnGroups, setColumnGroups] = useState(DEFAULT_COLUMN_GROUPS);
   const [typeGroups, setTypeGroups] = useState({});
   const [visibleColumns, setVisibleColumns] = useState(DEFAULT_VISIBLE_COLUMNS);
@@ -335,6 +336,20 @@ export default function Policies() {
       if (record.extraction_status === 'completed' && hasEmptyColumns(record)) return true;
       return false;
     });
+  };
+
+  const handleStopAll = async () => {
+    if (!window.confirm('İşleniyor ve bekleyen tüm kayıtlar durdurulacak. Emin misiniz?')) return;
+    setStopping(true);
+    try {
+      const res = await base44.functions.invoke('stopExtractions', {});
+      toast.success(res.data.message || 'Durduruldu');
+      await loadData();
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+    } finally {
+      setStopping(false);
+    }
   };
 
   const handleBulkRetry = async () => {
@@ -836,7 +851,8 @@ export default function Policies() {
             {(user?.role === 'admin' || user?.role === 'operator') && (() => {
               const retryableCount = getRetryableRecords().length;
               return (
-                <Button
+                <>
+                  <Button
                   variant="outline"
                   size="sm"
                   onClick={handleBulkRetry}
@@ -847,6 +863,17 @@ export default function Policies() {
                   <RefreshCw className={`w-4 h-4 ${bulkRetrying ? 'animate-spin' : ''}`} />
                   {bulkRetrying ? 'Toplu Yeniden Çalıştırılıyor...' : `Toplu Yeniden Çalıştır${retryableCount > 0 ? ` (${retryableCount})` : ''}`}
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleStopAll}
+                  disabled={stopping}
+                  className="gap-2 border-red-200 text-red-700 hover:bg-red-50"
+                >
+                  <StopCircle className={`w-4 h-4 ${stopping ? 'animate-spin' : ''}`} />
+                  {stopping ? 'Durduruluyor...' : 'Durdur'}
+                </Button>
+              </>
               );
             })()}
             <Button

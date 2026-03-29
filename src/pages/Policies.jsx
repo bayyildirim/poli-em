@@ -174,13 +174,14 @@ export default function Policies() {
       
       if (res.data?.success || res.data?.skipped) {
         toast.success('Yapay zeka analizi baştan yapılarak tüm veriler çekildi');
-        setTimeout(() => loadData(), 1500);
+        loadData();
       } else {
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
       }
     } catch (e) {
       toast.error('Hata: ' + e.message);
       await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'failed', extraction_error: e.message });
+      await wait(500);
       loadData();
     } finally {
       retryLocksRef.current.delete(record.id);

@@ -50,25 +50,49 @@ const MAX_CONCURRENT_EXTRACTIONS = 5;
 const getReferenceData = async (base44, forceRefresh = false) => {
   const now = Date.now();
 
-  if (!forceRefresh && referenceCache.companies && referenceCache.policyTypes && referenceCache.expiresAt > now) {
+  if (!forceRefresh && referenceCache.companies && referenceCache.policyTypes && referenceCache.globalCategories && referenceCache.expiresAt > now) {
     return {
       companies: referenceCache.companies,
-      policyTypes: referenceCache.policyTypes
+      policyTypes: referenceCache.policyTypes,
+      globalCategories: referenceCache.globalCategories
     };
   }
 
-  const [companies, policyTypes] = await Promise.all([
+  const [companies, policyTypes, userSettings] = await Promise.all([
     withRateLimitRetry(() => base44.asServiceRole.entities.Company.list()),
-    withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.list())
+    withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.list()),
+    withRateLimitRetry(() => base44.asServiceRole.entities.UserSettings.filter({ page: 'companies' }))
   ]);
+
+  let globalCategories = [];
+  if (userSettings && userSettings.length > 0) {
+    // Collect all unique keys from type_groups across all settings
+    const keys = new Set();
+    userSettings.forEach(s => {
+      try {
+        if (s.type_groups) {
+          const parsed = JSON.parse(s.type_groups);
+          Object.keys(parsed).forEach(k => keys.add(k));
+        }
+      } catch (e) {}
+    });
+    globalCategories = Array.from(keys);
+  }
+
+  // Fallback to basic types if no custom groups are defined
+  if (globalCategories.length === 0) {
+    globalCategories = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat', 'Yabancı Sağlık', 'Kritik Destek'].map(t => t.toLocaleUpperCase('tr-TR'));
+  }
 
   referenceCache.companies = companies || [];
   referenceCache.policyTypes = policyTypes || [];
+  referenceCache.globalCategories = globalCategories;
   referenceCache.expiresAt = now + REFERENCE_CACHE_TTL;
 
   return {
     companies: referenceCache.companies,
-    policyTypes: referenceCache.policyTypes
+    policyTypes: referenceCache.policyTypes,
+    globalCategories: referenceCache.globalCategories
   };
 };
 
@@ -245,39 +269,38 @@ Deno.serve(async (req) => {
       const referenceData = await getReferenceData(base44);
       const companies = Array.isArray(referenceData.companies) ? referenceData.companies : [];
       const allPolicyTypes = Array.isArray(referenceData.policyTypes) ? referenceData.policyTypes : [];
+      const globalCategories = referenceData.globalCategories || [];
       
       // Build indexed lists for LLM to pick by ID (avoids string matching issues)
       const companiesIndexed = companies.map((c, i) => ({ idx: i + 1, id: c.id, name: c.name }));
-      const typesIndexed = allPolicyTypes.map((t, i) => ({ idx: i + 1, id: t.id, name: t.name, company_id: t.company_id }));
 
       const companiesList = companiesIndexed.map(c => `${c.idx}. [ID:${c.id}] ${c.name}`).join('\n');
-      const typesList = typesIndexed.map(t => `${t.idx}. [ID:${t.id}] ${t.name}`).join('\n');
+      const categoriesList = globalCategories.map((c, i) => `${i + 1}. ${c}`).join('\n');
 
       const detectionPrompt = `Bu bir sigorta poliçesi PDF belgesidir.
 
 GÖREV:
 1. Bu poliçeyi düzenleyen sigorta şirketini belirle ve aşağıdaki LİSTEDEN eşleşeni seç. Eşleşen varsa o kaydın ID'sini döndür. Yoksa şirket adını yaz.
-2. Bu poliçenin ANA TÜRÜNÜ belirle ve aşağıdaki LİSTEDEN en uygun olanı seç. 
+2. Bu poliçenin ANA TÜRÜNÜ belirle ve aşağıdaki İZİN VERİLEN ANA TÜRLER listesinden en uygun olanını SEÇ. 
 3. Poliçenin tam adını/başlığını (örn: "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK KATILIM SİGORTA POLİÇESİ") birebir aslına uygun şekilde çıkar.
 
 ÇOK ÖNEMLİ KURALLAR (ANA TÜR SEÇİMİ İÇİN):
-- POLİÇE TÜRLERİ listesinde 'TRAFİK', 'KASKO', 'DASK', 'SAĞLIK', 'KONUT', 'İŞYERİ' gibi KISA ve GENEL ana tür adları varsa, belgenin uzun başlığına bakılmaksızın MUTLAKA bu KISA ANA TÜRÜ seçmelisin!
-- ÖRNEK: Belge başlığı "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK SİGORTASI" ise ve listede "TRAFİK" veya "TRAFİK SİGORTASI" varsa, kesinlikle "TRAFİK" olanın ID'sini döndür! Listede uzun isimli benzer bir kayıt olsa bile kısa ve genel olan (TRAFİK vb.) seçilmelidir.
+- POLİÇE ANA TÜRÜ OLARAK KESİNLİKLE "İZİN VERİLEN ANA TÜRLER" LİSTESİNDEKİ BİR İSMİ BİREBİR KULLANMALISIN. YENİ İSİM UYDURMA.
+- ÖRNEK: Belge başlığı "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK SİGORTASI" ise ve listede "TRAFİK" varsa, tür olarak kesinlikle "TRAFİK" döndür! 
 - ÖRNEK: Belge "Genişletilmiş Kasko Poliçesi" ise listeden "KASKO" seç.
-- Eşleşen kısa tür varsa MUTLAKA o ID'yi döndür, sadece gerçekten eşleşmiyorsa yeni tür ismi yaz.
+- Uzun isimli başlıklar yerine sistemin kısa ve genel kategorilerini kullan.
 
 Sigorta Şirketleri:
 ${companiesList}
 
-Poliçe Türleri:
-${typesList}
+İzin Verilen Ana Türler (BUNLARDAN BİRİNİ SEÇ):
+${categoriesList}
 
 JSON formatında döndür:
 {
   "company_id": "eşleşen şirket ID'si veya null",
   "company_name": "eşleşme yoksa şirket adı, eşleşme varsa boş bırak",
-  "policy_type_id": "eşleşen tür ID'si veya null",
-  "policy_type_name": "eşleşme yoksa tür adı, eşleşme varsa boş bırak",
+  "policy_type_name": "İzin verilen ana türlerden seçilen tür adı",
   "document_title": "poliçenin tam başlığı"
 }`;
 
@@ -289,7 +312,6 @@ JSON formatında döndür:
           properties: {
             company_id: { type: 'string' },
             company_name: { type: 'string' },
-            policy_type_id: { type: 'string' },
             policy_type_name: { type: 'string' },
             document_title: { type: 'string' }
           }
@@ -317,19 +339,11 @@ JSON formatında döndür:
         console.error(`[AUTO-CREATE COMPANY] Eşleşme bulunamadı: "${companyName}" — otomatik şirket oluşturma kapatıldı.`);
       }
 
-      // Resolve policy type — ID match first (most reliable)
-      if (detectionResult.policy_type_id) {
-        policyType = allPolicyTypes.find(pt => pt.id === detectionResult.policy_type_id);
-        if (policyType) {
-          console.log(`[ID-MATCH TYPE] "${detectionResult.policy_type_id}" → "${policyType.name}" eşleştirildi`);
-        }
-      }
-
-      // Fallback: string matching within company types
-      if (!policyType) {
-        const companyPolicyTypes = company ? allPolicyTypes.filter(pt => pt.company_id === company.id) : allPolicyTypes;
-        const rawTypeName = detectionResult.policy_type_name || '';
+      // Resolve policy type
+      if (company && detectionResult.policy_type_name) {
+        const rawTypeName = detectionResult.policy_type_name.trim();
         const detectedTypeNorm = normalizeText(rawTypeName);
+        const companyPolicyTypes = allPolicyTypes.filter(pt => pt.company_id === company.id);
 
         policyType = companyPolicyTypes.find(pt => normalizeText(pt.name) === detectedTypeNorm)
           || companyPolicyTypes.find(pt => normalizeText(pt.name).includes(detectedTypeNorm) && detectedTypeNorm.length > 5)
@@ -337,12 +351,27 @@ JSON formatında döndür:
 
         if (policyType) {
           console.log(`[STRING-MATCH TYPE] "${rawTypeName}" → "${policyType.name}" eşleştirildi`);
+        } else if (rawTypeName && globalCategories.some(c => normalizeText(c) === detectedTypeNorm)) {
+          // If the LLM picked a valid global category but the company doesn't have it yet, auto-create it!
+          console.log(`[AUTO-CREATE TYPE] Company "${company.name}" için "${rawTypeName}" türü oluşturuluyor...`);
+          try {
+            policyType = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.create({
+              name: rawTypeName.toUpperCase(),
+              company_id: company.id,
+              company_name: company.name,
+              extraction_fields: STANDARD_EXTRACTION_FIELDS
+            }));
+            // Update cache
+            referenceCache.expiresAt = 0; // invalidate cache
+          } catch (e) {
+            console.error(`[AUTO-CREATE TYPE] Hata:`, e);
+          }
         }
       }
 
       if (!policyType) {
         const rawTypeName = detectionResult.policy_type_name || null;
-        console.error(`[AUTO-CREATE TYPE] Eşleşme bulunamadı: "${rawTypeName}" — otomatik tür oluşturma kapatıldı.`);
+        console.error(`[AUTO-CREATE TYPE] Eşleşme bulunamadı: "${rawTypeName}"`);
       }
 
       const latestRecordBeforeStaging = await getPolicyRecord(base44, record_id);

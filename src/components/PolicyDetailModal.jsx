@@ -38,9 +38,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [newTypeName, setNewTypeName] = useState('');
   const [isCreatingType, setIsCreatingType] = useState(false);
 
-  const uniqueTypeNames = globalMainTypes && globalMainTypes.length > 0 
+  const defaultTypeNames = ['Trafik Sigortası', 'Kasko Poliçesi', 'Sağlık Sigortası', 'Hayat Sigortası', 'Konut Sigortası'];
+  const uniqueTypeNames = (globalMainTypes && globalMainTypes.length > 0) 
     ? globalMainTypes 
-    : Object.keys(typeGroups || {}).sort((a, b) => a.localeCompare(b, 'tr'));
+    : (Object.keys(typeGroups || {}).length > 0 
+      ? Object.keys(typeGroups || {}).sort((a, b) => a.localeCompare(b, 'tr'))
+      : defaultTypeNames);
 
   const [editingField, setEditingField] = useState(null);
   const [fieldValues, setFieldValues] = useState(record.extracted_data || {});

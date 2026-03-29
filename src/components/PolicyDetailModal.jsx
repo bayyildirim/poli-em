@@ -187,15 +187,43 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               {/* Extracted data preview */}
               {record.extracted_data && Object.keys(record.extracted_data).length > 0 && (
                 <div className="bg-white border border-amber-200 rounded-lg p-3 space-y-1.5">
-                  <p className="text-xs font-semibold text-amber-900 mb-2">Tanımlanması Gereken Veriler</p>
-                  {Object.entries(record.extracted_data)
-                    .filter(([, v]) => v != null && v !== '')
-                    .map(([key, value]) => (
-                      <div key={key} className="flex items-start gap-2 text-xs">
-                        <span className="text-amber-700/70 shrink-0 w-28 truncate" title={key}>{key}</span>
-                        <span className="font-medium text-amber-900 break-all">{String(value)}</span>
-                      </div>
-                    ))}
+                  <p className="text-xs font-semibold text-amber-900 mb-2">PDF'den Çıkarılan Veriler</p>
+                  {(() => {
+                    const labelMap = {
+                      company_name: 'Şirket',
+                      sirket: 'Şirket',
+                      policy_type_name: 'Ana Tür',
+                      police_zeyil_adi: 'Poliçe/Zeyil',
+                      baslangic_tarihi: 'Başlangıç',
+                      başlangıç_tarihi: 'Başlangıç',
+                      bitis_tarihi: 'Bitiş',
+                      adi_soyadi: 'Sigortalı',
+                      adı_soyadı: 'Sigortalı',
+                      sigortali_adi: 'Sigortalı',
+                      sigortalı_adı: 'Sigortalı',
+                      police_no: 'Poliçe No',
+                      yenileme_no: 'Poliçe No',
+                      zeyil_no: 'Poliçe No',
+                      plaka: 'Plaka',
+                      arac_plaka: 'Plaka',
+                      araç_plaka: 'Plaka',
+                      brüt_prim: 'Brüt Prim',
+                      prim: 'Prim',
+                      düzenleme_tarihi: 'Düzenleme Tarihi',
+                      para_birimi: 'Para Birimi',
+                      kur: 'Kur',
+                    };
+                    return Object.entries(record.extracted_data)
+                      .filter(([, v]) => v != null && v !== '')
+                      .map(([key, value]) => (
+                        <div key={key} className="flex items-start gap-2 text-xs">
+                          <span className="text-amber-700/70 shrink-0 w-28 truncate" title={key}>
+                            {labelMap[key] || key}
+                          </span>
+                          <span className="font-medium text-amber-900 break-all">{String(value)}</span>
+                        </div>
+                      ));
+                  })()}
                 </div>
               )}
 

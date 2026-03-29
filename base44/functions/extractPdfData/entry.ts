@@ -257,14 +257,14 @@ Deno.serve(async (req) => {
 
 GÖREV:
 1. Bu poliçeyi düzenleyen sigorta şirketini belirle ve aşağıdaki LİSTEDEN eşleşeni seç. Eşleşen varsa o kaydın ID'sini döndür. Yoksa şirket adını yaz.
-2. Bu poliçenin türünü belirle ve aşağıdaki LİSTEDEN en yakın anlamsal eşleşeni seç. 
+2. Bu poliçenin ANA TÜRÜNÜ belirle ve aşağıdaki LİSTEDEN en uygun olanı seç. 
 3. Poliçenin tam adını/başlığını (örn: "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK KATILIM SİGORTA POLİÇESİ") birebir aslına uygun şekilde çıkar.
 
-ÖNEMLİ KURALLAR:
-- Aynı anlama gelen türleri EŞLEŞTİR: "Karayolları Motorlu Araçlar Zorunlu Mali Sorumluluk Sigortası" = "Trafik Sigortası" = "ZMSS" = "ZMS Poliçesi" vb. hepsi AYNI türdür.
-- Küçük yazım farkı, ek kelime (Katılım, Poliçesi, Sigortası vb.), büyük/küçük harf farkı ÖNEMSIZ - eşleştir.
-- Sadece gerçekten FARKLI bir sigorta ürünü ise (örn: Kasko ≠ Trafik) yeni tür olarak belirt.
-- Eşleşen tür varsa MUTLAKA o ID'yi döndür, yeni tür OLUŞTURMA.
+ÇOK ÖNEMLİ KURALLAR (ANA TÜR SEÇİMİ İÇİN):
+- POLİÇE TÜRLERİ listesinde 'TRAFİK', 'KASKO', 'DASK', 'SAĞLIK', 'KONUT', 'İŞYERİ' gibi KISA ve GENEL ana tür adları varsa, belgenin uzun başlığına bakılmaksızın MUTLAKA bu KISA ANA TÜRÜ seçmelisin!
+- ÖRNEK: Belge başlığı "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK SİGORTASI" ise ve listede "TRAFİK" veya "TRAFİK SİGORTASI" varsa, kesinlikle "TRAFİK" olanın ID'sini döndür! Listede uzun isimli benzer bir kayıt olsa bile kısa ve genel olan (TRAFİK vb.) seçilmelidir.
+- ÖRNEK: Belge "Genişletilmiş Kasko Poliçesi" ise listeden "KASKO" seç.
+- Eşleşen kısa tür varsa MUTLAKA o ID'yi döndür, sadece gerçekten eşleşmiyorsa yeni tür ismi yaz.
 
 Sigorta Şirketleri:
 ${companiesList}

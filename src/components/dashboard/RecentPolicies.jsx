@@ -60,7 +60,8 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '-';
-    const date = new Date(dateStr);
+    const isoStr = String(dateStr).includes('Z') ? dateStr : dateStr + 'Z';
+    const date = new Date(isoStr);
     if (isNaN(date.getTime())) return '-';
     
     const istanbulTime = new Date(date.getTime() + 3 * 60 * 60 * 1000);

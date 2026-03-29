@@ -732,12 +732,13 @@ JSON formatında döndür:
     const responseProperties = { ...properties };
     // Her zaman police_zeyil_adi ekle - SADECE tanımlı seçeneklerle enum olarak
     const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği', 'Satış'];
+    const zeyilDescription = finalAiPrompt 
+      ? `⚠️ ÖNEMLİ TALIMAT: ${finalAiPrompt} | Seçenekler: ${ZEYIL_OPTIONS.join(', ')}`
+      : `Seçenekler: ${ZEYIL_OPTIONS.join(', ')}`;
     responseProperties.police_zeyil_adi = {
       type: 'string',
       enum: ZEYIL_OPTIONS,
-      description: finalAiPrompt 
-        ? `${finalAiPrompt}`
-        : 'Poliçe durumu'
+      description: zeyilDescription
     };
     if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi'))) {
       responseProperties.para_birimi = { type: 'string', description: 'Para birimi kodu (TRY, EUR, USD vb.)' };

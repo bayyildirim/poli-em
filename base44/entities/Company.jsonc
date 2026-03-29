@@ -1,0 +1,25 @@
+{
+  "name": "Company",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Sigorta \u015firketi ad\u0131"
+    },
+    "code": {
+      "type": "string",
+      "description": "K\u0131sa kod"
+    },
+    "logo_url": {
+      "type": "string",
+      "description": "\u015eirket logosu URL'i"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

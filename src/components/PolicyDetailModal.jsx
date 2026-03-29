@@ -177,8 +177,17 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       });
 
       if (!isTemplateMode) {
-        await entityAPI.update(record.id, { used_template_number: newNumber });
-        setRecord(prev => ({...prev, used_template_number: newNumber}));
+        await entityAPI.update(record.id, { 
+          used_template_number: newNumber,
+          extraction_status: 'completed',
+          extraction_error: null
+        });
+        setRecord(prev => ({
+          ...prev, 
+          used_template_number: newNumber,
+          extraction_status: 'completed',
+          extraction_error: null
+        }));
       }
 
       // Resume pending_template records

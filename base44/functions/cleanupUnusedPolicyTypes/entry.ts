@@ -16,9 +16,17 @@ Deno.serve(async (req) => {
     });
 
     let globalMainTypes = [];
-    if (settings && settings.length > 0 && settings[0].column_groups) {
-      const groups = JSON.parse(settings[0].column_groups);
-      globalMainTypes = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'tr'));
+    if (settings && settings.length > 0) {
+      // Try type_groups first
+      if (settings[0].type_groups) {
+        const groups = JSON.parse(settings[0].type_groups);
+        globalMainTypes = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'tr'));
+      }
+      // Fallback to column_groups
+      if (globalMainTypes.length === 0 && settings[0].column_groups) {
+        const groups = JSON.parse(settings[0].column_groups);
+        globalMainTypes = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'tr'));
+      }
     }
 
     if (globalMainTypes.length === 0) {

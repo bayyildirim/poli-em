@@ -820,6 +820,11 @@ JSON formatında döndür:
           normalizedData[pk] = -Math.abs(normalizedData[pk]);
         }
       });
+    } else if (zeyilAdiNorm.includes('adres') || zeyilAdiNorm.includes('plaka') || zeyilAdiNorm.includes('bedel') || zeyilAdiNorm.includes('vade') || zeyilAdiNorm.includes('tecdit') || zeyilAdiNorm.includes('sigortalı')) {
+      // Adres Değişikliği, Plaka Değişikliği, Bedel Değişikliği vb. zeyillerde prim 0 olur
+      ['prim', 'brüt_prim', 'prim_tutarı'].forEach(pk => {
+        normalizedData[pk] = 0;
+      });
     }
 
     // Allianz sağlık poliçelerinde düzenleme tarihini başlangıç tarihi olarak kullan (normalize sonrası)

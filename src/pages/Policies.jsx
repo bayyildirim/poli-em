@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import CompanyLogo from '@/components/CompanyLogo';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -674,21 +675,15 @@ export default function Policies() {
                 <SelectValue placeholder="Şirket" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tüm Şirketler</SelectItem>
-                {companies.map(c => (
-                  <SelectItem key={c.id} value={c.id} className="flex items-center gap-2">
-                    {c.logo_url ? (
-                      <img src={c.logo_url} alt={c.name} className="w-6 h-6 rounded object-cover" />
-                    ) : (
-                      <div className={`w-6 h-6 rounded text-white text-xs font-bold flex items-center justify-center bg-gradient-to-br ${
-                        ['from-blue-500 to-blue-600', 'from-emerald-500 to-emerald-600', 'from-amber-500 to-amber-600', 'from-purple-500 to-purple-600', 'from-pink-500 to-pink-600', 'from-cyan-500 to-cyan-600', 'from-indigo-500 to-indigo-600', 'from-rose-500 to-rose-600'][companies.indexOf(c) % 8]
-                      }`}>
-                        {c.name.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-                    <span>{c.name}</span>
-                  </SelectItem>
-                ))}
+              <SelectItem value="all">Tüm Şirketler</SelectItem>
+              {companies.map(c => (
+                <SelectItem key={c.id} value={c.id} className="flex items-center gap-2">
+                  <div className="w-6 h-6 rounded-lg bg-primary/5 flex items-center justify-center border border-primary/10 overflow-hidden">
+                    <CompanyLogo name={c.name} className="w-5 h-5" />
+                  </div>
+                  <span>{c.name}</span>
+                </SelectItem>
+              ))}
               </SelectContent>
             </Select>
             <Select value={filterType} onValueChange={setFilterType}>

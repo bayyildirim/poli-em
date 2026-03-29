@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import MainCategoryManager from '@/components/MainCategoryManager';
 import ZeyilTypeManager from '@/components/ZeyilTypeManager';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
+import CompanyLogo from '@/components/CompanyLogo';
 
 const FIELD_TYPES = [
   { value: 'text', label: 'Metin' },
@@ -101,100 +102,7 @@ function FieldEditor({ fields, onChange }) {
   );
 }
 
-const COMPANY_LOGOS = {
-  'AKSIGORTA': 'aksigorta.com.tr',
-  'ALLIANZ': 'allianz.com.tr',
-  'ANADOLU': 'anadolusigorta.com.tr',
-  'ANKARA': 'ankarasigorta.com.tr',
-  'AXA': 'axasigorta.com.tr',
-  'CORPUS': 'corpussigorta.com.tr',
-  'DOGA': 'dogasigorta.com',
-  'HDI': 'hdisigorta.com.tr',
-  'HEPIYI': 'hepiyi.com.tr',
-  'KORU': 'korusigorta.com.tr',
-  'MAGDEBURGER': 'magdeburger.com.tr',
-  'MAPFRE': 'mapfre.com.tr',
-  'SOMPO': 'somposigorta.com.tr',
-  'TURKIYE': 'https://media.base44.com/images/public/69c2ce2cf8e636f77b0b3d3d/b5cee7e4b_image.png',
-  'NEOVA': 'neova.com.tr',
-  'RAY': 'https://www.raysigorta.com.tr/assets/img/logo.svg',
-  'ZURICH': 'https://media.base44.com/images/public/69c2ce2cf8e636f77b0b3d3d/c245a6771_image.png',
-  'QUICK': 'quicksigorta.com',
-  'ETHICA': 'ethicasigorta.com.tr',
-  'GROUPAMA': 'groupama.com.tr',
-  'BEREKET': 'bereketsigorta.com.tr',
-  'GULF': 'gulfsigorta.com.tr',
-  'ORIENT': 'orientsigorta.com.tr',
-  'TURK NIPPON': 'turknippon.com',
-  'EUREKO': 'eurekosigorta.com.tr',
-  'GENERALI': 'generali.com.tr',
-  'ACIBADEM': 'bupasigorta.com.tr',
-  'BUPA': 'bupasigorta.com.tr',
-  'SEKER': 'sekersigorta.com.tr',
-  'UNICO': 'unicosigorta.com.tr',
-  'AREX': 'arexsigorta.com.tr',
-  'AVEA': 'aveasigorta.com.tr',
-  'DOGAS': 'dogasigorta.com',
-  'DEMIR': 'demirsigorta.com.tr',
-  'ARKAS': 'arkassigorta.com.tr',
-  'REFERANS': 'referanssigorta.net'
-};
 
-const normalizeStr = (str) => {
-  return str.toLocaleUpperCase('tr-TR')
-    .replace(/İ/g, 'I')
-    .replace(/I/g, 'I')
-    .replace(/Ö/g, 'O')
-    .replace(/Ü/g, 'U')
-    .replace(/Ş/g, 'S')
-    .replace(/Ç/g, 'C')
-    .replace(/Ğ/g, 'G')
-    .replace(' SİGORTA', '')
-    .replace(' SIGORTA', '')
-    .replace(' A.Ş.', '')
-    .replace(' A.S.', '')
-    .trim();
-};
-
-const getCompanyLogoInfo = (name) => {
-  if (!name) return null;
-  const normalizedName = normalizeStr(name);
-  
-  for (const [key, value] of Object.entries(COMPANY_LOGOS)) {
-    if (normalizedName.includes(key)) {
-      return value;
-    }
-  }
-  return null;
-};
-
-function CompanyLogo({ name }) {
-  const [errorLevel, setErrorLevel] = useState(0);
-  const info = getCompanyLogoInfo(name);
-
-  if (!info || errorLevel >= 2) {
-    return <Building2 className="w-4 h-4 text-primary" />;
-  }
-
-  const isUrl = info.startsWith('http');
-  if (isUrl && errorLevel > 0) {
-    return <Building2 className="w-4 h-4 text-primary" />;
-  }
-
-  // Use Clearbit first (higher quality but blocked by adblockers), then fallback to Google Favicons
-  const logoUrl = isUrl ? info : (errorLevel === 0 
-    ? `https://logo.clearbit.com/${info}`
-    : `https://www.google.com/s2/favicons?domain=${info}&sz=128`);
-
-  return (
-    <img 
-      src={logoUrl} 
-      alt={name} 
-      className="w-full h-full object-contain p-0.5 rounded-lg" 
-      onError={() => setErrorLevel(prev => prev + 1)} 
-    />
-  );
-}
 
 export default function Companies() {
   const [companies, setCompanies] = useState([]);

@@ -716,7 +716,7 @@ export default function Policies() {
                 <SelectValue placeholder="POLİÇE/ZEYİL" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tümü</SelectItem>
+                <SelectItem value="all">POLİÇE/ZEYİL</SelectItem>
                 <SelectItem value="__empty__">Boş Olanlar</SelectItem>
                 {(() => {
                   const vals = new Set();

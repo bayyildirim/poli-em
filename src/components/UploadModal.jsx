@@ -58,41 +58,58 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
     }
     setUploading(true);
     let done = 0;
-    for (const file of files) {
-      try {
-        const { file_url } = await withRateLimitRetry(() => base44.integrations.Core.UploadFile({ file }));
+    const errors = [];
+    const CONCURRENCY_LIMIT = 3; // 3'erli gruplar halinde paralel yükleme
 
-        const recordData = {
-          branch_id: branchId,
-          branch_name: selectedBranch?.name,
-          file_name: file.name,
-          file_url,
-          extraction_status: 'pending',
-          uploaded_by: user?.email,
-        };
+    for (let i = 0; i < files.length; i += CONCURRENCY_LIMIT) {
+      const batch = files.slice(i, i + CONCURRENCY_LIMIT);
+      
+      await Promise.all(batch.map(async (file) => {
+        try {
+          const { file_url } = await withRateLimitRetry(() => base44.integrations.Core.UploadFile({ file }));
 
-        // Add company/policy type if selected, otherwise auto-detect
-        if (companyId) recordData.company_id = companyId;
-        if (companyId) recordData.company_name = selectedCompany?.name;
-        if (policyTypeId) recordData.policy_type_id = policyTypeId;
-        if (policyTypeId) {
-          const pt = policyTypes?.find(p => p.id === policyTypeId);
-          if (pt) recordData.policy_type_name = pt.name;
+          const recordData = {
+            branch_id: branchId,
+            branch_name: selectedBranch?.name,
+            file_name: file.name,
+            file_url,
+            extraction_status: 'pending',
+            uploaded_by: user?.email,
+          };
+
+          // Add company/policy type if selected, otherwise auto-detect
+          if (companyId) recordData.company_id = companyId;
+          if (companyId) recordData.company_name = selectedCompany?.name;
+          if (policyTypeId) recordData.policy_type_id = policyTypeId;
+          if (policyTypeId) {
+            const pt = policyTypes?.find(p => p.id === policyTypeId);
+            if (pt) recordData.policy_type_name = pt.name;
+          }
+
+          await withRateLimitRetry(() => base44.entities.PolicyRecord.create(recordData));
+        } catch (e) {
+          errors.push(`${file.name}: ${e.message}`);
+        } finally {
+          done++;
+          setProgress(Math.round((done / files.length) * 100));
         }
+      }));
 
-        await withRateLimitRetry(() => base44.entities.PolicyRecord.create(recordData));
-
-        done++;
-        setProgress(Math.round((done / files.length) * 100));
-
-        if (done < files.length) {
-          await wait(250);
-        }
-      } catch (e) {
-        toast.error(`${file.name} yüklenemedi: ${e.message}`);
+      // Rate limit yememek için gruplar arasında biraz bekle
+      if (i + CONCURRENCY_LIMIT < files.length) {
+        await wait(500);
       }
     }
-    toast.success(`${done} dosya başarıyla yüklendi ve işleme alındı`);
+
+    if (errors.length > 0) {
+      toast.error(`${errors.length} dosya yüklenirken hata oluştu`);
+      console.error("Yükleme hataları:", errors);
+    }
+    
+    if (done - errors.length > 0) {
+      toast.success(`${done - errors.length} dosya başarıyla yüklendi ve işleme alındı`);
+    }
+    
     setUploading(false);
     onClose();
   };

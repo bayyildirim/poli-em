@@ -10,6 +10,17 @@ import { toast } from 'sonner';
 
 const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği'];
 
+const STANDARD_EXTRACTION_FIELDS = [
+  { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil Adı', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi?', is_required: false },
+  { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi', is_required: false },
+  { key: 'düzenleme_tarihi', label: 'Düzenleme Tarihi', type: 'date', extraction_hint: 'Poliçenin düzenlenme/tanzim tarihi', is_required: false },
+  { key: 'adi_soyadi', label: 'Adı Soyadı', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
+  { key: 'police_no', label: 'Poliçe No', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
+  { key: 'plaka', label: 'Plaka', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
+  { key: 'prim', label: 'Prim', type: 'currency', extraction_hint: 'Sigorta primi', is_required: false },
+  { key: 'brüt_prim', label: 'Brüt Prim', type: 'currency', extraction_hint: 'Brüt sigorta primi', is_required: false }
+];
+
 export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], onClose, onRefresh }) {
   const [record, setRecord] = useState(initialRecord);
   const [isUpdatingType, setIsUpdatingType] = useState(false);
@@ -115,7 +126,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         fieldsToDisplay.push({ key: actualKey, label: f.label || getFieldLabel(actualKey) });
       }
     });
+  } else {
+    STANDARD_EXTRACTION_FIELDS.forEach(f => {
+      if (!fieldsToDisplay.find(x => x.key === f.key)) {
+        fieldsToDisplay.push({ key: f.key, label: f.label });
+      }
+    });
   }
+
   if (record.extracted_data) {
     Object.keys(record.extracted_data).forEach(k => {
       const actualKey = policeNoVariants.includes(k.toLowerCase()) ? 'police_no' : k;
@@ -124,6 +142,63 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
     });
   }
+
+  const renderEditableFields = () => {
+    if (fieldsToDisplay.length === 0) return null;
+    return (
+      <div className="pt-2">
+        <h3 className="font-semibold mb-3 text-sm text-muted-foreground uppercase tracking-wide">Çıkarılması Gereken Veriler</h3>
+        <div className="grid grid-cols-1 gap-2">
+          {fieldsToDisplay.map(({ key, label }) => {
+            const value = record.extracted_data?.[key];
+            return (
+              <div key={key} className="p-2.5 border border-border rounded-lg group bg-white hover:border-primary/40 transition-colors shadow-sm">
+                <p className="text-[11px] font-medium text-muted-foreground mb-1">{label}</p>
+                {editingField === key ? (
+                  <div className="flex gap-1">
+                    <Input 
+                      value={fieldValues[key] || ''} 
+                      onChange={e => setFieldValues(prev => ({...prev, [key]: e.target.value}))}
+                      className="h-7 text-xs bg-white"
+                      autoFocus
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') handleSaveFieldValue(key);
+                        if (e.key === 'Escape') {
+                          setFieldValues(prev => ({...prev, [key]: value}));
+                          setEditingField(null);
+                        }
+                      }}
+                    />
+                    <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-green-600 hover:text-green-700 hover:bg-green-50" onClick={() => handleSaveFieldValue(key)}>
+                      <Check className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => {
+                      setFieldValues(prev => ({...prev, [key]: value}));
+                      setEditingField(null);
+                    }}>
+                      <X className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex items-start justify-between gap-2 min-h-[20px]">
+                    <p className={`font-semibold text-sm break-words ${value == null || value === '' ? 'text-muted-foreground/40 italic' : 'text-foreground'}`}>
+                      {value != null && value !== '' ? formatValue(key, value) : 'Veri Yok'}
+                    </p>
+                    <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
+                      setFieldValues(prev => ({...prev, [key]: value}));
+                      setEditingField(key);
+                    }}>
+                      <Pencil className="w-3 h-3 text-muted-foreground" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
   const [showPdf, setShowPdf] = useState(!initialRecord.policy_type_id);
 
@@ -158,18 +233,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         setIsCreatingType(false);
         return;
       }
-
-      // Standart alanlar
-      const STANDARD_EXTRACTION_FIELDS = [
-        { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil Adı', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi?', is_required: false },
-        { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi', is_required: false },
-        { key: 'düzenleme_tarihi', label: 'Düzenleme Tarihi', type: 'date', extraction_hint: 'Poliçenin düzenlenme/tanzim tarihi', is_required: false },
-        { key: 'adi_soyadi', label: 'Adı Soyadı', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
-        { key: 'police_no', label: 'Poliçe No', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
-        { key: 'plaka', label: 'Plaka', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
-        { key: 'prim', label: 'Prim', type: 'currency', extraction_hint: 'Sigorta primi', is_required: false },
-        { key: 'brüt_prim', label: 'Brüt Prim', type: 'currency', extraction_hint: 'Brüt sigorta primi', is_required: false }
-      ];
 
       const newType = await base44.entities.PolicyType.create({
         name: newTypeName.trim(),
@@ -237,48 +300,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 </p>
               </div>
 
-              {/* Extracted data preview */}
-              {record.extracted_data && Object.keys(record.extracted_data).length > 0 && (
-                <div className="bg-white border border-amber-200 rounded-lg p-3 space-y-1.5">
-                  <p className="text-xs font-semibold text-amber-900 mb-2">PDF'den Çıkarılan Veriler</p>
-                  {(() => {
-                    const labelMap = {
-                      company_name: 'Şirket',
-                      sirket: 'Şirket',
-                      policy_type_name: 'Ana Tür',
-                      police_zeyil_adi: 'Poliçe/Zeyil',
-                      baslangic_tarihi: 'Başlangıç',
-                      başlangıç_tarihi: 'Başlangıç',
-                      bitis_tarihi: 'Bitiş',
-                      adi_soyadi: 'Sigortalı',
-                      adı_soyadı: 'Sigortalı',
-                      sigortali_adi: 'Sigortalı',
-                      sigortalı_adı: 'Sigortalı',
-                      police_no: 'Poliçe No',
-                      yenileme_no: 'Poliçe No',
-                      zeyil_no: 'Poliçe No',
-                      plaka: 'Plaka',
-                      arac_plaka: 'Plaka',
-                      araç_plaka: 'Plaka',
-                      brüt_prim: 'Brüt Prim',
-                      prim: 'Prim',
-                      düzenleme_tarihi: 'Düzenleme Tarihi',
-                      para_birimi: 'Para Birimi',
-                      kur: 'Kur',
-                    };
-                    return Object.entries(record.extracted_data)
-                      .filter(([, v]) => v != null && v !== '')
-                      .map(([key, value]) => (
-                        <div key={key} className="flex items-start gap-2 text-xs">
-                          <span className="text-amber-700/70 shrink-0 w-28 truncate" title={key}>
-                            {labelMap[key] || key}
-                          </span>
-                          <span className="font-medium text-amber-900 break-all">{String(value)}</span>
-                        </div>
-                      ));
-                  })()}
-                </div>
-              )}
+              {/* Extracted Data */}
+              {renderEditableFields()}
 
               <div className="space-y-3 pt-2">
                 <div>
@@ -448,59 +471,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           )}
 
           {/* Extracted Data */}
-          {fieldsToDisplay.length > 0 && (
-            <div>
-              <h3 className="font-semibold mb-3 text-sm text-muted-foreground uppercase tracking-wide">Çıkarılması Gereken Veriler</h3>
-              <div className="grid grid-cols-1 gap-2">
-                {fieldsToDisplay.map(({ key, label }) => {
-                  const value = record.extracted_data?.[key];
-                  return (
-                    <div key={key} className="p-2.5 border border-border rounded-lg group bg-white hover:border-primary/40 transition-colors">
-                      <p className="text-[11px] font-medium text-muted-foreground mb-1">{label}</p>
-                      {editingField === key ? (
-                        <div className="flex gap-1">
-                          <Input 
-                            value={fieldValues[key] || ''} 
-                            onChange={e => setFieldValues(prev => ({...prev, [key]: e.target.value}))}
-                            className="h-7 text-xs bg-white"
-                            autoFocus
-                            onKeyDown={e => {
-                              if (e.key === 'Enter') handleSaveFieldValue(key);
-                              if (e.key === 'Escape') {
-                                setFieldValues(prev => ({...prev, [key]: value}));
-                                setEditingField(null);
-                              }
-                            }}
-                          />
-                          <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-green-600 hover:text-green-700 hover:bg-green-50" onClick={() => handleSaveFieldValue(key)}>
-                            <Check className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => {
-                            setFieldValues(prev => ({...prev, [key]: value}));
-                            setEditingField(null);
-                          }}>
-                            <X className="w-3.5 h-3.5" />
-                          </Button>
-                        </div>
-                      ) : (
-                        <div className="flex items-start justify-between gap-2 min-h-[20px]">
-                          <p className={`font-semibold text-sm break-words ${value == null || value === '' ? 'text-muted-foreground/40 italic' : 'text-foreground'}`}>
-                            {value != null && value !== '' ? formatValue(key, value) : 'Veri Yok'}
-                          </p>
-                          <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
-                            setFieldValues(prev => ({...prev, [key]: value}));
-                            setEditingField(key);
-                          }}>
-                            <Pencil className="w-3 h-3 text-muted-foreground" />
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {renderEditableFields()}
 
           {/* PDF Link */}
           {record.file_url && (

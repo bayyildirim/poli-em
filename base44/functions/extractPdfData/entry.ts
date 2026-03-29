@@ -782,6 +782,11 @@ JSON formatında döndür:
     });
 
     console.log('[LLM RESULT]', JSON.stringify(result));
+    
+    if (!result || Object.keys(result).length === 0) {
+      console.error('[LLM ERROR] Yanıt boş veya undefined:', result);
+      throw new Error('LLM veri çıkaramadı - boş yanıt döndü');
+    }
 
     const mergedData = {
       ...existingData,
@@ -789,6 +794,10 @@ JSON formatında döndür:
     };
     
     console.log('[MERGED DATA]', JSON.stringify(mergedData));
+    
+    if (!mergedData || Object.keys(mergedData).length === 0) {
+      console.error('[MERGE ERROR] Merge sonrası veri hala boş');
+    }
 
     const normalizedData = normalizeExistingExtractedData(mergedData);
 

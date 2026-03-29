@@ -316,7 +316,8 @@ Deno.serve(async (req) => {
          for (const tmpl of templates) {
            const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
            const titleMatch = tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle));
-           if (titleMatch) {
+           const companyMatch = tmpl.company_id === companyIdToUse;
+           if (companyMatch && titleMatch) {
               hasMatchingTemplate = true;
               break;
            }
@@ -445,7 +446,8 @@ JSON formatında döndür:
         
         for (const tmpl of templates) {
           const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
-          if (tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle))) {
+          const companyMatch = tmpl.company_id === company.id;
+          if (companyMatch && tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle))) {
              hasMatchingTemplate = true;
              matchedTemplate = tmpl;
              break;
@@ -673,7 +675,8 @@ JSON formatında döndür:
         for (const tmpl of referenceRecords) {
           const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
           const titleMatch = tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle));
-          if (titleMatch) {
+          const companyMatch = tmpl.company_id === activeCompanyId;
+          if (companyMatch && titleMatch) {
              matchingTemplate = tmpl;
              break; // Take the most recent one that matches
           }

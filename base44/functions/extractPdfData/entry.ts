@@ -186,8 +186,10 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
   
   let hasMatchingTemplate = false;
   for (const tmpl of templates) {
+    const typeMatch = record.policy_type_id && tmpl.policy_type_id === record.policy_type_id;
     const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
-    if (tmplTitle && finalTitleNorm && (tmplTitle === finalTitleNorm || tmplTitle.includes(finalTitleNorm) || finalTitleNorm.includes(tmplTitle))) {
+    const titleMatch = tmplTitle && finalTitleNorm && (tmplTitle === finalTitleNorm || tmplTitle.includes(finalTitleNorm) || finalTitleNorm.includes(tmplTitle));
+    if (typeMatch || titleMatch) {
        hasMatchingTemplate = true;
        break;
     }
@@ -312,8 +314,10 @@ Deno.serve(async (req) => {
          
          let hasMatchingTemplate = false;
          for (const tmpl of templates) {
+           const typeMatch = record.policy_type_id && tmpl.policy_type_id === record.policy_type_id;
            const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
-           if (tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle))) {
+           const titleMatch = tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle));
+           if (typeMatch || titleMatch) {
               hasMatchingTemplate = true;
               break;
            }
@@ -480,6 +484,20 @@ JSON formatında döndür:
           } catch (e) {
             console.error(`[AUTO-CREATE TYPE] Hata:`, e);
           }
+        }
+      }
+
+      // Check if we can find a matching template using policy_type_id now that we resolved it!
+      if (!hasMatchingTemplate && policyType && company) {
+        const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ 
+          company_id: company.id, 
+          is_approved_template: true,
+          policy_type_id: policyType.id
+        }, null, 1));
+        
+        if (templates && templates.length > 0) {
+           hasMatchingTemplate = true;
+           matchedTemplate = templates[0];
         }
       }
 
@@ -666,8 +684,10 @@ JSON formatında döndür:
         
         let matchingTemplate = null;
         for (const tmpl of referenceRecords) {
+          const typeMatch = record.policy_type_id && tmpl.policy_type_id === record.policy_type_id;
           const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
-          if (tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle))) {
+          const titleMatch = tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle));
+          if (typeMatch || titleMatch) {
              matchingTemplate = tmpl;
              break; // Take the most recent one that matches
           }

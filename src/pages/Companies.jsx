@@ -809,6 +809,15 @@ export default function Companies() {
               <Label>Kısa Kod</Label>
               <Input className="mt-1" value={form.code || ''} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} placeholder="AXA" />
             </div>
+            <div>
+              <Label>Logo URL</Label>
+              <Input className="mt-1" value={form.logo_url || ''} onChange={e => setForm(f => ({ ...f, logo_url: e.target.value }))} placeholder="https://example.com/logo.png" />
+              {form.logo_url && (
+                <div className="mt-2 p-2 bg-muted/30 rounded-lg flex items-center justify-center h-16">
+                  <img src={form.logo_url} alt="Logo" className="max-h-14 max-w-full object-contain" onError={() => {}} />
+                </div>
+              )}
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCompanyModal(false)}>İptal</Button>

@@ -82,7 +82,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const copyToClipboard = (text) => {
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(text).then(() => {
-        toast.success(`Kopyalandı: ${text} (PDF'e tıklayıp Ctrl+F yapın)`);
+        toast.success(`Kopyalandı: ${text}`);
       }).catch(() => fallbackCopy(text));
     } else {
       fallbackCopy(text);
@@ -100,7 +100,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     try {
       const successful = document.execCommand('copy');
       if (successful) {
-        toast.success(`Kopyalandı: ${text} (PDF'e tıklayıp Ctrl+F yapın)`);
+        toast.success(`Kopyalandı: ${text}`);
       } else {
         toast.error("Kopyalama başarısız oldu, manuel kopyalayınız.");
       }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Star } from 'lucide-react';
@@ -47,6 +47,24 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTogglingTemplate, setIsTogglingTemplate] = useState(false);
   const [pdfSearchText, setPdfSearchText] = useState('');
+  const [zeyilTypes, setZeyilTypes] = useState(ZEYIL_OPTIONS);
+
+  useEffect(() => {
+    const fetchSettings = async () => {
+      try {
+        const user = await base44.auth.me();
+        if (!user) return;
+        const settings = await base44.entities.UserSettings.filter({ user_email: user.email });
+        for (const setting of settings) {
+          if (setting.zeyil_types) {
+            setZeyilTypes(JSON.parse(setting.zeyil_types));
+            return;
+          }
+        }
+      } catch (e) {}
+    };
+    fetchSettings();
+  }, []);
 
   const copyToClipboard = (text) => {
     if (navigator.clipboard && window.isSecureContext) {
@@ -310,19 +328,36 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         <p className="text-[11px] font-semibold opacity-60 mb-1">{label}</p>
         {editingField === key ? (
           <div className="flex gap-1">
-            <Input 
-              value={fieldValues[key] || ''} 
-              onChange={e => setFieldValues(prev => ({...prev, [key]: e.target.value}))}
-              className="h-7 text-xs bg-white"
-              autoFocus
-              onKeyDown={e => {
-                if (e.key === 'Enter') handleSaveFieldValue(key);
-                if (e.key === 'Escape') {
-                  setFieldValues(prev => ({...prev, [key]: value}));
-                  setEditingField(null);
-                }
-              }}
-            />
+            {key === 'police_zeyil_adi' ? (
+              <Select 
+                value={fieldValues[key] || ''} 
+                onValueChange={v => setFieldValues(prev => ({...prev, [key]: v}))}
+              >
+                <SelectTrigger className="h-7 text-xs bg-white">
+                  <SelectValue placeholder="Seçiniz..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {zeyilTypes.map(zt => (
+                    <SelectItem key={zt} value={zt}>{zt}</SelectItem>
+                  ))}
+                  <SelectItem value={null}>(Boş)</SelectItem>
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input 
+                value={fieldValues[key] || ''} 
+                onChange={e => setFieldValues(prev => ({...prev, [key]: e.target.value}))}
+                className="h-7 text-xs bg-white"
+                autoFocus
+                onKeyDown={e => {
+                  if (e.key === 'Enter') handleSaveFieldValue(key);
+                  if (e.key === 'Escape') {
+                    setFieldValues(prev => ({...prev, [key]: value}));
+                    setEditingField(null);
+                  }
+                }}
+              />
+            )}
             <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-green-600 hover:text-green-700 hover:bg-green-50" onClick={() => handleSaveFieldValue(key)}>
               <Check className="w-3.5 h-3.5" />
             </Button>

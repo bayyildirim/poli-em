@@ -1,0 +1,34 @@
+{
+  "name": "UserSettings",
+  "type": "object",
+  "properties": {
+    "user_email": {
+      "type": "string",
+      "description": "Kullan\u0131c\u0131 email adresi"
+    },
+    "page": {
+      "type": "string",
+      "description": "Ayarlar\u0131n ait oldu\u011fu sayfa (\u00f6r: policies)"
+    },
+    "visible_columns": {
+      "type": "string",
+      "description": "G\u00f6r\u00fcn\u00fcr s\u00fctunlar (JSON stringified array)"
+    },
+    "column_groups": {
+      "type": "string",
+      "description": "S\u00fctun gruplar\u0131 (JSON string)"
+    },
+    "type_groups": {
+      "type": "string",
+      "description": "T\u00fcr gruplar\u0131 (JSON string)"
+    },
+    "zeyil_types": {
+      "type": "string",
+      "description": "Zeyil t\u00fcrleri (JSON string)"
+    }
+  },
+  "required": [
+    "user_email",
+    "page"
+  ]
+}

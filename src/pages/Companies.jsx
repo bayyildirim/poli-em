@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import MainCategoryManager from '@/components/MainCategoryManager';
+import ZeyilTypeManager from '@/components/ZeyilTypeManager';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 
 const FIELD_TYPES = [
@@ -221,6 +222,8 @@ export default function Companies() {
   const [aiMergeApplying, setAiMergeApplying] = useState(false);
   const [mainCategories, setMainCategories] = useState({});
   const [showCategoryManager, setShowCategoryManager] = useState(false);
+  const [showZeyilManager, setShowZeyilManager] = useState(false);
+  const [zeyilTypes, setZeyilTypes] = useState(['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği']);
   const [showAssignCategoryModal, setShowAssignCategoryModal] = useState(false);
   const [categoryAssignmentType, setCategoryAssignmentType] = useState(null);
   const [policyRecords, setPolicyRecords] = useState([]);
@@ -231,33 +234,38 @@ export default function Companies() {
       base44.entities.Company.list(),
       base44.entities.PolicyType.list(),
       base44.entities.PolicyRecord.list('', 10000),
-      loadMainCategories(),
+      loadMainCategoriesAndZeyils(),
     ]);
     setCompanies(c);
     setPolicyTypes(pt);
     setPolicyRecords(pr);
-    setMainCategories(userSettings || {});
+    setMainCategories(userSettings.typeGroups || {});
+    setZeyilTypes(userSettings.zeyilTypes || []);
     setLoading(false);
     detectDuplicates(c);
   };
 
-  const loadMainCategories = async () => {
+  const loadMainCategoriesAndZeyils = async () => {
     try {
       const user = await base44.auth.me();
-      if (!user) return {};
+      if (!user) return { typeGroups: {}, zeyilTypes: [] };
       const settings = await base44.entities.UserSettings.filter({ 
         user_email: user.email 
       });
-      // Policies veya Companies sayfasından type_groups'ı ara
+      let tg = {};
+      let zt = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği'];
+      
       for (const setting of settings) {
-        if ((setting.page === 'policies' || setting.page === 'companies') && setting.type_groups) {
-          return JSON.parse(setting.type_groups);
+        if ((setting.page === 'policies' || setting.page === 'companies')) {
+          if (setting.type_groups) { try { tg = JSON.parse(setting.type_groups); } catch(e){} }
+          if (setting.zeyil_types) { try { zt = JSON.parse(setting.zeyil_types); } catch(e){} }
         }
       }
+      return { typeGroups: tg, zeyilTypes: zt };
     } catch (e) {
-      console.error('Error loading main categories:', e);
+      console.error('Error loading settings:', e);
     }
-    return {};
+    return { typeGroups: {}, zeyilTypes: ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği'] };
   };
 
   const saveMainCategories = async (newCategories) => {
@@ -283,6 +291,32 @@ export default function Companies() {
     } catch (e) {
       console.error('Error saving main categories:', e);
       toast.error('Ana türler kaydedilemedi');
+    }
+  };
+
+  const saveZeyilTypes = async (newTypes) => {
+    try {
+      const user = await base44.auth.me();
+      if (!user) return;
+      const settings = await base44.entities.UserSettings.filter({ 
+        user_email: user.email, 
+        page: 'companies' 
+      });
+      if (settings.length > 0) {
+        await base44.entities.UserSettings.update(settings[0].id, { 
+          zeyil_types: JSON.stringify(newTypes) 
+        });
+      } else {
+        await base44.entities.UserSettings.create({ 
+          user_email: user.email, 
+          page: 'companies', 
+          zeyil_types: JSON.stringify(newTypes) 
+        });
+      }
+      setZeyilTypes(newTypes);
+    } catch (e) {
+      console.error('Error saving zeyil types:', e);
+      toast.error('Türler kaydedilemedi');
     }
   };
 
@@ -511,8 +545,11 @@ export default function Companies() {
               ⚠️ {duplicates.length} çift kayıt tespit edildi
             </Button>
           )}
-          <Button variant="outline" onClick={() => setShowCategoryManager(!showCategoryManager)}>
+          <Button variant="outline" onClick={() => { setShowCategoryManager(!showCategoryManager); setShowZeyilManager(false); }}>
             ⚙️ Ana Türleri Yönet
+          </Button>
+          <Button variant="outline" onClick={() => { setShowZeyilManager(!showZeyilManager); setShowCategoryManager(false); }}>
+            ⚙️ Poliçe/Zeyil Tanımları
           </Button>
           <Button onClick={() => openCompanyModal()}>
             <Plus className="w-4 h-4 mr-2" /> Şirket Ekle
@@ -530,6 +567,20 @@ export default function Companies() {
               mainCategories={mainCategories}
               allPolicyTypes={policyTypes}
               onCategoriesChange={saveMainCategories}
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {showZeyilManager && (
+        <Card className="border-primary/20 bg-primary/5">
+          <CardHeader>
+            <CardTitle className="text-base">Poliçe/Zeyil Tanımları (Global)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ZeyilTypeManager
+              zeyilTypes={zeyilTypes}
+              onTypesChange={saveZeyilTypes}
             />
           </CardContent>
         </Card>

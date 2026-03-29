@@ -593,6 +593,8 @@ def main():
     scan_and_sync(watched_folders, folder_branch_map)
     
     print(f"\n[OK] {len(watched_folders)} klasör izleniyor...")
+    print(f"BİLGİ: '{CACHE_FILE}' dosyası silinirse veya script başka bir PC'ye taşınırsa,")
+    print("       mevcut dosyalar sunucuya sorulacak ve gereksiz yükleme yapılmayacaktır.")
     print("Yeni PDF dosyaları otomatik olarak yüklenecektir.")
     print("Çıkmak için CTRL+C tuşuna basın.\n")
     

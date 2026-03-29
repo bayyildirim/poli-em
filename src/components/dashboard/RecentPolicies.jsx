@@ -85,9 +85,10 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
   };
 
   const statusConfig = {
-    completed: { label: 'Tamamlandı', className: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+    completed: { label: 'Ok', className: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
     processing: { label: 'İşleniyor', className: 'bg-blue-100 text-blue-700 border-blue-200' },
     pending: { label: 'Bekliyor', className: 'bg-amber-100 text-amber-700 border-amber-200' },
+    pending_template: { label: 'Bek', className: 'bg-orange-100 text-orange-700 border-orange-200' },
     failed: { label: 'Hatalı', className: 'bg-red-100 text-red-700 border-red-200' },
   };
 

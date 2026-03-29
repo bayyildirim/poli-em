@@ -15,10 +15,10 @@ import PolicyDetailModal from '@/components/PolicyDetailModal';
 import UploadModal from '@/components/UploadModal';
 
 const STATUS_CONFIG = {
-  completed: { label: 'Tamamlandı', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
+  completed: { label: 'Ok', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
   processing: { label: 'İşleniyor', icon: Loader2, color: 'text-blue-600', bg: 'bg-blue-100', spin: true },
   pending: { label: 'Bekliyor', icon: Clock, color: 'text-amber-500', bg: 'bg-amber-100' },
-  pending_template: { label: 'Şablon Bekliyor', icon: Clock, color: 'text-orange-500', bg: 'bg-orange-100' },
+  pending_template: { label: 'Bek', icon: Clock, color: 'text-orange-500', bg: 'bg-orange-100' },
   failed: { label: 'Hatalı', icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-100' },
 };
 
@@ -591,7 +591,7 @@ export default function Policies() {
           <div className="flex flex-wrap gap-4 mt-4 pt-4 border-t border-primary/10">
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-green-100/50 text-green-700">
               <CheckCircle className="w-4 h-4" />
-              <span className="text-sm font-medium">Tamamlandı: {loading ? '-' : statusCounts.completed}</span>
+              <span className="text-sm font-medium">Ok: {loading ? '-' : statusCounts.completed}</span>
             </div>
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-100/50 text-amber-600">
               <Clock className="w-4 h-4" />
@@ -607,7 +607,7 @@ export default function Policies() {
             </div>
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-orange-100/50 text-orange-600">
               <Clock className="w-4 h-4" />
-              <span className="text-sm font-medium">Şablon Bekliyor: {loading ? '-' : statusCounts.pending_template}</span>
+              <span className="text-sm font-medium">Bek: {loading ? '-' : statusCounts.pending_template}</span>
             </div>
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-700">
               <AlertCircle className="w-4 h-4" />
@@ -722,9 +722,9 @@ export default function Policies() {
                <SelectContent>
                  <SelectItem value="all">Tüm Durumlar</SelectItem>
                  <SelectItem value="incomplete">Tamamlanmayanlar</SelectItem>
-                 <SelectItem value="completed">Tamamlandı</SelectItem>
+                 <SelectItem value="completed">Ok</SelectItem>
                  <SelectItem value="pending">Bekliyor</SelectItem>
-                 <SelectItem value="pending_template">Şablon Bekliyor</SelectItem>
+                 <SelectItem value="pending_template">Bek</SelectItem>
                  <SelectItem value="processing">İşleniyor</SelectItem>
                  <SelectItem value="failed">Hatalı</SelectItem>
                </SelectContent>

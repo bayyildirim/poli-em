@@ -33,11 +33,13 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [newTypeName, setNewTypeName] = useState('');
   const [isCreatingType, setIsCreatingType] = useState(false);
 
+  const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat', 'Yabancı Sağlık', 'Kritik Destek'];
+
   const uniqueTypeNames = Object.keys(typeGroups || {}).sort((a, b) => a.localeCompare(b, 'tr'));
-  // Eğer hiç ana tür grubu yoksa, mevcut poliçe türü isimlerinden fallback olarak getir
+  // Eğer kullanıcının özel bir ana tür grubu yoksa, varsayılan ana türleri kullan
   if (uniqueTypeNames.length === 0) {
-    const existingNames = Array.from(new Set(policyTypes.map(pt => pt.name))).filter(Boolean);
-    uniqueTypeNames.push(...existingNames.sort((a, b) => a.localeCompare(b, 'tr')));
+    const defaultNames = CORE_MAIN_TYPES.map(t => t.toLocaleUpperCase('tr-TR'));
+    uniqueTypeNames.push(...defaultNames.sort((a, b) => a.localeCompare(b, 'tr')));
   }
 
   const [editingField, setEditingField] = useState(null);

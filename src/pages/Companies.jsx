@@ -118,8 +118,8 @@ const COMPANY_LOGOS = {
   'MAGDEBURGER': 'magdeburger.com.tr',
   'MAPFRE': 'mapfre.com.tr',
   'SOMPO': 'somposigorta.com.tr',
-  'TÜRKİYE': 'turkiyesigorta.com.tr',
-  'TURKIYE': 'turkiyesigorta.com.tr',
+  'TÜRKİYE': 'https://media.base44.com/images/public/69c2ce2cf8e636f77b0b3d3d/b5cee7e4b_image.png',
+  'TURKIYE': 'https://media.base44.com/images/public/69c2ce2cf8e636f77b0b3d3d/b5cee7e4b_image.png',
   'NEOVA': 'neova.com.tr',
   'RAY': 'raysigorta.com.tr',
   'ZURICH': 'zurichsigorta.com.tr',
@@ -149,13 +149,13 @@ const COMPANY_LOGOS = {
   'ARKAS': 'arkassigorta.com.tr'
 };
 
-const getCompanyDomain = (name) => {
+const getCompanyLogoInfo = (name) => {
   if (!name) return null;
   const upperName = name.toUpperCase().replace(' SİGORTA', '').replace(' SIGORTA', '').replace(' A.Ş.', '').replace(' A.S.', '').trim();
   
-  for (const [key, domain] of Object.entries(COMPANY_LOGOS)) {
+  for (const [key, value] of Object.entries(COMPANY_LOGOS)) {
     if (upperName.includes(key)) {
-      return domain;
+      return value;
     }
   }
   return null;
@@ -163,15 +163,20 @@ const getCompanyDomain = (name) => {
 
 function CompanyLogo({ name }) {
   const [errorLevel, setErrorLevel] = useState(0);
-  const domain = getCompanyDomain(name);
+  const info = getCompanyLogoInfo(name);
 
-  if (!domain || errorLevel >= 2) {
+  if (!info || errorLevel >= 2) {
     return <Building2 className="w-4 h-4 text-primary" />;
   }
 
-  const logoUrl = errorLevel === 0 
-    ? `https://www.google.com/s2/favicons?domain=${domain}&sz=128`
-    : `https://logo.clearbit.com/${domain}`;
+  const isUrl = info.startsWith('http');
+  if (isUrl && errorLevel > 0) {
+    return <Building2 className="w-4 h-4 text-primary" />;
+  }
+
+  const logoUrl = isUrl ? info : (errorLevel === 0 
+    ? `https://www.google.com/s2/favicons?domain=${info}&sz=128`
+    : `https://logo.clearbit.com/${info}`);
 
   return (
     <img 

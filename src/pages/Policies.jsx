@@ -365,7 +365,12 @@ export default function Policies() {
     if (filterType === 'all') return null;
     if (filterType.startsWith('group:')) {
       const groupName = filterType.slice(6);
+      // First check typeGroups, then check if it's in globalMainTypes (use name matching)
       const groupTypeNames = typeGroups[groupName] || [];
+      if (groupTypeNames.length === 0 && globalMainTypes.includes(groupName)) {
+        // It's a global main type - match by exact name
+        return new Set(policyTypes.filter(pt => pt.name === groupName).map(pt => pt.id));
+      }
       return new Set(policyTypes.filter(pt => groupTypeNames.includes(pt.name)).map(pt => pt.id));
     }
     if (filterType.startsWith('name:')) {

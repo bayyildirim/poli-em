@@ -644,7 +644,7 @@ JSON formatında döndür:
 
     const fieldDescriptions = missingFields.map(f => {
       const typeDesc = f.type === 'currency'
-        ? 'Para birimi olarak sadece sayısal değer (örn: 15000.50)'
+        ? 'Para birimi olarak sadece sayısal değer (örn: 15000.50, poliçede tutar eksi ise veya referansta eksi istenmişse -15000.50)'
         : f.type === 'number'
         ? 'Sayısal değer'
         : f.type === 'date'
@@ -711,7 +711,7 @@ JSON formatında döndür:
 
     const customNote = record.ai_prompt ? `\n\n⚠️ BU POLİÇE İÇİN ÖZEL TALİMAT (öncelikli uygula):\n${record.ai_prompt}` : '';
 
-    const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;
+    const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50 veya eksi ise -15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;
 
     const responseProperties = { ...properties };
     if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi'))) {

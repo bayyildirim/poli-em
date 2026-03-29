@@ -71,6 +71,7 @@ export default function Policies() {
   const [columnGroups, setColumnGroups] = useState(DEFAULT_COLUMN_GROUPS);
   const [typeGroups, setTypeGroups] = useState({});
   const [visibleColumns, setVisibleColumns] = useState(DEFAULT_VISIBLE_COLUMNS);
+  const [globalMainTypes, setGlobalMainTypes] = useState([]);
   const [showTraining, setShowTraining] = useState(null);
   const [recordToDelete, setRecordToDelete] = useState(null);
   const [pageSize, setPageSize] = useState(50);
@@ -117,6 +118,18 @@ export default function Policies() {
 
   useEffect(() => {
     loadData();
+    const fetchMainTypes = async () => {
+      try {
+        const u = await base44.auth.me();
+        if (!u) return;
+        const settings = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'companies' });
+        if (settings && settings.length > 0 && settings[0].column_groups) {
+          const groups = JSON.parse(settings[0].column_groups);
+          setGlobalMainTypes(Object.keys(groups).sort((a, b) => a.localeCompare(b, 'tr')));
+        }
+      } catch (e) {}
+    };
+    fetchMainTypes();
   }, []);
 
   // Real-time subscription for PolicyRecord changes
@@ -699,12 +712,12 @@ export default function Policies() {
               </SelectTrigger>
               <SelectContent className="max-h-[28rem]">
                 <SelectItem value="all">Tüm Ana Türler</SelectItem>
-                {/* Type Groups */}
-                {Object.keys(typeGroups || {}).length > 0 && (
+                {/* Global Main Types */}
+                {globalMainTypes.length > 0 && (
                   <>
-                    {Object.keys(typeGroups).map(groupName => (
-                      <SelectItem key={`group:${groupName}`} value={`group:${groupName}`}>
-                        📁 {groupName}
+                    {globalMainTypes.map(name => (
+                      <SelectItem key={`global:${name}`} value={`group:${name}`}>
+                        {name}
                       </SelectItem>
                     ))}
                     <hr className="my-1" />

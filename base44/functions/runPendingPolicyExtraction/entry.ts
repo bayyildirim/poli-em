@@ -2,11 +2,11 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const isRateLimitError = (error) => {
-  const message = String(error?.message || '').toLowerCase();
-  return error?.status === 429 || message.includes('rate limit') || message.includes('too many requests');
+  const errStr = String(error?.response?.data?.error || error?.response?.data?.message || error?.response?.data?.detail || error?.data?.message || error?.data?.detail || error?.message || '').toLowerCase();
+  return errStr.includes('rate limit') || errStr.includes('too many requests') || error?.response?.status === 429 || error?.status === 429;
 };
 
-const withRateLimitRetry = async (operation, maxAttempts = 5) => {
+const withRateLimitRetry = async (operation, maxAttempts = 6) => {
   let lastError;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -17,7 +17,8 @@ const withRateLimitRetry = async (operation, maxAttempts = 5) => {
       if (!isRateLimitError(error) || attempt === maxAttempts - 1) {
         throw error;
       }
-      await wait(800 * (attempt + 1));
+      // Bekleme süresini artırıp "jitter" (rastgele gecikme) ekleyelim ki tüm işlemler aynı anda tekrar denemesin
+      await wait(1500 * (attempt + 1) + Math.random() * 1000);
     }
   }
 

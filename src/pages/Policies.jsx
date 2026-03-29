@@ -25,8 +25,11 @@ const STATUS_CONFIG = {
 
 const DEFAULT_COLUMN_GROUPS = {
   'POLİÇE/ZEYİL': ['police_zeyil_adi'],
-  'Poliçe No': ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
-  'BRÜT PRİM': ['prim']
+  'BAŞLANGIÇ': ['baslangic_tarihi', 'başlangiç_tari̇hi̇_', 'başlangıç_tarihi'],
+  'SİGORTALI': ['adi_soyadi', 'sigortali_adi', 'ad_soyad'],
+  'POLİÇE NO': ['police_no', 'poli̇çe_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
+  'PLAKA': ['plaka', 'arac_plaka'],
+  'BRÜT PRİM': ['prim', 'bürüt_prim', 'prim_tutari', 'brüt_prim', 'bürt_prim', 'prim_tutarı']
 };
 
 const DEFAULT_VISIBLE_COLUMNS = [
@@ -35,8 +38,11 @@ const DEFAULT_VISIBLE_COLUMNS = [
   'company_name',
   'policy_type_name',
   { label: 'POLİÇE/ZEYİL', subColumns: ['police_zeyil_adi'] },
-  { label: 'Poliçe No', subColumns: ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'] },
-  { label: 'BRÜT PRİM', subColumns: ['prim'] }
+  { label: 'BAŞLANGIÇ', subColumns: ['baslangic_tarihi', 'başlangiç_tari̇hi̇_', 'başlangıç_tarihi'] },
+  { label: 'SİGORTALI', subColumns: ['adi_soyadi', 'sigortali_adi', 'ad_soyad'] },
+  { label: 'POLİÇE NO', subColumns: ['police_no', 'poli̇çe_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'] },
+  { label: 'PLAKA', subColumns: ['plaka', 'arac_plaka'] },
+  { label: 'BRÜT PRİM', subColumns: ['prim', 'bürüt_prim', 'prim_tutari', 'brüt_prim', 'bürt_prim', 'prim_tutarı'] }
 ];
 
 export default function Policies() {

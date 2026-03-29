@@ -384,7 +384,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className={showPdf ? "max-w-[95vw] w-full max-h-[95vh] h-full flex flex-col overflow-hidden" : "max-w-4xl max-h-[90vh] overflow-y-auto"}>
+      <DialogContent className={showPdf ? "max-w-[98vw] w-[98vw] max-h-[98vh] h-[98vh] flex flex-col overflow-hidden p-4" : "max-w-5xl max-h-[95vh] overflow-y-auto"}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 justify-between">
             <div className="flex items-center gap-2">

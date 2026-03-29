@@ -99,7 +99,7 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-xl w-[95vw] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Upload className="w-5 h-5 text-primary" />
@@ -128,13 +128,15 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
           )}
 
           <div>
-            <Label className="text-xs text-muted-foreground mb-1.5 block">Şirket (opsiyonel — otomatik algılanır)</Label>
-            <Select value={companyId} onValueChange={setCompanyId}>
+            <Label className="text-sm font-medium mb-1.5 block">
+              Şirket <span className="text-xs text-muted-foreground font-normal">(Opsiyonel — Otomatik algılanır)</span>
+            </Label>
+            <Select value={companyId || "none"} onValueChange={v => setCompanyId(v === "none" ? "" : v)}>
               <SelectTrigger>
-                <SelectValue placeholder="Otomatik algıla" />
+                <SelectValue placeholder="Otomatik Algıla" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={null}>Otomatik Algıla</SelectItem>
+                <SelectItem value="none">Otomatik Algıla</SelectItem>
                 {companies?.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
@@ -142,13 +144,15 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
 
           {companyId && (
             <div>
-              <Label className="text-xs text-muted-foreground mb-1.5 block">Ana Tür (opsiyonel)</Label>
-              <Select value={policyTypeId} onValueChange={setPolicyTypeId}>
+              <Label className="text-sm font-medium mb-1.5 block">
+                Ana Tür <span className="text-xs text-muted-foreground font-normal">(Opsiyonel)</span>
+              </Label>
+              <Select value={policyTypeId || "none"} onValueChange={v => setPolicyTypeId(v === "none" ? "" : v)}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Otomatik algıla" />
+                  <SelectValue placeholder="Otomatik Algıla" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={null}>Otomatik Algıla</SelectItem>
+                  <SelectItem value="none">Otomatik Algıla</SelectItem>
                   {availablePolicyTypes?.map(pt => pt && <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>)}
                 </SelectContent>
               </Select>

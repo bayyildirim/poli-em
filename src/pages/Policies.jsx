@@ -528,7 +528,7 @@ export default function Policies() {
     const hour = String(istanbulTime.getUTCHours()).padStart(2, '0');
     const minute = String(istanbulTime.getUTCMinutes()).padStart(2, '0');
     
-    console.log('DEBUG formatDateTR:', { dateStr, rawUtcHours: date.getUTCHours(), istanbulHours: istanbulTime.getUTCHours(), result: `${day}.${month}.${year} ${hour}:${minute}` });
+    console.log('DEBUG formatDateTR:', dateStr, `UTC=${date.getUTCHours()}h`, `Istanbul=${istanbulTime.getUTCHours()}h`, `Final=${hour}:${minute}`);
     return `${day}.${month}.${year} ${hour}:${minute}`;
   };
 

@@ -515,6 +515,23 @@ export default function Policies() {
   // Brüt prim = positive premiums - cancelled premiums
   const totalBrutPremium = totalPositivePremium - totalCancelledPremium;
 
+  const formatDateTR = (dateStr) => {
+    if (!dateStr) return '-';
+    try {
+      const p = {};
+      new Intl.DateTimeFormat('tr-TR', { 
+        timeZone: 'Europe/Istanbul', 
+        day: '2-digit', 
+        month: '2-digit', 
+        year: 'numeric', 
+        hour: '2-digit', 
+        minute: '2-digit', 
+        hour12: false 
+      }).formatToParts(new Date(dateStr)).forEach(part => p[part.type] = part.value);
+      return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
+    } catch { return '-'; }
+  };
+
   // Format premium for display (show negative for cancelled policies)
   const formatPremium = (prim) => {
     if (prim < 0) {
@@ -1040,7 +1057,7 @@ export default function Policies() {
                       </div>
                     </td>
                     <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
-                      {r.created_date ? new Date(r.created_date).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '-'}
+                      {formatDateTR(r.created_date)}
                     </td>
                     <td className="py-2.5 px-3">
                       <div className="flex items-center gap-0.5">

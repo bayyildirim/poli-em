@@ -108,6 +108,23 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     document.body.removeChild(textArea);
   };
 
+  const formatDateTR = (dateStr) => {
+    if (!dateStr) return '-';
+    try {
+      const p = {};
+      new Intl.DateTimeFormat('tr-TR', { 
+        timeZone: 'Europe/Istanbul', 
+        day: '2-digit', 
+        month: '2-digit', 
+        year: 'numeric', 
+        hour: '2-digit', 
+        minute: '2-digit', 
+        hour12: false 
+      }).formatToParts(new Date(dateStr)).forEach(part => p[part.type] = part.value);
+      return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
+    } catch { return '-'; }
+  };
+
   const normalizeText = (value = '') => String(value).trim().toLowerCase()
     .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
     .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
@@ -972,7 +989,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Yükleme Tarihi</p>
-                <p className="font-medium mt-0.5">{record.created_date ? new Date(record.created_date).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '-'}</p>
+                <p className="font-medium mt-0.5">{formatDateTR(record.created_date)}</p>
               </div>
             </div>
           )}

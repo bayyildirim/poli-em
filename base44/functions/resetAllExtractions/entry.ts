@@ -16,21 +16,26 @@ Deno.serve(async (req) => {
       return Response.json({ message: 'Sıfırlanacak kayıt yok', count: 0 });
     }
 
-    // Batch işleme ile rate limit kaçınma
-    const batchSize = 50;
+    // Sıralı işleme ile rate limit kaçınma
+    const batchSize = 5;
     for (let i = 0; i < records.length; i += batchSize) {
       const batch = records.slice(i, i + batchSize);
-      await Promise.all(batch.map(record =>
-        base44.asServiceRole.entities.PolicyRecord.update(record.id, {
-          extracted_data: {},
-          extraction_status: 'pending',
-          extraction_error: null,
-          rerun_batch_id: null,
-          policy_type_id: null,
-          policy_type_name: null
-        }).catch(e => console.error(`Update failed for ${record.id}:`, e.message))
-      ));
-      await new Promise(resolve => setTimeout(resolve, 500)); // Rate limit kaçınmak için bekleme
+      for (const record of batch) {
+        try {
+          await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+            extracted_data: {},
+            extraction_status: 'pending',
+            extraction_error: null,
+            rerun_batch_id: null,
+            policy_type_id: null,
+            policy_type_name: null
+          });
+        } catch (e) {
+          console.error(`Update failed for ${record.id}:`, e.message);
+        }
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+      await new Promise(resolve => setTimeout(resolve, 1000));
     }
 
     return Response.json({ 

@@ -642,6 +642,7 @@ export default function Companies() {
                               >
                                 <div className="min-w-0 flex-1">
                                   <p className="font-medium text-sm truncate text-amber-900" title={tmpl.extracted_data?.description || tmpl.file_name}>
+                                    {tmpl.template_number ? <span className="font-bold mr-1">{tmpl.template_number} -</span> : ''}
                                     {tmpl.extracted_data?.description || tmpl.file_name}
                                   </p>
                                   <p className="text-xs text-amber-700/70 mt-0.5 truncate">

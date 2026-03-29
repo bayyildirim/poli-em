@@ -696,6 +696,13 @@ JSON formatında döndür:
         if (matchingTemplate && matchingTemplate.extracted_data) {
           referenceInfo = `\n\nÖRNEK REFERANS VERİ (Bu şirket ve poliçe başlığı için onaylanmış TEK referans şablon. Lütfen veri çıkarma formatı olarak SADECE bu örneği rehber al):\n`;
           referenceInfo += `\n${JSON.stringify(matchingTemplate.extracted_data, null, 2)}\n\n`;
+          
+          // Kullanılan şablon numarasını kaydet
+          if (matchingTemplate.template_number) {
+            await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+              used_template_number: matchingTemplate.template_number
+            })).catch(() => {});
+          }
         }
       } catch (e) {
         console.error('Error fetching reference template:', e);

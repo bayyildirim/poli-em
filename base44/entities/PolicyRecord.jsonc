@@ -67,6 +67,14 @@
       "default": false,
       "description": "Manuel onaylanm\u0131\u015f referans \u015fablonu"
     },
+    "template_number": {
+      "type": "string",
+      "description": "Referans \u015fablon numaras\u0131"
+    },
+    "used_template_number": {
+      "type": "string",
+      "description": "Bu poli\u00e7enin verileri \u00e7\u0131kar\u0131l\u0131rken kullan\u0131lan \u015fablon numaras\u0131"
+    },
     "ai_prompt": {
       "type": "string",
       "description": "Yapay zekaya bu poli\u00e7e i\u00e7in \u00f6zel e\u011fitici talimat/bilgi"

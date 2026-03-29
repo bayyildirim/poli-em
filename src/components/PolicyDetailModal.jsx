@@ -137,6 +137,19 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             await base44.entities.PolicyRecord.update(old.id, { is_approved_template: false });
           }
         }
+
+        // Yeni şablon numarası üret (SBL-001, SBL-002, ...)
+        if (!record.template_number) {
+          const allTemplates = await base44.entities.PolicyRecord.filter({ is_approved_template: true });
+          const existingNumbers = allTemplates
+            .map(t => t.template_number)
+            .filter(n => n && /^SBL-\d+$/.test(n))
+            .map(n => parseInt(n.replace('SBL-', ''), 10));
+          const maxNum = existingNumbers.length > 0 ? Math.max(...existingNumbers) : 0;
+          const newNumber = `SBL-${String(maxNum + 1).padStart(3, '0')}`;
+          await base44.entities.PolicyRecord.update(record.id, { template_number: newNumber });
+          setRecord(prev => ({ ...prev, template_number: newNumber }));
+        }
       }
 
       const updateData = { is_approved_template: newValue };
@@ -731,7 +744,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               Poliçe Detayı
               {record.is_approved_template && (
                 <Badge variant="secondary" className="bg-amber-100 text-amber-700 ml-2 gap-1 border-amber-200">
-                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> Referans Şablon
+                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> Referans Şablon {record.template_number ? `(${record.template_number})` : ''}
                 </Badge>
               )}
             </div>
@@ -878,6 +891,22 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <p className="text-xs text-muted-foreground">Yükleme Tarihi</p>
               <p className="font-medium mt-0.5">{record.created_date ? new Date(record.created_date).toLocaleDateString('tr-TR') : '-'}</p>
             </div>
+            {record.used_template_number && !record.is_approved_template && (
+              <div className="col-span-2 mt-1">
+                <p className="text-xs text-muted-foreground">Kullanılan Şablon</p>
+                <p className="font-medium mt-0.5 text-amber-600 flex items-center gap-1.5 text-sm bg-amber-50 w-fit px-2 py-0.5 rounded border border-amber-200">
+                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> {record.used_template_number}
+                </p>
+              </div>
+            )}
+            {record.is_approved_template && record.template_number && (
+              <div className="col-span-2 mt-1">
+                <p className="text-xs text-muted-foreground">Şablon Numarası</p>
+                <p className="font-medium mt-0.5 text-amber-600 flex items-center gap-1.5 text-sm bg-amber-50 w-fit px-2 py-0.5 rounded border border-amber-200">
+                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> {record.template_number}
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Error */}

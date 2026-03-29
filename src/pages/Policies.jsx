@@ -518,20 +518,17 @@ export default function Policies() {
   const formatDateTR = (dateStr) => {
     if (!dateStr) return '-';
     try {
-      const date = new Date(dateStr);
-      if (isNaN(date.getTime())) return '-';
+      const match = dateStr.match(/(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+      if (!match) return '-';
       
-      const p = {};
-      new Intl.DateTimeFormat('tr-TR', { 
-        timeZone: 'Europe/Istanbul', 
-        day: '2-digit', 
-        month: '2-digit', 
-        year: 'numeric', 
-        hour: '2-digit', 
-        hour12: false 
-      }).formatToParts(date).forEach(part => p[part.type] = part.value);
+      let [, year, month, day, hour, minute] = match.map(Number);
+      hour += 3;
+      if (hour >= 24) {
+        hour -= 24;
+        day += 1;
+      }
       
-      return `${p.day}.${p.month}.${p.year} ${p.hour}:00`;
+      return `${String(day).padStart(2, '0')}.${String(month).padStart(2, '0')}.${year} ${String(hour).padStart(2, '0')}:00`;
     } catch { return '-'; }
   };
 

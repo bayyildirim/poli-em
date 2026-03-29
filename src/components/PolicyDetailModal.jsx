@@ -262,7 +262,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         record_id: record.id, 
         file_url: record.file_url,
         force_extract: true,
-        force_reextract_all: true
+        force_reextract_all: true,
+        ai_prompt: aiPrompt.trim() || undefined,
+        police_zeyil_adi: zeyilValue.trim() || undefined
       });
       
       if (res.data?.success || res.data?.skipped) {

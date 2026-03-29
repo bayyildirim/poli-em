@@ -190,6 +190,42 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     }
   };
 
+  const handleReextractAll = async () => {
+    setIsAnalyzing(true);
+    try {
+      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'processing' });
+      setRecord(prev => ({...prev, extraction_status: 'processing'}));
+      if (onRefresh) onRefresh();
+
+      const res = await base44.functions.invoke('extractPdfData', { 
+        record_id: record.id, 
+        file_url: record.file_url,
+        force_extract: true,
+        force_reextract_all: true
+      });
+      
+      if (res.data?.success || res.data?.skipped) {
+        toast.success('Yapay zeka analizi baştan yapılarak tüm veriler çekildi');
+        
+        const updatedRecords = await base44.entities.PolicyRecord.filter({ id: record.id }, null, 1);
+        if (updatedRecords && updatedRecords.length > 0) {
+          setRecord(updatedRecords[0]);
+          setFieldValues(updatedRecords[0].extracted_data || {});
+        }
+        if (onRefresh) onRefresh();
+      } else {
+        throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
+      }
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'failed', extraction_error: e.message });
+      setRecord(prev => ({...prev, extraction_status: 'failed', extraction_error: e.message}));
+      if (onRefresh) onRefresh();
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
   const handleSaveFieldValue = async (key) => {
     try {
       const newData = { ...record.extracted_data, [key]: fieldValues[key] };
@@ -420,16 +456,28 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         <div>
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Temel Veriler</h3>
-            <Button 
-              size="sm" 
-              variant="outline" 
-              className="h-7 text-xs gap-1.5 text-primary border-primary/20 hover:bg-primary/10"
-              onClick={handleAutoAnalyze}
-              disabled={isAnalyzing || record.extraction_status === 'processing'}
-            >
-              {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
-              {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Eksikleri Bul'}
-            </Button>
+            <div className="flex gap-2">
+              <Button 
+                size="sm" 
+                variant="outline" 
+                className="h-7 text-xs gap-1.5 text-purple-600 border-purple-200 hover:bg-purple-50"
+                onClick={handleReextractAll}
+                disabled={isAnalyzing || record.extraction_status === 'processing'}
+              >
+                {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+                {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Baştan Çıkar'}
+              </Button>
+              <Button 
+                size="sm" 
+                variant="outline" 
+                className="h-7 text-xs gap-1.5 text-primary border-primary/20 hover:bg-primary/10"
+                onClick={handleAutoAnalyze}
+                disabled={isAnalyzing || record.extraction_status === 'processing'}
+              >
+                {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+                {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Eksikleri Bul'}
+              </Button>
+            </div>
           </div>
           <div className="grid grid-cols-1 gap-2">
             {renderField({ key: 'description', label: getFieldLabel('description') })}

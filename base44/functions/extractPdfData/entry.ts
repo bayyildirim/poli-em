@@ -232,7 +232,7 @@ Deno.serve(async (req) => {
     body = await req.json();
   } catch (_) {}
 
-  const { record_id, file_url, internal_secret, rerun_batch_id, force_extract } = body;
+  const { record_id, file_url, internal_secret, rerun_batch_id, force_extract, force_reextract_all } = body;
 
   try {
     const isInternalCall = internal_secret && internal_secret === Deno.env.get('AGENT_SECRET_TOKEN');
@@ -552,6 +552,10 @@ JSON formatında döndür:
     // Rerun'da description'ı sil, yeniden çıkartsın
     if (rerun_batch_id) {
       delete existingData['description'];
+    }
+    
+    if (force_reextract_all) {
+      Object.keys(existingData).forEach(k => delete existingData[k]);
     }
 
     // Allianz sağlık poliçelerinde düzenleme_tarihi her zaman çıkarılmalı

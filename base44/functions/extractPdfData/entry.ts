@@ -289,7 +289,47 @@ Deno.serve(async (req) => {
     // Eğer tür belli değilse veya AI ile tekrar analiz isteniyorsa ve mevcut tür "Geçersiz/Uzun" bir türse yeniden tespit et!
     const shouldDetect = !record.policy_type_id || (force_extract && !isCurrentTypeValidShort);
 
-    if (!shouldDetect && record.policy_type_id) {
+    // EVEN IF we already have a policy_type_id, we MUST detect the document_title if it's missing,
+    // because we need it to check against approved templates!
+    let currentDescription = record.extracted_data?.description || null;
+    
+    // YENİ İSTEK: Rerun (toplu yeniden çalıştırma) değilse ve force_extract ise, description'ı yine de tespit ettirebiliriz,
+    // Ama kullanıcı özellikle "POLİÇE YÜKLENDİĞİNDE OTOMATİK AÇIKLAMA KONTROLÜ YAPSIN" diyor. 
+    // force_extract (modal üzerinden butona basılması) durumunda referans kontrolünü ES GEÇMELİYİZ Kİ
+    // zaten referansı olmayan bir poliçeyi zorla YZ ile çıkarabilsin.
+    
+    const needsTitleDetection = !currentDescription;
+
+    if (!shouldDetect && record.policy_type_id && !needsTitleDetection) {
+      // Zaten tür ve description belli. Ama yine de (ilk yükleme vb. otomatik çalışmalarda) referans şablonu olup olmadığını kontrol et.
+      if (!force_extract) {
+         const detectedTitleNorm = normalizeText(currentDescription);
+         const companyIdToUse = record.company_id || (company ? company.id : null);
+         const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ 
+           company_id: companyIdToUse, 
+           is_approved_template: true 
+         }, null, 100));
+         
+         let hasMatchingTemplate = false;
+         for (const tmpl of templates) {
+           const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
+           if (tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle))) {
+              hasMatchingTemplate = true;
+              break;
+           }
+         }
+         
+         if (!hasMatchingTemplate) {
+           const compName = record.company_name || (company ? company.name : 'Bilinmiyor');
+           await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+             extraction_status: 'pending_template',
+             extraction_error: `Şirket: ${compName} | Tür/Başlık: ${currentDescription} için henüz referans şablon yok. Lütfen detaya girip 'YZ ile Eksikleri Bul' diyerek referans oluşturun.`
+           }));
+           await processNextPendingRecord(base44, record_id);
+           return Response.json({ success: true, skipped: true, message: 'Şablon bekleniyor.' });
+         }
+      }
+
       policyType = currentPt;
 
       if (!policyType) {
@@ -310,7 +350,7 @@ Deno.serve(async (req) => {
         policyType.extraction_fields = STANDARD_EXTRACTION_FIELDS;
       }
     } else {
-      // Auto-detect company and policy type from PDF
+      // Auto-detect company and policy type from PDF, and ALWAYS get document_title
       
       // Build indexed lists for LLM to pick by ID (avoids string matching issues)
       const companiesIndexed = companies.map((c, i) => ({ idx: i + 1, id: c.id, name: c.name }));
@@ -379,8 +419,44 @@ JSON formatında döndür:
         console.error(`[AUTO-CREATE COMPANY] Eşleşme bulunamadı: "${companyName}" — otomatik şirket oluşturma kapatıldı.`);
       }
 
-      // Resolve policy type
-      if (company && detectionResult.policy_type_name) {
+      // Set description early if we have it from the initial check
+      if (detectionResult.document_title) {
+         currentDescription = detectionResult.document_title;
+         const preData = record.extracted_data || {};
+         preData.description = detectionResult.document_title;
+         await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+           extracted_data: preData
+         }));
+      }
+
+      let hasMatchingTemplate = false;
+      let matchedTemplate = null;
+
+      // Eğer otomatik analizse (ilk yükleme) VE şirket biliniyorsa, doğrudan şablon var mı diye bakalım
+      if (company && detectionResult.document_title) {
+        const detectedTitleNorm = normalizeText(detectionResult.document_title);
+        const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ 
+          company_id: company.id, 
+          is_approved_template: true 
+        }, null, 100));
+        
+        for (const tmpl of templates) {
+          const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
+          if (tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle))) {
+             hasMatchingTemplate = true;
+             matchedTemplate = tmpl;
+             break;
+          }
+        }
+      }
+
+      // 1. Önce şablondan türü almaya çalış
+      if (matchedTemplate && matchedTemplate.policy_type_id) {
+        policyType = allPolicyTypes.find(pt => pt.id === matchedTemplate.policy_type_id);
+      }
+
+      // 2. Şablondan tür gelmediyse, normal LLM yanıtından çözmeye çalış
+      if (!policyType && company && detectionResult.policy_type_name) {
         const rawTypeName = detectionResult.policy_type_name.trim();
         const detectedTypeNorm = normalizeText(rawTypeName);
         const companyPolicyTypes = allPolicyTypes.filter(pt => pt.company_id === company.id);
@@ -392,7 +468,6 @@ JSON formatında döndür:
         if (policyType) {
           console.log(`[STRING-MATCH TYPE] "${rawTypeName}" → "${policyType.name}" eşleştirildi`);
         } else if (rawTypeName && globalCategories.some(c => normalizeText(c) === detectedTypeNorm)) {
-          // If the LLM picked a valid global category but the company doesn't have it yet, auto-create it!
           console.log(`[AUTO-CREATE TYPE] Company "${company.name}" için "${rawTypeName}" türü oluşturuluyor...`);
           try {
             policyType = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.create({
@@ -401,17 +476,11 @@ JSON formatında döndür:
               company_name: company.name,
               extraction_fields: STANDARD_EXTRACTION_FIELDS
             }));
-            // Update cache
             referenceCache.expiresAt = 0; // invalidate cache
           } catch (e) {
             console.error(`[AUTO-CREATE TYPE] Hata:`, e);
           }
         }
-      }
-
-      if (!policyType) {
-        const rawTypeName = detectionResult.policy_type_name || null;
-        console.error(`[AUTO-CREATE TYPE] Eşleşme bulunamadı: "${rawTypeName}"`);
       }
 
       const latestRecordBeforeStaging = await getPolicyRecord(base44, record_id);
@@ -422,6 +491,22 @@ JSON formatında döndür:
           record_id,
           message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.'
         });
+      }
+
+      // Yeni kural: Otomatik çalışmada (ilk yükleme, force_extract yokken) şablon bekleme kontrolü yap.
+      if (!force_extract && !hasMatchingTemplate) {
+        const titleMsg = detectionResult.document_title || (policyType ? policyType.name : 'Bilinmeyen Tür');
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+          company_id: company ? company.id : null,
+          company_name: company ? company.name : null,
+          policy_type_id: policyType ? policyType.id : null,
+          policy_type_name: policyType ? policyType.name : null,
+          extraction_status: 'pending_template',
+          extraction_error: `Şirket: ${company ? company.name : 'Bilinmiyor'} | Tür/Başlık: ${titleMsg} için henüz referans şablon yok. Lütfen detaya girip 'YZ ile Eksikleri Bul' diyerek referans oluşturun.`
+        }));
+        
+        await processNextPendingRecord(base44, record_id);
+        return Response.json({ success: true, skipped: true, message: 'Şablon bekleniyor.' });
       }
 
       if (!company || !policyType) {
@@ -435,49 +520,6 @@ JSON formatında döndür:
         }));
         await processNextPendingRecord(base44, record_id);
         return Response.json({ success: true, message: 'Tür bulunamadı, manuel tanımlama bekleniyor.' });
-      }
-
-      if (!force_extract) {
-        const detectedTitleNorm = normalizeText(detectionResult.document_title || '');
-        
-        const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ 
-          company_id: company.id, 
-          is_approved_template: true 
-        }, null, 100));
-        
-        let hasMatchingTemplate = false;
-        
-        for (const tmpl of templates) {
-          const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
-          if (tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle))) {
-             hasMatchingTemplate = true;
-             break;
-          }
-        }
-        
-        if (!hasMatchingTemplate) {
-          const titleMsg = detectionResult.document_title || policyType.name;
-          await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-            company_id: company.id,
-            company_name: company.name,
-            policy_type_id: policyType.id,
-            policy_type_name: policyType.name,
-            extraction_status: 'pending_template',
-            extraction_error: `Şirket: ${company.name} | Tür/Başlık: ${titleMsg} için henüz referans şablon yok. Lütfen YZ ile analiz edip, kontrol ettikten sonra 'Referans Yap' butonuna basın.`
-          }));
-          
-          // Try to set the description early if available
-          if (detectionResult.document_title) {
-             const preData = record.extracted_data || {};
-             preData.description = detectionResult.document_title;
-             await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-               extracted_data: preData
-             }));
-          }
-          
-          await processNextPendingRecord(base44, record_id);
-          return Response.json({ success: true, skipped: true, message: 'Şablon bekleniyor.' });
-        }
       }
 
       fields = policyType && Array.isArray(policyType.extraction_fields) ? policyType.extraction_fields : [];

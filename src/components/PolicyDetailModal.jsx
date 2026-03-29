@@ -320,16 +320,16 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       const day = String(date.getDate()).padStart(2, '0');
                       const month = String(date.getMonth() + 1).padStart(2, '0');
                       const year = date.getFullYear();
-                      // Poliçelerde tarihler genelde noktalı yazılır
                       searchText = `${day}.${month}.${year}`;
                     } catch { }
                   }
 
+                  navigator.clipboard.writeText(searchText);
                   setPdfSearchText(searchText);
-                  toast.info(`PDF'te aranıyor: ${searchText}`);
+                  toast.success(`"${searchText}" kopyalandı! PDF içinde Ctrl+F / Cmd+F ile arayabilirsiniz.`);
                 }
               }}
-              title="PDF'te bulmak için tıklayın"
+              title="Kopyalamak ve PDF'te aramak için tıklayın"
             >
               {value != null && value !== '' ? formatValue(key, value) : 'Veri Yok'}
             </p>
@@ -372,11 +372,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 className="font-semibold text-sm cursor-pointer hover:underline underline-offset-4"
                 onClick={() => {
                   if (record.company_name) {
+                    navigator.clipboard.writeText(record.company_name);
                     setPdfSearchText(record.company_name);
-                    toast.info(`PDF'te aranıyor: ${record.company_name}`);
+                    toast.success(`"${record.company_name}" kopyalandı! PDF içinde Ctrl+F / Cmd+F ile arayabilirsiniz.`);
                   }
                 }}
-                title="PDF'te bulmak için tıklayın"
+                title="Kopyalamak ve PDF'te aramak için tıklayın"
               >
                 {record.company_name || 'Veri Yok'}
               </p>
@@ -580,7 +581,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           {showPdf && (
             <div className="flex-1 min-w-0 h-full">
               <iframe
-                key={pdfSearchText || 'default'}
                 src={`${record.file_url}${pdfSearchText ? `#search="${encodeURIComponent(pdfSearchText)}"` : ''}`}
                 className="w-full h-full rounded-lg border border-border bg-white"
                 title="Poliçe PDF"

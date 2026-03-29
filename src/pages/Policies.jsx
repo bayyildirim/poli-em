@@ -163,6 +163,7 @@ export default function Policies() {
 
     try {
       setRecords(prev => prev.map(r => r.id === record.id ? { ...r, extraction_status: 'processing', extracted_data: {}, extraction_error: null } : r));
+      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'processing', extracted_data: {} });
       
       const res = await base44.functions.invoke('extractPdfData', { 
         record_id: record.id, 

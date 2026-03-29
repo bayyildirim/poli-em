@@ -636,6 +636,25 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               >
                 {record.company_name || 'Veri Yok'}
               </p>
+              {record.company_id && (() => {
+                const companyTemplates = policyTypes.filter(pt => pt.company_id === record.company_id);
+                const templateRecords = companyTemplates.length > 0 ? companyTemplates : [];
+                if (templateRecords.length > 0) {
+                  return (
+                    <div className="mt-3 pt-3 border-t border-slate-200/50 space-y-1.5">
+                      <p className="text-[10px] font-semibold text-slate-600 uppercase">Referans Poliçeler</p>
+                      <div className="space-y-1">
+                        {templateRecords.map(pt => (
+                          <div key={pt.id} className="text-[11px] px-2 py-1 bg-slate-50 rounded border border-slate-200 text-slate-700 truncate" title={pt.name}>
+                            {pt.name}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                }
+                return null;
+              })()}
             </div>
             
             <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('anatur')}`}>

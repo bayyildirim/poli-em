@@ -73,132 +73,13 @@ export default function Policies() {
   const [visibleColumns, setVisibleColumns] = useState(DEFAULT_VISIBLE_COLUMNS);
   const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);
-  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [recordToDelete, setRecordToDelete] = useState(null);
   const [pageSize, setPageSize] = useState(50);
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
-  useEffect(() => {
-    let mounted = true;
-
-    const loadSettings = async () => {
-      const u = await base44.auth.me();
-      if (!u) {
-        if (mounted) setSettingsLoaded(true);
-        return;
-      }
-
-      const storagePrefix = `policies:${u.email}`;
-      const parseValue = (value, fallback) => {
-        try {
-          return value ? JSON.parse(value) : fallback;
-        } catch {
-          return fallback;
-        }
-      };
-      const isValidVisibleColumns = (value) => Array.isArray(value) && value.length > 0 && value.every(col =>
-        typeof col === 'string' || (typeof col === 'object' && col.label && Array.isArray(col.subColumns))
-      );
-
-      const dbSettings = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'policies' }, '', 1);
-      const settings = dbSettings[0];
-
-      let nextColumnGroups = parseValue(
-        settings?.column_groups || localStorage.getItem(`${storagePrefix}:column_groups`),
-        DEFAULT_COLUMN_GROUPS
-      );
-      const nextTypeGroups = parseValue(
-        settings?.type_groups || localStorage.getItem(`${storagePrefix}:type_groups`),
-        {}
-      );
-      const parsedVisibleColumns = parseValue(
-        settings?.visible_columns || localStorage.getItem(`${storagePrefix}:visible_columns`),
-        DEFAULT_VISIBLE_COLUMNS
-      );
-      let nextVisibleColumns = isValidVisibleColumns(parsedVisibleColumns) ? parsedVisibleColumns : DEFAULT_VISIBLE_COLUMNS;
-
-      if (!mounted) return;
-
-      // Ensure POLİÇE/ZEYİL group always includes police_zeyil_adi
-      if (nextColumnGroups['POLİÇE/ZEYİL'] && !nextColumnGroups['POLİÇE/ZEYİL'].includes('police_zeyil_adi')) {
-        nextColumnGroups['POLİÇE/ZEYİL'] = ['police_zeyil_adi', ...nextColumnGroups['POLİÇE/ZEYİL']];
-      }
-      if (!nextColumnGroups['POLİÇE/ZEYİL']) {
-        nextColumnGroups['POLİÇE/ZEYİL'] = ['police_zeyil_adi'];
-      }
-      // Sync visibleColumns with the updated group
-      const hasZeyilCol = nextVisibleColumns.some(c => typeof c === 'object' && c.label === 'POLİÇE/ZEYİL');
-      if (hasZeyilCol) {
-        nextVisibleColumns = nextVisibleColumns.map(c =>
-          typeof c === 'object' && c.label === 'POLİÇE/ZEYİL'
-            ? { ...c, subColumns: nextColumnGroups['POLİÇE/ZEYİL'] }
-            : c
-        );
-      } else {
-        // Add POLİÇE/ZEYİL after policy_type_name or at start of object columns
-        const insertIdx = nextVisibleColumns.findIndex(c => typeof c === 'object');
-        if (insertIdx >= 0) {
-          nextVisibleColumns.splice(insertIdx, 0, { label: 'POLİÇE/ZEYİL', subColumns: nextColumnGroups['POLİÇE/ZEYİL'] });
-        } else {
-          nextVisibleColumns.push({ label: 'POLİÇE/ZEYİL', subColumns: nextColumnGroups['POLİÇE/ZEYİL'] });
-        }
-      }
-
-      setColumnGroups(nextColumnGroups);
-      setTypeGroups(nextTypeGroups);
-      setVisibleColumns(nextVisibleColumns);
-      setSettingsLoaded(true);
-    };
-
-    loadSettings();
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const saveSettingsToDB = async () => {
-    const u = await base44.auth.me();
-    if (!u) return;
-    const existing = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'policies' }, '', 1);
-    const data = {
-      user_email: u.email,
-      page: 'policies',
-      visible_columns: JSON.stringify(visibleColumns),
-      column_groups: JSON.stringify(columnGroups),
-      type_groups: JSON.stringify(typeGroups)
-    };
-
-    localStorage.setItem(`policies:${u.email}:visible_columns`, data.visible_columns);
-    localStorage.setItem(`policies:${u.email}:column_groups`, data.column_groups);
-    localStorage.setItem(`policies:${u.email}:type_groups`, data.type_groups);
-
-    if (existing.length > 0) {
-      await base44.entities.UserSettings.update(existing[0].id, data);
-    } else {
-      await base44.entities.UserSettings.create(data);
-    }
-  };
-
-  const closeColumnManager = async () => {
-    try {
-      await saveSettingsToDB();
-      toast.success('Ayarlar kaydedildi');
-    } catch (e) {
-      console.error('Save error:', e);
-      toast.error('Kaydedilemedi: ' + e.message);
-    }
+  const closeColumnManager = () => {
     setShowColumnManager(false);
-  };
-
-  const handleSaveNow = async () => {
-    try {
-      await saveSettingsToDB();
-      toast.success('Ayarlar kaydedildi');
-    } catch (e) {
-      toast.error('Kaydedilemedi: ' + e.message);
-    }
   };
 
   const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -728,20 +609,6 @@ export default function Policies() {
           </div>
         </CardContent>
       </Card>
-
-      {/* Sync to DB Button */}
-      <Card className="border-0 shadow-sm bg-blue-50 border border-blue-200">
-          <CardContent className="p-4 flex items-center justify-between">
-            <p className="text-sm text-blue-900">Sütun ayarlarını veritabanına kaydet</p>
-            <Button
-              size="sm"
-              onClick={handleSaveNow}
-              className="bg-blue-600 hover:bg-blue-700"
-            >
-              Şimdi Kaydet
-            </Button>
-          </CardContent>
-        </Card>
 
       {/* Filters & Column Manager */}
       <Card className="border-0 shadow-sm">

@@ -352,7 +352,18 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     const actualKey = policeNoVariants.includes(key.toLowerCase()) ? 'police_no' : key;
     const f = fields.find(f => f.key === actualKey);
     if (f?.type === 'currency') {
-      return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(value);
+      let numericValue = typeof value === 'number' ? value : parseFloat(String(value).replace(/,/g, '.'));
+      if (isNaN(numericValue)) numericValue = 0;
+      
+      const zeyilStatus = String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR');
+      if (zeyilStatus.includes('iptal')) {
+        numericValue = -Math.abs(numericValue);
+      }
+      
+      if (numericValue < 0) {
+        return <span className="text-red-600 font-bold">-{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(Math.abs(numericValue))}</span>;
+      }
+      return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(numericValue);
     }
     if (f?.type === 'date') {
       try {

@@ -14,7 +14,6 @@ export default function ColumnManagerTable({
   const [newTypeGroupName, setNewTypeGroupName] = useState('');
   const [draggingItem, setDraggingItem] = useState(null);
   const [draggingType, setDraggingType] = useState(null);
-  const [activeTab, setActiveTab] = useState('fields');
   const [typeSearch, setTypeSearch] = useState('');
 
   // Ordered list of group names for drag-and-drop reordering
@@ -185,18 +184,7 @@ export default function ColumnManagerTable({
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2 border-b border-border pb-2">
-        <button onClick={() => setActiveTab('fields')}
-          className={`px-4 py-1.5 text-sm rounded-md font-medium transition-colors ${activeTab === 'fields' ? 'bg-primary text-white' : 'text-muted-foreground hover:text-foreground'}`}>
-          Alan Sütunları
-        </button>
-        <button onClick={() => setActiveTab('types')}
-          className={`px-4 py-1.5 text-sm rounded-md font-medium transition-colors ${activeTab === 'types' ? 'bg-primary text-white' : 'text-muted-foreground hover:text-foreground'}`}>
-          Tür Grupları
-        </button>
-      </div>
-
-      {activeTab === 'fields' && (
+      {(
         <div className="space-y-6">
           <div>
             <h3 className="font-semibold mb-3 text-sm">ANA SÜTUNLAR</h3>
@@ -286,7 +274,7 @@ export default function ColumnManagerTable({
         </div>
       )}
 
-      {activeTab === 'types' && (
+      {false && (
         <div className="space-y-6">
           <div className="sticky top-0 z-10 space-y-4 bg-background pb-4">
             <div>

@@ -589,6 +589,28 @@ JSON formatında döndür:
       }
     }
 
+    // force_reextract_all varsa matchedTemplate'i bul (eğer daha bulunmadıysa)
+    if (force_reextract_all && !matchedTemplate && company && currentDescription) {
+      const detectedTitleNorm = normalizeText(currentDescription);
+      const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ 
+        company_id: company.id 
+      }, null, 100));
+      
+      for (const tmpl of templates) {
+        const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
+        const titleMatch = tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle));
+        if (titleMatch) {
+           matchedTemplate = tmpl;
+           break;
+        }
+      }
+    }
+
+    // force_reextract_all varsa şablon varsa onun file_url'ini kullan
+    if (force_reextract_all && matchedTemplate && matchedTemplate.template_file_url) {
+      file_url = matchedTemplate.template_file_url;
+    }
+
     const missingFields = fields.filter((field) => !hasMeaningfulValue(getExistingFieldValue(existingData, field.key)));
     const shouldExtractCurrencyFields = !hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi')) || !hasMeaningfulValue(getExistingFieldValue(existingData, 'kur'));
 

@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import MainCategoryManager from '@/components/MainCategoryManager';
+import PolicyDetailModal from '@/components/PolicyDetailModal';
 
 const FIELD_TYPES = [
   { value: 'text', label: 'Metin' },
@@ -128,6 +129,7 @@ export default function Companies() {
   const [showAssignCategoryModal, setShowAssignCategoryModal] = useState(false);
   const [categoryAssignmentType, setCategoryAssignmentType] = useState(null);
   const [policyRecords, setPolicyRecords] = useState([]);
+  const [selectedTemplateRecord, setSelectedTemplateRecord] = useState(null);
 
   const loadData = async () => {
     const [c, pt, pr, userSettings] = await Promise.all([
@@ -488,7 +490,11 @@ export default function Companies() {
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             {templates.map(tmpl => (
-                              <div key={tmpl.id} className="p-3 bg-amber-50/50 border border-amber-200 rounded-xl flex items-start justify-between gap-3 shadow-sm">
+                              <div 
+                                key={tmpl.id} 
+                                className="p-3 bg-amber-50/50 border border-amber-200 rounded-xl flex items-start justify-between gap-3 shadow-sm cursor-pointer hover:border-amber-400 hover:bg-amber-100/50 transition-colors"
+                                onClick={() => setSelectedTemplateRecord(tmpl)}
+                              >
                                 <div className="min-w-0 flex-1">
                                   <p className="font-medium text-sm truncate text-amber-900" title={tmpl.extracted_data?.description || tmpl.file_name}>
                                     {tmpl.extracted_data?.description || tmpl.file_name}
@@ -913,6 +919,17 @@ export default function Companies() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {selectedTemplateRecord && (
+        <PolicyDetailModal
+          record={selectedTemplateRecord}
+          policyTypes={policyTypes}
+          companies={companies}
+          typeGroups={mainCategories}
+          onClose={() => setSelectedTemplateRecord(null)}
+          onRefresh={loadData}
+        />
+      )}
     </div>
   );
 }

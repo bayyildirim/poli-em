@@ -1010,14 +1010,14 @@ export default function Policies() {
                           const hasPrimData = rawPrim !== null && rawPrim !== undefined && rawPrim !== '';
                           if (hasPrimData) {
                             displayValue = primTRY < 0 
-                              ? `−${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(primTRY))} TL`
-                              : new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(primTRY) + ' TL';
+                              ? `−${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.abs(primTRY))} TL`
+                              : new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(primTRY) + ' TL';
                           } else {
                             displayValue = "—";
                           }
                           isNumber = true;
                         } else if (values.length > 0 && typeof values[0] === 'number') {
-                          displayValue = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(values[0]);
+                          displayValue = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(values[0]);
                           isNumber = true;
                         } else if (values.length > 0 && typeof values[0] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(values[0])) {
                           try {

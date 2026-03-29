@@ -424,9 +424,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
       
       if (numericValue < 0) {
-        return <span className="text-red-600 font-bold">-{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(Math.abs(numericValue))}</span>;
+        return <span className="text-red-600 font-bold">-{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.abs(numericValue))}</span>;
       }
-      return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(numericValue);
+      return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(numericValue);
     }
     if (f?.type === 'date') {
       try {

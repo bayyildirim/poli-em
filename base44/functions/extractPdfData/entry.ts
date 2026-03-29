@@ -314,10 +314,9 @@ Deno.serve(async (req) => {
          
          let hasMatchingTemplate = false;
          for (const tmpl of templates) {
-           const typeMatch = record.policy_type_id && tmpl.policy_type_id === record.policy_type_id;
            const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
            const titleMatch = tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle));
-           if (typeMatch || titleMatch) {
+           if (titleMatch) {
               hasMatchingTemplate = true;
               break;
            }
@@ -487,19 +486,7 @@ JSON formatında döndür:
         }
       }
 
-      // Check if we can find a matching template using policy_type_id now that we resolved it!
-      if (!hasMatchingTemplate && policyType && company) {
-        const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ 
-          company_id: company.id, 
-          is_approved_template: true,
-          policy_type_id: policyType.id
-        }, null, 1));
-        
-        if (templates && templates.length > 0) {
-           hasMatchingTemplate = true;
-           matchedTemplate = templates[0];
-        }
-      }
+      // Sadece başlık eşleşmesine bakılacak, policy_type_id eşleşmesi yeterli değil.
 
       const latestRecordBeforeStaging = await getPolicyRecord(base44, record_id);
       if (isStaleRerun(latestRecordBeforeStaging, rerun_batch_id)) {
@@ -684,10 +671,9 @@ JSON formatında döndür:
         
         let matchingTemplate = null;
         for (const tmpl of referenceRecords) {
-          const typeMatch = record.policy_type_id && tmpl.policy_type_id === record.policy_type_id;
           const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
           const titleMatch = tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle));
-          if (typeMatch || titleMatch) {
+          if (titleMatch) {
              matchingTemplate = tmpl;
              break; // Take the most recent one that matches
           }

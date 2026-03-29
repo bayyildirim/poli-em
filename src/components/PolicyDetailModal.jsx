@@ -139,9 +139,38 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         }
       }
 
-      await base44.entities.PolicyRecord.update(record.id, { is_approved_template: newValue });
-      setRecord(prev => ({...prev, is_approved_template: newValue}));
-      toast.success(newValue ? 'Referans şablon olarak onaylandı' : 'Referans şablon işareti kaldırıldı');
+      const updateData = { is_approved_template: newValue };
+      
+      // Eğer şablon onaylanıyorsa ve bu poliçe "Şablon Bekliyor" durumundaysa, yeniden işleme girmesi için pending'e çekelim
+      if (newValue && record.extraction_status === 'pending_template') {
+        updateData.extraction_status = 'pending';
+        updateData.extraction_error = null;
+      }
+
+      await base44.entities.PolicyRecord.update(record.id, updateData);
+      setRecord(prev => ({...prev, ...updateData}));
+      
+      if (newValue) {
+        // Bu şirkete ait diğer "Şablon Bekliyor"da kalan poliçeleri de otomatik olarak pending'e (bekliyor) çekelim ki onlarda çalışmaya devam etsin
+        try {
+          const blockedRecords = await base44.entities.PolicyRecord.filter({
+            company_id: record.company_id,
+            extraction_status: 'pending_template'
+          });
+          for (const blocked of blockedRecords) {
+            if (blocked.id !== record.id) {
+              await base44.entities.PolicyRecord.update(blocked.id, {
+                extraction_status: 'pending',
+                extraction_error: null
+              });
+            }
+          }
+        } catch (e) {
+          console.error("Blocked records could not be resumed", e);
+        }
+      }
+
+      toast.success(newValue ? 'Referans şablon olarak onaylandı. Bekleyen diğer poliçeler işleme alındı.' : 'Referans şablon işareti kaldırıldı');
       if (onRefresh) onRefresh();
     } catch (e) {
       toast.error('Hata: ' + e.message);

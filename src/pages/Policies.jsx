@@ -123,8 +123,8 @@ export default function Policies() {
         const u = await base44.auth.me();
         if (!u) return;
         const settings = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'companies' });
-        if (settings && settings.length > 0 && settings[0].column_groups) {
-          const groups = JSON.parse(settings[0].column_groups);
+        if (settings && settings.length > 0 && settings[0].type_groups) {
+          const groups = JSON.parse(settings[0].type_groups);
           setGlobalMainTypes(Object.keys(groups).sort((a, b) => a.localeCompare(b, 'tr')));
         }
       } catch (e) {}

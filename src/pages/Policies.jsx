@@ -891,23 +891,23 @@ export default function Policies() {
             <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
               <tr>
                 {visibleColumns.find(c => c === 'file_name') && (
-                  <th className="text-left py-1.5 px-1.5 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '14%' }} onClick={() => handleSort('file_name')}>
-                    <div className="flex items-center gap-1">DOSYA <SortIcon field="file_name" /></div>
+                  <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '14%' }} onClick={() => handleSort('file_name')}>
+                    <div className="flex items-center gap-0.5">DOSYA <SortIcon field="file_name" /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'branch_name') && (
-                  <th className="text-left py-1.5 px-1.5 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '8%' }} onClick={() => handleSort('branch_name')}>
-                    <div className="flex items-center gap-1">ŞUBE <SortIcon field="branch_name" /></div>
+                  <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '8%' }} onClick={() => handleSort('branch_name')}>
+                    <div className="flex items-center gap-0.5">ŞUBE <SortIcon field="branch_name" /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'company_name') && (
-                   <th className="text-left py-1.5 px-1.5 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '9%' }} onClick={() => handleSort('company_name')}>
-                     <div className="flex items-center gap-1">ŞİRKET <SortIcon field="company_name" /></div>
+                   <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '9%' }} onClick={() => handleSort('company_name')}>
+                     <div className="flex items-center gap-0.5">ŞİRKET <SortIcon field="company_name" /></div>
                    </th>
                  )}
                  {visibleColumns.find(c => c === 'policy_type_name') && (
-                   <th className="text-left py-1.5 px-1.5 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '6%' }} onClick={() => handleSort('policy_type_name')}>
-                     <div className="flex items-center gap-1">ANA TÜR <SortIcon field="policy_type_name" /></div>
+                   <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '6%' }} onClick={() => handleSort('policy_type_name')}>
+                     <div className="flex items-center gap-0.5">ANA TÜR <SortIcon field="policy_type_name" /></div>
                    </th>
                  )}
 
@@ -921,7 +921,7 @@ export default function Policies() {
                    return (
                      <th 
                        key={col.label} 
-                       className={`py-1.5 px-1.5 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base ${isPrim ? 'text-left md:text-right' : 'text-left'}`} 
+                       className={`py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base ${isPrim ? 'text-left md:text-right' : 'text-left'}`} 
                        style={{ width }}
                        onClick={() => sortKey && handleSort(sortKey)}
                      >
@@ -933,11 +933,11 @@ export default function Policies() {
                    );
                  })}
 
-                <th className="text-left py-1.5 px-1.5 md:py-3 md:px-3 font-semibold text-slate-600 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '7%' }}>DURUM</th>
-                <th className="text-left py-1.5 px-1.5 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '7%' }} onClick={() => handleSort('created_date')}>
-                  <div className="flex items-center gap-1">TARİH <SortIcon field="created_date" /></div>
+                <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '7%' }}>DURUM</th>
+                <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '7%' }} onClick={() => handleSort('created_date')}>
+                  <div className="flex items-center gap-0.5">TARİH <SortIcon field="created_date" /></div>
                 </th>
-                <th className="py-1.5 px-1.5 md:py-3 md:px-3" style={{ width: '6%' }}></th>
+                <th className="py-1 px-1 md:py-3 md:px-3" style={{ width: '6%' }}></th>
               </tr>
             </thead>
             <tbody>
@@ -961,7 +961,7 @@ export default function Policies() {
                 return (
                   <tr key={r.id} className={`border-b border-slate-200 hover:bg-slate-50/80 transition-colors ${r.extraction_status === 'processing' ? 'animate-pulse bg-blue-50/50' : r.extraction_status === 'pending' ? 'bg-amber-50/30' : ''} text-[11px] md:text-xs lg:text-sm`}>
                     {visibleColumns.find(c => c === 'file_name') && (
-                       <td className="py-3 px-3 lg:py-4 max-w-[250px]">
+                       <td className="py-2 px-1 md:py-3 md:px-3 lg:py-4 max-w-[250px]">
                          <div className="flex items-center gap-2">
                            <FileText className="w-4 h-4 text-slate-400 shrink-0" />
                            <span className="text-slate-800 font-medium truncate" title={r.file_name}>
@@ -972,15 +972,15 @@ export default function Policies() {
                        </td>
                      )}
                     {visibleColumns.find(c => c === 'branch_name') && (
-                      <td className="py-3 px-3 lg:py-4">
+                      <td className="py-2 px-1 md:py-3 md:px-3 lg:py-4">
                         <span className="text-slate-700">{r.branch_name || '-'}</span>
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'company_name') && (
-                       <td className="py-3 px-3 lg:py-4 text-slate-600 text-[8px] md:text-xs lg:text-sm">{r.company_name || '-'}</td>
+                       <td className="py-2 px-1 md:py-3 md:px-3 lg:py-4 text-slate-600 text-[8px] md:text-xs lg:text-sm">{r.company_name || '-'}</td>
                      )}
                      {visibleColumns.find(c => c === 'policy_type_name') && (
-                       <td className="py-3 px-3 lg:py-4">
+                       <td className="py-2 px-1 md:py-3 md:px-3 lg:py-4">
                          <span className={`text-[11px] lg:text-sm font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>
                            {Object.entries(typeGroups || {}).find(([, types]) => {
                              const rName = String(r.policy_type_name || '').trim().toLocaleLowerCase('tr-TR');
@@ -1036,7 +1036,7 @@ export default function Policies() {
                         const showCurrency = paraBirimi && !['TRY', 'TL', 'TR'].includes(paraBirimi);
 
                         return (
-                          <td key={group.label} className={`py-3 px-3 lg:py-4 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'}`}>
+                          <td key={group.label} className={`py-2 px-1 md:py-3 md:px-3 lg:py-4 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'}`}>
                             <span
                               className={`block pr-1 truncate ${isPrimGroup && displayValue !== '—' ? 'font-semibold text-slate-900 text-[13px] lg:text-lg md:text-right' : 'text-[11px] lg:text-sm'} ${values.length === 0 && !isPrimGroup ? "text-slate-400" : "text-slate-700"}`}
                               title={values.length > 0 ? String(values[0]) : undefined}
@@ -1048,16 +1048,16 @@ export default function Policies() {
                         );
                       })}
 
-                    <td className="py-3 px-3 lg:py-4">
+                    <td className="py-2 px-1 md:py-3 md:px-3 lg:py-4">
                       <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] lg:text-xs font-semibold tracking-wide ${status.bg} ${status.color}`}>
                         <StatusIcon className={`w-3.5 h-3.5 ${status.spin ? 'animate-spin' : ''}`} />
                         {status.label}
                       </div>
                     </td>
-                    <td className="py-3 px-3 lg:py-4 text-slate-600 whitespace-nowrap text-xs lg:text-sm">
+                    <td className="py-2 px-1 md:py-3 md:px-3 lg:py-4 text-slate-600 whitespace-nowrap text-xs lg:text-sm">
                       {formatDateTR(r.created_date)}
                     </td>
-                    <td className="py-3 px-3 lg:py-4">
+                    <td className="py-2 px-1 md:py-3 md:px-3 lg:py-4">
                       <div className="flex items-center gap-0.5">
                         <Button
                           variant="ghost"

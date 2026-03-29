@@ -1164,7 +1164,9 @@ export default function Policies() {
         <PolicyDetailModal
           record={selectedRecord}
           policyTypes={policyTypes}
+          companies={companies}
           onClose={() => setSelectedRecord(null)}
+          onRefresh={loadData}
         />
       )}
 

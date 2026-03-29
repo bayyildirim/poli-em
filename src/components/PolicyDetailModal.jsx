@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { FileText, ExternalLink, Pencil, Check, X } from 'lucide-react';
+import { FileText, ExternalLink, Pencil, Check, X, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -10,12 +10,18 @@ import { toast } from 'sonner';
 
 const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği'];
 
-export default function PolicyDetailModal({ record: initialRecord, policyTypes, onClose }) {
+export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], onClose, onRefresh }) {
   const [record, setRecord] = useState(initialRecord);
   const [isUpdatingType, setIsUpdatingType] = useState(false);
   const [editingZeyil, setEditingZeyil] = useState(false);
   const [zeyilValue, setZeyilValue] = useState(record.extracted_data?.police_zeyil_adi || '');
   const [savingZeyil, setSavingZeyil] = useState(false);
+  
+  const [showNewTypeForm, setShowNewTypeForm] = useState(!initialRecord.policy_type_id);
+  const [selectedCompanyId, setSelectedCompanyId] = useState('');
+  const [newCompanyName, setNewCompanyName] = useState('');
+  const [newTypeName, setNewTypeName] = useState('');
+  const [isCreatingType, setIsCreatingType] = useState(false);
 
   const handleSaveZeyil = async () => {
     setSavingZeyil(true);
@@ -66,7 +72,77 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     !policeNoVariants.includes(key.toLowerCase()) || key === 'police_no'
   ) : [];
 
-  const [showPdf, setShowPdf] = useState(false);
+  const [showPdf, setShowPdf] = useState(!initialRecord.policy_type_id);
+
+  const handleCreateType = async () => {
+    if (!newTypeName.trim()) {
+      toast.error('Lütfen poliçe türü adını girin');
+      return;
+    }
+    
+    setIsCreatingType(true);
+    try {
+      let companyIdToUse = selectedCompanyId;
+      let companyNameToUse = '';
+      
+      if (selectedCompanyId === 'new') {
+        if (!newCompanyName.trim()) {
+          toast.error('Lütfen yeni şirket adını girin');
+          setIsCreatingType(false);
+          return;
+        }
+        const newCompany = await base44.entities.Company.create({
+          name: newCompanyName.trim().toUpperCase(),
+          is_active: true
+        });
+        companyIdToUse = newCompany.id;
+        companyNameToUse = newCompany.name;
+      } else if (selectedCompanyId) {
+        const c = companies.find(c => c.id === selectedCompanyId);
+        companyNameToUse = c?.name || '';
+      } else {
+        toast.error('Lütfen bir şirket seçin veya oluşturun');
+        setIsCreatingType(false);
+        return;
+      }
+
+      // Standart alanlar
+      const STANDARD_EXTRACTION_FIELDS = [
+        { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil Adı', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi?', is_required: false },
+        { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi', is_required: false },
+        { key: 'düzenleme_tarihi', label: 'Düzenleme Tarihi', type: 'date', extraction_hint: 'Poliçenin düzenlenme/tanzim tarihi', is_required: false },
+        { key: 'adi_soyadi', label: 'Adı Soyadı', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
+        { key: 'police_no', label: 'Poliçe No', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
+        { key: 'plaka', label: 'Plaka', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
+        { key: 'prim', label: 'Prim', type: 'currency', extraction_hint: 'Sigorta primi', is_required: false },
+        { key: 'brüt_prim', label: 'Brüt Prim', type: 'currency', extraction_hint: 'Brüt sigorta primi', is_required: false }
+      ];
+
+      const newType = await base44.entities.PolicyType.create({
+        name: newTypeName.trim(),
+        company_id: companyIdToUse,
+        company_name: companyNameToUse,
+        extraction_fields: STANDARD_EXTRACTION_FIELDS
+      });
+
+      await base44.entities.PolicyRecord.update(record.id, {
+        company_id: companyIdToUse,
+        company_name: companyNameToUse,
+        policy_type_id: newType.id,
+        policy_type_name: newType.name,
+        extraction_status: 'pending' // Yeniden çıkarması için pending'e çek
+      });
+
+      toast.success('Tür başarıyla oluşturuldu ve atandı. Veri çıkarımı arka planda başlatılacak.');
+      if (onRefresh) onRefresh();
+      onClose();
+
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+    } finally {
+      setIsCreatingType(false);
+    }
+  };
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -96,8 +172,86 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             </div>
           )}
           <div className={showPdf ? "w-80 shrink-0 overflow-y-auto space-y-5 pr-1" : "space-y-5"}>
+          {showNewTypeForm ? (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-4 shadow-sm">
+              <div>
+                <h3 className="text-amber-800 font-semibold text-sm flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4" />
+                  Poliçe Türü Tanımlanmamış
+                </h3>
+                <p className="text-xs text-amber-700/90 mt-1.5 leading-relaxed">
+                  Lütfen {showPdf ? 'yandaki' : 'aşağıdaki'} PDF'i inceleyerek bu belgenin şirketini ve türünü tanımlayın. Sistem gelecekte bu türü otomatik tanıyacaktır.
+                </p>
+              </div>
+
+              <div className="space-y-3 pt-2">
+                <div>
+                  <label className="text-xs font-medium text-amber-900 mb-1.5 block">Şirket Seçin veya Ekleyin</label>
+                  <Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}>
+                    <SelectTrigger className="bg-white border-amber-200">
+                      <SelectValue placeholder="Şirket Seç..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {companies.map(c => (
+                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                      ))}
+                      <SelectItem value="new" className="text-primary font-medium border-t border-border mt-1 pt-1">+ Yeni Şirket Ekle</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {selectedCompanyId === 'new' && (
+                  <div>
+                    <label className="text-xs font-medium text-amber-900 mb-1.5 block">Yeni Şirket Adı</label>
+                    <Input 
+                      placeholder="Örn: AK SİGORTA" 
+                      value={newCompanyName} 
+                      onChange={e => setNewCompanyName(e.target.value)} 
+                      className="bg-white border-amber-200 uppercase"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="text-xs font-medium text-amber-900 mb-1.5 block">Poliçe Türü Adı</label>
+                  <Input 
+                    placeholder="Örn: Trafik Sigortası, Kasko Poliçesi..." 
+                    value={newTypeName} 
+                    onChange={e => setNewTypeName(e.target.value)} 
+                    className="bg-white border-amber-200"
+                  />
+                </div>
+
+                <div className="pt-3 flex gap-2">
+                  <Button 
+                    className="flex-1 bg-amber-600 hover:bg-amber-700 text-white" 
+                    onClick={handleCreateType} 
+                    disabled={isCreatingType}
+                  >
+                    {isCreatingType ? 'Kaydediliyor...' : 'Kaydet ve Analiz Et'}
+                  </Button>
+                  {initialRecord.policy_type_id && (
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setShowNewTypeForm(false)} 
+                      disabled={isCreatingType}
+                      className="bg-white hover:bg-amber-100 hover:text-amber-900 border-amber-200"
+                    >
+                      İptal
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+          <div className="space-y-5">
           {/* Meta */}
           <div className="grid grid-cols-2 gap-3 p-4 bg-muted/40 rounded-xl">
+            <div className="col-span-2 flex justify-end mb-[-10px]">
+              <Button variant="ghost" size="sm" onClick={() => setShowNewTypeForm(true)} className="h-6 text-xs text-primary -mt-2 -mr-2">
+                + Yeni Tür Olarak Tanımla
+              </Button>
+            </div>
             <div>
               <p className="text-xs text-muted-foreground">Şube</p>
               <p className="font-medium mt-0.5">{record.branch_name || '-'}</p>
@@ -220,6 +374,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 Yeni Sekmede Aç
               </a>
             </Button>
+          )}
+          </div>
           )}
           </div>
         </div>

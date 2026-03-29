@@ -66,6 +66,10 @@
       "type": "boolean",
       "default": false,
       "description": "Manuel onaylanm\u0131\u015f referans \u015fablonu"
+    },
+    "ai_prompt": {
+      "type": "string",
+      "description": "Yapay zekaya bu poli\u00e7e i\u00e7in \u00f6zel e\u011fitici talimat/bilgi"
     }
   },
   "required": [

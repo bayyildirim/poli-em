@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Star } from 'lucide-react';
+import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Star, BrainCircuit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
@@ -25,6 +26,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [editingZeyil, setEditingZeyil] = useState(false);
   const [zeyilValue, setZeyilValue] = useState(record.extracted_data?.police_zeyil_adi || '');
   const [savingZeyil, setSavingZeyil] = useState(false);
+  
+  const [aiPrompt, setAiPrompt] = useState(record.ai_prompt || '');
+  const [savingPrompt, setSavingPrompt] = useState(false);
   
   const [showNewTypeForm, setShowNewTypeForm] = useState(!initialRecord.policy_type_id);
   const [selectedCompanyId, setSelectedCompanyId] = useState('');
@@ -211,6 +215,21 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       toast.error('Hata: ' + e.message);
     } finally {
       setSavingZeyil(false);
+    }
+  };
+
+  const handleSaveAiPrompt = async () => {
+    setSavingPrompt(true);
+    try {
+      const valueToSave = aiPrompt.trim() || null;
+      await base44.entities.PolicyRecord.update(record.id, { ai_prompt: valueToSave });
+      setRecord({ ...record, ai_prompt: valueToSave });
+      toast.success('Yapay zeka notu kaydedildi');
+      if (onRefresh) onRefresh();
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+    } finally {
+      setSavingPrompt(false);
     }
   };
 
@@ -792,6 +811,38 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
           {/* Extracted Data */}
           {renderEditableFields()}
+
+          {/* AI Custom Prompt Area */}
+          <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl space-y-3">
+            <div className="flex items-center gap-2 text-purple-800">
+              <BrainCircuit className="w-4 h-4" />
+              <h3 className="font-semibold text-sm">Yapay Zekaya Özel Not</h3>
+            </div>
+            <p className="text-xs text-purple-700/80 leading-relaxed">
+              Bu poliçe/şablon okunurken yapay zekanın dikkat etmesi gereken ek bilgileri buraya yazabilirsiniz. 
+              (Örn: "Prim tutarını sayfa sonundaki KDV dahil toplam rakamından al", "Tarih bilgisi belgenin sağ üstündedir")
+            </p>
+            <div className="flex flex-col gap-2">
+              <Textarea 
+                value={aiPrompt}
+                onChange={e => setAiPrompt(e.target.value)}
+                placeholder="Yapay zeka için özel talimat..."
+                className="text-xs min-h-[80px] bg-white border-purple-200 resize-y"
+              />
+              <div className="flex justify-end">
+                <Button 
+                  size="sm" 
+                  variant="outline"
+                  onClick={handleSaveAiPrompt} 
+                  disabled={savingPrompt || aiPrompt === (record.ai_prompt || '')}
+                  className="h-7 text-xs bg-purple-600 hover:bg-purple-700 text-white border-transparent"
+                >
+                  {savingPrompt ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}
+                  Kaydet
+                </Button>
+              </div>
+            </div>
+          </div>
 
           {/* PDF Link */}
           {record.file_url && (

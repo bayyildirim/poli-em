@@ -308,8 +308,25 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               className={`font-semibold text-sm break-words cursor-pointer hover:underline underline-offset-4 ${value == null || value === '' ? 'text-muted-foreground/40 italic' : 'text-foreground'}`}
               onClick={() => {
                 if (value != null && value !== '') {
-                  setPdfSearchText(String(value));
-                  toast.info(`PDF'te aranıyor: ${value}`);
+                  let searchText = String(value);
+                  const actualKey = policeNoVariants.includes(key.toLowerCase()) ? 'police_no' : key;
+                  const f = fields.find(f => f.key === actualKey);
+
+                  if (f?.type === 'currency' || f?.type === 'number') {
+                    searchText = new Intl.NumberFormat('tr-TR').format(value);
+                  } else if (f?.type === 'date') {
+                    try {
+                      const date = new Date(value);
+                      const day = String(date.getDate()).padStart(2, '0');
+                      const month = String(date.getMonth() + 1).padStart(2, '0');
+                      const year = date.getFullYear();
+                      // Poliçelerde tarihler genelde noktalı yazılır
+                      searchText = `${day}.${month}.${year}`;
+                    } catch { }
+                  }
+
+                  setPdfSearchText(searchText);
+                  toast.info(`PDF'te aranıyor: ${searchText}`);
                 }
               }}
               title="PDF'te bulmak için tıklayın"
@@ -564,7 +581,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             <div className="flex-1 min-w-0 h-full">
               <iframe
                 key={pdfSearchText}
-                src={record.file_url + (pdfSearchText ? `#search="${encodeURIComponent(pdfSearchText)}"` : '')}
+                src={`${record.file_url}${pdfSearchText ? `#search=${encodeURIComponent(pdfSearchText)}` : ''}`}
                 className="w-full h-full rounded-lg border border-border bg-white"
                 title="Poliçe PDF"
               />

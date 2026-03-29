@@ -74,7 +74,7 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
       hour12: false 
     }).formatToParts(d).forEach(part => p[part.type] = part.value);
     
-    return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
+    return `${p.day}.${p.month}.${p.year} ${p.hour}:00`;
   };
 
   const statusConfig = {

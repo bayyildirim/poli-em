@@ -585,7 +585,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 </Badge>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 pr-8">
               <Button 
                 variant={record.is_approved_template ? "default" : "outline"}
                 size="sm" 

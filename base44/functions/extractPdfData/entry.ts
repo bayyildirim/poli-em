@@ -352,6 +352,19 @@ JSON formatında döndür:
         });
       }
 
+      if (!company || !policyType) {
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+          company_id: company ? company.id : null,
+          company_name: company ? company.name : null,
+          policy_type_id: null,
+          policy_type_name: null,
+          extraction_status: 'failed',
+          extraction_error: 'Şirket veya poliçe türü tanımlı değil. Lütfen detaya girerek manuel eşleştirin.'
+        }));
+        await processNextPendingRecord(base44, record_id);
+        return Response.json({ success: true, message: 'Tür bulunamadı, manuel tanımlama bekleniyor.' });
+      }
+
       fields = policyType && Array.isArray(policyType.extraction_fields) ? policyType.extraction_fields : [];
 
       if (fields.length === 0) {
@@ -359,7 +372,7 @@ JSON formatında döndür:
       }
 
       // Set policy_type_name from extracted_data using extracted_name_source
-      let extractedPolicyTypeName = policyType ? policyType.name : (detectionResult.policy_type_name || null);
+      let extractedPolicyTypeName = policyType ? policyType.name : null;
       if (policyType && policyType.extracted_name_source && record.extracted_data) {
         const sourceValue = record.extracted_data[policyType.extracted_name_source];
         if (hasMeaningfulValue(sourceValue)) {
@@ -369,7 +382,7 @@ JSON formatında döndür:
 
       await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         company_id: company ? company.id : null,
-        company_name: company ? company.name : (detectionResult.company_name || null),
+        company_name: company ? company.name : null,
         policy_type_id: policyType ? policyType.id : null,
         policy_type_name: extractedPolicyTypeName,
         extraction_status: 'processing',

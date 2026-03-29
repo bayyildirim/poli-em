@@ -561,7 +561,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     } catch { }
                   }
 
-                  setPdfSearchText(searchText);
                   copyToClipboard(searchText);
                 }
               }}
@@ -628,7 +627,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 className="font-semibold text-sm cursor-pointer hover:underline underline-offset-4"
                 onClick={() => {
                   if (record.company_name) {
-                    setPdfSearchText(record.company_name);
                     copyToClipboard(record.company_name);
                   }
                 }}

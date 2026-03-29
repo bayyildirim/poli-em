@@ -1036,7 +1036,7 @@ export default function Policies() {
                         const showCurrency = paraBirimi && !['TRY', 'TL', 'TR'].includes(paraBirimi);
 
                         return (
-                          <td key={group.label} className={`py-2.5 px-3 overflow-hidden ${isPrimGroup ? 'text-right' : 'text-left'}`}>
+                          <td key={group.label} className={`py-2.5 px-3 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'}`}>
                             <span
                               className={`block pr-1 truncate ${isPrimGroup && displayValue !== '—' ? 'font-semibold text-slate-900 text-[13px]' : ''} ${values.length === 0 && !isPrimGroup ? "text-slate-400" : "text-slate-700"}`}
                               title={values.length > 0 ? String(values[0]) : undefined}

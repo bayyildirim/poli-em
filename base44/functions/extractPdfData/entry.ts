@@ -626,7 +626,12 @@ JSON formatında döndür:
     // Build JSON schema for extraction
     const properties = {};
     for (const field of missingFields) {
-      let fieldSchema = { description: field.extraction_hint || field.label };
+      let fieldDesc = field.extraction_hint || field.label;
+      // AI notunu tüm alanların description'ına ekle
+      if (finalAiPrompt) {
+        fieldDesc += ` | ÖNEMLİ: ${finalAiPrompt}`;
+      }
+      let fieldSchema = { description: fieldDesc };
       if (field.type === 'number' || field.type === 'currency') {
         fieldSchema.type = 'number';
       } else {

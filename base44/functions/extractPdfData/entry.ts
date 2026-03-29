@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const STANDARD_EXTRACTION_FIELDS = [
-  { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil Adı', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi? Eğer normal poliçe ise "Poliçe" yaz. Eğer iptal zeyilnamesi veya iptal ek belgesi ise "İptal" yaz. Eğer plaka değişikliği zeyilnamesi/ek belgesi ise "Plaka Değişikliği" yaz. Eğer adres değişikliği ise "Adres Değişikliği" yaz. Eğer bedel artışı/tenzili ise "Bedel Değişikliği" yaz. Diğer zeyilname veya ek belge türleri için ne tür bir zeyilname/ek belge olduğunu kısaca yaz (örn: "Vade Değişikliği", "Tecdit", "Sigortalı Değişikliği" vb.). Belgede "zeyilname", "zeyil", "ek belge", "tadilat" gibi ifadeler varsa bu bir zeyilnamedir, yoksa normal poliçedir.', is_required: false },
+  { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil Adı', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi? Eğer normal poliçe ise "Poliçe" yaz. Eğer belgede "Sigortalının Değişmesi Nedeniyle İptal", "Devirden Dolayı Fesih" veya araç satışı kaynaklı iptal geçiyorsa kesinlikle "Satış" yaz. Sadece standart bir iptal ise "İptal" yaz. Eğer plaka değişikliği ise "Plaka Değişikliği" yaz. Adres değişikliği ise "Adres Değişikliği", bedel artışı ise "Bedel Değişikliği" yaz. Diğer türler için ne olduğunu kısaca yaz.', is_required: false },
   { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi', is_required: false },
   { key: 'düzenleme_tarihi', label: 'Düzenleme Tarihi', type: 'date', extraction_hint: 'Poliçenin düzenlenme/tanzim tarihi. "... tarihinde düzenlenmiştir" gibi ifadelerde geçen tarih', is_required: false },
   { key: 'adi_soyadi', label: 'Adı Soyadı', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
@@ -727,6 +727,39 @@ JSON formatında döndür:
     };
 
     const normalizedData = normalizeExistingExtractedData(mergedData);
+
+    // Satış ve İptal zeyillerinde özel kurallar
+    const zeyilAdiLower = String(normalizedData.police_zeyil_adi || '').toLowerCase();
+    const descLower = String(normalizedData.description || '').toLowerCase();
+    const isSatis = zeyilAdiLower.includes('satış') || zeyilAdiLower.includes('satis') || 
+                    descLower.includes('sigortalinin değişmesi nedeniyle iptal') || 
+                    descLower.includes('sigortalının değişmesi nedeniyle iptal') ||
+                    descLower.includes('devirden dolayı fesih');
+
+    if (isSatis) {
+      normalizedData.police_zeyil_adi = 'Satış';
+      
+      // Satışlarda başlangıç tarihi tanzim/düzenleme tarihi olacak
+      const duzenleme = normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
+      if (hasMeaningfulValue(duzenleme)) {
+        normalizedData.baslangic_tarihi = duzenleme;
+        normalizedData['başlangıç_tarihi'] = duzenleme;
+      }
+      
+      // Primler eksi olacak
+      ['prim', 'brüt_prim', 'prim_tutarı'].forEach(pk => {
+        if (normalizedData[pk] && typeof normalizedData[pk] === 'number' && normalizedData[pk] > 0) {
+          normalizedData[pk] = -Math.abs(normalizedData[pk]);
+        }
+      });
+    } else if (zeyilAdiLower.includes('iptal') || descLower.includes('iptal')) {
+      // İptal zeyillerinde de prim eksi olur
+      ['prim', 'brüt_prim', 'prim_tutarı'].forEach(pk => {
+        if (normalizedData[pk] && typeof normalizedData[pk] === 'number' && normalizedData[pk] > 0) {
+          normalizedData[pk] = -Math.abs(normalizedData[pk]);
+        }
+      });
+    }
 
     // Allianz sağlık poliçelerinde düzenleme tarihini başlangıç tarihi olarak kullan (normalize sonrası)
     if (isAllianzSaglik) {

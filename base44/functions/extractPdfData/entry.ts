@@ -178,7 +178,7 @@ Deno.serve(async (req) => {
     body = await req.json();
   } catch (_) {}
 
-  const { record_id, file_url, internal_secret, rerun_batch_id } = body;
+  const { record_id, file_url, internal_secret, rerun_batch_id, force_extract } = body;
 
   try {
     const isInternalCall = internal_secret && internal_secret === Deno.env.get('AGENT_SECRET_TOKEN');
@@ -258,6 +258,7 @@ Deno.serve(async (req) => {
 GÖREV:
 1. Bu poliçeyi düzenleyen sigorta şirketini belirle ve aşağıdaki LİSTEDEN eşleşeni seç. Eşleşen varsa o kaydın ID'sini döndür. Yoksa şirket adını yaz.
 2. Bu poliçenin türünü belirle ve aşağıdaki LİSTEDEN en yakın anlamsal eşleşeni seç. 
+3. Poliçenin tam adını/başlığını (örn: "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK KATILIM SİGORTA POLİÇESİ") birebir aslına uygun şekilde çıkar.
 
 ÖNEMLİ KURALLAR:
 - Aynı anlama gelen türleri EŞLEŞTİR: "Karayolları Motorlu Araçlar Zorunlu Mali Sorumluluk Sigortası" = "Trafik Sigortası" = "ZMSS" = "ZMS Poliçesi" vb. hepsi AYNI türdür.
@@ -276,7 +277,8 @@ JSON formatında döndür:
   "company_id": "eşleşen şirket ID'si veya null",
   "company_name": "eşleşme yoksa şirket adı, eşleşme varsa boş bırak",
   "policy_type_id": "eşleşen tür ID'si veya null",
-  "policy_type_name": "eşleşme yoksa tür adı, eşleşme varsa boş bırak"
+  "policy_type_name": "eşleşme yoksa tür adı, eşleşme varsa boş bırak",
+  "document_title": "poliçenin tam başlığı"
 }`;
 
       const detectionResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
@@ -288,7 +290,8 @@ JSON formatında döndür:
             company_id: { type: 'string' },
             company_name: { type: 'string' },
             policy_type_id: { type: 'string' },
-            policy_type_name: { type: 'string' }
+            policy_type_name: { type: 'string' },
+            document_title: { type: 'string' }
           }
         }
       });
@@ -363,6 +366,49 @@ JSON formatında döndür:
         }));
         await processNextPendingRecord(base44, record_id);
         return Response.json({ success: true, message: 'Tür bulunamadı, manuel tanımlama bekleniyor.' });
+      }
+
+      if (!force_extract) {
+        const detectedTitleNorm = normalizeText(detectionResult.document_title || '');
+        
+        const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ 
+          company_id: company.id, 
+          is_approved_template: true 
+        }, null, 100));
+        
+        let hasMatchingTemplate = false;
+        
+        for (const tmpl of templates) {
+          const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
+          if (tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle))) {
+             hasMatchingTemplate = true;
+             break;
+          }
+        }
+        
+        if (!hasMatchingTemplate) {
+          const titleMsg = detectionResult.document_title || policyType.name;
+          await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+            company_id: company.id,
+            company_name: company.name,
+            policy_type_id: policyType.id,
+            policy_type_name: policyType.name,
+            extraction_status: 'pending_template',
+            extraction_error: `Şirket: ${company.name} | Tür/Başlık: ${titleMsg} için henüz referans şablon yok. Lütfen YZ ile analiz edip, kontrol ettikten sonra 'Referans Yap' butonuna basın.`
+          }));
+          
+          // Try to set the description early if available
+          if (detectionResult.document_title) {
+             const preData = record.extracted_data || {};
+             preData.description = detectionResult.document_title;
+             await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+               extracted_data: preData
+             }));
+          }
+          
+          await processNextPendingRecord(base44, record_id);
+          return Response.json({ success: true, skipped: true, message: 'Şablon bekleniyor.' });
+        }
       }
 
       fields = policyType && Array.isArray(policyType.extraction_fields) ? policyType.extraction_fields : [];

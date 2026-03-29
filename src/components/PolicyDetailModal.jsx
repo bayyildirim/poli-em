@@ -71,7 +71,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
       const res = await base44.functions.invoke('extractPdfData', { 
         record_id: record.id, 
-        file_url: record.file_url 
+        file_url: record.file_url,
+        force_extract: true
       });
       
       if (res.data?.success || res.data?.skipped) {

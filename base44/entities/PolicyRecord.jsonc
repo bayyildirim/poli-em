@@ -44,7 +44,8 @@
         "pending",
         "processing",
         "completed",
-        "failed"
+        "failed",
+        "pending_template"
       ],
       "default": "pending",
       "description": "\u00c7\u0131karma durumu"

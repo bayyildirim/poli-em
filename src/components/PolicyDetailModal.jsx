@@ -138,6 +138,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     düzenleme_tarihi: 'DÜZENLEME TARİHİ',
     para_birimi: 'PARA BİRİMİ',
     kur: 'KUR',
+    description: 'AÇIKLAMA / TANIMLANAN BÖLGE',
   };
 
   const getFieldLabel = (key) => {
@@ -190,6 +191,10 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         fieldsToDisplay.push({ key: actualKey, label: getFieldLabel(actualKey) });
       }
     });
+  }
+
+  if (!fieldsToDisplay.find(x => x.key === 'description')) {
+    fieldsToDisplay.push({ key: 'description', label: getFieldLabel('description') });
   }
 
   const renderEditableFields = () => {

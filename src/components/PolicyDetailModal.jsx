@@ -111,12 +111,10 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const formatDateTR = (dateStr) => {
     if (!dateStr) return '-';
     try {
-      // created_date comes as UTC (e.g. "2026-03-29T16:36:00.000Z")
-      // To ensure it ALWAYS displays as UTC+3 (Turkey Time) regardless of browser timezone:
       const date = new Date(dateStr);
       if (isNaN(date.getTime())) return '-';
       
-      const turkeyTime = new Date(date.getTime() + (3 * 3600000));
+      const turkeyTime = new Date(date.getTime() + 3 * 60 * 60 * 1000);
       
       const day = String(turkeyTime.getUTCDate()).padStart(2, '0');
       const month = String(turkeyTime.getUTCMonth() + 1).padStart(2, '0');

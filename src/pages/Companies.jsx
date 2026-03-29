@@ -151,7 +151,7 @@ const COMPANY_LOGOS = {
 
 const getCompanyLogoInfo = (name) => {
   if (!name) return null;
-  const upperName = name.toUpperCase().replace(' SİGORTA', '').replace(' SIGORTA', '').replace(' A.Ş.', '').replace(' A.S.', '').trim();
+  const upperName = name.toLocaleUpperCase('tr-TR').replace(' SİGORTA', '').replace(' SIGORTA', '').replace(' A.Ş.', '').replace(' A.S.', '').trim();
   
   for (const [key, value] of Object.entries(COMPANY_LOGOS)) {
     if (upperName.includes(key)) {

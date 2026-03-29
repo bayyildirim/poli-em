@@ -79,36 +79,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     fetchSettings();
   }, []);
 
-  const copyToClipboard = (text) => {
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).then(() => {
-        toast.success("Kopyalandı");
-      }).catch(() => fallbackCopy(text));
-    } else {
-      fallbackCopy(text);
-    }
-  };
 
-  const fallbackCopy = (text) => {
-    const textArea = document.createElement("textarea");
-    textArea.value = text;
-    textArea.style.position = "fixed";
-    textArea.style.left = "-9999px";
-    document.body.appendChild(textArea);
-    textArea.focus();
-    textArea.select();
-    try {
-      const successful = document.execCommand('copy');
-      if (successful) {
-        toast.success("Kopyalandı");
-      } else {
-        toast.error("Kopyalama başarısız oldu, manuel kopyalayınız.");
-      }
-    } catch (err) {
-      toast.error("Kopyalama başarısız oldu, manuel kopyalayınız.");
-    }
-    document.body.removeChild(textArea);
-  };
 
   const formatDateTR = (dateStr) => {
     if (!dateStr) return '-';
@@ -544,29 +515,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         ) : (
           <div className="flex items-start justify-between gap-2 min-h-[20px]">
             <p 
-              className={`font-semibold text-sm break-words cursor-pointer hover:underline underline-offset-4 ${value == null || value === '' ? 'text-muted-foreground/40 italic' : 'text-foreground'}`}
-              onClick={() => {
-                if (value != null && value !== '') {
-                  let searchText = String(value);
-                  const actualKey = policeNoVariants.includes(key.toLowerCase()) ? 'police_no' : key;
-                  const f = fields.find(f => f.key === actualKey);
-
-                  if (f?.type === 'currency' || f?.type === 'number') {
-                    searchText = new Intl.NumberFormat('tr-TR').format(value);
-                  } else if (f?.type === 'date') {
-                    try {
-                      const date = new Date(value);
-                      const day = String(date.getDate()).padStart(2, '0');
-                      const month = String(date.getMonth() + 1).padStart(2, '0');
-                      const year = date.getFullYear();
-                      searchText = `${day}.${month}.${year}`;
-                    } catch { }
-                  }
-
-                  copyToClipboard(searchText);
-                }
-              }}
-              title="Kopyalamak ve PDF'te aramak için tıklayın"
+              className={`font-semibold text-sm break-words ${value == null || value === '' ? 'text-muted-foreground/40 italic' : 'text-foreground'}`}
             >
               {value != null && value !== '' ? formatValue(key, value) : 'Veri Yok'}
             </p>
@@ -628,16 +577,13 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <p 
                 className="font-semibold text-sm cursor-pointer hover:underline underline-offset-4"
                 onClick={async () => {
-                  if (record.company_name) {
-                    copyToClipboard(record.company_name);
-                  }
                   if (record.company_id) {
                     const templates = await base44.entities.PolicyTemplate.filter({ company_id: record.company_id });
                     setCompanyTemplates(templates || []);
                     setShowCompanyTemplates(!showCompanyTemplates);
                   }
                 }}
-                title="Kopyalamak ve referans şablonları görmek için tıklayın"
+                title="Referans şablonları görmek için tıklayın"
               >
                 {record.company_name || 'Veri Yok'}
               </p>

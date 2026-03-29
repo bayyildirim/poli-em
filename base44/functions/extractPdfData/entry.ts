@@ -366,7 +366,7 @@ Deno.serve(async (req) => {
 GÖREV:
 1. Bu poliçeyi düzenleyen sigorta şirketini belirle ve aşağıdaki LİSTEDEN eşleşeni seç. Eşleşen varsa o kaydın ID'sini döndür. Yoksa şirket adını yaz.
 2. Bu poliçenin ANA TÜRÜNÜ belirle ve aşağıdaki İZİN VERİLEN ANA TÜRLER listesinden en uygun olanını SEÇ. Eğer hiçbirine uymuyorsa veya karar veremiyorsan, kendi kafandan yeni bir tür ekleme, değeri null olarak bırak.
-3. Poliçenin tam adını/başlığını (örn: "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK KATILIM SİGORTA POLİÇESİ") birebir aslına uygun şekilde çıkar.
+3. Poliçenin tam adını/başlığını (örn: "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK KATILIM SİGORTA POLİÇESİ") birebir aslına uygun şekilde çıkar. ÖNEMLİ: Eğer ana başlığın hemen altında veya yanında belgenin alt türünü belirten "İPTAL ZEYİLİ", "DEVİRDEN DOLAYI FESİH ZEYİLİ", "PLAKA DEĞİŞİKLİĞİ ZEYİLİ" gibi ek bir başlık/açıklama varsa, bunu da ana başlığa tire (-) ile ekleyerek tek bir tam başlık olarak çıkar (Örn: "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK KATILIM SİGORTA ZEYİLNAMESİ - DEVİRDEN DOLAYI FESİH ZEYİLİ").
 
 ÇOK ÖNEMLİ KURALLAR (ANA TÜR SEÇİMİ İÇİN):
 - POLİÇE ANA TÜRÜ OLARAK KESİNLİKLE "İZİN VERİLEN ANA TÜRLER" LİSTESİ DIŞINDA BİR ŞEY YAZMA.
@@ -649,7 +649,7 @@ JSON formatında döndür:
     const hasDescriptionField = missingFields.some(f => f.key === 'description');
     const currencyAndDescFields = [];
     if (!hasDescriptionField && !hasMeaningfulValue(getExistingFieldValue(existingData, 'description'))) {
-      currencyAndDescFields.push('- description (key: "description"): Poliçe başlığı veya türü (örn: "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK SİGORTA POLİÇESİ")');
+      currencyAndDescFields.push('- description (key: "description"): Poliçe başlığı veya türü. ÖNEMLİ: Eğer belgede "İptal", "Devirden Dolayı Fesih Zeyili" gibi alt başlıklar varsa, bunları ana başlıkla birlikte yaz (örn: "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK SİGORTASI - DEVİRDEN DOLAYI FESİH ZEYİLİ")');
     }
 
     const currencyDescriptions = [];

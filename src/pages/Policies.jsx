@@ -368,7 +368,7 @@ export default function Policies() {
       // First check typeGroups, then check if it's in globalMainTypes (use name matching)
       const groupTypeNames = typeGroups[groupName] || [];
       if (groupTypeNames.length === 0 && globalMainTypes.includes(groupName)) {
-        // It's a global main type - match by exact name
+        // It's a global main type - match policy types by exact name match to globalMainType
         return new Set(policyTypes.filter(pt => pt.name === groupName).map(pt => pt.id));
       }
       return new Set(policyTypes.filter(pt => groupTypeNames.includes(pt.name)).map(pt => pt.id));
@@ -476,7 +476,11 @@ export default function Policies() {
    } else if (filterType.startsWith('group:')) {
      const groupName = filterType.slice(6);
      const groupTypeNames = typeGroups[groupName] || [];
-     const groupTypes = policyTypes.filter(pt => groupTypeNames.includes(pt.name));
+     let groupTypes = policyTypes.filter(pt => groupTypeNames.includes(pt.name));
+     // If no types found in typeGroups and groupName is in globalMainTypes, match by exact name
+     if (groupTypes.length === 0 && globalMainTypes.includes(groupName)) {
+       groupTypes = policyTypes.filter(pt => pt.name === groupName);
+     }
      groupTypes.forEach(pt => {
        if (pt?.extraction_fields) {
          pt.extraction_fields.forEach(f => {

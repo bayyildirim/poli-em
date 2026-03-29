@@ -292,26 +292,25 @@ Deno.serve(async (req) => {
 
 GÖREV:
 1. Bu poliçeyi düzenleyen sigorta şirketini belirle ve aşağıdaki LİSTEDEN eşleşeni seç. Eşleşen varsa o kaydın ID'sini döndür. Yoksa şirket adını yaz.
-2. Bu poliçenin ANA TÜRÜNÜ belirle ve aşağıdaki İZİN VERİLEN ANA TÜRLER listesinden en uygun olanını SEÇ. 
+2. Bu poliçenin ANA TÜRÜNÜ belirle ve aşağıdaki İZİN VERİLEN ANA TÜRLER listesinden en uygun olanını SEÇ. Eğer hiçbirine uymuyorsa veya karar veremiyorsan, kendi kafandan yeni bir tür ekleme, değeri null olarak bırak.
 3. Poliçenin tam adını/başlığını (örn: "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK KATILIM SİGORTA POLİÇESİ") birebir aslına uygun şekilde çıkar.
 
 ÇOK ÖNEMLİ KURALLAR (ANA TÜR SEÇİMİ İÇİN):
-- POLİÇE ANA TÜRÜ OLARAK KESİNLİKLE "İZİN VERİLEN ANA TÜRLER" LİSTESİNDEKİ BİR İSMİ BİREBİR KULLANMALISIN. YENİ İSİM UYDURMA.
-- ÖRNEK: Belge başlığı "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK SİGORTASI" ise ve listede "TRAFİK" varsa, tür olarak kesinlikle "TRAFİK" döndür! 
-- ÖRNEK: Belge "Genişletilmiş Kasko Poliçesi" ise listeden "KASKO" seç.
-- Uzun isimli başlıklar yerine sistemin kısa ve genel kategorilerini kullan.
+- POLİÇE ANA TÜRÜ OLARAK KESİNLİKLE "İZİN VERİLEN ANA TÜRLER" LİSTESİ DIŞINDA BİR ŞEY YAZMA.
+- ÖRNEK: Belge başlığı "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK SİGORTASI" ise ve listede "TRAFİK" varsa, tür olarak "TRAFİK" döndür!
+- EĞER belgedeki tür bu listedeki hiçbir şeye uymuyorsa "policy_type_name" alanını kesinlikle null yap.
 
 Sigorta Şirketleri:
 ${companiesList}
 
-İzin Verilen Ana Türler (BUNLARDAN BİRİNİ SEÇ):
+İzin Verilen Ana Türler:
 ${categoriesList}
 
 JSON formatında döndür:
 {
   "company_id": "eşleşen şirket ID'si veya null",
   "company_name": "eşleşme yoksa şirket adı, eşleşme varsa boş bırak",
-  "policy_type_name": "İzin verilen ana türlerden seçilen tür adı",
+  "policy_type_name": "İzin verilen ana türlerden seçilen tür adı, eşleşen yoksa null",
   "document_title": "poliçenin tam başlığı"
 }`;
 

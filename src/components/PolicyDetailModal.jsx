@@ -320,6 +320,89 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             </Button>
           </div>
           <div className="grid grid-cols-1 gap-2">
+            <div className="p-2.5 border border-border rounded-lg group bg-white shadow-sm">
+              <p className="text-[11px] font-medium text-muted-foreground mb-1">ŞİRKET</p>
+              <p className="font-semibold text-sm text-foreground">{record.company_name || 'Veri Yok'}</p>
+            </div>
+            
+            <div className="p-2.5 border border-border rounded-lg group bg-white hover:border-primary/40 transition-colors shadow-sm">
+              <div className="flex items-center justify-between mb-1">
+                <p className="text-[11px] font-medium text-muted-foreground">ANA TÜR</p>
+                <Button variant="ghost" size="sm" onClick={() => setShowNewTypeForm(true)} className="h-5 text-[10px] text-primary -my-1 -mr-1 px-2">
+                  + Yeni Tanımla
+                </Button>
+              </div>
+              <Select
+                value={record.policy_type_id || 'none'}
+                disabled={isUpdatingType}
+                onValueChange={async (val) => {
+                  setIsUpdatingType(true);
+                  try {
+                    let typeId = val;
+                    let typeName = '';
+                    
+                    if (val === 'none') {
+                      typeId = null;
+                      typeName = null;
+                    } else if (val.startsWith('new:')) {
+                      const newName = val.replace('new:', '');
+                      const newType = await base44.entities.PolicyType.create({
+                        name: newName,
+                        company_id: record.company_id,
+                        company_name: record.company_name,
+                        extraction_fields: STANDARD_EXTRACTION_FIELDS
+                      });
+                      typeId = newType.id;
+                      typeName = newType.name;
+                    } else {
+                      const selectedType = policyTypes.find(p => p.id === val);
+                      typeName = selectedType?.name || null;
+                    }
+
+                    await base44.entities.PolicyRecord.update(record.id, {
+                      policy_type_id: typeId,
+                      policy_type_name: typeName
+                    });
+                    setRecord({ ...record, policy_type_id: typeId, policy_type_name: typeName });
+                    toast.success('Poliçe türü güncellendi.');
+                    if (onRefresh) onRefresh();
+                  } catch (e) {
+                    toast.error('Güncelleme hatası: ' + e.message);
+                  } finally {
+                    setIsUpdatingType(false);
+                  }
+                }}
+              >
+                <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
+                  <SelectValue placeholder="Tür Seçin" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Yok</SelectItem>
+                  {uniqueTypeNames.map(name => {
+                    const existingPt = policyTypes.find(pt => pt.company_id === record.company_id && pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+                    const value = existingPt ? existingPt.id : `new:${name}`;
+                    return (
+                      <SelectItem key={value} value={value}>
+                        {name}
+                      </SelectItem>
+                    );
+                  })}
+                   
+                   {record.policy_type_id && !uniqueTypeNames.some(name => {
+                     const existingPt = policyTypes.find(pt => pt.company_id === record.company_id && pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+                     return existingPt && existingPt.id === record.policy_type_id;
+                   }) && (
+                     <>
+                       <div className="px-2 py-1.5 text-xs font-semibold text-red-500/70 mt-2 border-t">Geçersiz/Uzun Türler</div>
+                       {policyTypes.filter(pt => pt.id === record.policy_type_id).map(pt => (
+                         <SelectItem key={pt.id} value={pt.id} className="text-muted-foreground line-through">{pt.name}</SelectItem>
+                       ))}
+                     </>
+                   )}
+                 </SelectContent>
+              </Select>
+            </div>
+
             {standardFieldsToDisplay.map(renderField)}
           </div>
         </div>
@@ -542,134 +625,17 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           <div className="space-y-5">
           {/* Meta */}
           <div className="grid grid-cols-2 gap-3 p-4 bg-muted/40 rounded-xl">
-            <div className="col-span-2 flex justify-end mb-[-10px]">
-              <Button variant="ghost" size="sm" onClick={() => setShowNewTypeForm(true)} className="h-6 text-xs text-primary -mt-2 -mr-2">
-                + Yeni Ana Tür Olarak Tanımla
-              </Button>
-            </div>
             <div>
               <p className="text-xs text-muted-foreground">Şube</p>
               <p className="font-medium mt-0.5">{record.branch_name || '-'}</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">Şirket</p>
-              <p className="font-medium mt-0.5">{record.company_name || '-'}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground mb-1">Ana Tür</p>
-              <Select
-                value={record.policy_type_id || 'none'}
-                disabled={isUpdatingType}
-                onValueChange={async (val) => {
-                  setIsUpdatingType(true);
-                  try {
-                    let typeId = val;
-                    let typeName = '';
-                    
-                    if (val === 'none') {
-                      typeId = null;
-                      typeName = null;
-                    } else if (val.startsWith('new:')) {
-                      const newName = val.replace('new:', '');
-                      const newType = await base44.entities.PolicyType.create({
-                        name: newName,
-                        company_id: record.company_id,
-                        company_name: record.company_name,
-                        extraction_fields: STANDARD_EXTRACTION_FIELDS
-                      });
-                      typeId = newType.id;
-                      typeName = newType.name;
-                    } else {
-                      const selectedType = policyTypes.find(p => p.id === val);
-                      typeName = selectedType?.name || null;
-                    }
-
-                    await base44.entities.PolicyRecord.update(record.id, {
-                      policy_type_id: typeId,
-                      policy_type_name: typeName
-                    });
-                    setRecord({ ...record, policy_type_id: typeId, policy_type_name: typeName });
-                    toast.success('Poliçe türü güncellendi.');
-                    if (onRefresh) onRefresh();
-                  } catch (e) {
-                    toast.error('Güncelleme hatası: ' + e.message);
-                  } finally {
-                    setIsUpdatingType(false);
-                  }
-                }}
-              >
-                <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
-                  <SelectValue placeholder="Tür Seçin" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Yok</SelectItem>
-                  {uniqueTypeNames.map(name => {
-                    const existingPt = policyTypes.find(pt => pt.company_id === record.company_id && pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
-                    const value = existingPt ? existingPt.id : `new:${name}`;
-                    return (
-                      <SelectItem key={value} value={value}>
-                        {name}
-                      </SelectItem>
-                    );
-                  })}
-                   
-                   {record.policy_type_id && !uniqueTypeNames.some(name => {
-                     const existingPt = policyTypes.find(pt => pt.company_id === record.company_id && pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
-                     return existingPt && existingPt.id === record.policy_type_id;
-                   }) && (
-                     <>
-                       <div className="px-2 py-1.5 text-xs font-semibold text-red-500/70 mt-2 border-t">Geçersiz/Uzun Türler</div>
-                       {policyTypes.filter(pt => pt.id === record.policy_type_id).map(pt => (
-                         <SelectItem key={pt.id} value={pt.id} className="text-muted-foreground line-through">{pt.name}</SelectItem>
-                       ))}
-                     </>
-                   )}
-                 </SelectContent>
-              </Select>
-            </div>
-            <div>
               <p className="text-xs text-muted-foreground">Durum</p>
               <p className="font-medium mt-0.5 capitalize">{record.extraction_status}</p>
             </div>
-            <div className="col-span-2">
-              <p className="text-xs text-muted-foreground mb-1">Poliçe/Zeyil</p>
-              {editingZeyil ? (
-                <div className="flex items-center gap-2">
-                  <Select value={zeyilValue} onValueChange={setZeyilValue}>
-                    <SelectTrigger className="h-7 text-xs flex-1 bg-secondary border-transparent">
-                      <SelectValue placeholder="Seçin veya yazın" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {ZEYIL_OPTIONS.map(opt => (
-                        <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Input
-                    className="h-7 text-xs flex-1"
-                    placeholder="Veya elle yazın..."
-                    value={zeyilValue}
-                    onChange={e => setZeyilValue(e.target.value)}
-                  />
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={handleSaveZeyil} disabled={savingZeyil}>
-                    <Check className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => { setEditingZeyil(false); setZeyilValue(record.extracted_data?.police_zeyil_adi || ''); }}>
-                    <X className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-sm">{record.extracted_data?.police_zeyil_adi || <span className="text-muted-foreground/40">—</span>}</span>
-                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setEditingZeyil(true)}>
-                    <Pencil className="w-3 h-3" />
-                  </Button>
-                </div>
-              )}
-            </div>
             <div>
               <p className="text-xs text-muted-foreground">Dosya</p>
-              <p className="font-medium mt-0.5 text-sm truncate">{record.file_name || '-'}</p>
+              <p className="font-medium mt-0.5 text-sm truncate" title={record.file_name}>{record.file_name || '-'}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Yükleme Tarihi</p>

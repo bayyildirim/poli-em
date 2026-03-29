@@ -33,6 +33,8 @@ Deno.serve(async (req) => {
 
       for (const record of allRecords) {
          if (!record.file_name) continue;
+         if (record.is_approved_template) continue; // Referans şablonları ASLA silme
+         
          const normalizedName = record.file_name.trim().toLowerCase();
          if (!folderFileNames.has(normalizedName)) {
            await base44.asServiceRole.entities.PolicyRecord.delete(record.id);
@@ -43,6 +45,8 @@ Deno.serve(async (req) => {
     } else {
       for (const record of allRecords) {
         if (!record.file_url) continue;
+        if (record.is_approved_template) continue; // Referans şablonları ASLA silme
+        
         try {
           const headResponse = await fetch(record.file_url, { method: 'HEAD', signal: AbortSignal.timeout(5000) });
           if (!headResponse.ok && headResponse.status === 404) {

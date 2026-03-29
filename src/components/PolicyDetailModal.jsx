@@ -466,9 +466,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     return fieldColors[Math.abs(hash) % fieldColors.length];
   };
 
-  const renderField = ({ key, label }) => {
+  const renderField = ({ key, label, applyColor = true }) => {
     const value = record.extracted_data?.[key];
-    const colorClass = getColorForKey(key);
+    const colorClass = applyColor ? getColorForKey(key) : 'bg-slate-50 border-slate-200';
     
     return (
       <div key={key} className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${colorClass}`}>
@@ -735,7 +735,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           <div>
             <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Ekstra Veriler</h3>
             <div className="grid grid-cols-1 gap-2">
-              {otherFieldsToDisplay.map(renderField)}
+              {otherFieldsToDisplay.map(field => renderField({ ...field, applyColor: false }))}
             </div>
           </div>
         )}

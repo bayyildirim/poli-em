@@ -63,17 +63,13 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
     const date = new Date(dateStr);
     if (isNaN(date.getTime())) return '-';
     
-    const p = {};
-    new Intl.DateTimeFormat('tr-TR', {
-      timeZone: 'Europe/Istanbul',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      hour12: false
-    }).formatToParts(date).forEach(part => p[part.type] = part.value);
+    const turkeyTime = new Date(date.getTime() + 3 * 60 * 60 * 1000);
+    const day = String(turkeyTime.getUTCDate()).padStart(2, '0');
+    const month = String(turkeyTime.getUTCMonth() + 1).padStart(2, '0');
+    const year = turkeyTime.getUTCFullYear();
+    const hour = String(turkeyTime.getUTCHours()).padStart(2, '0');
     
-    return `${p.day}.${p.month}.${p.year} ${p.hour}:00`;
+    return `${day}.${month}.${year} ${hour}:00`;
   };
 
   const statusConfig = {

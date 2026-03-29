@@ -732,12 +732,23 @@ JSON formatında döndür:
     const responseProperties = { ...properties };
     // Her zaman police_zeyil_adi ekle - SADECE tanımlı seçeneklerle enum olarak
     const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği', 'Satış'];
+    
+    // AI notu varsa enum'ı reorder et - belirtilen değeri en başa koy
+    let orderedZeyilOptions = ZEYIL_OPTIONS;
+    if (finalAiPrompt) {
+      const cleanedPrompt = finalAiPrompt.trim().split(/[,\|]/)[0].trim();
+      const matchedOption = ZEYIL_OPTIONS.find(z => z.toLocaleLowerCase('tr-TR') === cleanedPrompt.toLocaleLowerCase('tr-TR'));
+      if (matchedOption) {
+        orderedZeyilOptions = [matchedOption, ...ZEYIL_OPTIONS.filter(z => z !== matchedOption)];
+      }
+    }
+    
     const zeyilDescription = finalAiPrompt 
-      ? `⚠️ ÖNEMLİ TALIMAT: ${finalAiPrompt} | Seçenekler: ${ZEYIL_OPTIONS.join(', ')}`
+      ? `🔴 ÖNEMLİ: Belge türü "${finalAiPrompt}". SADECE bu seçeneği seç, diğerlerini göz ardı et. Kullanılabilir seçenekler: ${orderedZeyilOptions.join(', ')}`
       : `Seçenekler: ${ZEYIL_OPTIONS.join(', ')}`;
     responseProperties.police_zeyil_adi = {
       type: 'string',
-      enum: ZEYIL_OPTIONS,
+      enum: orderedZeyilOptions,
       description: zeyilDescription
     };
     if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi'))) {

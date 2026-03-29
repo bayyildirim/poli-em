@@ -184,6 +184,7 @@ export default function Policies() {
       toast.error('Hata: ' + e.message);
       await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'failed', extraction_error: e.message });
     } finally {
+      await loadData();
       isRetryingRef.current = false;
       retryLocksRef.current.delete(record.id);
       setProcessingIds(prev => {
@@ -191,8 +192,6 @@ export default function Policies() {
         next.delete(record.id);
         return next;
       });
-      await wait(800);
-      loadData();
     }
   };
 

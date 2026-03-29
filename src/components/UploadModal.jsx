@@ -8,17 +8,21 @@ import { toast } from 'sonner';
 import { Label } from '@/components/ui/label';
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-const isRateLimitError = (error) => String(error?.response?.data?.message || error?.response?.data?.detail || error?.message || '').toLowerCase().includes('rate limit');
+const isRateLimitError = (error) => {
+  const errStr = String(error?.response?.data?.error || error?.response?.data?.message || error?.response?.data?.detail || error?.message || '').toLowerCase();
+  return errStr.includes('rate limit') || error?.response?.status === 429;
+};
+
 const withRateLimitRetry = async (operation) => {
   let lastError;
 
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     try {
       return await operation();
     } catch (error) {
       lastError = error;
-      if (!isRateLimitError(error) || attempt === 3) throw error;
-      await wait(1000 * (attempt + 1));
+      if (!isRateLimitError(error) || attempt === 4) throw error;
+      await wait(2000 * (attempt + 1));
     }
   }
 
@@ -59,7 +63,7 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
     setUploading(true);
     let done = 0;
     const errors = [];
-    const CONCURRENCY_LIMIT = 3; // 3'erli gruplar halinde paralel yükleme
+    const CONCURRENCY_LIMIT = 2; // Daha güvenli olması için 2'şerli gruplar
 
     for (let i = 0; i < files.length; i += CONCURRENCY_LIMIT) {
       const batch = files.slice(i, i + CONCURRENCY_LIMIT);

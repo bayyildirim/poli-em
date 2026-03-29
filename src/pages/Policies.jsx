@@ -520,11 +520,13 @@ export default function Policies() {
     const date = new Date(dateStr);
     if (isNaN(date.getTime())) return '-';
     
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const year = date.getFullYear();
-    const hour = String(date.getHours()).padStart(2, '0');
-    const minute = String(date.getMinutes()).padStart(2, '0');
+    const istanbulTime = new Date(date.getTime() + 3 * 60 * 60 * 1000);
+    
+    const day = String(istanbulTime.getUTCDate()).padStart(2, '0');
+    const month = String(istanbulTime.getUTCMonth() + 1).padStart(2, '0');
+    const year = istanbulTime.getUTCFullYear();
+    const hour = String(istanbulTime.getUTCHours()).padStart(2, '0');
+    const minute = String(istanbulTime.getUTCMinutes()).padStart(2, '0');
     
     return `${day}.${month}.${year} ${hour}:${minute}`;
   };

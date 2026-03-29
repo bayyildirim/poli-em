@@ -18,14 +18,26 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
   };
 
   const handleRenameCategory = () => {
-    if (editingName.trim() && editingName !== editingCategory && !mainCategories[editingName]) {
-      const updated = { ...mainCategories };
-      updated[editingName] = updated[editingCategory];
-      delete updated[editingCategory];
-      onCategoriesChange(updated);
+    const newName = editingName.trim();
+    if (!newName) return;
+
+    if (newName === editingCategory) {
       setShowEditDialog(false);
       setEditingCategory(null);
+      return;
     }
+
+    if (mainCategories[newName]) {
+      alert("Bu isimde bir ana tür zaten var.");
+      return;
+    }
+
+    const updated = { ...mainCategories };
+    updated[newName] = updated[editingCategory];
+    delete updated[editingCategory];
+    onCategoriesChange(updated);
+    setShowEditDialog(false);
+    setEditingCategory(null);
   };
 
   const handleDeleteCategory = (categoryName) => {

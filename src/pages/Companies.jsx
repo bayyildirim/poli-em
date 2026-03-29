@@ -298,13 +298,17 @@ export default function Companies() {
       const user = await base44.auth.me();
       if (!user) return;
       const settings = await base44.entities.UserSettings.filter({ 
-        user_email: user.email, 
-        page: 'companies' 
+        user_email: user.email 
       });
-      if (settings.length > 0) {
-        await base44.entities.UserSettings.update(settings[0].id, { 
-          type_groups: JSON.stringify(newCategories) 
-        });
+      
+      const relevantSettings = settings.filter(s => s.page === 'policies' || s.page === 'companies');
+      
+      if (relevantSettings.length > 0) {
+        for (const setting of relevantSettings) {
+          await base44.entities.UserSettings.update(setting.id, { 
+            type_groups: JSON.stringify(newCategories) 
+          });
+        }
       } else {
         await base44.entities.UserSettings.create({ 
           user_email: user.email, 
@@ -313,6 +317,7 @@ export default function Companies() {
         });
       }
       setMainCategories(newCategories);
+      toast.success('Ana türler başarıyla kaydedildi');
     } catch (e) {
       console.error('Error saving main categories:', e);
       toast.error('Ana türler kaydedilemedi');
@@ -324,13 +329,17 @@ export default function Companies() {
       const user = await base44.auth.me();
       if (!user) return;
       const settings = await base44.entities.UserSettings.filter({ 
-        user_email: user.email, 
-        page: 'companies' 
+        user_email: user.email 
       });
-      if (settings.length > 0) {
-        await base44.entities.UserSettings.update(settings[0].id, { 
-          zeyil_types: JSON.stringify(newTypes) 
-        });
+      
+      const relevantSettings = settings.filter(s => s.page === 'policies' || s.page === 'companies');
+      
+      if (relevantSettings.length > 0) {
+        for (const setting of relevantSettings) {
+          await base44.entities.UserSettings.update(setting.id, { 
+            zeyil_types: JSON.stringify(newTypes) 
+          });
+        }
       } else {
         await base44.entities.UserSettings.create({ 
           user_email: user.email, 
@@ -339,6 +348,7 @@ export default function Companies() {
         });
       }
       setZeyilTypes(newTypes);
+      toast.success('Zeyil tanımları başarıyla kaydedildi');
     } catch (e) {
       console.error('Error saving zeyil types:', e);
       toast.error('Türler kaydedilemedi');

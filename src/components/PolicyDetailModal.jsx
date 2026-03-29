@@ -220,7 +220,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   const standardFieldsToDisplay = [];
   const otherFieldsToDisplay = [];
-  const addedKeys = new Set();
+  const addedKeys = new Set(['description']);
   
   STANDARD_EXTRACTION_FIELDS.forEach(f => {
     if (!addedKeys.has(f.key)) {
@@ -247,11 +247,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         addedKeys.add(actualKey);
       }
     });
-  }
-
-  if (!addedKeys.has('description')) {
-    otherFieldsToDisplay.push({ key: 'description', label: getFieldLabel('description') });
-    addedKeys.add('description');
   }
 
   const renderField = ({ key, label }) => {
@@ -320,6 +315,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             </Button>
           </div>
           <div className="grid grid-cols-1 gap-2">
+            {renderField({ key: 'description', label: getFieldLabel('description') })}
             <div className="p-2.5 border border-border rounded-lg group bg-white shadow-sm">
               <p className="text-[11px] font-medium text-muted-foreground mb-1">ŞİRKET</p>
               <p className="font-semibold text-sm text-foreground">{record.company_name || 'Veri Yok'}</p>

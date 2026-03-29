@@ -218,19 +218,23 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     return String(value);
   };
 
-  const fieldsToDisplay = [];
+  const standardFieldsToDisplay = [];
+  const otherFieldsToDisplay = [];
+  const addedKeys = new Set();
   
   STANDARD_EXTRACTION_FIELDS.forEach(f => {
-    if (!fieldsToDisplay.find(x => x.key === f.key)) {
-      fieldsToDisplay.push({ key: f.key, label: f.label });
+    if (!addedKeys.has(f.key)) {
+      standardFieldsToDisplay.push({ key: f.key, label: f.label });
+      addedKeys.add(f.key);
     }
   });
 
   if (policyType?.extraction_fields) {
     policyType.extraction_fields.forEach(f => {
       const actualKey = policeNoVariants.includes(f.key.toLowerCase()) ? 'police_no' : f.key;
-      if (!fieldsToDisplay.find(x => x.key === actualKey)) {
-        fieldsToDisplay.push({ key: actualKey, label: f.label ? f.label.toUpperCase() : getFieldLabel(actualKey) });
+      if (!addedKeys.has(actualKey)) {
+        otherFieldsToDisplay.push({ key: actualKey, label: f.label ? f.label.toUpperCase() : getFieldLabel(actualKey) });
+        addedKeys.add(actualKey);
       }
     });
   }
@@ -238,81 +242,96 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   if (record.extracted_data) {
     Object.keys(record.extracted_data).forEach(k => {
       const actualKey = policeNoVariants.includes(k.toLowerCase()) ? 'police_no' : k;
-      if (!fieldsToDisplay.find(x => x.key === actualKey)) {
-        fieldsToDisplay.push({ key: actualKey, label: getFieldLabel(actualKey) });
+      if (!addedKeys.has(actualKey)) {
+        otherFieldsToDisplay.push({ key: actualKey, label: getFieldLabel(actualKey) });
+        addedKeys.add(actualKey);
       }
     });
   }
 
-  if (!fieldsToDisplay.find(x => x.key === 'description')) {
-    fieldsToDisplay.push({ key: 'description', label: getFieldLabel('description') });
+  if (!addedKeys.has('description')) {
+    otherFieldsToDisplay.push({ key: 'description', label: getFieldLabel('description') });
+    addedKeys.add('description');
   }
 
-  const renderEditableFields = () => {
-    if (fieldsToDisplay.length === 0) return null;
+  const renderField = ({ key, label }) => {
+    const value = record.extracted_data?.[key];
     return (
-      <div className="pt-2">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Çıkarılması Gereken Veriler</h3>
-          <Button 
-            size="sm" 
-            variant="outline" 
-            className="h-7 text-xs gap-1.5 text-primary border-primary/20 hover:bg-primary/10"
-            onClick={handleAutoAnalyze}
-            disabled={isAnalyzing || record.extraction_status === 'processing'}
-          >
-            {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
-            {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Eksikleri Bul'}
-          </Button>
+      <div key={key} className="p-2.5 border border-border rounded-lg group bg-white hover:border-primary/40 transition-colors shadow-sm">
+        <p className="text-[11px] font-medium text-muted-foreground mb-1">{label}</p>
+        {editingField === key ? (
+          <div className="flex gap-1">
+            <Input 
+              value={fieldValues[key] || ''} 
+              onChange={e => setFieldValues(prev => ({...prev, [key]: e.target.value}))}
+              className="h-7 text-xs bg-white"
+              autoFocus
+              onKeyDown={e => {
+                if (e.key === 'Enter') handleSaveFieldValue(key);
+                if (e.key === 'Escape') {
+                  setFieldValues(prev => ({...prev, [key]: value}));
+                  setEditingField(null);
+                }
+              }}
+            />
+            <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-green-600 hover:text-green-700 hover:bg-green-50" onClick={() => handleSaveFieldValue(key)}>
+              <Check className="w-3.5 h-3.5" />
+            </Button>
+            <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => {
+              setFieldValues(prev => ({...prev, [key]: value}));
+              setEditingField(null);
+            }}>
+              <X className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-start justify-between gap-2 min-h-[20px]">
+            <p className={`font-semibold text-sm break-words ${value == null || value === '' ? 'text-muted-foreground/40 italic' : 'text-foreground'}`}>
+              {value != null && value !== '' ? formatValue(key, value) : 'Veri Yok'}
+            </p>
+            <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
+              setFieldValues(prev => ({...prev, [key]: value}));
+              setEditingField(key);
+            }}>
+              <Pencil className="w-3 h-3 text-muted-foreground" />
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderEditableFields = () => {
+    if (standardFieldsToDisplay.length === 0 && otherFieldsToDisplay.length === 0) return null;
+    return (
+      <div className="pt-2 space-y-6">
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Temel Veriler</h3>
+            <Button 
+              size="sm" 
+              variant="outline" 
+              className="h-7 text-xs gap-1.5 text-primary border-primary/20 hover:bg-primary/10"
+              onClick={handleAutoAnalyze}
+              disabled={isAnalyzing || record.extraction_status === 'processing'}
+            >
+              {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+              {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Eksikleri Bul'}
+            </Button>
+          </div>
+          <div className="grid grid-cols-1 gap-2">
+            {standardFieldsToDisplay.map(renderField)}
+          </div>
         </div>
-        <div className="grid grid-cols-1 gap-2">
-          {fieldsToDisplay.map(({ key, label }) => {
-            const value = record.extracted_data?.[key];
-            return (
-              <div key={key} className="p-2.5 border border-border rounded-lg group bg-white hover:border-primary/40 transition-colors shadow-sm">
-                <p className="text-[11px] font-medium text-muted-foreground mb-1">{label}</p>
-                {editingField === key ? (
-                  <div className="flex gap-1">
-                    <Input 
-                      value={fieldValues[key] || ''} 
-                      onChange={e => setFieldValues(prev => ({...prev, [key]: e.target.value}))}
-                      className="h-7 text-xs bg-white"
-                      autoFocus
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') handleSaveFieldValue(key);
-                        if (e.key === 'Escape') {
-                          setFieldValues(prev => ({...prev, [key]: value}));
-                          setEditingField(null);
-                        }
-                      }}
-                    />
-                    <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-green-600 hover:text-green-700 hover:bg-green-50" onClick={() => handleSaveFieldValue(key)}>
-                      <Check className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => {
-                      setFieldValues(prev => ({...prev, [key]: value}));
-                      setEditingField(null);
-                    }}>
-                      <X className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="flex items-start justify-between gap-2 min-h-[20px]">
-                    <p className={`font-semibold text-sm break-words ${value == null || value === '' ? 'text-muted-foreground/40 italic' : 'text-foreground'}`}>
-                      {value != null && value !== '' ? formatValue(key, value) : 'Veri Yok'}
-                    </p>
-                    <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
-                      setFieldValues(prev => ({...prev, [key]: value}));
-                      setEditingField(key);
-                    }}>
-                      <Pencil className="w-3 h-3 text-muted-foreground" />
-                    </Button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+
+        {otherFieldsToDisplay.length > 0 && (
+          <div>
+            <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Ekstra Veriler</h3>
+            <div className="grid grid-cols-1 gap-2">
+              {otherFieldsToDisplay.map(renderField)}
+            </div>
+          </div>
+        )}
       </div>
     );
   };

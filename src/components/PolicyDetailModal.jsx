@@ -113,18 +113,19 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
       if (newValue) {
         const desc = record.extracted_data?.description;
-        if (!desc) {
-          toast.error('Poliçe açıklaması/başlığı boş olamaz. Lütfen önce YZ ile analiz edin.');
-          setIsTogglingTemplate(false);
-          return;
-        }
 
         const existingTemplates = await base44.entities.PolicyRecord.filter({
           company_id: record.company_id,
           is_approved_template: true
         });
 
-        const matchingTemplates = existingTemplates.filter(t => t.id !== record.id && normalizeText(t.extracted_data?.description) === normalizeText(desc));
+        // Aynı policy_type_id veya aynı description ile eşleşenleri bul
+        const matchingTemplates = existingTemplates.filter(t => {
+          if (t.id === record.id) return false;
+          if (record.policy_type_id && t.policy_type_id === record.policy_type_id) return true;
+          if (desc && t.extracted_data?.description && normalizeText(t.extracted_data.description) === normalizeText(desc)) return true;
+          return false;
+        });
 
         if (matchingTemplates.length > 0) {
           const confirmed = window.confirm('Bu şirket ve poliçe başlığı için zaten onaylı bir şablon var. Eski şablonun onayı kaldırılarak bu poliçe yeni referans yapılsın mı?');

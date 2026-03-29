@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { FileText, ExternalLink, Pencil, Check, X, AlertCircle } from 'lucide-react';
+import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -44,6 +44,46 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   const [editingField, setEditingField] = useState(null);
   const [fieldValues, setFieldValues] = useState(record.extracted_data || {});
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+
+  const handleAutoAnalyze = async () => {
+    setIsAnalyzing(true);
+    try {
+      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'processing' });
+      setRecord(prev => ({...prev, extraction_status: 'processing'}));
+      if (onRefresh) onRefresh();
+
+      const res = await base44.functions.invoke('extractPdfData', { 
+        record_id: record.id, 
+        file_url: record.file_url 
+      });
+      
+      if (res.data?.success || res.data?.skipped) {
+        if (res.data?.skipped) {
+          toast.info(res.data.message || 'Eksik veri bulunamadı.');
+        } else {
+          toast.success('Yapay zeka analizi tamamlandı');
+        }
+        
+        // Veritabanından en güncel halini al (şirket/tür vb. değişmiş olabilir)
+        const updatedRecords = await base44.entities.PolicyRecord.filter({ id: record.id }, null, 1);
+        if (updatedRecords && updatedRecords.length > 0) {
+          setRecord(updatedRecords[0]);
+          setFieldValues(updatedRecords[0].extracted_data || {});
+        }
+        if (onRefresh) onRefresh();
+      } else {
+        throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
+      }
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'failed', extraction_error: e.message });
+      setRecord(prev => ({...prev, extraction_status: 'failed', extraction_error: e.message}));
+      if (onRefresh) onRefresh();
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
 
   const handleSaveFieldValue = async (key) => {
     try {
@@ -156,7 +196,19 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     if (fieldsToDisplay.length === 0) return null;
     return (
       <div className="pt-2">
-        <h3 className="font-semibold mb-3 text-sm text-muted-foreground uppercase tracking-wide">Çıkarılması Gereken Veriler</h3>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Çıkarılması Gereken Veriler</h3>
+          <Button 
+            size="sm" 
+            variant="outline" 
+            className="h-7 text-xs gap-1.5 text-primary border-primary/20 hover:bg-primary/10"
+            onClick={handleAutoAnalyze}
+            disabled={isAnalyzing || record.extraction_status === 'processing'}
+          >
+            {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+            {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Eksikleri Bul'}
+          </Button>
+        </div>
         <div className="grid grid-cols-1 gap-2">
           {fieldsToDisplay.map(({ key, label }) => {
             const value = record.extracted_data?.[key];

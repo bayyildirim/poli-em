@@ -725,10 +725,13 @@ JSON formatında döndür:
     const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50 veya eksi ise -15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;
 
     const responseProperties = { ...properties };
-    // Eğer properties'de police_zeyil_adi varsa description'ı AI notu ile güncelle
-    if (responseProperties.police_zeyil_adi && finalAiPrompt) {
-      responseProperties.police_zeyil_adi.description = `${finalAiPrompt} - Seçenekler: Poliçe, İptal, Plaka Değişikliği, Adres Değişikliği, Bedel Değişikliği, Vade Değişikliği, Tecdit, Sigortalı Değişikliği, Satış`;
-    }
+    // Her zaman police_zeyil_adi ekle (AI notu varsa bunu dikkate alarak doldurması için)
+    responseProperties.police_zeyil_adi = {
+      type: 'string',
+      description: finalAiPrompt 
+        ? `${finalAiPrompt} - Seçenekler: Poliçe, İptal, Plaka Değişikliği, Adres Değişikliği, Bedel Değişikliği, Vade Değişikliği, Tecdit, Sigortalı Değişikliği, Satış`
+        : 'Poliçe, İptal, Plaka Değişikliği, Adres Değişikliği, Bedel Değişikliği, Vade Değişikliği, Tecdit, Sigortalı Değişikliği, Satış'
+    };
     if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi'))) {
       responseProperties.para_birimi = { type: 'string', description: 'Para birimi kodu (TRY, EUR, USD vb.)' };
     }

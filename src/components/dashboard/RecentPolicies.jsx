@@ -74,11 +74,21 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
       hour12: false 
     }).formatToParts(d).forEach(part => p[part.type] = part.value);
     
-    const istanbulStr = `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00`;
-    const istanbulDate = new Date(istanbulStr);
-    const now = new Date();
+    const nowP = {};
+    new Intl.DateTimeFormat('tr-TR', { 
+      timeZone: 'Europe/Istanbul', 
+      day: '2-digit', 
+      month: '2-digit', 
+      year: 'numeric', 
+      hour: '2-digit', 
+      minute: '2-digit', 
+      hour12: false 
+    }).formatToParts(new Date()).forEach(part => nowP[part.type] = part.value);
     
-    const diffMs = now.getTime() - istanbulDate.getTime();
+    const istanbulMs = new Date(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`).getTime();
+    const nowMs = new Date(`${nowP.year}-${nowP.month}-${nowP.day}T${nowP.hour}:${nowP.minute}`).getTime();
+    
+    const diffMs = nowMs - istanbulMs;
     const diffMin = Math.floor(diffMs / 60000);
     const diffHour = Math.floor(diffMs / 3600000);
     const diffDay = Math.floor(diffMs / 86400000);

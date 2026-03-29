@@ -509,7 +509,7 @@ export default function Dashboard() {
        <Dialog open={!!descriptionStats} onOpenChange={() => setDescriptionStats(null)}>
          <DialogContent className="max-w-2xl">
            <DialogHeader>
-             <DialogTitle>Poliçe Türü Açıklamaları Kontrol Sonuçları</DialogTitle>
+             <DialogTitle>Ana Tür Açıklamaları Kontrol Sonuçları</DialogTitle>
            </DialogHeader>
            {descriptionStats && (
              <div className="space-y-4">
@@ -573,13 +573,13 @@ export default function Dashboard() {
            <DialogHeader>
              <DialogTitle className="flex items-center gap-2">
                <Sparkles className="w-5 h-5 text-purple-600" />
-               AI ile Benzer Poliçe Türlerini Birleştir
+               AI ile Benzer Ana Türleri Birleştir
              </DialogTitle>
            </DialogHeader>
            {aiCleanupLoading ? (
              <div className="flex flex-col items-center justify-center py-12 gap-3">
                <Loader2 className="w-8 h-8 animate-spin text-purple-500" />
-               <p className="text-sm text-muted-foreground">Tüm poliçe türleri analiz ediliyor...</p>
+               <p className="text-sm text-muted-foreground">Tüm ana türler analiz ediliyor...</p>
              </div>
            ) : aiCleanupPreview ? (
              <div className="space-y-4">
@@ -954,11 +954,11 @@ export default function Dashboard() {
         </Card>
 
         {/* Policy Type Chart */}
-         <Card className="border-0 shadow-sm">
-           <CardHeader className="pb-2 flex items-center justify-between">
-             <CardTitle className="text-lg font-bold tracking-tight">
-               {selectedBranch === 'all' ? 'Poliçe Türü Dağılımı' : `Poliçe Türü - ${branches.find(b => b.id === selectedBranch)?.name}`}
-             </CardTitle>
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-2 flex items-center justify-between">
+            <CardTitle className="text-lg font-bold tracking-tight">
+              {selectedBranch === 'all' ? 'Ana Tür Dağılımı' : `Ana Tür - ${branches.find(b => b.id === selectedBranch)?.name}`}
+            </CardTitle>
              <Button variant="ghost" size="sm" onClick={() => setExpandedTypes(!expandedTypes)} className="p-1 h-auto">
                {expandedTypes ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
              </Button>

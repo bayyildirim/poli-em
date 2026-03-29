@@ -177,7 +177,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <div>
                 <h3 className="text-amber-800 font-semibold text-sm flex items-center gap-1.5">
                   <AlertCircle className="w-4 h-4" />
-                  Poliçe Türü Tanımlanmamış
+                  Ana Tür Tanımlanmamış
                 </h3>
                 <p className="text-xs text-amber-700/90 mt-1.5 leading-relaxed">
                   Lütfen {showPdf ? 'yandaki' : 'aşağıdaki'} PDF'i inceleyerek bu belgenin şirketini ve türünü tanımlayın. Sistem gelecekte bu türü otomatik tanıyacaktır.
@@ -213,7 +213,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 )}
 
                 <div>
-                  <label className="text-xs font-medium text-amber-900 mb-1.5 block">Poliçe Türü Adı</label>
+                  <label className="text-xs font-medium text-amber-900 mb-1.5 block">Ana Tür Adı</label>
                   <Input 
                     placeholder="Örn: Trafik Sigortası, Kasko Poliçesi..." 
                     value={newTypeName} 
@@ -249,7 +249,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           <div className="grid grid-cols-2 gap-3 p-4 bg-muted/40 rounded-xl">
             <div className="col-span-2 flex justify-end mb-[-10px]">
               <Button variant="ghost" size="sm" onClick={() => setShowNewTypeForm(true)} className="h-6 text-xs text-primary -mt-2 -mr-2">
-                + Yeni Tür Olarak Tanımla
+                + Yeni Ana Tür Olarak Tanımla
               </Button>
             </div>
             <div>
@@ -261,7 +261,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <p className="font-medium mt-0.5">{record.company_name || '-'}</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground mb-1">Poliçe Türü</p>
+              <p className="text-xs text-muted-foreground mb-1">Ana Tür</p>
               <Select
                 value={record.policy_type_id || ''}
                 disabled={isUpdatingType}

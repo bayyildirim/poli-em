@@ -788,10 +788,10 @@ export default function Policies() {
             </Select>
             <Select value={filterType} onValueChange={setFilterType}>
               <SelectTrigger className="w-44">
-                <SelectValue placeholder="Poliçe Türü" />
+                <SelectValue placeholder="Ana Tür" />
               </SelectTrigger>
               <SelectContent className="max-h-[28rem]">
-                <SelectItem value="all">Tüm Türler</SelectItem>
+                <SelectItem value="all">Tüm Ana Türler</SelectItem>
                 {/* Type Groups */}
                 {Object.keys(typeGroups || {}).length > 0 && (
                   <>
@@ -968,7 +968,7 @@ export default function Policies() {
                  )}
                  {visibleColumns.find(c => c === 'policy_type_name') && (
                    <th className="text-left py-1.5 px-3 font-medium text-muted-foreground cursor-pointer hover:text-foreground" style={{ width: '6%' }} onClick={() => handleSort('policy_type_name')}>
-                     <div className="flex items-center gap-1">Tür <SortIcon field="policy_type_name" /></div>
+                     <div className="flex items-center gap-1">Ana Tür <SortIcon field="policy_type_name" /></div>
                    </th>
                  )}
 

@@ -142,7 +142,7 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
 
           {companyId && (
             <div>
-              <Label className="text-xs text-muted-foreground mb-1.5 block">Poliçe Türü (opsiyonel)</Label>
+              <Label className="text-xs text-muted-foreground mb-1.5 block">Ana Tür (opsiyonel)</Label>
               <Select value={policyTypeId} onValueChange={setPolicyTypeId}>
                 <SelectTrigger>
                   <SelectValue placeholder="Otomatik algıla" />

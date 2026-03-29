@@ -308,7 +308,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
     errors = []
     all_pdfs = []
     scan_cache = load_scan_cache()
-    updated_scan_cache = {}
+    updated_scan_cache = dict(scan_cache)
     skipped_files = 0
     uploaded_files = 0
 

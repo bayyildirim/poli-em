@@ -541,16 +541,34 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <Select
                 value={record.policy_type_id || ''}
                 disabled={isUpdatingType}
-                onValueChange={async (newTypeId) => {
+                onValueChange={async (val) => {
                   setIsUpdatingType(true);
                   try {
-                    const selectedType = policyTypes.find(p => p.id === newTypeId);
+                    let typeId = val;
+                    let typeName = '';
+                    
+                    if (val.startsWith('new:')) {
+                      const newName = val.replace('new:', '');
+                      const newType = await base44.entities.PolicyType.create({
+                        name: newName,
+                        company_id: record.company_id,
+                        company_name: record.company_name,
+                        extraction_fields: STANDARD_EXTRACTION_FIELDS
+                      });
+                      typeId = newType.id;
+                      typeName = newType.name;
+                    } else {
+                      const selectedType = policyTypes.find(p => p.id === val);
+                      typeName = selectedType.name;
+                    }
+
                     await base44.entities.PolicyRecord.update(record.id, {
-                      policy_type_id: selectedType.id,
-                      policy_type_name: selectedType.name
+                      policy_type_id: typeId,
+                      policy_type_name: typeName
                     });
-                    setRecord({ ...record, policy_type_id: selectedType.id, policy_type_name: selectedType.name });
-                    toast.success('Poliçe türü güncellendi. Listeye yansıması için tabloyu yenileyin.');
+                    setRecord({ ...record, policy_type_id: typeId, policy_type_name: typeName });
+                    toast.success('Poliçe türü güncellendi.');
+                    if (onRefresh) onRefresh();
                   } catch (e) {
                     toast.error('Güncelleme hatası: ' + e.message);
                   } finally {
@@ -567,6 +585,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                      .sort((a, b) => a.name.length - b.name.length)
                      .map(pt => (
                        <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>
+                   ))}
+                   <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground mt-2 border-t">Hızlı Tür Ekle</div>
+                   {uniqueTypeNames
+                     .filter(name => !policyTypes.some(pt => pt.company_id === record.company_id && pt.name === name))
+                     .map(name => (
+                       <SelectItem key={`new:${name}`} value={`new:${name}`} className="text-primary font-medium">
+                         + {name}
+                       </SelectItem>
                    ))}
                  </SelectContent>
               </Select>

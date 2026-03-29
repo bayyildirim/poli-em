@@ -713,7 +713,7 @@ export default function Policies() {
             </Select>
             <Select value={filterZeyil} onValueChange={setFilterZeyil}>
               <SelectTrigger className="w-44">
-                <SelectValue placeholder="Poliçe/Zeyil" />
+                <SelectValue placeholder="POLİÇE/ZEYİL" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tümü</SelectItem>

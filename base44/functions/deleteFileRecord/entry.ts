@@ -66,6 +66,10 @@ Deno.serve(async (req) => {
     }
 
     // Kaydı sil
+    if (records[0].is_approved_template) {
+      return Response.json({ message: `Referans şablonu olduğu için ${file_name} kaydı silinmedi.`, deleted: false });
+    }
+
     await withRateLimitRetry(
       () => base44ServiceRole.entities.PolicyRecord.delete(records[0].id),
       'File record delete'

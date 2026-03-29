@@ -166,6 +166,17 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         updateData.extraction_error = null;
       }
 
+      if (newValue && !record.template_file_url) {
+        try {
+          const res = await base44.functions.invoke('saveTemplateFile', { record_id: record.id });
+          if (res.data?.success) {
+            updateData.template_file_url = res.data.template_file_url;
+          }
+        } catch (e) {
+          console.error("Failed to save permanent template file", e);
+        }
+      }
+
       await base44.entities.PolicyRecord.update(record.id, updateData);
       setRecord(prev => ({...prev, ...updateData}));
       
@@ -832,7 +843,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           {showPdf && (
             <div className="flex-1 min-w-0 h-full relative">
               <iframe
-                src={`${record.file_url}${pdfSearchText ? `#search=${encodeURIComponent(pdfSearchText)}` : ''}`}
+                src={`${record.template_file_url || record.file_url}${pdfSearchText ? `#search=${encodeURIComponent(pdfSearchText)}` : ''}`}
                 className="w-full h-full rounded-lg border border-border bg-white"
                 title="Poliçe PDF"
               />

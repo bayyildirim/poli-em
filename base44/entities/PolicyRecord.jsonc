@@ -34,6 +34,10 @@
       "type": "string",
       "description": "Y\u00fcklenen PDF'in URL'i"
     },
+    "template_file_url": {
+      "type": "string",
+      "description": "Kal\u0131c\u0131 referans PDF'in URL'i"
+    },
     "extracted_data": {
       "type": "object",
       "description": "PDF'den \u00e7\u0131kar\u0131lan dinamik veriler"

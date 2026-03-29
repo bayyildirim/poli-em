@@ -384,7 +384,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className={showPdf ? "max-w-6xl max-h-[90vh] overflow-hidden" : "max-w-2xl max-h-[80vh] overflow-y-auto"}>
+      <DialogContent className={showPdf ? "max-w-[95vw] w-full max-h-[95vh] h-full flex flex-col overflow-hidden" : "max-w-4xl max-h-[90vh] overflow-y-auto"}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 justify-between">
             <div className="flex items-center gap-2">
@@ -417,9 +417,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           </DialogTitle>
         </DialogHeader>
 
-        <div className={showPdf ? "flex gap-4 overflow-hidden" : "space-y-5"}>
+        <div className={showPdf ? "flex gap-4 overflow-hidden flex-1 min-h-0" : "space-y-5"}>
           {showPdf && (
-            <div className="flex-1 min-w-0 h-[75vh]">
+            <div className="flex-1 min-w-0 h-full">
               <iframe
                 src={record.file_url}
                 className="w-full h-full rounded-lg border border-border"
@@ -427,7 +427,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               />
             </div>
           )}
-          <div className={showPdf ? "w-80 shrink-0 overflow-y-auto space-y-5 pr-1" : "space-y-5"}>
+          <div className={showPdf ? "w-96 shrink-0 overflow-y-auto space-y-5 pr-1" : "space-y-5"}>
           {showNewTypeForm ? (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-4 shadow-sm">
               <div>

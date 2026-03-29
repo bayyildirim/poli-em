@@ -772,6 +772,8 @@ JSON formatında döndür:
       responseProperties.description = { type: 'string', description: 'Poliçe başlığı veya türü' };
     }
 
+    console.log('[SCHEMA] Extracted fields:', Object.keys(properties).length, 'Properties:', Object.keys(responseProperties).length);
+
     const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
       prompt,
       file_urls: [file_url],

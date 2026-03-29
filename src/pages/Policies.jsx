@@ -871,27 +871,27 @@ export default function Policies() {
           </div>
         )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs policies-table" style={{ tableLayout: 'fixed' }}>
-            <thead className="bg-muted/80 border-b border-border sticky top-0 shadow-sm z-10">
+        <div className="overflow-x-auto rounded-md border border-slate-200">
+          <table className="w-full text-[12px] policies-table" style={{ tableLayout: 'fixed' }}>
+            <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
               <tr>
                 {visibleColumns.find(c => c === 'file_name') && (
-                  <th className="text-left py-2.5 px-2 font-bold text-slate-800 cursor-pointer hover:text-primary uppercase tracking-wider text-[11px]" style={{ width: '14%' }} onClick={() => handleSort('file_name')}>
+                  <th className="text-left py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-xs" style={{ width: '14%' }} onClick={() => handleSort('file_name')}>
                     <div className="flex items-center gap-1">DOSYA <SortIcon field="file_name" /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'branch_name') && (
-                  <th className="text-left py-2.5 px-2 font-bold text-slate-800 cursor-pointer hover:text-primary uppercase tracking-wider text-[11px]" style={{ width: '8%' }} onClick={() => handleSort('branch_name')}>
+                  <th className="text-left py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-xs" style={{ width: '8%' }} onClick={() => handleSort('branch_name')}>
                     <div className="flex items-center gap-1">ŞUBE <SortIcon field="branch_name" /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'company_name') && (
-                   <th className="text-left py-2.5 px-2 font-bold text-slate-800 cursor-pointer hover:text-primary uppercase tracking-wider text-[11px]" style={{ width: '9%' }} onClick={() => handleSort('company_name')}>
+                   <th className="text-left py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-xs" style={{ width: '9%' }} onClick={() => handleSort('company_name')}>
                      <div className="flex items-center gap-1">ŞİRKET <SortIcon field="company_name" /></div>
                    </th>
                  )}
                  {visibleColumns.find(c => c === 'policy_type_name') && (
-                   <th className="text-left py-2.5 px-2 font-bold text-slate-800 cursor-pointer hover:text-primary uppercase tracking-wider text-[11px]" style={{ width: '6%' }} onClick={() => handleSort('policy_type_name')}>
+                   <th className="text-left py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-xs" style={{ width: '6%' }} onClick={() => handleSort('policy_type_name')}>
                      <div className="flex items-center gap-1">ANA TÜR <SortIcon field="policy_type_name" /></div>
                    </th>
                  )}
@@ -906,7 +906,7 @@ export default function Policies() {
                    return (
                      <th 
                        key={col.label} 
-                       className={`py-2.5 px-2 font-bold text-slate-800 cursor-pointer hover:text-primary uppercase tracking-wider text-[11px] ${isPrim ? 'text-right' : 'text-left'}`} 
+                       className={`py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-xs ${isPrim ? 'text-right' : 'text-left'}`} 
                        style={{ width }}
                        onClick={() => sortKey && handleSort(sortKey)}
                      >
@@ -918,11 +918,11 @@ export default function Policies() {
                    );
                  })}
 
-                <th className="text-left py-2.5 px-2 font-bold text-slate-800 uppercase tracking-wider text-[11px]" style={{ width: '7%' }}>DURUM</th>
-                <th className="text-left py-2.5 px-2 font-bold text-slate-800 cursor-pointer hover:text-primary uppercase tracking-wider text-[11px]" style={{ width: '7%' }} onClick={() => handleSort('created_date')}>
+                <th className="text-left py-3 px-3 font-semibold text-slate-600 uppercase tracking-wider text-xs" style={{ width: '7%' }}>DURUM</th>
+                <th className="text-left py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-xs" style={{ width: '7%' }} onClick={() => handleSort('created_date')}>
                   <div className="flex items-center gap-1">TARİH <SortIcon field="created_date" /></div>
                 </th>
-                <th className="py-2.5 px-2" style={{ width: '6%' }}></th>
+                <th className="py-3 px-3" style={{ width: '6%' }}></th>
               </tr>
             </thead>
             <tbody>
@@ -944,12 +944,12 @@ export default function Policies() {
                 const status = STATUS_CONFIG[r.extraction_status] || STATUS_CONFIG.pending;
                 const StatusIcon = status.icon;
                 return (
-                  <tr key={r.id} className={`border-b border-border/50 hover:bg-muted/20 transition-colors ${r.extraction_status === 'processing' ? 'animate-pulse bg-blue-50/50' : r.extraction_status === 'pending' ? 'bg-amber-50/30' : ''}`}>
+                  <tr key={r.id} className={`border-b border-slate-200 hover:bg-slate-50/80 transition-colors ${r.extraction_status === 'processing' ? 'animate-pulse bg-blue-50/50' : r.extraction_status === 'pending' ? 'bg-amber-50/30' : ''}`}>
                     {visibleColumns.find(c => c === 'file_name') && (
-                       <td className="py-1.5 px-2 max-w-[250px]">
-                         <div className="flex items-center gap-1.5">
-                           <FileText className="w-3 h-3 text-muted-foreground shrink-0" />
-                           <span className="text-muted-foreground truncate" title={r.file_name}>
+                       <td className="py-2.5 px-3 max-w-[250px]">
+                         <div className="flex items-center gap-2">
+                           <FileText className="w-4 h-4 text-slate-400 shrink-0" />
+                           <span className="text-slate-800 font-medium truncate" title={r.file_name}>
                              {/* Referans şablon işareti kaldırıldı, artık PolicyTemplate ayrı bir menüde. */}
                              {r.file_name || 'Adsız'}
                            </span>
@@ -957,15 +957,15 @@ export default function Policies() {
                        </td>
                      )}
                     {visibleColumns.find(c => c === 'branch_name') && (
-                      <td className="py-1.5 px-2">
-                        <span className="font-medium">{r.branch_name || '-'}</span>
+                      <td className="py-2.5 px-3">
+                        <span className="text-slate-700">{r.branch_name || '-'}</span>
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'company_name') && (
-                       <td className="py-1.5 px-2 text-muted-foreground">{r.company_name || '-'}</td>
+                       <td className="py-2.5 px-3 text-slate-600">{r.company_name || '-'}</td>
                      )}
                      {visibleColumns.find(c => c === 'policy_type_name') && (
-                       <td className="py-1.5 px-2">
+                       <td className="py-2.5 px-3">
                          <span className={`text-xs font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>
                            {Object.entries(typeGroups || {}).find(([, types]) => {
                              const rName = String(r.policy_type_name || '').trim().toLocaleLowerCase('tr-TR');
@@ -1021,9 +1021,9 @@ export default function Policies() {
                         const showCurrency = paraBirimi && !['TRY', 'TL', 'TR'].includes(paraBirimi);
 
                         return (
-                          <td key={group.label} className={`py-1.5 px-2 overflow-hidden ${isPrimGroup ? 'text-right' : 'text-left'}`}>
+                          <td key={group.label} className={`py-2.5 px-3 overflow-hidden ${isPrimGroup ? 'text-right' : 'text-left'}`}>
                             <span
-                              className={`block pr-1 truncate ${isPrimGroup && displayValue !== '—' ? 'font-semibold text-foreground text-sm' : ''} ${values.length === 0 && !isPrimGroup ? "text-muted-foreground/40" : ""}`}
+                              className={`block pr-1 truncate ${isPrimGroup && displayValue !== '—' ? 'font-semibold text-slate-900 text-[13px]' : ''} ${values.length === 0 && !isPrimGroup ? "text-slate-400" : "text-slate-700"}`}
                               title={values.length > 0 ? String(values[0]) : undefined}
                             >
                               {displayValue}
@@ -1033,22 +1033,16 @@ export default function Policies() {
                         );
                       })}
 
-                    <td className="py-1.5 px-2">
-                      <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-xs font-medium ${status.bg} ${status.color}`}>
-                        <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
+                    <td className="py-2.5 px-3">
+                      <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold tracking-wide ${status.bg} ${status.color}`}>
+                        <StatusIcon className={`w-3.5 h-3.5 ${status.spin ? 'animate-spin' : ''}`} />
                         {status.label}
                       </div>
                     </td>
-                    <td className="py-1.5 px-2 text-muted-foreground whitespace-nowrap">
-                      {r.created_date ? (() => {
-                        const date = new Date(r.created_date);
-                        const day = String(date.getDate()).padStart(2, '0');
-                        const month = String(date.getMonth() + 1).padStart(2, '0');
-                        const year = date.getFullYear();
-                        return `${day}-${month}-${year}`;
-                      })() : '-'}
+                    <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
+                      {r.created_date ? new Date(r.created_date).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}
                     </td>
-                    <td className="py-1.5 px-2">
+                    <td className="py-2.5 px-3">
                       <div className="flex items-center gap-0.5">
                         <Button
                           variant="ghost"

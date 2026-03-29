@@ -921,11 +921,11 @@ export default function Policies() {
                    return (
                      <th 
                        key={col.label} 
-                       className={`py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[10px] md:text-xs lg:text-base ${isPrim ? 'text-right' : 'text-left'}`} 
+                       className={`py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[10px] md:text-xs lg:text-base ${isPrim ? 'text-left md:text-right' : 'text-left'}`} 
                        style={{ width }}
                        onClick={() => sortKey && handleSort(sortKey)}
                      >
-                       <div className={`flex items-center gap-1 ${isPrim ? 'justify-end' : ''}`}>
+                       <div className={`flex items-center gap-1 ${isPrim ? 'md:justify-end' : ''}`}>
                          {col.label.trim()}
                          {sortKey && <SortIcon field={sortKey} />}
                        </div>
@@ -1038,7 +1038,7 @@ export default function Policies() {
                         return (
                           <td key={group.label} className={`py-2.5 px-3 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'}`}>
                             <span
-                              className={`block pr-1 truncate ${isPrimGroup && displayValue !== '—' ? 'font-semibold text-slate-900 text-[13px]' : ''} ${values.length === 0 && !isPrimGroup ? "text-slate-400" : "text-slate-700"}`}
+                              className={`block pr-1 truncate ${isPrimGroup && displayValue !== '—' ? 'font-semibold text-slate-900 text-[13px] md:text-right' : ''} ${values.length === 0 && !isPrimGroup ? "text-slate-400" : "text-slate-700"}`}
                               title={values.length > 0 ? String(values[0]) : undefined}
                             >
                               {displayValue}

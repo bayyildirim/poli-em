@@ -635,6 +635,13 @@ JSON formatında döndür:
       properties[field.key] = fieldSchema;
     }
 
+    // Öncelik sırası: Frontend input > Poliçe kaydı > Şablon
+    let finalAiPrompt = (ai_prompt && ai_prompt.trim()) || record.ai_prompt || (matchedTemplate?.ai_prompt);
+    
+    if (matchedTemplate?.ai_prompt && !ai_prompt && !record.ai_prompt) {
+      console.log('[TEMPLATE AI PROMPT] Şablondan AI notu kullanılıyor:', matchedTemplate.template_number);
+    }
+
     const fieldDescriptions = missingFields.map(f => {
       const typeDesc = f.type === 'currency'
         ? 'Para birimi olarak sadece sayısal değer (örn: 15000.50, poliçede tutar eksi ise veya referansta eksi istenmişse -15000.50)'
@@ -647,7 +654,13 @@ JSON formatında döndür:
       if (f.key === 'police_no') {
         hint = 'Poliçe, Yenileme, Zeyil veya Ürün No alanlarından herhangi biri olabilir';
       }
-      return `- ${f.label} (key: "${f.key}"): ${typeDesc}${hint ? ' | İpucu: ' + hint : ''}`;
+      // police_zeyil_adi için seçenekleri ve özel notu ekle
+      if (f.key === 'police_zeyil_adi' && finalAiPrompt) {
+        hint = `Seçenekler: Poliçe, İptal, Plaka Değişikliği, Adres Değişikliği, Bedel Değişikliği, Vade Değişikliği, Tecdit, Sigortalı Değişikliği, Satış. Belgedeki durum: ${finalAiPrompt}`;
+      } else if (f.key === 'police_zeyil_adi') {
+        hint = 'Seçenekler: Poliçe, İptal, Plaka Değişikliği, Adres Değişikliği, Bedel Değişikliği, Vade Değişikliği, Tecdit, Sigortalı Değişikliği, Satış';
+      }
+      return `- ${f.label} (key: "${f.key}"): ${typeDesc}${hint ? ' | ' + hint : ''}`;
     }).join('\n');
 
     // Always add description field if not already present
@@ -707,13 +720,6 @@ JSON formatında döndür:
       }
     }
 
-    // Öncelik sırası: Frontend input > Poliçe kaydı > Şablon
-    let finalAiPrompt = (ai_prompt && ai_prompt.trim()) || record.ai_prompt || (matchedTemplate?.ai_prompt);
-    
-    if (matchedTemplate?.ai_prompt && !ai_prompt && !record.ai_prompt) {
-      console.log('[TEMPLATE AI PROMPT] Şablondan AI notu kullanılıyor:', matchedTemplate.template_number);
-    }
-    
     const customNote = finalAiPrompt ? `\n\n⚠️ BU POLİÇE İÇİN ÖZEL TALİMAT (öncelikli uygula):\n${finalAiPrompt}` : '';
 
     const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50 veya eksi ise -15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;

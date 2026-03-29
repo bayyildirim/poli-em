@@ -539,7 +539,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             <div>
               <p className="text-xs text-muted-foreground mb-1">Ana Tür</p>
               <Select
-                value={record.policy_type_id || ''}
+                value={record.policy_type_id || 'none'}
                 disabled={isUpdatingType}
                 onValueChange={async (val) => {
                   setIsUpdatingType(true);
@@ -547,7 +547,10 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     let typeId = val;
                     let typeName = '';
                     
-                    if (val.startsWith('new:')) {
+                    if (val === 'none') {
+                      typeId = null;
+                      typeName = null;
+                    } else if (val.startsWith('new:')) {
                       const newName = val.replace('new:', '');
                       const newType = await base44.entities.PolicyType.create({
                         name: newName,
@@ -559,7 +562,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       typeName = newType.name;
                     } else {
                       const selectedType = policyTypes.find(p => p.id === val);
-                      typeName = selectedType.name;
+                      typeName = selectedType?.name || null;
                     }
 
                     await base44.entities.PolicyRecord.update(record.id, {
@@ -580,15 +583,16 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   <SelectValue placeholder="Tür Seçin" />
                 </SelectTrigger>
                 <SelectContent>
-                   {uniqueTypeNames.map(name => {
-                     const existingPt = policyTypes.find(pt => pt.company_id === record.company_id && pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
-                     const value = existingPt ? existingPt.id : `new:${name}`;
-                     return (
-                       <SelectItem key={value} value={value}>
-                         {name} {existingPt ? '' : '(Yeni)'}
-                       </SelectItem>
-                     );
-                   })}
+                  <SelectItem value="none">Yok</SelectItem>
+                  {uniqueTypeNames.map(name => {
+                    const existingPt = policyTypes.find(pt => pt.company_id === record.company_id && pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+                    const value = existingPt ? existingPt.id : `new:${name}`;
+                    return (
+                      <SelectItem key={value} value={value}>
+                        {name}
+                      </SelectItem>
+                    );
+                  })}
                    
                    {record.policy_type_id && !uniqueTypeNames.some(name => {
                      const existingPt = policyTypes.find(pt => pt.company_id === record.company_id && pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));

@@ -29,8 +29,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [showNewTypeForm, setShowNewTypeForm] = useState(!initialRecord.policy_type_id);
   const [selectedCompanyId, setSelectedCompanyId] = useState('');
   const [newCompanyName, setNewCompanyName] = useState('');
+  const [selectedTypeName, setSelectedTypeName] = useState('');
   const [newTypeName, setNewTypeName] = useState('');
   const [isCreatingType, setIsCreatingType] = useState(false);
+
+  const uniqueTypeNames = Array.from(new Set(policyTypes.map(pt => pt.name))).filter(Boolean).sort((a, b) => a.localeCompare(b, 'tr'));
 
   const [editingField, setEditingField] = useState(null);
   const [fieldValues, setFieldValues] = useState(record.extracted_data || {});
@@ -202,8 +205,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [showPdf, setShowPdf] = useState(!initialRecord.policy_type_id);
 
   const handleCreateType = async () => {
-    if (!newTypeName.trim()) {
-      toast.error('Lütfen poliçe türü adını girin');
+    const finalTypeName = selectedTypeName === 'new' ? newTypeName.trim() : selectedTypeName;
+    if (!finalTypeName) {
+      toast.error('Lütfen poliçe türü seçin veya adını girin');
       return;
     }
     
@@ -233,18 +237,22 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         return;
       }
 
-      const newType = await base44.entities.PolicyType.create({
-        name: newTypeName.trim(),
-        company_id: companyIdToUse,
-        company_name: companyNameToUse,
-        extraction_fields: STANDARD_EXTRACTION_FIELDS
-      });
+      let typeToAssign = policyTypes.find(pt => pt.company_id === companyIdToUse && pt.name === finalTypeName);
+      
+      if (!typeToAssign) {
+        typeToAssign = await base44.entities.PolicyType.create({
+          name: finalTypeName,
+          company_id: companyIdToUse,
+          company_name: companyNameToUse,
+          extraction_fields: STANDARD_EXTRACTION_FIELDS
+        });
+      }
 
       await base44.entities.PolicyRecord.update(record.id, {
         company_id: companyIdToUse,
         company_name: companyNameToUse,
-        policy_type_id: newType.id,
-        policy_type_name: newType.name,
+        policy_type_id: typeToAssign.id,
+        policy_type_name: typeToAssign.name,
         extraction_status: 'pending' // Yeniden çıkarması için pending'e çek
       });
 
@@ -332,13 +340,30 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
                 <div>
                   <label className="text-xs font-medium text-amber-900 mb-1.5 block">Ana Tür Adı</label>
-                  <Input 
-                    placeholder="Örn: Trafik Sigortası, Kasko Poliçesi..." 
-                    value={newTypeName} 
-                    onChange={e => setNewTypeName(e.target.value)} 
-                    className="bg-white border-amber-200"
-                  />
+                  <Select value={selectedTypeName} onValueChange={setSelectedTypeName}>
+                    <SelectTrigger className="bg-white border-amber-200">
+                      <SelectValue placeholder="Ana Tür Seç..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {uniqueTypeNames.map(name => (
+                        <SelectItem key={name} value={name}>{name}</SelectItem>
+                      ))}
+                      <SelectItem value="new" className="text-primary font-medium border-t border-border mt-1 pt-1">+ Yeni Ana Tür Ekle</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
+
+                {selectedTypeName === 'new' && (
+                  <div>
+                    <label className="text-xs font-medium text-amber-900 mb-1.5 block">Yeni Ana Tür Adı</label>
+                    <Input 
+                      placeholder="Örn: Trafik Sigortası, Kasko Poliçesi..." 
+                      value={newTypeName} 
+                      onChange={e => setNewTypeName(e.target.value)} 
+                      className="bg-white border-amber-200"
+                    />
+                  </div>
+                )}
 
                 <div className="pt-3 flex gap-2">
                   <Button 

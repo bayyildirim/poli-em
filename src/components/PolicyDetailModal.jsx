@@ -434,7 +434,21 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     
     return (
       <div key={key} className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${colorClass}`}>
-        <p className="text-[11px] font-semibold opacity-60 mb-1">{label}</p>
+        <div className="flex justify-between items-start mb-1">
+          <p className="text-[11px] font-semibold opacity-60 mt-0.5">{label}</p>
+          {key === 'description' && record.used_template_number && !record.is_approved_template && (
+            <div className="flex items-center gap-1 bg-amber-100/80 text-amber-800 px-2 py-0.5 rounded border border-amber-200 text-[10px] font-medium">
+              <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+              Kullanılan Şablon: {record.used_template_number}
+            </div>
+          )}
+          {key === 'description' && record.is_approved_template && record.template_number && (
+            <div className="flex items-center gap-1 bg-amber-100/80 text-amber-800 px-2 py-0.5 rounded border border-amber-200 text-[10px] font-medium">
+              <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+              Referans Şablon: {record.template_number}
+            </div>
+          )}
+        </div>
         {editingField === key ? (
           <div className="flex gap-1">
             <Input 
@@ -902,22 +916,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <p className="text-xs text-muted-foreground">Yükleme Tarihi</p>
               <p className="font-medium mt-0.5">{record.created_date ? new Date(record.created_date).toLocaleDateString('tr-TR') : '-'}</p>
             </div>
-            {record.used_template_number && !record.is_approved_template && (
-              <div className="col-span-2 mt-1">
-                <p className="text-xs text-muted-foreground">Kullanılan Şablon</p>
-                <p className="font-medium mt-0.5 text-amber-600 flex items-center gap-1.5 text-sm bg-amber-50 w-fit px-2 py-0.5 rounded border border-amber-200">
-                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> {record.used_template_number}
-                </p>
-              </div>
-            )}
-            {record.is_approved_template && record.template_number && (
-              <div className="col-span-2 mt-1">
-                <p className="text-xs text-muted-foreground">Şablon Numarası</p>
-                <p className="font-medium mt-0.5 text-amber-600 flex items-center gap-1.5 text-sm bg-amber-50 w-fit px-2 py-0.5 rounded border border-amber-200">
-                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> {record.template_number}
-                </p>
-              </div>
-            )}
           </div>
 
           {/* Error */}

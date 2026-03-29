@@ -66,17 +66,36 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     !policeNoVariants.includes(key.toLowerCase()) || key === 'police_no'
   ) : [];
 
+  const [showPdf, setShowPdf] = useState(false);
+
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className={showPdf ? "max-w-6xl max-h-[90vh] overflow-hidden" : "max-w-2xl max-h-[80vh] overflow-y-auto"}>
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <FileText className="w-5 h-5 text-primary" />
-            Poliçe Detayı
+          <DialogTitle className="flex items-center gap-2 justify-between">
+            <div className="flex items-center gap-2">
+              <FileText className="w-5 h-5 text-primary" />
+              Poliçe Detayı
+            </div>
+            {record.file_url && (
+              <Button variant="outline" size="sm" onClick={() => setShowPdf(v => !v)} className="text-xs">
+                {showPdf ? 'PDF\'i Gizle' : 'PDF\'i Göster'}
+              </Button>
+            )}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-5">
+        <div className={showPdf ? "flex gap-4 overflow-hidden" : "space-y-5"}>
+          {showPdf && (
+            <div className="flex-1 min-w-0 h-[75vh]">
+              <iframe
+                src={record.file_url}
+                className="w-full h-full rounded-lg border border-border"
+                title="Poliçe PDF"
+              />
+            </div>
+          )}
+          <div className={showPdf ? "w-80 shrink-0 overflow-y-auto space-y-5 pr-1" : "space-y-5"}>
           {/* Meta */}
           <div className="grid grid-cols-2 gap-3 p-4 bg-muted/40 rounded-xl">
             <div>
@@ -198,10 +217,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             <Button variant="outline" size="sm" asChild>
               <a href={record.file_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
                 <ExternalLink className="w-4 h-4" />
-                PDF'i Görüntüle
+                Yeni Sekmede Aç
               </a>
             </Button>
           )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

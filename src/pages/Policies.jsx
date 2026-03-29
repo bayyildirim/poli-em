@@ -891,22 +891,22 @@ export default function Policies() {
             <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
               <tr>
                 {visibleColumns.find(c => c === 'file_name') && (
-                  <th className="text-left py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[10px] md:text-xs lg:text-base" style={{ width: '14%' }} onClick={() => handleSort('file_name')}>
+                  <th className="text-left py-2 px-2 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[7px] md:text-xs lg:text-base" style={{ width: '14%' }} onClick={() => handleSort('file_name')}>
                     <div className="flex items-center gap-1">DOSYA <SortIcon field="file_name" /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'branch_name') && (
-                  <th className="text-left py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[10px] md:text-xs lg:text-base" style={{ width: '8%' }} onClick={() => handleSort('branch_name')}>
+                  <th className="text-left py-2 px-2 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[7px] md:text-xs lg:text-base" style={{ width: '8%' }} onClick={() => handleSort('branch_name')}>
                     <div className="flex items-center gap-1">ŞUBE <SortIcon field="branch_name" /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'company_name') && (
-                   <th className="text-left py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[10px] md:text-xs lg:text-base" style={{ width: '9%' }} onClick={() => handleSort('company_name')}>
+                   <th className="text-left py-2 px-2 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[7px] md:text-xs lg:text-base" style={{ width: '9%' }} onClick={() => handleSort('company_name')}>
                      <div className="flex items-center gap-1">ŞİRKET <SortIcon field="company_name" /></div>
                    </th>
                  )}
                  {visibleColumns.find(c => c === 'policy_type_name') && (
-                   <th className="text-left py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[10px] md:text-xs lg:text-base" style={{ width: '6%' }} onClick={() => handleSort('policy_type_name')}>
+                   <th className="text-left py-2 px-2 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[7px] md:text-xs lg:text-base" style={{ width: '6%' }} onClick={() => handleSort('policy_type_name')}>
                      <div className="flex items-center gap-1">ANA TÜR <SortIcon field="policy_type_name" /></div>
                    </th>
                  )}
@@ -921,7 +921,7 @@ export default function Policies() {
                    return (
                      <th 
                        key={col.label} 
-                       className={`py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[10px] md:text-xs lg:text-base ${isPrim ? 'text-left md:text-right' : 'text-left'}`} 
+                       className={`py-2 px-2 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[7px] md:text-xs lg:text-base ${isPrim ? 'text-left md:text-right' : 'text-left'}`} 
                        style={{ width }}
                        onClick={() => sortKey && handleSort(sortKey)}
                      >
@@ -933,11 +933,11 @@ export default function Policies() {
                    );
                  })}
 
-                <th className="text-left py-3 px-3 font-semibold text-slate-600 uppercase tracking-wider text-[10px] md:text-xs lg:text-base" style={{ width: '7%' }}>DURUM</th>
-                <th className="text-left py-3 px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[10px] md:text-xs lg:text-base" style={{ width: '7%' }} onClick={() => handleSort('created_date')}>
+                <th className="text-left py-2 px-2 md:py-3 md:px-3 font-semibold text-slate-600 uppercase tracking-wider text-[7px] md:text-xs lg:text-base" style={{ width: '7%' }}>DURUM</th>
+                <th className="text-left py-2 px-2 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[7px] md:text-xs lg:text-base" style={{ width: '7%' }} onClick={() => handleSort('created_date')}>
                   <div className="flex items-center gap-1">TARİH <SortIcon field="created_date" /></div>
                 </th>
-                <th className="py-3 px-3" style={{ width: '6%' }}></th>
+                <th className="py-2 px-2 md:py-3 md:px-3" style={{ width: '6%' }}></th>
               </tr>
             </thead>
             <tbody>

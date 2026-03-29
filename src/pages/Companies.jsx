@@ -100,6 +100,77 @@ function FieldEditor({ fields, onChange }) {
   );
 }
 
+const COMPANY_LOGOS = {
+  'AKSIGORTA': 'aksigorta.com.tr',
+  'AKSİGORTA': 'aksigorta.com.tr',
+  'ALLIANZ': 'allianz.com.tr',
+  'ALLİANZ': 'allianz.com.tr',
+  'ANADOLU': 'anadolusigorta.com.tr',
+  'ANKARA': 'ankarasigorta.com.tr',
+  'AXA': 'axasigorta.com.tr',
+  'CORPUS': 'corpussigorta.com.tr',
+  'DOĞA': 'dogasigorta.com',
+  'DOGA': 'dogasigorta.com',
+  'HDI': 'hdisigorta.com.tr',
+  'HEPİYİ': 'hepiyi.com.tr',
+  'HEPIYI': 'hepiyi.com.tr',
+  'KORU': 'korusigorta.com.tr',
+  'MAGDEBURGER': 'magdeburger.com.tr',
+  'MAPFRE': 'mapfre.com.tr',
+  'SOMPO': 'somposigorta.com.tr',
+  'TÜRKİYE': 'turkiyesigorta.com.tr',
+  'TURKIYE': 'turkiyesigorta.com.tr',
+  'NEOVA': 'neova.com.tr',
+  'RAY': 'raysigorta.com.tr',
+  'ZURICH': 'zurichsigorta.com.tr',
+  'QUICK': 'quicksigorta.com',
+  'ETHICA': 'ethicasigorta.com.tr',
+  'GROUPAMA': 'groupama.com.tr',
+  'BEREKET': 'bereketsigorta.com.tr',
+  'GULF': 'gulfsigorta.com.tr',
+  'ORIENT': 'orientsigorta.com.tr',
+  'ORİENT': 'orientsigorta.com.tr',
+  'TÜRK NİPPON': 'turknippon.com',
+  'TURK NIPPON': 'turknippon.com',
+  'EUREKO': 'eurekosigorta.com.tr',
+  'GENERALİ': 'generali.com.tr',
+  'GENERALI': 'generali.com.tr',
+  'ACIBADEM': 'bupasigorta.com.tr',
+  'BUPA': 'bupasigorta.com.tr',
+  'ŞEKER': 'sekersigorta.com.tr',
+  'SEKER': 'sekersigorta.com.tr',
+  'UNICO': 'unicosigorta.com.tr',
+  'ÜNİCO': 'unicosigorta.com.tr',
+  'AREX': 'arexsigorta.com.tr',
+  'AVEA': 'aveasigorta.com.tr',
+  'DOĞAŞ': 'dogasigorta.com',
+  'DEMİR': 'demirsigorta.com.tr',
+  'DEMIR': 'demirsigorta.com.tr'
+};
+
+const getCompanyLogo = (name) => {
+  if (!name) return null;
+  const upperName = name.toUpperCase().replace(' SİGORTA', '').replace(' A.Ş.', '').replace(' A.S.', '').trim();
+  
+  for (const [key, domain] of Object.entries(COMPANY_LOGOS)) {
+    if (upperName.includes(key)) {
+      return `https://logo.clearbit.com/${domain}`;
+    }
+  }
+  return null;
+};
+
+function CompanyLogo({ name }) {
+  const [error, setError] = useState(false);
+  const logoUrl = getCompanyLogo(name);
+
+  if (!logoUrl || error) {
+    return <Building2 className="w-4 h-4 text-primary" />;
+  }
+
+  return <img src={logoUrl} alt={name} className="w-full h-full object-contain p-0.5" onError={() => setError(true)} />;
+}
+
 export default function Companies() {
   const [companies, setCompanies] = useState([]);
   const [policyTypes, setPolicyTypes] = useState([]);
@@ -456,8 +527,8 @@ export default function Companies() {
                 className="flex items-center gap-3 px-5 py-4 cursor-pointer hover:bg-muted/30 transition-colors"
                 onClick={() => setExpandedCompany(isExpanded ? null : c.id)}
               >
-                <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                  <Building2 className="w-4 h-4 text-primary" />
+                <div className="w-9 h-9 rounded-xl bg-primary/5 flex items-center justify-center shrink-0 overflow-hidden border border-primary/10">
+                  <CompanyLogo name={c.name} />
                 </div>
                 <div className="flex-1">
                   <p className="font-semibold">{c.name}</p>

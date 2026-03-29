@@ -360,9 +360,10 @@ export default function Policies() {
   };
 
   // Build a set of matching policy_type_ids for the type filter
-  // filterType can be: 'all', 'group:GroupName', or a policy_type_id
+  // filterType can be: 'all', '__empty__', 'group:GroupName', or a policy_type_id
   const matchingTypeIds = (() => {
     if (filterType === 'all') return null;
+    if (filterType === '__empty__') return new Set(); // Empty set means show only records with no type
     if (filterType.startsWith('group:')) {
       const groupName = filterType.slice(6);
       // First check typeGroups, then check if it's in globalMainTypes (use name matching)
@@ -384,7 +385,8 @@ export default function Policies() {
     .filter(r => {
       if (filterBranch !== 'all' && r.branch_id !== filterBranch) return false;
       if (filterCompany !== 'all' && r.company_id !== filterCompany) return false;
-      if (matchingTypeIds && !matchingTypeIds.has(r.policy_type_id)) return false;
+      if (filterType === '__empty__' && r.policy_type_id) return false; // Show only records with no type
+      if (matchingTypeIds && matchingTypeIds.size > 0 && !matchingTypeIds.has(r.policy_type_id)) return false;
       if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
       if (filterStatus !== 'all' && filterStatus !== 'incomplete' && r.extraction_status !== filterStatus) return false;
       if (filterZeyil !== 'all') {
@@ -721,6 +723,7 @@ export default function Policies() {
               </SelectTrigger>
               <SelectContent className="max-h-[28rem]">
                 <SelectItem value="all">Tüm Ana Türler</SelectItem>
+                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
                 {/* Global Main Types */}
                 {globalMainTypes.length > 0 && (
                   <>

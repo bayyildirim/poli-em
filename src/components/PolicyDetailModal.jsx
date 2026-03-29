@@ -580,20 +580,27 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   <SelectValue placeholder="Tür Seçin" />
                 </SelectTrigger>
                 <SelectContent>
-                   {Array.isArray(policyTypes) && policyTypes
-                     .filter(pt => !record.company_id || pt.company_id === record.company_id)
-                     .sort((a, b) => a.name.length - b.name.length)
-                     .map(pt => (
-                       <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>
-                   ))}
-                   <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground mt-2 border-t">Hızlı Tür Ekle</div>
-                   {uniqueTypeNames
-                     .filter(name => !policyTypes.some(pt => pt.company_id === record.company_id && pt.name === name))
-                     .map(name => (
-                       <SelectItem key={`new:${name}`} value={`new:${name}`} className="text-primary font-medium">
-                         + {name}
+                   {uniqueTypeNames.map(name => {
+                     const existingPt = policyTypes.find(pt => pt.company_id === record.company_id && pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+                     const value = existingPt ? existingPt.id : `new:${name}`;
+                     return (
+                       <SelectItem key={value} value={value}>
+                         {name} {existingPt ? '' : '(Yeni)'}
                        </SelectItem>
-                   ))}
+                     );
+                   })}
+                   
+                   {record.policy_type_id && !uniqueTypeNames.some(name => {
+                     const existingPt = policyTypes.find(pt => pt.company_id === record.company_id && pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+                     return existingPt && existingPt.id === record.policy_type_id;
+                   }) && (
+                     <>
+                       <div className="px-2 py-1.5 text-xs font-semibold text-red-500/70 mt-2 border-t">Geçersiz/Uzun Türler</div>
+                       {policyTypes.filter(pt => pt.id === record.policy_type_id).map(pt => (
+                         <SelectItem key={pt.id} value={pt.id} className="text-muted-foreground line-through">{pt.name}</SelectItem>
+                       ))}
+                     </>
+                   )}
                  </SelectContent>
               </Select>
             </div>

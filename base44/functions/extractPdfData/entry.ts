@@ -241,16 +241,31 @@ Deno.serve(async (req) => {
     let company;
     let fields = [];
 
-    // If policy_type_id is already set, use it. Otherwise, auto-detect from PDF.
+    const referenceData = await getReferenceData(base44);
+    const companies = Array.isArray(referenceData.companies) ? referenceData.companies : [];
+    const allPolicyTypes = Array.isArray(referenceData.policyTypes) ? referenceData.policyTypes : [];
+    const globalCategories = referenceData.globalCategories || [];
+
+    // Mevcut tür geçerli bir kısa "Ana Tür" mü kontrol et
+    let isCurrentTypeValidShort = false;
+    let currentPt = null;
     if (record.policy_type_id) {
-      const referenceData = await getReferenceData(base44);
-      const cachedPolicyTypes = Array.isArray(referenceData.policyTypes) ? referenceData.policyTypes : [];
-      policyType = cachedPolicyTypes.find(item => item.id === record.policy_type_id);
+      currentPt = allPolicyTypes.find(pt => pt.id === record.policy_type_id);
+      if (currentPt && globalCategories.some(c => normalizeText(c) === normalizeText(currentPt.name))) {
+        isCurrentTypeValidShort = true;
+      }
+    }
+
+    // Eğer tür belli değilse veya AI ile tekrar analiz isteniyorsa ve mevcut tür "Geçersiz/Uzun" bir türse yeniden tespit et!
+    const shouldDetect = !record.policy_type_id || (force_extract && !isCurrentTypeValidShort);
+
+    if (!shouldDetect && record.policy_type_id) {
+      policyType = currentPt;
 
       if (!policyType) {
         const policyTypes = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.filter({ id: record.policy_type_id }, null, 1));
         if (!policyTypes || policyTypes.length === 0) {
-          throw new Error(`Poliçe türü bulunamadı (ID: ${record.policy_type_id}). Lütfen kaydı silin ve yeniden yükleyin.`);
+          throw new Error(`Poliçe türü bulunamadı (ID: ${record.policy_type_id}).`);
         }
         policyType = policyTypes[0];
       }
@@ -266,10 +281,6 @@ Deno.serve(async (req) => {
       }
     } else {
       // Auto-detect company and policy type from PDF
-      const referenceData = await getReferenceData(base44);
-      const companies = Array.isArray(referenceData.companies) ? referenceData.companies : [];
-      const allPolicyTypes = Array.isArray(referenceData.policyTypes) ? referenceData.policyTypes : [];
-      const globalCategories = referenceData.globalCategories || [];
       
       // Build indexed lists for LLM to pick by ID (avoids string matching issues)
       const companiesIndexed = companies.map((c, i) => ({ idx: i + 1, id: c.id, name: c.name }));
@@ -446,14 +457,7 @@ JSON formatında döndür:
         fields = STANDARD_EXTRACTION_FIELDS;
       }
 
-      // Set policy_type_name from extracted_data using extracted_name_source
       let extractedPolicyTypeName = policyType ? policyType.name : null;
-      if (policyType && policyType.extracted_name_source && record.extracted_data) {
-        const sourceValue = record.extracted_data[policyType.extracted_name_source];
-        if (hasMeaningfulValue(sourceValue)) {
-          extractedPolicyTypeName = sourceValue;
-        }
-      }
 
       await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         company_id: company ? company.id : null,
@@ -649,14 +653,7 @@ JSON formatında döndür:
       });
     }
 
-    // Set policy_type_name from extracted_data using extracted_name_source
     let finalPolicyTypeName = policyType.name;
-    if (policyType.extracted_name_source && normalizedData) {
-      const sourceValue = normalizedData[policyType.extracted_name_source];
-      if (hasMeaningfulValue(sourceValue)) {
-        finalPolicyTypeName = sourceValue;
-      }
-    }
 
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
       extracted_data: normalizedData,

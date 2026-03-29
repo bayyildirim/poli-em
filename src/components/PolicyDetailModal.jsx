@@ -46,6 +46,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [fieldValues, setFieldValues] = useState(record.extracted_data || {});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTogglingTemplate, setIsTogglingTemplate] = useState(false);
+  const [pdfSearchText, setPdfSearchText] = useState('');
 
   const normalizeText = (value = '') => String(value).trim().toLowerCase()
     .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
@@ -303,10 +304,20 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           </div>
         ) : (
           <div className="flex items-start justify-between gap-2 min-h-[20px]">
-            <p className={`font-semibold text-sm break-words ${value == null || value === '' ? 'text-muted-foreground/40 italic' : 'text-foreground'}`}>
+            <p 
+              className={`font-semibold text-sm break-words cursor-pointer hover:underline underline-offset-4 ${value == null || value === '' ? 'text-muted-foreground/40 italic' : 'text-foreground'}`}
+              onClick={() => {
+                if (value != null && value !== '') {
+                  setPdfSearchText(String(value));
+                  toast.info(`PDF'te aranıyor: ${value}`);
+                }
+              }}
+              title="PDF'te bulmak için tıklayın"
+            >
               {value != null && value !== '' ? formatValue(key, value) : 'Veri Yok'}
             </p>
-            <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
+            <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => {
+              e.stopPropagation();
               setFieldValues(prev => ({...prev, [key]: value}));
               setEditingField(key);
             }}>
@@ -340,7 +351,18 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             {renderField({ key: 'description', label: getFieldLabel('description') })}
             <div className={`p-2.5 border rounded-lg group shadow-sm ${getColorForKey('sirket')}`}>
               <p className="text-[11px] font-semibold opacity-60 mb-1">ŞİRKET</p>
-              <p className="font-semibold text-sm">{record.company_name || 'Veri Yok'}</p>
+              <p 
+                className="font-semibold text-sm cursor-pointer hover:underline underline-offset-4"
+                onClick={() => {
+                  if (record.company_name) {
+                    setPdfSearchText(record.company_name);
+                    toast.info(`PDF'te aranıyor: ${record.company_name}`);
+                  }
+                }}
+                title="PDF'te bulmak için tıklayın"
+              >
+                {record.company_name || 'Veri Yok'}
+              </p>
             </div>
             
             <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('anatur')}`}>
@@ -541,8 +563,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           {showPdf && (
             <div className="flex-1 min-w-0 h-full">
               <iframe
-                src={record.file_url}
-                className="w-full h-full rounded-lg border border-border"
+                key={pdfSearchText}
+                src={record.file_url + (pdfSearchText ? `#search="${encodeURIComponent(pdfSearchText)}"` : '')}
+                className="w-full h-full rounded-lg border border-border bg-white"
                 title="Poliçe PDF"
               />
             </div>

@@ -38,14 +38,24 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [newTypeName, setNewTypeName] = useState('');
   const [isCreatingType, setIsCreatingType] = useState(false);
 
-  const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat', 'Yabancı Sağlık', 'Kritik Destek'];
+  const [globalMainTypes, setGlobalMainTypes] = useState([]);
 
-  const uniqueTypeNames = Object.keys(typeGroups || {}).sort((a, b) => a.localeCompare(b, 'tr'));
-  // Eğer kullanıcının özel bir ana tür grubu yoksa, varsayılan ana türleri kullan
-  if (uniqueTypeNames.length === 0) {
-    const defaultNames = CORE_MAIN_TYPES.map(t => t.toLocaleUpperCase('tr-TR'));
-    uniqueTypeNames.push(...defaultNames.sort((a, b) => a.localeCompare(b, 'tr')));
-  }
+  useEffect(() => {
+    const fetchMainTypes = async () => {
+      try {
+        const user = await base44.auth.me();
+        if (!user) return;
+        const settings = await base44.entities.UserSettings.filter({ user_email: user.email, page: 'companies' });
+        if (settings && settings.length > 0 && settings[0].column_groups) {
+          const groups = JSON.parse(settings[0].column_groups);
+          setGlobalMainTypes(Object.keys(groups).sort((a, b) => a.localeCompare(b, 'tr')));
+        }
+      } catch (e) {}
+    };
+    fetchMainTypes();
+  }, []);
+
+  const uniqueTypeNames = globalMainTypes.length > 0 ? globalMainTypes : Object.keys(typeGroups || {}).sort((a, b) => a.localeCompare(b, 'tr'));
 
   const [editingField, setEditingField] = useState(null);
   const [fieldValues, setFieldValues] = useState(record.extracted_data || {});

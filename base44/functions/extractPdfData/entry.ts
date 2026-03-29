@@ -186,10 +186,9 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
   
   let hasMatchingTemplate = false;
   for (const tmpl of templates) {
-    const typeMatch = record.policy_type_id && tmpl.policy_type_id === record.policy_type_id;
     const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
     const titleMatch = tmplTitle && finalTitleNorm && (tmplTitle === finalTitleNorm || tmplTitle.includes(finalTitleNorm) || finalTitleNorm.includes(tmplTitle));
-    if (typeMatch || titleMatch) {
+    if (titleMatch) {
        hasMatchingTemplate = true;
        break;
     }
@@ -675,7 +674,7 @@ JSON formatında döndür:
         for (const tmpl of referenceRecords) {
           const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
           const titleMatch = tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle));
-          const companyMatch = tmpl.company_id === activeCompanyId;
+          const companyMatch = tmpl.company_id === company.id;
           if (companyMatch && titleMatch) {
              matchingTemplate = tmpl;
              break; // Take the most recent one that matches

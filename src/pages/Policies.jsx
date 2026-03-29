@@ -8,13 +8,11 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { useToast } from '@/components/ui/use-toast';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import UploadModal from '@/components/UploadModal';
-import ColumnManagerTable from '@/components/ColumnManagerTable';
 
 const STATUS_CONFIG = {
   completed: { label: 'Tamamlandı', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
@@ -71,16 +69,11 @@ export default function Policies() {
   const [columnGroups, setColumnGroups] = useState(DEFAULT_COLUMN_GROUPS);
   const [typeGroups, setTypeGroups] = useState({});
   const [visibleColumns, setVisibleColumns] = useState(DEFAULT_VISIBLE_COLUMNS);
-  const [showColumnManager, setShowColumnManager] = useState(false);
   const [showTraining, setShowTraining] = useState(null);
   const [recordToDelete, setRecordToDelete] = useState(null);
   const [pageSize, setPageSize] = useState(50);
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
-
-  const closeColumnManager = () => {
-    setShowColumnManager(false);
-  };
 
   const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -749,39 +742,9 @@ export default function Policies() {
               </>
               );
             })()}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowColumnManager(true)}
-              className="gap-2"
-            >
-              <Settings className="w-4 h-4" />
-              Sütunlar
-            </Button>
             </div>
             </CardContent>
             </Card>
-
-            {/* Column Manager Side Panel */}
-            <Sheet open={showColumnManager} onOpenChange={closeColumnManager}>
-              <SheetContent side="right" className="w-[600px] sm:max-w-[600px] overflow-y-auto">
-                <SheetHeader>
-                  <SheetTitle>Sütunları Yönet</SheetTitle>
-                </SheetHeader>
-                <div className="mt-4">
-                  <ColumnManagerTable 
-                    columnGroups={columnGroups}
-                    allDataKeys={allDataKeys}
-                    visibleColumns={visibleColumns}
-                    onGroupsChange={setColumnGroups}
-                    onColumnsChange={setVisibleColumns}
-                    typeGroups={typeGroups}
-                    allPolicyTypes={policyTypes || []}
-                    onTypeGroupsChange={setTypeGroups}
-                  />
-                </div>
-              </SheetContent>
-            </Sheet>
 
             {/* Training Modal */}
             {showTraining && (

@@ -781,10 +781,14 @@ JSON formatında döndür:
       }
     });
 
+    console.log('[LLM RESULT]', JSON.stringify(result));
+
     const mergedData = {
       ...existingData,
       ...result
     };
+    
+    console.log('[MERGED DATA]', JSON.stringify(mergedData));
 
     const normalizedData = normalizeExistingExtractedData(mergedData);
 

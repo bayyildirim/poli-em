@@ -20,6 +20,7 @@ const STATUS_CONFIG = {
   processing: { label: 'İşleniyor', icon: Loader2, color: 'text-blue-600', bg: 'bg-blue-100', spin: true },
   pending: { label: 'Bekliyor', icon: Clock, color: 'text-amber-500', bg: 'bg-amber-100' },
   pending_template: { label: 'Bek', icon: Clock, color: 'text-orange-500', bg: 'bg-orange-100' },
+  pending_type: { label: 'Tür Bek', icon: Clock, color: 'text-purple-500', bg: 'bg-purple-100' },
   failed: { label: 'Hatalı', icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-100' },
 };
 
@@ -573,6 +574,7 @@ export default function Policies() {
     processing: records.filter(r => r.extraction_status === 'processing').length,
     failed: records.filter(r => r.extraction_status === 'failed').length,
     pending_template: records.filter(r => r.extraction_status === 'pending_template').length,
+    pending_type: records.filter(r => r.extraction_status === 'pending_type').length,
     incomplete: records.filter(r => r.extraction_status !== 'completed').length,
   };
 
@@ -652,6 +654,10 @@ export default function Policies() {
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-orange-100/50 text-orange-600">
               <Clock className="w-4 h-4" />
               <span className="text-sm font-medium">Bek: {loading ? '-' : statusCounts.pending_template}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-100/50 text-purple-600">
+              <Clock className="w-4 h-4" />
+              <span className="text-sm font-medium">Tür Bek: {loading ? '-' : statusCounts.pending_type}</span>
             </div>
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-700">
               <AlertCircle className="w-4 h-4" />
@@ -780,6 +786,7 @@ export default function Policies() {
                  <SelectItem value="incomplete">Tamamlanmayanlar</SelectItem>
                  <SelectItem value="completed">Ok</SelectItem>
                  <SelectItem value="pending">Bekliyor</SelectItem>
+                 <SelectItem value="pending_type">Tür Bek</SelectItem>
                  <SelectItem value="pending_template">Bek</SelectItem>
                  <SelectItem value="processing">İşleniyor</SelectItem>
                  <SelectItem value="failed">Hatalı</SelectItem>

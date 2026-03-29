@@ -512,8 +512,8 @@ JSON formatında döndür:
           company_name: company ? company.name : null,
           policy_type_id: null,
           policy_type_name: null,
-          extraction_status: 'failed',
-          extraction_error: 'Şirket veya poliçe türü tanımlı değil. Lütfen detaya girerek manuel eşleştirin.'
+          extraction_status: 'pending_type',
+          extraction_error: 'Şirket veya poliçe türü otomatik olarak tanımlanamadı. Lütfen detaya girerek manuel olarak atayın.'
         }));
         await processNextPendingRecord(base44, record_id);
         return Response.json({ success: true, message: 'Tür bulunamadı, manuel tanımlama bekleniyor.' });

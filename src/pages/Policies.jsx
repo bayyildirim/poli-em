@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star } from 'lucide-react';
+import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -73,6 +73,7 @@ export default function Policies() {
   const [showTraining, setShowTraining] = useState(null);
   const [recordToDelete, setRecordToDelete] = useState(null);
   const [pageSize, setPageSize] = useState(50);
+  const [currentPage, setCurrentPage] = useState(1);
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
@@ -412,7 +413,14 @@ export default function Policies() {
       return 0;
     });
 
-  const filteredAndSorted = allFilteredAndSorted.slice(0, pageSize);
+  const totalPages = Math.max(1, Math.ceil(allFilteredAndSorted.length / pageSize));
+  const startIndex = (currentPage - 1) * pageSize;
+  const endIndex = startIndex + pageSize;
+  const filteredAndSorted = allFilteredAndSorted.slice(startIndex, endIndex);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterZeyil, sortField, sortDir, pageSize]);
 
   // Collect all unique keys from extracted_data with type info
    const allDataKeys = [];
@@ -529,7 +537,7 @@ export default function Policies() {
       <div className="flex items-center justify-between">
         <div>
             <h1 className="text-2xl font-bold text-foreground">Poliçeler</h1>
-            <p className="text-muted-foreground text-sm mt-1">{allFilteredAndSorted.length} kayıt (gösterilen: {filteredAndSorted.length})</p>
+            <p className="text-muted-foreground text-sm mt-1">{allFilteredAndSorted.length} kayıt (gösterilen: {allFilteredAndSorted.length > 0 ? startIndex + 1 : 0}-{Math.min(endIndex, allFilteredAndSorted.length)})</p>
           </div>
         <div className="flex gap-2 items-center">
           <Select value={String(pageSize)} onValueChange={(val) => setPageSize(Number(val))}>
@@ -1006,6 +1014,79 @@ export default function Policies() {
             </tbody>
           </table>
         </div>
+        
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between px-4 py-3 border-t border-border/50 bg-muted/10">
+            <div className="text-xs text-muted-foreground">
+              Toplam <span className="font-medium text-foreground">{allFilteredAndSorted.length}</span> kayıttan <span className="font-medium text-foreground">{startIndex + 1}-{Math.min(endIndex, allFilteredAndSorted.length)}</span> arası
+            </div>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => setCurrentPage(1)}
+                disabled={currentPage === 1}
+              >
+                <ChevronsLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              
+              <div className="flex items-center gap-1 mx-2">
+                {(() => {
+                  let pages = [];
+                  let start = Math.max(1, currentPage - 2);
+                  let end = Math.min(totalPages, start + 4);
+                  if (end - start < 4) {
+                    start = Math.max(1, end - 4);
+                  }
+                  for (let i = start; i <= end; i++) {
+                    pages.push(
+                      <Button
+                        key={i}
+                        variant={currentPage === i ? "default" : "outline"}
+                        size="icon"
+                        className={`h-8 w-8 text-xs ${currentPage === i ? '' : 'text-muted-foreground'}`}
+                        onClick={() => setCurrentPage(i)}
+                      >
+                        {i}
+                      </Button>
+                    );
+                  }
+                  return pages;
+                })()}
+              </div>
+
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => setCurrentPage(totalPages)}
+                disabled={currentPage === totalPages}
+              >
+                <ChevronsRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
 
       {selectedRecord && (

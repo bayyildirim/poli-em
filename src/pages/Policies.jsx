@@ -162,7 +162,7 @@ export default function Policies() {
     setProcessingIds(prev => new Set([...prev, record.id]));
 
     try {
-      setRecords(prev => prev.map(r => r.id === record.id ? { ...r, extraction_status: 'processing', extracted_data: {} } : r));
+      setRecords(prev => prev.map(r => r.id === record.id ? { ...r, extraction_status: 'processing', extracted_data: {}, extraction_error: null } : r));
       
       const res = await base44.functions.invoke('extractPdfData', { 
         record_id: record.id, 
@@ -179,6 +179,7 @@ export default function Policies() {
       }
     } catch (e) {
       toast.error('Hata: ' + e.message);
+      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'failed', extraction_error: e.message });
       loadData();
     } finally {
       retryLocksRef.current.delete(record.id);

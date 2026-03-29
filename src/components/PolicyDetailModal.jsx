@@ -46,7 +46,37 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [fieldValues, setFieldValues] = useState(record.extracted_data || {});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTogglingTemplate, setIsTogglingTemplate] = useState(false);
-  const [pdfSearchText, setPdfSearchText] = useState('');
+
+  const copyToClipboard = (text) => {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(() => {
+        toast.success(`Kopyalandı: ${text} (PDF'e tıklayıp Ctrl+F yapın)`);
+      }).catch(() => fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
+    }
+  };
+
+  const fallbackCopy = (text) => {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.style.position = "fixed";
+    textArea.style.left = "-9999px";
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    try {
+      const successful = document.execCommand('copy');
+      if (successful) {
+        toast.success(`Kopyalandı: ${text} (PDF'e tıklayıp Ctrl+F yapın)`);
+      } else {
+        toast.error("Kopyalama başarısız oldu, manuel kopyalayınız.");
+      }
+    } catch (err) {
+      toast.error("Kopyalama başarısız oldu, manuel kopyalayınız.");
+    }
+    document.body.removeChild(textArea);
+  };
 
   const normalizeText = (value = '') => String(value).trim().toLowerCase()
     .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
@@ -324,8 +354,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     } catch { }
                   }
 
-                  navigator.clipboard.writeText(searchText);
-                  toast.success(`Kopyalandı: ${searchText} (PDF'e tıklayıp Ctrl+F yapın)`);
+                  copyToClipboard(searchText);
                 }
               }}
               title="Kopyalamak ve PDF'te aramak için tıklayın"
@@ -371,8 +400,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 className="font-semibold text-sm cursor-pointer hover:underline underline-offset-4"
                 onClick={() => {
                   if (record.company_name) {
-                    navigator.clipboard.writeText(record.company_name);
-                    toast.success(`Kopyalandı: ${record.company_name} (PDF'e tıklayıp Ctrl+F yapın)`);
+                    copyToClipboard(record.company_name);
                   }
                 }}
                 title="Kopyalamak ve PDF'te aramak için tıklayın"

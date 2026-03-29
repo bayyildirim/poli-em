@@ -677,11 +677,13 @@ export default function Policies() {
               <SelectContent>
               <SelectItem value="all">Tüm Şirketler</SelectItem>
               {companies.map(c => (
-                <SelectItem key={c.id} value={c.id} className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-lg bg-primary/5 flex items-center justify-center border border-primary/10 overflow-hidden">
-                    <CompanyLogo name={c.name} className="w-5 h-5" />
+                <SelectItem key={c.id} value={c.id}>
+                  <div className="flex items-center gap-2">
+                    <div className="w-5 h-5 rounded-lg bg-primary/5 flex items-center justify-center border border-primary/10 overflow-hidden shrink-0">
+                      <CompanyLogo name={c.name} className="w-4 h-4" />
+                    </div>
+                    <span>{c.name}</span>
                   </div>
-                  <span>{c.name}</span>
                 </SelectItem>
               ))}
               </SelectContent>

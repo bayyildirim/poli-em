@@ -117,7 +117,7 @@ const COMPANY_LOGOS = {
   'TURKIYE': 'https://media.base44.com/images/public/69c2ce2cf8e636f77b0b3d3d/b5cee7e4b_image.png',
   'NEOVA': 'neova.com.tr',
   'RAY': 'https://www.raysigorta.com.tr/assets/img/logo.svg',
-  'ZURICH': 'zurichsigorta.com.tr',
+  'ZURICH': 'https://media.base44.com/images/public/69c2ce2cf8e636f77b0b3d3d/c245a6771_image.png',
   'QUICK': 'quicksigorta.com',
   'ETHICA': 'ethicasigorta.com.tr',
   'GROUPAMA': 'groupama.com.tr',

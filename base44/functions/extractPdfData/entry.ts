@@ -725,6 +725,9 @@ JSON formatında döndür:
     const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50 veya eksi ise -15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;
 
     const responseProperties = { ...properties };
+    if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'police_zeyil_adi'))) {
+      responseProperties.police_zeyil_adi = { type: 'string', description: 'Poliçe, İptal, Zeyil vb.' };
+    }
     if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi'))) {
       responseProperties.para_birimi = { type: 'string', description: 'Para birimi kodu (TRY, EUR, USD vb.)' };
     }

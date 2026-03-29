@@ -62,6 +62,7 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
     }
     setUploading(true);
     let done = 0;
+    let skipped = 0;
     const errors = [];
     const CONCURRENCY_LIMIT = 2; // Daha güvenli olması için 2'şerli gruplar
 
@@ -70,6 +71,13 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
       
       await Promise.all(batch.map(async (file) => {
         try {
+          // Önce dosyanın zaten yüklü olup olmadığını kontrol et
+          const existing = await withRateLimitRetry(() => base44.entities.PolicyRecord.filter({ file_name: file.name }));
+          if (existing && existing.length > 0) {
+            skipped++;
+            return; // Dosya zaten var, atla
+          }
+
           const { file_url } = await withRateLimitRetry(() => base44.integrations.Core.UploadFile({ file }));
 
           const recordData = {
@@ -110,8 +118,13 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
       console.error("Yükleme hataları:", errors);
     }
     
-    if (done - errors.length > 0) {
-      toast.success(`${done - errors.length} dosya başarıyla yüklendi ve işleme alındı`);
+    const successfullyUploaded = done - errors.length - skipped;
+    if (successfullyUploaded > 0) {
+      toast.success(`${successfullyUploaded} dosya başarıyla yüklendi ve işleme alındı`);
+    }
+    
+    if (skipped > 0) {
+      toast.info(`${skipped} dosya zaten sistemde bulunduğu için atlandı`);
     }
     
     setUploading(false);

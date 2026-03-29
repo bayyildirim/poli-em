@@ -1,0 +1,33 @@
+{
+  "name": "PolicyTemplate",
+  "type": "object",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "company_name": {
+      "type": "string"
+    },
+    "policy_type_id": {
+      "type": "string"
+    },
+    "policy_type_name": {
+      "type": "string"
+    },
+    "template_number": {
+      "type": "string"
+    },
+    "file_url": {
+      "type": "string"
+    },
+    "extracted_data": {
+      "type": "object"
+    },
+    "ai_prompt": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "company_id"
+  ]
+}

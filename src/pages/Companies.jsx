@@ -227,18 +227,43 @@ export default function Companies() {
   const [showAssignCategoryModal, setShowAssignCategoryModal] = useState(false);
   const [categoryAssignmentType, setCategoryAssignmentType] = useState(null);
   const [policyRecords, setPolicyRecords] = useState([]);
+  const [policyTemplates, setPolicyTemplates] = useState([]);
   const [selectedTemplateRecord, setSelectedTemplateRecord] = useState(null);
 
   const loadData = async () => {
-    const [c, pt, pr, userSettings] = await Promise.all([
+    const [c, pt, pr, tmpls, userSettings] = await Promise.all([
       base44.entities.Company.list(),
       base44.entities.PolicyType.list(),
       base44.entities.PolicyRecord.list('', 10000),
+      base44.entities.PolicyTemplate.list(),
       loadMainCategoriesAndZeyils(),
     ]);
+
+    let finalTemplates = tmpls;
+    const oldTemplates = pr.filter(r => r.is_approved_template);
+    if (oldTemplates.length > 0) {
+      for (const old of oldTemplates) {
+        if (!tmpls.find(t => t.template_number === old.template_number)) {
+          await base44.entities.PolicyTemplate.create({
+            company_id: old.company_id,
+            company_name: old.company_name,
+            policy_type_id: old.policy_type_id,
+            policy_type_name: old.policy_type_name,
+            template_number: old.template_number,
+            file_url: old.template_file_url || old.file_url,
+            extracted_data: old.extracted_data,
+            ai_prompt: old.ai_prompt
+          });
+        }
+        await base44.entities.PolicyRecord.update(old.id, { is_approved_template: false });
+      }
+      finalTemplates = await base44.entities.PolicyTemplate.list();
+    }
+
     setCompanies(c);
     setPolicyTypes(pt);
     setPolicyRecords(pr);
+    setPolicyTemplates(finalTemplates);
     setMainCategories(userSettings.typeGroups || {});
     setZeyilTypes(userSettings.zeyilTypes || []);
     setLoading(false);
@@ -622,7 +647,7 @@ export default function Companies() {
                 <div className="border-t border-border px-5 py-4 space-y-6 bg-muted/10">
                   {/* Referans Şablonlar */}
                   {(() => {
-                    const templates = policyRecords.filter(r => r.company_id === c.id && r.is_approved_template);
+                    const templates = policyTemplates.filter(t => t.company_id === c.id);
                     if (templates.length > 0) {
                       return (
                         <div className="space-y-3">
@@ -655,17 +680,17 @@ export default function Companies() {
                                   className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50 shrink-0"
                                   onClick={async (e) => {
                                     e.stopPropagation();
-                                    if (confirm('Bu referans şablonun onayını kaldırmak istediğinize emin misiniz?')) {
+                                    if (confirm('Bu referans şablonu tamamen silmek istediğinize emin misiniz?')) {
                                       try {
-                                        await base44.entities.PolicyRecord.update(tmpl.id, { is_approved_template: false });
+                                        await base44.entities.PolicyTemplate.delete(tmpl.id);
                                         loadData();
-                                        toast.success('Şablon onayı kaldırıldı');
+                                        toast.success('Şablon silindi');
                                       } catch (err) {
                                         toast.error('Hata: ' + err.message);
                                       }
                                     }
                                   }}
-                                  title="Şablon Onayını Kaldır"
+                                  title="Şablonu Sil"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </Button>
@@ -1072,6 +1097,7 @@ export default function Companies() {
           policyTypes={policyTypes}
           companies={companies}
           typeGroups={mainCategories}
+          isTemplateMode={true}
           onClose={() => setSelectedTemplateRecord(null)}
           onRefresh={loadData}
         />

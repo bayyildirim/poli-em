@@ -869,7 +869,7 @@ export default function Policies() {
                          <div className="flex items-center gap-1.5">
                            <FileText className="w-3 h-3 text-muted-foreground shrink-0" />
                            <span className="text-muted-foreground truncate" title={r.file_name}>
-                             {r.is_approved_template && <Star className="w-3 h-3 inline-block mr-1 text-amber-500 fill-amber-500" title="Referans Şablon" />}
+                             {/* Referans şablon işareti kaldırıldı, artık PolicyTemplate ayrı bir menüde. */}
                              {r.file_name || 'Adsız'}
                            </span>
                          </div>

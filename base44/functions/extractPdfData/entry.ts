@@ -174,14 +174,12 @@ const isStaleRerun = (record, rerunBatchId) => {
 };
 
 const determineFinalStatus = async (base44, record, companyId, companyName, dataToSave, detectedTitle, policyTypeName) => {
-  if (record.is_approved_template) return { status: 'completed', error: null, used_template_number: record.template_number };
   
   const finalTitleNorm = normalizeText(dataToSave.description || detectedTitle || '');
   if (!companyId) return { status: 'failed', error: 'Şirket bulunamadı.' };
   
-  const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ 
-    company_id: companyId, 
-    is_approved_template: true 
+  const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ 
+    company_id: companyId 
   }, null, 100));
   
   let hasMatchingTemplate = false;
@@ -310,9 +308,8 @@ Deno.serve(async (req) => {
       if (!force_extract) {
          const detectedTitleNorm = normalizeText(currentDescription);
          const companyIdToUse = record.company_id || (company ? company.id : null);
-         const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ 
-           company_id: companyIdToUse, 
-           is_approved_template: true 
+         const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ 
+           company_id: companyIdToUse 
          }, null, 100));
          
          let hasMatchingTemplate = false;
@@ -442,9 +439,8 @@ JSON formatında döndür:
       // Eğer otomatik analizse (ilk yükleme) VE şirket biliniyorsa, doğrudan şablon var mı diye bakalım
       if (company && detectionResult.document_title) {
         const detectedTitleNorm = normalizeText(detectionResult.document_title);
-        const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ 
-          company_id: company.id, 
-          is_approved_template: true 
+        const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ 
+          company_id: company.id 
         }, null, 100));
         
         for (const tmpl of templates) {
@@ -672,10 +668,9 @@ JSON formatında döndür:
       try {
         const detectedTitleNorm = normalizeText(detectionResult?.document_title || getExistingFieldValue(existingData, 'description') || '');
         
-        const referenceRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ 
-          company_id: company.id, 
-          is_approved_template: true 
-        }, '-updated_date', 100));
+        const referenceRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ 
+          company_id: company.id 
+        }, '-created_date', 100));
         
         let matchingTemplate = null;
         for (const tmpl of referenceRecords) {

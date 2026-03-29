@@ -20,7 +20,8 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt sigorta primi', is_required: false }
 ];
 
-export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], typeGroups = {}, onClose, onRefresh }) {
+export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], typeGroups = {}, isTemplateMode = false, onClose, onRefresh }) {
+  const entityAPI = isTemplateMode ? base44.entities.PolicyTemplate : base44.entities.PolicyRecord;
   const [record, setRecord] = useState(initialRecord);
   const [isUpdatingType, setIsUpdatingType] = useState(false);
   const [editingZeyil, setEditingZeyil] = useState(false);
@@ -115,92 +116,90 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const handleToggleTemplate = async () => {
     setIsTogglingTemplate(true);
     try {
-      const newValue = !record.is_approved_template;
+      const desc = record.extracted_data?.description;
+      if (!desc) {
+        toast.error('Poliçe açıklaması/başlığı boş olamaz. Lütfen önce YZ ile analiz edin.');
+        setIsTogglingTemplate(false);
+        return;
+      }
 
-      if (newValue) {
-        const desc = record.extracted_data?.description;
-        if (!desc) {
-          toast.error('Poliçe açıklaması/başlığı boş olamaz. Lütfen önce YZ ile analiz edin.');
+      const existingTemplates = await base44.entities.PolicyTemplate.filter({
+        company_id: record.company_id
+      });
+
+      const matchingTemplates = existingTemplates.filter(t => normalizeText(t.extracted_data?.description) === normalizeText(desc));
+
+      if (matchingTemplates.length > 0) {
+        const confirmed = window.confirm('Bu şirket ve poliçe başlığı için zaten onaylı bir şablon var. Eski şablonun üzerine yazılsın mı?');
+        if (!confirmed) {
           setIsTogglingTemplate(false);
           return;
         }
-
-        const existingTemplates = await base44.entities.PolicyRecord.filter({
-          company_id: record.company_id,
-          is_approved_template: true
-        });
-
-        const matchingTemplates = existingTemplates.filter(t => t.id !== record.id && normalizeText(t.extracted_data?.description) === normalizeText(desc));
-
-        if (matchingTemplates.length > 0) {
-          const confirmed = window.confirm('Bu şirket ve poliçe başlığı için zaten onaylı bir şablon var. Eski şablonun onayı kaldırılarak bu poliçe yeni referans yapılsın mı?');
-          if (!confirmed) {
-            setIsTogglingTemplate(false);
-            return;
-          }
-          // Unapprove old ones
-          for (const old of matchingTemplates) {
-            await base44.entities.PolicyRecord.update(old.id, { is_approved_template: false });
-          }
-        }
-
-        // Yeni şablon numarası üret (SBL-001, SBL-002, ...)
-        if (!record.template_number) {
-          const allTemplates = await base44.entities.PolicyRecord.filter({ is_approved_template: true });
-          const existingNumbers = allTemplates
-            .map(t => t.template_number)
-            .filter(n => n && /^SBL-\d+$/.test(n))
-            .map(n => parseInt(n.replace('SBL-', ''), 10));
-          const maxNum = existingNumbers.length > 0 ? Math.max(...existingNumbers) : 0;
-          const newNumber = `SBL-${String(maxNum + 1).padStart(3, '0')}`;
-          await base44.entities.PolicyRecord.update(record.id, { template_number: newNumber });
-          setRecord(prev => ({ ...prev, template_number: newNumber }));
+        for (const old of matchingTemplates) {
+          await base44.entities.PolicyTemplate.delete(old.id);
         }
       }
 
-      const updateData = { is_approved_template: newValue };
-      
-      // Eğer şablon onaylanıyorsa ve bu poliçe "Şablon Bekliyor" durumundaysa, yeniden işleme girmesi için pending'e çekelim
-      if (newValue && record.extraction_status === 'pending_template') {
-        updateData.extraction_status = 'pending';
-        updateData.extraction_error = null;
-      }
+      // Yeni şablon numarası üret (SBL-001, SBL-002, ...)
+      const allTemplates = await base44.entities.PolicyTemplate.list();
+      const existingNumbers = allTemplates
+        .map(t => t.template_number)
+        .filter(n => n && /^SBL-\d+$/.test(n))
+        .map(n => parseInt(n.replace('SBL-', ''), 10));
+      const maxNum = existingNumbers.length > 0 ? Math.max(...existingNumbers) : 0;
+      const newNumber = `SBL-${String(maxNum + 1).padStart(3, '0')}`;
 
-      if (newValue && !record.template_file_url) {
+      // Save template file if needed
+      let finalFileUrl = record.file_url;
+      if (!record.template_file_url && !isTemplateMode) {
         try {
           const res = await base44.functions.invoke('saveTemplateFile', { record_id: record.id });
           if (res.data?.success) {
-            updateData.template_file_url = res.data.template_file_url;
+            finalFileUrl = res.data.template_file_url;
+            await entityAPI.update(record.id, { template_file_url: finalFileUrl });
           }
         } catch (e) {
           console.error("Failed to save permanent template file", e);
         }
+      } else if (record.template_file_url) {
+        finalFileUrl = record.template_file_url;
       }
 
-      await base44.entities.PolicyRecord.update(record.id, updateData);
-      setRecord(prev => ({...prev, ...updateData}));
-      
-      if (newValue) {
-        // Bu şirkete ait diğer "Şablon Bekliyor"da kalan poliçeleri de otomatik olarak pending'e (bekliyor) çekelim ki onlarda çalışmaya devam etsin
-        try {
-          const blockedRecords = await base44.entities.PolicyRecord.filter({
-            company_id: record.company_id,
-            extraction_status: 'pending_template'
-          });
-          for (const blocked of blockedRecords) {
-            if (blocked.id !== record.id) {
-              await base44.entities.PolicyRecord.update(blocked.id, {
-                extraction_status: 'pending',
-                extraction_error: null
-              });
-            }
+      await base44.entities.PolicyTemplate.create({
+        company_id: record.company_id,
+        company_name: record.company_name,
+        policy_type_id: record.policy_type_id,
+        policy_type_name: record.policy_type_name,
+        template_number: newNumber,
+        file_url: finalFileUrl,
+        extracted_data: record.extracted_data,
+        ai_prompt: record.ai_prompt
+      });
+
+      if (!isTemplateMode) {
+        await entityAPI.update(record.id, { used_template_number: newNumber });
+        setRecord(prev => ({...prev, used_template_number: newNumber}));
+      }
+
+      // Resume pending_template records
+      try {
+        const blockedRecords = await base44.entities.PolicyRecord.filter({
+          company_id: record.company_id,
+          extraction_status: 'pending_template'
+        });
+        for (const blocked of blockedRecords) {
+          if (blocked.id !== record.id) {
+            await base44.entities.PolicyRecord.update(blocked.id, {
+              extraction_status: 'pending',
+              extraction_error: null
+            });
           }
-        } catch (e) {
-          console.error("Blocked records could not be resumed", e);
         }
+      } catch (e) {
+        console.error("Blocked records could not be resumed", e);
       }
 
-      toast.success(newValue ? 'Referans şablon olarak onaylandı. Bekleyen diğer poliçeler işleme alındı.' : 'Referans şablon işareti kaldırıldı');
+      toast.success('Referans şablon başarıyla oluşturuldu. Bekleyen diğer poliçeler işleme alındı.');
       if (onRefresh) onRefresh();
     } catch (e) {
       toast.error('Hata: ' + e.message);
@@ -212,7 +211,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const handleAutoAnalyze = async () => {
     setIsAnalyzing(true);
     try {
-      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'processing' });
+      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'processing' });
       setRecord(prev => ({...prev, extraction_status: 'processing'}));
       if (onRefresh) onRefresh();
 
@@ -230,7 +229,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         }
         
         // Veritabanından en güncel halini al (şirket/tür vb. değişmiş olabilir)
-        const updatedRecords = await base44.entities.PolicyRecord.filter({ id: record.id }, null, 1);
+        const updatedRecords = await entityAPI.filter({ id: record.id }, null, 1);
         if (updatedRecords && updatedRecords.length > 0) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
@@ -241,7 +240,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
     } catch (e) {
       toast.error('Hata: ' + e.message);
-      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'failed', extraction_error: e.message });
+      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: e.message });
       setRecord(prev => ({...prev, extraction_status: 'failed', extraction_error: e.message}));
       if (onRefresh) onRefresh();
     } finally {
@@ -252,7 +251,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const handleReextractAll = async () => {
     setIsAnalyzing(true);
     try {
-      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'processing', extracted_data: {} });
+      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'processing', extracted_data: {} });
+      else await entityAPI.update(record.id, { extracted_data: {} });
       setRecord(prev => ({...prev, extraction_status: 'processing', extracted_data: {}}));
       setFieldValues({});
       if (onRefresh) onRefresh();
@@ -267,7 +267,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       if (res.data?.success || res.data?.skipped) {
         toast.success('Yapay zeka analizi baştan yapılarak tüm veriler çekildi');
         
-        const updatedRecords = await base44.entities.PolicyRecord.filter({ id: record.id }, null, 1);
+        const updatedRecords = await entityAPI.filter({ id: record.id }, null, 1);
         if (updatedRecords && updatedRecords.length > 0) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
@@ -278,7 +278,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
     } catch (e) {
       toast.error('Hata: ' + e.message);
-      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'failed', extraction_error: e.message });
+      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: e.message });
       setRecord(prev => ({...prev, extraction_status: 'failed', extraction_error: e.message}));
       if (onRefresh) onRefresh();
     } finally {
@@ -289,7 +289,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const handleSaveFieldValue = async (key) => {
     try {
       const newData = { ...record.extracted_data, [key]: fieldValues[key] };
-      await base44.entities.PolicyRecord.update(record.id, { extracted_data: newData });
+      await entityAPI.update(record.id, { extracted_data: newData });
       setRecord({ ...record, extracted_data: newData });
       setEditingField(null);
       toast.success('Veri güncellendi');
@@ -303,7 +303,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     setSavingZeyil(true);
     try {
       const newData = { ...record.extracted_data, police_zeyil_adi: zeyilValue.trim() || null };
-      await base44.entities.PolicyRecord.update(record.id, { extracted_data: newData });
+      await entityAPI.update(record.id, { extracted_data: newData });
       setRecord({ ...record, extracted_data: newData });
       setEditingZeyil(false);
       toast.success('Poliçe/Zeyil güncellendi');
@@ -318,7 +318,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     setSavingPrompt(true);
     try {
       const valueToSave = aiPrompt.trim() || null;
-      await base44.entities.PolicyRecord.update(record.id, { ai_prompt: valueToSave });
+      await entityAPI.update(record.id, { ai_prompt: valueToSave });
       setRecord({ ...record, ai_prompt: valueToSave });
       toast.success('Yapay zeka notu kaydedildi');
       if (onRefresh) onRefresh();
@@ -334,7 +334,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const newData = { ...record.extracted_data, ...fieldValues };
       const newPrompt = aiPrompt.trim() || null;
       
-      await base44.entities.PolicyRecord.update(record.id, { 
+      await entityAPI.update(record.id, { 
         extracted_data: newData,
         ai_prompt: newPrompt
       });
@@ -342,7 +342,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       setRecord(prev => ({ ...prev, extracted_data: newData, ai_prompt: newPrompt }));
       setEditingField(null);
       
-      toast.success(record.is_approved_template ? 'Referans şablon güncellendi ve tüm değişiklikler kaydedildi' : 'Tüm değişiklikler kaydedildi');
+      toast.success(isTemplateMode ? 'Referans şablon güncellendi ve tüm değişiklikler kaydedildi' : 'Tüm değişiklikler kaydedildi');
       if (onRefresh) onRefresh();
     } catch (e) {
       toast.error('Kayıt hatası: ' + e.message);
@@ -473,13 +473,13 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       <div key={key} className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${colorClass}`}>
         <div className="flex justify-between items-start mb-1">
           <p className="text-[11px] font-semibold opacity-60 mt-0.5">{label}</p>
-          {key === 'description' && record.used_template_number && !record.is_approved_template && (
+          {key === 'description' && record.used_template_number && !isTemplateMode && (
             <div className="flex items-center gap-1 bg-amber-100/80 text-amber-800 px-2 py-0.5 rounded border border-amber-200 text-[10px] font-medium">
               <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
               Kullanılan Şablon: {record.used_template_number}
             </div>
           )}
-          {key === 'description' && record.is_approved_template && record.template_number && (
+          {key === 'description' && isTemplateMode && record.template_number && (
             <div className="flex items-center gap-1 bg-amber-100/80 text-amber-800 px-2 py-0.5 rounded border border-amber-200 text-[10px] font-medium">
               <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
               Referans Şablon: {record.template_number}
@@ -644,7 +644,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       typeName = selectedType?.name || null;
                     }
 
-                    await base44.entities.PolicyRecord.update(record.id, {
+                    await entityAPI.update(record.id, {
                       policy_type_id: typeId,
                       policy_type_name: typeName
                     });
@@ -700,7 +700,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                    try {
                    const newValue = val === 'none' ? null : val;
                    const newData = { ...record.extracted_data, police_zeyil_adi: newValue };
-                   await base44.entities.PolicyRecord.update(record.id, { extracted_data: newData });
+                   await entityAPI.update(record.id, { extracted_data: newData });
                    setRecord({ ...record, extracted_data: newData });
                    toast.success('Poliçe/Zeyil güncellendi');
                    if (onRefresh) onRefresh();
@@ -785,13 +785,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         });
       }
 
-      await base44.entities.PolicyRecord.update(record.id, {
+      const updatePayload = {
         company_id: companyIdToUse,
         company_name: companyNameToUse,
         policy_type_id: typeToAssign.id,
-        policy_type_name: typeToAssign.name,
-        extraction_status: 'pending' // Yeniden çıkarması için pending'e çek
-      });
+        policy_type_name: typeToAssign.name
+      };
+      if (!isTemplateMode) updatePayload.extraction_status = 'pending';
+      await entityAPI.update(record.id, updatePayload);
 
       toast.success('Tür başarıyla oluşturuldu ve atandı. Veri çıkarımı arka planda başlatılacak.');
       if (onRefresh) onRefresh();
@@ -811,25 +812,27 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           <DialogTitle className="flex items-center gap-2 justify-between">
             <div className="flex items-center gap-2">
               <FileText className="w-5 h-5 text-primary" />
-              Poliçe Detayı
-              {record.is_approved_template && (
+              {isTemplateMode ? 'Şablon Detayı' : 'Poliçe Detayı'}
+              {isTemplateMode && (
                 <Badge variant="secondary" className="bg-amber-100 text-amber-700 ml-2 gap-1 border-amber-200">
                   <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> Referans Şablon {record.template_number ? `(${record.template_number})` : ''}
                 </Badge>
               )}
             </div>
             <div className="flex items-center gap-2 pr-8">
-              <Button 
-                variant={record.is_approved_template ? "default" : "outline"}
-                size="sm" 
-                onClick={handleToggleTemplate} 
-                disabled={isTogglingTemplate || !record.policy_type_id}
-                className={`text-xs gap-1.5 ${record.is_approved_template ? 'bg-amber-500 hover:bg-amber-600 text-white' : ''}`}
-                title="Aynı türdeki diğer poliçeler analiz edilirken bu poliçedeki veriler örnek alınır"
-              >
-                <Star className={`w-3.5 h-3.5 ${record.is_approved_template ? 'fill-white' : ''}`} />
-                {record.is_approved_template ? 'Referans Şablon' : 'Onayla ve Referans Yap'}
-              </Button>
+              {!isTemplateMode && (
+                <Button 
+                  variant="outline"
+                  size="sm" 
+                  onClick={handleToggleTemplate} 
+                  disabled={isTogglingTemplate || !record.policy_type_id}
+                  className="text-xs gap-1.5"
+                  title="Aynı türdeki diğer poliçeler analiz edilirken bu poliçedeki veriler örnek alınır"
+                >
+                  <Star className="w-3.5 h-3.5" />
+                  Onayla ve Referans Yap
+                </Button>
+              )}
               {record.file_url && (
                 <Button variant="outline" size="sm" onClick={() => setShowPdf(v => !v)} className="text-xs">
                   {showPdf ? 'PDF\'i Gizle' : 'PDF\'i Göster'}
@@ -944,27 +947,29 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           ) : (
           <div className="space-y-5">
           {/* Meta */}
-          <div className="grid grid-cols-2 gap-3 p-4 bg-muted/40 rounded-xl">
-            <div>
-              <p className="text-xs text-muted-foreground">Şube</p>
-              <p className="font-medium mt-0.5">{record.branch_name || '-'}</p>
+          {!isTemplateMode && (
+            <div className="grid grid-cols-2 gap-3 p-4 bg-muted/40 rounded-xl">
+              <div>
+                <p className="text-xs text-muted-foreground">Şube</p>
+                <p className="font-medium mt-0.5">{record.branch_name || '-'}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Durum</p>
+                <p className="font-medium mt-0.5 capitalize">{record.extraction_status}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Dosya</p>
+                <p className="font-medium mt-0.5 text-sm truncate" title={record.file_name}>{record.file_name || '-'}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Yükleme Tarihi</p>
+                <p className="font-medium mt-0.5">{record.created_date ? new Date(record.created_date).toLocaleDateString('tr-TR') : '-'}</p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Durum</p>
-              <p className="font-medium mt-0.5 capitalize">{record.extraction_status}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Dosya</p>
-              <p className="font-medium mt-0.5 text-sm truncate" title={record.file_name}>{record.file_name || '-'}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Yükleme Tarihi</p>
-              <p className="font-medium mt-0.5">{record.created_date ? new Date(record.created_date).toLocaleDateString('tr-TR') : '-'}</p>
-            </div>
-          </div>
+          )}
 
           {/* Error */}
-          {record.extraction_error && (
+          {!isTemplateMode && record.extraction_error && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
               <strong>Hata:</strong> {record.extraction_error}
             </div>

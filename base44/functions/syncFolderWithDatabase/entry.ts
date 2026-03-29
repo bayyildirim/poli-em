@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
 
       for (const record of allRecords) {
          if (!record.file_name) continue;
-         if (record.is_approved_template) continue; // Referans şablonları ASLA silme
+         // Referans şablonları ayrı tutulduğu için bu kontrole gerek yok
          
          const normalizedName = record.file_name.trim().toLowerCase();
          if (!folderFileNames.has(normalizedName)) {

@@ -173,6 +173,36 @@ const isStaleRerun = (record, rerunBatchId) => {
   return record?.rerun_batch_id !== rerunBatchId;
 };
 
+const determineFinalStatus = async (base44, record, companyId, companyName, dataToSave, detectedTitle, policyTypeName) => {
+  if (record.is_approved_template) return { status: 'completed', error: null };
+  
+  const finalTitleNorm = normalizeText(dataToSave.description || detectedTitle || '');
+  if (!companyId) return { status: 'failed', error: 'Şirket bulunamadı.' };
+  
+  const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ 
+    company_id: companyId, 
+    is_approved_template: true 
+  }, null, 100));
+  
+  let hasMatchingTemplate = false;
+  for (const tmpl of templates) {
+    const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
+    if (tmplTitle && finalTitleNorm && (tmplTitle === finalTitleNorm || tmplTitle.includes(finalTitleNorm) || finalTitleNorm.includes(tmplTitle))) {
+       hasMatchingTemplate = true;
+       break;
+    }
+  }
+  
+  if (!hasMatchingTemplate) {
+    return {
+      status: 'pending_template',
+      error: `Şirket: ${companyName} | Tür/Başlık: ${dataToSave.description || detectedTitle || policyTypeName} için henüz referans şablon yok. Lütfen kontrol edip 'Referans Yap' butonuna basın.`
+    };
+  }
+  
+  return { status: 'completed', error: null };
+};
+
 const processNextPendingRecord = async (base44, currentRecordId) => {
   const processingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 20)).catch(() => []);
   const availableSlots = Math.max(0, MAX_CONCURRENT_EXTRACTIONS - processingRecords.length);
@@ -519,10 +549,12 @@ JSON formatında döndür:
         });
       }
 
+      const statusInfo = await determineFinalStatus(base44, latestRecordBeforeSkipComplete, company?.id || latestRecordBeforeSkipComplete.company_id, company?.name || latestRecordBeforeSkipComplete.company_name, existingData, null, policyType?.name || latestRecordBeforeSkipComplete.policy_type_name);
+
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         extracted_data: existingData,
-        extraction_status: 'completed',
-        extraction_error: null
+        extraction_status: statusInfo.status,
+        extraction_error: statusInfo.error
       });
       await processNextPendingRecord(base44, record_id);
 
@@ -654,11 +686,13 @@ JSON formatında döndür:
 
     let finalPolicyTypeName = policyType.name;
 
+    const statusInfo = await determineFinalStatus(base44, latestRecordBeforeComplete, company?.id || latestRecordBeforeComplete.company_id, company?.name || latestRecordBeforeComplete.company_name, normalizedData, null, finalPolicyTypeName);
+
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
       extracted_data: normalizedData,
       policy_type_name: finalPolicyTypeName,
-      extraction_status: 'completed',
-      extraction_error: null
+      extraction_status: statusInfo.status,
+      extraction_error: statusInfo.error
     });
     await processNextPendingRecord(base44, record_id);
 

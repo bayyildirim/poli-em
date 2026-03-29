@@ -1041,9 +1041,11 @@ export default function Policies() {
                        <td className="py-1.5 px-3">
                          <span className={`text-xs font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>
                            {Object.entries(typeGroups || {}).find(([, types]) => {
-                             const rName = (r.policy_type_name || '').toLocaleLowerCase('tr-TR');
+                             const rName = String(r.policy_type_name || '').trim().toLocaleLowerCase('tr-TR');
+                             if (!rName) return false;
                              return types.some(t => {
-                               const tName = t.toLocaleLowerCase('tr-TR');
+                               const tName = String(t || '').trim().toLocaleLowerCase('tr-TR');
+                               if (!tName) return false;
                                return tName === rName || rName.includes(tName) || tName.includes(rName);
                              });
                            })?.[0] || r.policy_type_name || '-'}

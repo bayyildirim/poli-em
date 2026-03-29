@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Plus, Building2, Trash2, Pencil, ChevronDown, ChevronRight, Tag, Settings2, Wand2, Loader2, Sparkles, ArrowRight, AlertCircle } from 'lucide-react';
+import { Plus, Building2, Trash2, Pencil, ChevronDown, ChevronRight, Tag, Settings2, Wand2, Loader2, Sparkles, ArrowRight, AlertCircle, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -473,6 +473,59 @@ export default function Companies() {
 
               {isExpanded && (
                 <div className="border-t border-border px-5 py-4 space-y-6 bg-muted/10">
+                  {/* Referans Şablonlar */}
+                  {(() => {
+                    const templates = policyRecords.filter(r => r.company_id === c.id && r.is_approved_template);
+                    if (templates.length > 0) {
+                      return (
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-2">
+                            <h4 className="text-sm font-semibold text-amber-700 flex items-center gap-1.5">
+                              <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
+                              Referans Şablonlar
+                            </h4>
+                            <Badge variant="secondary" className="bg-amber-100 text-amber-800 border-amber-200">{templates.length}</Badge>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {templates.map(tmpl => (
+                              <div key={tmpl.id} className="p-3 bg-amber-50/50 border border-amber-200 rounded-xl flex items-start justify-between gap-3 shadow-sm">
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-medium text-sm truncate text-amber-900" title={tmpl.extracted_data?.description || tmpl.file_name}>
+                                    {tmpl.extracted_data?.description || tmpl.file_name}
+                                  </p>
+                                  <p className="text-xs text-amber-700/70 mt-0.5 truncate">
+                                    {tmpl.policy_type_name || 'Tür Belirtilmemiş'}
+                                  </p>
+                                </div>
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon" 
+                                  className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50 shrink-0"
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    if (confirm('Bu referans şablonun onayını kaldırmak istediğinize emin misiniz?')) {
+                                      try {
+                                        await base44.entities.PolicyRecord.update(tmpl.id, { is_approved_template: false });
+                                        loadData();
+                                        toast.success('Şablon onayı kaldırıldı');
+                                      } catch (err) {
+                                        toast.error('Hata: ' + err.message);
+                                      }
+                                    }
+                                  }}
+                                  title="Şablon Onayını Kaldır"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
+
                   {/* PDF'den çekilen Poliçe Türleri */}
                   <div>
                     {types.length > 1 && (

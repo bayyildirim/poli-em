@@ -249,11 +249,33 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     });
   }
 
+  const fieldColors = [
+    'bg-blue-50 border-blue-200 hover:border-blue-400 text-blue-950',
+    'bg-emerald-50 border-emerald-200 hover:border-emerald-400 text-emerald-950',
+    'bg-amber-50 border-amber-200 hover:border-amber-400 text-amber-950',
+    'bg-purple-50 border-purple-200 hover:border-purple-400 text-purple-950',
+    'bg-pink-50 border-pink-200 hover:border-pink-400 text-pink-950',
+    'bg-cyan-50 border-cyan-200 hover:border-cyan-400 text-cyan-950',
+    'bg-indigo-50 border-indigo-200 hover:border-indigo-400 text-indigo-950',
+    'bg-rose-50 border-rose-200 hover:border-rose-400 text-rose-950'
+  ];
+
+  const getColorForKey = (key) => {
+    if (!key) return fieldColors[0];
+    let hash = 0;
+    for (let i = 0; i < key.length; i++) {
+      hash = key.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return fieldColors[Math.abs(hash) % fieldColors.length];
+  };
+
   const renderField = ({ key, label }) => {
     const value = record.extracted_data?.[key];
+    const colorClass = getColorForKey(key);
+    
     return (
-      <div key={key} className="p-2.5 border border-border rounded-lg group bg-white hover:border-primary/40 transition-colors shadow-sm">
-        <p className="text-[11px] font-medium text-muted-foreground mb-1">{label}</p>
+      <div key={key} className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${colorClass}`}>
+        <p className="text-[11px] font-semibold opacity-60 mb-1">{label}</p>
         {editingField === key ? (
           <div className="flex gap-1">
             <Input 
@@ -316,14 +338,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           </div>
           <div className="grid grid-cols-1 gap-2">
             {renderField({ key: 'description', label: getFieldLabel('description') })}
-            <div className="p-2.5 border border-border rounded-lg group bg-white shadow-sm">
-              <p className="text-[11px] font-medium text-muted-foreground mb-1">ŞİRKET</p>
-              <p className="font-semibold text-sm text-foreground">{record.company_name || 'Veri Yok'}</p>
+            <div className={`p-2.5 border rounded-lg group shadow-sm ${getColorForKey('sirket')}`}>
+              <p className="text-[11px] font-semibold opacity-60 mb-1">ŞİRKET</p>
+              <p className="font-semibold text-sm">{record.company_name || 'Veri Yok'}</p>
             </div>
             
-            <div className="p-2.5 border border-border rounded-lg group bg-white hover:border-primary/40 transition-colors shadow-sm">
+            <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('anatur')}`}>
               <div className="flex items-center justify-between mb-1">
-                <p className="text-[11px] font-medium text-muted-foreground">ANA TÜR</p>
+                <p className="text-[11px] font-semibold opacity-60">ANA TÜR</p>
                 <Button variant="ghost" size="sm" onClick={() => setShowNewTypeForm(true)} className="h-5 text-[10px] text-primary -my-1 -mr-1 px-2">
                   + Yeni Tanımla
                 </Button>

@@ -591,34 +591,21 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 <div className="mt-3 pt-3 border-t border-slate-200/50 space-y-2">
                   <p className="text-[10px] font-semibold text-slate-600 uppercase">Kayıtlı Referans Şablonlar</p>
                   <div className="space-y-1.5">
-                    {(() => {
-                      const uniqueTemplates = [];
-                      const seenDescriptions = new Set();
-                      
-                      companyTemplates.forEach(template => {
-                        const desc = template.extracted_data?.description || '';
-                        if (!seenDescriptions.has(desc)) {
-                          uniqueTemplates.push(template);
-                          seenDescriptions.add(desc);
-                        }
-                      });
-                      
-                      return uniqueTemplates.map(template => (
-                        <div key={template.id} className="text-[11px] p-2 bg-amber-50 border border-amber-200 rounded text-slate-700">
-                          <div className="flex items-center gap-1.5 mb-0.5">
-                            <span className="bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded text-[9px] font-semibold">
-                              {template.template_number}
-                            </span>
-                          </div>
-                          <div className="truncate font-medium" title={template.policy_type_name}>{template.policy_type_name}</div>
-                          {template.extracted_data?.description && (
-                            <div className="text-[10px] text-slate-600 mt-0.5 truncate" title={template.extracted_data.description}>
-                              {template.extracted_data.description}
-                            </div>
-                          )}
+                    {companyTemplates.map(template => (
+                      <div key={template.id} className="text-[11px] p-2 bg-amber-50 border border-amber-200 rounded text-slate-700">
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          <span className="bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded text-[9px] font-semibold">
+                            {template.template_number}
+                          </span>
                         </div>
-                      ));
-                    })()}
+                        <div className="truncate font-medium" title={template.policy_type_name}>{template.policy_type_name}</div>
+                        {template.extracted_data?.description && (
+                          <div className="text-[10px] text-slate-600 mt-0.5 truncate" title={template.extracted_data.description}>
+                            {template.extracted_data.description}
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
                   {companyTemplates.length === 0 && (
                     <p className="text-[10px] text-slate-500 italic">Bu şirket için kayıtlı referans şablon yok</p>

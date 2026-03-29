@@ -270,7 +270,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   const standardFieldsToDisplay = [];
   const otherFieldsToDisplay = [];
-  const addedKeys = new Set(['description']);
+  const addedKeys = new Set(['description', 'police_zeyil_adi']);
   
   STANDARD_EXTRACTION_FIELDS.forEach(f => {
     if (!addedKeys.has(f.key)) {
@@ -328,36 +328,19 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         <p className="text-[11px] font-semibold opacity-60 mb-1">{label}</p>
         {editingField === key ? (
           <div className="flex gap-1">
-            {key === 'police_zeyil_adi' ? (
-              <Select 
-                value={fieldValues[key] || ''} 
-                onValueChange={v => setFieldValues(prev => ({...prev, [key]: v}))}
-              >
-                <SelectTrigger className="h-7 text-xs bg-white">
-                  <SelectValue placeholder="Seçiniz..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {zeyilTypes.map(zt => (
-                    <SelectItem key={zt} value={zt}>{zt}</SelectItem>
-                  ))}
-                  <SelectItem value={null}>(Boş)</SelectItem>
-                </SelectContent>
-              </Select>
-            ) : (
-              <Input 
-                value={fieldValues[key] || ''} 
-                onChange={e => setFieldValues(prev => ({...prev, [key]: e.target.value}))}
-                className="h-7 text-xs bg-white"
-                autoFocus
-                onKeyDown={e => {
-                  if (e.key === 'Enter') handleSaveFieldValue(key);
-                  if (e.key === 'Escape') {
-                    setFieldValues(prev => ({...prev, [key]: value}));
-                    setEditingField(null);
-                  }
-                }}
-              />
-            )}
+            <Input 
+              value={fieldValues[key] || ''} 
+              onChange={e => setFieldValues(prev => ({...prev, [key]: e.target.value}))}
+              className="h-7 text-xs bg-white"
+              autoFocus
+              onKeyDown={e => {
+                if (e.key === 'Enter') handleSaveFieldValue(key);
+                if (e.key === 'Escape') {
+                  setFieldValues(prev => ({...prev, [key]: value}));
+                  setEditingField(null);
+                }
+              }}
+            />
             <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-green-600 hover:text-green-700 hover:bg-green-50" onClick={() => handleSaveFieldValue(key)}>
               <Check className="w-3.5 h-3.5" />
             </Button>
@@ -521,11 +504,46 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                        ))}
                      </>
                    )}
-                 </SelectContent>
-              </Select>
-            </div>
+                   </SelectContent>
+                   </Select>
+                   </div>
 
-            {standardFieldsToDisplay.map(renderField)}
+                   <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('zeyil')}`}>
+                   <div className="flex items-center justify-between mb-1">
+                   <p className="text-[11px] font-semibold opacity-60">POLİÇE/ZEYİL</p>
+                   </div>
+                   <Select
+                   value={record.extracted_data?.police_zeyil_adi || 'none'}
+                   disabled={savingZeyil}
+                   onValueChange={async (val) => {
+                   setSavingZeyil(true);
+                   try {
+                   const newValue = val === 'none' ? null : val;
+                   const newData = { ...record.extracted_data, police_zeyil_adi: newValue };
+                   await base44.entities.PolicyRecord.update(record.id, { extracted_data: newData });
+                   setRecord({ ...record, extracted_data: newData });
+                   toast.success('Poliçe/Zeyil güncellendi');
+                   if (onRefresh) onRefresh();
+                   } catch (e) {
+                   toast.error('Hata: ' + e.message);
+                   } finally {
+                   setSavingZeyil(false);
+                   }
+                   }}
+                   >
+                   <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
+                   <SelectValue placeholder="Seçiniz..." />
+                   </SelectTrigger>
+                   <SelectContent>
+                   <SelectItem value="none">(Boş)</SelectItem>
+                   {zeyilTypes.map(zt => (
+                   <SelectItem key={zt} value={zt}>{zt}</SelectItem>
+                   ))}
+                   </SelectContent>
+                   </Select>
+                   </div>
+
+                   {standardFieldsToDisplay.map(renderField)}
           </div>
         </div>
 

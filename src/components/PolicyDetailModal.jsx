@@ -11,14 +11,12 @@ import { toast } from 'sonner';
 const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği'];
 
 const STANDARD_EXTRACTION_FIELDS = [
-  { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil Adı', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi?', is_required: false },
-  { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi', is_required: false },
-  { key: 'düzenleme_tarihi', label: 'Düzenleme Tarihi', type: 'date', extraction_hint: 'Poliçenin düzenlenme/tanzim tarihi', is_required: false },
-  { key: 'adi_soyadi', label: 'Adı Soyadı', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
-  { key: 'police_no', label: 'Poliçe No', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
-  { key: 'plaka', label: 'Plaka', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
-  { key: 'prim', label: 'Prim', type: 'currency', extraction_hint: 'Sigorta primi', is_required: false },
-  { key: 'brüt_prim', label: 'Brüt Prim', type: 'currency', extraction_hint: 'Brüt sigorta primi', is_required: false }
+  { key: 'police_zeyil_adi', label: 'POLİÇE/ZEYİL', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi?', is_required: false },
+  { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi', is_required: false },
+  { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
+  { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
+  { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
+  { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt sigorta primi', is_required: false }
 ];
 
 export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], onClose, onRefresh }) {
@@ -70,33 +68,33 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const policeNoVariants = ['yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
 
   const labelMap = {
-    company_name: 'Şirket',
-    policy_type_name: 'Ana Tür',
-    police_zeyil_adi: 'Poliçe/Zeyil',
-    baslangic_tarihi: 'Başlangıç',
-    başlangıç_tarihi: 'Başlangıç',
-    bitis_tarihi: 'Bitiş',
-    bitiş_tarihi: 'Bitiş',
-    adi_soyadi: 'Sigortalı',
-    adı_soyadı: 'Sigortalı',
-    sigortali_adi: 'Sigortalı',
-    sigortalı_adı: 'Sigortalı',
-    police_no: 'Poliçe No',
-    plaka: 'Plaka',
-    arac_plaka: 'Plaka',
-    araç_plaka: 'Plaka',
-    brüt_prim: 'Brüt Prim',
-    prim: 'Prim',
-    düzenleme_tarihi: 'Düzenleme Tarihi',
-    para_birimi: 'Para Birimi',
-    kur: 'Kur',
+    company_name: 'ŞİRKET',
+    policy_type_name: 'ANA TÜR',
+    police_zeyil_adi: 'POLİÇE/ZEYİL',
+    baslangic_tarihi: 'BAŞLANGIÇ',
+    başlangıç_tarihi: 'BAŞLANGIÇ',
+    bitis_tarihi: 'BİTİŞ',
+    bitiş_tarihi: 'BİTİŞ',
+    adi_soyadi: 'SİGORTALI',
+    adı_soyadı: 'SİGORTALI',
+    sigortali_adi: 'SİGORTALI',
+    sigortalı_adı: 'SİGORTALI',
+    police_no: 'POLİÇE NO',
+    plaka: 'PLAKA',
+    arac_plaka: 'PLAKA',
+    araç_plaka: 'PLAKA',
+    brüt_prim: 'BRÜT PRİM',
+    prim: 'PRİM',
+    düzenleme_tarihi: 'DÜZENLEME TARİHİ',
+    para_birimi: 'PARA BİRİMİ',
+    kur: 'KUR',
   };
 
   const getFieldLabel = (key) => {
-    if (policeNoVariants.includes(key.toLowerCase())) return 'Poliçe No';
+    if (policeNoVariants.includes(key.toLowerCase())) return 'POLİÇE NO';
     if (labelMap[key]) return labelMap[key];
     const f = fields.find(f => f.key === key);
-    return f?.label || key;
+    return f?.label ? f.label.toUpperCase() : key.toUpperCase();
   };
 
   const formatValue = (key, value) => {

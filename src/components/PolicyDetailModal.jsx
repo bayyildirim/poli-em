@@ -38,7 +38,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [newTypeName, setNewTypeName] = useState('');
   const [isCreatingType, setIsCreatingType] = useState(false);
 
-  const uniqueTypeNames = globalMainTypes.length > 0 ? globalMainTypes : Object.keys(typeGroups || {}).sort((a, b) => a.localeCompare(b, 'tr'));
+  const uniqueTypeNames = globalMainTypes && globalMainTypes.length > 0 
+    ? globalMainTypes 
+    : Object.keys(typeGroups || {}).sort((a, b) => a.localeCompare(b, 'tr'));
 
   const [editingField, setEditingField] = useState(null);
   const [fieldValues, setFieldValues] = useState(record.extracted_data || {});

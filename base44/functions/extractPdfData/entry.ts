@@ -736,18 +736,18 @@ JSON formatında döndür:
     const normalizedData = normalizeExistingExtractedData(mergedData);
 
     // Satış ve İptal zeyillerinde özel kurallar
-    const zeyilAdiLower = String(normalizedData.police_zeyil_adi || '').toLowerCase();
-    const descLower = String(normalizedData.description || '').toLowerCase();
-    const typeNameLower = String(policyType?.name || '').toLowerCase();
+    const zeyilAdiNorm = normalizeText(normalizedData.police_zeyil_adi);
+    const descNorm = normalizeText(normalizedData.description);
+    const typeNameNorm = normalizeText(policyType?.name);
     
     // Satış mantığı sadece araç sigortalarında (Trafik, Kasko vb.) geçerli olsun
-    const isAracSigortasi = typeNameLower.includes('trafik') || typeNameLower.includes('kasko') || typeNameLower.includes('araç') || typeNameLower.includes('motorlu');
+    const isAracSigortasi = typeNameNorm.includes('trafik') || typeNameNorm.includes('kasko') || typeNameNorm.includes('arac') || typeNameNorm.includes('motorlu');
     
     const isSatis = isAracSigortasi && (
-                    zeyilAdiLower.includes('satış') || zeyilAdiLower.includes('satis') || 
-                    descLower.includes('sigortalinin değişmesi nedeniyle iptal') || 
-                    descLower.includes('sigortalının değişmesi nedeniyle iptal') ||
-                    descLower.includes('devirden dolayı fesih')
+                    zeyilAdiNorm.includes('satis') || 
+                    descNorm.includes('sigortalinindegismesinedeniyleiptal') || 
+                    descNorm.includes('devirdendolayifesih') ||
+                    descNorm.includes('satis')
     );
 
     if (isSatis) {
@@ -766,7 +766,7 @@ JSON formatında döndür:
           normalizedData[pk] = -Math.abs(normalizedData[pk]);
         }
       });
-    } else if (zeyilAdiLower.includes('iptal') || descLower.includes('iptal')) {
+    } else if (zeyilAdiNorm.includes('iptal') || descNorm.includes('iptal')) {
       // İptal zeyillerinde de prim eksi olur
       ['prim', 'brüt_prim', 'prim_tutarı'].forEach(pk => {
         if (normalizedData[pk] && typeof normalizedData[pk] === 'number' && normalizedData[pk] > 0) {

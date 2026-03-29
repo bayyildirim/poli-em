@@ -117,17 +117,18 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   };
 
   const fieldsToDisplay = [];
+  
+  STANDARD_EXTRACTION_FIELDS.forEach(f => {
+    if (!fieldsToDisplay.find(x => x.key === f.key)) {
+      fieldsToDisplay.push({ key: f.key, label: f.label });
+    }
+  });
+
   if (policyType?.extraction_fields) {
     policyType.extraction_fields.forEach(f => {
       const actualKey = policeNoVariants.includes(f.key.toLowerCase()) ? 'police_no' : f.key;
       if (!fieldsToDisplay.find(x => x.key === actualKey)) {
-        fieldsToDisplay.push({ key: actualKey, label: f.label || getFieldLabel(actualKey) });
-      }
-    });
-  } else {
-    STANDARD_EXTRACTION_FIELDS.forEach(f => {
-      if (!fieldsToDisplay.find(x => x.key === f.key)) {
-        fieldsToDisplay.push({ key: f.key, label: f.label });
+        fieldsToDisplay.push({ key: actualKey, label: f.label ? f.label.toUpperCase() : getFieldLabel(actualKey) });
       }
     });
   }

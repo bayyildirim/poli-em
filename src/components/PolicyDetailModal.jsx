@@ -194,8 +194,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const handleReextractAll = async () => {
     setIsAnalyzing(true);
     try {
-      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'processing' });
-      setRecord(prev => ({...prev, extraction_status: 'processing'}));
+      await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'processing', extracted_data: {} });
+      setRecord(prev => ({...prev, extraction_status: 'processing', extracted_data: {}}));
+      setFieldValues({});
       if (onRefresh) onRefresh();
 
       const res = await base44.functions.invoke('extractPdfData', { 

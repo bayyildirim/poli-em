@@ -897,19 +897,28 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 )}
 
                 <div>
-                  <label className="text-xs font-medium text-amber-900 mb-1.5 block">Ana Tür Adı</label>
-                  <Select value={selectedTypeName} onValueChange={setSelectedTypeName}>
-                    <SelectTrigger className="bg-white border-amber-200">
-                      <SelectValue placeholder="Ana Tür Seç..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {uniqueTypeNames.map(name => (
-                        <SelectItem key={name} value={name}>{name}</SelectItem>
-                      ))}
-                      <SelectItem value="new" className="text-primary font-medium border-t border-border mt-1 pt-1">+ Yeni Ana Tür Ekle</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+                   <label className="text-xs font-medium text-amber-900 mb-1.5 block">Ana Tür Adı</label>
+                   <Select value={selectedTypeName} onValueChange={setSelectedTypeName}>
+                     <SelectTrigger className="bg-white border-amber-200">
+                       <SelectValue placeholder="Ana Tür Seç..." />
+                     </SelectTrigger>
+                     <SelectContent>
+                       {uniqueTypeNames && uniqueTypeNames.length > 0 ? (
+                         uniqueTypeNames.map(name => (
+                           <SelectItem key={name} value={name}>{name}</SelectItem>
+                         ))
+                       ) : (
+                         <>
+                           <SelectItem value="Trafik Sigortası">Trafik Sigortası</SelectItem>
+                           <SelectItem value="Kasko Poliçesi">Kasko Poliçesi</SelectItem>
+                           <SelectItem value="Sağlık Sigortası">Sağlık Sigortası</SelectItem>
+                           <SelectItem value="Hayat Sigortası">Hayat Sigortası</SelectItem>
+                         </>
+                       )}
+                       <SelectItem value="new" className="text-primary font-medium border-t border-border mt-1 pt-1">+ Yeni Ana Tür Ekle</SelectItem>
+                     </SelectContent>
+                   </Select>
+                 </div>
 
                 {selectedTypeName === 'new' && (
                   <div>

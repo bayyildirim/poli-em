@@ -463,7 +463,6 @@ export default function Companies() {
                   <p className="font-semibold">{c.name}</p>
                   {c.code && <p className="text-xs text-muted-foreground">{c.code}</p>}
                 </div>
-                <Badge variant="secondary">{getPolicyTypesForCompany(c.id).length} tür</Badge>
                 <Button variant="ghost" size="icon" onClick={e => { e.stopPropagation(); openCompanyModal(c); }}>
                   <Pencil className="w-4 h-4" />
                 </Button>

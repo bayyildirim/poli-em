@@ -977,7 +977,7 @@ export default function Policies() {
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'company_name') && (
-                       <td className="py-2.5 px-3 text-slate-600 text-[8px] md:text-xs">{r.company_name || '-'}</td>
+                       <td className="py-2.5 px-3 text-slate-600 text-[8px] md:text-xs lg:text-sm">{r.company_name || '-'}</td>
                      )}
                      {visibleColumns.find(c => c === 'policy_type_name') && (
                        <td className="py-2.5 px-3">

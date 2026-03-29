@@ -23,6 +23,22 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [newTypeName, setNewTypeName] = useState('');
   const [isCreatingType, setIsCreatingType] = useState(false);
 
+  const [editingField, setEditingField] = useState(null);
+  const [fieldValues, setFieldValues] = useState(record.extracted_data || {});
+
+  const handleSaveFieldValue = async (key) => {
+    try {
+      const newData = { ...record.extracted_data, [key]: fieldValues[key] };
+      await base44.entities.PolicyRecord.update(record.id, { extracted_data: newData });
+      setRecord({ ...record, extracted_data: newData });
+      setEditingField(null);
+      toast.success('Veri güncellendi');
+      if (onRefresh) onRefresh();
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+    }
+  };
+
   const handleSaveZeyil = async () => {
     setSavingZeyil(true);
     try {
@@ -91,10 +107,23 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     return String(value);
   };
 
-  // Filter out police_no variants, keep only 'police_no'
-  const extractedEntries = record.extracted_data ? Object.entries(record.extracted_data).filter(([key]) => 
-    !policeNoVariants.includes(key.toLowerCase()) || key === 'police_no'
-  ) : [];
+  const fieldsToDisplay = [];
+  if (policyType?.extraction_fields) {
+    policyType.extraction_fields.forEach(f => {
+      const actualKey = policeNoVariants.includes(f.key.toLowerCase()) ? 'police_no' : f.key;
+      if (!fieldsToDisplay.find(x => x.key === actualKey)) {
+        fieldsToDisplay.push({ key: actualKey, label: f.label || getFieldLabel(actualKey) });
+      }
+    });
+  }
+  if (record.extracted_data) {
+    Object.keys(record.extracted_data).forEach(k => {
+      const actualKey = policeNoVariants.includes(k.toLowerCase()) ? 'police_no' : k;
+      if (!fieldsToDisplay.find(x => x.key === actualKey)) {
+        fieldsToDisplay.push({ key: actualKey, label: getFieldLabel(actualKey) });
+      }
+    });
+  }
 
   const [showPdf, setShowPdf] = useState(!initialRecord.policy_type_id);
 
@@ -419,16 +448,56 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           )}
 
           {/* Extracted Data */}
-          {extractedEntries.length > 0 && (
+          {fieldsToDisplay.length > 0 && (
             <div>
-              <h3 className="font-semibold mb-3 text-sm text-muted-foreground uppercase tracking-wide">Çıkarılan Veriler</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {extractedEntries.map(([key, value]) => (
-                  <div key={key} className="p-3 border border-border rounded-lg">
-                    <p className="text-xs text-muted-foreground">{getFieldLabel(key)}</p>
-                    <p className="font-semibold mt-0.5 text-sm">{formatValue(key, value)}</p>
-                  </div>
-                ))}
+              <h3 className="font-semibold mb-3 text-sm text-muted-foreground uppercase tracking-wide">Çıkarılması Gereken Veriler</h3>
+              <div className="grid grid-cols-1 gap-2">
+                {fieldsToDisplay.map(({ key, label }) => {
+                  const value = record.extracted_data?.[key];
+                  return (
+                    <div key={key} className="p-2.5 border border-border rounded-lg group bg-white hover:border-primary/40 transition-colors">
+                      <p className="text-[11px] font-medium text-muted-foreground mb-1">{label}</p>
+                      {editingField === key ? (
+                        <div className="flex gap-1">
+                          <Input 
+                            value={fieldValues[key] || ''} 
+                            onChange={e => setFieldValues(prev => ({...prev, [key]: e.target.value}))}
+                            className="h-7 text-xs bg-white"
+                            autoFocus
+                            onKeyDown={e => {
+                              if (e.key === 'Enter') handleSaveFieldValue(key);
+                              if (e.key === 'Escape') {
+                                setFieldValues(prev => ({...prev, [key]: value}));
+                                setEditingField(null);
+                              }
+                            }}
+                          />
+                          <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-green-600 hover:text-green-700 hover:bg-green-50" onClick={() => handleSaveFieldValue(key)}>
+                            <Check className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => {
+                            setFieldValues(prev => ({...prev, [key]: value}));
+                            setEditingField(null);
+                          }}>
+                            <X className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex items-start justify-between gap-2 min-h-[20px]">
+                          <p className={`font-semibold text-sm break-words ${value == null || value === '' ? 'text-muted-foreground/40 italic' : 'text-foreground'}`}>
+                            {value != null && value !== '' ? formatValue(key, value) : 'Veri Yok'}
+                          </p>
+                          <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
+                            setFieldValues(prev => ({...prev, [key]: value}));
+                            setEditingField(key);
+                          }}>
+                            <Pencil className="w-3 h-3 text-muted-foreground" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

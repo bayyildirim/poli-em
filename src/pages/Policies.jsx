@@ -906,11 +906,11 @@ export default function Policies() {
                    return (
                      <th 
                        key={col.label} 
-                       className="text-left py-2.5 px-3 font-bold text-slate-800 cursor-pointer hover:text-primary uppercase tracking-wider text-[11px]" 
+                       className={`py-2.5 px-3 font-bold text-slate-800 cursor-pointer hover:text-primary uppercase tracking-wider text-[11px] ${isPrim ? 'text-right' : 'text-left'}`} 
                        style={{ width }}
                        onClick={() => sortKey && handleSort(sortKey)}
                      >
-                       <div className="flex items-center gap-1">
+                       <div className={`flex items-center gap-1 ${isPrim ? 'justify-end' : ''}`}>
                          {col.label}
                          {sortKey && <SortIcon field={sortKey} />}
                        </div>
@@ -1021,7 +1021,7 @@ export default function Policies() {
                         const showCurrency = paraBirimi && !['TRY', 'TL', 'TR'].includes(paraBirimi);
 
                         return (
-                          <td key={group.label} className={`py-1.5 px-3 overflow-hidden ${isNumber ? 'text-right' : ''}`}>
+                          <td key={group.label} className={`py-1.5 px-3 overflow-hidden ${isPrimGroup ? 'text-right' : 'text-left'}`}>
                             <span
                               className={`block pr-3 truncate ${isPrimGroup && displayValue !== '—' ? 'font-semibold text-foreground text-sm' : ''} ${values.length === 0 && !isPrimGroup ? "text-muted-foreground/40" : ""}`}
                               title={values.length > 0 ? String(values[0]) : undefined}

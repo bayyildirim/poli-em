@@ -498,7 +498,24 @@ JSON formatında döndür:
       currencyDescriptions.push('- kur (key: "kur"): Poliçede yazılı döviz kuru (sayısal değer). Örn: "1 EUR = 38.50 TL" ise 38.50 yaz. TRY ise 1 yaz. Ödeme planı tablosunda veya poliçe detaylarında bulunabilir.');
     }
 
-    const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}\n\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;
+    let referenceInfo = '';
+    if (policyType) {
+      try {
+        const referenceRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ 
+          policy_type_id: policyType.id, 
+          is_approved_template: true 
+        }, '-updated_date', 1));
+        
+        const referenceRecord = referenceRecords[0];
+        if (referenceRecord && referenceRecord.extracted_data && Object.keys(referenceRecord.extracted_data).length > 0) {
+          referenceInfo = `\n\nÖRNEK REFERANS VERİ (Bu poliçe türü için daha önce onaylanmış başarılı bir çıkarma örneği. Neyi, nasıl çıkaracağını anlaman için bir rehberdir):\n${JSON.stringify(referenceRecord.extracted_data, null, 2)}\n\n`;
+        }
+      } catch (e) {
+        console.error('Error fetching reference template:', e);
+      }
+    }
+
+    const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;
 
     const responseProperties = { ...properties };
     if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi'))) {

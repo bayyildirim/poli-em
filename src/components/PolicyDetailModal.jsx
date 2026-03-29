@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2 } from 'lucide-react';
+import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -45,6 +45,22 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [editingField, setEditingField] = useState(null);
   const [fieldValues, setFieldValues] = useState(record.extracted_data || {});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isTogglingTemplate, setIsTogglingTemplate] = useState(false);
+
+  const handleToggleTemplate = async () => {
+    setIsTogglingTemplate(true);
+    try {
+      const newValue = !record.is_approved_template;
+      await base44.entities.PolicyRecord.update(record.id, { is_approved_template: newValue });
+      setRecord(prev => ({...prev, is_approved_template: newValue}));
+      toast.success(newValue ? 'Referans şablon olarak onaylandı' : 'Referans şablon işareti kaldırıldı');
+      if (onRefresh) onRefresh();
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+    } finally {
+      setIsTogglingTemplate(false);
+    }
+  };
 
   const handleAutoAnalyze = async () => {
     setIsAnalyzing(true);
@@ -339,12 +355,30 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             <div className="flex items-center gap-2">
               <FileText className="w-5 h-5 text-primary" />
               Poliçe Detayı
+              {record.is_approved_template && (
+                <Badge variant="secondary" className="bg-amber-100 text-amber-700 ml-2 gap-1 border-amber-200">
+                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> Referans Şablon
+                </Badge>
+              )}
             </div>
-            {record.file_url && (
-              <Button variant="outline" size="sm" onClick={() => setShowPdf(v => !v)} className="text-xs">
-                {showPdf ? 'PDF\'i Gizle' : 'PDF\'i Göster'}
+            <div className="flex items-center gap-2">
+              <Button 
+                variant={record.is_approved_template ? "default" : "outline"}
+                size="sm" 
+                onClick={handleToggleTemplate} 
+                disabled={isTogglingTemplate || !record.policy_type_id}
+                className={`text-xs gap-1.5 ${record.is_approved_template ? 'bg-amber-500 hover:bg-amber-600 text-white' : ''}`}
+                title="Aynı türdeki diğer poliçeler analiz edilirken bu poliçedeki veriler örnek alınır"
+              >
+                <Star className={`w-3.5 h-3.5 ${record.is_approved_template ? 'fill-white' : ''}`} />
+                {record.is_approved_template ? 'Referans Şablon' : 'Onayla ve Referans Yap'}
               </Button>
-            )}
+              {record.file_url && (
+                <Button variant="outline" size="sm" onClick={() => setShowPdf(v => !v)} className="text-xs">
+                  {showPdf ? 'PDF\'i Gizle' : 'PDF\'i Göster'}
+                </Button>
+              )}
+            </div>
           </DialogTitle>
         </DialogHeader>
 

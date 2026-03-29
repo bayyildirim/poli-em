@@ -1,0 +1,73 @@
+{
+  "name": "PolicyRecord",
+  "type": "object",
+  "properties": {
+    "branch_id": {
+      "type": "string",
+      "description": "\u015eube ID"
+    },
+    "branch_name": {
+      "type": "string",
+      "description": "\u015eube ad\u0131 (denormalize)"
+    },
+    "company_id": {
+      "type": "string",
+      "description": "Sigorta \u015firketi ID"
+    },
+    "company_name": {
+      "type": "string",
+      "description": "\u015eirket ad\u0131 (denormalize)"
+    },
+    "policy_type_id": {
+      "type": "string",
+      "description": "Poli\u00e7e t\u00fcr\u00fc ID"
+    },
+    "policy_type_name": {
+      "type": "string",
+      "description": "Poli\u00e7e t\u00fcr\u00fc ad\u0131 (denormalize)"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "PDF dosya ad\u0131"
+    },
+    "file_url": {
+      "type": "string",
+      "description": "Y\u00fcklenen PDF'in URL'i"
+    },
+    "extracted_data": {
+      "type": "object",
+      "description": "PDF'den \u00e7\u0131kar\u0131lan dinamik veriler"
+    },
+    "extraction_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "processing",
+        "completed",
+        "failed"
+      ],
+      "default": "pending",
+      "description": "\u00c7\u0131karma durumu"
+    },
+    "extraction_error": {
+      "type": "string",
+      "description": "Hata mesaj\u0131"
+    },
+    "uploaded_by": {
+      "type": "string",
+      "description": "Y\u00fckleyen kullan\u0131c\u0131"
+    },
+    "rerun_batch_id": {
+      "type": "string",
+      "description": "Son toplu yeniden \u00e7al\u0131\u015ft\u0131rma iste\u011finin kimli\u011fi"
+    },
+    "is_approved_template": {
+      "type": "boolean",
+      "default": false,
+      "description": "Manuel onaylanm\u0131\u015f referans \u015fablonu"
+    }
+  },
+  "required": [
+    "branch_id"
+  ]
+}

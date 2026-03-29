@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle } from 'lucide-react';
+import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -861,7 +861,10 @@ export default function Policies() {
                        <td className="py-1.5 px-3 max-w-[250px]">
                          <div className="flex items-center gap-1.5">
                            <FileText className="w-3 h-3 text-muted-foreground shrink-0" />
-                           <span className="text-muted-foreground truncate" title={r.file_name}>{r.file_name || 'Adsız'}</span>
+                           <span className="text-muted-foreground truncate" title={r.file_name}>
+                             {r.is_approved_template && <Star className="w-3 h-3 inline-block mr-1 text-amber-500 fill-amber-500" title="Referans Şablon" />}
+                             {r.file_name || 'Adsız'}
+                           </span>
                          </div>
                        </td>
                      )}

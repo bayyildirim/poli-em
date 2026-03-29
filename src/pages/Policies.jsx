@@ -383,8 +383,10 @@ export default function Policies() {
 
   const allFilteredAndSorted = records
     .filter(r => {
-      if (filterBranch !== 'all' && r.branch_id !== filterBranch) return false;
-      if (filterCompany !== 'all' && r.company_id !== filterCompany) return false;
+      if (filterBranch === '__empty__' && r.branch_id) return false;
+      if (filterBranch !== 'all' && filterBranch !== '__empty__' && r.branch_id !== filterBranch) return false;
+      if (filterCompany === '__empty__' && r.company_id) return false;
+      if (filterCompany !== 'all' && filterCompany !== '__empty__' && r.company_id !== filterCompany) return false;
       if (filterType === '__empty__' && r.policy_type_id) return false; // Show only records with no type
       if (matchingTypeIds && matchingTypeIds.size > 0 && !matchingTypeIds.has(r.policy_type_id)) return false;
       if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
@@ -696,6 +698,7 @@ export default function Policies() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tüm Şubeler</SelectItem>
+                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
                 {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
               </SelectContent>
             </Select>
@@ -705,6 +708,7 @@ export default function Policies() {
               </SelectTrigger>
               <SelectContent>
               <SelectItem value="all">Tüm Şirketler</SelectItem>
+              <SelectItem value="__empty__">Boş Olanlar</SelectItem>
               {companies.map(c => (
                 <SelectItem key={c.id} value={c.id}>
                   <div className="flex items-center gap-2">

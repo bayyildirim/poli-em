@@ -50,6 +50,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [fieldValues, setFieldValues] = useState(record.extracted_data || {});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTogglingTemplate, setIsTogglingTemplate] = useState(false);
+
+  useEffect(() => {
+    if (!editingField) {
+      setFieldValues(record.extracted_data || {});
+    }
+  }, [record.extracted_data, editingField]);
   const [pdfSearchText, setPdfSearchText] = useState('');
   const [zeyilTypes, setZeyilTypes] = useState(ZEYIL_OPTIONS);
 
@@ -312,6 +318,26 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     }
   };
 
+  const handleSaveAll = async () => {
+    try {
+      const newData = { ...record.extracted_data, ...fieldValues };
+      const newPrompt = aiPrompt.trim() || null;
+      
+      await base44.entities.PolicyRecord.update(record.id, { 
+        extracted_data: newData,
+        ai_prompt: newPrompt
+      });
+      
+      setRecord(prev => ({ ...prev, extracted_data: newData, ai_prompt: newPrompt }));
+      setEditingField(null);
+      
+      toast.success(record.is_approved_template ? 'Referans şablon güncellendi ve tüm değişiklikler kaydedildi' : 'Tüm değişiklikler kaydedildi');
+      if (onRefresh) onRefresh();
+    } catch (e) {
+      toast.error('Kayıt hatası: ' + e.message);
+    }
+  };
+
   const policyType = policyTypes.find(p => p.id === record.policy_type_id);
   const fields = policyType?.extraction_fields || [];
   const policeNoVariants = ['yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
@@ -544,6 +570,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               >
                 {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
                 {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Eksikleri Bul'}
+              </Button>
+              <Button
+                size="sm"
+                className="h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700 text-white"
+                onClick={handleSaveAll}
+              >
+                <Check className="w-3.5 h-3.5" />
+                Tümünü Kaydet
               </Button>
             </div>
           </div>

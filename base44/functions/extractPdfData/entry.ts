@@ -145,7 +145,7 @@ const isRateLimitError = (error) => {
   return error?.status === 429 || message.includes('rate limit') || message.includes('too many requests');
 };
 
-const withRateLimitRetry = async (operation, maxAttempts = 4) => {
+const withRateLimitRetry = async (operation, maxAttempts = 8) => {
   let lastError;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -156,7 +156,7 @@ const withRateLimitRetry = async (operation, maxAttempts = 4) => {
       if (!isRateLimitError(error) || attempt === maxAttempts - 1) {
         throw error;
       }
-      await wait(600 * (attempt + 1));
+      await wait(2000 * (attempt + 1) + Math.random() * 1000);
     }
   }
 

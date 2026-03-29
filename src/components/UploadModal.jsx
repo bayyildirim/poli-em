@@ -16,12 +16,12 @@ const isRateLimitError = (error) => {
 const withRateLimitRetry = async (operation) => {
   let lastError;
 
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     try {
       return await operation();
     } catch (error) {
       lastError = error;
-      if (!isRateLimitError(error) || attempt === 4) throw error;
+      if (!isRateLimitError(error) || attempt === 7) throw error;
       await wait(2000 * (attempt + 1));
     }
   }
@@ -109,7 +109,7 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
 
       // Rate limit yememek için gruplar arasında biraz bekle
       if (i + CONCURRENCY_LIMIT < files.length) {
-        await wait(500);
+        await wait(1500);
       }
     }
 

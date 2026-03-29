@@ -6,7 +6,7 @@ const isRateLimitError = (error) => {
   return errStr.includes('rate limit') || errStr.includes('too many requests') || error?.response?.status === 429 || error?.status === 429;
 };
 
-const withRateLimitRetry = async (operation, maxAttempts = 6) => {
+const withRateLimitRetry = async (operation, maxAttempts = 8) => {
   let lastError;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -18,7 +18,7 @@ const withRateLimitRetry = async (operation, maxAttempts = 6) => {
         throw error;
       }
       // Bekleme süresini artırıp "jitter" (rastgele gecikme) ekleyelim ki tüm işlemler aynı anda tekrar denemesin
-      await wait(1500 * (attempt + 1) + Math.random() * 1000);
+      await wait(2000 * (attempt + 1) + Math.random() * 1500);
     }
   }
 

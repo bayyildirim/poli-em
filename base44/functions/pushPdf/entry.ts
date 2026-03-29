@@ -10,17 +10,17 @@ const isRateLimitError = (error) => {
 const withRateLimitRetry = async (operation, label) => {
   let lastError;
 
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     try {
       return await operation();
     } catch (error) {
       lastError = error;
 
-      if (!isRateLimitError(error) || attempt === 3) {
+      if (!isRateLimitError(error) || attempt === 7) {
         throw error;
       }
 
-      const delay = 1200 * (attempt + 1);
+      const delay = 2000 * (attempt + 1);
       console.warn(`${label} rate limit, retrying in ${delay}ms`);
       await wait(delay);
     }

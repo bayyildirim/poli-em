@@ -156,7 +156,7 @@ export default function Policies() {
   };
 
   const handleRetry = async (record) => {
-    if (processingIds.has(record.id) || retryLocksRef.current.has(record.id)) {
+    if (processingIds.has(record.id)) {
       return;
     }
 

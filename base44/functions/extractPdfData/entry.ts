@@ -271,8 +271,10 @@ Deno.serve(async (req) => {
     }
 
     let policyType;
-    let company;
-    let fields = [];
+     let company;
+     let fields = [];
+     let detectionResult = null;
+     let matchedTemplate = null;
 
     const referenceData = await getReferenceData(base44);
     const companies = Array.isArray(referenceData.companies) ? referenceData.companies : [];
@@ -706,11 +708,9 @@ JSON formatında döndür:
     }
 
     // Öncelik sırası: Frontend input > Poliçe kaydı > Şablon
-    let finalAiPrompt = ai_prompt && ai_prompt.trim() ? ai_prompt : record.ai_prompt;
+    let finalAiPrompt = (ai_prompt && ai_prompt.trim()) || record.ai_prompt || (matchedTemplate?.ai_prompt);
     
-    // Eğer poliçenin kendi notu yoksa ve matching template varsa, şablonun notunu kullan
-    if (!finalAiPrompt && matchedTemplate && matchedTemplate.ai_prompt) {
-      finalAiPrompt = matchedTemplate.ai_prompt;
+    if (matchedTemplate?.ai_prompt && !ai_prompt && !record.ai_prompt) {
       console.log('[TEMPLATE AI PROMPT] Şablondan AI notu kullanılıyor:', matchedTemplate.template_number);
     }
     

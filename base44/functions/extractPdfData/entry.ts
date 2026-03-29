@@ -731,10 +731,17 @@ JSON formatında döndür:
     // Satış ve İptal zeyillerinde özel kurallar
     const zeyilAdiLower = String(normalizedData.police_zeyil_adi || '').toLowerCase();
     const descLower = String(normalizedData.description || '').toLowerCase();
-    const isSatis = zeyilAdiLower.includes('satış') || zeyilAdiLower.includes('satis') || 
+    const typeNameLower = String(policyType?.name || '').toLowerCase();
+    
+    // Satış mantığı sadece araç sigortalarında (Trafik, Kasko vb.) geçerli olsun
+    const isAracSigortasi = typeNameLower.includes('trafik') || typeNameLower.includes('kasko') || typeNameLower.includes('araç') || typeNameLower.includes('motorlu');
+    
+    const isSatis = isAracSigortasi && (
+                    zeyilAdiLower.includes('satış') || zeyilAdiLower.includes('satis') || 
                     descLower.includes('sigortalinin değişmesi nedeniyle iptal') || 
                     descLower.includes('sigortalının değişmesi nedeniyle iptal') ||
-                    descLower.includes('devirden dolayı fesih');
+                    descLower.includes('devirden dolayı fesih')
+    );
 
     if (isSatis) {
       normalizedData.police_zeyil_adi = 'Satış';

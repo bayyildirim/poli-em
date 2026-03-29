@@ -592,7 +592,7 @@ JSON formatında döndür:
     const missingFields = fields.filter((field) => !hasMeaningfulValue(getExistingFieldValue(existingData, field.key)));
     const shouldExtractCurrencyFields = !hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi')) || !hasMeaningfulValue(getExistingFieldValue(existingData, 'kur'));
 
-    if (missingFields.length === 0 && !shouldExtractCurrencyFields) {
+    if (missingFields.length === 0 && !shouldExtractCurrencyFields && !force_extract) {
       const latestRecordBeforeSkipComplete = await getPolicyRecord(base44, record_id);
       if (isStaleRerun(latestRecordBeforeSkipComplete, rerun_batch_id)) {
         return Response.json({

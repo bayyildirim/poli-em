@@ -605,9 +605,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
         <div className={showPdf ? "flex gap-4 overflow-hidden flex-1 min-h-0" : "space-y-5"}>
           {showPdf && (
-            <div className="flex-1 min-w-0 h-full">
+            <div className="flex-1 min-w-0 h-full relative">
               <iframe
-                src={record.file_url}
+                src={`https://docs.google.com/viewer?url=${encodeURIComponent(record.file_url)}&embedded=true`}
                 className="w-full h-full rounded-lg border border-border bg-white"
                 title="Poliçe PDF"
               />

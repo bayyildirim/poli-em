@@ -145,7 +145,8 @@ const COMPANY_LOGOS = {
   'AVEA': 'aveasigorta.com.tr',
   'DOĞAŞ': 'dogasigorta.com',
   'DEMİR': 'demirsigorta.com.tr',
-  'DEMIR': 'demirsigorta.com.tr'
+  'DEMIR': 'demirsigorta.com.tr',
+  'ARKAS': 'arkassigorta.com.tr'
 };
 
 const getCompanyLogo = (name) => {

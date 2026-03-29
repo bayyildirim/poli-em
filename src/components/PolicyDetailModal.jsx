@@ -663,7 +663,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">Yok</SelectItem>
-                  {uniqueTypeNames.map(name => {
+                  {uniqueTypeNames.filter(name => String(name).trim().toLocaleLowerCase('tr-TR') !== 'yok' && String(name).trim().toLocaleLowerCase('tr-TR') !== 'none').map(name => {
                     const existingPt = policyTypes.find(pt => pt.company_id === record.company_id && pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
                     const value = existingPt ? existingPt.id : `new:${name}`;
                     return (

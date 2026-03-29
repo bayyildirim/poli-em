@@ -63,12 +63,22 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return '-';
     
-    // Convert UTC to Istanbul time (UTC+3)
-    const istanbulTime = new Date(d.getTime() + (3 * 3600000));
-    const nowUtc = new Date();
-    const nowIstanbul = new Date(nowUtc.getTime() + (3 * 3600000));
+    const p = {};
+    new Intl.DateTimeFormat('tr-TR', { 
+      timeZone: 'Europe/Istanbul', 
+      day: '2-digit', 
+      month: '2-digit', 
+      year: 'numeric', 
+      hour: '2-digit', 
+      minute: '2-digit', 
+      hour12: false 
+    }).formatToParts(d).forEach(part => p[part.type] = part.value);
     
-    const diffMs = nowIstanbul.getTime() - istanbulTime.getTime();
+    const istanbulStr = `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00`;
+    const istanbulDate = new Date(istanbulStr);
+    const now = new Date();
+    
+    const diffMs = now.getTime() - istanbulDate.getTime();
     const diffMin = Math.floor(diffMs / 60000);
     const diffHour = Math.floor(diffMs / 3600000);
     const diffDay = Math.floor(diffMs / 86400000);
@@ -78,9 +88,7 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
     if (diffHour < 24) return `${diffHour} saat önce`;
     if (diffDay < 7) return `${diffDay} gün önce`;
 
-    const day = String(istanbulTime.getUTCDate()).padStart(2, '0');
-    const month = String(istanbulTime.getUTCMonth() + 1).padStart(2, '0');
-    return `${day}.${month}.${istanbulTime.getUTCFullYear()}`;
+    return `${p.day}.${p.month}.${p.year}`;
   };
 
   const statusConfig = {

@@ -526,10 +526,8 @@ export default function Policies() {
     const day = String(istanbulTime.getUTCDate()).padStart(2, '0');
     const month = String(istanbulTime.getUTCMonth() + 1).padStart(2, '0');
     const year = istanbulTime.getUTCFullYear();
-    const hour = String(istanbulTime.getUTCHours()).padStart(2, '0');
-    const minute = String(istanbulTime.getUTCMinutes()).padStart(2, '0');
     
-    return `${day}.${month}.${year} ${hour}:${minute}`;
+    return `${day}.${month}.${year}`;
   };
 
   // Format premium for display (show negative for cancelled policies)

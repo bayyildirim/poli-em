@@ -1,5 +1,5 @@
 // Watcher.py script content - maintained as a JS string for download
-export const WATCHER_VERSION = 'watcher-v2026.03.27-14';
+export const WATCHER_VERSION = 'watcher-v2026.03.29-3';
 
 export function getWatcherScriptContent() {
   const script = `#!/usr/bin/env python3
@@ -239,7 +239,14 @@ def upload_pdf_file(file_path, branch_id):
             )
 
         if response.status_code == 200:
-            print(f"[OK] {file_name} başarıyla yüklendi")
+            try:
+                result = response.json()
+                if result.get("skipped"):
+                    print(f"[SKIP] {file_name} sistemde zaten mevcut, atlandı")
+                else:
+                    print(f"[OK] {file_name} başarıyla yüklendi")
+            except:
+                print(f"[OK] {file_name} başarıyla yüklendi")
             return True
 
         print(f"[ERROR] {file_name} yüklenemedi: {response.status_code}")

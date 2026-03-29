@@ -154,14 +154,6 @@ export default function Policies() {
 
   const handleRetry = async (record) => {
     if (processingIds.has(record.id) || retryLocksRef.current.has(record.id)) {
-      return; // Silently ignore duplicate clicks
-    }
-
-    const updatedAt = new Date(record.updated_date || record.created_date || 0).getTime();
-    const isStalePending = record.extraction_status === 'pending' && updatedAt < Date.now() - 90 * 1000;
-
-    if (record.extraction_status === 'pending' && !isStalePending) {
-      toast.success('Bu kayıt zaten sırada bekliyor');
       return;
     }
 
@@ -169,19 +161,24 @@ export default function Policies() {
     setProcessingIds(prev => new Set([...prev, record.id]));
 
     try {
-      await base44.functions.invoke('queuePolicyReruns', {
-        record_ids: [record.id],
-        force_requeue_pending: isStalePending
+      setRecords(prev => prev.map(r => r.id === record.id ? { ...r, extraction_status: 'processing', extracted_data: {} } : r));
+      
+      const res = await base44.functions.invoke('extractPdfData', { 
+        record_id: record.id, 
+        file_url: record.file_url,
+        force_extract: true,
+        force_reextract_all: true
       });
-      toast.success('Yeniden çalıştırma başlatıldı');
-      setTimeout(() => loadData(), 2000);
-    } catch (e) {
-      const msg = String(e.message || '').toLowerCase();
-      if (msg.includes('rate limit') || msg.includes('429')) {
-        toast.error('Çok hızlı istek, lütfen birkaç saniye bekleyip tekrar deneyin');
+      
+      if (res.data?.success || res.data?.skipped) {
+        toast.success('Yapay zeka analizi baştan yapılarak tüm veriler çekildi');
+        setTimeout(() => loadData(), 1500);
       } else {
-        toast.error('Hata: ' + e.message);
+        throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
       }
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+      loadData();
     } finally {
       retryLocksRef.current.delete(record.id);
       setProcessingIds(prev => {

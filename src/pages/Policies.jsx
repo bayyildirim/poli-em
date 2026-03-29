@@ -517,19 +517,16 @@ export default function Policies() {
 
   const formatDateTR = (dateStr) => {
     if (!dateStr) return '-';
-    try {
-      const match = dateStr.match(/(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-      if (!match) return '-';
-      
-      let [, year, month, day, hour, minute] = match.map(Number);
-      hour += 3;
-      if (hour >= 24) {
-        hour -= 24;
-        day += 1;
-      }
-      
-      return `${String(day).padStart(2, '0')}.${String(month).padStart(2, '0')}.${year} ${String(hour).padStart(2, '0')}:00`;
-    } catch { return '-'; }
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return '-';
+    
+    const turkeyTime = new Date(date.getTime() + 3 * 60 * 60 * 1000);
+    const day = String(turkeyTime.getUTCDate()).padStart(2, '0');
+    const month = String(turkeyTime.getUTCMonth() + 1).padStart(2, '0');
+    const year = turkeyTime.getUTCFullYear();
+    const hour = String(turkeyTime.getUTCHours()).padStart(2, '0');
+    
+    return `${day}.${month}.${year} ${hour}:00`;
   };
 
   // Format premium for display (show negative for cancelled policies)

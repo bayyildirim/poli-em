@@ -310,13 +310,8 @@ JSON formatında döndür:
           || companies.find(c => detectedCompanyNorm.includes(normalizeText(c.name).replace(/sigorta|anonim|turk|sirketi|as/g, '').trim()));
       }
       if (!company) {
-        const companyName = detectionResult.company_name || 'Bilinmeyen Şirket';
-        console.error(`[AUTO-CREATE COMPANY] Eşleşme bulunamadı: "${companyName}" — yeni şirket oluşturuluyor`);
-        company = await withRateLimitRetry(() => base44.asServiceRole.entities.Company.create({
-          name: companyName.toUpperCase(),
-          is_active: true
-        }));
-        referenceCache.companies = [...(referenceCache.companies || []), company];
+        const companyName = detectionResult.company_name || null;
+        console.error(`[AUTO-CREATE COMPANY] Eşleşme bulunamadı: "${companyName}" — otomatik şirket oluşturma kapatıldı.`);
       }
 
       // Resolve policy type — ID match first (most reliable)
@@ -329,7 +324,7 @@ JSON formatında döndür:
 
       // Fallback: string matching within company types
       if (!policyType) {
-        const companyPolicyTypes = allPolicyTypes.filter(pt => pt.company_id === company.id);
+        const companyPolicyTypes = company ? allPolicyTypes.filter(pt => pt.company_id === company.id) : allPolicyTypes;
         const rawTypeName = detectionResult.policy_type_name || '';
         const detectedTypeNorm = normalizeText(rawTypeName);
 
@@ -343,15 +338,8 @@ JSON formatında döndür:
       }
 
       if (!policyType) {
-        const rawTypeName = detectionResult.policy_type_name || 'Bilinmeyen Tür';
-        console.error(`[AUTO-CREATE TYPE] Eşleşme bulunamadı: "${rawTypeName}" — yeni tür oluşturuluyor`);
-        policyType = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.create({
-          name: rawTypeName,
-          company_id: company.id,
-          company_name: company.name,
-          extraction_fields: STANDARD_EXTRACTION_FIELDS
-        }));
-        referenceCache.policyTypes = [...(referenceCache.policyTypes || []), policyType];
+        const rawTypeName = detectionResult.policy_type_name || null;
+        console.error(`[AUTO-CREATE TYPE] Eşleşme bulunamadı: "${rawTypeName}" — otomatik tür oluşturma kapatıldı.`);
       }
 
       const latestRecordBeforeStaging = await getPolicyRecord(base44, record_id);
@@ -364,19 +352,15 @@ JSON formatında döndür:
         });
       }
 
-      fields = Array.isArray(policyType.extraction_fields) ? policyType.extraction_fields : [];
+      fields = policyType && Array.isArray(policyType.extraction_fields) ? policyType.extraction_fields : [];
 
       if (fields.length === 0) {
         fields = STANDARD_EXTRACTION_FIELDS;
-        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.update(policyType.id, {
-          extraction_fields: STANDARD_EXTRACTION_FIELDS
-        }));
-        policyType.extraction_fields = STANDARD_EXTRACTION_FIELDS;
       }
 
       // Set policy_type_name from extracted_data using extracted_name_source
-      let extractedPolicyTypeName = policyType.name;
-      if (policyType.extracted_name_source && record.extracted_data) {
+      let extractedPolicyTypeName = policyType ? policyType.name : (detectionResult.policy_type_name || null);
+      if (policyType && policyType.extracted_name_source && record.extracted_data) {
         const sourceValue = record.extracted_data[policyType.extracted_name_source];
         if (hasMeaningfulValue(sourceValue)) {
           extractedPolicyTypeName = sourceValue;
@@ -384,9 +368,9 @@ JSON formatında döndür:
       }
 
       await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-        company_id: company.id,
-        company_name: company.name,
-        policy_type_id: policyType.id,
+        company_id: company ? company.id : null,
+        company_name: company ? company.name : (detectionResult.company_name || null),
+        policy_type_id: policyType ? policyType.id : null,
         policy_type_name: extractedPolicyTypeName,
         extraction_status: 'processing',
         extraction_error: null

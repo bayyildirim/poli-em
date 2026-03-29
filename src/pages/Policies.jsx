@@ -901,10 +901,10 @@ export default function Policies() {
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'company_name') && (
-                   <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '9%' }} onClick={() => handleSort('company_name')}>
-                     <div className="flex items-center gap-0.5">ŞİRKET <SortIcon field="company_name" /></div>
-                   </th>
-                 )}
+                  <th className="text-left py-1 px-0 md:py-3 md:px-2 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '9%' }} onClick={() => handleSort('company_name')}>
+                    <div className="flex items-center gap-0.5">ŞİRKET <SortIcon field="company_name" /></div>
+                  </th>
+                )}
                  {visibleColumns.find(c => c === 'policy_type_name') && (
                    <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '6%' }} onClick={() => handleSort('policy_type_name')}>
                      <div className="flex items-center gap-0.5">ANA TÜR <SortIcon field="policy_type_name" /></div>
@@ -977,7 +977,7 @@ export default function Policies() {
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'company_name') && (
-                       <td className="py-2 px-1 md:py-3 md:px-3 lg:py-4 text-left text-slate-600 text-[8px] md:text-xs lg:text-sm">{r.company_name || '-'}</td>
+                       <td className="py-2 px-0 md:py-3 md:px-2 lg:py-4 text-left text-slate-600 text-[8px] md:text-xs lg:text-sm">{r.company_name || '-'}</td>
                      )}
                      {visibleColumns.find(c => c === 'policy_type_name') && (
                        <td className="py-2 px-1 md:py-3 md:px-3 lg:py-4">

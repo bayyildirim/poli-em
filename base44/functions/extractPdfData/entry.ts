@@ -473,20 +473,8 @@ JSON formatında döndür:
 
         if (policyType) {
           console.log(`[STRING-MATCH TYPE] "${rawTypeName}" → "${policyType.name}" eşleştirildi`);
-        } else if (rawTypeName && globalCategories.some(c => normalizeText(c) === detectedTypeNorm)) {
-          console.log(`[AUTO-CREATE TYPE] Company "${company.name}" için "${rawTypeName}" türü oluşturuluyor...`);
-          try {
-            policyType = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.create({
-              name: rawTypeName.toUpperCase(),
-              company_id: company.id,
-              company_name: company.name,
-              extraction_fields: STANDARD_EXTRACTION_FIELDS
-            }));
-            referenceCache.expiresAt = 0; // invalidate cache
-          } catch (e) {
-            console.error(`[AUTO-CREATE TYPE] Hata:`, e);
-          }
         }
+        // Auto-create type disabled - only use predefined types
       }
 
       // Sadece başlık eşleşmesine bakılacak, policy_type_id eşleşmesi yeterli değil.

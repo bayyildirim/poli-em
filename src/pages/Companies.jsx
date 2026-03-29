@@ -149,27 +149,38 @@ const COMPANY_LOGOS = {
   'ARKAS': 'arkassigorta.com.tr'
 };
 
-const getCompanyLogo = (name) => {
+const getCompanyDomain = (name) => {
   if (!name) return null;
-  const upperName = name.toUpperCase().replace(' SİGORTA', '').replace(' A.Ş.', '').replace(' A.S.', '').trim();
+  const upperName = name.toUpperCase().replace(' SİGORTA', '').replace(' SIGORTA', '').replace(' A.Ş.', '').replace(' A.S.', '').trim();
   
   for (const [key, domain] of Object.entries(COMPANY_LOGOS)) {
     if (upperName.includes(key)) {
-      return `https://logo.clearbit.com/${domain}`;
+      return domain;
     }
   }
   return null;
 };
 
 function CompanyLogo({ name }) {
-  const [error, setError] = useState(false);
-  const logoUrl = getCompanyLogo(name);
+  const [errorLevel, setErrorLevel] = useState(0);
+  const domain = getCompanyDomain(name);
 
-  if (!logoUrl || error) {
+  if (!domain || errorLevel >= 2) {
     return <Building2 className="w-4 h-4 text-primary" />;
   }
 
-  return <img src={logoUrl} alt={name} className="w-full h-full object-contain p-0.5" onError={() => setError(true)} />;
+  const logoUrl = errorLevel === 0 
+    ? `https://www.google.com/s2/favicons?domain=${domain}&sz=128`
+    : `https://logo.clearbit.com/${domain}`;
+
+  return (
+    <img 
+      src={logoUrl} 
+      alt={name} 
+      className="w-full h-full object-contain p-0.5 rounded-lg" 
+      onError={() => setErrorLevel(prev => prev + 1)} 
+    />
+  );
 }
 
 export default function Companies() {

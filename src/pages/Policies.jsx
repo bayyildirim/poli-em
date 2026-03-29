@@ -518,17 +518,20 @@ export default function Policies() {
   const formatDateTR = (dateStr) => {
     if (!dateStr) return '-';
     try {
-      const p = {};
-      new Intl.DateTimeFormat('tr-TR', { 
-        timeZone: 'Europe/Istanbul', 
-        day: '2-digit', 
-        month: '2-digit', 
-        year: 'numeric', 
-        hour: '2-digit', 
-        minute: '2-digit', 
-        hour12: false 
-      }).formatToParts(new Date(dateStr)).forEach(part => p[part.type] = part.value);
-      return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
+      // created_date comes as UTC (e.g. "2026-03-29T16:36:00.000Z")
+      // To ensure it ALWAYS displays as UTC+3 (Turkey Time) regardless of browser timezone:
+      const date = new Date(dateStr);
+      if (isNaN(date.getTime())) return '-';
+      
+      const turkeyTime = new Date(date.getTime() + (3 * 3600000));
+      
+      const day = String(turkeyTime.getUTCDate()).padStart(2, '0');
+      const month = String(turkeyTime.getUTCMonth() + 1).padStart(2, '0');
+      const year = turkeyTime.getUTCFullYear();
+      const hour = String(turkeyTime.getUTCHours()).padStart(2, '0');
+      const minute = String(turkeyTime.getUTCMinutes()).padStart(2, '0');
+      
+      return `${day}.${month}.${year} ${hour}:${minute}`;
     } catch { return '-'; }
   };
 

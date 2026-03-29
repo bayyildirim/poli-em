@@ -489,7 +489,8 @@ JSON formatında döndür:
         });
       }
 
-      // Yeni kural: Otomatik çalışmada (ilk yükleme, force_extract yokken) şablon bekleme kontrolü yap.
+      // Otomatik çalışmada (ilk yükleme, force_extract yokken) şablon bekleme kontrolü yap.
+      // force_extract=true ise şablon olmadan da devam et
       if (!force_extract && !hasMatchingTemplate) {
         const titleMsg = detectionResult.document_title || (policyType ? policyType.name : 'Bilinmeyen Tür');
         await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
@@ -500,7 +501,7 @@ JSON formatında döndür:
           extraction_status: 'pending_template',
           extraction_error: `Şirket: ${company ? company.name : 'Bilinmiyor'} | Tür/Başlık: ${titleMsg} için henüz referans şablon yok. Lütfen detaya girip 'YZ ile Eksikleri Bul' diyerek referans oluşturun.`
         }));
-        
+
         await processNextPendingRecord(base44, record_id);
         return Response.json({ success: true, skipped: true, message: 'Şablon bekleniyor.' });
       }

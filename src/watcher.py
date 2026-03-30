@@ -41,11 +41,9 @@ def normalize_path(path):
     return str(Path(path).resolve()).lower()
 
 def normalize_filename(name):
-    """Dosya adını karşılaştırma için normalize et - Türkçe karakterleri de işle"""
+    """Dosya adını karşılaştırma için normalize et - Unicode NFD + ASCII"""
     import unicodedata
-    # Unicode normalization
     nfd = unicodedata.normalize('NFD', str(name).strip().lower())
-    # ASCII-compatible karakterlere dönüştür (aksanları kaldır)
     ascii_str = nfd.encode('ascii', 'ignore').decode('ascii')
     return ascii_str
 
@@ -304,14 +302,6 @@ def save_scan_cache(cache):
             json.dump(cache, f, ensure_ascii=False, indent=2)
     except Exception as e:
         print(f"[WARN] Tarama önbelleği kaydedilemedi: {e}")
-
-
-def normalize_filename(name):
-    """Dosya adını karşılaştırma için normalize et - Watcher.py ile uyumlu"""
-    import unicodedata
-    nfd = unicodedata.normalize('NFD', str(name).strip().lower())
-    ascii_str = nfd.encode('ascii', 'ignore').decode('ascii')
-    return ascii_str
 
 
 def get_existing_file_names(file_names):

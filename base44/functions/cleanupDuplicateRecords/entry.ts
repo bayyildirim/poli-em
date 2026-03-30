@@ -11,30 +11,41 @@ const toTitleCase = (name) => {
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+const isRateLimitError = (error) => {
+  return error?.status === 429 || String(error?.message || '').includes('Rate limit');
+};
+
+const withRetry = async (operation, label, maxAttempts = 3) => {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (!isRateLimitError(error) || attempt === maxAttempts - 1) throw error;
+      const delay = 2000 * Math.pow(2, attempt);
+      console.warn(`${label} rate limit, ${delay}ms beklenip yeniden denenecek`);
+      await wait(delay);
+    }
+  }
+};
+
 const listWithPagination = async (base44) => {
   const allRecords = [];
-  const pageSize = 500;
+  const pageSize = 100;
   let skip = 0;
   let hasMore = true;
 
   while (hasMore) {
-    try {
-      const batch = await base44.asServiceRole.entities.PolicyRecord.list(null, pageSize, skip) || [];
-      if (batch.length === 0) {
-        hasMore = false;
-      } else {
-        allRecords.push(...batch);
-        skip += pageSize;
-        // Page arası delay
-        await wait(1000);
-      }
-    } catch (error) {
-      if (error.status === 429 || String(error.message).includes('Rate limit')) {
-        console.warn(`Rate limit, 3s beklenip yeniden denenecek`);
-        await wait(3000);
-        continue;
-      }
-      throw error;
+    const batch = await withRetry(
+      () => base44.asServiceRole.entities.PolicyRecord.list(null, pageSize, skip),
+      'Fetch batch'
+    ) || [];
+    
+    if (batch.length === 0) {
+      hasMore = false;
+    } else {
+      allRecords.push(...batch);
+      skip += pageSize;
+      await wait(500);
     }
   }
 
@@ -72,16 +83,19 @@ Deno.serve(async (req) => {
     
     for (const update of updates) {
       try {
-        await base44.asServiceRole.entities.PolicyRecord.update(update.id, {
-          file_name: update.new_file_name
-        });
+        await withRetry(
+          () => base44.asServiceRole.entities.PolicyRecord.update(update.id, {
+            file_name: update.new_file_name
+          }),
+          `Update record ${update.id}`
+        );
         updatedCount++;
       } catch (e) {
         console.error(`Failed to update record ${update.id}:`, e.message);
       }
       
       // Her update'ten sonra bekle (rate limit'ten kaçın)
-      await wait(200);
+      await wait(300);
     }
 
     return Response.json({

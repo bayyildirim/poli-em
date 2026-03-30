@@ -6,6 +6,15 @@ const normalizeFilename = (name) => {
   return name.trim().toLowerCase();
 };
 
+const toTitleCase = (name) => {
+  if (!name) return '';
+  return name
+    .trim()
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+};
+
 Deno.serve(async (req) => {
   const secretToken = Deno.env.get('AGENT_SECRET_TOKEN');
   const incomingToken = req.headers.get('x-watcher-token');
@@ -24,12 +33,12 @@ Deno.serve(async (req) => {
       return Response.json({ existing_file_names: [] });
     }
 
-    // Tüm dosya adlarını bir kere getir, memory'de kontrol et (normalize ile karşılaştır, orijinal adları döndür)
+    // Tüm dosya adlarını bir kere getir, memory'de kontrol et (normalize ile karşılaştır, Title Case olarak döndür)
     const allRecords = await base44.asServiceRole.entities.PolicyRecord.list(null, 5000) || [];
     const existingMap = new Map(
       allRecords
         .filter(r => r.file_name)
-        .map(r => [normalizeFilename(r.file_name), r.file_name])
+        .map(r => [normalizeFilename(r.file_name), toTitleCase(r.file_name)])
     );
     
     const found = fileNames.filter(f => 

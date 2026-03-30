@@ -305,7 +305,8 @@ def main():
 
     config_data = load_config()
     if not config_data:
-        print("\n[ERROR] Yapılandırma yüklenemedi. Lütfen CONFIG değerlerini kontrol edin.")
+        print()
+        print("[ERROR] Yapılandırma yüklenemedi. Lütfen CONFIG değerlerini kontrol edin.")
         input("Çıkmak için Enter'a basın...")
         sys.exit(1)
 

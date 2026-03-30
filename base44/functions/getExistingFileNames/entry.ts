@@ -18,14 +18,19 @@ Deno.serve(async (req) => {
       return Response.json({ existing_file_names: [] });
     }
 
-    // Batch kontrolü - tek bir sorguyla tüm dosyaları kontrol et
-    const records = await base44.asServiceRole.entities.PolicyRecord.filter(
-      { file_name: fileNames },
-      null,
-      Math.min(fileNames.length, 5000)
-    );
-
-    const existingNames = new Set(records.map(r => r.file_name));
+    // Dosyaları teker teker kontrol et (filter array query desteklemediği için)
+    const existingNames = new Set();
+    
+    for (const fileName of fileNames) {
+      const records = await base44.asServiceRole.entities.PolicyRecord.filter(
+        { file_name: fileName },
+        null,
+        1
+      );
+      if (records && records.length > 0) {
+        existingNames.add(fileName);
+      }
+    }
     
     return Response.json({
       existing_file_names: Array.from(existingNames)

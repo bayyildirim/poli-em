@@ -42,11 +42,11 @@ Deno.serve(async (req) => {
      existingOriginalNames.has(f)
     );
 
-    // Normalize edilmiş hali döndür (watcher'ın karşılaştırabileceği form)
-    const normalizedFound = found.map(f => normalizeFilename(f));
+    // Veritabanında olan normalize adları döndür
+    const existingNormalized = Array.from(existingNormalizedNames);
 
     return Response.json({
-     existing_file_names: normalizedFound
+     existing_file_names: existingNormalized
     });
   } catch (error) {
     console.error('getExistingFileNames error:', error.message);

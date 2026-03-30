@@ -374,33 +374,34 @@ def scan_and_sync(watched_folders, folder_branch_map):
              errors.append(f"{folder_path}: {str(e)}")
              folder_stats[folder_path] = {"count": 0, "error": str(e)}
 
-     # TOPLU KONTROL: Sunucudan tüm mevcut dosya adlarını bir kez al
+     # TOPLU KONTROL: Sunucudan tüm mevcut dosya adlarını bir kez al (normalize edilmiş)
      print(f"\n[INFO] Sunucudan {total_files} dosya için toplu kontrol yapılıyor...")
-     existing_file_names = get_existing_file_names([pdf.name for pdf in all_pdfs])
+     normalized_names = [normalize_filename(pdf.name) for pdf in all_pdfs]
+     existing_file_names = get_existing_file_names(normalized_names)
 
-     # Şimdi her dosyayı kontrol et ve gerekenleri yükle
-     for folder_path in watched_folders:
-         try:
-             if not os.path.exists(folder_path):
-                 continue
+      # Şimdi her dosyayı kontrol et ve gerekenleri yükle
+      for folder_path in watched_folders:
+          try:
+              if not os.path.exists(folder_path):
+                  continue
 
-             branch_id = folder_branch_map.get(normalize_path(folder_path))
-             if not branch_id:
-                 continue
+              branch_id = folder_branch_map.get(normalize_path(folder_path))
+              if not branch_id:
+                  continue
 
-             pdf_files = list(Path(folder_path).rglob('*.pdf'))
+              pdf_files = list(Path(folder_path).rglob('*.pdf'))
 
-             for pdf in pdf_files:
-                 try:
-                     resolved_path = str(pdf.resolve())
-                     signature = get_file_signature(str(pdf))
-                 except Exception as e:
-                     print(f"       ✗ {pdf.name} ({str(e)[:30]})")
-                     errors.append(f"İmza alınamadı: {pdf.name}")
-                     continue
+              for pdf in pdf_files:
+                  try:
+                      resolved_path = str(pdf.resolve())
+                      signature = get_file_signature(str(pdf))
+                  except Exception as e:
+                      print(f"       ✗ {pdf.name} ({str(e)[:30]})")
+                      errors.append(f"İmza alınamadı: {pdf.name}")
+                      continue
 
-                 # Dosya adı sunucuda zaten varsa (toplu kontrol sonucu)
-                 if pdf.name in existing_file_names:
+                  # Dosya adı sunucuda zaten varsa (normalize edilerek kontrol)
+                  if normalize_filename(pdf.name) in existing_file_names:
                      if scan_cache.get(resolved_path) == signature:
                          updated_scan_cache[resolved_path] = signature
                          skipped_files += 1

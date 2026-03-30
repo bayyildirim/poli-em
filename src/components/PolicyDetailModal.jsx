@@ -413,14 +413,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
       
       const formatted = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.abs(numericValue));
-      const currencyBadge = paraBirimi !== 'TRY' && paraBirimi !== 'TL'
-        ? <span className="ml-1 text-xs text-blue-500 font-semibold">({paraBirimi} × {kur})</span>
-        : null;
 
       if (numericValue < 0) {
-        return <span className="text-red-600 font-bold">-{formatted}{currencyBadge}</span>;
+        return <span className="text-red-600 font-bold">{formatted}</span>;
       }
-      return <span>{formatted}{currencyBadge}</span>;
+      return <span>{formatted}</span>;
     }
     if (f?.type === 'date') {
       try {

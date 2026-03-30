@@ -2,8 +2,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const normalizeFilename = (name) => {
   if (!name) return '';
-  // Watcher.py ile uyumlu: trim + lowercase
-  return name.trim().toLowerCase();
+  // Watcher.py ile uyumlu: sadece trim - orijinal harf durumunu koru
+  return name.trim();
 };
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

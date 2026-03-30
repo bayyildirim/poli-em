@@ -44,6 +44,12 @@ const CodeBlock = ({ code, language = 'bash' }) => {
 
 export default function WatcherSetup() {
   const [watcherVersion, setWatcherVersion] = useState(SCRIPT_VERSION);
+
+  const getSafeWatcherFileName = (version) => {
+    if (!version) return 'watcher.py';
+    const cleaned = String(version).replace(/[^a-zA-Z0-9._-]/g, '_');
+    return `${cleaned}.py`;
+  };
   const [branches, setBranches] = useState([]);
   const [selectedBranch, setSelectedBranch] = useState(null);
   const [syncLoading, setSyncLoading] = useState(false);
@@ -70,6 +76,7 @@ export default function WatcherSetup() {
 
   const downloadScript = () => {
     const newVersion = incrementWatcherVersion();
+    const fileName = getSafeWatcherFileName(newVersion);
     setWatcherVersion(newVersion);
     
     let text = getWatcherScriptContent();
@@ -77,12 +84,12 @@ export default function WatcherSetup() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${newVersion}.py`;
+    a.download = fileName;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast.success(`${newVersion}.py indirildi`);
+    toast.success(`${fileName} indirildi`);
   };
 
   const handleSync = async () => {

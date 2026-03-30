@@ -28,36 +28,28 @@ Deno.serve(async (req) => {
       groupsByNormalizedName.get(normalizedName).push(record);
     });
 
-    // Küçük harfle kaydedilenleri GÜNCELLE (orijinal büyük harfe dönüştür)
+    // Küçük harfle kaydedilenleri GÜNCELLE (aynı adlı kaydlarda en eski olanı orijinal kabul et)
     const updates = [];
-    for (const record of allRecords) {
-      const normalizedName = normalizeFilename(record.file_name);
-      // Eğer file_name küçük harf ise update et
-      if (record.file_name === normalizedName && normalizedName.length > 0) {
-        // Bu küçük harf kaydı — güncelleme gerekli
-        // Aynı normalized ad için başka orijinal (büyük harf) kaydı var mı?
-        const otherRecords = allRecords.filter(r => 
-          normalizeFilename(r.file_name) === normalizedName && 
-          r.id !== record.id &&
-          r.file_name !== normalizeFilename(r.file_name)
-        );
+    const processedNormalized = new Set();
+    
+    for (const [normalizedName, records] of groupsByNormalizedName.entries()) {
+      if (records.length > 1 && !processedNormalized.has(normalizedName)) {
+        processedNormalized.add(normalizedName);
         
-        if (otherRecords.length > 0) {
-          // Orijinal büyük harf kaydı var — o adını kullan
-          const originalFileName = otherRecords[0].file_name;
-          updates.push({
-            id: record.id,
-            old_file_name: record.file_name,
-            new_file_name: originalFileName
-          });
-        } else {
-          // Orijinal kaydı yok — büyük harfe dönüştür (ilk harf)
-          const uppercasedName = normalizedName.charAt(0).toUpperCase() + normalizedName.slice(1);
-          updates.push({
-            id: record.id,
-            old_file_name: record.file_name,
-            new_file_name: uppercasedName
-          });
+        // En eski kaydı bul (en az değişen) — orijinal olarak kabul et
+        const oldest = records.sort((a, b) => 
+          new Date(a.created_date) - new Date(b.created_date)
+        )[0];
+        
+        // Diğer kayıtları en eski olanın adına dönüştür
+        for (const record of records) {
+          if (record.id !== oldest.id && record.file_name !== oldest.file_name) {
+            updates.push({
+              id: record.id,
+              old_file_name: record.file_name,
+              new_file_name: oldest.file_name
+            });
+          }
         }
       }
     }

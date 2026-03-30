@@ -898,69 +898,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               {renderEditableFields()}
 
               <div className="space-y-3 pt-2">
-                <div>
-                  <label className="text-xs font-medium text-amber-900 mb-1.5 block">Şirket Seçin veya Ekleyin</label>
-                  <Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}>
-                    <SelectTrigger className="bg-white border-amber-200">
-                      <SelectValue placeholder="Şirket Seç..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {companies.map(c => (
-                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                      ))}
-                      <SelectItem value="new" className="text-primary font-medium border-t border-border mt-1 pt-1">+ Yeni Şirket Ekle</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {selectedCompanyId === 'new' && (
-                  <div>
-                    <label className="text-xs font-medium text-amber-900 mb-1.5 block">Yeni Şirket Adı</label>
-                    <Input 
-                      placeholder="Örn: AK SİGORTA" 
-                      value={newCompanyName} 
-                      onChange={e => setNewCompanyName(e.target.value)} 
-                      className="bg-white border-amber-200 uppercase"
-                    />
-                  </div>
-                )}
-
-                <div>
-                   <label className="text-xs font-medium text-amber-900 mb-1.5 block">Ana Tür Adı</label>
-                   <Select value={selectedTypeName} onValueChange={setSelectedTypeName}>
-                     <SelectTrigger className="bg-white border-amber-200">
-                       <SelectValue placeholder="Ana Tür Seç..." />
-                     </SelectTrigger>
-                     <SelectContent>
-                       {uniqueTypeNames && uniqueTypeNames.length > 0 ? (
-                         uniqueTypeNames.map(name => (
-                           <SelectItem key={name} value={name}>{name}</SelectItem>
-                         ))
-                       ) : (
-                         <>
-                           <SelectItem value="Trafik Sigortası">Trafik Sigortası</SelectItem>
-                           <SelectItem value="Kasko Poliçesi">Kasko Poliçesi</SelectItem>
-                           <SelectItem value="Sağlık Sigortası">Sağlık Sigortası</SelectItem>
-                           <SelectItem value="Hayat Sigortası">Hayat Sigortası</SelectItem>
-                         </>
-                       )}
-                       <SelectItem value="new" className="text-primary font-medium border-t border-border mt-1 pt-1">+ Yeni Ana Tür Ekle</SelectItem>
-                     </SelectContent>
-                   </Select>
-                 </div>
-
-                {selectedTypeName === 'new' && (
-                  <div>
-                    <label className="text-xs font-medium text-amber-900 mb-1.5 block">Yeni Ana Tür Adı</label>
-                    <Input 
-                      placeholder="Örn: Trafik Sigortası, Kasko Poliçesi..." 
-                      value={newTypeName} 
-                      onChange={e => setNewTypeName(e.target.value)} 
-                      className="bg-white border-amber-200"
-                    />
-                  </div>
-                )}
-
                 <div className="pt-3 flex gap-2">
                   <Button 
                     className="flex-1 bg-amber-600 hover:bg-amber-700 text-white" 

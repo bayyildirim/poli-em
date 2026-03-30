@@ -510,7 +510,9 @@ JSON formatında döndür:
     }
     
     if (force_reextract_all) {
-      Object.keys(existingData).forEach(k => delete existingData[k]);
+      Object.keys(existingData).forEach(k => {
+        if (k !== 'description') delete existingData[k];
+      });
     }
 
     // Allianz sağlık poliçelerinde düzenleme_tarihi her zaman çıkarılmalı

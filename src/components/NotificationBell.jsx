@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Bell, Settings, Play } from 'lucide-react';
+import { Bell, Settings, Play, VolumeX } from 'lucide-react';
+
+const MUTE_UNTIL_KEY = 'notificationMuteUntil';
 
 const MAX_NOTIFICATIONS = 30;
 const SOUND_KEY = 'notificationSound';
@@ -68,7 +70,24 @@ export default function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [selectedSound, setSelectedSound] = useState(() => localStorage.getItem(SOUND_KEY) || 'melody');
   const [notifPermission, setNotifPermission] = useState(() => 'Notification' in window ? Notification.permission : 'unsupported');
+  const [muteUntil, setMuteUntil] = useState(() => {
+    const v = localStorage.getItem(MUTE_UNTIL_KEY);
+    return v ? Number(v) : null;
+  });
   const ref = useRef(null);
+
+  const isMuted = () => muteUntil && Date.now() < muteUntil;
+
+  const handleMute12h = () => {
+    const until = Date.now() + 12 * 60 * 60 * 1000;
+    setMuteUntil(until);
+    localStorage.setItem(MUTE_UNTIL_KEY, String(until));
+  };
+
+  const handleUnmute = () => {
+    setMuteUntil(null);
+    localStorage.removeItem(MUTE_UNTIL_KEY);
+  };
 
   useEffect(() => {
     requestNotificationPermission().then(() => {
@@ -96,7 +115,7 @@ export default function NotificationBell() {
         };
         setNotifications(prev => [notif, ...prev].slice(0, MAX_NOTIFICATIONS));
         setUnreadCount(c => c + 1);
-        playSound(selectedSound);
+        if (!isMuted()) playSound(selectedSound);
         showBrowserNotification('Yeni Poliçe Yüklendi', `${record.branch_name || ''} · ${record.company_name || ''} · ${record.file_name || ''}`);
       }
     });
@@ -158,8 +177,27 @@ export default function NotificationBell() {
       {/* Settings panel */}
       {showSettings && (
         <div className="absolute right-0 top-11 w-64 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
-          <div className="px-4 py-3 border-b border-border">
+          <div className="px-4 py-3 border-b border-border flex items-center justify-between">
             <span className="font-semibold text-sm">Bildirim Sesi</span>
+            {isMuted() ? (
+              <button
+                onClick={handleUnmute}
+                className="flex items-center gap-1 text-xs text-red-600 font-medium hover:underline"
+                title="Sesi aç"
+              >
+                <VolumeX className="w-3.5 h-3.5" />
+                Susturuldu · Aç
+              </button>
+            ) : (
+              <button
+                onClick={handleMute12h}
+                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                title="12 saat sessize al"
+              >
+                <VolumeX className="w-3.5 h-3.5" />
+                12 saat sus
+              </button>
+            )}
           </div>
           {notifPermission !== 'granted' && notifPermission !== 'unsupported' && (
             <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-100 flex items-center justify-between gap-2">

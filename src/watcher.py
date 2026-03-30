@@ -28,6 +28,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
 SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatabase"
 SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
 HEARTBEAT_URL = "https://pdf-pulse-track.base44.app/api/functions/watcherHeartbeat"
+GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
 WATCHER_VERSION = "watcher-v2026.03.29-3"
 HEARTBEAT_INTERVAL = 60  # saniye
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
@@ -305,73 +306,116 @@ def save_scan_cache(cache):
         print(f"[WARN] Tarama önbelleği kaydedilemedi: {e}")
 
 
+def get_existing_file_names(file_names):
+     """Sunucudan toplu olarak mevcut dosyaları kontrol et"""
+     if not file_names:
+         return set()
+
+     try:
+         response = requests.post(
+             GET_EXISTING_FILES_URL,
+             json={"file_names": file_names},
+             headers={'X-Watcher-Token': CONFIG['agent_token']},
+             timeout=30
+         )
+
+         if response.status_code == 200:
+             data = response.json()
+             return set(data.get('existing_file_names', []))
+         else:
+             print(f"[WARN] Dosya listesi kontrol başarısız: {response.status_code}")
+             return set()
+     except Exception as e:
+         print(f"[WARN] Dosya listesi kontrol hatası: {e}")
+         return set()
+
+
 def scan_and_sync(watched_folders, folder_branch_map):
-    print("\n" + "=" * 60)
-    print("BAŞLANGIÇ TARAMASI")
-    print("=" * 60)
+     print("\n" + "=" * 60)
+     print("BAŞLANGIÇ TARAMASI")
+     print("=" * 60)
 
-    total_files = 0
-    folder_stats = {}
-    errors = []
-    all_pdfs = []
-    scan_cache = load_scan_cache()
-    updated_scan_cache = dict(scan_cache)
-    skipped_files = 0
-    uploaded_files = 0
+     total_files = 0
+     folder_stats = {}
+     errors = []
+     all_pdfs = []
+     scan_cache = load_scan_cache()
+     updated_scan_cache = dict(scan_cache)
+     skipped_files = 0
+     uploaded_files = 0
 
-    for folder_path in watched_folders:
-        try:
-            if not os.path.exists(folder_path):
-                print(f"[WARN] Klasör bulunamadı: {folder_path}")
-                errors.append(f"Klasör bulunamadı: {folder_path}")
-                folder_stats[folder_path] = {"count": 0, "error": "Klasör bulunamadı"}
-                continue
+     # Toplu dosya kontrolü için önce tüm PDF'leri bul
+     for folder_path in watched_folders:
+         try:
+             if not os.path.exists(folder_path):
+                 print(f"[WARN] Klasör bulunamadı: {folder_path}")
+                 errors.append(f"Klasör bulunamadı: {folder_path}")
+                 folder_stats[folder_path] = {"count": 0, "error": "Klasör bulunamadı"}
+                 continue
 
-            branch_id = folder_branch_map.get(normalize_path(folder_path))
-            if not branch_id:
-                print(f"[WARN] Şube eşleşmesi bulunamadı: {folder_path}")
-                errors.append(f"Şube eşleşmesi bulunamadı: {folder_path}")
-                continue
+             branch_id = folder_branch_map.get(normalize_path(folder_path))
+             if not branch_id:
+                 print(f"[WARN] Şube eşleşmesi bulunamadı: {folder_path}")
+                 errors.append(f"Şube eşleşmesi bulunamadı: {folder_path}")
+                 continue
 
-            pdf_files = list(Path(folder_path).rglob('*.pdf'))
-            file_count = len(pdf_files)
-            total_files += file_count
-            all_pdfs.extend(pdf_files)
+             pdf_files = list(Path(folder_path).rglob('*.pdf'))
+             file_count = len(pdf_files)
+             total_files += file_count
+             all_pdfs.extend(pdf_files)
 
-            folder_stats[folder_path] = {"count": file_count, "error": None}
-            print(f"[SCAN] {folder_path}")
-            print(f"       → {file_count} PDF dosyası bulundu")
-            
-            # Debug: Tüm PDF dosyalarını listele
-            for pdf in pdf_files:
-                if "şeref" in pdf.name.lower() or "cevirici" in pdf.name.lower():
-                    print(f"[DEBUG-SCAN] Dosya bulundu: {pdf.name} (path: {str(pdf)})")
+             folder_stats[folder_path] = {"count": file_count, "error": None}
+             print(f"[SCAN] {folder_path}")
+             print(f"       → {file_count} PDF dosyası bulundu")
 
-            for pdf in pdf_files:
-                try:
-                    resolved_path = str(pdf.resolve())
-                    signature = get_file_signature(str(pdf))
-                except Exception as e:
-                    print(f"       ✗ {pdf.name} ({str(e)[:30]})")
-                    errors.append(f"İmza alınamadı: {pdf.name}")
-                    continue
+         except Exception as e:
+             print(f"[ERROR] {folder_path} taranırken hata: {e}")
+             errors.append(f"{folder_path}: {str(e)}")
+             folder_stats[folder_path] = {"count": 0, "error": str(e)}
 
-                if scan_cache.get(resolved_path) == signature:
-                    updated_scan_cache[resolved_path] = signature
-                    skipped_files += 1
-                    print(f"       ↷ {pdf.name} (değişmedi, atlandı)")
-                    continue
+     # TOPLU KONTROL: Sunucudan tüm mevcut dosya adlarını bir kez al
+     print(f"\n[INFO] Sunucudan {total_files} dosya için toplu kontrol yapılıyor...")
+     existing_file_names = get_existing_file_names([pdf.name.strip().lower() for pdf in all_pdfs])
 
-                if upload_pdf_file(str(pdf), branch_id):
-                    updated_scan_cache[resolved_path] = signature
-                    uploaded_files += 1
-                else:
-                    errors.append(f"Yükleme başarısız: {pdf.name}")
+     # Şimdi her dosyayı kontrol et ve gerekenleri yükle
+     for folder_path in watched_folders:
+         try:
+             if not os.path.exists(folder_path):
+                 continue
 
-        except Exception as e:
-            print(f"[ERROR] {folder_path} taranırken hata: {e}")
-            errors.append(f"{folder_path}: {str(e)}")
-            folder_stats[folder_path] = {"count": 0, "error": str(e)}
+             branch_id = folder_branch_map.get(normalize_path(folder_path))
+             if not branch_id:
+                 continue
+
+             pdf_files = list(Path(folder_path).rglob('*.pdf'))
+
+             for pdf in pdf_files:
+                 try:
+                     resolved_path = str(pdf.resolve())
+                     signature = get_file_signature(str(pdf))
+                 except Exception as e:
+                     print(f"       ✗ {pdf.name} ({str(e)[:30]})")
+                     errors.append(f"İmza alınamadı: {pdf.name}")
+                     continue
+
+                 # Dosya adı sunucuda zaten varsa (toplu kontrol sonucu)
+                 if pdf.name.strip().lower() in existing_file_names:
+                     if scan_cache.get(resolved_path) == signature:
+                         updated_scan_cache[resolved_path] = signature
+                         skipped_files += 1
+                         print(f"       ↷ {pdf.name} (sistemde var, atlandı)")
+                     continue
+
+                 # Dosya sunucuda yoksa yükle
+                 if upload_pdf_file(str(pdf), branch_id):
+                     updated_scan_cache[resolved_path] = signature
+                     uploaded_files += 1
+                 else:
+                     errors.append(f"Yükleme başarısız: {pdf.name}")
+
+         except Exception as e:
+             print(f"[ERROR] {folder_path} işlenirken hata: {e}")
+             errors.append(f"{folder_path}: {str(e)}")
 
     print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
     folder_file_names = [pdf.name.strip().lower() for pdf in all_pdfs]

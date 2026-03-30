@@ -725,7 +725,7 @@ def load_config():
              response = requests.get(
                  CONFIG['config_url'],
                  headers={'X-Watcher-Token': CONFIG['agent_token']},
-                 timeout=15
+                 timeout=30
              )
 
              print(f"[DEBUG-CONFIG] Response status: {response.status_code}")

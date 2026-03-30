@@ -2,15 +2,18 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-const withRetry = async (operation, maxAttempts = 3) => {
+const withRetry = async (operation, maxAttempts = 5) => {
   let lastError;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       return await operation();
     } catch (error) {
       lastError = error;
-      if (error?.status !== 429 || attempt === maxAttempts - 1) throw error;
-      await wait(1000 * (attempt + 1));
+      const isRetryable = error?.status === 429 || error?.status === 500 || error?.status === 502 || error?.status === 503;
+      if (!isRetryable || attempt === maxAttempts - 1) throw error;
+      const delay = 2000 * (attempt + 1);
+      console.warn(`Attempt ${attempt + 1} failed, retrying in ${delay}ms...`);
+      await wait(delay);
     }
   }
   throw lastError;

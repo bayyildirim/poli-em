@@ -79,6 +79,8 @@ export default function Policies() {
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [deletingSelected, setDeletingSelected] = useState(false);
+  const [filterStartDate, setFilterStartDate] = useState('');
+  const [filterEndDate, setFilterEndDate] = useState('');
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
@@ -453,11 +455,20 @@ export default function Policies() {
           if (String(zeyilVal || '').toLocaleLowerCase('tr-TR') !== filterZeyil.toLocaleLowerCase('tr-TR')) return false;
         }
       }
-      if (filterYear !== 'all' || filterMonth !== 'all') {
-        const d = getRecordDate(r);
+      if (filterYear !== 'all' || filterMonth !== 'all' || filterStartDate || filterEndDate) {
+        const d = r.created_date ? new Date(r.created_date) : null;
         if (!d) return false;
         if (filterYear !== 'all' && d.getFullYear() !== Number(filterYear)) return false;
         if (filterMonth !== 'all' && d.getMonth() !== Number(filterMonth)) return false;
+        if (filterStartDate) {
+          const start = new Date(filterStartDate);
+          if (d < start) return false;
+        }
+        if (filterEndDate) {
+          const end = new Date(filterEndDate);
+          end.setHours(23, 59, 59, 999);
+          if (d > end) return false;
+        }
       }
       if (search) {
         const s = search.toLowerCase();
@@ -499,7 +510,7 @@ export default function Policies() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterZeyil, sortField, sortDir, pageSize]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterZeyil, sortField, sortDir, pageSize, filterStartDate, filterEndDate]);
 
   // Sayfa değişince seçimleri temizle
   useEffect(() => {
@@ -751,23 +762,39 @@ export default function Policies() {
               />
             </div>
             <Select value={filterYear} onValueChange={setFilterYear}>
-              <SelectTrigger className="w-28">
-                <SelectValue placeholder="Yıl" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tüm Yıllar</SelectItem>
-                {availableYears.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
-              </SelectContent>
+             <SelectTrigger className="w-28">
+               <SelectValue placeholder="Yıl" />
+             </SelectTrigger>
+             <SelectContent>
+               <SelectItem value="all">Tüm Yıllar</SelectItem>
+               {availableYears.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+             </SelectContent>
             </Select>
             <Select value={filterMonth} onValueChange={setFilterMonth}>
-              <SelectTrigger className="w-32">
-                <SelectValue placeholder="Ay" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tüm Aylar</SelectItem>
-                {MONTHS_TR.map((m, i) => <SelectItem key={i} value={String(i)}>{m}</SelectItem>)}
-              </SelectContent>
+             <SelectTrigger className="w-32">
+               <SelectValue placeholder="Ay" />
+             </SelectTrigger>
+             <SelectContent>
+               <SelectItem value="all">Tüm Aylar</SelectItem>
+               {MONTHS_TR.map((m, i) => <SelectItem key={i} value={String(i)}>{m}</SelectItem>)}
+             </SelectContent>
             </Select>
+            <Input
+             type="date"
+             className="w-32"
+             value={filterStartDate}
+             onChange={(e) => setFilterStartDate(e.target.value)}
+             placeholder="Başlangıç tarihi"
+             title="Başlangıç tarihi"
+            />
+            <Input
+             type="date"
+             className="w-32"
+             value={filterEndDate}
+             onChange={(e) => setFilterEndDate(e.target.value)}
+             placeholder="Bitiş tarihi"
+             title="Bitiş tarihi"
+            />
             <Select value={filterBranch} onValueChange={setFilterBranch}>
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="Şube" />

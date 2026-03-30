@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
-    // Veritabanında tam adı ile ara (normalize olmadan kaydedildiği gibi)
+    // Veritabanında trim'lenmiş adı ile ara
     const existing = await withRateLimitRetry(
       () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: normalizedFileName }, null, 1),
       'Duplicate check'

@@ -7,17 +7,20 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 export default function MainCategoryManager({ mainCategories, onCategoriesChange }) {
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryAbbr, setNewCategoryAbbr] = useState('');
+  const [newCategoryDesc, setNewCategoryDesc] = useState('');
   const [editingCategory, setEditingCategory] = useState(null);
   const [editingName, setEditingName] = useState('');
   const [editingAbbr, setEditingAbbr] = useState('');
+  const [editingDesc, setEditingDesc] = useState('');
   const [showEditDialog, setShowEditDialog] = useState(false);
 
   const handleAddCategory = () => {
     if (newCategoryName.trim() && !mainCategories[newCategoryName]) {
-      const newCat = { name: newCategoryName.trim(), abbreviation: newCategoryAbbr.trim() || null };
+      const newCat = { name: newCategoryName.trim(), abbreviation: newCategoryAbbr.trim() || null, description: newCategoryDesc.trim() || null };
       onCategoriesChange({ ...mainCategories, [newCategoryName]: newCat });
       setNewCategoryName('');
       setNewCategoryAbbr('');
+      setNewCategoryDesc('');
     }
   };
 
@@ -25,7 +28,7 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
     const newName = editingName.trim();
     if (!newName) return;
 
-    if (newName === editingCategory && editingAbbr === (mainCategories[editingCategory]?.abbreviation || '')) {
+    if (newName === editingCategory && editingAbbr === (mainCategories[editingCategory]?.abbreviation || '') && editingDesc === (mainCategories[editingCategory]?.description || '')) {
       setShowEditDialog(false);
       setEditingCategory(null);
       return;
@@ -37,8 +40,7 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
     }
 
     const updated = { ...mainCategories };
-    const oldData = updated[editingCategory];
-    const newData = { name: newName, abbreviation: editingAbbr.trim() || null };
+    const newData = { name: newName, abbreviation: editingAbbr.trim() || null, description: editingDesc.trim() || null };
     updated[newName] = newData;
     if (newName !== editingCategory) delete updated[editingCategory];
     onCategoriesChange(updated);
@@ -71,6 +73,7 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
             {categories.map(cat => {
               const catData = mainCategories[cat];
               const abbr = catData?.abbreviation || null;
+              const desc = catData?.description || null;
               return (
               <div key={cat} className="flex items-center justify-between p-4 hover:bg-muted/20 transition-colors">
                 <div className="flex items-center gap-3">
@@ -79,7 +82,10 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
                   </div>
                   <div className="flex flex-col gap-0.5">
                     <span className="font-medium">{cat}</span>
-                    {abbr && <span className="text-xs text-muted-foreground">({abbr})</span>}
+                    <div className="flex items-center gap-2">
+                      {abbr && <span className="text-xs text-muted-foreground">({abbr})</span>}
+                      {desc && <span className="text-xs text-muted-foreground italic">{desc}</span>}
+                    </div>
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -90,6 +96,7 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
                       setEditingCategory(cat); 
                       setEditingName(cat); 
                       setEditingAbbr(abbr || '');
+                      setEditingDesc(desc || '');
                       setShowEditDialog(true); 
                     }}
                     className="text-muted-foreground hover:text-foreground"
@@ -112,8 +119,8 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
         </div>
       )}
 
-      <div className="p-4 border border-primary/20 rounded-lg bg-primary/5">
-         <p className="text-sm font-semibold mb-3">Yeni Ana Tür Ekle</p>
+      <div className="p-4 border border-primary/20 rounded-lg bg-primary/5 space-y-3">
+         <p className="text-sm font-semibold">Yeni Ana Tür Ekle</p>
          <div className="flex gap-2 flex-wrap">
            <Input 
              placeholder="Ana tür adı (örn: Trafik, Sağlık)..." 
@@ -129,6 +136,15 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
              className="text-sm w-20"
              onKeyPress={(e) => { if (e.key === 'Enter') handleAddCategory(); }}
              maxLength="2"
+           />
+         </div>
+         <div className="flex gap-2">
+           <Input 
+             placeholder="Açıklama (örn: Tamamlayıcı Sağlık, Ferdi Kaza)..." 
+             value={newCategoryDesc} 
+             onChange={(e) => setNewCategoryDesc(e.target.value)} 
+             className="text-sm flex-1"
+             onKeyPress={(e) => { if (e.key === 'Enter') handleAddCategory(); }}
            />
            <Button onClick={handleAddCategory} className="gap-1 shrink-0">
              <Plus className="w-4 h-4" /> Ekle
@@ -153,13 +169,22 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
               />
             </div>
             <div>
-              <label className="text-sm font-medium mb-2 block">Kısaltma (Açılımı)</label>
+              <label className="text-sm font-medium mb-2 block">Kısaltma</label>
               <Input 
                 value={editingAbbr}
                 onChange={(e) => setEditingAbbr(e.target.value.toUpperCase())}
                 placeholder="T, K, S, vb. (1-2 harf)"
                 onKeyPress={(e) => { if (e.key === 'Enter') handleRenameCategory(); }}
                 maxLength="2"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-2 block">Açıklama (İsteğe Bağlı)</label>
+              <Input 
+                value={editingDesc}
+                onChange={(e) => setEditingDesc(e.target.value)}
+                placeholder="Örn: Tamamlayıcı Sağlık, Ferdi Kaza"
+                onKeyPress={(e) => { if (e.key === 'Enter') handleRenameCategory(); }}
               />
             </div>
           </div>

@@ -45,7 +45,7 @@ const referenceCache = {
   policyTypes: null
 };
 
-const MAX_CONCURRENT_EXTRACTIONS = 5;
+const MAX_CONCURRENT_EXTRACTIONS = 3;
 
 const getReferenceData = async (base44, forceRefresh = false) => {
   const now = Date.now();

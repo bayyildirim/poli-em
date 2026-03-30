@@ -83,22 +83,25 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
-    const existing = await withRateLimitRetry(
-      () => base44.asServiceRole.entities.PolicyRecord.filter({
-        file_name: fileName,
-      }, null, 1),
-      'Duplicate check'
+    // Sistemdeki tüm dosyaları bir kere çek (watcher batch kontrol sonrası bile
+    // double-check için, ayrıca single yükleme istekleri için)
+    const allRecords = await withRateLimitRetry(
+      () => base44.asServiceRole.entities.PolicyRecord.list(null, 5000),
+      'Full record list'
+    );
+    const existingFileNames = new Set(
+      allRecords
+        .filter(r => r.file_name)
+        .map(r => r.file_name)
     );
 
-    if (existing.length > 0) {
-      // Sistemde bu isimde dosya varsa, tekrar yüklemeyi ve işlemeyi atla.
-      // Bu, watcher'ın cache dosyası silindiğinde veya farklı bir PC'den çalıştırıldığında
-      // binlerce dosyanın baştan yüklenip analiz edilmesini önler.
+    if (existingFileNames.has(fileName)) {
+      const existing = allRecords.find(r => r.file_name === fileName);
       return Response.json({
         success: true,
         skipped: true,
         message: 'Dosya sistemde zaten mevcut, atlandı.',
-        record_id: existing[0].id,
+        record_id: existing.id,
       });
     }
 

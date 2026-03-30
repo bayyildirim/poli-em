@@ -3,13 +3,13 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 const normalizeFilename = (name) => {
   if (!name) return '';
   let normalized = String(name).trim().toLowerCase();
+  // Sadece Türkçe karakterleri kaldır, diğerleri koru (watcher.py ile uyumlu)
   normalized = normalized.replace(/ş/g, 's')
                          .replace(/ğ/g, 'g')
                          .replace(/ü/g, 'u')
                          .replace(/ö/g, 'o')
                          .replace(/ı/g, 'i')
                          .replace(/ç/g, 'c');
-  normalized = normalized.replace(/[^a-z0-9.]/g, '');
   return normalized;
 };
 

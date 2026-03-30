@@ -136,7 +136,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
             <CodeBlock code="pip install watchdog requests" />
           </Step>
 
-          <Step number="3" title="Scripti İndirin">
+          <Step number="3" title="Watcher Scriptini İndir">
             <Button onClick={downloadScript} className="gap-2">
               <Download className="w-4 h-4" />
               {watcherVersion} indir

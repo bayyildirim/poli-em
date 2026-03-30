@@ -29,7 +29,7 @@ SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatab
 SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
 HEARTBEAT_URL = "https://pdf-pulse-track.base44.app/api/functions/watcherHeartbeat"
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
-WATCHER_VERSION = "watcher-v2026.03.30-2"
+WATCHER_VERSION = "watcher-v2026.03.30-3"
 HEARTBEAT_INTERVAL = 60  # saniye
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
 print(f"[INIT] Cache file path: {CACHE_FILE}")

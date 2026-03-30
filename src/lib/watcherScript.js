@@ -231,7 +231,7 @@ class PDFEventHandler(FileSystemEventHandler):
 
 
 def scan_and_sync(watched_folders, folder_branch_map):
-    print("\n" + "=" * 60, flush=True)
+    print("\\n" + "=" * 60, flush=True)
     print("BAŞLANGIÇ TARAMASI", flush=True)
     print("=" * 60, flush=True)
 

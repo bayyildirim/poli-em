@@ -453,40 +453,39 @@ def scan_and_sync(watched_folders, folder_branch_map):
          existing_file_names_set = get_existing_file_names(check_names)
          print(f"[INFO] ✓ Sunucudan {len(existing_file_names_set)} mevcut dosya bulundu")
 
-     # Şimdi her dosyayı kontrol et ve gerekenleri yükle
-     for folder_path in watched_folders:
+     # Pending uploads'ı files_to_check'den oluştur (cache kontrolü yapıldığı için hızlı)
+     for pdf, resolved_path, signature in files_to_check:
          try:
-             if not os.path.exists(folder_path):
-                 continue
+             # Folder map'tan branch ID'yi bul
+             folder_path = normalize_path(str(pdf.parent))
+             branch_id = folder_branch_map.get(folder_path)
 
-             branch_id = folder_branch_map.get(normalize_path(folder_path))
+             # Eğer tam match yoksa parent folderları kontrol et
              if not branch_id:
+                 parent = pdf.parent
+                 for _ in range(5):
+                     parent = parent.parent
+                     parent_normalized = normalize_path(str(parent))
+                     if parent_normalized in folder_branch_map:
+                         branch_id = folder_branch_map[parent_normalized]
+                         break
+
+             if not branch_id:
+                 errors.append(f"Branch bulunamadı: {pdf.name}")
                  continue
 
-             pdf_files = list(Path(folder_path).rglob('*.pdf'))
+             # Toplu kontrol setinde var mı kontrol et
+             normalized_pdf_name = normalize_filename(pdf.name)
+             if normalized_pdf_name in existing_file_names_set:
+                 updated_scan_cache[resolved_path] = signature
+                 continue  # Sunucuda var, atla
 
-             for pdf in pdf_files:
-                 try:
-                     resolved_path = str(pdf.resolve())
-                     signature = get_file_signature(str(pdf))
-                 except Exception as e:
-                     print(f"       ✗ {pdf.name} ({str(e)[:30]})")
-                     errors.append(f"İmza alınamadı: {pdf.name}")
-                     continue
-
-                 # Toplu kontrol setinde var mı kontrol et
-                 normalized_pdf_name = normalize_filename(pdf.name)
-                 if normalized_pdf_name in existing_file_names_set:
-                     updated_scan_cache[resolved_path] = signature
-                     skipped_files += 1
-                     continue  # Sessizce atla
-
-                 # Dosya sunucuda yoksa queue'ye ekle
-                 pending_uploads.append((str(pdf), branch_id, resolved_path, signature))
+             # Dosya sunucuda yoksa queue'ye ekle
+             pending_uploads.append((str(pdf), branch_id, resolved_path, signature))
 
          except Exception as e:
-             print(f"[ERROR] {folder_path} işlenirken hata: {e}")
-             errors.append(f"{folder_path}: {str(e)}")
+             print(f"[ERROR] {pdf.name} işlenirken hata: {e}")
+             errors.append(f"{pdf.name}: {str(e)}")
 
     # Toplu yükleme: Parallel batch uploads
     if len(pending_uploads) > 0:

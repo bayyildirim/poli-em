@@ -6,14 +6,18 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 
 export default function MainCategoryManager({ mainCategories, onCategoriesChange }) {
   const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryAbbr, setNewCategoryAbbr] = useState('');
   const [editingCategory, setEditingCategory] = useState(null);
   const [editingName, setEditingName] = useState('');
+  const [editingAbbr, setEditingAbbr] = useState('');
   const [showEditDialog, setShowEditDialog] = useState(false);
 
   const handleAddCategory = () => {
     if (newCategoryName.trim() && !mainCategories[newCategoryName]) {
-      onCategoriesChange({ ...mainCategories, [newCategoryName]: [] });
+      const newCat = { name: newCategoryName.trim(), abbreviation: newCategoryAbbr.trim() || null };
+      onCategoriesChange({ ...mainCategories, [newCategoryName]: newCat });
       setNewCategoryName('');
+      setNewCategoryAbbr('');
     }
   };
 
@@ -21,20 +25,22 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
     const newName = editingName.trim();
     if (!newName) return;
 
-    if (newName === editingCategory) {
+    if (newName === editingCategory && editingAbbr === (mainCategories[editingCategory]?.abbreviation || '')) {
       setShowEditDialog(false);
       setEditingCategory(null);
       return;
     }
 
-    if (mainCategories[newName]) {
+    if (newName !== editingCategory && mainCategories[newName]) {
       alert("Bu isimde bir ana tür zaten var.");
       return;
     }
 
     const updated = { ...mainCategories };
-    updated[newName] = updated[editingCategory];
-    delete updated[editingCategory];
+    const oldData = updated[editingCategory];
+    const newData = { name: newName, abbreviation: editingAbbr.trim() || null };
+    updated[newName] = newData;
+    if (newName !== editingCategory) delete updated[editingCategory];
     onCategoriesChange(updated);
     setShowEditDialog(false);
     setEditingCategory(null);
@@ -62,19 +68,30 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
             <p className="text-sm font-semibold">Tanımlı Ana Türler ({categories.length})</p>
           </div>
           <div className="divide-y divide-border">
-            {categories.map(cat => (
+            {categories.map(cat => {
+              const catData = mainCategories[cat];
+              const abbr = catData?.abbreviation || null;
+              return (
               <div key={cat} className="flex items-center justify-between p-4 hover:bg-muted/20 transition-colors">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                    <span className="text-primary font-semibold text-sm">{cat.charAt(0).toUpperCase()}</span>
+                    <span className="text-primary font-semibold text-sm">{abbr || cat.charAt(0).toUpperCase()}</span>
                   </div>
-                  <span className="font-medium">{cat}</span>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-medium">{cat}</span>
+                    {abbr && <span className="text-xs text-muted-foreground">({abbr})</span>}
+                  </div>
                 </div>
                 <div className="flex gap-2">
                   <Button 
                     variant="ghost" 
                     size="sm"
-                    onClick={() => { setEditingCategory(cat); setEditingName(cat); setShowEditDialog(true); }}
+                    onClick={() => { 
+                      setEditingCategory(cat); 
+                      setEditingName(cat); 
+                      setEditingAbbr(abbr || '');
+                      setShowEditDialog(true); 
+                    }}
                     className="text-muted-foreground hover:text-foreground"
                   >
                     <Edit2 className="w-4 h-4" />
@@ -87,28 +104,37 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
                   >
                     <Trash2 className="w-4 h-4" />
                   </Button>
-                </div>
-              </div>
-            ))}
+                  </div>
+                  </div>
+                  );
+                  })}
           </div>
         </div>
       )}
 
       <div className="p-4 border border-primary/20 rounded-lg bg-primary/5">
-        <p className="text-sm font-semibold mb-3">Yeni Ana Tür Ekle</p>
-        <div className="flex gap-2">
-          <Input 
-            placeholder="Ana tür adı (örn: Araç Sigortaları, Sağlık Sigortaları)..." 
-            value={newCategoryName} 
-            onChange={(e) => setNewCategoryName(e.target.value)} 
-            className="text-sm"
-            onKeyPress={(e) => { if (e.key === 'Enter') handleAddCategory(); }}
-          />
-          <Button onClick={handleAddCategory} className="gap-1 shrink-0">
-            <Plus className="w-4 h-4" /> Ekle
-          </Button>
-        </div>
-      </div>
+         <p className="text-sm font-semibold mb-3">Yeni Ana Tür Ekle</p>
+         <div className="flex gap-2 flex-wrap">
+           <Input 
+             placeholder="Ana tür adı (örn: Trafik, Sağlık)..." 
+             value={newCategoryName} 
+             onChange={(e) => setNewCategoryName(e.target.value)} 
+             className="text-sm flex-1 min-w-40"
+             onKeyPress={(e) => { if (e.key === 'Enter') handleAddCategory(); }}
+           />
+           <Input 
+             placeholder="Kısaltma (örn: T, S)..." 
+             value={newCategoryAbbr} 
+             onChange={(e) => setNewCategoryAbbr(e.target.value.toUpperCase())} 
+             className="text-sm w-20"
+             onKeyPress={(e) => { if (e.key === 'Enter') handleAddCategory(); }}
+             maxLength="2"
+           />
+           <Button onClick={handleAddCategory} className="gap-1 shrink-0">
+             <Plus className="w-4 h-4" /> Ekle
+           </Button>
+         </div>
+       </div>
 
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
         <DialogContent>
@@ -124,6 +150,16 @@ export default function MainCategoryManager({ mainCategories, onCategoriesChange
                 placeholder="Ana tür adı girin"
                 onKeyPress={(e) => { if (e.key === 'Enter') handleRenameCategory(); }}
                 autoFocus
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-2 block">Kısaltma (Açılımı)</label>
+              <Input 
+                value={editingAbbr}
+                onChange={(e) => setEditingAbbr(e.target.value.toUpperCase())}
+                placeholder="T, K, S, vb. (1-2 harf)"
+                onKeyPress={(e) => { if (e.key === 'Enter') handleRenameCategory(); }}
+                maxLength="2"
               />
             </div>
           </div>

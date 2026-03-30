@@ -62,14 +62,19 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Küçük harfli kayıtları güncelle
+    // Küçük harfli kayıtları güncelle (rate limit'e takılmamak için gecikme)
     let updatedCount = 0;
-    for (const update of updates) {
+    for (let i = 0; i < updates.length; i++) {
+      const update = updates[i];
       try {
         await base44.asServiceRole.entities.PolicyRecord.update(update.id, {
           file_name: update.new_file_name
         });
         updatedCount++;
+        // Her 5. güncellemeden sonra kısa bekle
+        if ((i + 1) % 5 === 0) {
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
       } catch (e) {
         console.error(`Failed to update record ${update.id}:`, e.message);
       }

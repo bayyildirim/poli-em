@@ -816,6 +816,33 @@ JSON formatında döndür:
       }
     }
 
+    // Zeyil/ilave poliçelerde başlangıç tarihini tanzim tarihinden çek
+    // Kontrol: Şablonun AI notunda "başlangıç tarihini tanzim" yazısı varsa veya zeyil türü tanınıyorsa
+    const isZeyilOrIlave = zeyilAdiNorm && (
+      zeyilAdiNorm.includes('zeyil') || 
+      zeyilAdiNorm.includes('iptal') ||
+      zeyilAdiNorm.includes('ilave') ||
+      zeyilAdiNorm.includes('plaka') ||
+      zeyilAdiNorm.includes('adres') ||
+      zeyilAdiNorm.includes('bedel') ||
+      zeyilAdiNorm.includes('vade') ||
+      zeyilAdiNorm.includes('tecdit') ||
+      zeyilAdiNorm.includes('sigortalı')
+    );
+
+    const aiPromptMentionsTanzim = matchedTemplate?.ai_prompt && 
+      (matchedTemplate.ai_prompt.toLocaleLowerCase('tr-TR').includes('tanzim') ||
+       matchedTemplate.ai_prompt.toLocaleLowerCase('tr-TR').includes('düzenleme') ||
+       matchedTemplate.ai_prompt.toLocaleLowerCase('tr-TR').includes('başlangıç tarihini'));
+
+    if (isZeyilOrIlave && aiPromptMentionsTanzim) {
+      const duzenleme = normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
+      if (hasMeaningfulValue(duzenleme)) {
+        normalizedData.baslangic_tarihi = duzenleme;
+        normalizedData['başlangıç_tarihi'] = duzenleme;
+      }
+    }
+
     const latestRecordBeforeComplete = await getPolicyRecord(base44, record_id);
     if (isStaleRerun(latestRecordBeforeComplete, rerun_batch_id)) {
       return Response.json({

@@ -5,6 +5,24 @@ const normalizeFilename = (name) => {
   return name.trim().toLowerCase();
 };
 
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+const listWithRetry = async (base44, maxRetries = 3) => {
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      return await base44.asServiceRole.entities.PolicyRecord.list(null, 10000) || [];
+    } catch (error) {
+      if (attempt < maxRetries - 1 && (error.status === 429 || String(error.message).includes('Rate limit'))) {
+        const delay = 2000 * (attempt + 1);
+        console.warn(`List retry ${attempt + 1}/${maxRetries}, delay ${delay}ms`);
+        await wait(delay);
+        continue;
+      }
+      throw error;
+    }
+  }
+};
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   
@@ -14,8 +32,8 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Admin access required' }, { status: 403 });
     }
 
-    // Tüm kayıtları al
-    const allRecords = await base44.asServiceRole.entities.PolicyRecord.list(null, 10000) || [];
+    // Tüm kayıtları al (retry ile)
+    const allRecords = await listWithRetry(base44);
     
     // Normalize adlara göre grup oluştur
     const groupsByNormalizedName = new Map();

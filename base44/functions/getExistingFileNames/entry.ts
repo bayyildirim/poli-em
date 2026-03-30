@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
     }
 
     // Tüm dosya adlarını bir kere getir, memory'de kontrol et (hem normalize hem orijinal)
-    const allRecords = await base44.asServiceRole.entities.PolicyRecord.list() || [];
+    const allRecords = await base44.asServiceRole.entities.PolicyRecord.list(null, 5000) || [];
     const existingNormalizedNames = new Set(
       allRecords
         .filter(r => r.file_name)

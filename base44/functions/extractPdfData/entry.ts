@@ -817,17 +817,12 @@ JSON formatında döndür:
     }
 
     // Zeyil/ilave poliçelerde başlangıç tarihini tanzim tarihinden çek
-    // "Poliçe" türü olmayan (İptal, Plaka Değişikliği vb.) ve şablonun notunda tanzim/düzenleme yazısı varsa
+    // "Poliçe" türü olmayan (İptal, Plaka Değişikliği vb.) tüm zeyillerde otomatik uygulanır
     const isNotMainPolicy = normalizedData.police_zeyil_adi && 
       normalizedData.police_zeyil_adi.toLocaleLowerCase('tr-TR') !== 'poliçe' &&
       normalizedData.police_zeyil_adi.toLocaleLowerCase('tr-TR') !== 'police';
 
-    const aiPromptMentionsTanzim = matchedTemplate?.ai_prompt && 
-      (matchedTemplate.ai_prompt.toLocaleLowerCase('tr-TR').includes('tanzim') ||
-       matchedTemplate.ai_prompt.toLocaleLowerCase('tr-TR').includes('düzenleme') ||
-       matchedTemplate.ai_prompt.toLocaleLowerCase('tr-TR').includes('başlangıç tarihini'));
-
-    if (isNotMainPolicy && aiPromptMentionsTanzim) {
+    if (isNotMainPolicy) {
       const duzenleme = normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
       if (hasMeaningfulValue(duzenleme)) {
         normalizedData.baslangic_tarihi = duzenleme;

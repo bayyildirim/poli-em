@@ -24,7 +24,19 @@ Deno.serve(async (req) => {
     const agentToken = req.headers.get('x-watcher-token');
     const expectedToken = Deno.env.get('AGENT_SECRET_TOKEN');
 
-    if (!agentToken || agentToken !== expectedToken) {
+    if (!expectedToken) {
+      return Response.json({ error: 'AGENT_SECRET_TOKEN missing' }, { status: 500 });
+    }
+
+    if (!agentToken) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const normalizedAgentToken = agentToken.trim();
+    const normalizedExpectedToken = expectedToken.trim();
+
+    if (normalizedAgentToken !== normalizedExpectedToken) {
+      console.error('getWatcherConfig token mismatch');
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

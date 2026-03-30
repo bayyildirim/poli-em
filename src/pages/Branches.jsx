@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Plus, GitBranch, Pencil, Trash2, FolderOpen, X, Power } from 'lucide-react';
+import { Plus, GitBranch, Pencil, Trash2, FolderOpen, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 
 export default function Branches() {
@@ -131,25 +132,18 @@ export default function Branches() {
                         <GitBranch className={`w-5 h-5 ${b.is_active !== false ? 'text-primary' : 'text-muted-foreground'}`} />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <p className={`font-semibold ${b.is_active === false ? 'text-muted-foreground line-through' : ''}`}>{b.name}</p>
-                          <Badge variant={b.is_active !== false ? "default" : "secondary"} className="text-[10px]">
-                            {b.is_active !== false ? 'Aktif' : 'Pasif'}
-                          </Badge>
-                        </div>
+                        <p className={`font-semibold ${b.is_active === false ? 'text-muted-foreground line-through' : ''}`}>{b.name}</p>
                         {b.code && <p className="text-xs text-muted-foreground">{b.code}</p>}
                       </div>
                     </div>
-                    <div className="flex gap-2">
-                      <Button 
-                        size="sm" 
-                        variant={b.is_active !== false ? "outline" : "default"}
-                        className={b.is_active !== false ? 'text-green-600 border-green-200 hover:bg-green-50' : 'bg-green-600 hover:bg-green-700 text-white'}
-                        onClick={() => toggleActive(b)}
-                      >
-                        <Power className="w-3.5 h-3.5 mr-1.5" />
-                        {b.is_active !== false ? 'Aktif' : 'Pasif'}
-                      </Button>
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2 px-3 py-2 bg-muted/30 rounded-lg">
+                        <span className="text-xs font-medium text-muted-foreground">{b.is_active !== false ? 'Aktif' : 'Pasif'}</span>
+                        <Switch 
+                          checked={b.is_active !== false} 
+                          onCheckedChange={() => toggleActive(b)}
+                        />
+                      </div>
                       <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openModal(b)}>
                         <Pencil className="w-4 h-4" />
                       </Button>

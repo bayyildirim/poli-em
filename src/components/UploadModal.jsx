@@ -59,21 +59,32 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
   const filterDuplicates = async (newFiles) => {
     setChecking(true);
     try {
-      const existingNames = await withRateLimitRetry(async () => {
-        const records = await base44.entities.PolicyRecord.list('', 10000);
-        return new Set(records.map(r => r.file_name));
+      const fileNamesSet = new Set(newFiles.map(f => f.name));
+      const existingRecords = await withRateLimitRetry(async () => {
+        // Batch kontrolü — yüklenecek dosyalar içinde olan kayıtları ara
+        const records = await base44.entities.PolicyRecord.filter(
+          { file_name: Array.from(fileNamesSet) },
+          null,
+          Math.min(newFiles.length, 1000)
+        ).catch(() => []);
+        return new Set(records?.map(r => r.file_name) || []);
       });
 
-      const filtered = newFiles.filter(f => !existingNames.has(f.name));
+      const filtered = newFiles.filter(f => !existingRecords.has(f.name));
       const duplicateCount = newFiles.length - filtered.length;
 
-      if (duplicateCount > 0) {
-        toast.info(`${duplicateCount} dosya zaten sistemde var, ${filtered.length} yeni dosya eklendi`);
+      if (filtered.length === 0) {
+        toast.warning(`Seçilen ${newFiles.length} dosyanın tümü sistemde zaten var`);
+      } else if (duplicateCount > 0) {
+        toast.info(`${duplicateCount} dosya zaten var, ${filtered.length} yeni dosya eklendi`);
       }
 
-      setFiles(prev => [...prev, ...filtered]);
+      if (filtered.length > 0) {
+        setFiles(prev => [...prev, ...filtered]);
+      }
     } catch (err) {
       console.error('Kontrol hatası:', err);
+      toast.error('Dosya kontrol edilirken hata oluştu, yine de ekleniyor');
       setFiles(prev => [...prev, ...newFiles]);
     } finally {
       setChecking(false);

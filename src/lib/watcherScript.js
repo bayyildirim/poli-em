@@ -602,9 +602,12 @@ def main():
     except KeyboardInterrupt:
         print("\\n[INFO] Kapatılıyor...")
         observer.stop()
-    
-    observer.join()
-    print("[OK] Script durduruldu.")
+    except Exception as e:
+        print(f"\\n[ERROR] Beklenmedik hata: {e}")
+        observer.stop()
+    finally:
+        observer.join()
+        print("[OK] Script durduruldu.")
 
 if __name__ == '__main__':
     main()

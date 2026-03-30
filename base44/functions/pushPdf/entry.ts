@@ -83,17 +83,45 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
+    const fileSize = file.size;
     const existing = await withRateLimitRetry(
       () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: fileName }, null, 1),
       'Duplicate check'
     );
 
     if (existing.length > 0) {
+      const existingRecord = existing[0];
+      // Dosya boyutu aynıysa atla, farklıysa güncelle
+      if (existingRecord.file_size === fileSize) {
+        return Response.json({
+          success: true,
+          skipped: true,
+          message: 'Dosya sistemde zaten mevcut, atlandı.',
+          record_id: existingRecord.id,
+        });
+      }
+      
+      // Dosya değişmişse, file_url'i güncelle ve reprocess et
+      const { file_url } = await withRateLimitRetry(
+        () => base44.asServiceRole.integrations.Core.UploadFile({ file }),
+        'File upload'
+      );
+      
+      await withRateLimitRetry(
+        () => base44.asServiceRole.entities.PolicyRecord.update(existingRecord.id, {
+          file_url,
+          file_size: fileSize,
+          extraction_status: 'pending',
+          extraction_error: null
+        }),
+        'Update record'
+      );
+      
       return Response.json({
         success: true,
-        skipped: true,
-        message: 'Dosya sistemde zaten mevcut, atlandı.',
-        record_id: existing[0].id,
+        updated: true,
+        message: 'Dosya değiştirildi, yeniden işleme alındı.',
+        record_id: existingRecord.id,
       });
     }
 

@@ -400,15 +400,27 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       let numericValue = typeof value === 'number' ? value : parseFloat(String(value).replace(/,/g, '.'));
       if (isNaN(numericValue)) numericValue = 0;
       
+      // Döviz kurunu uygula
+      const kur = typeof record.extracted_data?.kur === 'number' && record.extracted_data.kur > 1
+        ? record.extracted_data.kur
+        : 1;
+      const paraBirimi = String(record.extracted_data?.para_birimi || 'TRY').trim().toUpperCase();
+      numericValue = numericValue * kur;
+      
       const zeyilStatus = String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR');
       if (zeyilStatus.includes('iptal')) {
         numericValue = -Math.abs(numericValue);
       }
       
+      const formatted = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.abs(numericValue));
+      const currencyBadge = paraBirimi !== 'TRY' && paraBirimi !== 'TL'
+        ? <span className="ml-1 text-xs text-blue-500 font-semibold">({paraBirimi} × {kur})</span>
+        : null;
+
       if (numericValue < 0) {
-        return <span className="text-red-600 font-bold">-{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.abs(numericValue))}</span>;
+        return <span className="text-red-600 font-bold">-{formatted}{currencyBadge}</span>;
       }
-      return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(numericValue);
+      return <span>{formatted}{currencyBadge}</span>;
     }
     if (f?.type === 'date') {
       try {

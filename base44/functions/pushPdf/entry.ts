@@ -2,15 +2,9 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const normalizeFilename = (name) => {
   if (!name) return '';
-  let normalized = String(name).trim().toLowerCase();
-  // Sadece Türkçe karakterleri kaldır, diğerleri koru (watcher.py ile uyumlu)
-  normalized = normalized.replace(/ş/g, 's')
-                         .replace(/ğ/g, 'g')
-                         .replace(/ü/g, 'u')
-                         .replace(/ö/g, 'o')
-                         .replace(/ı/g, 'i')
-                         .replace(/ç/g, 'c');
-  return normalized;
+  // Watcher.py ile uyumlu: Unicode NFD + ASCII encode
+  const nfd = name.trim().toLowerCase().normalize('NFD');
+  return nfd.split('').map(c => c.charCodeAt(0) < 128 ? c : '').join('');
 };
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

@@ -620,24 +620,40 @@ def scan_and_sync(watched_folders, folder_branch_map):
 # ============================================================================
 
 def load_config():
-    try:
-        print("[INFO] Sunucudan yapılandırma indiriliyor...")
-        response = requests.get(
-            CONFIG['config_url'],
-            headers={'X-Watcher-Token': CONFIG['agent_token']},
-            timeout=10
-        )
-        
-        if response.status_code != 200:
+    for attempt in range(4):
+        try:
+            print("[INFO] Sunucudan yapılandırma indiriliyor...")
+            response = requests.get(
+                CONFIG['config_url'],
+                headers={'X-Watcher-Token': CONFIG['agent_token']},
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                config_data = response.json()
+                print(f"[OK] {len(config_data.get('branches', []))} şube bulundu")
+                return config_data
+            
+            if response.status_code == 429 or "rate limit" in response.text.lower():
+                if attempt < 3:
+                    delay = 2000 * (attempt + 1)
+                    print(f"[RETRY] Rate limit, {delay}ms sonra yeniden dene...")
+                    time.sleep(delay / 1000)
+                    continue
+            
             print(f"[ERROR] Yapılandırma indirilemedi: {response.status_code}")
             return None
-        
-        config_data = response.json()
-        print(f"[OK] {len(config_data.get('branches', []))} şube bulundu")
-        return config_data
-    except Exception as e:
-        print(f"[ERROR] Yapılandırma indirme hatası: {e}")
-        return None
+            
+        except Exception as e:
+            if attempt < 3:
+                delay = 1000 * (attempt + 1)
+                print(f"[RETRY] Hata ({str(e)[:30]}), {delay}ms sonra yeniden dene...")
+                time.sleep(delay / 1000)
+                continue
+            print(f"[ERROR] Yapılandırma indirme hatası: {e}")
+            return None
+    
+    return None
 
 def get_server_files():
     try:

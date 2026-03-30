@@ -1095,13 +1095,10 @@ export default function Policies() {
                           displayValue = values.length > 0 ? displayValue.substring(0, 50) : "—";
                         }
 
-                        const paraBirimi = isPrimGroup ? String(r.extracted_data?.['para_birimi'] || 'TRY').trim().toUpperCase() : 'TRY';
-                        const isDovizli = isPrimGroup && !['TRY', 'TL', 'TR'].includes(paraBirimi);
-
                         return (
                           <td key={group.label} className={`py-2 px-1 md:py-3 md:px-3 lg:py-4 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'}`}>
                             <span
-                              className={`block pr-1 truncate ${isPrimGroup && displayValue !== '—' ? `font-semibold text-[13px] lg:text-lg md:text-right ${isDovizli ? 'text-blue-600' : 'text-slate-900'}` : 'text-[11px] lg:text-sm'} ${!isPrimGroup && values.length === 0 ? "text-slate-400" : !isPrimGroup ? "text-slate-700" : ""}`}
+                              className={`block pr-1 truncate ${isPrimGroup && displayValue !== '—' ? `font-semibold text-[13px] lg:text-lg md:text-right text-slate-900` : 'text-[11px] lg:text-sm'} ${!isPrimGroup && values.length === 0 ? "text-slate-400" : !isPrimGroup ? "text-slate-700" : ""}`}
                               title={values.length > 0 ? String(values[0]) : undefined}
                             >
                               {displayValue}

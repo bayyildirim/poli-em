@@ -29,7 +29,7 @@ SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatab
 SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
 HEARTBEAT_URL = "https://pdf-pulse-track.base44.app/api/functions/watcherHeartbeat"
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
-WATCHER_VERSION = "watcher-v2026.03.30-3"
+WATCHER_VERSION = "watcher-v2026.03.30-4"
 HEARTBEAT_INTERVAL = 60  # saniye
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
 print(f"[INIT] Cache file path: {CACHE_FILE}")
@@ -799,7 +799,7 @@ def main():
      print("=" * 60)
 
      print("[INFO] Sunucu başlangıç için bekleniyor...")
-     time.sleep(5)
+     time.sleep(8)
 
      config_data = load_config()
     if not config_data:
@@ -855,7 +855,7 @@ def main():
                         "watched_folders": len(watched_folders)
                     },
                     headers={'X-Watcher-Token': CONFIG['agent_token']},
-                    timeout=10
+                    timeout=45
                 )
                 print(f"[DEBUG] Response status: {response.status_code}")
                 if response.status_code == 200:

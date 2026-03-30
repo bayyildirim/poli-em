@@ -344,9 +344,13 @@ def main():
     except KeyboardInterrupt:
         print("\n[INFO] Kapatılıyor...", flush=True)
         observer.stop()
+    except Exception as error:
+        print(f"\n[ERROR] Beklenmedik hata: {error}", flush=True)
+        observer.stop()
     finally:
         observer.join()
         print("[OK] Script durduruldu.", flush=True)
+        input("Pencereyi kapatmak için Enter'a basın...")
 
 
 if __name__ == "__main__":

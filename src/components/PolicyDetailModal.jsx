@@ -254,8 +254,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const resetPayload = { 
         extraction_status: 'processing', 
         extracted_data: preservedData,
-        company_id: null,
-        company_name: null,
         policy_type_id: null,
         policy_type_name: null
       };

@@ -43,6 +43,14 @@ _last_request_at = 0.0
 def normalize_path(path):
     return str(Path(path).resolve()).lower()
 
+def normalize_filename(name):
+    """Dosya adını normalize et (whitespace sil, lowercase)"""
+    return str(name).strip().lower()
+
+def to_title_case(name):
+    """Dosya adını UPPERCASE'e dönüştür"""
+    return str(name).strip().upper()
+
 
 def get_branch_id_for_file(file_path, folder_branch_map):
     folder_path = normalize_path(Path(file_path).parent)
@@ -217,16 +225,18 @@ class PDFEventHandler(FileSystemEventHandler):
 # ============================================================================
 
 def upload_pdf_file(file_path, branch_id):
-    try:
-        file_size = os.path.getsize(file_path)
-        if file_size == 0:
-            print(f"[SKIP] Boş dosya: {file_path}")
-            return False
+     try:
+         file_size = os.path.getsize(file_path)
+         if file_size == 0:
+             print(f"[SKIP] Boş dosya: {file_path}")
+             return False
 
-        file_name = os.path.basename(file_path)
-        print(f"[UPLOAD] {file_name} ({file_size / 1024 / 1024:.1f} MB)")
+         file_name = os.path.basename(file_path)
+         # Dosya adını UPPERCASE'e dönüştür (veritabanına kaydedilecek)
+         file_name = to_title_case(file_name.replace('.pdf', '')) + '.pdf'
+         print(f"[UPLOAD] {file_name} ({file_size / 1024 / 1024:.1f} MB)")
 
-        with open(file_path, 'rb') as f:
+         with open(file_path, 'rb') as f:
             files = {'file': (file_name, f, 'application/pdf')}
             data = {'branch_id': branch_id}
             throttle_upload_request()

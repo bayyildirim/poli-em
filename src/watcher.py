@@ -49,8 +49,8 @@ def normalize_filename(name):
     return str(name).strip().lower()
 
 def to_title_case(name):
-    """Dosya adını Title Case'e dönüştür"""
-    return ' '.join(word.capitalize() for word in str(name).strip().split())
+    """Dosya adını UPPERCASE'e dönüştür"""
+    return str(name).strip().upper()
 
 
 def get_branch_id_for_file(file_path, folder_branch_map):

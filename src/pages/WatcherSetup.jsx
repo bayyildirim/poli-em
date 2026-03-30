@@ -45,11 +45,7 @@ const CodeBlock = ({ code, language = 'bash' }) => {
 export default function WatcherSetup() {
   const [watcherVersion, setWatcherVersion] = useState(SCRIPT_VERSION);
 
-  const getSafeWatcherFileName = (version) => {
-    if (!version) return 'watcher.py';
-    const cleaned = String(version).replace(/[^a-zA-Z0-9._-]/g, '_');
-    return `${cleaned}.py`;
-  };
+  const getSafeWatcherFileName = () => 'watcher.py';
   const [branches, setBranches] = useState([]);
   const [selectedBranch, setSelectedBranch] = useState(null);
   const [syncLoading, setSyncLoading] = useState(false);

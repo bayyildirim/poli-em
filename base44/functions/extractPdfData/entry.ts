@@ -281,18 +281,13 @@ Deno.serve(async (req) => {
     const allPolicyTypes = Array.isArray(referenceData.policyTypes) ? referenceData.policyTypes : [];
     const globalCategories = referenceData.globalCategories || [];
 
-    // Mevcut tür geçerli bir kısa "Ana Tür" mü kontrol et
-    let isCurrentTypeValidShort = false;
+    // Şirket VE tür zaten atanmışsa, force_extract dahil hiçbir koşulda yeniden tespit etme
     let currentPt = null;
     if (record.policy_type_id) {
       currentPt = allPolicyTypes.find(pt => pt.id === record.policy_type_id);
-      if (currentPt && globalCategories.some(c => normalizeText(c) === normalizeText(currentPt.name))) {
-        isCurrentTypeValidShort = true;
-      }
     }
 
-    // Eğer tür belli değilse veya AI ile tekrar analiz isteniyorsa ve mevcut tür "Geçersiz/Uzun" bir türse yeniden tespit et!
-    const shouldDetect = !record.policy_type_id || (force_extract && !isCurrentTypeValidShort);
+    const shouldDetect = !record.company_id || !record.policy_type_id;
 
     // EVEN IF we already have a policy_type_id, we MUST detect the document_title if it's missing,
     // because we need it to check against approved templates!

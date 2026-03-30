@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
-import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight, LayoutTemplate } from 'lucide-react';
+import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight, LayoutTemplate, Zap } from 'lucide-react';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -62,6 +62,7 @@ export default function Dashboard() {
   const [descriptionStats, setDescriptionStats] = useState(null);
   const [checkingDescriptions, setCheckingDescriptions] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
+  const [cleanupDupLoading, setCleanupDupLoading] = useState(false);
 
   const mask = (val) => hideNumbers ? '•••••' : val;
 
@@ -75,6 +76,19 @@ export default function Dashboard() {
       toast.error('Sıfırlama hatası: ' + (e?.message || 'Bilinmeyen hata'));
     } finally {
       setResetLoading(false);
+    }
+  };
+
+  const handleCleanupDuplicates = async () => {
+    if (!window.confirm('Küçük harf kaydedilmiş duplicate dosyaları silecektir. Devam etmek istediğinize emin misiniz?')) return;
+    setCleanupDupLoading(true);
+    try {
+      const res = await base44.functions.invoke('cleanupDuplicateRecords', {});
+      toast.success(`${res.data.deleted_count} duplicate kayıt silindi`);
+    } catch (e) {
+      toast.error('Temizleme hatası: ' + (e?.message || 'Bilinmeyen hata'));
+    } finally {
+      setCleanupDupLoading(false);
     }
   };
 
@@ -469,6 +483,11 @@ export default function Dashboard() {
          </div>
          <div className="flex items-center gap-2 flex-wrap">
            <WatcherStatusCard />
+           <Button variant="outline" size="sm" onClick={handleCleanupDuplicates} disabled={cleanupDupLoading} className="text-xs border-orange-200 text-orange-700 hover:bg-orange-50">
+             {cleanupDupLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Zap className="w-4 h-4 mr-1" />}
+             <span className="hidden sm:inline">Duplicates Temizle</span>
+             <span className="sm:hidden">Temizle</span>
+           </Button>
            <Button variant="outline" size="sm" onClick={handleResetAllExtractions} disabled={resetLoading} className="text-xs border-red-200 text-red-700 hover:bg-red-50">
              {resetLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Trash2 className="w-4 h-4 mr-1" />}
              <span className="hidden sm:inline">Tümünü Sıfırla</span>

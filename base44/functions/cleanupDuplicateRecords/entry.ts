@@ -29,22 +29,39 @@ Deno.serve(async (req) => {
     });
 
     // Duplicate kayıtları bul (aynı normalized adla 2+ kayıt)
+    // Küçük harf kaydedilenleri orijinal haline döndür (büyük harf olanı tut)
     const duplicates = [];
     for (const [normalizedName, records] of groupsByNormalizedName.entries()) {
       if (records.length > 1) {
-        // En eski olanı tut, diğerlerini sil
-        const sorted = records.sort((a, b) => 
-          new Date(a.created_date) - new Date(b.created_date)
-        );
+        // Orijinal harfleriyle kaydedilenleri tut (büyük harf olanlar), küçük harflileri sil
+        const hasOriginal = records.some(r => r.file_name !== normalizeFilename(r.file_name));
         
-        for (let i = 1; i < sorted.length; i++) {
-          duplicates.push({
-            id: sorted[i].id,
-            file_name: sorted[i].file_name,
-            created_date: sorted[i].created_date,
-            keep_id: sorted[0].id,
-            keep_file_name: sorted[0].file_name
-          });
+        if (hasOriginal) {
+          // En az bir orijinal harf kaydı var - küçük harflileri sil
+          for (const record of records) {
+            if (record.file_name === normalizeFilename(record.file_name)) {
+              // Bu küçük harf
+              const originalRecord = records.find(r => normalizeFilename(r.file_name) === normalizedName && r.file_name !== normalizeFilename(r.file_name));
+              duplicates.push({
+                id: record.id,
+                file_name: record.file_name,
+                delete_reason: 'lowercase_duplicate'
+              });
+            }
+          }
+        } else {
+          // Tümü küçük harf - en eski olanı tut
+          const sorted = records.sort((a, b) => 
+            new Date(a.created_date) - new Date(b.created_date)
+          );
+          
+          for (let i = 1; i < sorted.length; i++) {
+            duplicates.push({
+              id: sorted[i].id,
+              file_name: sorted[i].file_name,
+              delete_reason: 'duplicate'
+            });
+          }
         }
       }
     }

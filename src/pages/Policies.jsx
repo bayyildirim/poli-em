@@ -332,7 +332,17 @@ export default function Policies() {
     let prim = 0;
     if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
     else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
-    const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
+    
+    let kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
+    
+    // If kur is 1 (not set) but para_birimi is foreign, use default rates
+    if (kur === 1 && data['para_birimi']) {
+      const birimi = String(data['para_birimi'] || '').trim().toUpperCase();
+      if (birimi === 'EUR') kur = 38;
+      else if (birimi === 'USD') kur = 30;
+      else if (birimi === 'GBP') kur = 38;
+    }
+    
     const result = prim * kur;
     // If policy is cancelled, make the premium negative
     const zeyilStatus = String(data['police_zeyil_adi'] || '').toLocaleLowerCase('tr-TR');

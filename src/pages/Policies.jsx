@@ -1095,9 +1095,9 @@ export default function Policies() {
                           displayValue = values.length > 0 ? displayValue.substring(0, 50) : "—";
                         }
 
-                        const rawParaBirimi = isPrimGroup ? r.extracted_data?.['para_birimi'] : null;
-                        const paraBirimi = rawParaBirimi ? String(rawParaBirimi).trim().toUpperCase() : null;
-                        const showCurrency = paraBirimi && !['TRY', 'TL', 'TR'].includes(paraBirimi);
+                        const rawParaBirimi = null;
+                        const paraBirimi = null;
+                        const showCurrency = false;
 
                         return (
                           <td key={group.label} className={`py-2 px-1 md:py-3 md:px-3 lg:py-4 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'}`}>

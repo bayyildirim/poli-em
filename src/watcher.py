@@ -235,7 +235,11 @@ def upload_pdf_file(file_path, branch_id):
         
         # Dosyanın zaten olup olmadığını hızlı kontrol et
         existing = get_existing_file_names([file_name])
-        if normalize_filename(file_name) in existing:
+        normalized_name = normalize_filename(file_name)
+        print(f"[DEBUG-UPL] Dosya: '{file_name}' -> Normalize: '{normalized_name}'")
+        print(f"[DEBUG-UPL] Sunucudan dönen existing: {existing}")
+        
+        if normalized_name in existing:
             print(f"[SKIP] {file_name} sistemde zaten mevcut, atlandı")
             return True
 

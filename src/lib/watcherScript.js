@@ -17,7 +17,7 @@ export function incrementWatcherVersion() {
   if (match) {
     const [, year, month, day, build] = match;
     const newBuild = String(parseInt(build, 10) + 1);
-    WATCHER_VERSION = `watcher-v\${year}.\${month}.\${day}-\${newBuild}`;
+    WATCHER_VERSION = `watcher-v${year}.${month}.${day}-${newBuild}`;
     if (typeof window !== 'undefined') {
       localStorage.setItem(STORAGE_KEY, WATCHER_VERSION);
     }

@@ -51,6 +51,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [isTogglingTemplate, setIsTogglingTemplate] = useState(false);
   const [showCompanyTemplates, setShowCompanyTemplates] = useState(false);
   const [companyTemplates, setCompanyTemplates] = useState([]);
+  const [openTemplateRecord, setOpenTemplateRecord] = useState(null);
 
   useEffect(() => {
     if (!editingField) {
@@ -518,7 +519,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             >
               {value != null && value !== '' ? formatValue(key, value) : 'Veri Yok'}
             </p>
-            <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0 opacity-40 hover:opacity-100 transition-opacity" onClick={(e) => {
+            <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => {
               e.stopPropagation();
               setFieldValues(prev => ({...prev, [key]: value}));
               setEditingField(key);
@@ -591,7 +592,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   <p className="text-[10px] font-semibold text-slate-600 uppercase">Kayıtlı Referans Şablonlar</p>
                   <div className="space-y-1.5">
                     {companyTemplates.map(template => (
-                      <div key={template.id} className="text-[11px] p-2 bg-amber-50 border border-amber-200 rounded text-slate-700">
+                      <div
+                        key={template.id}
+                        className="text-[11px] p-2 bg-amber-50 border border-amber-200 rounded text-slate-700 cursor-pointer hover:bg-amber-100 transition-colors"
+                        onClick={() => setOpenTemplateRecord(template)}
+                        title="Şablonu düzenle"
+                      >
                         <div className="flex items-center gap-1.5 mb-0.5">
                           <span className="bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded text-[9px] font-semibold">
                             {template.template_number}
@@ -809,6 +815,19 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   };
 
   return (
+    <>
+    {openTemplateRecord && (
+      <PolicyDetailModal
+        record={openTemplateRecord}
+        policyTypes={policyTypes}
+        companies={companies}
+        typeGroups={typeGroups}
+        globalMainTypes={globalMainTypes}
+        isTemplateMode={true}
+        onClose={() => setOpenTemplateRecord(null)}
+        onRefresh={onRefresh}
+      />
+    )}
     <Dialog open onOpenChange={onClose}>
       <DialogContent className={showPdf ? "max-w-[98vw] w-[98vw] max-h-[98vh] h-[98vh] flex flex-col overflow-hidden p-4" : "max-w-5xl max-h-[95vh] overflow-y-auto"}>
         <DialogHeader>
@@ -1037,5 +1056,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         </div>
       </DialogContent>
     </Dialog>
+    </>
   );
 }

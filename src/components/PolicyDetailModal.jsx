@@ -518,7 +518,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             >
               {value != null && value !== '' ? formatValue(key, value) : 'Veri Yok'}
             </p>
-            <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => {
+            <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0 opacity-40 hover:opacity-100 transition-opacity" onClick={(e) => {
               e.stopPropagation();
               setFieldValues(prev => ({...prev, [key]: value}));
               setEditingField(key);

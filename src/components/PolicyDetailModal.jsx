@@ -661,8 +661,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       const newName = val.replace('new:', '');
                       const newType = await base44.entities.PolicyType.create({
                         name: newName,
-                        company_id: record.company_id,
-                        company_name: record.company_name,
                         extraction_fields: STANDARD_EXTRACTION_FIELDS
                       });
                       typeId = newType.id;
@@ -692,8 +690,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 <SelectContent>
                   <SelectItem value="none">Yok</SelectItem>
                   {uniqueTypeNames.filter(name => String(name).trim().toLocaleLowerCase('tr-TR') !== 'yok' && String(name).trim().toLocaleLowerCase('tr-TR') !== 'none').map(name => {
-                    const existingPt = policyTypes.find(pt => pt.company_id === record.company_id && pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
-                    const value = existingPt ? existingPt.id : `new:${name}`;
+                   const existingPt = policyTypes.find(pt => pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+                   const value = existingPt ? existingPt.id : `new:${name}`;
                     return (
                       <SelectItem key={value} value={value}>
                         {name}
@@ -702,7 +700,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   })}
                    
                    {record.policy_type_id && !uniqueTypeNames.some(name => {
-                     const existingPt = policyTypes.find(pt => pt.company_id === record.company_id && pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+                     const existingPt = policyTypes.find(pt => pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
                      return existingPt && existingPt.id === record.policy_type_id;
                    }) && (
                      <>
@@ -778,44 +776,16 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     
     setIsCreatingType(true);
     try {
-      let companyIdToUse = selectedCompanyId;
-      let companyNameToUse = '';
-      
-      if (selectedCompanyId === 'new') {
-        if (!newCompanyName.trim()) {
-          toast.error('Lütfen yeni şirket adını girin');
-          setIsCreatingType(false);
-          return;
-        }
-        const newCompany = await base44.entities.Company.create({
-          name: newCompanyName.trim().toUpperCase(),
-          is_active: true
-        });
-        companyIdToUse = newCompany.id;
-        companyNameToUse = newCompany.name;
-      } else if (selectedCompanyId) {
-        const c = companies.find(c => c.id === selectedCompanyId);
-        companyNameToUse = c?.name || '';
-      } else {
-        toast.error('Lütfen bir şirket seçin veya oluşturun');
-        setIsCreatingType(false);
-        return;
-      }
-
-      let typeToAssign = policyTypes.find(pt => pt.company_id === companyIdToUse && pt.name === finalTypeName);
+      let typeToAssign = policyTypes.find(pt => pt.name === finalTypeName);
       
       if (!typeToAssign) {
         typeToAssign = await base44.entities.PolicyType.create({
           name: finalTypeName,
-          company_id: companyIdToUse,
-          company_name: companyNameToUse,
           extraction_fields: STANDARD_EXTRACTION_FIELDS
         });
       }
 
       const updatePayload = {
-        company_id: companyIdToUse,
-        company_name: companyNameToUse,
         policy_type_id: typeToAssign.id,
         policy_type_name: typeToAssign.name
       };

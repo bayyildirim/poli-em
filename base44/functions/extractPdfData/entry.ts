@@ -427,15 +427,14 @@ JSON formatında döndür:
       }
 
       // 2. Şablondan tür gelmediyse, LLM'nin önerdiği tür adını mevcut PolicyType kayıtlarında ara.
-      // YENİ KURAL: Sadece şirkete ait MEVCUT PolicyType kayıtlarında birebir eşleştirme yapılır.
-      // Eşleşme bulunamazsa otomatik oluşturma YOK → pending_type durumuna geçilir.
-      if (!policyType && company && detectionResult.policy_type_name) {
-        const rawTypeName = detectionResult.policy_type_name.trim();
-        const detectedTypeNorm = normalizeText(rawTypeName);
-        const companyPolicyTypes = allPolicyTypes.filter(pt => pt.company_id === company.id);
+       // YENİ KURAL: Küresel PolicyType kayıtlarında birebir eşleştirme yapılır (şirketten bağımsız).
+       // Eşleşme bulunamazsa otomatik oluşturma YOK → pending_type durumuna geçilir.
+       if (!policyType && detectionResult.policy_type_name) {
+         const rawTypeName = detectionResult.policy_type_name.trim();
+         const detectedTypeNorm = normalizeText(rawTypeName);
 
-        // Sadece normalize edilmiş isim ile birebir eşleştirme yap
-        policyType = companyPolicyTypes.find(pt => normalizeText(pt.name) === detectedTypeNorm);
+         // Tüm PolicyType kayıtlarından normalize edilmiş isim ile birebir eşleştirme yap
+         policyType = allPolicyTypes.find(pt => normalizeText(pt.name) === detectedTypeNorm);
 
         if (policyType) {
           console.log(`[EXACT-MATCH TYPE] "${rawTypeName}" → "${policyType.name}" eşleştirildi`);
@@ -474,7 +473,7 @@ JSON formatında döndür:
           extraction_error: 'Şirket veya poliçe türü otomatik olarak tanımlanamadı. Lütfen detaya girerek manuel olarak atayın.'
         }));
         await processNextPendingRecord(base44, record_id);
-        return Response.json({ success: true, message: 'Tür bulunamadı, manuel tanımlama bekleniyor.' });
+        return Response.json({ success: true, message: !policyType ? 'Ana tür bulunamadı, manuel tanımlama bekleniyor.' : 'Şirket bulunamadı.' });
       }
 
       fields = policyType && Array.isArray(policyType.extraction_fields) ? policyType.extraction_fields : [];

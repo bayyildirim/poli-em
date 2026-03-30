@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.03.30-4';
+const DEFAULT_VERSION = 'watcher-v2026.03.30-29';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {
@@ -35,6 +35,7 @@ Bilgisayarınızda arka planda çalışır ve belirlediğiniz klasörleri izler.
 
 import os
 import sys
+import json
 import time
 import threading
 from pathlib import Path
@@ -49,16 +50,53 @@ CONFIG = {
 }
 
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
+GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
 WATCHER_VERSION = "${WATCHER_VERSION}"
+CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
 REQUEST_GAP_SECONDS = 2.5
 _request_lock = threading.Lock()
 _last_request_at = 0.0
+
+
+def normalize_path(path):
+    return str(Path(path).resolve()).lower()
+
+
+def normalize_filename(name):
+    return str(name).strip().lower()
 
 
 def to_upper_pdf_name(file_path):
     file_name = os.path.basename(file_path)
     stem, _ = os.path.splitext(file_name)
     return stem.strip().upper() + ".pdf"
+
+
+def get_file_signature(file_path):
+    stats = os.stat(file_path)
+    return {
+        "size": stats.st_size,
+        "mtime": int(stats.st_mtime),
+    }
+
+
+def load_scan_cache():
+    if not CACHE_FILE.exists():
+        return {}
+
+    try:
+        with open(CACHE_FILE, "r", encoding="utf-8") as file_handle:
+            data = json.load(file_handle)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_scan_cache(cache):
+    temp_file = Path(str(CACHE_FILE) + ".tmp")
+    with open(temp_file, "w", encoding="utf-8") as file_handle:
+        json.dump(cache, file_handle, ensure_ascii=False, indent=2)
+    temp_file.replace(CACHE_FILE)
 
 
 def throttle_upload_request():
@@ -95,7 +133,7 @@ def wait_for_file_ready(file_path, max_wait=10):
 
 def load_config():
     try:
-        print("[INFO] Sunucudan yapılandırma indiriliyor...")
+        print("[INFO] Sunucudan yapılandırma indiriliyor...", flush=True)
         response = requests.get(
             f"{CONFIG['config_url']}?agent_token={CONFIG['agent_token']}",
             headers={"X-Watcher-Token": CONFIG["agent_token"]},
@@ -104,25 +142,48 @@ def load_config():
 
         if response.status_code == 200:
             config_data = response.json()
-            print(f"[OK] {len(config_data.get('branches', []))} şube bulundu")
+            print(f"[OK] {len(config_data.get('branches', []))} şube bulundu", flush=True)
             return config_data
 
-        print(f"[ERROR] Yapılandırma indirilemedi: {response.status_code}")
-        print(response.text[:200])
+        print(f"[ERROR] Yapılandırma indirilemedi: {response.status_code}", flush=True)
+        print(response.text[:200], flush=True)
         return None
     except Exception as error:
-        print(f"[ERROR] Yapılandırma indirme hatası: {error}")
+        print(f"[ERROR] Yapılandırma indirme hatası: {error}", flush=True)
         return None
+
+
+def get_existing_file_names(file_names):
+    if not file_names:
+        return set()
+
+    try:
+        response = requests.post(
+            GET_EXISTING_FILES_URL,
+            json={"file_names": [normalize_filename(name) for name in file_names]},
+            headers={"X-Watcher-Token": CONFIG["agent_token"]},
+            timeout=30,
+        )
+
+        if response.status_code != 200:
+            print(f"[WARN] Dosya kontrol başarısız: {response.status_code}", flush=True)
+            return set()
+
+        data = response.json()
+        return set(normalize_filename(name) for name in data.get("existing_file_names", []))
+    except Exception as error:
+        print(f"[WARN] Dosya kontrol hatası: {error}", flush=True)
+        return set()
 
 
 def upload_pdf_file(file_path, branch_id):
     try:
         if os.path.getsize(file_path) == 0:
-            print(f"[SKIP] Boş dosya: {file_path}")
+            print(f"[SKIP] Boş dosya: {file_path}", flush=True)
             return False
 
         upload_name = to_upper_pdf_name(file_path)
-        print(f"[UPLOAD] {upload_name}")
+        print(f"[UPLOAD] {upload_name}", flush=True)
 
         with open(file_path, "rb") as file_handle:
             throttle_upload_request()
@@ -135,14 +196,14 @@ def upload_pdf_file(file_path, branch_id):
             )
 
         if response.status_code == 200:
-            print(f"[OK] {upload_name} başarıyla yüklendi")
+            print(f"[OK] {upload_name} başarıyla yüklendi", flush=True)
             return True
 
-        print(f"[ERROR] {upload_name} yüklenemedi: {response.status_code}")
-        print(response.text[:200])
+        print(f"[ERROR] {upload_name} yüklenemedi: {response.status_code}", flush=True)
+        print(response.text[:200], flush=True)
         return False
     except Exception as error:
-        print(f"[ERROR] {file_path} işlenirken hata: {error}")
+        print(f"[ERROR] {file_path} işlenirken hata: {error}", flush=True)
         return False
 
 
@@ -162,11 +223,78 @@ class PDFEventHandler(FileSystemEventHandler):
         self.processing.add(file_path)
         try:
             if not wait_for_file_ready(file_path):
-                print(f"[WARN] Dosya hazır olmadı: {os.path.basename(file_path)}")
+                print(f"[WARN] Dosya hazır olmadı: {os.path.basename(file_path)}", flush=True)
                 return
             upload_pdf_file(file_path, self.branch_id)
         finally:
             self.processing.discard(file_path)
+
+
+def scan_and_sync(watched_folders, folder_branch_map):
+    print("\n" + "=" * 60, flush=True)
+    print("BAŞLANGIÇ TARAMASI", flush=True)
+    print("=" * 60, flush=True)
+
+    all_pdfs = []
+    cache = load_scan_cache()
+    updated_cache = dict(cache)
+
+    for folder_path in watched_folders:
+        try:
+            pdf_files = list(Path(folder_path).rglob("*.pdf"))
+            print(f"[SCAN] {folder_path}", flush=True)
+            print(f"       → {len(pdf_files)} PDF dosyası bulundu", flush=True)
+            all_pdfs.extend(pdf_files)
+        except Exception as error:
+            print(f"[ERROR] {folder_path} taranırken hata: {error}", flush=True)
+
+    if not all_pdfs:
+        print("[INFO] Klasörlerde PDF bulunamadı", flush=True)
+        save_scan_cache(updated_cache)
+        return
+
+    print("[INFO] Sunucudaki dosyalar kontrol ediliyor...", flush=True)
+    existing_file_names = get_existing_file_names([pdf.name for pdf in all_pdfs])
+    print(f"[INFO] Sunucuda bulunan eşleşme: {len(existing_file_names)}", flush=True)
+
+    uploaded_count = 0
+    skipped_count = 0
+
+    for pdf in all_pdfs:
+        resolved_path = str(pdf.resolve())
+        signature = get_file_signature(str(pdf))
+
+        if updated_cache.get(resolved_path) == signature:
+            skipped_count += 1
+            continue
+
+        normalized_name = normalize_filename(pdf.name)
+        if normalized_name in existing_file_names:
+            updated_cache[resolved_path] = signature
+            skipped_count += 1
+            print(f"[SKIP] {pdf.name} sistemde zaten mevcut", flush=True)
+            continue
+
+        branch_id = None
+        for parent in [pdf.parent, *pdf.parents]:
+            parent_key = normalize_path(str(parent))
+            if parent_key in folder_branch_map:
+                branch_id = folder_branch_map[parent_key]
+                break
+
+        if not branch_id:
+            print(f"[ERROR] Şube bulunamadı: {pdf.name}", flush=True)
+            continue
+
+        if upload_pdf_file(str(pdf), branch_id):
+            updated_cache[resolved_path] = signature
+            uploaded_count += 1
+
+    print(
+        f"[INFO] Başlangıç taraması tamamlandı - Yüklenen: {uploaded_count}, Atlanan: {skipped_count}",
+        flush=True,
+    )
+    save_scan_cache(updated_cache)
 
 
 def main():
@@ -177,43 +305,48 @@ def main():
 
     config_data = load_config()
     if not config_data:
-        print("\\n[ERROR] Yapılandırma yüklenemedi. Lütfen CONFIG değerlerini kontrol edin.")
+        print("\n[ERROR] Yapılandırma yüklenemedi. Lütfen CONFIG değerlerini kontrol edin.")
         input("Çıkmak için Enter'a basın...")
         sys.exit(1)
 
     observer = Observer()
     watched_folders = []
+    folder_branch_map = {}
 
     for branch in config_data.get("branches", []):
         branch_name = branch.get("name", "Bilinmeyen")
         branch_id = branch.get("id")
         for folder_path in branch.get("folder_paths", []):
             if not os.path.exists(folder_path):
-                print(f"[WARN] Klasör bulunamadı: {folder_path} ({branch_name})")
+                print(f"[WARN] Klasör bulunamadı: {folder_path} ({branch_name})", flush=True)
                 continue
 
+            normalized_folder = normalize_path(folder_path)
+            folder_branch_map[normalized_folder] = branch_id
             observer.schedule(PDFEventHandler(branch_id), folder_path, recursive=True)
             watched_folders.append(folder_path)
-            print(f"[WATCH] {folder_path}")
+            print(f"[WATCH] {folder_path}", flush=True)
 
     if not watched_folders:
-        print("\\n[ERROR] İzlenecek klasör bulunamadı.")
+        print("\n[ERROR] İzlenecek klasör bulunamadı.")
         input("Çıkmak için Enter'a basın...")
         sys.exit(1)
 
+    scan_and_sync(watched_folders, folder_branch_map)
+
     observer.start()
-    print(f"\\n[OK] {len(watched_folders)} klasör izleniyor...")
-    print("Çıkmak için CTRL+C tuşuna basın.\\n")
+    print(f"\n[OK] {len(watched_folders)} klasör izleniyor...", flush=True)
+    print("Çıkmak için CTRL+C tuşuna basın.\n", flush=True)
 
     try:
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
-        print("\\n[INFO] Kapatılıyor...")
+        print("\n[INFO] Kapatılıyor...", flush=True)
         observer.stop()
     finally:
         observer.join()
-        print("[OK] Script durduruldu.")
+        print("[OK] Script durduruldu.", flush=True)
 
 
 if __name__ == "__main__":

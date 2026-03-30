@@ -429,11 +429,29 @@ def scan_and_sync(watched_folders, folder_branch_map):
              errors.append(f"{folder_path}: {str(e)}")
              folder_stats[folder_path] = {"count": 0, "error": str(e)}
 
-     # TOPLU KONTROL: Sunucudan tüm mevcut dosya adlarını BİR KEZ al
-     print(f"\n[INFO] Sunucudan {total_files} dosya için TOPLU kontrol yapılıyor...")
-     normalized_names = [normalize_filename(pdf.name) for pdf in all_pdfs]
-     existing_file_names_set = get_existing_file_names(normalized_names)
-     print(f"[INFO] ✓ Sunucudan {len(existing_file_names_set)} mevcut dosya bulundu")
+     # TOPLU KONTROL OPTİMİZASYON: Önce cache'i kontrol et, sadece yeni/değişen dosyaları sunucuya sor
+     files_to_check = []
+     for pdf in all_pdfs:
+         try:
+             resolved_path = str(pdf.resolve())
+             signature = get_file_signature(str(pdf))
+             # Cache'de var ve signature aynıysa sunucuya sorma
+             if scan_cache.get(resolved_path) == signature:
+                 updated_scan_cache[resolved_path] = signature
+                 skipped_files += 1
+                 continue
+             files_to_check.append((pdf, resolved_path, signature))
+         except:
+             files_to_check.append((pdf, str(pdf.resolve()), None))
+     
+     print(f"\n[INFO] Cache kontrol edildi: {skipped_files} dosya önbellekte, {len(files_to_check)} kontrol edilecek")
+
+     # Sadece kontrol edilmesi gereken dosyaları sunucuya sor
+     existing_file_names_set = set()
+     if files_to_check:
+         check_names = [normalize_filename(pdf.name) for pdf, _, _ in files_to_check]
+         existing_file_names_set = get_existing_file_names(check_names)
+         print(f"[INFO] ✓ Sunucudan {len(existing_file_names_set)} mevcut dosya bulundu")
 
      # Şimdi her dosyayı kontrol et ve gerekenleri yükle
      for folder_path in watched_folders:

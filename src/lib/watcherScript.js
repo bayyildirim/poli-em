@@ -97,7 +97,7 @@ def load_config():
     try:
         print("[INFO] Sunucudan yapılandırma indiriliyor...")
         response = requests.get(
-            CONFIG["config_url"],
+            f"{CONFIG['config_url']}?agent_token={CONFIG['agent_token']}",
             headers={"X-Watcher-Token": CONFIG["agent_token"]},
             timeout=45,
         )

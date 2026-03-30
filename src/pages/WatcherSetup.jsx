@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Download, Copy, Check, Terminal, FolderOpen, Key, Link, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
-import { getWatcherScriptContent, WATCHER_VERSION as SCRIPT_VERSION } from '@/lib/watcherScript';
+import { getWatcherScriptContent, WATCHER_VERSION as SCRIPT_VERSION, incrementWatcherVersion } from '@/lib/watcherScript';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -64,17 +64,18 @@ export default function WatcherSetup() {
   }, []);
 
   const downloadScript = () => {
+    const newVersion = incrementWatcherVersion();
     const text = getWatcherScriptContent();
     const blob = new Blob([text], { type: 'text/x-python' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'watcher.py';
+    a.download = `${newVersion}.py`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast.success('watcher.py indirildi');
+    toast.success(`${newVersion}.py indirildi`);
   };
 
   const handleSync = async () => {

@@ -1,5 +1,15 @@
 // Watcher.py script content - maintained as a JS string for download
-export const WATCHER_VERSION = 'watcher-v2026.03.30-4';
+export let WATCHER_VERSION = 'watcher-v2026.03.30-4';
+
+export function incrementWatcherVersion() {
+  const match = WATCHER_VERSION.match(/watcher-v(\d+)\.(\d+)\.(\d+)-(\d+)/);
+  if (match) {
+    const [, year, month, day, build] = match;
+    const newBuild = String(parseInt(build, 10) + 1);
+    WATCHER_VERSION = `watcher-v${year}.${month}.${day}-${newBuild}`;
+  }
+  return WATCHER_VERSION;
+}
 
 export function getWatcherScriptContent() {
   const script = `#!/usr/bin/env python3

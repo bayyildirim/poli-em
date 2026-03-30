@@ -1039,8 +1039,7 @@ export default function Policies() {
                          <div className="flex items-center gap-2">
                            <FileText className="w-4 h-4 text-slate-400 shrink-0" />
                            <span className="text-slate-800 font-medium truncate" title={r.file_name}>
-                             {/* Referans şablon işareti kaldırıldı, artık PolicyTemplate ayrı bir menüde. */}
-                             {r.file_name || 'Adsız'}
+                             {(r.file_name || 'Adsız').split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ')}
                            </span>
                          </div>
                        </td>

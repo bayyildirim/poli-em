@@ -465,31 +465,59 @@ def scan_and_sync(watched_folders, folder_branch_map):
 # ============================================================================
 
 def load_config():
-    try:
-        print("[DEBUG] CONFIG['config_url']:", CONFIG['config_url'][:60])
-        print("[DEBUG] TOKEN:", CONFIG['agent_token'][:20] + "...")
-        print("[INFO] Sunucudan yapılandırma indiriliyor...")
-        response = requests.get(
-            CONFIG['config_url'],
-            headers={'X-Watcher-Token': CONFIG['agent_token']},
-            timeout=45
-        )
-        
-        print(f"[DEBUG] Config response status: {response.status_code}")
-        if response.status_code != 200:
-            print(f"[ERROR] Yapılandırma indirilemedi: {response.status_code}")
-            print(f"[DEBUG] Response: {response.text[:200]}")
-            return None
-        
-        config_data = response.json()
-        print(f"[DEBUG] Config data: {config_data}")
-        print(f"[OK] {len(config_data.get('branches', []))} şube bulundu")
-        return config_data
-    except Exception as e:
-        print(f"[ERROR] Yapılandırma indirme hatası: {e}")
-        import traceback
-        print(f"[DEBUG] Traceback: {traceback.format_exc()}")
-        return None
+     for attempt in range(5):
+         try:
+             print(f"[INFO] Sunucudan yapılandırma indiriliyor (attempt {attempt+1}/5)...")
+             print(f"[DEBUG] CONFIG['config_url']: {CONFIG['config_url'][:60]}")
+             print(f"[DEBUG] TOKEN: {CONFIG['agent_token'][:20]}...")
+             response = requests.get(
+                 CONFIG['config_url'],
+                 headers={'X-Watcher-Token': CONFIG['agent_token']},
+                 timeout=60
+             )
+
+             print(f"[DEBUG] Config response status: {response.status_code}")
+             if response.status_code == 200:
+                 config_data = response.json()
+                 print(f"[OK] {len(config_data.get('branches', []))} şube bulundu")
+                 return config_data
+
+             is_rate_limit = response.status_code == 429 or "rate limit" in response.text.lower()
+             is_temp_error = response.status_code in [500, 502, 503, 504]
+
+             if (is_rate_limit or is_temp_error) and attempt < 4:
+                 delay = 3000 * (attempt + 1)
+                 reason = "Rate limit" if is_rate_limit else f"Server error ({response.status_code})"
+                 print(f"[RETRY] {reason}, {delay/1000:.1f}s sonra yeniden dene...")
+                 time.sleep(delay / 1000)
+                 continue
+
+             print(f"[ERROR] Yapılandırma indirilemedi: {response.status_code}")
+             print(f"[DEBUG] Response: {response.text[:200]}")
+             return None
+
+         except (requests.exceptions.Timeout, requests.exceptions.ReadTimeout, requests.exceptions.ConnectionError):
+             print(f"[DEBUG] Timeout/Connection hatası (attempt {attempt+1}/5)")
+             if attempt < 4:
+                 delay = 3000 * (attempt + 1)
+                 print(f"[RETRY] Bağlantı hatası, {delay/1000:.1f}s sonra yeniden dene...")
+                 time.sleep(delay / 1000)
+                 continue
+             print(f"[ERROR] Yapılandırma indirme bağlantı hatası")
+             return None
+
+         except Exception as e:
+             print(f"[ERROR] Yapılandırma indirme hatası: {e}")
+             import traceback
+             traceback.print_exc()
+             if attempt < 4:
+                 delay = 2000 * (attempt + 1)
+                 print(f"[RETRY] Hata, {delay/1000:.1f}s sonra yeniden dene...")
+                 time.sleep(delay / 1000)
+                 continue
+             return None
+
+     return None
 
 def get_server_files():
     try:

@@ -31,15 +31,23 @@ Deno.serve(async (req) => {
       return Response.json({ existing_file_names: [] });
     }
 
-    // Tüm dosya adlarını bir kere getir, memory'de normalize edilerek kontrol et
+    // Tüm dosya adlarını bir kere getir, memory'de kontrol et (hem normalize hem orijinal)
     const allRecords = await base44.asServiceRole.entities.PolicyRecord.list() || [];
     const existingNormalizedNames = new Set(
       allRecords
         .filter(r => r.file_name)
         .map(r => normalizeFilename(r.file_name))
     );
+    const existingOriginalNames = new Set(
+      allRecords
+        .filter(r => r.file_name)
+        .map(r => r.file_name)
+    );
     
-    const found = fileNames.filter(f => existingNormalizedNames.has(normalizeFilename(f)));
+    const found = fileNames.filter(f => 
+      existingNormalizedNames.has(normalizeFilename(f)) || 
+      existingOriginalNames.has(f)
+    );
     
     return Response.json({
       existing_file_names: found

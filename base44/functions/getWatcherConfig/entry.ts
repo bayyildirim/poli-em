@@ -21,45 +21,21 @@ const withRetry = async (operation, maxAttempts = 5) => {
 
 Deno.serve(async (req) => {
   try {
-    // Agent token ile erişim (Python script için)
     const agentToken = req.headers.get('x-watcher-token');
     const expectedToken = Deno.env.get('AGENT_SECRET_TOKEN');
 
-    if (agentToken && expectedToken && agentToken === expectedToken) {
-      // Agent erişimi — service role ile sadece aktif şubeleri çek
-      const base44 = createClientFromRequest(req);
-      const branches = await withRetry(() => base44.asServiceRole.entities.Branch.list());
-
-      const activeBranches = branches.filter(b => b.is_active !== false);
-
-      const config = {
-        appId: Deno.env.get('BASE44_APP_ID'),
-        agentToken: expectedToken,
-        branches: activeBranches.map(b => ({
-          id: b.id,
-          name: b.name,
-          code: b.code,
-          folder_paths: b.folder_paths || []
-        }))
-      };
-
-      return Response.json(config);
-    }
-
-    // Normal kullanıcı erişimi
-    const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-
-    if (!user) {
+    if (!agentToken || agentToken !== expectedToken) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const branches = await withRetry(() => base44.entities.Branch.list());
-    const activeBranches = branches.filter(b => b.is_active !== false);
+    const base44 = createClientFromRequest(req);
+    
+    // Sadece aktif şubeleri filtre ile al - daha hızlı
+    const activeBranches = await withRetry(() => 
+      base44.asServiceRole.entities.Branch.filter({ is_active: true })
+    );
 
     const config = {
-      appId: Deno.env.get('BASE44_APP_ID'),
-      agentToken: expectedToken,
       branches: activeBranches.map(b => ({
         id: b.id,
         name: b.name,
@@ -70,6 +46,7 @@ Deno.serve(async (req) => {
 
     return Response.json(config);
   } catch (error) {
+    console.error('getWatcherConfig error:', error.message);
     return Response.json({ error: error.message }, { status: 500 });
   }
 });

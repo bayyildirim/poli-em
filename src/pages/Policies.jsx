@@ -1106,7 +1106,7 @@ export default function Policies() {
                               title={values.length > 0 ? String(values[0]) : undefined}
                             >
                               {displayValue}
-                              {showCurrency && <span className="ml-1 text-[9px] bg-blue-100 text-blue-600 font-bold px-1 py-0.5 rounded">{paraBirimi}</span>}
+                              
                             </span>
                           </td>
                         );

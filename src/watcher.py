@@ -48,6 +48,10 @@ def normalize_filename(name):
     """Dosya adını normalize et (whitespace sil, lowercase)"""
     return str(name).strip().lower()
 
+def to_title_case(name):
+    """Dosya adını Title Case'e dönüştür"""
+    return ' '.join(word.capitalize() for word in str(name).strip().split())
+
 
 def get_branch_id_for_file(file_path, folder_branch_map):
     folder_path = normalize_path(Path(file_path).parent)
@@ -117,6 +121,15 @@ class PDFEventHandler(FileSystemEventHandler):
             return
         
         try:
+            # Dosya adını Title Case'e dönüştür
+            title_case_name = to_title_case(file_name)
+            if title_case_name != file_name:
+                new_path = os.path.join(os.path.dirname(file_path), title_case_name + '.pdf')
+                try:
+                    os.rename(file_path, new_path)
+                    file_path = new_path
+                except:
+                    pass
             self.upload_pdf(file_path)
         finally:
             self.processing.discard(file_path)
@@ -138,6 +151,18 @@ class PDFEventHandler(FileSystemEventHandler):
         try:
             old_name = os.path.basename(event.src_path)
             new_name = os.path.basename(dest_path)
+            
+            # Eğer adı Title Case değilse, düzelt
+            title_case_name = to_title_case(new_name.replace('.pdf', '')) + '.pdf'
+            if title_case_name != new_name:
+                corrected_path = os.path.join(os.path.dirname(dest_path), title_case_name)
+                try:
+                    os.rename(dest_path, corrected_path)
+                    dest_path = corrected_path
+                    new_name = title_case_name
+                except:
+                    pass
+            
             print(f"[RENAME/MOVE] {old_name} → {new_name}")
             
             # Dosya adı güncelleme dene
@@ -236,6 +261,8 @@ def upload_pdf_file(file_path, branch_id, existing_file_names_set=None):
             return False
 
         file_name = os.path.basename(file_path)
+        # Dosya adını Title Case'e dönüştür (veritabanına kaydedilecek)
+        file_name = to_title_case(file_name.replace('.pdf', '')) + '.pdf'
         
         # Eğer toplu kontrol listesi verilmişse onu kullan, yoksa tekrar sorgula
         if existing_file_names_set is not None:

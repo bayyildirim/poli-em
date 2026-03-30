@@ -75,17 +75,21 @@ export default function NotificationBell() {
     return v ? Number(v) : null;
   });
   const ref = useRef(null);
+  const muteUntilRef = useRef(muteUntil);
+  const selectedSoundRef = useRef(selectedSound);
 
   const isMuted = muteUntil && Date.now() < muteUntil;
 
   const handleMute12h = () => {
     const until = Date.now() + 12 * 60 * 60 * 1000;
     setMuteUntil(until);
+    muteUntilRef.current = until;
     localStorage.setItem(MUTE_UNTIL_KEY, String(until));
   };
 
   const handleUnmute = () => {
     setMuteUntil(null);
+    muteUntilRef.current = null;
     localStorage.removeItem(MUTE_UNTIL_KEY);
   };
 
@@ -97,11 +101,12 @@ export default function NotificationBell() {
 
   const handleSoundChange = (id) => {
     setSelectedSound(id);
+    selectedSoundRef.current = id;
     localStorage.setItem(SOUND_KEY, id);
     playSound(id);
   };
 
-  // Real-time subscription
+  // Real-time subscription — tek seferlik, ref'ler üzerinden güncel değerlere erişir
   useEffect(() => {
     const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
       if (event.type === 'create') {
@@ -115,12 +120,13 @@ export default function NotificationBell() {
         };
         setNotifications(prev => [notif, ...prev].slice(0, MAX_NOTIFICATIONS));
         setUnreadCount(c => c + 1);
-        if (!isMuted) playSound(selectedSound);
+        const currentlyMuted = muteUntilRef.current && Date.now() < muteUntilRef.current;
+        if (!currentlyMuted) playSound(selectedSoundRef.current);
         showBrowserNotification('Yeni Poliçe Yüklendi', `${record.branch_name || ''} · ${record.company_name || ''} · ${record.file_name || ''}`);
       }
     });
     return unsubscribe;
-  }, [selectedSound, muteUntil]);
+  }, []);
 
   // Dışarı tıklayınca kapat
   useEffect(() => {

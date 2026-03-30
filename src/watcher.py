@@ -325,32 +325,43 @@ def get_existing_file_names(file_names):
      if not file_names:
          return set()
 
-     try:
-         # Normalize edilmiş versiyonları gönder (backend'le uyumlu)
-         normalized_file_names = [normalize_filename(f) for f in file_names]
-         print(f"[DEBUG-GEF] Gönderilen normalized names: {normalized_file_names[:2]}")
-         response = requests.post(
-             GET_EXISTING_FILES_URL,
-             json={"file_names": normalized_file_names},
-             headers={'X-Watcher-Token': CONFIG['agent_token']},
-             timeout=30
-         )
+     for attempt in range(4):
+         try:
+             # Normalize edilmiş versiyonları gönder (backend'le uyumlu)
+             normalized_file_names = [normalize_filename(f) for f in file_names]
+             response = requests.post(
+                 GET_EXISTING_FILES_URL,
+                 json={"file_names": normalized_file_names},
+                 headers={'X-Watcher-Token': CONFIG['agent_token']},
+                 timeout=30
+             )
 
-         if response.status_code == 200:
-             data = response.json()
-             existing = set(data.get('existing_file_names', []))
-             print(f"[DEBUG-GEF] Backend dönen existing: {list(existing)[:2]}")
-             print(f"[DEBUG-GEF] Toplam mevcut dosya: {len(existing)}")
-             return existing
-         else:
+             if response.status_code == 200:
+                 data = response.json()
+                 existing = set(data.get('existing_file_names', []))
+                 print(f"[DEBUG-GEF] {len(existing)} mevcut dosya bulundu")
+                 return existing
+             
+             if response.status_code == 429 or "rate limit" in response.text.lower():
+                 if attempt < 3:
+                     delay = 2000 * (attempt + 1)
+                     print(f"[RETRY-GEF] Rate limit, {delay}ms sonra yeniden dene...")
+                     time.sleep(delay / 1000)
+                     continue
+             
              print(f"[WARN] Dosya listesi kontrol başarısız: {response.status_code}")
-             print(f"[DEBUG-GEF] Yanıt: {response.text[:200]}")
              return set()
-     except Exception as e:
-         print(f"[WARN] Dosya listesi kontrol hatası: {e}")
-         import traceback
-         print(f"[DEBUG-GEF] Trace: {traceback.format_exc()[:200]}")
-         return set()
+             
+         except Exception as e:
+             if attempt < 3:
+                 delay = 1000 * (attempt + 1)
+                 print(f"[RETRY-GEF] Hata ({str(e)[:30]}), {delay}ms sonra yeniden dene...")
+                 time.sleep(delay / 1000)
+                 continue
+             print(f"[WARN] Dosya listesi kontrol hatası: {e}")
+             return set()
+     
+     return set()
 
 
 def scan_and_sync(watched_folders, folder_branch_map):

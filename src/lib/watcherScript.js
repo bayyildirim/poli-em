@@ -1,5 +1,16 @@
 // Watcher.py script content - maintained as a JS string for download
-export let WATCHER_VERSION = 'watcher-v2026.03.30-4';
+const STORAGE_KEY = 'watcher_version';
+const DEFAULT_VERSION = 'watcher-v2026.03.30-4';
+
+function loadWatcherVersion() {
+  if (typeof window !== 'undefined') {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored || DEFAULT_VERSION;
+  }
+  return DEFAULT_VERSION;
+}
+
+export let WATCHER_VERSION = loadWatcherVersion();
 
 export function incrementWatcherVersion() {
   const match = WATCHER_VERSION.match(/watcher-v(\d+)\.(\d+)\.(\d+)-(\d+)/);
@@ -7,6 +18,9 @@ export function incrementWatcherVersion() {
     const [, year, month, day, build] = match;
     const newBuild = String(parseInt(build, 10) + 1);
     WATCHER_VERSION = `watcher-v${year}.${month}.${day}-${newBuild}`;
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(STORAGE_KEY, WATCHER_VERSION);
+    }
   }
   return WATCHER_VERSION;
 }

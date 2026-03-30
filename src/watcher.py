@@ -41,11 +41,8 @@ def normalize_path(path):
     return str(Path(path).resolve()).lower()
 
 def normalize_filename(name):
-    """Dosya adını karşılaştırma için normalize et - Unicode NFD + ASCII"""
-    import unicodedata
-    nfd = unicodedata.normalize('NFD', str(name).strip().lower())
-    ascii_str = nfd.encode('ascii', 'ignore').decode('ascii')
-    return ascii_str
+    """Dosya adını sadece trimle - orijinal harf durumunu koru"""
+    return str(name).strip()
 
 
 def get_branch_id_for_file(file_path, folder_branch_map):

@@ -2,9 +2,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const normalizeFilename = (name) => {
   if (!name) return '';
-  // Watcher.py ile uyumlu: Unicode NFD + ASCII encode
-  const nfd = name.trim().toLowerCase().normalize('NFD');
-  return nfd.split('').map(c => c.charCodeAt(0) < 128 ? c : '').join('');
+  // Watcher.py ile uyumlu: sadece trim - orijinal harf durumunu koru
+  return name.trim();
 };
 
 Deno.serve(async (req) => {

@@ -43,11 +43,16 @@ const CodeBlock = ({ code, language = 'bash' }) => {
 };
 
 export default function WatcherSetup() {
-  const watcherVersion = SCRIPT_VERSION;
+  const [watcherVersion, setWatcherVersion] = useState(SCRIPT_VERSION);
   const [branches, setBranches] = useState([]);
   const [selectedBranch, setSelectedBranch] = useState(null);
   const [syncLoading, setSyncLoading] = useState(false);
   const [syncResult, setSyncResult] = useState(null);
+
+  useEffect(() => {
+    const stored = localStorage.getItem('watcher_version');
+    if (stored) setWatcherVersion(stored);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -65,6 +70,7 @@ export default function WatcherSetup() {
 
   const downloadScript = () => {
     const newVersion = incrementWatcherVersion();
+    setWatcherVersion(newVersion);
     const text = getWatcherScriptContent();
     const blob = new Blob([text], { type: 'text/x-python' });
     const url = URL.createObjectURL(blob);

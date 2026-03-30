@@ -506,6 +506,15 @@ JSON formatında döndür:
         return Response.json({ success: true, skipped: true, message: 'Şablon bekleniyor.' });
       }
 
+      // Tür bulunamadıysa ama şablon varsa, şablondan tür bilgisini al
+      if (company && !policyType && matchedTemplate && matchedTemplate.policy_type_id) {
+        const tmplType = allPolicyTypes.find(pt => pt.id === matchedTemplate.policy_type_id);
+        if (tmplType) {
+          policyType = tmplType;
+          console.log(`[TEMPLATE TYPE FALLBACK] Şablondan tür alındı: ${tmplType.name}`);
+        }
+      }
+
       if (!company || !policyType) {
         await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
           company_id: company ? company.id : null,

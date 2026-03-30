@@ -17,7 +17,7 @@ export function incrementWatcherVersion() {
   if (match) {
     const [, year, month, day, build] = match;
     const newBuild = String(parseInt(build, 10) + 1);
-    WATCHER_VERSION = `watcher-v${year}.${month}.${day}-${newBuild}`;
+    WATCHER_VERSION = `watcher-v\${year}.\${month}.\${day}-\${newBuild}`;
     if (typeof window !== 'undefined') {
       localStorage.setItem(STORAGE_KEY, WATCHER_VERSION);
     }
@@ -29,7 +29,7 @@ export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
 """
 PoliçeVeri PDF Watcher - Otomatik klasör izleme ve senkronizasyon scripti
-Sürüm: ${WATCHER_VERSION}
+Sürüm: \${WATCHER_VERSION}
 Bilgisayarınızda arka planda çalışır ve belirlediğiniz klasörleri izler.
 """
 
@@ -51,7 +51,7 @@ CONFIG = {
 
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
-WATCHER_VERSION = "${WATCHER_VERSION}"
+WATCHER_VERSION = "\${WATCHER_VERSION}"
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
 REQUEST_GAP_SECONDS = 2.5
 _request_lock = threading.Lock()

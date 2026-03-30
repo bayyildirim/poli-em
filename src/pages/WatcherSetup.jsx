@@ -178,10 +178,10 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
           </Step>
 
           <Step number="6" title="Scripti Başlatın">
-            <CodeBlock code="python watcher.py" />
+            <CodeBlock code={`cd %USERPROFILE%\\Desktop\npython ${watcherVersion}.py`} />
             <p className="text-sm text-muted-foreground mt-2">
+              Çift tıklayınca pencere hemen kapanabilir; bu yüzden Komut İstemi içinde bu komutla çalıştırın.
               Script çalışırken belirlediğiniz klasöre PDF attığınızda otomatik işlenecektir.
-              Bilgisayar başında otomatik başlaması için Windows Görev Zamanlayıcısı'na ekleyebilirsiniz.
             </p>
           </Step>
 

@@ -251,9 +251,17 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     setIsAnalyzing(true);
     try {
       const preservedData = record.extracted_data?.description ? { description: record.extracted_data.description } : {};
-      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'processing', extracted_data: preservedData });
+      const resetPayload = { 
+        extraction_status: 'processing', 
+        extracted_data: preservedData,
+        company_id: null,
+        company_name: null,
+        policy_type_id: null,
+        policy_type_name: null
+      };
+      if (!isTemplateMode) await entityAPI.update(record.id, resetPayload);
       else await entityAPI.update(record.id, { extracted_data: preservedData });
-      setRecord(prev => ({...prev, extraction_status: 'processing', extracted_data: preservedData}));
+      setRecord(prev => ({...prev, ...resetPayload}));
       setFieldValues(preservedData);
       if (onRefresh) onRefresh();
 

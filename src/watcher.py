@@ -439,11 +439,10 @@ def scan_and_sync(watched_folders, folder_branch_map):
                   # Backend normalize edilmiş adları döndürüyor, doğrudan karşılaştır
                   normalized_pdf_name = normalize_filename(pdf.name)
                   if normalized_pdf_name in existing_file_names:
-                     if scan_cache.get(resolved_path) == signature:
-                         updated_scan_cache[resolved_path] = signature
-                         skipped_files += 1
-                         print(f"       ↷ {pdf.name} (sistemde var, atlandı)")
-                     continue
+                      updated_scan_cache[resolved_path] = signature
+                      skipped_files += 1
+                      print(f"       ↷ {pdf.name} (sistemde var, atlandı)")
+                      continue
 
                  # Dosya sunucuda yoksa queue'ye ekle (toplu yükleme için)
                  pending_uploads.append((str(pdf), branch_id, resolved_path, signature))

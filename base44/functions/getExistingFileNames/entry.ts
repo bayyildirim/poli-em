@@ -39,12 +39,15 @@ Deno.serve(async (req) => {
     );
     
     const found = fileNames.filter(f => 
-      existingNormalizedNames.has(normalizeFilename(f)) || 
-      existingOriginalNames.has(f)
+     existingNormalizedNames.has(normalizeFilename(f)) || 
+     existingOriginalNames.has(f)
     );
-    
+
+    // Normalize edilmiş hali döndür (watcher'ın karşılaştırabileceği form)
+    const normalizedFound = found.map(f => normalizeFilename(f));
+
     return Response.json({
-      existing_file_names: found
+     existing_file_names: normalizedFound
     });
   } catch (error) {
     console.error('getExistingFileNames error:', error.message);

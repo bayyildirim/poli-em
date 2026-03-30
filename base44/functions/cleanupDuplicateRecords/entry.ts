@@ -62,21 +62,31 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Küçük harfli kayıtları güncelle (rate limit'e takılmamak için gecikme)
+    // Küçük harfli kayıtları güncelle (batch halinde, rate limit'ten kaçınmak için)
     let updatedCount = 0;
-    for (let i = 0; i < updates.length; i++) {
-      const update = updates[i];
-      try {
-        await base44.asServiceRole.entities.PolicyRecord.update(update.id, {
+    const BATCH_SIZE = 3;
+    
+    for (let i = 0; i < updates.length; i += BATCH_SIZE) {
+      const batch = updates.slice(i, i + BATCH_SIZE);
+      
+      // Batch'teki tüm updateları paralel yap
+      const promises = batch.map(update =>
+        base44.asServiceRole.entities.PolicyRecord.update(update.id, {
           file_name: update.new_file_name
-        });
-        updatedCount++;
-        // Her 5. güncellemeden sonra kısa bekle
-        if ((i + 1) % 5 === 0) {
-          await new Promise(resolve => setTimeout(resolve, 500));
-        }
-      } catch (e) {
-        console.error(`Failed to update record ${update.id}:`, e.message);
+        }).then(() => {
+          updatedCount++;
+          return true;
+        }).catch(e => {
+          console.error(`Failed to update record ${update.id}:`, e.message);
+          return false;
+        })
+      );
+      
+      await Promise.all(promises);
+      
+      // Batch'ler arasında bekle
+      if (i + BATCH_SIZE < updates.length) {
+        await new Promise(resolve => setTimeout(resolve, 800));
       }
     }
 

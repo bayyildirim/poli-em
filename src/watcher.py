@@ -446,12 +446,20 @@ def scan_and_sync(watched_folders, folder_branch_map):
      
      print(f"\n[INFO] Cache kontrol edildi: {skipped_files} dosya önbellekte, {len(files_to_check)} kontrol edilecek")
 
-     # Sadece kontrol edilmesi gereken dosyaları sunucuya sor
+     # Sadece kontrol edilmesi gereken dosyaları sunucuya sor (batch'lere bölerek)
      existing_file_names_set = set()
      if files_to_check:
          check_names = [normalize_filename(pdf.name) for pdf, _, _ in files_to_check]
-         existing_file_names_set = get_existing_file_names(check_names)
-         print(f"[INFO] ✓ Sunucudan {len(existing_file_names_set)} mevcut dosya bulundu")
+         BATCH_CHECK_SIZE = 100  # Her batch'de max 100 dosya kontrol et
+         for i in range(0, len(check_names), BATCH_CHECK_SIZE):
+             batch_names = check_names[i:i+BATCH_CHECK_SIZE]
+             batch_existing = get_existing_file_names(batch_names)
+             existing_file_names_set.update(batch_existing)
+             print(f"[INFO] Batch {i//BATCH_CHECK_SIZE + 1}: {len(batch_existing)} dosya bulundu")
+             # Batch arasında kısa bekle (rate limit yememek için)
+             if i + BATCH_CHECK_SIZE < len(check_names):
+                 time.sleep(0.5)
+         print(f"[INFO] ✓ Toplam {len(existing_file_names_set)} mevcut dosya bulundu")
 
      # Pending uploads'ı files_to_check'den oluştur (cache kontrolü yapıldığı için hızlı)
      for pdf, resolved_path, signature in files_to_check:

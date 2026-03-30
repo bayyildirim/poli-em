@@ -339,6 +339,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
      folder_stats = {}
      errors = []
      all_pdfs = []
+     pending_uploads = []
      scan_cache = load_scan_cache()
      updated_scan_cache = dict(scan_cache)
      skipped_files = 0
@@ -406,16 +407,27 @@ def scan_and_sync(watched_folders, folder_branch_map):
                          print(f"       ↷ {pdf.name} (sistemde var, atlandı)")
                      continue
 
-                 # Dosya sunucuda yoksa yükle
-                 if upload_pdf_file(str(pdf), branch_id):
-                     updated_scan_cache[resolved_path] = signature
-                     uploaded_files += 1
-                 else:
-                     errors.append(f"Yükleme başarısız: {pdf.name}")
+                 # Dosya sunucuda yoksa queue'ye ekle (toplu yükleme için)
+                 pending_uploads.append((str(pdf), branch_id, resolved_path, signature))
 
          except Exception as e:
              print(f"[ERROR] {folder_path} işlenirken hata: {e}")
              errors.append(f"{folder_path}: {str(e)}")
+
+    # Toplu yükleme: Parallel batch uploads
+    print(f"\n[INFO] Bulunan {len(pending_uploads)} dosya toplu olarak yükleniyor...")
+    BATCH_SIZE = 3
+    for i in range(0, len(pending_uploads), BATCH_SIZE):
+        batch = pending_uploads[i:i+BATCH_SIZE]
+        for pdf_path, branch_id, resolved_path, signature in batch:
+            if upload_pdf_file(pdf_path, branch_id):
+                updated_scan_cache[resolved_path] = signature
+                uploaded_files += 1
+            else:
+                errors.append(f"Yükleme başarısız: {Path(pdf_path).name}")
+        # Batch arasında kısa bekle (rate limit)
+        if i + BATCH_SIZE < len(pending_uploads):
+            time.sleep(2)
 
     print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
     folder_file_names = [pdf.name.strip().lower() for pdf in all_pdfs]

@@ -312,6 +312,7 @@ def get_existing_file_names(file_names):
      try:
          # Normalize edilmiş versiyonları gönder (backend'le uyumlu)
          normalized_file_names = [normalize_filename(f) for f in file_names]
+         print(f"[DEBUG-GEF] Gönderilen normalized names: {normalized_file_names[:2]}")
          response = requests.post(
              GET_EXISTING_FILES_URL,
              json={"file_names": normalized_file_names},
@@ -321,12 +322,18 @@ def get_existing_file_names(file_names):
 
          if response.status_code == 200:
              data = response.json()
-             return set(data.get('existing_file_names', []))
+             existing = set(data.get('existing_file_names', []))
+             print(f"[DEBUG-GEF] Backend dönen existing: {list(existing)[:2]}")
+             print(f"[DEBUG-GEF] Toplam mevcut dosya: {len(existing)}")
+             return existing
          else:
              print(f"[WARN] Dosya listesi kontrol başarısız: {response.status_code}")
+             print(f"[DEBUG-GEF] Yanıt: {response.text[:200]}")
              return set()
      except Exception as e:
          print(f"[WARN] Dosya listesi kontrol hatası: {e}")
+         import traceback
+         print(f"[DEBUG-GEF] Trace: {traceback.format_exc()[:200]}")
          return set()
 
 

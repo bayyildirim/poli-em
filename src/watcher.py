@@ -725,7 +725,7 @@ def load_config():
              response = requests.get(
                  CONFIG['config_url'],
                  headers={'X-Watcher-Token': CONFIG['agent_token']},
-                 timeout=30
+                 timeout=45
              )
 
              print(f"[DEBUG-CONFIG] Response status: {response.status_code}")
@@ -752,14 +752,14 @@ def load_config():
              print(f"[DEBUG] Response: {response.text[:200]}")
              return None
 
-         except requests.exceptions.Timeout:
-             print(f"[DEBUG-CONFIG-EXC] Timeout hatası")
+         except (requests.exceptions.Timeout, requests.exceptions.ReadTimeout, requests.exceptions.ConnectionError):
+             print(f"[DEBUG-CONFIG-EXC] Timeout/Connection hatası")
              if attempt < 4:
-                 delay = 2000 * (attempt + 1)
-                 print(f"[RETRY] Bağlantı zaman aşımı, {delay/1000:.1f}s sonra yeniden dene...")
+                 delay = 3000 * (attempt + 1)
+                 print(f"[RETRY] Bağlantı hatası, {delay/1000:.1f}s sonra yeniden dene...")
                  time.sleep(delay / 1000)
                  continue
-             print(f"[ERROR] Yapılandırma indirme timeout hatası")
+             print(f"[ERROR] Yapılandırma indirme bağlantı hatası")
              return None
 
          except Exception as e:
@@ -798,8 +798,8 @@ def main():
      print(f"Sürüm: {WATCHER_VERSION}")
      print("=" * 60)
 
-     print("[INFO] Sunucu rate limit'inin reset edilmesi için bekleniyor...")
-     time.sleep(3)
+     print("[INFO] Sunucu başlangıç için bekleniyor...")
+     time.sleep(5)
 
      config_data = load_config()
     if not config_data:

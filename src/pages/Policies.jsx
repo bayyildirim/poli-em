@@ -360,26 +360,32 @@ export default function Policies() {
     return record[field] || '';
   };
 
-  // Build a set of matching policy_type_ids for the type filter
-  // filterType can be: 'all', '__empty__', 'group:GroupName', or a policy_type_id
-  const matchingTypeIds = (() => {
+  // Build a set of matching policy_type_ids AND policy_type_names for the type filter
+  const matchingTypeFilter = (() => {
     if (filterType === 'all') return null;
-    if (filterType === '__empty__') return new Set(); // Empty set means show only records with no type
+    if (filterType === '__empty__') return { ids: new Set(), names: new Set(), isEmpty: true };
     if (filterType.startsWith('group:')) {
       const groupName = filterType.slice(6);
-      // First check typeGroups, then check if it's in globalMainTypes (use name matching)
       const groupTypeNames = typeGroups[groupName] || [];
-      if (groupTypeNames.length === 0 && globalMainTypes.includes(groupName)) {
-        // It's a global main type - match policy types by exact name match to globalMainType
-        return new Set(policyTypes.filter(pt => pt.name === groupName).map(pt => pt.id));
+      let matchedPts;
+      if (groupTypeNames.length > 0) {
+        matchedPts = policyTypes.filter(pt => groupTypeNames.includes(pt.name));
+      } else {
+        // globalMainTypes: eşleşen id'ler + doğrudan policy_type_name eşleşmesi
+        matchedPts = policyTypes.filter(pt => pt.name === groupName);
       }
-      return new Set(policyTypes.filter(pt => groupTypeNames.includes(pt.name)).map(pt => pt.id));
+      const ids = new Set(matchedPts.map(pt => pt.id));
+      // Ayrıca policy_type_name ile de eşleştir (kayıt silinen/değişen türler için)
+      const names = new Set([groupName, ...matchedPts.map(pt => pt.name)]);
+      return { ids, names, isEmpty: false };
     }
     if (filterType.startsWith('name:')) {
       const typeName = filterType.slice(5);
-      return new Set(policyTypes.filter(pt => pt.name === typeName).map(pt => pt.id));
+      const ids = new Set(policyTypes.filter(pt => pt.name === typeName).map(pt => pt.id));
+      const names = new Set([typeName]);
+      return { ids, names, isEmpty: false };
     }
-    return new Set([filterType]);
+    return { ids: new Set([filterType]), names: new Set(), isEmpty: false };
   })();
 
   const allFilteredAndSorted = records
@@ -388,8 +394,16 @@ export default function Policies() {
       if (filterBranch !== 'all' && filterBranch !== '__empty__' && r.branch_id !== filterBranch) return false;
       if (filterCompany === '__empty__' && r.company_id) return false;
       if (filterCompany !== 'all' && filterCompany !== '__empty__' && r.company_id !== filterCompany) return false;
-      if (filterType === '__empty__' && r.policy_type_id) return false; // Show only records with no type
-      if (matchingTypeIds && matchingTypeIds.size > 0 && !matchingTypeIds.has(r.policy_type_id)) return false;
+      if (matchingTypeFilter) {
+        if (matchingTypeFilter.isEmpty) {
+          if (r.policy_type_id) return false;
+        } else {
+          // id ile eşleş VEYA policy_type_name ile eşleş
+          const nameMatch = r.policy_type_name && matchingTypeFilter.names.has(r.policy_type_name);
+          const idMatch = matchingTypeFilter.ids.has(r.policy_type_id);
+          if (!idMatch && !nameMatch) return false;
+        }
+      }
       if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
       if (filterStatus !== 'all' && filterStatus !== 'incomplete' && r.extraction_status !== filterStatus) return false;
       if (filterZeyil !== 'all') {

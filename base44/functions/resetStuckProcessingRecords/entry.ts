@@ -40,16 +40,8 @@ Deno.serve(async (req) => {
       .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
       .replace(/[^a-z0-9]/g, '');
 
-    const nowReadyRecords = pendingTemplateRecords.filter(record => {
-      const desc = record.extracted_data?.description;
-      if (!desc || !record.company_id) return false;
-      const descNorm = normalizeText(desc);
-      return templates.some(t => {
-        if (t.company_id !== record.company_id) return false;
-        const tmplNorm = normalizeText(t.extracted_data?.description || '');
-        return tmplNorm && (tmplNorm === descNorm || tmplNorm.includes(descNorm) || descNorm.includes(tmplNorm));
-      });
-    });
+    // Tüm pending_template kayıtları yeniden dene — şablon eşleşmesi aranmadan
+    const nowReadyRecords = pendingTemplateRecords;
 
     let resetCount = 0;
     let retriggeredCount = 0;

@@ -375,7 +375,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
 
      # TOPLU KONTROL: Sunucudan tüm mevcut dosya adlarını bir kez al
      print(f"\n[INFO] Sunucudan {total_files} dosya için toplu kontrol yapılıyor...")
-     existing_file_names = get_existing_file_names([pdf.name.strip().lower() for pdf in all_pdfs])
+     existing_file_names = get_existing_file_names([pdf.name for pdf in all_pdfs])
 
      # Şimdi her dosyayı kontrol et ve gerekenleri yükle
      for folder_path in watched_folders:
@@ -399,7 +399,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
                      continue
 
                  # Dosya adı sunucuda zaten varsa (toplu kontrol sonucu)
-                 if pdf.name.strip().lower() in existing_file_names:
+                 if pdf.name in existing_file_names:
                      if scan_cache.get(resolved_path) == signature:
                          updated_scan_cache[resolved_path] = signature
                          skipped_files += 1

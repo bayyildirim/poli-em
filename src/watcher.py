@@ -234,31 +234,50 @@ def upload_pdf_file(file_path, branch_id):
         file_name = os.path.basename(file_path)
         print(f"[UPLOAD] {file_name} ({file_size / 1024 / 1024:.1f} MB)")
 
-        with open(file_path, 'rb') as f:
-            files = {'file': (file_name, f, 'application/pdf')}
-            data = {'branch_id': branch_id}
-            throttle_upload_request()
-            response = requests.post(
-                PUSH_URL,
-                data=data,
-                files=files,
-                headers={'X-Watcher-Token': CONFIG['agent_token']},
-                timeout=60
-            )
-
-        if response.status_code == 200:
+        for attempt in range(4):
             try:
-                result = response.json()
-                if result.get("skipped"):
-                    print(f"[SKIP] {file_name} sistemde zaten mevcut, atlandı")
-                else:
-                    print(f"[OK] {file_name} başarıyla yüklendi")
-            except:
-                print(f"[OK] {file_name} başarıyla yüklendi")
-            return True
+                with open(file_path, 'rb') as f:
+                    files = {'file': (file_name, f, 'application/pdf')}
+                    data = {'branch_id': branch_id}
+                    throttle_upload_request()
+                    response = requests.post(
+                        PUSH_URL,
+                        data=data,
+                        files=files,
+                        headers={'X-Watcher-Token': CONFIG['agent_token']},
+                        timeout=60
+                    )
 
-        print(f"[ERROR] {file_name} yüklenemedi: {response.status_code}")
-        print(f"        {response.text[:200]}")
+                if response.status_code == 200:
+                    try:
+                        result = response.json()
+                        if result.get("skipped"):
+                            print(f"[SKIP] {file_name} sistemde zaten mevcut, atlandı")
+                        else:
+                            print(f"[OK] {file_name} başarıyla yüklendi")
+                    except:
+                        print(f"[OK] {file_name} başarıyla yüklendi")
+                    return True
+
+                if response.status_code == 429 or "rate limit" in response.text.lower():
+                    if attempt < 3:
+                        delay = 1200 * (attempt + 1)
+                        print(f"[RETRY] {file_name} rate limit, {delay}ms sonra yeniden dene...")
+                        time.sleep(delay / 1000)
+                        continue
+
+                print(f"[ERROR] {file_name} yüklenemedi: {response.status_code}")
+                print(f"        {response.text[:200]}")
+                return False
+                
+            except requests.exceptions.RequestException as e:
+                if attempt < 3 and ("timeout" in str(e).lower() or "connection" in str(e).lower()):
+                    delay = 1000 * (attempt + 1)
+                    print(f"[RETRY] {file_name} bağlantı hatası, {delay}ms sonra yeniden dene...")
+                    time.sleep(delay / 1000)
+                    continue
+                raise
+
         return False
 
     except FileNotFoundError:

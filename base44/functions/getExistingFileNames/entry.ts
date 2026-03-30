@@ -18,22 +18,18 @@ Deno.serve(async (req) => {
       return Response.json({ existing_file_names: [] });
     }
 
-    // Dosyaları teker teker kontrol et (filter array query desteklemediği için)
-    const existingNames = new Set();
+    // Tüm dosya adlarını bir kere getir, memory'de kontrol et
+    const allRecords = await base44.asServiceRole.entities.PolicyRecord.list(null, 5000);
+    const existingNames = new Set(
+      allRecords
+        .filter(r => r.file_name)
+        .map(r => r.file_name)
+    );
     
-    for (const fileName of fileNames) {
-      const records = await base44.asServiceRole.entities.PolicyRecord.filter(
-        { file_name: fileName },
-        null,
-        1
-      );
-      if (records && records.length > 0) {
-        existingNames.add(fileName);
-      }
-    }
+    const found = fileNames.filter(f => existingNames.has(f));
     
     return Response.json({
-      existing_file_names: Array.from(existingNames)
+      existing_file_names: found
     });
   } catch (error) {
     console.error('getExistingFileNames error:', error.message);

@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
-const STUCK_THRESHOLD_MINUTES = 15;
+const STUCK_THRESHOLD_MINUTES = 5;
 
 Deno.serve(async (req) => {
   try {

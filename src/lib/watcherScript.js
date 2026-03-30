@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.03.30-29';
+const DEFAULT_VERSION = 'watcher-v2026.03.30-35';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {

@@ -638,12 +638,16 @@ def load_config():
                 print(f"[OK] {len(config_data.get('branches', []))} şube bulundu")
                 return config_data
             
-            if response.status_code == 429 or "rate limit" in response.text.lower():
-                if attempt < 3:
-                    delay = 2000 * (attempt + 1)
-                    print(f"[RETRY] Rate limit, {delay}ms sonra yeniden dene...")
-                    time.sleep(delay / 1000)
-                    continue
+            # Rate limit veya temporary server errors -> retry
+            is_rate_limit = response.status_code == 429 or "rate limit" in response.text.lower()
+            is_temp_error = response.status_code in [500, 502, 503, 504]
+            
+            if (is_rate_limit or is_temp_error) and attempt < 3:
+                delay = 2000 * (attempt + 1)
+                reason = "Rate limit" if is_rate_limit else f"Server error ({response.status_code})"
+                print(f"[RETRY] {reason}, {delay}ms sonra yeniden dene...")
+                time.sleep(delay / 1000)
+                continue
             
             print(f"[ERROR] Yapılandırma indirilemedi: {response.status_code}")
             return None

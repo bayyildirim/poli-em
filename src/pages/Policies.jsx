@@ -77,6 +77,8 @@ export default function Policies() {
   const [recordToDelete, setRecordToDelete] = useState(null);
   const [pageSize, setPageSize] = useState(50);
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [deletingSelected, setDeletingSelected] = useState(false);
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
@@ -305,6 +307,33 @@ export default function Policies() {
     }
   };
 
+  const handleDeleteSelected = async () => {
+    if (selectedIds.size === 0) return;
+    const count = selectedIds.size;
+    if (!window.confirm(`${count} kayıt silinecek. Emin misiniz?`)) return;
+
+    setDeletingSelected(true);
+    let deletedCount = 0;
+    try {
+      for (const id of selectedIds) {
+        try {
+          await base44.entities.PolicyRecord.delete(id);
+          deletedCount++;
+          await wait(150);
+        } catch (e) {
+          console.error(`Silinemedi: ${id}`, e.message);
+        }
+      }
+      toast.success(`${deletedCount}/${count} kayıt silindi`);
+      setSelectedIds(new Set());
+      loadData();
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+    } finally {
+      setDeletingSelected(false);
+    }
+  };
+
   const MONTHS_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
   const getRecordDate = (r) => {
@@ -472,6 +501,11 @@ export default function Policies() {
     setCurrentPage(1);
   }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterZeyil, sortField, sortDir, pageSize]);
 
+  // Sayfa değişince seçimleri temizle
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [currentPage]);
+
   // Collect all unique keys from extracted_data with type info
    const allDataKeys = [];
    const fieldMap = {};
@@ -609,7 +643,19 @@ export default function Policies() {
             <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold text-foreground">Poliçeler</h1>
             <p className="text-muted-foreground text-xs md:text-sm lg:text-base mt-1">{allFilteredAndSorted.length} kayıt (gösterilen: {allFilteredAndSorted.length > 0 ? startIndex + 1 : 0}-{Math.min(endIndex, allFilteredAndSorted.length)})</p>
           </div>
-        <div className="flex gap-2 items-center">
+        <div className="flex gap-2 items-center flex-wrap">
+          {selectedIds.size > 0 && (
+            <Button 
+              variant="destructive" 
+              size="sm" 
+              onClick={handleDeleteSelected}
+              disabled={deletingSelected}
+              className="gap-2"
+            >
+              <Trash2 className="w-4 h-4" />
+              {deletingSelected ? `Siliniyor (${selectedIds.size})...` : `Seçilenleri Sil (${selectedIds.size})`}
+            </Button>
+          )}
           <Select value={String(pageSize)} onValueChange={(val) => setPageSize(Number(val))}>
             <SelectTrigger className="w-32">
               <SelectValue />
@@ -962,6 +1008,21 @@ export default function Policies() {
           <table className="w-full text-[10px] md:text-xs lg:text-base policies-table" style={{ tableLayout: 'fixed' }}>
             <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
               <tr>
+                <th className="py-1 px-1 md:py-3 md:px-3 w-10">
+                  <input 
+                    type="checkbox" 
+                    className="w-4 h-4 cursor-pointer"
+                    checked={selectedIds.size > 0 && selectedIds.size === filteredAndSorted.length}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedIds(new Set(filteredAndSorted.map(r => r.id)));
+                      } else {
+                        setSelectedIds(new Set());
+                      }
+                    }}
+                    title="Tümünü seç"
+                  />
+                </th>
                 {visibleColumns.find(c => c === 'file_name') && (
                   <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-xs lg:text-base" style={{ width: '14%' }} onClick={() => handleSort('file_name')}>
                     <div className="flex items-center gap-0.5">DOSYA <SortIcon field="file_name" /></div>
@@ -1032,8 +1093,25 @@ export default function Policies() {
               ) : filteredAndSorted.map(r => {
                 const status = STATUS_CONFIG[r.extraction_status] || STATUS_CONFIG.pending;
                 const StatusIcon = status.icon;
+                const isSelected = selectedIds.has(r.id);
                 return (
-                  <tr key={r.id} className={`border-b border-slate-200 hover:bg-slate-50/80 transition-colors ${r.extraction_status === 'processing' ? 'animate-pulse bg-blue-50/50' : r.extraction_status === 'pending' ? 'bg-amber-50/30' : ''} text-[11px] md:text-xs lg:text-sm`}>
+                  <tr key={r.id} className={`border-b border-slate-200 hover:bg-slate-50/80 transition-colors ${isSelected ? 'bg-blue-100/50' : ''} ${r.extraction_status === 'processing' ? 'animate-pulse bg-blue-50/50' : r.extraction_status === 'pending' ? 'bg-amber-50/30' : ''} text-[11px] md:text-xs lg:text-sm`}>
+                    <td className="py-2 px-1 md:py-3 md:px-3 w-10">
+                      <input 
+                        type="checkbox" 
+                        className="w-4 h-4 cursor-pointer"
+                        checked={isSelected}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedIds(new Set([...selectedIds, r.id]));
+                          } else {
+                            const newSet = new Set(selectedIds);
+                            newSet.delete(r.id);
+                            setSelectedIds(newSet);
+                          }
+                        }}
+                      />
+                    </td>
                     {visibleColumns.find(c => c === 'file_name') && (
                        <td className="py-2 px-1 md:py-3 md:px-3 lg:py-4 max-w-[250px]">
                          <div className="flex items-center gap-2">

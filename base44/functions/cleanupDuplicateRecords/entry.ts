@@ -28,60 +28,62 @@ Deno.serve(async (req) => {
       groupsByNormalizedName.get(normalizedName).push(record);
     });
 
-    // Duplicate kayıtları bul (aynı normalized adla 2+ kayıt)
-    // Küçük harf kaydedilenleri orijinal haline döndür (büyük harf olanı tut)
-    const duplicates = [];
-    for (const [normalizedName, records] of groupsByNormalizedName.entries()) {
-      if (records.length > 1) {
-        // Orijinal harfleriyle kaydedilenleri tut (büyük harf olanlar), küçük harflileri sil
-        const hasOriginal = records.some(r => r.file_name !== normalizeFilename(r.file_name));
+    // Küçük harfle kaydedilenleri GÜNCELLE (orijinal büyük harfe dönüştür)
+    const updates = [];
+    for (const record of allRecords) {
+      const normalizedName = normalizeFilename(record.file_name);
+      // Eğer file_name küçük harf ise update et
+      if (record.file_name === normalizedName && normalizedName.length > 0) {
+        // Bu küçük harf kaydı — güncelleme gerekli
+        // Aynı normalized ad için başka orijinal (büyük harf) kaydı var mı?
+        const otherRecords = allRecords.filter(r => 
+          normalizeFilename(r.file_name) === normalizedName && 
+          r.id !== record.id &&
+          r.file_name !== normalizeFilename(r.file_name)
+        );
         
-        if (hasOriginal) {
-          // En az bir orijinal harf kaydı var - küçük harflileri sil
-          for (const record of records) {
-            if (record.file_name === normalizeFilename(record.file_name)) {
-              // Bu küçük harf
-              const originalRecord = records.find(r => normalizeFilename(r.file_name) === normalizedName && r.file_name !== normalizeFilename(r.file_name));
-              duplicates.push({
-                id: record.id,
-                file_name: record.file_name,
-                delete_reason: 'lowercase_duplicate'
-              });
-            }
-          }
+        if (otherRecords.length > 0) {
+          // Orijinal büyük harf kaydı var — o adını kullan
+          const originalFileName = otherRecords[0].file_name;
+          updates.push({
+            id: record.id,
+            old_file_name: record.file_name,
+            new_file_name: originalFileName
+          });
         } else {
-          // Tümü küçük harf - en eski olanı tut
-          const sorted = records.sort((a, b) => 
-            new Date(a.created_date) - new Date(b.created_date)
-          );
-          
-          for (let i = 1; i < sorted.length; i++) {
-            duplicates.push({
-              id: sorted[i].id,
-              file_name: sorted[i].file_name,
-              delete_reason: 'duplicate'
-            });
-          }
+          // Orijinal kaydı yok — büyük harfe dönüştür (ilk harf)
+          const uppercasedName = normalizedName.charAt(0).toUpperCase() + normalizedName.slice(1);
+          updates.push({
+            id: record.id,
+            old_file_name: record.file_name,
+            new_file_name: uppercasedName
+          });
         }
       }
     }
 
-    // Duplicate kayıtları sil
-    let deletedCount = 0;
-    for (const dup of duplicates) {
+    // Küçük harfli kayıtları güncelle
+    let updatedCount = 0;
+    for (const update of updates) {
       try {
-        await base44.asServiceRole.entities.PolicyRecord.delete(dup.id);
-        deletedCount++;
+        await base44.asServiceRole.entities.PolicyRecord.update(update.id, {
+          file_name: update.new_file_name
+        });
+        updatedCount++;
       } catch (e) {
-        console.error(`Failed to delete duplicate ${dup.id}:`, e.message);
+        console.error(`Failed to update record ${update.id}:`, e.message);
       }
     }
 
     return Response.json({
       success: true,
-      total_duplicates_found: duplicates.length,
-      deleted_count: deletedCount,
-      message: `${deletedCount} duplicate kayıt silindi`
+      total_updates: updates.length,
+      updated_count: updatedCount,
+      message: `${updatedCount} küçük harfli kayıt güncellendi`,
+      details: updates.slice(0, 10).map(u => ({
+        from: u.old_file_name,
+        to: u.new_file_name
+      }))
     });
   } catch (error) {
     console.error('cleanupDuplicateRecords error:', error.message);

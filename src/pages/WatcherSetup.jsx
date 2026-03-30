@@ -50,11 +50,17 @@ export default function WatcherSetup() {
   const [syncResult, setSyncResult] = useState(null);
 
   useEffect(() => {
+    let mounted = true;
     base44.entities.Branch.list().then(b => {
-      setBranches(b);
-      const pelinBranch = b.find(br => br.id === '69c2d57b9bec06e14de5cfc2');
-      setSelectedBranch(pelinBranch || b[0]);
+      if (mounted) {
+        setBranches(b);
+        const pelinBranch = b.find(br => br.id === '69c2d57b9bec06e14de5cfc2');
+        setSelectedBranch(pelinBranch || b[0]);
+      }
+    }).catch(() => {
+      if (mounted) setBranches([]);
     });
+    return () => { mounted = false; };
   }, []);
 
   const downloadScript = () => {

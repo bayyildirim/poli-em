@@ -425,6 +425,8 @@ def scan_and_sync(watched_folders, folder_branch_map):
      print(f"[DEBUG] İlk 3 normalize edilmiş ad: {normalized_names[:3]}")
      existing_file_names = get_existing_file_names(normalized_names)
      print(f"[DEBUG] Sunucudan dönen {len(existing_file_names)} mevcut dosya")
+     if existing_file_names:
+         print(f"[DEBUG] İlk 3 mevcut dosya: {list(existing_file_names)[:3]}")
 
       # Şimdi her dosyayı kontrol et ve gerekenleri yükle
       for folder_path in watched_folders:

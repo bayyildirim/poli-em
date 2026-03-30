@@ -122,9 +122,10 @@ class PDFEventHandler(FileSystemEventHandler):
         
         try:
             # Dosya adını Title Case'e dönüştür
-            title_case_name = to_title_case(file_name)
+            file_name = os.path.basename(file_path)
+            title_case_name = to_title_case(file_name.replace('.pdf', '')) + '.pdf'
             if title_case_name != file_name:
-                new_path = os.path.join(os.path.dirname(file_path), title_case_name + '.pdf')
+                new_path = os.path.join(os.path.dirname(file_path), title_case_name)
                 try:
                     os.rename(file_path, new_path)
                     file_path = new_path

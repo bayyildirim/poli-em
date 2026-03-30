@@ -28,9 +28,11 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const base44 = createClientFromRequest(req);
+    // Token auth geçti, dummy request ile SDK client oluştur
+    const dummyReq = new Request(req.url, { headers: req.headers });
+    const base44 = createClientFromRequest(dummyReq);
     
-    // Sadece aktif şubeleri filtre ile al - daha hızlı
+    // asServiceRole ile istekleri yap - auth'e ihtiyaç yok
     const activeBranches = await withRetry(() => 
       base44.asServiceRole.entities.Branch.filter({ is_active: true })
     );

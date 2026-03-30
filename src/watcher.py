@@ -432,14 +432,35 @@ def scan_and_sync(watched_folders, folder_branch_map):
      # Cache yapısını normalize et
      if isinstance(scan_cache, dict) and "_metadata" in scan_cache:
          file_paths_cache = scan_cache.get("file_paths", {})
-         metadata = scan_cache.get("_metadata", {})
      else:
          file_paths_cache = scan_cache if isinstance(scan_cache, dict) else {}
-         metadata = {}
      
-     updated_scan_cache = {"file_paths": dict(file_paths_cache), "_metadata": dict(metadata)}
+     updated_scan_cache = dict(file_paths_cache)
      skipped_files = 0
      uploaded_files = 0
+     
+     # Cache'i sunucu ile senkronize et
+     print("[INFO] Sunucu dosya listesi alınıyor...")
+     server_files = get_server_files()
+     server_normalized_names = set(normalize_filename(f) for f in server_files)
+     
+     print(f"[INFO] Sunucuda {len(server_normalized_names)} dosya var")
+     
+     # Cache'deki dosyaları sunucu listesi ile kontrol et
+     # Sunucuda olmayan dosyaları cache'ten sil
+     cache_before = len(updated_scan_cache)
+     for cached_path in list(updated_scan_cache.keys()):
+         try:
+             cached_file_name = normalize_filename(Path(cached_path).name)
+             if cached_file_name not in server_normalized_names:
+                 del updated_scan_cache[cached_path]
+                 print(f"[CLEANUP] Cache'den silindi: {Path(cached_path).name} (sunucuda yok)")
+         except:
+             pass
+     
+     cache_after = len(updated_scan_cache)
+     if cache_before > cache_after:
+         print(f"[INFO] Cache temizlendi: {cache_before - cache_after} dosya silindi")
 
      # Toplu dosya kontrolü için önce tüm PDF'leri bul
      for folder_path in watched_folders:
@@ -456,28 +477,10 @@ def scan_and_sync(watched_folders, folder_branch_map):
                  errors.append(f"Şube eşleşmesi bulunamadı: {folder_path}")
                  continue
 
-             # Klasör değişmemişse taramayı skip et
-             folder_norm = normalize_path(folder_path)
-             folder_mtime = int(os.path.getmtime(folder_path))
-             cached_mtime = metadata.get(folder_norm, {}).get("mtime", 0)
-             
-             if folder_mtime == cached_mtime and folder_norm in metadata:
-                 cached_count = metadata[folder_norm].get("file_count", 0)
-                 print(f"[SKIP] {folder_path}")
-                 print(f"       → Değişmedi (önceki: {cached_count} dosya)")
-                 folder_stats[folder_path] = {"count": cached_count, "error": None, "skipped": True}
-                 continue
-
              pdf_files = list(Path(folder_path).rglob('*.pdf'))
              file_count = len(pdf_files)
              total_files += file_count
              all_pdfs.extend(pdf_files)
-
-             # Klasör metadata'sını güncelle
-             updated_scan_cache["_metadata"][folder_norm] = {
-                 "mtime": folder_mtime,
-                 "file_count": file_count
-             }
 
              folder_stats[folder_path] = {"count": file_count, "error": None}
              print(f"[SCAN] {folder_path}")
@@ -594,8 +597,6 @@ def scan_and_sync(watched_folders, folder_branch_map):
         print(f"[ERROR] Senkronizasyon hatası: {e}")
 
     print(f"\n[INFO] Sistem kayıtları kontrol ediliyor...")
-    server_files = get_server_files()
-    print(f"[DEBUG-SERVER-FILES] Sunucudan {len(server_files)} dosya listesi alındı")
 
     local_counter = Counter()
     local_display_names = {}
@@ -603,27 +604,18 @@ def scan_and_sync(watched_folders, folder_branch_map):
         normalized_name = normalize_filename(pdf.name)
         local_counter[normalized_name] += 1
         local_display_names.setdefault(normalized_name, pdf.name)
-    print(f"[DEBUG-LOCAL-COUNT] Toplamda {len(local_counter)} unique normalized dosya adı")
 
     server_counter = Counter()
-    server_display_names = {}
     for file_name in server_files:
         normalized_name = normalize_filename(file_name)
         if normalized_name:
             server_counter[normalized_name] += 1
-            server_display_names.setdefault(normalized_name, file_name)
-        else:
-            print(f"[DEBUG-NORMALIZE-EMPTY] '{file_name}' boş string oldu")
-    print(f"[DEBUG-SERVER-COUNT] Sunucuda {len(server_counter)} unique normalized dosya adı")
 
     missing_entries = []
-    print(f"[DEBUG-COMPARE] Local keys: {list(local_counter.keys())[:3]}")
-    print(f"[DEBUG-COMPARE] Server keys: {list(server_counter.keys())[:3]}")
     for normalized_name, local_count in local_counter.items():
         server_count = server_counter.get(normalized_name, 0)
         if local_count > server_count:
             display = local_display_names[normalized_name]
-            print(f"[DEBUG-MISSING] '{normalized_name}' = '{display}' (local={local_count}, server={server_count})")
             missing_entries.append((display, local_count - server_count))
 
     if missing_entries:

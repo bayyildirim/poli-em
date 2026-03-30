@@ -340,6 +340,7 @@ def get_existing_file_names(file_names):
          try:
              # Normalize edilmiş versiyonları gönder (backend'le uyumlu)
              normalized_file_names = [normalize_filename(f) for f in file_names]
+             print(f"[DEBUG-GEF-REQ] {len(file_names)} dosya için kontrol başlanıyor, attempt={attempt+1}")
              response = requests.post(
                  GET_EXISTING_FILES_URL,
                  json={"file_names": normalized_file_names},
@@ -347,20 +348,25 @@ def get_existing_file_names(file_names):
                  timeout=30
              )
 
+             print(f"[DEBUG-GEF-RESP] Status: {response.status_code}")
              if response.status_code == 200:
                  data = response.json()
                  existing = set(data.get('existing_file_names', []))
                  print(f"[DEBUG-GEF] {len(existing)} mevcut dosya bulundu")
                  return existing
              
-             if response.status_code == 429 or "rate limit" in response.text.lower():
-                 if attempt < 3:
-                     delay = 2000 * (attempt + 1)
-                     print(f"[RETRY-GEF] Rate limit, {delay}ms sonra yeniden dene...")
-                     time.sleep(delay / 1000)
-                     continue
+             is_rate_limit = response.status_code == 429 or "rate limit" in response.text.lower()
+             is_temp_error = response.status_code in [500, 502, 503, 504]
+             
+             if (is_rate_limit or is_temp_error) and attempt < 3:
+                 delay = 2000 * (attempt + 1)
+                 reason = "Rate limit" if is_rate_limit else f"Server error ({response.status_code})"
+                 print(f"[RETRY-GEF] {reason}, {delay}ms sonra yeniden dene...")
+                 time.sleep(delay / 1000)
+                 continue
              
              print(f"[WARN] Dosya listesi kontrol başarısız: {response.status_code}")
+             print(f"[DEBUG-GEF-ERR] Response: {response.text[:100]}")
              return set()
              
          except Exception as e:

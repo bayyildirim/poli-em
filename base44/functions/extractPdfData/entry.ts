@@ -431,23 +431,24 @@ JSON formatında döndür:
         policyType = allPolicyTypes.find(pt => pt.id === matchedTemplate.policy_type_id);
       }
 
-      // 2. Şablondan tür gelmediyse, normal LLM yanıtından çözmeye çalış
+      // 2. Şablondan tür gelmediyse, LLM'nin önerdiği tür adını mevcut PolicyType kayıtlarında ara.
+      // YENİ KURAL: Sadece şirkete ait MEVCUT PolicyType kayıtlarında birebir eşleştirme yapılır.
+      // Eşleşme bulunamazsa otomatik oluşturma YOK → pending_type durumuna geçilir.
       if (!policyType && company && detectionResult.policy_type_name) {
         const rawTypeName = detectionResult.policy_type_name.trim();
         const detectedTypeNorm = normalizeText(rawTypeName);
         const companyPolicyTypes = allPolicyTypes.filter(pt => pt.company_id === company.id);
 
-        policyType = companyPolicyTypes.find(pt => normalizeText(pt.name) === detectedTypeNorm)
-          || companyPolicyTypes.find(pt => normalizeText(pt.name).includes(detectedTypeNorm) && detectedTypeNorm.length > 5)
-          || companyPolicyTypes.find(pt => detectedTypeNorm.includes(normalizeText(pt.name)) && normalizeText(pt.name).length > 5);
+        // Sadece normalize edilmiş isim ile birebir eşleştirme yap
+        policyType = companyPolicyTypes.find(pt => normalizeText(pt.name) === detectedTypeNorm);
 
         if (policyType) {
-          console.log(`[STRING-MATCH TYPE] "${rawTypeName}" → "${policyType.name}" eşleştirildi`);
+          console.log(`[EXACT-MATCH TYPE] "${rawTypeName}" → "${policyType.name}" eşleştirildi`);
+        } else {
+          console.log(`[NO TYPE MATCH] "${rawTypeName}" için şirkete ait mevcut bir PolicyType bulunamadı → pending_type`);
         }
-        // Auto-create type disabled - only use predefined types
+        // Otomatik PolicyType oluşturma KAPALI - sadece önceden tanımlı türler kullanılır
       }
-
-      // Sadece başlık eşleşmesine bakılacak, policy_type_id eşleşmesi yeterli değil.
 
       const latestRecordBeforeStaging = await getPolicyRecord(base44, record_id);
       if (isStaleRerun(latestRecordBeforeStaging, rerun_batch_id)) {

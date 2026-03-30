@@ -76,7 +76,7 @@ export default function NotificationBell() {
   });
   const ref = useRef(null);
 
-  const isMuted = () => muteUntil && Date.now() < muteUntil;
+  const isMuted = muteUntil && Date.now() < muteUntil;
 
   const handleMute12h = () => {
     const until = Date.now() + 12 * 60 * 60 * 1000;
@@ -115,12 +115,12 @@ export default function NotificationBell() {
         };
         setNotifications(prev => [notif, ...prev].slice(0, MAX_NOTIFICATIONS));
         setUnreadCount(c => c + 1);
-        if (!isMuted()) playSound(selectedSound);
+        if (!isMuted) playSound(selectedSound);
         showBrowserNotification('Yeni Poliçe Yüklendi', `${record.branch_name || ''} · ${record.company_name || ''} · ${record.file_name || ''}`);
       }
     });
     return unsubscribe;
-  }, [selectedSound]);
+  }, [selectedSound, muteUntil]);
 
   // Dışarı tıklayınca kapat
   useEffect(() => {
@@ -179,7 +179,7 @@ export default function NotificationBell() {
         <div className="absolute right-0 top-11 w-64 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
           <div className="px-4 py-3 border-b border-border flex items-center justify-between">
             <span className="font-semibold text-sm">Bildirim Sesi</span>
-            {isMuted() ? (
+            {isMuted ? (
               <button
                 onClick={handleUnmute}
                 className="flex items-center gap-1 text-xs text-red-600 font-medium hover:underline"

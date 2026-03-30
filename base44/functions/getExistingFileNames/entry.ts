@@ -24,29 +24,23 @@ Deno.serve(async (req) => {
       return Response.json({ existing_file_names: [] });
     }
 
-    // Tüm dosya adlarını bir kere getir, memory'de kontrol et (hem normalize hem orijinal)
+    // Tüm dosya adlarını bir kere getir, memory'de kontrol et (normalize ile karşılaştır, orijinal adları döndür)
     const allRecords = await base44.asServiceRole.entities.PolicyRecord.list(null, 5000) || [];
-    const existingNormalizedNames = new Set(
+    const existingMap = new Map(
       allRecords
         .filter(r => r.file_name)
-        .map(r => normalizeFilename(r.file_name))
-    );
-    const existingOriginalNames = new Set(
-      allRecords
-        .filter(r => r.file_name)
-        .map(r => r.file_name)
+        .map(r => [normalizeFilename(r.file_name), r.file_name])
     );
     
     const found = fileNames.filter(f => 
-     existingNormalizedNames.has(normalizeFilename(f)) || 
-     existingOriginalNames.has(f)
+     existingMap.has(normalizeFilename(f))
     );
 
-    // Veritabanında olan normalize adları döndür
-    const existingNormalized = Array.from(existingNormalizedNames);
+    // Veritabanında olan orijinal adları döndür
+    const existingOriginal = found.map(f => existingMap.get(normalizeFilename(f)));
 
     return Response.json({
-     existing_file_names: existingNormalized
+     existing_file_names: existingOriginal
     });
   } catch (error) {
     console.error('getExistingFileNames error:', error.message);

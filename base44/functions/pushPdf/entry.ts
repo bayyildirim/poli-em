@@ -91,18 +91,21 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
-    // Veritabanında trim'lenmiş adı ile ara
-    const existing = await withRateLimitRetry(
-      () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: normalizedFileName }, null, 1),
-      'Duplicate check'
+    // Veritabanında normalleştirilmiş ad ile kontrol et, ama orijinal adı sakla
+    const allRecords = await withRateLimitRetry(
+      () => base44.asServiceRole.entities.PolicyRecord.list(null, 5000),
+      'Get all records for duplicate check'
+    );
+    
+    const isDuplicate = allRecords.some(r => 
+      normalizeFilename(r.file_name) === normalizedFileName
     );
 
-    if (existing.length > 0) {
+    if (isDuplicate) {
       return Response.json({
         success: true,
         skipped: true,
         message: 'Dosya sistemde zaten mevcut, atlandı.',
-        record_id: existing[0].id,
       });
     }
 
@@ -115,7 +118,7 @@ Deno.serve(async (req) => {
       () => base44.asServiceRole.entities.PolicyRecord.create({
         branch_id: branchId,
         branch_name: branch.name,
-        file_name: normalizedFileName,
+        file_name: fileName,
         file_url,
         extraction_status: 'pending',
         uploaded_by: 'watcher-agent',

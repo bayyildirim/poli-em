@@ -32,6 +32,10 @@ GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getEx
 WATCHER_VERSION = "watcher-v2026.03.30-2"
 HEARTBEAT_INTERVAL = 60  # saniye
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
+print(f"[INIT] Cache file path: {CACHE_FILE}")
+print(f"[INIT] Cache file exists: {CACHE_FILE.exists()}")
+if CACHE_FILE.exists():
+    print(f"[INIT] Cache file size: {CACHE_FILE.stat().st_size} bytes")
 REQUEST_GAP_SECONDS = 2.5
 _request_lock = threading.Lock()
 _last_request_at = 0.0
@@ -316,14 +320,19 @@ def get_file_signature(file_path):
 
 def load_scan_cache():
     if not CACHE_FILE.exists():
+        print(f"[DEBUG] Cache file yok, boş başla")
         return {}
 
     try:
         with open(CACHE_FILE, 'r', encoding='utf-8') as f:
             data = json.load(f)
+        loaded_count = len(data) if isinstance(data, dict) else 0
+        print(f"[OK] Cache yüklendi: {loaded_count} dosya")
         return data if isinstance(data, dict) else {}
     except Exception as e:
-        print(f"[WARN] Tarama önbelleği okunamadı: {e}")
+        print(f"[ERROR] Cache okunamadı: {e}")
+        import traceback
+        print(traceback.format_exc())
         return {}
 
 

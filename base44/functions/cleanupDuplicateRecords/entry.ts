@@ -1,8 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
-const normalizeFilename = (name) => {
+const toTitleCase = (name) => {
   if (!name) return '';
-  return name.trim().toLowerCase();
+  return name
+    .trim()
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
 };
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -49,44 +53,21 @@ Deno.serve(async (req) => {
     // Tüm kayıtları al (pagination ile)
     const allRecords = await listWithPagination(base44);
     
-    // Normalize adlara göre grup oluştur
-    const groupsByNormalizedName = new Map();
-    
-    allRecords.forEach(record => {
-      const normalizedName = normalizeFilename(record.file_name);
-      if (!groupsByNormalizedName.has(normalizedName)) {
-        groupsByNormalizedName.set(normalizedName, []);
-      }
-      groupsByNormalizedName.get(normalizedName).push(record);
-    });
-
-    // Küçük harfle kaydedilenleri GÜNCELLE (aynı adlı kaydlarda en eski olanı orijinal kabul et)
+    // Tüm kayıtları Title Case'e dönüştür
     const updates = [];
-    const processedNormalized = new Set();
     
-    for (const [normalizedName, records] of groupsByNormalizedName.entries()) {
-      if (records.length > 1 && !processedNormalized.has(normalizedName)) {
-        processedNormalized.add(normalizedName);
-        
-        // En eski kaydı bul (en az değişen) — orijinal olarak kabul et
-        const oldest = records.sort((a, b) => 
-          new Date(a.created_date) - new Date(b.created_date)
-        )[0];
-        
-        // Diğer kayıtları en eski olanın adına dönüştür
-        for (const record of records) {
-          if (record.id !== oldest.id && record.file_name !== oldest.file_name) {
-            updates.push({
-              id: record.id,
-              old_file_name: record.file_name,
-              new_file_name: oldest.file_name
-            });
-          }
-        }
+    for (const record of allRecords) {
+      const titleCaseName = toTitleCase(record.file_name);
+      if (record.file_name !== titleCaseName) {
+        updates.push({
+          id: record.id,
+          old_file_name: record.file_name,
+          new_file_name: titleCaseName
+        });
       }
     }
 
-    // Küçük harfli kayıtları güncelle (sequential, throttle ile)
+    // Dosya adlarını Title Case'e güncelle (sequential, throttle ile)
     let updatedCount = 0;
     
     for (const update of updates) {
@@ -100,14 +81,14 @@ Deno.serve(async (req) => {
       }
       
       // Her update'ten sonra bekle (rate limit'ten kaçın)
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await wait(200);
     }
 
     return Response.json({
       success: true,
       total_updates: updates.length,
       updated_count: updatedCount,
-      message: `${updatedCount} küçük harfli kayıt güncellendi`,
+      message: `${updatedCount} dosya adı Title Case'e dönüştürüldü`,
       details: updates.slice(0, 10).map(u => ({
         from: u.old_file_name,
         to: u.new_file_name

@@ -36,6 +36,7 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [checking, setChecking] = useState(false);
   const fileRef = useRef();
   
   const selectedCompany = companies?.find(c => c.id === companyId);
@@ -44,15 +45,39 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
 
   const selectedBranch = branches.find(b => b.id === branchId);
 
-  const handleFiles = (e) => {
+  const handleFiles = async (e) => {
     const selected = Array.from(e.target.files).filter(f => f.type === 'application/pdf');
-    setFiles(prev => [...prev, ...selected]);
+    await filterDuplicates(selected);
   };
 
-  const handleDrop = (e) => {
+  const handleDrop = async (e) => {
     e.preventDefault();
     const dropped = Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf');
-    setFiles(prev => [...prev, ...dropped]);
+    await filterDuplicates(dropped);
+  };
+
+  const filterDuplicates = async (newFiles) => {
+    setChecking(true);
+    try {
+      const existingNames = await withRateLimitRetry(async () => {
+        const records = await base44.entities.PolicyRecord.list('', 10000);
+        return new Set(records.map(r => r.file_name));
+      });
+
+      const filtered = newFiles.filter(f => !existingNames.has(f.name));
+      const duplicateCount = newFiles.length - filtered.length;
+
+      if (duplicateCount > 0) {
+        toast.info(`${duplicateCount} dosya zaten sistemde var, ${filtered.length} yeni dosya eklendi`);
+      }
+
+      setFiles(prev => [...prev, ...filtered]);
+    } catch (err) {
+      console.error('Kontrol hatası:', err);
+      setFiles(prev => [...prev, ...newFiles]);
+    } finally {
+      setChecking(false);
+    }
   };
 
   const handleUpload = async () => {
@@ -195,15 +220,26 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
 
           {/* Drop Zone */}
           <div
-            className="border-2 border-dashed border-border rounded-xl p-6 text-center cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-all"
+            className={`border-2 border-dashed border-border rounded-xl p-6 text-center cursor-pointer transition-all ${
+              checking ? 'border-primary/50 bg-primary/5' : 'hover:border-primary/50 hover:bg-primary/5'
+            }`}
             onDrop={handleDrop}
             onDragOver={e => e.preventDefault()}
-            onClick={() => fileRef.current?.click()}
+            onClick={() => !checking && fileRef.current?.click()}
           >
-            <Upload className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-            <p className="text-sm font-medium">PDF dosyaları sürükleyip bırakın</p>
-            <p className="text-xs text-muted-foreground mt-1">veya tıklayarak seçin</p>
-            <input ref={fileRef} type="file" accept=".pdf" multiple hidden onChange={handleFiles} />
+            {checking ? (
+              <>
+                <Loader2 className="w-8 h-8 text-primary mx-auto mb-2 animate-spin" />
+                <p className="text-sm font-medium">Dosyalar kontrol ediliyor...</p>
+              </>
+            ) : (
+              <>
+                <Upload className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                <p className="text-sm font-medium">PDF dosyaları sürükleyip bırakın</p>
+                <p className="text-xs text-muted-foreground mt-1">veya tıklayarak seçin</p>
+              </>
+            )}
+            <input ref={fileRef} type="file" accept=".pdf" multiple hidden onChange={handleFiles} disabled={checking} />
           </div>
 
           {files.length > 0 && (
@@ -230,10 +266,10 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
           )}
 
           <div className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={onClose} disabled={uploading}>İptal</Button>
-            <Button onClick={handleUpload} disabled={uploading || files.length === 0}>
+            <Button variant="outline" onClick={onClose} disabled={uploading || checking}>İptal</Button>
+            <Button onClick={handleUpload} disabled={uploading || checking || files.length === 0}>
               {uploading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Upload className="w-4 h-4 mr-2" />}
-              {files.length > 0 ? `${files.length} Dosya Yükle` : 'Yükle'}
+              {files.length > 0 ? `${files.length} Yeni Dosya Yükle` : 'Yükle'}
             </Button>
           </div>
         </div>

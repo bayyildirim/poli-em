@@ -7,20 +7,34 @@ const normalizeFilename = (name) => {
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-const listWithRetry = async (base44, maxRetries = 3) => {
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
+const listWithPagination = async (base44) => {
+  const allRecords = [];
+  const pageSize = 500;
+  let skip = 0;
+  let hasMore = true;
+
+  while (hasMore) {
     try {
-      return await base44.asServiceRole.entities.PolicyRecord.list(null, 10000) || [];
+      const batch = await base44.asServiceRole.entities.PolicyRecord.list(null, pageSize, skip) || [];
+      if (batch.length === 0) {
+        hasMore = false;
+      } else {
+        allRecords.push(...batch);
+        skip += pageSize;
+        // Page arası delay
+        await wait(1000);
+      }
     } catch (error) {
-      if (attempt < maxRetries - 1 && (error.status === 429 || String(error.message).includes('Rate limit'))) {
-        const delay = 2000 * (attempt + 1);
-        console.warn(`List retry ${attempt + 1}/${maxRetries}, delay ${delay}ms`);
-        await wait(delay);
+      if (error.status === 429 || String(error.message).includes('Rate limit')) {
+        console.warn(`Rate limit, 3s beklenip yeniden denenecek`);
+        await wait(3000);
         continue;
       }
       throw error;
     }
   }
+
+  return allRecords;
 };
 
 Deno.serve(async (req) => {
@@ -32,8 +46,8 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Admin access required' }, { status: 403 });
     }
 
-    // Tüm kayıtları al (retry ile)
-    const allRecords = await listWithRetry(base44);
+    // Tüm kayıtları al (pagination ile)
+    const allRecords = await listWithPagination(base44);
     
     // Normalize adlara göre grup oluştur
     const groupsByNormalizedName = new Map();

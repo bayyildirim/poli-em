@@ -140,15 +140,15 @@ export default function Branches() {
                         {b.code && <p className="text-xs text-muted-foreground">{b.code}</p>}
                       </div>
                     </div>
-                    <div className="flex gap-1">
+                    <div className="flex gap-2">
                       <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className={`h-8 w-8 ${b.is_active !== false ? 'text-muted-foreground hover:text-red-500' : 'text-green-600 hover:text-green-700'}`}
+                        size="sm" 
+                        variant={b.is_active !== false ? "outline" : "default"}
+                        className={b.is_active !== false ? 'text-green-600 border-green-200 hover:bg-green-50' : 'bg-green-600 hover:bg-green-700 text-white'}
                         onClick={() => toggleActive(b)}
-                        title={b.is_active !== false ? 'Deaktif et' : 'Aktif et'}
                       >
-                        <Power className="w-4 h-4" />
+                        <Power className="w-3.5 h-3.5 mr-1.5" />
+                        {b.is_active !== false ? 'Aktif' : 'Pasif'}
                       </Button>
                       <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openModal(b)}>
                         <Pencil className="w-4 h-4" />

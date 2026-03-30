@@ -306,36 +306,6 @@ Deno.serve(async (req) => {
     const needsTitleDetection = !currentDescription;
 
     if (!shouldDetect && record.policy_type_id && !needsTitleDetection) {
-      // Zaten tür ve description belli. Ama yine de (ilk yükleme vb. otomatik çalışmalarda) referans şablonu olup olmadığını kontrol et.
-      if (!force_extract) {
-         const detectedTitleNorm = normalizeText(currentDescription);
-         const companyIdToUse = record.company_id || (company ? company.id : null);
-         const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ 
-           company_id: companyIdToUse 
-         }, null, 100));
-         
-         let hasMatchingTemplate = false;
-         for (const tmpl of templates) {
-           const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
-           const titleMatch = tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle));
-           const companyMatch = tmpl.company_id === companyIdToUse;
-           if (companyMatch && titleMatch) {
-              hasMatchingTemplate = true;
-              break;
-           }
-         }
-         
-         if (!hasMatchingTemplate) {
-           const compName = record.company_name || (company ? company.name : 'Bilinmiyor');
-           await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-             extraction_status: 'pending_template',
-             extraction_error: `Şirket: ${compName} | Tür/Başlık: ${currentDescription} için henüz referans şablon yok. Lütfen detaya girip 'YZ ile Eksikleri Bul' diyerek referans oluşturun.`
-           }));
-           await processNextPendingRecord(base44, record_id);
-           return Response.json({ success: true, skipped: true, message: 'Şablon bekleniyor.' });
-         }
-      }
-
       policyType = currentPt;
 
       if (!policyType) {
@@ -487,23 +457,6 @@ JSON formatında döndür:
           record_id,
           message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.'
         });
-      }
-
-      // Otomatik çalışmada (ilk yükleme, force_extract yokken) şablon bekleme kontrolü yap.
-      // force_extract=true ise şablon olmadan da devam et
-      if (!force_extract && !hasMatchingTemplate) {
-        const titleMsg = detectionResult.document_title || (policyType ? policyType.name : 'Bilinmeyen Tür');
-        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-          company_id: company ? company.id : null,
-          company_name: company ? company.name : null,
-          policy_type_id: policyType ? policyType.id : null,
-          policy_type_name: policyType ? policyType.name : null,
-          extraction_status: 'pending_template',
-          extraction_error: `Şirket: ${company ? company.name : 'Bilinmiyor'} | Tür/Başlık: ${titleMsg} için henüz referans şablon yok. Lütfen detaya girip 'YZ ile Eksikleri Bul' diyerek referans oluşturun.`
-        }));
-
-        await processNextPendingRecord(base44, record_id);
-        return Response.json({ success: true, skipped: true, message: 'Şablon bekleniyor.' });
       }
 
       // Tür bulunamadıysa ama şablon varsa, şablondan tür bilgisini al

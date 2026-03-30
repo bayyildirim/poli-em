@@ -338,6 +338,44 @@ export default function Policies() {
 
   const MONTHS_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
+  const applyDateRange = (start, end) => {
+    setFilterStartDate(start);
+    setFilterEndDate(end);
+  };
+
+  const getDateRange = (type) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const end = new Date(today);
+    end.setHours(23, 59, 59, 999);
+    
+    switch(type) {
+      case 'today': {
+        return [today.toISOString().split('T')[0], today.toISOString().split('T')[0]];
+      }
+      case 'week': {
+        const start = new Date(today);
+        start.setDate(start.getDate() - 7);
+        return [start.toISOString().split('T')[0], today.toISOString().split('T')[0]];
+      }
+      case 'month': {
+        const start = new Date(today.getFullYear(), today.getMonth(), 1);
+        return [start.toISOString().split('T')[0], today.toISOString().split('T')[0]];
+      }
+      case 'lastMonth': {
+        const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        const end = new Date(today.getFullYear(), today.getMonth(), 0);
+        return [start.toISOString().split('T')[0], end.toISOString().split('T')[0]];
+      }
+      case 'all': {
+        return ['', ''];
+      }
+      default:
+        return ['', ''];
+    }
+  };
+
   const getRecordDate = (r) => {
     const data = r.extracted_data || {};
     const dateStr = data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
@@ -779,22 +817,21 @@ export default function Policies() {
                {MONTHS_TR.map((m, i) => <SelectItem key={i} value={String(i)}>{m}</SelectItem>)}
              </SelectContent>
             </Select>
-            <Input
-             type="date"
-             className="w-32"
-             value={filterStartDate}
-             onChange={(e) => setFilterStartDate(e.target.value)}
-             placeholder="Başlangıç tarihi"
-             title="Başlangıç tarihi"
-            />
-            <Input
-             type="date"
-             className="w-32"
-             value={filterEndDate}
-             onChange={(e) => setFilterEndDate(e.target.value)}
-             placeholder="Bitiş tarihi"
-             title="Bitiş tarihi"
-            />
+            <Select value={filterStartDate ? 'custom' : 'all'} onValueChange={(val) => {
+              const [start, end] = getDateRange(val);
+              applyDateRange(start, end);
+            }}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="Tarih Aralığı" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Tarihler</SelectItem>
+                <SelectItem value="today">Bugün</SelectItem>
+                <SelectItem value="week">Son 7 Gün</SelectItem>
+                <SelectItem value="month">Bu Ay</SelectItem>
+                <SelectItem value="lastMonth">Geçen Ay</SelectItem>
+              </SelectContent>
+            </Select>
             <Select value={filterBranch} onValueChange={setFilterBranch}>
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="Şube" />

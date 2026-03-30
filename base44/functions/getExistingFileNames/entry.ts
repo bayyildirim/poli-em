@@ -18,22 +18,8 @@ Deno.serve(async (req) => {
       return Response.json({ existing_file_names: [] });
     }
 
-    // Tüm dosya adlarını bir kere getir, memory'de kontrol et (pagination ile)
-    const allRecords = [];
-    let skip = 0;
-    const pageSize = 5000;
-    let hasMore = true;
-    
-    while (hasMore) {
-      const batch = await base44.asServiceRole.entities.PolicyRecord.list(null, pageSize, skip);
-      if (!batch || batch.length === 0) {
-        hasMore = false;
-      } else {
-        allRecords.push(...batch);
-        skip += pageSize;
-        hasMore = batch.length === pageSize;
-      }
-    }
+    // Tüm dosya adlarını bir kere getir, memory'de kontrol et
+    const allRecords = await base44.asServiceRole.entities.PolicyRecord.list() || [];
     const existingNames = new Set(
       allRecords
         .filter(r => r.file_name)

@@ -224,7 +224,7 @@ class PDFEventHandler(FileSystemEventHandler):
 # BAŞLANGIÇ TARAMASI
 # ============================================================================
 
-def upload_pdf_file(file_path, branch_id):
+def upload_pdf_file(file_path, branch_id, existing_file_names_set=None):
     try:
         file_size = os.path.getsize(file_path)
         if file_size == 0:
@@ -233,15 +233,19 @@ def upload_pdf_file(file_path, branch_id):
 
         file_name = os.path.basename(file_path)
         
-        # Dosyanın zaten olup olmadığını hızlı kontrol et
-        existing = get_existing_file_names([file_name])
-        normalized_name = normalize_filename(file_name)
-        print(f"[DEBUG-UPL] Dosya: '{file_name}' -> Normalize: '{normalized_name}'")
-        print(f"[DEBUG-UPL] Sunucudan dönen existing: {existing}")
-        
-        if normalized_name in existing:
-            print(f"[SKIP] {file_name} sistemde zaten mevcut, atlandı")
-            return True
+        # Eğer toplu kontrol listesi verilmişse onu kullan, yoksa tekrar sorgula
+        if existing_file_names_set is not None:
+            normalized_name = normalize_filename(file_name)
+            if normalized_name in existing_file_names_set:
+                print(f"[SKIP] {file_name} sistemde zaten mevcut, atlandı")
+                return True
+        else:
+            # Fallback: tekil kontrol (eğer toplu kontrol yapılmamışsa)
+            existing = get_existing_file_names([file_name])
+            normalized_name = normalize_filename(file_name)
+            if normalized_name in existing:
+                print(f"[SKIP] {file_name} sistemde zaten mevcut, atlandı")
+                return True
 
         print(f"[UPLOAD] {file_name} ({file_size / 1024 / 1024:.1f} MB)")
 
@@ -425,48 +429,41 @@ def scan_and_sync(watched_folders, folder_branch_map):
              errors.append(f"{folder_path}: {str(e)}")
              folder_stats[folder_path] = {"count": 0, "error": str(e)}
 
-     # TOPLU KONTROL: Sunucudan tüm mevcut dosya adlarını bir kez al (normalize edilmiş)
-     print(f"\n[INFO] Sunucudan {total_files} dosya için toplu kontrol yapılıyor...")
+     # TOPLU KONTROL: Sunucudan tüm mevcut dosya adlarını BİR KEZ al
+     print(f"\n[INFO] Sunucudan {total_files} dosya için TOPLU kontrol yapılıyor...")
      normalized_names = [normalize_filename(pdf.name) for pdf in all_pdfs]
-     print(f"[DEBUG] Gönderilecek dosya sayısı: {len(normalized_names)}")
-     print(f"[DEBUG] İlk 3 normalize edilmiş ad: {normalized_names[:3]}")
-     existing_file_names = get_existing_file_names(normalized_names)
-     print(f"[DEBUG] Sunucudan dönen {len(existing_file_names)} mevcut dosya")
-     if existing_file_names:
-         print(f"[DEBUG] İlk 3 mevcut dosya: {list(existing_file_names)[:3]}")
-     else:
-         print(f"[DEBUG] Sunucu boş set döndü")
+     existing_file_names_set = get_existing_file_names(normalized_names)
+     print(f"[INFO] ✓ Sunucudan {len(existing_file_names_set)} mevcut dosya bulundu")
 
-      # Şimdi her dosyayı kontrol et ve gerekenleri yükle
-      for folder_path in watched_folders:
-          try:
-              if not os.path.exists(folder_path):
-                  continue
+     # Şimdi her dosyayı kontrol et ve gerekenleri yükle
+     for folder_path in watched_folders:
+         try:
+             if not os.path.exists(folder_path):
+                 continue
 
-              branch_id = folder_branch_map.get(normalize_path(folder_path))
-              if not branch_id:
-                  continue
+             branch_id = folder_branch_map.get(normalize_path(folder_path))
+             if not branch_id:
+                 continue
 
-              pdf_files = list(Path(folder_path).rglob('*.pdf'))
+             pdf_files = list(Path(folder_path).rglob('*.pdf'))
 
-              for pdf in pdf_files:
-                  try:
-                      resolved_path = str(pdf.resolve())
-                      signature = get_file_signature(str(pdf))
-                  except Exception as e:
-                      print(f"       ✗ {pdf.name} ({str(e)[:30]})")
-                      errors.append(f"İmza alınamadı: {pdf.name}")
-                      continue
+             for pdf in pdf_files:
+                 try:
+                     resolved_path = str(pdf.resolve())
+                     signature = get_file_signature(str(pdf))
+                 except Exception as e:
+                     print(f"       ✗ {pdf.name} ({str(e)[:30]})")
+                     errors.append(f"İmza alınamadı: {pdf.name}")
+                     continue
 
-                  # Backend normalize edilmiş adları döndürüyor, doğrudan karşılaştır
-                  normalized_pdf_name = normalize_filename(pdf.name)
-                  if normalized_pdf_name in existing_file_names:
-                      updated_scan_cache[resolved_path] = signature
-                      skipped_files += 1
-                      print(f"       ↷ {pdf.name} (sistemde var, atlandı)")
-                      continue
+                 # Toplu kontrol setinde var mı kontrol et
+                 normalized_pdf_name = normalize_filename(pdf.name)
+                 if normalized_pdf_name in existing_file_names_set:
+                     updated_scan_cache[resolved_path] = signature
+                     skipped_files += 1
+                     continue  # Sessizce atla
 
-                 # Dosya sunucuda yoksa queue'ye ekle (toplu yükleme için)
+                 # Dosya sunucuda yoksa queue'ye ekle
                  pending_uploads.append((str(pdf), branch_id, resolved_path, signature))
 
          except Exception as e:
@@ -474,19 +471,22 @@ def scan_and_sync(watched_folders, folder_branch_map):
              errors.append(f"{folder_path}: {str(e)}")
 
     # Toplu yükleme: Parallel batch uploads
-    print(f"\n[INFO] Bulunan {len(pending_uploads)} dosya toplu olarak yükleniyor...")
-    BATCH_SIZE = 3
-    for i in range(0, len(pending_uploads), BATCH_SIZE):
-        batch = pending_uploads[i:i+BATCH_SIZE]
-        for pdf_path, branch_id, resolved_path, signature in batch:
-            if upload_pdf_file(pdf_path, branch_id):
-                updated_scan_cache[resolved_path] = signature
-                uploaded_files += 1
-            else:
-                errors.append(f"Yükleme başarısız: {Path(pdf_path).name}")
-        # Batch arasında kısa bekle (rate limit)
-        if i + BATCH_SIZE < len(pending_uploads):
-            time.sleep(2)
+    if len(pending_uploads) > 0:
+        print(f"\n[INFO] {len(pending_uploads)} yeni dosya yükleniyor...")
+        BATCH_SIZE = 3
+        for i in range(0, len(pending_uploads), BATCH_SIZE):
+            batch = pending_uploads[i:i+BATCH_SIZE]
+            for pdf_path, branch_id, resolved_path, signature in batch:
+                if upload_pdf_file(pdf_path, branch_id, existing_file_names_set):
+                    updated_scan_cache[resolved_path] = signature
+                    uploaded_files += 1
+                else:
+                    errors.append(f"Yükleme başarısız: {Path(pdf_path).name}")
+            # Batch arasında kısa bekle (rate limit)
+            if i + BATCH_SIZE < len(pending_uploads):
+                time.sleep(2)
+    else:
+        print(f"\n[INFO] Yeni dosya bulunamadı - tümü sistemde var")
 
     print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
     folder_file_names = [pdf.name.strip().lower() for pdf in all_pdfs]

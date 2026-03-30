@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
-import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight } from 'lucide-react';
+import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight, LayoutTemplate } from 'lucide-react';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -270,6 +270,7 @@ export default function Dashboard() {
   const completedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'completed'), [filteredRecords]);
   const pendingRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing'), [filteredRecords]);
   const failedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'failed'), [filteredRecords]);
+  const pendingTemplateRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'pending_template'), [filteredRecords]);
   
   // Calculate total premium from filtered completed records (TRY equivalent)
   const totalPremium = useMemo(() => {
@@ -712,7 +713,7 @@ export default function Dashboard() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 md:gap-4">
         <Card className="border-0 shadow-sm overflow-hidden">
           <CardContent className="p-3 md:p-5 relative">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-blue-600" />
@@ -785,6 +786,21 @@ export default function Dashboard() {
               </div>
               <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-red-50 flex items-center justify-center">
                 <AlertCircle className="w-4 h-4 md:w-5 md:h-5 text-red-500" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm overflow-hidden">
+          <CardContent className="p-3 md:p-5 relative">
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-violet-400 to-purple-500" />
+            <div className="flex items-start justify-between pt-1">
+              <div>
+                <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Şablon</p>
+                <div className="text-xl md:text-3xl font-extrabold text-purple-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(pendingTemplateRecords.length.toLocaleString('tr-TR'))}</div>
+              </div>
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-purple-50 flex items-center justify-center">
+                <LayoutTemplate className="w-4 h-4 md:w-5 md:h-5 text-purple-500" />
               </div>
             </div>
           </CardContent>

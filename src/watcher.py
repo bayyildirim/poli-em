@@ -575,6 +575,9 @@ def scan_and_sync(watched_folders, folder_branch_map):
     else:
         print(f"\n[INFO] Yeni dosya bulunamadı - tümü sistemde var")
 
+    print(f"\n[INFO] Sunucudan dosya listesi alınıyor...")
+    server_files = get_server_files()
+    
     print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
     folder_file_names = [pdf.name.strip().lower() for pdf in all_pdfs]
     try:

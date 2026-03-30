@@ -510,12 +510,13 @@ def get_server_files():
         return []
 
 def main():
-    print("=" * 60)
-    print("PoliçeVeri PDF Watcher - Başlatılıyor")
-    print(f"Sürüm: {WATCHER_VERSION}")
-    print("=" * 60)
-    
-    config_data = load_config()
+     print("=" * 60)
+     print("PoliçeVeri PDF Watcher - Başlatılıyor")
+     print(f"Sürüm: {WATCHER_VERSION}")
+     print("=" * 60)
+     print("[INFO] Sunucuya bağlanılıyor (ilk bağlantı biraz zaman alabilir)...")
+
+     config_data = load_config()
     print(f"[DEBUG] Config data loaded: {config_data is not None}")
     if not config_data:
         print("\\n[ERROR] Yapılandırma yüklenemedi. Lütfen CONFIG değerlerini kontrol edin.")

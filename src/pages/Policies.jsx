@@ -1095,18 +1095,18 @@ export default function Policies() {
                           displayValue = values.length > 0 ? displayValue.substring(0, 50) : "—";
                         }
 
-                        const rawParaBirimi = null;
-                        const paraBirimi = null;
-                        const showCurrency = false;
+                        const rawParaBirimi = isPrimGroup ? r.extracted_data?.['para_birimi'] : null;
+                        const paraBirimi = rawParaBirimi ? String(rawParaBirimi).trim().toUpperCase() : null;
+                        const showCurrency = paraBirimi && !['TRY', 'TL', 'TR'].includes(paraBirimi);
 
                         return (
                           <td key={group.label} className={`py-2 px-1 md:py-3 md:px-3 lg:py-4 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'}`}>
                             <span
-                              className={`block pr-1 truncate ${isPrimGroup && displayValue !== '—' ? 'font-semibold text-slate-900 text-[13px] lg:text-lg md:text-right' : 'text-[11px] lg:text-sm'} ${values.length === 0 && !isPrimGroup ? "text-slate-400" : "text-slate-700"}`}
+                              className={`block pr-1 truncate ${isPrimGroup && displayValue !== '—' ? `font-semibold text-[13px] lg:text-lg md:text-right ${showCurrency ? 'text-blue-600' : 'text-slate-900'}` : 'text-[11px] lg:text-sm'} ${values.length === 0 && !isPrimGroup ? "text-slate-400" : "text-slate-700"}`}
                               title={values.length > 0 ? String(values[0]) : undefined}
                             >
                               {displayValue}
-                              {showCurrency && <span className="ml-1 text-xs text-blue-500 font-semibold">({paraBirimi})</span>}
+                              {showCurrency && <span className="ml-1 text-[9px] bg-blue-100 text-blue-600 font-bold px-1 py-0.5 rounded">{paraBirimi}</span>}
                             </span>
                           </td>
                         );

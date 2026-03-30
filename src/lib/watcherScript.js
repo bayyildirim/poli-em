@@ -49,7 +49,7 @@ from watchdog.events import FileSystemEventHandler
 # ============================================================================
 CONFIG = {
     "config_url": "https://pdf-pulse-track.base44.app/api/functions/getWatcherConfig",
-    "agent_token": "Kj8uYTVmRzEyM3E0dzVyczZkN2Y4ZzloMGowazFscG9tbmJ2Y3h6YXM",
+    "agent_token": "${AGENT_SECRET_TOKEN}",
 }
 
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"

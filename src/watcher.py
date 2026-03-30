@@ -719,49 +719,60 @@ def scan_and_sync(watched_folders, folder_branch_map):
 # ============================================================================
 
 def load_config():
-    for attempt in range(4):
-        try:
-            print(f"[INFO] Sunucudan yapılandırma indiriliyor... (attempt {attempt+1}/4)")
-            response = requests.get(
-                CONFIG['config_url'],
-                headers={'X-Watcher-Token': CONFIG['agent_token']},
-                timeout=10
-            )
-            
-            print(f"[DEBUG-CONFIG] Response status: {response.status_code}")
-            
-            if response.status_code == 200:
-                config_data = response.json()
-                print(f"[OK] {len(config_data.get('branches', []))} şube bulundu")
-                return config_data
-            
-            # Rate limit veya temporary server errors -> retry
-            is_rate_limit = response.status_code == 429 or "rate limit" in response.text.lower()
-            is_temp_error = response.status_code in [500, 502, 503, 504]
-            
-            print(f"[DEBUG-CONFIG] is_rate_limit={is_rate_limit}, is_temp_error={is_temp_error}, attempt={attempt}")
-            
-            if (is_rate_limit or is_temp_error) and attempt < 3:
-                delay = 2000 * (attempt + 1)
-                reason = "Rate limit" if is_rate_limit else f"Server error ({response.status_code})"
-                print(f"[RETRY] {reason}, {delay}ms sonra yeniden dene...")
-                time.sleep(delay / 1000)
-                continue
-            
-            print(f"[ERROR] Yapılandırma indirilemedi: {response.status_code}")
-            return None
-            
-        except Exception as e:
-            print(f"[DEBUG-CONFIG-EXC] Exception: {type(e).__name__}: {str(e)[:50]}")
-            if attempt < 3:
-                delay = 1000 * (attempt + 1)
-                print(f"[RETRY] Exception, {delay}ms sonra yeniden dene...")
-                time.sleep(delay / 1000)
-                continue
-            print(f"[ERROR] Yapılandırma indirme hatası: {e}")
-            return None
-    
-    return None
+     for attempt in range(5):
+         try:
+             print(f"[INFO] Sunucudan yapılandırma indiriliyor... (attempt {attempt+1}/5)")
+             response = requests.get(
+                 CONFIG['config_url'],
+                 headers={'X-Watcher-Token': CONFIG['agent_token']},
+                 timeout=15
+             )
+
+             print(f"[DEBUG-CONFIG] Response status: {response.status_code}")
+
+             if response.status_code == 200:
+                 config_data = response.json()
+                 print(f"[OK] {len(config_data.get('branches', []))} şube bulundu")
+                 return config_data
+
+             # Rate limit veya temporary server errors -> retry
+             is_rate_limit = response.status_code == 429 or "rate limit" in response.text.lower()
+             is_temp_error = response.status_code in [500, 502, 503, 504]
+
+             print(f"[DEBUG-CONFIG] is_rate_limit={is_rate_limit}, is_temp_error={is_temp_error}, status={response.status_code}")
+
+             if (is_rate_limit or is_temp_error) and attempt < 4:
+                 delay = 3000 * (attempt + 1)
+                 reason = "Rate limit" if is_rate_limit else f"Server error ({response.status_code})"
+                 print(f"[RETRY] {reason}, {delay/1000:.1f}s sonra yeniden dene...")
+                 time.sleep(delay / 1000)
+                 continue
+
+             print(f"[ERROR] Yapılandırma indirilemedi: {response.status_code}")
+             print(f"[DEBUG] Response: {response.text[:200]}")
+             return None
+
+         except requests.exceptions.Timeout:
+             print(f"[DEBUG-CONFIG-EXC] Timeout hatası")
+             if attempt < 4:
+                 delay = 2000 * (attempt + 1)
+                 print(f"[RETRY] Bağlantı zaman aşımı, {delay/1000:.1f}s sonra yeniden dene...")
+                 time.sleep(delay / 1000)
+                 continue
+             print(f"[ERROR] Yapılandırma indirme timeout hatası")
+             return None
+
+         except Exception as e:
+             print(f"[DEBUG-CONFIG-EXC] Exception: {type(e).__name__}: {str(e)[:50]}")
+             if attempt < 4:
+                 delay = 2000 * (attempt + 1)
+                 print(f"[RETRY] Hata, {delay/1000:.1f}s sonra yeniden dene...")
+                 time.sleep(delay / 1000)
+                 continue
+             print(f"[ERROR] Yapılandırma indirme hatası: {e}")
+             return None
+
+     return None
 
 def get_server_files():
     try:

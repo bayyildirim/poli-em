@@ -232,6 +232,13 @@ def upload_pdf_file(file_path, branch_id):
             return False
 
         file_name = os.path.basename(file_path)
+        
+        # Dosyanın zaten olup olmadığını hızlı kontrol et
+        existing = get_existing_file_names([file_name])
+        if normalize_filename(file_name) in existing:
+            print(f"[SKIP] {file_name} sistemde zaten mevcut, atlandı")
+            return True
+
         print(f"[UPLOAD] {file_name} ({file_size / 1024 / 1024:.1f} MB)")
 
         for attempt in range(4):

@@ -306,15 +306,25 @@ def save_scan_cache(cache):
         print(f"[WARN] Tarama önbelleği kaydedilemedi: {e}")
 
 
+def normalize_filename(name):
+    """Dosya adını karşılaştırma için normalize et - Watcher.py ile uyumlu"""
+    import unicodedata
+    nfd = unicodedata.normalize('NFD', str(name).strip().lower())
+    ascii_str = nfd.encode('ascii', 'ignore').decode('ascii')
+    return ascii_str
+
+
 def get_existing_file_names(file_names):
      """Sunucudan toplu olarak mevcut dosyaları kontrol et"""
      if not file_names:
          return set()
 
      try:
+         # Normalize edilmiş versiyonları gönder (backend'le uyumlu)
+         normalized_file_names = [normalize_filename(f) for f in file_names]
          response = requests.post(
              GET_EXISTING_FILES_URL,
-             json={"file_names": file_names},
+             json={"file_names": normalized_file_names},
              headers={'X-Watcher-Token': CONFIG['agent_token']},
              timeout=30
          )

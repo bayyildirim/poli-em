@@ -68,31 +68,21 @@ export default function WatcherSetup() {
     return () => { mounted = false; };
   }, []);
 
-  const downloadScript = async () => {
+  const downloadScript = () => {
     const newVersion = incrementWatcherVersion();
     setWatcherVersion(newVersion);
     
-    try {
-      const secretsRes = await fetch('/api/app-secrets');
-      const secretsData = await secretsRes.json();
-      const agentToken = secretsData?.AGENT_SECRET_TOKEN || '';
-      
-      let text = getWatcherScriptContent();
-      text = text.replace('${AGENT_SECRET_TOKEN}', agentToken);
-      
-      const blob = new Blob([text], { type: 'text/x-python' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${newVersion}.py`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      toast.success(`${newVersion}.py indirildi`);
-    } catch (error) {
-      toast.error('Token alınamadı: ' + error.message);
-    }
+    let text = getWatcherScriptContent();
+    const blob = new Blob([text], { type: 'text/x-python' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${newVersion}.py`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success(`${newVersion}.py indirildi`);
   };
 
   const handleSync = async () => {

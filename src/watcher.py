@@ -511,6 +511,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
 
     print(f"\n[INFO] Sistem kayıtları kontrol ediliyor...")
     server_files = get_server_files()
+    print(f"[DEBUG-SERVER-FILES] Sunucudan {len(server_files)} dosya listesi alındı")
 
     local_counter = Counter()
     local_display_names = {}
@@ -518,17 +519,18 @@ def scan_and_sync(watched_folders, folder_branch_map):
         normalized_name = normalize_filename(pdf.name)
         local_counter[normalized_name] += 1
         local_display_names.setdefault(normalized_name, pdf.name)
+    print(f"[DEBUG-LOCAL-COUNT] Toplamda {len(local_counter)} unique normalized dosya adı")
 
     server_counter = Counter()
     server_display_names = {}
     for file_name in server_files:
         normalized_name = normalize_filename(file_name)
-        print(f"[DEBUG-NORMALIZE] '{file_name}' -> '{normalized_name}'")
         if normalized_name:
             server_counter[normalized_name] += 1
             server_display_names.setdefault(normalized_name, file_name)
         else:
             print(f"[DEBUG-NORMALIZE-EMPTY] '{file_name}' boş string oldu")
+    print(f"[DEBUG-SERVER-COUNT] Sunucuda {len(server_counter)} unique normalized dosya adı")
 
     missing_entries = []
     print(f"[DEBUG-COMPARE] Local keys: {list(local_counter.keys())[:3]}")

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Plus, GitBranch, Pencil, Trash2, FolderOpen, X } from 'lucide-react';
+import { Plus, GitBranch, Pencil, Trash2, FolderOpen, X, Power } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -46,9 +46,19 @@ export default function Branches() {
 
   const openModal = (branch = null) => {
     setEditing(branch);
-    setForm(branch ? { name: branch.name, code: branch.code || '', folder_paths: branch.folder_paths || [] } : { name: '', code: '', folder_paths: [] });
+    setForm(branch ? { name: branch.name, code: branch.code || '', folder_paths: branch.folder_paths || [], is_active: branch.is_active !== false } : { name: '', code: '', folder_paths: [], is_active: true });
     setNewFolderPath('');
     setShowModal(true);
+  };
+
+  const toggleActive = async (branch) => {
+    try {
+      await base44.entities.Branch.update(branch.id, { is_active: !branch.is_active });
+      toast.success(branch.is_active ? 'Şube deaktif edildi' : 'Şube aktif edildi');
+      loadData();
+    } catch (error) {
+      toast.error('Hata: ' + error.message);
+    }
   };
 
   const save = async () => {
@@ -117,15 +127,29 @@ export default function Branches() {
                 <CardContent className="p-5">
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                        <GitBranch className="w-5 h-5 text-primary" />
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${b.is_active !== false ? 'bg-primary/10' : 'bg-muted/50'}`}>
+                        <GitBranch className={`w-5 h-5 ${b.is_active !== false ? 'text-primary' : 'text-muted-foreground'}`} />
                       </div>
                       <div>
-                        <p className="font-semibold">{b.name}</p>
+                        <div className="flex items-center gap-2">
+                          <p className={`font-semibold ${b.is_active === false ? 'text-muted-foreground line-through' : ''}`}>{b.name}</p>
+                          <Badge variant={b.is_active !== false ? "default" : "secondary"} className="text-[10px]">
+                            {b.is_active !== false ? 'Aktif' : 'Pasif'}
+                          </Badge>
+                        </div>
                         {b.code && <p className="text-xs text-muted-foreground">{b.code}</p>}
                       </div>
                     </div>
                     <div className="flex gap-1">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className={`h-8 w-8 ${b.is_active !== false ? 'text-muted-foreground hover:text-red-500' : 'text-green-600 hover:text-green-700'}`}
+                        onClick={() => toggleActive(b)}
+                        title={b.is_active !== false ? 'Deaktif et' : 'Aktif et'}
+                      >
+                        <Power className="w-4 h-4" />
+                      </Button>
                       <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openModal(b)}>
                         <Pencil className="w-4 h-4" />
                       </Button>

@@ -1,0 +1,29 @@
+{
+  "name": "Branch",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "\u015eube ad\u0131"
+    },
+    "code": {
+      "type": "string",
+      "description": "\u015eube kodu"
+    },
+    "folder_paths": {
+      "type": "array",
+      "description": "\u0130zlenecek klas\u00f6r yollar\u0131",
+      "items": {
+        "type": "string"
+      }
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "\u015eube aktif mi (Watcher sadece aktif \u015fubeleri tarar)"
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

@@ -7,14 +7,16 @@ Deno.serve(async (req) => {
     const expectedToken = Deno.env.get('AGENT_SECRET_TOKEN');
 
     if (agentToken && expectedToken && agentToken === expectedToken) {
-      // Agent erişimi — service role ile şubeleri çek
+      // Agent erişimi — service role ile sadece aktif şubeleri çek
       const base44 = createClientFromRequest(req);
       const branches = await base44.asServiceRole.entities.Branch.list();
+
+      const activeBranches = branches.filter(b => b.is_active !== false);
 
       const config = {
         appId: Deno.env.get('BASE44_APP_ID'),
         agentToken: expectedToken,
-        branches: branches.map(b => ({
+        branches: activeBranches.map(b => ({
           id: b.id,
           name: b.name,
           code: b.code,
@@ -34,11 +36,12 @@ Deno.serve(async (req) => {
     }
 
     const branches = await base44.entities.Branch.list();
+    const activeBranches = branches.filter(b => b.is_active !== false);
 
     const config = {
       appId: Deno.env.get('BASE44_APP_ID'),
       agentToken: expectedToken,
-      branches: branches.map(b => ({
+      branches: activeBranches.map(b => ({
         id: b.id,
         name: b.name,
         code: b.code,

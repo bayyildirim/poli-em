@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 PoliçeVeri PDF Watcher - Otomatik klasör izleme ve senkronizasyon scripti
-Sürüm: watcher-v2026.03.30-1
+Sürüm: watcher-v2026.03.30-4
 Bilgisayarınızda arka planda çalışır ve belirlediğiniz klasörleri izler.
 """
 
@@ -197,7 +197,7 @@ class PDFEventHandler(FileSystemEventHandler):
                     "https://pdf-pulse-track.base44.app/api/functions/updateFileRecord",
                     json={"old_file_name": old_file_name, "new_file_name": new_file_name},
                     headers={"X-Watcher-Token": CONFIG['agent_token']},
-                    timeout=10
+                    timeout=30
                 )
                 if response.status_code == 200:
                     print(f"[UPDATE] Veritabanında güncellendi: {old_file_name} → {new_file_name}")
@@ -223,7 +223,7 @@ class PDFEventHandler(FileSystemEventHandler):
                     "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord",
                     json={"file_name": file_name},
                     headers={"X-Watcher-Token": CONFIG['agent_token']},
-                    timeout=10
+                    timeout=30
                 )
                 if response.status_code == 200:
                     data = response.json()

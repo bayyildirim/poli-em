@@ -164,7 +164,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
                 <Key className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
                 <div>
                   <p className="font-medium text-foreground">agent_token</p>
-                  <p>Dashboard → Settings → Secrets → AGENT_SECRET_TOKEN değerini aynen kopyalayıp script içindeki agent_token alanına yapıştırın</p>
+                  <p>agent_token değeri örnek config içinde hazır geliyor; aynen kullanın.</p>
                 </div>
               </div>
             </div>

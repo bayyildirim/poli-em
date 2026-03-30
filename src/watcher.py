@@ -329,10 +329,16 @@ def load_scan_cache():
 
 def save_scan_cache(cache):
     try:
-        with open(CACHE_FILE, 'w', encoding='utf-8') as f:
+        # Atomik yazma (geçici file + rename)
+        temp_file = Path(str(CACHE_FILE) + '.tmp')
+        with open(temp_file, 'w', encoding='utf-8') as f:
             json.dump(cache, f, ensure_ascii=False, indent=2)
+        temp_file.replace(CACHE_FILE)
+        print(f"[OK] Cache kaydedildi: {len(cache)} dosya")
     except Exception as e:
-        print(f"[WARN] Tarama önbelleği kaydedilemedi: {e}")
+        print(f"[ERROR] Cache kaydedilemedi: {e}")
+        import traceback
+        print(traceback.format_exc())
 
 
 def get_existing_file_names(file_names):
@@ -809,9 +815,12 @@ def main():
     except KeyboardInterrupt:
         print("\n[INFO] Kapatılıyor...")
         observer.stop()
-    
-    observer.join()
-    print("[OK] Script durduruldu.")
+    except Exception as e:
+        print(f"\n[ERROR] Beklenmedik hata: {e}")
+        observer.stop()
+    finally:
+        observer.join()
+        print("[OK] Script durduruldu.")
 
 if __name__ == '__main__':
     main()

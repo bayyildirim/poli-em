@@ -177,39 +177,24 @@ def main():
 
     config_data = load_config()
     if not config_data:
-        print("\n[ERROR] Yapılandırma yüklenemedi. Lütfen CONFIG değerlerini kontrol edin.")
+        print("\\n[ERROR] Yapılandırma yüklenemedi. Lütfen CONFIG değerlerini kontrol edin.")
         input("Çıkmak için Enter'a basın...")
         sys.exit(1)
-
-    observer = Observer()
-    watched_folders = []
-
-    for branch in config_data.get("branches", []):
-        branch_name = branch.get("name", "Bilinmeyen")
-        branch_id = branch.get("id")
-        for folder_path in branch.get("folder_paths", []):
-            if not os.path.exists(folder_path):
-                print(f"[WARN] Klasör bulunamadı: {folder_path} ({branch_name})")
-                continue
-
-            observer.schedule(PDFEventHandler(branch_id), folder_path, recursive=True)
-            watched_folders.append(folder_path)
-            print(f"[WATCH] {folder_path}")
-
+...
     if not watched_folders:
-        print("\n[ERROR] İzlenecek klasör bulunamadı.")
+        print("\\n[ERROR] İzlenecek klasör bulunamadı.")
         input("Çıkmak için Enter'a basın...")
         sys.exit(1)
 
     observer.start()
-    print(f"\n[OK] {len(watched_folders)} klasör izleniyor...")
-    print("Çıkmak için CTRL+C tuşuna basın.\n")
+    print(f"\\n[OK] {len(watched_folders)} klasör izleniyor...")
+    print("Çıkmak için CTRL+C tuşuna basın.\\n")
 
     try:
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
-        print("\n[INFO] Kapatılıyor...")
+        print("\\n[INFO] Kapatılıyor...")
         observer.stop()
     finally:
         observer.join()

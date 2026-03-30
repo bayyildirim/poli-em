@@ -1,5 +1,5 @@
 // Watcher.py script content - maintained as a JS string for download
-export const WATCHER_VERSION = 'watcher-v2026.03.30-3';
+export const WATCHER_VERSION = 'watcher-v2026.03.30-4';
 
 export function getWatcherScriptContent() {
   const script = `#!/usr/bin/env python3
@@ -164,7 +164,7 @@ class PDFEventHandler(FileSystemEventHandler):
                     "https://pdf-pulse-track.base44.app/api/functions/updateFileRecord",
                     json={"old_file_name": old_file_name, "new_file_name": new_file_name},
                     headers={"X-Watcher-Token": CONFIG['agent_token']},
-                    timeout=10
+                    timeout=30
                 )
                 if response.status_code == 200:
                     print(f"[UPDATE] Veritabanında güncellendi: {old_file_name} → {new_file_name}")
@@ -190,7 +190,7 @@ class PDFEventHandler(FileSystemEventHandler):
                     "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord",
                     json={"file_name": file_name},
                     headers={"X-Watcher-Token": CONFIG['agent_token']},
-                    timeout=10
+                    timeout=30
                 )
                 if response.status_code == 200:
                     print(f"[DELETE] Veritabanından silindi: {file_name}")
@@ -437,7 +437,7 @@ def load_config():
         response = requests.get(
             CONFIG['config_url'],
             headers={'X-Watcher-Token': CONFIG['agent_token']},
-            timeout=10
+            timeout=45
         )
         
         print(f"[DEBUG] Config response status: {response.status_code}")
@@ -544,7 +544,7 @@ def main():
                         "watched_folders": len(watched_folders)
                     },
                     headers={'X-Watcher-Token': CONFIG['agent_token']},
-                    timeout=10
+                    timeout=45
                 )
                 print(f"[DEBUG] Response status: {response.status_code}")
                 if response.status_code == 200:

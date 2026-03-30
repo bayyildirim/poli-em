@@ -85,9 +85,8 @@ Deno.serve(async (req) => {
 
     const existing = await withRateLimitRetry(
       () => base44.asServiceRole.entities.PolicyRecord.filter({
-        branch_id: branchId,
         file_name: fileName,
-      }),
+      }, null, 1),
       'Duplicate check'
     );
 

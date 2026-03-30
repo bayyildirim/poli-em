@@ -6,14 +6,6 @@
       "type": "string",
       "description": "Poli\u00e7e Ad\u0131 Tan\u0131m\u0131 (PDF'den \u00e7\u0131kar\u0131lan spesifik poli\u00e7e ad\u0131)"
     },
-    "company_id": {
-      "type": "string",
-      "description": "Ait oldu\u011fu sigorta \u015firketi ID"
-    },
-    "company_name": {
-      "type": "string",
-      "description": "\u015eirket ad\u0131 (denormalize)"
-    },
     "extracted_name_source": {
       "type": "string",
       "description": "PDF'den \u00e7\u0131kar\u0131lan veride poli\u00e7e ad\u0131n\u0131 i\u00e7eren alan\u0131n anahtar\u0131 (\u00f6rn: 'description', 'policy_title')",
@@ -63,7 +55,6 @@
     }
   },
   "required": [
-    "name",
-    "company_id"
+    "name"
   ]
 }

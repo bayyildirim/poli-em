@@ -41,8 +41,8 @@ def normalize_path(path):
     return str(Path(path).resolve()).lower()
 
 def normalize_filename(name):
-    """Dosya adını sadece trimle - orijinal harf durumunu koru"""
-    return str(name).strip()
+    """Dosya adını normalize et (whitespace sil, lowercase)"""
+    return str(name).strip().lower()
 
 
 def get_branch_id_for_file(file_path, folder_branch_map):

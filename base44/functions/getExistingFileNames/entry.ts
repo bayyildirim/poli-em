@@ -1,5 +1,18 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
+const normalizeFilename = (name) => {
+  if (!name) return '';
+  let normalized = String(name).trim().toLowerCase();
+  normalized = normalized.replace(/ş/g, 's')
+                         .replace(/ğ/g, 'g')
+                         .replace(/ü/g, 'u')
+                         .replace(/ö/g, 'o')
+                         .replace(/ı/g, 'i')
+                         .replace(/ç/g, 'c');
+  normalized = normalized.replace(/[^a-z0-9.]/g, '');
+  return normalized;
+};
+
 Deno.serve(async (req) => {
   const secretToken = Deno.env.get('AGENT_SECRET_TOKEN');
   const incomingToken = req.headers.get('x-watcher-token');
@@ -18,15 +31,15 @@ Deno.serve(async (req) => {
       return Response.json({ existing_file_names: [] });
     }
 
-    // Tüm dosya adlarını bir kere getir, memory'de kontrol et
+    // Tüm dosya adlarını bir kere getir, memory'de normalize edilerek kontrol et
     const allRecords = await base44.asServiceRole.entities.PolicyRecord.list() || [];
-    const existingNames = new Set(
+    const existingNormalizedNames = new Set(
       allRecords
         .filter(r => r.file_name)
-        .map(r => r.file_name)
+        .map(r => normalizeFilename(r.file_name))
     );
     
-    const found = fileNames.filter(f => existingNames.has(f));
+    const found = fileNames.filter(f => existingNormalizedNames.has(normalizeFilename(f)));
     
     return Response.json({
       existing_file_names: found

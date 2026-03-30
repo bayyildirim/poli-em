@@ -1,5 +1,18 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
+const normalizeFilename = (name) => {
+  if (!name) return '';
+  let normalized = String(name).trim().toLowerCase();
+  normalized = normalized.replace(/ş/g, 's')
+                         .replace(/ğ/g, 'g')
+                         .replace(/ü/g, 'u')
+                         .replace(/ö/g, 'o')
+                         .replace(/ı/g, 'i')
+                         .replace(/ç/g, 'c');
+  normalized = normalized.replace(/[^a-z0-9.]/g, '');
+  return normalized;
+};
+
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const isRateLimitError = (error) => {
@@ -73,6 +86,8 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Eksik parametreler: branch_id ve file gerekli' }, { status: 400 });
     }
 
+    const normalizedFileName = normalizeFilename(fileName);
+
     const branches = await withRateLimitRetry(
       () => base44.asServiceRole.entities.Branch.filter({ id: branchId }),
       'Branch lookup'
@@ -85,7 +100,7 @@ Deno.serve(async (req) => {
 
     const fileSize = file.size;
     const existing = await withRateLimitRetry(
-      () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: fileName }, null, 1),
+      () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: normalizedFileName }, null, 1),
       'Duplicate check'
     );
 
@@ -134,7 +149,7 @@ Deno.serve(async (req) => {
       () => base44.asServiceRole.entities.PolicyRecord.create({
         branch_id: branchId,
         branch_name: branch.name,
-        file_name: fileName,
+        file_name: normalizedFileName,
         file_url,
         extraction_status: 'pending',
         uploaded_by: 'watcher-agent',

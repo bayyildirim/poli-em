@@ -1,5 +1,5 @@
 // Watcher.py script content - maintained as a JS string for download
-export const WATCHER_VERSION = 'watcher-v2026.03.30-2';
+export const WATCHER_VERSION = 'watcher-v2026.03.30-3';
 
 export function getWatcherScriptContent() {
   const script = `#!/usr/bin/env python3

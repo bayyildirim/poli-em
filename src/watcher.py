@@ -326,9 +326,19 @@ def load_scan_cache():
     try:
         with open(CACHE_FILE, 'r', encoding='utf-8') as f:
             data = json.load(f)
-        loaded_count = len(data) if isinstance(data, dict) else 0
-        print(f"[OK] Cache yüklendi: {loaded_count} dosya")
-        return data if isinstance(data, dict) else {}
+        
+        # Cache yapısı: {"_metadata": {...}, "file_paths": {...}}
+        if isinstance(data, dict) and "_metadata" in data:
+            loaded_count = len(data.get("file_paths", {}))
+            print(f"[OK] Cache yüklendi: {loaded_count} dosya")
+            return data
+        
+        # Eski format uyumluluğu
+        if isinstance(data, dict):
+            print(f"[OK] Cache yüklendi: {len(data)} dosya")
+            return {"file_paths": data, "_metadata": {}}
+        
+        return {}
     except Exception as e:
         print(f"[ERROR] Cache okunamadı: {e}")
         import traceback
@@ -340,10 +350,17 @@ def save_scan_cache(cache):
     try:
         # Atomik yazma (geçici file + rename)
         temp_file = Path(str(CACHE_FILE) + '.tmp')
+        
+        # Cache yapısına metadata ekle
+        if isinstance(cache, dict) and "_metadata" not in cache:
+            cache = {"file_paths": cache, "_metadata": {}}
+        
         with open(temp_file, 'w', encoding='utf-8') as f:
             json.dump(cache, f, ensure_ascii=False, indent=2)
         temp_file.replace(CACHE_FILE)
-        print(f"[OK] Cache kaydedildi: {len(cache)} dosya")
+        
+        file_count = len(cache.get("file_paths", {})) if isinstance(cache, dict) else 0
+        print(f"[OK] Cache kaydedildi: {file_count} dosya")
     except Exception as e:
         print(f"[ERROR] Cache kaydedilemedi: {e}")
         import traceback
@@ -411,7 +428,16 @@ def scan_and_sync(watched_folders, folder_branch_map):
      all_pdfs = []
      pending_uploads = []
      scan_cache = load_scan_cache()
-     updated_scan_cache = dict(scan_cache)
+     
+     # Cache yapısını normalize et
+     if isinstance(scan_cache, dict) and "_metadata" in scan_cache:
+         file_paths_cache = scan_cache.get("file_paths", {})
+         metadata = scan_cache.get("_metadata", {})
+     else:
+         file_paths_cache = scan_cache if isinstance(scan_cache, dict) else {}
+         metadata = {}
+     
+     updated_scan_cache = {"file_paths": dict(file_paths_cache), "_metadata": dict(metadata)}
      skipped_files = 0
      uploaded_files = 0
 
@@ -430,10 +456,28 @@ def scan_and_sync(watched_folders, folder_branch_map):
                  errors.append(f"Şube eşleşmesi bulunamadı: {folder_path}")
                  continue
 
+             # Klasör değişmemişse taramayı skip et
+             folder_norm = normalize_path(folder_path)
+             folder_mtime = int(os.path.getmtime(folder_path))
+             cached_mtime = metadata.get(folder_norm, {}).get("mtime", 0)
+             
+             if folder_mtime == cached_mtime and folder_norm in metadata:
+                 cached_count = metadata[folder_norm].get("file_count", 0)
+                 print(f"[SKIP] {folder_path}")
+                 print(f"       → Değişmedi (önceki: {cached_count} dosya)")
+                 folder_stats[folder_path] = {"count": cached_count, "error": None, "skipped": True}
+                 continue
+
              pdf_files = list(Path(folder_path).rglob('*.pdf'))
              file_count = len(pdf_files)
              total_files += file_count
              all_pdfs.extend(pdf_files)
+
+             # Klasör metadata'sını güncelle
+             updated_scan_cache["_metadata"][folder_norm] = {
+                 "mtime": folder_mtime,
+                 "file_count": file_count
+             }
 
              folder_stats[folder_path] = {"count": file_count, "error": None}
              print(f"[SCAN] {folder_path}")
@@ -451,8 +495,8 @@ def scan_and_sync(watched_folders, folder_branch_map):
              resolved_path = str(pdf.resolve())
              signature = get_file_signature(str(pdf))
              # Cache'de var ve signature aynıysa sunucuya sorma
-             if scan_cache.get(resolved_path) == signature:
-                 updated_scan_cache[resolved_path] = signature
+             if file_paths_cache.get(resolved_path) == signature:
+                 updated_scan_cache["file_paths"][resolved_path] = signature
                  skipped_files += 1
                  continue
              files_to_check.append((pdf, resolved_path, signature))
@@ -500,7 +544,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
              # Toplu kontrol setinde var mı kontrol et
              normalized_pdf_name = normalize_filename(pdf.name)
              if normalized_pdf_name in existing_file_names_set:
-                 updated_scan_cache[resolved_path] = signature
+                 updated_scan_cache["file_paths"][resolved_path] = signature
                  continue  # Sunucuda var, atla
 
              # Dosya sunucuda yoksa queue'ye ekle
@@ -518,7 +562,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
             batch = pending_uploads[i:i+BATCH_SIZE]
             for pdf_path, branch_id, resolved_path, signature in batch:
                 if upload_pdf_file(pdf_path, branch_id, existing_file_names_set):
-                    updated_scan_cache[resolved_path] = signature
+                    updated_scan_cache["file_paths"][resolved_path] = signature
                     uploaded_files += 1
                 else:
                     errors.append(f"Yükleme başarısız: {Path(pdf_path).name}")
@@ -589,69 +633,45 @@ def scan_and_sync(watched_folders, folder_branch_map):
            suffix = f" (eksik adet: {diff})" if diff > 1 else ""
            print(f"       - {file_name}{suffix}")
 
-       # Debug: Hangi local dosyaların eksik olduğunu kontrol et
-       print(f"\n[DEBUG] Local dosya listesi ({len(all_pdfs)} dosya):")
-       for pdf in all_pdfs[:5]:
-           print(f"  - {pdf.name}")
-       print(f"[DEBUG] Server dosya listesi ({len(server_files)} dosya):")
-       for sf in server_files[:5]:
-           print(f"  - {sf}")
-        
-        # Eksik dosyaları bul ve yeniden yükle - Klasörde direkt ara
-        print(f"\n[INFO] Eksik {total_missing} dosya klasörde aranıyor...")
-        uploaded_count = 0
-        for missing_file_name, _ in missing_entries:
-            found = False
-            for folder_path in watched_folders:
-                if found:
-                    break
-                try:
-                    for pdf_path in Path(folder_path).rglob('*.pdf'):
-                        if normalize_filename(pdf_path.name) == normalize_filename(missing_file_name):
-                            print(f"       [FOUND] {missing_file_name}")
-                            print(f"       [DEBUG-PATH] {str(pdf_path)}")
-                            
-                            # En yakın eşleşen branch ID'sini bul
-                            pdf_folder = normalize_path(str(pdf_path.parent))
-                            branch_id = folder_branch_map.get(pdf_folder)
-                            print(f"       [DEBUG-FOLDER] {pdf_folder}")
-                            print(f"       [DEBUG-BRANCH-ID-1] {branch_id}")
-                            
-                            # Eğer tam eşleşme yoksa, parent folderları kontrol et
-                            if not branch_id:
-                                parent = Path(pdf_path).parent
-                                for level in range(5):  # Max 5 level yukarı
-                                    parent = parent.parent
-                                    parent_normalized = normalize_path(str(parent))
-                                    print(f"       [DEBUG-PARENT-{level}] {parent_normalized}")
-                                    if parent_normalized in folder_branch_map:
-                                        branch_id = folder_branch_map[parent_normalized]
-                                        print(f"       [DEBUG-FOUND-BRANCH] {branch_id} at level {level}")
-                                        break
-                            
-                            print(f"       [DEBUG-BRANCH-ID-FINAL] {branch_id}")
-                            if branch_id:
-                                result = upload_pdf_file(str(pdf_path), branch_id)
-                                print(f"       [DEBUG-UPLOAD-RESULT] {result}")
-                                if result:
-                                    updated_scan_cache[str(pdf_path.resolve())] = get_file_signature(str(pdf_path))
-                                    print(f"       ✓ {missing_file_name} yüklendi")
-                                    uploaded_count += 1
-                                else:
-                                    print(f"       ✗ {missing_file_name} yükleme başarısız")
-                            else:
-                                print(f"       ✗ {missing_file_name} için şube bulunamadı")
-                                print(f"       [DEBUG-FOLDER-MAP] {list(folder_branch_map.keys())[:2]}")
-                            
-                            found = True
-                            break
-                except Exception as e:
-                    print(f"       ✗ Hata: {e}")
-                    import traceback
-                    print(f"       [DEBUG-TRACEBACK] {traceback.format_exc()}")
-            
-            if not found:
-                print(f"       ✗ {missing_file_name} klasörde bulunamadı")
+       # Eksik dosyaları bul ve yeniden yükle - Klasörde direkt ara
+       print(f"\n[INFO] Eksik {total_missing} dosya klasörde aranıyor...")
+       uploaded_count = 0
+       for missing_file_name, _ in missing_entries:
+           found = False
+           for folder_path in watched_folders:
+               if found:
+                   break
+               try:
+                   for pdf_path in Path(folder_path).rglob('*.pdf'):
+                       if normalize_filename(pdf_path.name) == normalize_filename(missing_file_name):
+                           # En yakın eşleşen branch ID'sini bul
+                           pdf_folder = normalize_path(str(pdf_path.parent))
+                           branch_id = folder_branch_map.get(pdf_folder)
+
+                           # Eğer tam eşleşme yoksa, parent folderları kontrol et
+                           if not branch_id:
+                               parent = Path(pdf_path).parent
+                               for level in range(5):  # Max 5 level yukarı
+                                   parent = parent.parent
+                                   parent_normalized = normalize_path(str(parent))
+                                   if parent_normalized in folder_branch_map:
+                                       branch_id = folder_branch_map[parent_normalized]
+                                       break
+
+                           if branch_id:
+                               result = upload_pdf_file(str(pdf_path), branch_id)
+                               if result:
+                                   updated_scan_cache["file_paths"][str(pdf_path.resolve())] = get_file_signature(str(pdf_path))
+                                   print(f"       ✓ {missing_file_name} yüklendi")
+                                   uploaded_count += 1
+
+                           found = True
+                           break
+               except Exception as e:
+                   pass
+
+           if not found:
+               print(f"       ✗ {missing_file_name} klasörde bulunamadı")
     else:
         print("[OK] Klasördeki tüm dosyalar sistemde görünüyor")
 

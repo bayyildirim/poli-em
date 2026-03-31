@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.03.30-36';
+const DEFAULT_VERSION = 'watcher-v2026.03.31-1';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {
@@ -53,7 +53,9 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
 WATCHER_VERSION = "${WATCHER_VERSION}"
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
+FAILED_FILE = Path(__file__).with_name("watcher_failed_queue.json")
 REQUEST_GAP_SECONDS = 2.5
+RETRY_INTERVAL_SECONDS = 300
 _request_lock = threading.Lock()
 _last_request_at = 0.0
 
@@ -97,6 +99,45 @@ def save_scan_cache(cache):
     with open(temp_file, "w", encoding="utf-8") as file_handle:
         json.dump(cache, file_handle, ensure_ascii=False, indent=2)
     temp_file.replace(CACHE_FILE)
+
+
+def load_failed_queue():
+    if not FAILED_FILE.exists():
+        return {}
+
+    try:
+        with open(FAILED_FILE, "r", encoding="utf-8") as file_handle:
+            data = json.load(file_handle)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_failed_queue(queue):
+    temp_file = Path(str(FAILED_FILE) + ".tmp")
+    with open(temp_file, "w", encoding="utf-8") as file_handle:
+        json.dump(queue, file_handle, ensure_ascii=False, indent=2)
+    temp_file.replace(FAILED_FILE)
+
+
+def mark_failed_file(file_path, branch_id, reason):
+    queue = load_failed_queue()
+    now = int(time.time())
+    existing = queue.get(file_path, {})
+    queue[file_path] = {
+        "branch_id": branch_id,
+        "reason": reason,
+        "retry_count": int(existing.get("retry_count", 0)) + 1,
+        "last_failed_at": now,
+    }
+    save_failed_queue(queue)
+
+
+def clear_failed_file(file_path):
+    queue = load_failed_queue()
+    if file_path in queue:
+        del queue[file_path]
+        save_failed_queue(queue)
 
 
 def throttle_upload_request():
@@ -197,13 +238,16 @@ def upload_pdf_file(file_path, branch_id):
 
         if response.status_code == 200:
             print(f"[OK] {upload_name} başarıyla yüklendi", flush=True)
+            clear_failed_file(file_path)
             return True
 
         print(f"[ERROR] {upload_name} yüklenemedi: {response.status_code}", flush=True)
         print(response.text[:200], flush=True)
+        mark_failed_file(file_path, branch_id, f"http_{response.status_code}")
         return False
     except Exception as error:
         print(f"[ERROR] {file_path} işlenirken hata: {error}", flush=True)
+        mark_failed_file(file_path, branch_id, str(error))
         return False
 
 
@@ -212,11 +256,7 @@ class PDFEventHandler(FileSystemEventHandler):
         self.branch_id = branch_id
         self.processing = set()
 
-    def on_created(self, event):
-        if event.is_directory or not event.src_path.lower().endswith(".pdf"):
-            return
-
-        file_path = event.src_path
+    def process_file(self, file_path):
         if file_path in self.processing:
             return
 
@@ -224,10 +264,23 @@ class PDFEventHandler(FileSystemEventHandler):
         try:
             if not wait_for_file_ready(file_path):
                 print(f"[WARN] Dosya hazır olmadı: {os.path.basename(file_path)}", flush=True)
+                mark_failed_file(file_path, self.branch_id, "file_not_ready")
                 return
             upload_pdf_file(file_path, self.branch_id)
         finally:
             self.processing.discard(file_path)
+
+    def on_created(self, event):
+        if event.is_directory or not event.src_path.lower().endswith(".pdf"):
+            return
+
+        self.process_file(event.src_path)
+
+    def on_moved(self, event):
+        if event.is_directory or not event.dest_path.lower().endswith(".pdf"):
+            return
+
+        self.process_file(event.dest_path)
 
 
 def scan_and_sync(watched_folders, folder_branch_map):
@@ -238,6 +291,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
     all_pdfs = []
     cache = load_scan_cache()
     updated_cache = dict(cache)
+    failed_queue = load_failed_queue()
 
     for folder_path in watched_folders:
         try:
@@ -253,26 +307,38 @@ def scan_and_sync(watched_folders, folder_branch_map):
         save_scan_cache(updated_cache)
         return
 
-    print("[INFO] Sunucudaki dosyalar kontrol ediliyor...", flush=True)
-    existing_file_names = get_existing_file_names([pdf.name for pdf in all_pdfs])
-    print(f"[INFO] Sunucuda bulunan eşleşme: {len(existing_file_names)}", flush=True)
-
+    files_to_check = []
     uploaded_count = 0
     skipped_count = 0
+    retry_success_count = 0
+    now = int(time.time())
 
     for pdf in all_pdfs:
         resolved_path = str(pdf.resolve())
         signature = get_file_signature(str(pdf))
+        failed_info = failed_queue.get(resolved_path)
+        should_retry_failed = failed_info and (now - int(failed_info.get("last_failed_at", 0)) >= RETRY_INTERVAL_SECONDS)
 
-        if updated_cache.get(resolved_path) == signature:
+        if updated_cache.get(resolved_path) == signature and not should_retry_failed:
             skipped_count += 1
             continue
 
+        files_to_check.append((pdf, resolved_path, signature, bool(should_retry_failed)))
+
+    existing_file_names = set()
+    names_for_server_check = [pdf.name for pdf, _, _, is_retry in files_to_check if not is_retry]
+    if names_for_server_check:
+        print(f"[INFO] Sunucudaki dosyalar toplu kontrol ediliyor: {len(names_for_server_check)}", flush=True)
+        existing_file_names = get_existing_file_names(names_for_server_check)
+        print(f"[INFO] Sunucuda bulunan eşleşme: {len(existing_file_names)}", flush=True)
+
+    unsynced_files = []
+
+    for pdf, resolved_path, signature, is_retry in files_to_check:
         normalized_name = normalize_filename(pdf.name)
-        if normalized_name in existing_file_names:
+        if normalized_name in existing_file_names and not is_retry:
             updated_cache[resolved_path] = signature
             skipped_count += 1
-            print(f"[SKIP] {pdf.name} sistemde zaten mevcut", flush=True)
             continue
 
         branch_id = None
@@ -284,16 +350,29 @@ def scan_and_sync(watched_folders, folder_branch_map):
 
         if not branch_id:
             print(f"[ERROR] Şube bulunamadı: {pdf.name}", flush=True)
+            unsynced_files.append(f"Şube bulunamadı: {pdf.name}")
+            mark_failed_file(resolved_path, "", "branch_not_found")
             continue
 
         if upload_pdf_file(str(pdf), branch_id):
             updated_cache[resolved_path] = signature
-            uploaded_count += 1
+            if is_retry:
+                retry_success_count += 1
+            else:
+                uploaded_count += 1
+        else:
+            unsynced_files.append(pdf.name)
 
     print(
-        f"[INFO] Başlangıç taraması tamamlandı - Yüklenen: {uploaded_count}, Atlanan: {skipped_count}",
+        f"[INFO] Başlangıç taraması tamamlandı - Yeni yüklenen: {uploaded_count}, Tekrar başarılı: {retry_success_count}, Atlanan: {skipped_count}",
         flush=True,
     )
+
+    if unsynced_files:
+        print("[WARN] Yüklenemeyen veya eşitlenemeyen dosyalar:", flush=True)
+        for file_name in unsynced_files:
+            print(f"       - {file_name}", flush=True)
+
     save_scan_cache(updated_cache)
 
 

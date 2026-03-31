@@ -86,42 +86,39 @@ def get_file_signature(file_path):
     }
 
 
-def load_scan_cache():
-    if not CACHE_FILE.exists():
+def load_json_file(path_obj):
+    if not path_obj.exists():
         return {}
 
     try:
-        with open(CACHE_FILE, "r", encoding="utf-8") as file_handle:
+        with open(path_obj, "r", encoding="utf-8") as file_handle:
             data = json.load(file_handle)
         return data if isinstance(data, dict) else {}
     except Exception:
         return {}
+
+
+def save_json_file(path_obj, payload):
+    temp_file = Path(str(path_obj) + ".tmp")
+    with open(temp_file, "w", encoding="utf-8") as file_handle:
+        json.dump(payload, file_handle, ensure_ascii=False, indent=2)
+    temp_file.replace(path_obj)
+
+
+def load_scan_cache():
+    return load_json_file(CACHE_FILE)
 
 
 def save_scan_cache(cache):
-    temp_file = Path(str(CACHE_FILE) + ".tmp")
-    with open(temp_file, "w", encoding="utf-8") as file_handle:
-        json.dump(cache, file_handle, ensure_ascii=False, indent=2)
-    temp_file.replace(CACHE_FILE)
+    save_json_file(CACHE_FILE, cache)
 
 
 def load_failed_queue():
-    if not FAILED_FILE.exists():
-        return {}
-
-    try:
-        with open(FAILED_FILE, "r", encoding="utf-8") as file_handle:
-            data = json.load(file_handle)
-        return data if isinstance(data, dict) else {}
-    except Exception:
-        return {}
+    return load_json_file(FAILED_FILE)
 
 
 def save_failed_queue(queue):
-    temp_file = Path(str(FAILED_FILE) + ".tmp")
-    with open(temp_file, "w", encoding="utf-8") as file_handle:
-        json.dump(queue, file_handle, ensure_ascii=False, indent=2)
-    temp_file.replace(FAILED_FILE)
+    save_json_file(FAILED_FILE, queue)
 
 
 def mark_failed_file(file_path, branch_id, reason):
@@ -180,7 +177,8 @@ def load_config():
     try:
         print("[INFO] Sunucudan yapılandırma indiriliyor...", flush=True)
         response = requests.get(
-            f"{CONFIG['config_url']}?agent_token={CONFIG['agent_token']}",
+            CONFIG["config_url"],
+            params={"agent_token": CONFIG["agent_token"]},
             headers={"X-Watcher-Token": CONFIG["agent_token"]},
             timeout=45,
         )
@@ -285,13 +283,11 @@ class PDFEventHandler(FileSystemEventHandler):
     def on_created(self, event):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
             return
-
         self.process_file(event.src_path)
 
     def on_moved(self, event):
         if event.is_directory or not event.dest_path.lower().endswith(".pdf"):
             return
-
         clear_failed_file(event.src_path)
         self.process_file(event.dest_path)
 
@@ -390,10 +386,10 @@ def scan_and_sync(watched_folders, folder_branch_map):
 
 
 def main():
-    print("=" * 60)
-    print("PoliçeVeri PDF Watcher - Başlatılıyor")
-    print(f"Sürüm: {WATCHER_VERSION}")
-    print("=" * 60)
+    print("=" * 60, flush=True)
+    print("PoliçeVeri PDF Watcher - Başlatılıyor", flush=True)
+    print(f"Sürüm: {WATCHER_VERSION}", flush=True)
+    print("=" * 60, flush=True)
 
     config_data = load_config()
     if not config_data:
@@ -420,24 +416,24 @@ def main():
             print(f"[WATCH] {folder_path}", flush=True)
 
     if not watched_folders:
-        print("\n[ERROR] İzlenecek klasör bulunamadı.")
+        print("\\n[ERROR] İzlenecek klasör bulunamadı.", flush=True)
         input("Çıkmak için Enter'a basın...")
         sys.exit(1)
 
     scan_and_sync(watched_folders, folder_branch_map)
 
     observer.start()
-    print(f"\n[OK] {len(watched_folders)} klasör izleniyor...", flush=True)
-    print("Çıkmak için CTRL+C tuşuna basın.\n", flush=True)
+    print(f"\\n[OK] {len(watched_folders)} klasör izleniyor...", flush=True)
+    print("Çıkmak için CTRL+C tuşuna basın.\\n", flush=True)
 
     try:
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
-        print("\n[INFO] Kapatılıyor...", flush=True)
+        print("\\n[INFO] Kapatılıyor...", flush=True)
         observer.stop()
     except Exception as error:
-        print(f"\n[ERROR] Beklenmedik hata: {error}", flush=True)
+        print(f"\\n[ERROR] Beklenmedik hata: {error}", flush=True)
         observer.stop()
     finally:
         observer.join()

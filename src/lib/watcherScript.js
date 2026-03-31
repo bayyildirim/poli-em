@@ -198,23 +198,31 @@ def get_existing_file_names(file_names):
     if not file_names:
         return set()
 
+    normalized_names = [normalize_filename(name) for name in file_names]
+    existing = set()
+    batch_size = 100
+
     try:
-        response = requests.post(
-            GET_EXISTING_FILES_URL,
-            json={"file_names": [normalize_filename(name) for name in file_names]},
-            headers={"X-Watcher-Token": CONFIG["agent_token"]},
-            timeout=30,
-        )
+        for index in range(0, len(normalized_names), batch_size):
+            batch = normalized_names[index:index + batch_size]
+            response = requests.post(
+                GET_EXISTING_FILES_URL,
+                json={"file_names": batch},
+                headers={"X-Watcher-Token": CONFIG["agent_token"]},
+                timeout=30,
+            )
 
-        if response.status_code != 200:
-            print(f"[WARN] Dosya kontrol başarısız: {response.status_code}", flush=True)
-            return set()
+            if response.status_code != 200:
+                print(f"[WARN] Dosya kontrol başarısız: {response.status_code}", flush=True)
+                continue
 
-        data = response.json()
-        return set(normalize_filename(name) for name in data.get("existing_file_names", []))
+            data = response.json()
+            existing.update(normalize_filename(name) for name in data.get("existing_file_names", []))
+
+        return existing
     except Exception as error:
         print(f"[WARN] Dosya kontrol hatası: {error}", flush=True)
-        return set()
+        return existing
 
 
 def upload_pdf_file(file_path, branch_id):
@@ -280,6 +288,7 @@ class PDFEventHandler(FileSystemEventHandler):
         if event.is_directory or not event.dest_path.lower().endswith(".pdf"):
             return
 
+        clear_failed_file(event.src_path)
         self.process_file(event.dest_path)
 
 

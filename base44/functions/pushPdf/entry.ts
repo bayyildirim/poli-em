@@ -6,13 +6,9 @@ const normalizeFilename = (name) => {
   return name.trim().toLowerCase();
 };
 
-const toTitleCase = (name) => {
+const toUpperCaseName = (name) => {
   if (!name) return '';
-  return name
-    .trim()
-    .split(' ')
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join(' ');
+  return name.trim().toUpperCase();
 };
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -127,7 +123,7 @@ Deno.serve(async (req) => {
       () => base44.asServiceRole.entities.PolicyRecord.create({
         branch_id: branchId,
         branch_name: branch.name,
-        file_name: toTitleCase(fileName),
+        file_name: toUpperCaseName(fileName),
         file_url,
         extraction_status: 'pending',
         uploaded_by: 'watcher-agent',

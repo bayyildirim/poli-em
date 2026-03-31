@@ -6,13 +6,9 @@ const normalizeFilename = (name) => {
   return name.trim().toLowerCase();
 };
 
-const toTitleCase = (name) => {
+const toUpperCaseName = (name) => {
   if (!name) return '';
-  return name
-    .trim()
-    .split(' ')
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join(' ');
+  return name.trim().toUpperCase();
 };
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -71,7 +67,7 @@ Deno.serve(async (req) => {
     const existingMap = new Map(
       allRecords
         .filter(r => r.file_name)
-        .map(r => [normalizeFilename(r.file_name), toTitleCase(r.file_name)])
+        .map(r => [normalizeFilename(r.file_name), toUpperCaseName(r.file_name)])
     );
     
     const found = fileNames.filter(f => 

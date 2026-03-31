@@ -13,14 +13,18 @@ function loadWatcherVersion() {
 export let WATCHER_VERSION = loadWatcherVersion();
 
 export function incrementWatcherVersion() {
-  const match = WATCHER_VERSION.match(/watcher-v(\d+)\.(\d+)\.(\d+)-(\d+)/);
-  if (match) {
-    const [, year, month, day, build] = match;
-    const newBuild = String(parseInt(build, 10) + 1);
-    WATCHER_VERSION = `watcher-v${year}.${month}.${day}-${newBuild}`;
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEY, WATCHER_VERSION);
-    }
+  const now = new Date();
+  const year = String(now.getFullYear());
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+
+  const match = WATCHER_VERSION.match(/watcher-v\d+\.\d+\.\d+-(\d+)/);
+  const currentBuild = match ? parseInt(match[1], 10) : 0;
+  const newBuild = String(currentBuild + 1);
+
+  WATCHER_VERSION = `watcher-v${year}.${month}.${day}-${newBuild}`;
+  if (typeof window !== 'undefined') {
+    localStorage.setItem(STORAGE_KEY, WATCHER_VERSION);
   }
   return WATCHER_VERSION;
 }

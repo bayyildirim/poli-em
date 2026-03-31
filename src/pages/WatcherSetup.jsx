@@ -106,7 +106,7 @@ export default function WatcherSetup() {
 
   const configExample = `CONFIG = {
     "config_url": "https://pdf-pulse-track.base44.app/api/functions/getWatcherConfig",
-    "agent_token": "AGENT_SECRET_TOKEN_DEĞERİNİ_BURAYA_YAPIŞTIRIN",
+    "agent_token": "38017203856b478294cd6087b41e3f67",
 }
 # Script tokeni otomatik query param ve header ile gönderir
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
@@ -168,7 +168,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
                 <Key className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
                 <div>
                   <p className="font-medium text-foreground">agent_token</p>
-                  <p>agent_token değeri örnek config içinde hazır geliyor; aynen kullanın.</p>
+                  <p>agent_token değerini örnek configte göründüğü gibi aynen kullanın.</p>
                 </div>
               </div>
             </div>

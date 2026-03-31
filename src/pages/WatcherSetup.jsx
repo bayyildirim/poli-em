@@ -149,10 +149,15 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
           </Step>
 
           <Step number="3" title="Watcher Scriptini İndir">
-            <Button onClick={downloadScript} className="gap-2">
-              <Download className="w-4 h-4" />
-              {watcherVersion} indir
-            </Button>
+            <div className="space-y-3">
+              <Button onClick={downloadScript} className="gap-2">
+                <Download className="w-4 h-4" />
+                {watcherVersion} indir
+              </Button>
+              <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                Eski watcher.py dosyasını silin ve bu butondan yeniden indirdiğiniz yeni dosyayı çalıştırın.
+              </p>
+            </div>
           </Step>
 
           <Step number="4" title="Script İçindeki CONFIG Bölümünü Düzenleyin">
@@ -184,7 +189,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
           <Step number="6" title="Scripti Başlatın">
             <CodeBlock code={`cd %USERPROFILE%\\Desktop\npython watcher.py`} />
             <p className="text-sm text-muted-foreground mt-2">
-              Çift tıklayınca pencere hemen kapanabilir; bu yüzden Komut İstemi içinde bu komutla çalıştırın.
+              Önce masaüstündeki eski watcher.py dosyasını silin ya da üzerine yazın, sonra bu komutla yeni dosyayı çalıştırın.
               Script çalışırken belirlediğiniz klasöre PDF attığınızda otomatik işlenecektir.
             </p>
           </Step>

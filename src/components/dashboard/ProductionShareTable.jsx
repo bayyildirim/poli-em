@@ -48,6 +48,13 @@ export default function ProductionShareTable({
   hideNumbers,
   getRecordDate,
 }) {
+  const resolveRecordDate = getRecordDate || ((record) => {
+    const data = record?.extracted_data || {};
+    const dateStr = data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
+    if (!dateStr) return null;
+    const date = new Date(dateStr);
+    return Number.isNaN(date.getTime()) ? null : date;
+  });
   const mask = (val) => hideNumbers ? '•••••' : val;
   const formatMainTypeLabel = (value = '') => String(value).toLocaleUpperCase('tr-TR');
   const [basis, setBasis] = useState('type');
@@ -89,7 +96,7 @@ export default function ProductionShareTable({
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
       if (mainTypeFilter !== 'all' && getDashboardTypeName(r.policy_type_name) !== mainTypeFilter) return false;
 
-      const recordDate = getRecordDate(r);
+      const recordDate = resolveRecordDate(r);
       if (startDate) {
         if (!recordDate) return false;
         const start = new Date(startDate);
@@ -105,7 +112,7 @@ export default function ProductionShareTable({
 
       return true;
     });
-  }, [records, branchFilter, companyFilter, mainTypeFilter, startDate, endDate, getDashboardTypeName, getRecordDate]);
+  }, [records, branchFilter, companyFilter, mainTypeFilter, startDate, endDate, getDashboardTypeName, resolveRecordDate]);
 
   const totalPrim = useMemo(() => {
     return filteredRecords.reduce((sum, r) => sum + getPrimTRY(r), 0);
@@ -118,7 +125,7 @@ export default function ProductionShareTable({
       if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
 
-      const recordDate = getRecordDate(r);
+      const recordDate = resolveRecordDate(r);
       if (startDate) {
         if (!recordDate) return false;
         const start = new Date(startDate);
@@ -134,7 +141,7 @@ export default function ProductionShareTable({
 
       return true;
     }).reduce((sum, r) => sum + getPrimTRY(r), 0);
-  }, [records, branchFilter, companyFilter, startDate, endDate, getPrimTRY, getRecordDate]);
+  }, [records, branchFilter, companyFilter, startDate, endDate, getPrimTRY, resolveRecordDate]);
 
   // Build three-level data: Type → Branch → Company
   const typeRows = useMemo(() => {
@@ -176,7 +183,7 @@ export default function ProductionShareTable({
       if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
 
-      const recordDate = getRecordDate(r);
+      const recordDate = resolveRecordDate(r);
       if (startDate) {
         if (!recordDate) return false;
         const start = new Date(startDate);
@@ -206,7 +213,7 @@ export default function ProductionShareTable({
       if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
 
-      const recordDate = getRecordDate(r);
+      const recordDate = resolveRecordDate(r);
       if (startDate) {
         if (!recordDate) return false;
         const start = new Date(startDate);
@@ -259,7 +266,7 @@ export default function ProductionShareTable({
         };
       })
       .sort((a, b) => b.share - a.share);
-  }, [filteredRecords, records, getDashboardTypeName, getPrimTRY, baseTotalPrim, branchFilter, companyFilter, startDate, endDate, getRecordDate]);
+  }, [filteredRecords, records, getDashboardTypeName, getPrimTRY, baseTotalPrim, branchFilter, companyFilter, startDate, endDate, resolveRecordDate]);
 
   const toggleType = (key) => setExpandedTypes((prev) => ({ ...prev, [key]: !prev[key] }));
   const toggleBranch = (key) => setExpandedBranches((prev) => ({ ...prev, [key]: !prev[key] }));

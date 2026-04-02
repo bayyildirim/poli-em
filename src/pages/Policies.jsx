@@ -753,6 +753,44 @@ export default function Policies() {
         </div>
       </div>
 
+      {suspiciousZeyilRecords.length > 0 && (
+        <Card className="border border-amber-200 bg-amber-50/60 shadow-sm">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <h2 className="text-sm font-semibold text-amber-900">Şüpheli Poliçe/Zeyil Kayıtları</h2>
+                <p className="text-xs text-amber-700 mt-1">Bu listedekileri tek tek açıp kontrol edebilirsin.</p>
+              </div>
+              <Button
+                variant={filterAudit === 'suspicious_zeyil' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setFilterAudit(filterAudit === 'suspicious_zeyil' ? 'all' : 'suspicious_zeyil')}
+              >
+                {filterAudit === 'suspicious_zeyil' ? 'Filtre açık' : 'Sadece bunları göster'}
+              </Button>
+            </div>
+            <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+              {suspiciousZeyilRecords.slice(0, 12).map((record) => {
+                const fullRecord = records.find((item) => item.id === record.id);
+                return (
+                  <button
+                    key={record.id}
+                    type="button"
+                    onClick={() => fullRecord && setSelectedRecord(fullRecord)}
+                    className="rounded-lg border border-amber-200 bg-white p-3 text-left hover:bg-amber-50 transition-colors"
+                  >
+                    <div className="text-xs font-semibold text-amber-800">{record.company_name}</div>
+                    <div className="mt-1 text-sm font-medium text-slate-900">{record.file_name}</div>
+                    <div className="mt-1 text-xs text-slate-600">{record.branch_name} • {record.policy_type_name}</div>
+                    <div className="mt-2 text-xs text-slate-700">{record.description}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Total Premium */}
       <Card className="border-0 shadow-sm bg-gradient-to-r from-primary/5 to-primary/10">
         <CardContent className="p-4">

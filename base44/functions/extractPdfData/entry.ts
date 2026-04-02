@@ -334,7 +334,7 @@ Deno.serve(async (req) => {
 GÖREV:
 1. Bu poliçeyi düzenleyen sigorta şirketini belirle ve aşağıdaki LİSTEDEN eşleşeni seç. Eşleşen varsa o kaydın ID'sini döndür. Yoksa şirket adını yaz.
 2. Bu poliçenin ANA TÜRÜNÜ belirle ve aşağıdaki İZİN VERİLEN ANA TÜRLER listesinden en uygun olanını SEÇ. Eğer hiçbirine uymuyorsa veya karar veremiyorsan, kendi kafandan yeni bir tür ekleme, değeri null olarak bırak.
-3. Poliçenin tam adını/başlığını (örn: "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK KATILIM SİGORTA POLİÇESİ") birebir aslına uygun şekilde çıkar. ÇOK ÖNEMLİ: Ana başlığa ait olmayan hiçbir alt açıklamayı, zeyil sebebini, renkli vurguyu veya ek etiketi bu alana ekleme. Sadece gerçek ana başlığı yaz.
+3. Poliçenin tam adını/başlığını (örn: "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK KATILIM SİGORTA POLİÇESİ") birebir aslına uygun şekilde çıkar. ÇOK ÖNEMLİ: Belgede başlık alanında ne yazıyorsa aynen yaz. Başlıkta gerçekten geçen bir ifadeyi çıkarma, kısaltma veya durdurma. Ama başlıkta olmayan hiçbir alt açıklamayı, zeyil sebebini, renkli vurguyu veya ek etiketi ekleme.
 
 ÇOK ÖNEMLİ KURALLAR (ANA TÜR SEÇİMİ İÇİN):
 - POLİÇE ANA TÜRÜ OLARAK KESİNLİKLE "İZİN VERİLEN ANA TÜRLER" LİSTESİ DIŞINDA BİR ŞEY YAZMA.
@@ -642,7 +642,7 @@ JSON formatında döndür:
     const hasDescriptionField = missingFields.some(f => f.key === 'description');
     const currencyAndDescFields = [];
     if (!hasDescriptionField && !hasMeaningfulValue(getExistingFieldValue(existingData, 'description'))) {
-      currencyAndDescFields.push('- description (key: "description"): Sadece poliçenin ana başlığı. Alt açıklama, zeyil sebebi, renkli işaretleme, vurgulanmış not veya ikinci satır ifadeleri ekleme. Örn: "GENEL DEĞİŞİKLİK ZEYİLİ" gibi ek ibareleri bu alana dahil etme.');
+      currencyAndDescFields.push('- description (key: "description"): Başlık alanında yazan metni aynen al. Başlığın içinde gerçekten geçen ifadeleri koru. Sadece başlıkta olmayan ek açıklama, zeyil sebebi, renkli işaretleme veya sonradan yorumlanmış ibare ekleme.');
     }
 
     const currencyDescriptions = [];
@@ -728,7 +728,7 @@ JSON formatında döndür:
       responseProperties.kur = { type: 'number', description: 'Döviz kuru (TRY için 1)' };
     }
     if (!hasDescriptionField && !hasMeaningfulValue(getExistingFieldValue(existingData, 'description'))) {
-      responseProperties.description = { type: 'string', description: 'Sadece poliçenin ana başlığı; ek açıklama, zeyil sebebi veya alt ibare içermez' };
+      responseProperties.description = { type: 'string', description: 'Başlık alanında gerçekten yazan metin; başlıkta olmayan hiçbir ek ibare eklenmez' };
     }
 
     console.log('[SCHEMA] Extracted fields:', Object.keys(properties).length, 'Properties:', Object.keys(responseProperties).length);
@@ -761,15 +761,6 @@ JSON formatında döndür:
     }
 
     const normalizedData = normalizeExistingExtractedData(mergedData);
-
-    if (typeof normalizedData.description === 'string') {
-      normalizedData.description = normalizedData.description
-        .split(/\s+-\s+/)[0]
-        .replace(/\bGENEL DEĞİŞİKLİK ZEYİLİ\b/gi, '')
-        .replace(/\bGENEL DEGİSİKLİK ZEYİLİ\b/gi, '')
-        .replace(/\bGENEL DEGISIKLIK ZEYILI\b/gi, '')
-        .trim();
-    }
 
     // Satış ve İptal zeyillerinde özel kurallar
     // Frontend'den gelen değer varsa (yeniden sorgulama sırasında) bunu kullan

@@ -60,6 +60,7 @@ CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
 FAILED_FILE = Path(__file__).with_name("watcher_failed_queue.json")
 REQUEST_GAP_SECONDS = 2.5
 RETRY_INTERVAL_SECONDS = 300
+PERIODIC_SCAN_INTERVAL_SECONDS = 30
 _request_lock = threading.Lock()
 _last_request_at = 0.0
 _upload_progress = {
@@ -173,22 +174,28 @@ def throttle_upload_request():
         _last_request_at = time.monotonic()
 
 
-def wait_for_file_ready(file_path, max_wait=10):
-    last_size = 0
+def wait_for_file_ready(file_path, max_wait=20):
+    last_signature = None
     stable_count = 0
     start = time.time()
 
     while time.time() - start < max_wait:
         try:
-            current_size = os.path.getsize(file_path)
-            if current_size == last_size and current_size > 0:
+            if not os.path.exists(file_path):
+                return False
+
+            stats = os.stat(file_path)
+            current_signature = (stats.st_size, int(stats.st_mtime * 1000))
+
+            if stats.st_size > 0 and current_signature == last_signature:
                 stable_count += 1
-                if stable_count >= 4:
+                if stable_count >= 6:
                     return True
             else:
                 stable_count = 0
-            last_size = current_size
-            time.sleep(0.5)
+
+            last_signature = current_signature
+            time.sleep(0.75)
         except Exception:
             return False
 
@@ -289,22 +296,35 @@ class PDFEventHandler(FileSystemEventHandler):
     def __init__(self, branch_id):
         self.branch_id = branch_id
         self.processing = set()
+        self.last_processed_signature = {}
 
     def process_file(self, file_path):
-        if file_path in self.processing:
+        normalized_file_path = str(Path(file_path).resolve())
+        if normalized_file_path in self.processing:
             return
 
-        self.processing.add(file_path)
+        self.processing.add(normalized_file_path)
         try:
-            if not wait_for_file_ready(file_path):
-                print(f"[WARN] Dosya hazır olmadı: {os.path.basename(file_path)}", flush=True)
-                mark_failed_file(file_path, self.branch_id, "file_not_ready")
+            if not wait_for_file_ready(normalized_file_path):
+                print(f"[WARN] Dosya hazır olmadı: {os.path.basename(normalized_file_path)}", flush=True)
+                mark_failed_file(normalized_file_path, self.branch_id, "file_not_ready")
                 return
-            upload_pdf_file(file_path, self.branch_id)
+
+            current_signature = get_file_signature(normalized_file_path)
+            if self.last_processed_signature.get(normalized_file_path) == current_signature:
+                return
+
+            if upload_pdf_file(normalized_file_path, self.branch_id):
+                self.last_processed_signature[normalized_file_path] = current_signature
         finally:
-            self.processing.discard(file_path)
+            self.processing.discard(normalized_file_path)
 
     def on_created(self, event):
+        if event.is_directory or not event.src_path.lower().endswith(".pdf"):
+            return
+        self.process_file(event.src_path)
+
+    def on_modified(self, event):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
             return
         self.process_file(event.src_path)
@@ -418,6 +438,12 @@ def scan_and_sync(watched_folders, folder_branch_map):
     save_scan_cache(updated_cache)
 
 
+def run_periodic_scan(watched_folders, folder_branch_map, stop_event):
+    while not stop_event.wait(PERIODIC_SCAN_INTERVAL_SECONDS):
+        print("[INFO] Periyodik mini tarama başlatılıyor...", flush=True)
+        scan_and_sync(watched_folders, folder_branch_map)
+
+
 def main():
     print("=" * 60, flush=True)
     print("PoliçeVeri PDF Watcher - Başlatılıyor", flush=True)
@@ -456,6 +482,13 @@ def main():
     scan_and_sync(watched_folders, folder_branch_map)
 
     observer.start()
+    stop_event = threading.Event()
+    periodic_scan_thread = threading.Thread(
+        target=run_periodic_scan,
+        args=(watched_folders, folder_branch_map, stop_event),
+        daemon=True,
+    )
+    periodic_scan_thread.start()
     print(f"\\n[OK] {len(watched_folders)} klasör izleniyor...", flush=True)
     print("Çıkmak için CTRL+C tuşuna basın.\\n", flush=True)
 
@@ -469,6 +502,7 @@ def main():
         print(f"\\n[ERROR] Beklenmedik hata: {error}", flush=True)
         observer.stop()
     finally:
+        stop_event.set()
         observer.join()
         print("[OK] Script durduruldu.", flush=True)
         input("Pencereyi kapatmak için Enter'a basın...")

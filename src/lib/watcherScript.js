@@ -62,6 +62,28 @@ REQUEST_GAP_SECONDS = 2.5
 RETRY_INTERVAL_SECONDS = 300
 _request_lock = threading.Lock()
 _last_request_at = 0.0
+_upload_progress = {
+    "total": 0,
+    "current": 0,
+}
+
+
+def set_upload_progress(total, current=0):
+    _upload_progress["total"] = max(int(total), 0)
+    _upload_progress["current"] = max(int(current), 0)
+
+
+def increment_upload_progress():
+    _upload_progress["current"] += 1
+    return _upload_progress["current"], _upload_progress["total"]
+
+
+def get_upload_progress_label():
+    total = _upload_progress.get("total", 0)
+    current = _upload_progress.get("current", 0)
+    if total > 0 and current > 0:
+        return f" [{total}-{current}]"
+    return ""
 
 
 def normalize_path(path):
@@ -234,7 +256,9 @@ def upload_pdf_file(file_path, branch_id):
             return False
 
         upload_name = to_upper_pdf_name(file_path)
-        print(f"[UPLOAD] {upload_name}", flush=True)
+        current_index, total_count = increment_upload_progress()
+        progress_label = f" [{total_count}-{current_index}]" if total_count > 0 else ""
+        print(f"[UPLOAD]{progress_label} {upload_name}", flush=True)
 
         with open(file_path, "rb") as file_handle:
             throttle_upload_request()
@@ -340,6 +364,15 @@ def scan_and_sync(watched_folders, folder_branch_map):
         print(f"[INFO] Sunucudaki dosyalar toplu kontrol ediliyor: {len(names_for_server_check)}", flush=True)
         existing_file_names = get_existing_file_names(names_for_server_check)
         print(f"[INFO] Sunucuda bulunan eşleşme: {len(existing_file_names)}", flush=True)
+
+    pending_upload_total = 0
+    for pdf, _, _, is_retry in files_to_check:
+        normalized_name = normalize_filename(pdf.name)
+        if normalized_name in existing_file_names and not is_retry:
+            continue
+        pending_upload_total += 1
+
+    set_upload_progress(pending_upload_total, 0)
 
     unsynced_files = []
 

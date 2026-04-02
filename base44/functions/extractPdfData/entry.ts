@@ -631,9 +631,9 @@ JSON formatında döndür:
       }
       // police_zeyil_adi için seçenekleri ve özel notu ekle
       if (f.key === 'police_zeyil_adi' && finalAiPrompt) {
-        hint = `Seçenekler: Poliçe, İptal, Plaka Değişikliği, Adres Değişikliği, Bedel Değişikliği, Vade Değişikliği, Tecdit, Sigortalı Değişikliği, Satış. Belgedeki durum: ${finalAiPrompt}`;
+        hint = `Belgede poliçe/zeyil alanında ne yazıyorsa aynen çıkar. Öncelikli not: ${finalAiPrompt}. Emin değilsen null döndür, varsayılan olarak Poliçe seçme.`;
       } else if (f.key === 'police_zeyil_adi') {
-        hint = 'Seçenekler: Poliçe, İptal, Plaka Değişikliği, Adres Değişikliği, Bedel Değişikliği, Vade Değişikliği, Tecdit, Sigortalı Değişikliği, Satış';
+        hint = 'Belgede poliçe/zeyil alanında ne yazıyorsa aynen çıkar. Liste dışı bir değer de olabilir. Emin değilsen null döndür, varsayılan olarak Poliçe seçme.';
       }
       return `- ${f.label} (key: "${f.key}"): ${typeDesc}${hint ? ' | ' + hint : ''}`;
     }).join('\n');
@@ -700,25 +700,13 @@ JSON formatında döndür:
     const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50 veya eksi ise -15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;
 
     const responseProperties = { ...properties };
-    // Her zaman police_zeyil_adi ekle - SADECE tanımlı seçeneklerle enum olarak
     const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği', 'Satış'];
-    
-    // AI notu varsa enum'ı reorder et - belirtilen değeri en başa koy
-    let orderedZeyilOptions = ZEYIL_OPTIONS;
-    if (finalAiPrompt) {
-      const cleanedPrompt = finalAiPrompt.trim().split(/[,\|]/)[0].trim();
-      const matchedOption = ZEYIL_OPTIONS.find(z => z.toLocaleLowerCase('tr-TR') === cleanedPrompt.toLocaleLowerCase('tr-TR'));
-      if (matchedOption) {
-        orderedZeyilOptions = [matchedOption, ...ZEYIL_OPTIONS.filter(z => z !== matchedOption)];
-      }
-    }
-    
-    const zeyilDescription = finalAiPrompt 
-      ? `🔴 ÖNEMLİ: Belge türü "${finalAiPrompt}". SADECE bu seçeneği seç, diğerlerini göz ardı et. Kullanılabilir seçenekler: ${orderedZeyilOptions.join(', ')}`
-      : `Seçenekler: ${ZEYIL_OPTIONS.join(', ')}`;
+
+    const zeyilDescription = finalAiPrompt
+      ? `🔴 ÖNEMLİ: Belge türü için öncelikli not: "${finalAiPrompt}". Belgede açıkça ne yazıyorsa onu döndür. Listedekilerle sınırlı değilsin. Emin değilsen null döndür, asla varsayılan olarak Poliçe yazma.`
+      : `Belgede poliçe/zeyil alanında açıkça ne yazıyorsa onu döndür. Listedekilerle sınırlı değilsin: ${ZEYIL_OPTIONS.join(', ')} ve benzeri değerler olabilir. Emin değilsen null döndür, asla varsayılan olarak Poliçe yazma.`;
     responseProperties.police_zeyil_adi = {
       type: 'string',
-      enum: orderedZeyilOptions,
       description: zeyilDescription
     };
     if (!hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi'))) {
@@ -766,6 +754,18 @@ JSON formatında döndür:
     // Frontend'den gelen değer varsa (yeniden sorgulama sırasında) bunu kullan
     if (police_zeyil_adi && police_zeyil_adi.trim()) {
       normalizedData.police_zeyil_adi = police_zeyil_adi.trim();
+    }
+
+    if (normalizeText(normalizedData.police_zeyil_adi) === 'police') {
+      const zeyilSourceText = [
+        normalizedData.description,
+        detectionResult?.document_title,
+        finalAiPrompt
+      ].map(v => String(v || '')).join(' ');
+
+      if (!/poli[cç]e/i.test(zeyilSourceText) && /zeyil|iptal|degisiklik|değişiklik|tecdit|satis|satış/i.test(zeyilSourceText)) {
+        normalizedData.police_zeyil_adi = null;
+      }
     }
 
     const zeyilAdiNorm = normalizeText(normalizedData.police_zeyil_adi);

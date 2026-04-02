@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { useToast } from '@/components/ui/use-toast';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import UploadModal from '@/components/UploadModal';
+import { findSuspiciousZeyilRecords } from '@/lib/policyZeyilAudit';
 
 const STATUS_CONFIG = {
   completed: { label: 'Ok', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
@@ -66,6 +67,7 @@ export default function Policies() {
   const [filterYear, setFilterYear] = useState('all');
   const [filterMonth, setFilterMonth] = useState('all');
   const [filterZeyil, setFilterZeyil] = useState('all');
+  const [filterAudit, setFilterAudit] = useState('all');
   const [sortField, setSortField] = useState('created_date');
   const [sortDir, setSortDir] = useState('desc');
   const [selectedRecord, setSelectedRecord] = useState(null);
@@ -340,6 +342,9 @@ export default function Policies() {
     }
   };
 
+  const suspiciousZeyilRecords = findSuspiciousZeyilRecords(records);
+  const suspiciousZeyilIds = new Set(suspiciousZeyilRecords.map(record => record.id));
+
   const MONTHS_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
   const applyDateRange = (start, end) => {
@@ -497,6 +502,7 @@ export default function Policies() {
           if (String(zeyilVal || '').toLocaleLowerCase('tr-TR') !== filterZeyil.toLocaleLowerCase('tr-TR')) return false;
         }
       }
+      if (filterAudit === 'suspicious_zeyil' && !suspiciousZeyilIds.has(r.id)) return false;
       if (filterYear !== 'all' || filterMonth !== 'all' || filterStartDate || filterEndDate) {
         const d = r.created_date ? new Date(r.created_date) : null;
         if (!d) return false;
@@ -552,7 +558,7 @@ export default function Policies() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterZeyil, sortField, sortDir, pageSize, filterStartDate, filterEndDate]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate]);
 
   // Sayfa değişince seçimleri temizle
   useEffect(() => {
@@ -695,6 +701,7 @@ export default function Policies() {
         <div>
             <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold text-foreground">Poliçeler</h1>
             <p className="text-muted-foreground text-xs md:text-sm lg:text-base mt-1">{allFilteredAndSorted.length} kayıt (gösterilen: {allFilteredAndSorted.length > 0 ? startIndex + 1 : 0}-{Math.min(endIndex, allFilteredAndSorted.length)})</p>
+            <p className="text-xs text-amber-700 mt-1">Şüpheli Poliçe/Zeyil: {suspiciousZeyilRecords.length}</p>
           </div>
         <div className="flex gap-2 items-center flex-wrap">
           {selectedIds.size > 0 && (
@@ -930,6 +937,15 @@ export default function Policies() {
                  <SelectItem value="failed">Hatalı</SelectItem>
                </SelectContent>
              </Select>
+            <Select value={filterAudit} onValueChange={setFilterAudit}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Kontrol Listesi" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Kayıtlar</SelectItem>
+                <SelectItem value="suspicious_zeyil">Şüpheli Poliçe/Zeyil</SelectItem>
+              </SelectContent>
+            </Select>
             {(user?.role === 'admin' || user?.role === 'operator') && (() => {
               const retryableCount = getRetryableRecords().length;
               return (
@@ -1163,7 +1179,7 @@ export default function Policies() {
                 const StatusIcon = status.icon;
                 const isSelected = selectedIds.has(r.id);
                 return (
-                  <tr key={r.id} className={`border-b border-slate-200 hover:bg-slate-50/80 transition-colors ${isSelected ? 'bg-blue-100/50' : ''} ${r.extraction_status === 'processing' ? 'animate-pulse bg-blue-50/50' : r.extraction_status === 'pending' ? 'bg-amber-50/30' : ''} text-[11px] md:text-xs lg:text-sm`}>
+                  <tr key={r.id} className={`border-b border-slate-200 hover:bg-slate-50/80 transition-colors ${isSelected ? 'bg-blue-100/50' : ''} ${suspiciousZeyilIds.has(r.id) ? 'bg-amber-50/80' : ''} ${r.extraction_status === 'processing' ? 'animate-pulse bg-blue-50/50' : r.extraction_status === 'pending' ? 'bg-amber-50/30' : ''} text-[11px] md:text-xs lg:text-sm`}>
                     <td className="py-2 px-1 md:py-3 md:px-3 w-10">
                       <input 
                         type="checkbox" 

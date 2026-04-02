@@ -411,8 +411,8 @@ def scan_and_sync(watched_folders, folder_branch_map):
                 break
 
         if not branch_id:
-            print(f"[ERROR] Şube bulunamadı: {pdf.name}", flush=True)
-            unsynced_files.append(f"Şube bulunamadı: {pdf.name}")
+            print(f"[ERROR] Şube bulunamadı: {pdf.name} ({pdf.parent})", flush=True)
+            unsynced_files.append(f"Şube bulunamadı: {pdf.name} | Klasör: {pdf.parent}")
             mark_failed_file(resolved_path, "", "branch_not_found")
             continue
 
@@ -423,7 +423,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
             else:
                 uploaded_count += 1
         else:
-            unsynced_files.append(pdf.name)
+            unsynced_files.append(f"{pdf.name} | Klasör: {pdf.parent}")
 
     print(
         f"[INFO] Başlangıç taraması tamamlandı - Yeni yüklenen: {uploaded_count}, Tekrar başarılı: {retry_success_count}, Atlanan: {skipped_count}",

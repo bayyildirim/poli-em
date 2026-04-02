@@ -771,6 +771,25 @@ JSON formatında döndür:
     const zeyilAdiNorm = normalizeText(normalizedData.police_zeyil_adi);
     const descNorm = normalizeText(normalizedData.description);
     const typeNameNorm = normalizeText(policyType?.name);
+
+    const hasZeyilExpression = descNorm.includes('zeyil');
+    if (hasZeyilExpression && zeyilAdiNorm === 'police') {
+      if (descNorm.includes('iptal')) {
+        normalizedData.police_zeyil_adi = 'İptal';
+      } else if (descNorm.includes('plakadegisikligi')) {
+        normalizedData.police_zeyil_adi = 'Plaka Değişikliği';
+      } else if (descNorm.includes('adresdegisikligi')) {
+        normalizedData.police_zeyil_adi = 'Adres Değişikliği';
+      } else if (descNorm.includes('bedeldegisikligi')) {
+        normalizedData.police_zeyil_adi = 'Bedel Değişikliği';
+      } else if (descNorm.includes('vadedegisikligi')) {
+        normalizedData.police_zeyil_adi = 'Vade Değişikliği';
+      } else if (descNorm.includes('sigortalidegisikligi') || descNorm.includes('sigortalinindegismesi')) {
+        normalizedData.police_zeyil_adi = 'Sigortalı Değişikliği';
+      } else if (descNorm.includes('tecdit')) {
+        normalizedData.police_zeyil_adi = 'Tecdit';
+      }
+    }
     
     // Satış mantığı sadece araç sigortalarında (Trafik, Kasko vb.) geçerli olsun
     const isAracSigortasi = typeNameNorm.includes('trafik') || typeNameNorm.includes('kasko') || typeNameNorm.includes('arac') || typeNameNorm.includes('motorlu');

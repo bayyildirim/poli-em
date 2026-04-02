@@ -827,7 +827,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 </Badge>
               )}
             </div>
-            <div className="flex items-center gap-2 pr-8">
+            <div className="flex items-center gap-2 pr-12 pt-1">
               {!isTemplateMode && (
                 <Button 
                   variant="outline"

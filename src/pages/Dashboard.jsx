@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
-import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight, LayoutTemplate, Zap } from 'lucide-react';
+import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight, LayoutTemplate, Zap, BadgeEuro } from 'lucide-react';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -64,6 +64,7 @@ export default function Dashboard() {
   const [checkingDescriptions, setCheckingDescriptions] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
   const [cleanupDupLoading, setCleanupDupLoading] = useState(false);
+  const [fillingRates, setFillingRates] = useState(false);
 
   const mask = (val) => hideNumbers ? '•••••' : val;
 
@@ -165,6 +166,19 @@ export default function Dashboard() {
       toast.error('Kontrol başarısız: ' + (e?.message || 'Bilinmeyen hata'));
     } finally {
       setCheckingDescriptions(false);
+    }
+  };
+
+  const handleFillMissingRates = async () => {
+    setFillingRates(true);
+    try {
+      const res = await base44.functions.invoke('fillMissingExchangeRates', {});
+      const summary = res.data || {};
+      toast.success(`${summary.updated || 0} poliçeye kur eklendi`);
+    } catch (e) {
+      toast.error('Kur çekme hatası: ' + (e?.message || 'Bilinmeyen hata'));
+    } finally {
+      setFillingRates(false);
     }
   };
 
@@ -498,6 +512,11 @@ export default function Dashboard() {
              {checkingDescriptions ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <FileText className="w-4 h-4 mr-1" />}
              <span className="hidden sm:inline">Açıklamaları Kontrol Et</span>
              <span className="sm:hidden">Açıklamalar</span>
+           </Button>
+           <Button variant="outline" size="sm" onClick={handleFillMissingRates} disabled={fillingRates} className="text-xs border-emerald-200 text-emerald-700 hover:bg-emerald-50">
+             {fillingRates ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <BadgeEuro className="w-4 h-4 mr-1" />}
+             <span className="hidden sm:inline">Eksik Kurları Çek</span>
+             <span className="sm:hidden">Kur Çek</span>
            </Button>
            <Button variant="outline" size="sm" onClick={handleOpenAiCleanup} className="text-xs border-purple-200 text-purple-700 hover:bg-purple-50">
              <Sparkles className="w-4 h-4 mr-1" />

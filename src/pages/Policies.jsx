@@ -48,6 +48,10 @@ const DEFAULT_VISIBLE_COLUMNS = [
 
 export default function Policies() {
   const { toast: toastUi } = useToast();
+
+  const formatWholeNumber = (value) => {
+    return new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(value);
+  };
   const [records, setRecords] = useState([]);
   const [branches, setBranches] = useState([]);
   const [companies, setCompanies] = useState([]);
@@ -670,9 +674,9 @@ export default function Policies() {
   // Format premium for display (show negative for cancelled policies)
   const formatPremium = (prim) => {
     if (prim < 0) {
-      return `−${new Intl.NumberFormat('tr-TR').format(Math.abs(prim))} TL`;
+      return `−${formatWholeNumber(Math.abs(prim))} TL`;
     }
-    return `${new Intl.NumberFormat('tr-TR').format(prim)} TL`;
+    return `${formatWholeNumber(prim)} TL`;
   };
 
   const statusCounts = {
@@ -737,14 +741,14 @@ export default function Policies() {
             <div>
               <p className="text-muted-foreground text-sm">Toplam Brüt Prim</p>
               <div className="text-3xl font-bold text-primary mt-1">
-                {loading ? <Loader2 className="w-6 h-6 animate-spin text-primary mt-1" /> : `${new Intl.NumberFormat('tr-TR').format(totalBrutPremium)} TL`}
+                {loading ? <Loader2 className="w-6 h-6 animate-spin text-primary mt-1" /> : `${formatWholeNumber(totalBrutPremium)} TL`}
               </div>
-              <p className="text-xs text-muted-foreground mt-1">Pozitif: {loading ? '-' : `${new Intl.NumberFormat('tr-TR').format(totalPositivePremium)} TL`}</p>
+              <p className="text-xs text-muted-foreground mt-1">Pozitif: {loading ? '-' : `${formatWholeNumber(totalPositivePremium)} TL`}</p>
             </div>
             <div className="text-center">
               <p className="text-muted-foreground text-sm">İptal Primleri</p>
               <div className="text-3xl font-bold text-red-600 mt-1">
-                {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : `−${new Intl.NumberFormat('tr-TR').format(totalCancelledPremium)} TL`}
+                {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : `−${formatWholeNumber(totalCancelledPremium)} TL`}
               </div>
             </div>
             <div className="text-right">
@@ -1223,14 +1227,14 @@ export default function Policies() {
                           const hasPrimData = rawPrim !== null && rawPrim !== undefined && rawPrim !== '';
                           if (hasPrimData) {
                             displayValue = primTRY < 0 
-                              ? `−${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.abs(primTRY))} TL`
-                              : new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(primTRY) + ' TL';
+                              ? `−${formatWholeNumber(Math.abs(primTRY))} TL`
+                              : formatWholeNumber(primTRY) + ' TL';
                           } else {
                             displayValue = "—";
                           }
                           isNumber = true;
                         } else if (values.length > 0 && typeof values[0] === 'number') {
-                          displayValue = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(values[0]);
+                          displayValue = formatWholeNumber(values[0]);
                           isNumber = true;
                         } else if (values.length > 0 && typeof values[0] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(values[0])) {
                           try {

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Loader2, TrendingUp } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
 
 const ShareBar = ({ share, color = 'primary' }) => {
   const pct = Math.min(share, 100);
@@ -45,6 +46,7 @@ export default function ProductionShareTable({
   getPrimTRY,
   formatPrim,
   hideNumbers,
+  getRecordDate,
 }) {
   const mask = (val) => hideNumbers ? '•••••' : val;
   const formatMainTypeLabel = (value = '') => String(value).toLocaleUpperCase('tr-TR');
@@ -52,10 +54,12 @@ export default function ProductionShareTable({
   const [branchFilter, setBranchFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
   const [mainTypeFilter, setMainTypeFilter] = useState('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [expandedTypes, setExpandedTypes] = useState({});
   const [expandedBranches, setExpandedBranches] = useState({});
 
-  const hasFilter = branchFilter !== 'all' || companyFilter !== 'all' || mainTypeFilter !== 'all';
+  const hasFilter = branchFilter !== 'all' || companyFilter !== 'all' || mainTypeFilter !== 'all' || startDate !== '' || endDate !== '';
   const isTypeExpanded = (key) => hasFilter || !!expandedTypes[key];
   const isBranchExpanded = (key) => hasFilter || !!expandedBranches[key];
 
@@ -84,9 +88,24 @@ export default function ProductionShareTable({
       if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
       if (mainTypeFilter !== 'all' && getDashboardTypeName(r.policy_type_name) !== mainTypeFilter) return false;
+
+      const recordDate = getRecordDate(r);
+      if (startDate) {
+        if (!recordDate) return false;
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+        if (recordDate < start) return false;
+      }
+      if (endDate) {
+        if (!recordDate) return false;
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        if (recordDate > end) return false;
+      }
+
       return true;
     });
-  }, [records, branchFilter, companyFilter, mainTypeFilter, getDashboardTypeName]);
+  }, [records, branchFilter, companyFilter, mainTypeFilter, startDate, endDate, getDashboardTypeName, getRecordDate]);
 
   const totalPrim = useMemo(() => {
     return filteredRecords.reduce((sum, r) => sum + getPrimTRY(r), 0);
@@ -98,9 +117,24 @@ export default function ProductionShareTable({
       if (r.extraction_status !== 'completed') return false;
       if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
+
+      const recordDate = getRecordDate(r);
+      if (startDate) {
+        if (!recordDate) return false;
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+        if (recordDate < start) return false;
+      }
+      if (endDate) {
+        if (!recordDate) return false;
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        if (recordDate > end) return false;
+      }
+
       return true;
     }).reduce((sum, r) => sum + getPrimTRY(r), 0);
-  }, [records, branchFilter, companyFilter, getPrimTRY]);
+  }, [records, branchFilter, companyFilter, startDate, endDate, getPrimTRY, getRecordDate]);
 
   // Build three-level data: Type → Branch → Company
   const typeRows = useMemo(() => {
@@ -141,6 +175,21 @@ export default function ProductionShareTable({
       if (r.extraction_status !== 'completed') return false;
       if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
+
+      const recordDate = getRecordDate(r);
+      if (startDate) {
+        if (!recordDate) return false;
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+        if (recordDate < start) return false;
+      }
+      if (endDate) {
+        if (!recordDate) return false;
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        if (recordDate > end) return false;
+      }
+
       return true;
     }).forEach((r) => {
       const companyId = r.company_id || 'unknown';
@@ -156,6 +205,21 @@ export default function ProductionShareTable({
       if (r.extraction_status !== 'completed') return false;
       if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
+
+      const recordDate = getRecordDate(r);
+      if (startDate) {
+        if (!recordDate) return false;
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+        if (recordDate < start) return false;
+      }
+      if (endDate) {
+        if (!recordDate) return false;
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        if (recordDate > end) return false;
+      }
+
       return true;
     }).forEach((r) => {
       const branchId = r.branch_id || 'unknown';
@@ -195,7 +259,7 @@ export default function ProductionShareTable({
         };
       })
       .sort((a, b) => b.share - a.share);
-  }, [filteredRecords, getDashboardTypeName, getPrimTRY, baseTotalPrim]);
+  }, [filteredRecords, records, getDashboardTypeName, getPrimTRY, baseTotalPrim, branchFilter, companyFilter, startDate, endDate, getRecordDate]);
 
   const toggleType = (key) => setExpandedTypes((prev) => ({ ...prev, [key]: !prev[key] }));
   const toggleBranch = (key) => setExpandedBranches((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -208,7 +272,7 @@ export default function ProductionShareTable({
 
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 md:w-auto">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5 md:w-auto">
           <Select value={branchFilter} onValueChange={setBranchFilter}>
             <SelectTrigger className="w-full sm:w-[160px]">
               <SelectValue placeholder="Şube seç" />
@@ -244,6 +308,20 @@ export default function ProductionShareTable({
               ))}
             </SelectContent>
           </Select>
+
+          <Input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="w-full sm:w-[160px]"
+          />
+
+          <Input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="w-full sm:w-[160px]"
+          />
         </div>
       </CardHeader>
 

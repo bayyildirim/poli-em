@@ -13,6 +13,7 @@ import BranchDailyMonthlyTracker from '@/components/dashboard/BranchDailyMonthly
 import RecentPolicies from '@/components/dashboard/RecentPolicies';
 import ProductionSummaryCards from '@/components/dashboard/ProductionSummaryCards';
 import WatcherStatusCard from '@/components/dashboard/WatcherStatusCard';
+import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
 
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
@@ -1031,6 +1032,18 @@ export default function Dashboard() {
         formatPrim={formatPrim}
         mask={mask}
         loading={loading}
+      />
+
+      <ProductionShareTable
+        records={records}
+        branches={branches}
+        companies={companies}
+        loading={loading}
+        getDashboardTypeName={getDashboardTypeName}
+        getPrimTRY={getPrimTRY}
+        formatPrim={formatPrim}
+        hideNumbers={hideNumbers}
+        getRecordDate={getRecordDate}
       />
 
       {/* Recent Policies - sadece desktop'ta normal konumda göster */}

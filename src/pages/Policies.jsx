@@ -701,7 +701,19 @@ export default function Policies() {
         <div>
             <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold text-foreground">Poliçeler</h1>
             <p className="text-muted-foreground text-xs md:text-sm lg:text-base mt-1">{allFilteredAndSorted.length} kayıt (gösterilen: {allFilteredAndSorted.length > 0 ? startIndex + 1 : 0}-{Math.min(endIndex, allFilteredAndSorted.length)})</p>
-            <p className="text-xs text-amber-700 mt-1">Şüpheli Poliçe/Zeyil: {suspiciousZeyilRecords.length}</p>
+            <div className="flex flex-wrap items-center gap-2 mt-1">
+              <p className="text-xs text-amber-700">Şüpheli Poliçe/Zeyil: {suspiciousZeyilRecords.length}</p>
+              {suspiciousZeyilRecords.length > 0 && (
+                <Button
+                  variant={filterAudit === 'suspicious_zeyil' ? 'default' : 'outline'}
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => setFilterAudit(filterAudit === 'suspicious_zeyil' ? 'all' : 'suspicious_zeyil')}
+                >
+                  {filterAudit === 'suspicious_zeyil' ? 'Şüpheli filtre açık' : 'Şüphelileri göster'}
+                </Button>
+              )}
+            </div>
           </div>
         <div className="flex gap-2 items-center flex-wrap">
           {selectedIds.size > 0 && (
@@ -937,15 +949,6 @@ export default function Policies() {
                  <SelectItem value="failed">Hatalı</SelectItem>
                </SelectContent>
              </Select>
-            <Select value={filterAudit} onValueChange={setFilterAudit}>
-              <SelectTrigger className="w-44">
-                <SelectValue placeholder="Kontrol Listesi" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tüm Kayıtlar</SelectItem>
-                <SelectItem value="suspicious_zeyil">Şüpheli Poliçe/Zeyil</SelectItem>
-              </SelectContent>
-            </Select>
             {(user?.role === 'admin' || user?.role === 'operator') && (() => {
               const retryableCount = getRetryableRecords().length;
               return (
@@ -1293,6 +1296,11 @@ export default function Policies() {
                     </td>
                     <td className="py-2 px-1 md:py-3 md:px-3 lg:py-4">
                       <div className="flex items-center gap-0.5">
+                        {suspiciousZeyilIds.has(r.id) && (
+                          <span className="inline-flex h-7 items-center rounded-md bg-amber-100 px-2 text-[10px] font-semibold text-amber-800 mr-1">
+                            Şüpheli
+                          </span>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"

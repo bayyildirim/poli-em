@@ -264,7 +264,8 @@ Deno.serve(async (req) => {
     body = await req.json();
   } catch (_) {}
 
-  const { record_id, file_url, internal_secret, rerun_batch_id, force_extract, force_reextract_all, ai_prompt, police_zeyil_adi } = body;
+  const { record_id, file_url: original_file_url, internal_secret, rerun_batch_id, force_extract, force_reextract_all, ai_prompt, police_zeyil_adi } = body;
+  let file_url = original_file_url;
 
   try {
     const isInternalCall = internal_secret && internal_secret === Deno.env.get('AGENT_SECRET_TOKEN');

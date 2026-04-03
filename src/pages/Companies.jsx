@@ -646,8 +646,8 @@ export default function Companies() {
                               });
                               const templateRecordToOpen = matchedPolicyRecord
                                 ? {
-                                    ...matchedPolicyRecord,
                                     ...template,
+                                    ...matchedPolicyRecord,
                                     file_url: matchedPolicyRecord.file_url || template.file_url,
                                     template_file_url: matchedPolicyRecord.template_file_url || template.file_url,
                                     extracted_data: Object.keys(template.extracted_data || {}).length > 0
@@ -657,7 +657,10 @@ export default function Companies() {
                                     document_type: template.document_type || matchedPolicyRecord.document_type,
                                     zeyil_type: template.zeyil_type || matchedPolicyRecord.zeyil_type,
                                     policy_type_id: template.policy_type_id || matchedPolicyRecord.policy_type_id,
-                                    policy_type_name: template.policy_type_name || matchedPolicyRecord.policy_type_name
+                                    policy_type_name: template.policy_type_name || matchedPolicyRecord.policy_type_name,
+                                    template_number: template.template_number,
+                                    company_id: template.company_id || matchedPolicyRecord.company_id,
+                                    company_name: template.company_name || matchedPolicyRecord.company_name
                                   }
                                 : template;
 

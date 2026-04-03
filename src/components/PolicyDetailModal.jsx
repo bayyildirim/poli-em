@@ -1033,7 +1033,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                         }
                         setRecord(prev => ({ ...prev, prim_sign: newValue }));
                         toast.success('Prim işareti güncellendi');
-                        if (onRefresh) onRefresh();
                       } catch (e) {
                         toast.error('Hata: ' + (e?.response?.data?.error || e.message));
                       }

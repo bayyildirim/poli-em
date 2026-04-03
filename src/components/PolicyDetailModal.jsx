@@ -850,7 +850,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       typeName = newType.name;
                     } else {
                       const selectedType = policyTypes.find(p => p.id === val);
-                      typeName = selectedType?.main_category || selectedType?.name || null;
+                      typeName = selectedType?.name || null;
                     }
 
                     if (canPersistTemplateChanges) {
@@ -867,7 +867,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 }}
               >
                 <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
-                  <SelectValue placeholder="Tür Seçin" />
+                  <SelectValue placeholder="Tür Seçin">
+                    {record.policy_type_id
+                      ? (policyTypes.find(p => p.id === record.policy_type_id)?.name || record.policy_type_name || 'Tür Seçin')
+                      : 'Tür Seçin'}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">Yok</SelectItem>

@@ -624,45 +624,6 @@ export default function Companies() {
 
                   {isExpanded && (
                     <div className="border-t border-border bg-muted/10 p-4">
-                      {types.length === 0 ? (
-                        <div className="text-sm text-muted-foreground py-6 text-center">Bu şirkette henüz poliçe türü yok.</div>
-                      ) : (
-                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                          {types.map(type => (
-                            <div key={type.id} className="rounded-xl border bg-background p-4 shadow-sm">
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                  <h4 className="font-medium break-words">{type.display_name || type.name}</h4>
-                                  {type.main_category && (
-                                    <Badge variant="outline" className="mt-2">{type.main_category}</Badge>
-                                  )}
-                                  {type.description && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const matchedRecord = policyRecords.find(record => record.company_id === c.id && record.policy_type_id === type.id);
-                                        if (matchedRecord) setSelectedPolicyRecord(matchedRecord);
-                                      }}
-                                      className="text-left text-xs text-muted-foreground mt-2 break-words hover:underline"
-                                    >
-                                      {type.description}
-                                    </button>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-1 shrink-0">
-                                  <Button variant="ghost" size="icon" onClick={() => openTypeModal(c, type)}>
-                                    <Pencil className="w-4 h-4" />
-                                  </Button>
-                                  <Button variant="ghost" size="icon" onClick={() => deleteType(type.id)} className="text-red-500 hover:text-red-600">
-                                    <Trash2 className="w-4 h-4" />
-                                  </Button>
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
                       {policyTemplates.filter(t => t.company_id === c.id).length > 0 && (
                         <div className="mt-4 pt-4 border-t border-border">
                           <h4 className="font-medium text-sm mb-3 flex items-center gap-2">

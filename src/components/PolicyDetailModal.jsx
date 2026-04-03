@@ -370,6 +370,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const labelMap = {
     company_name: 'ŞİRKET',
     policy_type_name: 'ANA TÜR',
+    document_type: 'POLİÇE',
+    zeyil_type: 'ZEYİL',
     police_zeyil_adi: 'POLİÇE/ZEYİL',
     baslangic_tarihi: 'BAŞLANGIÇ',
     başlangıç_tarihi: 'BAŞLANGIÇ',
@@ -594,6 +596,10 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           </div>
           <div className="grid grid-cols-1 gap-2">
             {renderField({ key: 'description', label: getFieldLabel('description') })}
+            <div className={`p-2.5 border rounded-lg shadow-sm ${getColorForKey('document_type')}`}>
+              <p className="text-[11px] font-semibold opacity-60 mb-1">POLİÇE</p>
+              <p className="font-semibold text-sm">{record.document_type || 'Veri Yok'}</p>
+            </div>
             <div className={`p-2.5 border rounded-lg group shadow-sm ${getColorForKey('sirket')}`}>
               <p className="text-[11px] font-semibold opacity-60 mb-1">ŞİRKET</p>
               <p 
@@ -719,19 +725,20 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
                    <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('zeyil')}`}>
                    <div className="flex items-center justify-between mb-1">
-                   <p className="text-[11px] font-semibold opacity-60">POLİÇE/ZEYİL</p>
+                   <p className="text-[11px] font-semibold opacity-60">ZEYİL</p>
                    </div>
                    <Select
-                   value={record.extracted_data?.police_zeyil_adi || 'none'}
+                   value={record.zeyil_type || 'none'}
                    disabled={savingZeyil}
                    onValueChange={async (val) => {
                    setSavingZeyil(true);
                    try {
                    const newValue = val === 'none' ? null : val;
-                   const newData = { ...record.extracted_data, police_zeyil_adi: newValue };
-                   await entityAPI.update(record.id, { extracted_data: newData });
-                   setRecord({ ...record, extracted_data: newData });
-                   toast.success('Poliçe/Zeyil güncellendi');
+                   const newDocumentType = newValue ? 'Zeyil' : 'Poliçe';
+                   const newData = { ...record.extracted_data, police_zeyil_adi: newValue || 'Poliçe' };
+                   await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
+                   setRecord({ ...record, extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
+                   toast.success('Zeyil güncellendi');
                    if (onRefresh) onRefresh();
                    } catch (e) {
                    toast.error('Hata: ' + e.message);

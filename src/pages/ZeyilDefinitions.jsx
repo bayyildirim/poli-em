@@ -114,26 +114,30 @@ export default function ZeyilDefinitions() {
   const deleteDetectedTypeEverywhere = async (detectedValue) => {
     const normalizedDetectedValue = normalizeValue(detectedValue);
     const matchingRecords = policyRecords.filter(
-      (record) => normalizeValue(record.extracted_data?.police_zeyil_adi) === normalizedDetectedValue
+      (record) => normalizeValue(record.zeyil_type) === normalizedDetectedValue
     );
 
     for (const record of matchingRecords) {
       await base44.entities.PolicyRecord.update(record.id, {
         extracted_data: {
           ...(record.extracted_data || {}),
-          police_zeyil_adi: null
-        }
+          police_zeyil_adi: 'Poliçe'
+        },
+        document_type: 'Poliçe',
+        zeyil_type: null
       });
     }
 
     setPolicyRecords((prev) => prev.map((record) => (
-      normalizeValue(record.extracted_data?.police_zeyil_adi) === normalizedDetectedValue
+      normalizeValue(record.zeyil_type) === normalizedDetectedValue
         ? {
             ...record,
             extracted_data: {
               ...(record.extracted_data || {}),
-              police_zeyil_adi: null
-            }
+              police_zeyil_adi: 'Poliçe'
+            },
+            document_type: 'Poliçe',
+            zeyil_type: null
           }
         : record
     )));
@@ -149,7 +153,7 @@ export default function ZeyilDefinitions() {
 
   const detectedTypes = Array.from(
     policyRecords.reduce((acc, record) => {
-      const rawValue = String(record.extracted_data?.police_zeyil_adi || '').trim();
+      const rawValue = String(record.zeyil_type || '').trim();
       const normalizedValue = rawValue.toLocaleLowerCase('tr-TR');
       if (!rawValue || definedZeyilTypes.has(normalizedValue)) return acc;
 

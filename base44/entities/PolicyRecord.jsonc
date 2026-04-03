@@ -42,6 +42,18 @@
       "type": "object",
       "description": "PDF'den \u00e7\u0131kar\u0131lan dinamik veriler"
     },
+    "document_type": {
+      "type": "string",
+      "enum": [
+        "Poli\u00e7e",
+        "Zeyil"
+      ],
+      "description": "Belgenin poli\u00e7e mi zeyil mi oldu\u011fu"
+    },
+    "zeyil_type": {
+      "type": "string",
+      "description": "Belge zeyil ise zeyil t\u00fcr\u00fc"
+    },
     "extraction_status": {
       "type": "string",
       "enum": [

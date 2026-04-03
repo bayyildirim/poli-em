@@ -748,6 +748,12 @@ JSON:
 
     const normalizedData = normalizeExistingExtractedData(mergedData);
 
+    const normalizedZeyilValue = normalizeText(normalizedData.police_zeyil_adi);
+    const derivedDocumentType = normalizedZeyilValue === 'police' || normalizedZeyilValue === 'policee' || normalizedZeyilValue === 'policepoliçe' || normalizedZeyilValue === 'policepolice'
+      ? 'Poliçe'
+      : (normalizedData.police_zeyil_adi ? 'Zeyil' : null);
+    const derivedZeyilType = derivedDocumentType === 'Zeyil' ? normalizedData.police_zeyil_adi : null;
+
     // Satış ve İptal zeyillerinde özel kurallar
     // Frontend'den gelen değer varsa (yeniden sorgulama sırasında) bunu kullan
     if (police_zeyil_adi && police_zeyil_adi.trim()) {
@@ -898,6 +904,8 @@ JSON:
 
     const updateFinalPayload = {
       extracted_data: normalizedData,
+      document_type: derivedDocumentType,
+      zeyil_type: derivedZeyilType,
       policy_type_name: finalPolicyTypeName,
       extraction_status: statusInfo.status,
       extraction_error: statusInfo.error

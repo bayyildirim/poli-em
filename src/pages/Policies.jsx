@@ -26,7 +26,8 @@ const STATUS_CONFIG = {
 };
 
 const DEFAULT_COLUMN_GROUPS = {
-  'POLİÇE/ZEYİL': ['police_zeyil_adi'],
+  'POLİÇE': ['document_type'],
+  'ZEYİL': ['zeyil_type'],
   'BAŞLANGIÇ': ['baslangic_tarihi', 'başlangiç_tari̇hi̇_', 'başlangıç_tarihi'],
   'SİGORTALI': ['adi_soyadi', 'sigortali_adi', 'ad_soyad'],
   'POLİÇE NO': ['police_no', 'poli̇çe_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
@@ -39,7 +40,8 @@ const DEFAULT_VISIBLE_COLUMNS = [
   'branch_name',
   'company_name',
   'policy_type_name',
-  { label: 'POLİÇE/ZEYİL', subColumns: ['police_zeyil_adi'] },
+  { label: 'POLİÇE', subColumns: ['document_type'] },
+  { label: 'ZEYİL', subColumns: ['zeyil_type'] },
   { label: 'BAŞLANGIÇ', subColumns: ['baslangic_tarihi', 'başlangiç_tari̇hi̇_', 'başlangıç_tarihi'] },
   { label: 'SİGORTALI', subColumns: ['adi_soyadi', 'sigortali_adi', 'ad_soyad'] },
   { label: 'POLİÇE NO', subColumns: ['police_no', 'poli̇çe_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'] },
@@ -502,7 +504,7 @@ export default function Policies() {
       if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
       if (filterStatus !== 'all' && filterStatus !== 'incomplete' && r.extraction_status !== filterStatus) return false;
       if (filterZeyil !== 'all') {
-        const zeyilVal = String(r.extracted_data?.police_zeyil_adi || '').trim();
+        const zeyilVal = String(r.zeyil_type || '').trim();
         if (filterZeyil === '__empty__') {
           if (zeyilVal !== '') return false;
         } else {
@@ -580,7 +582,8 @@ export default function Policies() {
    const policeNoVariants = ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
 
    // Always include police_zeyil_adi in available fields
-   fieldMap['police_zeyil_adi'] = { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil', type: 'text' };
+   fieldMap['document_type'] = { key: 'document_type', label: 'Poliçe', type: 'text' };
+   fieldMap['zeyil_type'] = { key: 'zeyil_type', label: 'Zeyil', type: 'text' };
 
    policyTypes.forEach(pt => {
      if (pt.extraction_fields) {
@@ -1277,7 +1280,11 @@ export default function Policies() {
 
                      {visibleColumns.filter(col => typeof col === 'object').map(group => {
                         const isPrimGroup = group.subColumns.some(sc => sc.includes('prim') || sc.includes('brut'));
-                        const values = group.subColumns.map(subCol => r.extracted_data?.[subCol]).filter(v => v != null);
+                        const values = group.subColumns.map(subCol => {
+                          if (subCol === 'document_type') return r.document_type;
+                          if (subCol === 'zeyil_type') return r.zeyil_type;
+                          return r.extracted_data?.[subCol];
+                        }).filter(v => v != null);
                         let displayValue = values.length > 0 ? String(values[0]) : "—";
                         let isNumber = false;
 

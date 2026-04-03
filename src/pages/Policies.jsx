@@ -79,6 +79,7 @@ export default function Policies() {
   const [typeGroups, setTypeGroups] = useState({});
   const [visibleColumns, setVisibleColumns] = useState(DEFAULT_VISIBLE_COLUMNS);
   const [globalMainTypes, setGlobalMainTypes] = useState([]);
+  const [zeyilTypeGroups, setZeyilTypeGroups] = useState({});
   const [showTraining, setShowTraining] = useState(null);
   const [recordToDelete, setRecordToDelete] = useState(null);
   const [pageSize, setPageSize] = useState(50);
@@ -134,9 +135,15 @@ export default function Policies() {
         const u = await base44.auth.me();
         if (!u) return;
         const settings = await base44.entities.UserSettings.filter({ user_email: u.email, page: 'companies' });
-        if (settings && settings.length > 0 && settings[0].type_groups) {
-          const groups = JSON.parse(settings[0].type_groups);
-          setGlobalMainTypes(Object.keys(groups).sort((a, b) => a.localeCompare(b, 'tr')));
+        if (settings && settings.length > 0) {
+          if (settings[0].type_groups) {
+            const groups = JSON.parse(settings[0].type_groups);
+            setGlobalMainTypes(Object.keys(groups).sort((a, b) => a.localeCompare(b, 'tr')));
+          }
+          if (settings[0].zeyil_type_groups) {
+            const parsedZeyilGroups = JSON.parse(settings[0].zeyil_type_groups);
+            setZeyilTypeGroups(parsedZeyilGroups || {});
+          }
         }
       } catch (e) {}
     };
@@ -495,11 +502,13 @@ export default function Policies() {
       if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
       if (filterStatus !== 'all' && filterStatus !== 'incomplete' && r.extraction_status !== filterStatus) return false;
       if (filterZeyil !== 'all') {
-        const zeyilVal = r.extracted_data?.police_zeyil_adi;
+        const zeyilVal = String(r.extracted_data?.police_zeyil_adi || '').trim();
         if (filterZeyil === '__empty__') {
-          if (zeyilVal != null && zeyilVal !== '') return false;
+          if (zeyilVal !== '') return false;
         } else {
-          if (String(zeyilVal || '').toLocaleLowerCase('tr-TR') !== filterZeyil.toLocaleLowerCase('tr-TR')) return false;
+          const aliases = zeyilTypeGroups[filterZeyil] || [];
+          const allowedValues = [filterZeyil, ...aliases].map(value => String(value).toLocaleLowerCase('tr-TR'));
+          if (!allowedValues.includes(zeyilVal.toLocaleLowerCase('tr-TR'))) return false;
         }
       }
       if (filterAudit === 'suspicious_zeyil' && !suspiciousZeyilIds.has(r.id)) return false;
@@ -960,16 +969,11 @@ export default function Policies() {
               <SelectContent>
                 <SelectItem value="all">POLİÇE/ZEYİL</SelectItem>
                 <SelectItem value="__empty__">Boş Olanlar</SelectItem>
-                {(() => {
-                  const vals = new Set();
-                  records.forEach(r => {
-                    const v = r.extracted_data?.police_zeyil_adi;
-                    if (v != null && v !== '') vals.add(String(v).trim());
-                  });
-                  return Array.from(vals).sort((a, b) => a.localeCompare(b, 'tr')).map(v => (
+                {Object.keys(zeyilTypeGroups)
+                  .sort((a, b) => a.localeCompare(b, 'tr'))
+                  .map(v => (
                     <SelectItem key={v} value={v}>{v}</SelectItem>
-                  ));
-                })()}
+                  ))}
               </SelectContent>
             </Select>
             <Select value={filterStatus} onValueChange={setFilterStatus}>

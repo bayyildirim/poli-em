@@ -631,19 +631,19 @@ export default function Companies() {
                           </h4>
                           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                             {policyTemplates.filter(t => t.company_id === c.id).map(template => {
+                              const matchedPolicyRecord = policyRecords.find(record => {
+                                 if (record.company_id !== template.company_id) return false;
+                                 if (template.template_number && record.used_template_number === template.template_number) return true;
+                                 if (template.policy_type_id && record.policy_type_id === template.policy_type_id) {
+                                   return record.extracted_data?.description && template.extracted_data?.description && record.extracted_data.description === template.extracted_data.description;
+                                 }
+                                 return false;
+                               });
                               const effectiveDocumentType = template.document_type || matchedPolicyRecord?.document_type || null;
                               const effectiveZeyilType = template.zeyil_type || matchedPolicyRecord?.zeyil_type || null;
                               const hasDocumentType = Boolean(effectiveDocumentType);
                               const hasZeyilType = effectiveDocumentType === 'Zeyil' ? Boolean(effectiveZeyilType) : true;
                               const isComplete = hasDocumentType && hasZeyilType;
-                              const matchedPolicyRecord = policyRecords.find(record => {
-                                if (record.company_id !== template.company_id) return false;
-                                if (template.template_number && record.used_template_number === template.template_number) return true;
-                                if (template.policy_type_id && record.policy_type_id === template.policy_type_id) {
-                                  return record.extracted_data?.description && template.extracted_data?.description && record.extracted_data.description === template.extracted_data.description;
-                                }
-                                return false;
-                              });
                               const templateRecordToOpen = matchedPolicyRecord
                                 ? {
                                     ...template,

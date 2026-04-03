@@ -56,6 +56,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const currentRecordId = record?.id;
   const currentRecordFileUrl = record?.template_file_url || record?.file_url;
 
+  const findLinkedPolicyRecord = async () => {
+    if (!isTemplateMode || !record?.company_id || !record?.extracted_data?.description) return null;
+    const matches = await base44.entities.PolicyRecord.filter({ company_id: record.company_id }, '-updated_date', 200);
+    return (matches || []).find(item => normalizeText(item.extracted_data?.description) === normalizeText(record.extracted_data?.description)) || null;
+  };
+
   useEffect(() => {
     setRecord(initialRecord);
     setZeyilValue(initialRecord.zeyil_type || '');
@@ -240,9 +246,13 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
        return;
      }
 
+     const targetRecord = isTemplateMode ? await findLinkedPolicyRecord() : record;
+     const targetRecordId = targetRecord?.id || currentRecordId;
+     const targetFileUrl = targetRecord?.file_url || currentRecordFileUrl;
+
      const res = await base44.functions.invoke('extractPdfData', { 
-       record_id: currentRecordId, 
-       file_url: currentRecordFileUrl,
+       record_id: targetRecordId, 
+       file_url: targetFileUrl,
        force_extract: true,
        ai_prompt: aiPrompt.trim() || undefined,
        police_zeyil_adi: zeyilValue.trim() || undefined
@@ -261,6 +271,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         if (updatedRecords && updatedRecords.length > 0) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
+        } else if (isTemplateMode && targetRecord?.extracted_data) {
+          setFieldValues(targetRecord.extracted_data || {});
         }
       } else {
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
@@ -300,9 +312,13 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         return;
       }
 
+      const targetRecord = isTemplateMode ? await findLinkedPolicyRecord() : record;
+      const targetRecordId = targetRecord?.id || currentRecordId;
+      const targetFileUrl = targetRecord?.file_url || currentRecordFileUrl;
+
       const res = await base44.functions.invoke('extractPdfData', { 
-        record_id: currentRecordId, 
-        file_url: currentRecordFileUrl,
+        record_id: targetRecordId, 
+        file_url: targetFileUrl,
         force_extract: true,
         force_reextract_all: true,
         ai_prompt: aiPrompt.trim() || undefined,
@@ -317,6 +333,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         if (updatedRecords && updatedRecords.length > 0) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
+        } else if (isTemplateMode && targetRecord?.extracted_data) {
+          setFieldValues(targetRecord.extracted_data || {});
         }
       } else {
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');

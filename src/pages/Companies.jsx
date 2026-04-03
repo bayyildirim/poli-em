@@ -693,6 +693,7 @@ export default function Companies() {
                                     ai_prompt: template.ai_prompt || matchedPolicyRecord.ai_prompt,
                                     document_type: template.document_type || matchedPolicyRecord.document_type,
                                     zeyil_type: template.zeyil_type || matchedPolicyRecord.zeyil_type,
+                                    prim_sign: template.prim_sign || null,
                                     policy_type_id: template.policy_type_id || matchedPolicyRecord.policy_type_id,
                                     policy_type_name: template.policy_type_name || matchedPolicyRecord.policy_type_name,
                                     template_number: template.template_number,
@@ -705,6 +706,7 @@ export default function Companies() {
                                     policy_type_name: template.policy_type_name || matchedPolicyRecord?.policy_type_name,
                                     document_type: template.document_type || matchedPolicyRecord?.document_type,
                                     zeyil_type: template.zeyil_type || matchedPolicyRecord?.zeyil_type,
+                                    prim_sign: template.prim_sign || null,
                                     ai_prompt: template.ai_prompt || matchedPolicyRecord?.ai_prompt
                                   };
 

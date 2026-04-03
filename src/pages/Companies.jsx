@@ -651,9 +651,10 @@ export default function Companies() {
                               const isComplete = hasDocumentType && hasZeyilType;
                               const templateRecordToOpen = matchedPolicyRecord
                                 ? {
-                                    ...template,
                                     ...matchedPolicyRecord,
-                                    file_url: matchedPolicyRecord.file_url || template.file_url,
+                                    id: template.id,
+                                    linked_policy_record_id: matchedPolicyRecord.id,
+                                    file_url: template.file_url || matchedPolicyRecord.file_url,
                                     template_file_url: matchedPolicyRecord.template_file_url || template.file_url,
                                     extracted_data: Object.keys(template.extracted_data || {}).length > 0
                                       ? template.extracted_data

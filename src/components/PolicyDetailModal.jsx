@@ -664,6 +664,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   ];
 
   const getColorForKey = (key) => {
+    if (key === 'anatur' && !getDerivedPolicyTypeId(record)) {
+      return 'bg-red-50 border-red-200 hover:border-red-400 text-red-950';
+    }
     if (key === 'document_type' && !record.document_type) {
       return 'bg-red-50 border-red-200 hover:border-red-400 text-red-950';
     }

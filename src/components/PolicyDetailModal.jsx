@@ -271,7 +271,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const handleAutoAnalyze = async () => {
     setIsAnalyzing(true);
     try {
-      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'processing' });
+      if (!isTemplateMode || (isTemplateMode && currentRecordId === record.id)) {
+        await entityAPI.update(record.id, { extraction_status: 'processing' });
+      }
       if (onRefresh) await onRefresh();
 
       if (!currentRecordId || !currentRecordFileUrl) {
@@ -318,14 +320,16 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             extracted_data: refreshedTargetRecord.extracted_data || record.extracted_data,
             ai_prompt: refreshedTargetRecord.ai_prompt || record.ai_prompt
           };
-          await entityAPI.update(record.id, {
-            policy_type_id: mergedTemplateRecord.policy_type_id,
-            policy_type_name: mergedTemplateRecord.policy_type_name,
-            document_type: mergedTemplateRecord.document_type,
-            zeyil_type: mergedTemplateRecord.zeyil_type,
-            extracted_data: mergedTemplateRecord.extracted_data,
-            ai_prompt: mergedTemplateRecord.ai_prompt
-          });
+          if (currentRecordId === record.id) {
+            await entityAPI.update(record.id, {
+              policy_type_id: mergedTemplateRecord.policy_type_id,
+              policy_type_name: mergedTemplateRecord.policy_type_name,
+              document_type: mergedTemplateRecord.document_type,
+              zeyil_type: mergedTemplateRecord.zeyil_type,
+              extracted_data: mergedTemplateRecord.extracted_data,
+              ai_prompt: mergedTemplateRecord.ai_prompt
+            });
+          }
           if (!refreshedTargetRecord.document_type && mergedTemplateRecord.document_type) {
             await base44.entities.PolicyRecord.update(refreshedTargetRecord.id, {
               document_type: mergedTemplateRecord.document_type,
@@ -363,7 +367,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         policy_type_name: null
       };
       if (!isTemplateMode) await entityAPI.update(record.id, resetPayload);
-      else await entityAPI.update(record.id, { extracted_data: preservedData });
+      else if (currentRecordId === record.id) await entityAPI.update(record.id, { extracted_data: preservedData });
       setRecord(prev => ({ ...prev, ...resetPayload }));
       setFieldValues(preservedData);
       if (onRefresh) onRefresh();
@@ -409,14 +413,16 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             extracted_data: refreshedTargetRecord.extracted_data || record.extracted_data,
             ai_prompt: refreshedTargetRecord.ai_prompt || record.ai_prompt
           };
-          await entityAPI.update(record.id, {
-            policy_type_id: mergedTemplateRecord.policy_type_id,
-            policy_type_name: mergedTemplateRecord.policy_type_name,
-            document_type: mergedTemplateRecord.document_type,
-            zeyil_type: mergedTemplateRecord.zeyil_type,
-            extracted_data: mergedTemplateRecord.extracted_data,
-            ai_prompt: mergedTemplateRecord.ai_prompt
-          });
+          if (currentRecordId === record.id) {
+            await entityAPI.update(record.id, {
+              policy_type_id: mergedTemplateRecord.policy_type_id,
+              policy_type_name: mergedTemplateRecord.policy_type_name,
+              document_type: mergedTemplateRecord.document_type,
+              zeyil_type: mergedTemplateRecord.zeyil_type,
+              extracted_data: mergedTemplateRecord.extracted_data,
+              ai_prompt: mergedTemplateRecord.ai_prompt
+            });
+          }
           if (!refreshedTargetRecord.document_type && mergedTemplateRecord.document_type) {
             await base44.entities.PolicyRecord.update(refreshedTargetRecord.id, {
               document_type: mergedTemplateRecord.document_type,

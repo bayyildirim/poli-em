@@ -625,7 +625,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       return (
                         <div
                           key={template.id}
-                          className={`text-[11px] p-2 rounded cursor-pointer transition-colors border ${isComplete ? 'bg-green-50 border-green-200 text-green-900 hover:bg-green-100' : 'bg-red-50 border-red-200 text-red-900 hover:bg-red-100'}`}
+                          className={`text-[11px] p-2 rounded cursor-pointer transition-colors border-2 ${isComplete ? 'bg-green-100 border-green-500 text-green-900 hover:bg-green-200' : 'bg-red-100 border-red-500 text-red-900 hover:bg-red-200'}`}
                           onClick={() => setOpenTemplateRecord(template)}
                           title="Şablonu düzenle"
                         >

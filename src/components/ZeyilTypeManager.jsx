@@ -95,8 +95,8 @@ export default function ZeyilTypeManager({ zeyilTypes = [], onTypesChange }) {
                         <span className="text-primary font-semibold text-sm">{type.charAt(0).toUpperCase()}</span>
                       </div>
                       <div>
-                        <div className="font-medium">{type}</div>
-                        <div className="text-xs text-muted-foreground">Eşleşen alt tür: {aliases.length}</div>
+                        <div className="font-medium uppercase">{type}</div>
+                        <div className="text-xs text-muted-foreground uppercase">EŞLEŞEN ALT TÜR: {aliases.length}</div>
                       </div>
                       {isOpen ? <ChevronDown className="w-4 h-4 text-muted-foreground ml-auto" /> : <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto" />}
                     </button>

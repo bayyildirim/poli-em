@@ -45,9 +45,16 @@ const deriveFromValue = (value) => {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    let body = {};
 
-    if (user?.role !== 'admin') {
+    try {
+      body = await req.json();
+    } catch (_) {}
+
+    const isInternalCall = body.internal_secret && body.internal_secret === Deno.env.get('AGENT_SECRET_TOKEN');
+    const user = isInternalCall ? null : await base44.auth.me();
+
+    if (!isInternalCall && user?.role !== 'admin') {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
@@ -60,6 +67,15 @@ Deno.serve(async (req) => {
       return currentDocumentType !== nextValues.document_type || currentZeyilType !== nextValues.zeyil_type;
     });
 
+    if (remainingRecords.length === 0) {
+      return Response.json({
+        success: true,
+        updated: 0,
+        remaining: 0,
+        completed: true
+      });
+    }
+
     const batch = remainingRecords.slice(0, BATCH_SIZE);
     let updated = 0;
 
@@ -71,10 +87,19 @@ Deno.serve(async (req) => {
       await sleep(250);
     }
 
+    const remaining = Math.max(remainingRecords.length - updated, 0);
+
+    if (remaining > 0) {
+      await withRetry(() => base44.asServiceRole.functions.invoke('backfillPolicyDocumentTypes', {
+        internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
+      }), 2);
+    }
+
     return Response.json({
       success: true,
       updated,
-      remaining: Math.max(remainingRecords.length - updated, 0)
+      remaining,
+      completed: remaining === 0
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

@@ -816,13 +816,41 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <p className="text-[11px] font-semibold opacity-60 mb-1">ŞİRKET</p>
               <p className="font-semibold text-sm cursor-pointer hover:underline underline-offset-4" onClick={async () => {
                 if (record.company_id) {
-                  const templates = await base44.entities.PolicyTemplate.filter({ company_id: record.company_id });
-                  setCompanyTemplates(templates || []);
-                  setShowCompanyTemplates(!showCompanyTemplates);
+                  try {
+                    const templates = await base44.entities.PolicyTemplate.filter({ company_id: record.company_id });
+                    setCompanyTemplates(templates || []);
+                    setShowCompanyTemplates(!showCompanyTemplates);
+                  } catch (e) {
+                    toast.error('Şablonlar yüklenemedi: ' + e.message);
+                  }
                 }
               }} title="Referans şablonları görmek için tıklayın">
                 {record.company_name || 'Veri Yok'}
               </p>
+              {showCompanyTemplates && companyTemplates.length > 0 && (
+                <div className="mt-2 space-y-1.5 max-h-48 overflow-y-auto">
+                  {companyTemplates.map(tmpl => (
+                    <button
+                      key={tmpl.id}
+                      type="button"
+                      onClick={() => setOpenTemplateRecord(tmpl)}
+                      className="w-full text-left p-2 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-amber-900 truncate">{tmpl.extracted_data?.description || tmpl.policy_type_name || 'Şablon'}</span>
+                        {tmpl.template_number && (
+                          <Badge variant="secondary" className="bg-amber-100 text-amber-700 border-amber-200 text-[10px] shrink-0">
+                            {tmpl.template_number}
+                          </Badge>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {showCompanyTemplates && companyTemplates.length === 0 && (
+                <p className="mt-2 text-xs text-muted-foreground italic">Bu şirkete ait referans şablon bulunamadı.</p>
+              )}
             </div>
 
             <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('anatur')}`}>

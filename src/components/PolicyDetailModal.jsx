@@ -762,8 +762,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     }
   };
 
-  const hiddenExtraFieldKeys = new Set(['prim', 'prim_tutari']);
-  const visibleOtherFields = otherFieldsToDisplay.filter(field => !hiddenExtraFieldKeys.has(String(field.key).toLocaleLowerCase('tr-TR')));
+  const visibleOtherFields = otherFieldsToDisplay;
 
   const renderEditableFields = () => {
     if (standardFieldsToDisplay.length === 0 && visibleOtherFields.length === 0) return null;

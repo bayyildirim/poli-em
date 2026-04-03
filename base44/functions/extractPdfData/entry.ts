@@ -829,8 +829,15 @@ JSON formatında döndür:
       const hasIade = zeyilDecisionText.includes('iade');
       const hasTahakkuk = zeyilDecisionText.includes('tahakkuk');
       const hasIptal = zeyilAdiNorm.includes('iptal') || descNorm.includes('iptal');
+      const hasDainiMurteinDegisikligi = zeyilDecisionText.includes('daini') && zeyilDecisionText.includes('mürtein') && zeyilDecisionText.includes('değiş');
 
-      if (hasIade || hasIptal) {
+      if (hasDainiMurteinDegisikligi) {
+        primFieldKeys.forEach(pk => {
+          if (normalizedData[pk] !== null && normalizedData[pk] !== undefined && normalizedData[pk] !== '') {
+            normalizedData[pk] = 0;
+          }
+        });
+      } else if (hasIade || hasIptal) {
         primFieldKeys.forEach(pk => {
           if (normalizedData[pk] && typeof normalizedData[pk] === 'number' && normalizedData[pk] > 0) {
             normalizedData[pk] = -Math.abs(normalizedData[pk]);

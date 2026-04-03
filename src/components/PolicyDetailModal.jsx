@@ -177,7 +177,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     if (sourceRecord?.policy_type_id) return sourceRecord.policy_type_id;
     const normalizedPolicyTypeName = String(sourceRecord?.policy_type_name || '').trim().toLocaleLowerCase('tr-TR');
     if (!normalizedPolicyTypeName) return null;
-    const matchedPolicyType = policyTypes.find((item) => String(item.name || '').trim().toLocaleLowerCase('tr-TR') === normalizedPolicyTypeName);
+    const matchedPolicyType = policyTypes.find((item) => {
+      const itemName = String(item.name || '').trim().toLocaleLowerCase('tr-TR');
+      const itemCategory = String(item.main_category || '').trim().toLocaleLowerCase('tr-TR');
+      return itemName === normalizedPolicyTypeName || itemCategory === normalizedPolicyTypeName;
+    });
     return matchedPolicyType?.id || null;
   };
 
@@ -844,7 +848,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       typeName = newType.name;
                     } else {
                       const selectedType = policyTypes.find(p => p.id === val);
-                      typeName = selectedType?.name || null;
+                      typeName = selectedType?.main_category || selectedType?.name || null;
                     }
 
                     if (canPersistTemplateChanges) {

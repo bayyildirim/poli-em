@@ -301,15 +301,15 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         if (updatedRecords && updatedRecords.length > 0) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
-        } else if (isTemplateMode && targetRecord) {
+        } else if (isTemplateMode && refreshedTargetRecord) {
           const mergedTemplateRecord = {
             ...record,
-            policy_type_id: targetRecord.policy_type_id || record.policy_type_id,
-            policy_type_name: targetRecord.policy_type_name || record.policy_type_name,
-            document_type: targetRecord.document_type || getDerivedDocumentType(targetRecord) || getDerivedDocumentType(record),
-            zeyil_type: targetRecord.zeyil_type || getDerivedZeyilType(targetRecord) || record.zeyil_type,
-            extracted_data: targetRecord.extracted_data || record.extracted_data,
-            ai_prompt: targetRecord.ai_prompt || record.ai_prompt
+            policy_type_id: refreshedTargetRecord.policy_type_id || record.policy_type_id,
+            policy_type_name: refreshedTargetRecord.policy_type_name || record.policy_type_name,
+            document_type: refreshedTargetRecord.document_type || getDerivedDocumentType(refreshedTargetRecord) || getDerivedDocumentType(record),
+            zeyil_type: refreshedTargetRecord.zeyil_type || getDerivedZeyilType(refreshedTargetRecord) || record.zeyil_type,
+            extracted_data: refreshedTargetRecord.extracted_data || record.extracted_data,
+            ai_prompt: refreshedTargetRecord.ai_prompt || record.ai_prompt
           };
           await entityAPI.update(record.id, {
             policy_type_id: mergedTemplateRecord.policy_type_id,
@@ -319,8 +319,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             extracted_data: mergedTemplateRecord.extracted_data,
             ai_prompt: mergedTemplateRecord.ai_prompt
           });
-          if (!targetRecord.document_type && mergedTemplateRecord.document_type) {
-            await base44.entities.PolicyRecord.update(targetRecord.id, {
+          if (!refreshedTargetRecord.document_type && mergedTemplateRecord.document_type) {
+            await base44.entities.PolicyRecord.update(refreshedTargetRecord.id, {
               document_type: mergedTemplateRecord.document_type,
               zeyil_type: mergedTemplateRecord.zeyil_type
             });
@@ -378,6 +378,10 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         ai_prompt: aiPrompt.trim() || undefined,
         police_zeyil_adi: zeyilValue.trim() || undefined
       });
+
+      const refreshedTargetRecord = isTemplateMode && targetRecordId
+        ? (await base44.entities.PolicyRecord.filter({ id: targetRecordId }, null, 1))[0] || targetRecord
+        : targetRecord;
       
       if (res.data?.success || res.data?.skipped) {
         toast.success('Yapay zeka analizi baştan yapılarak tüm veriler çekildi');
@@ -387,15 +391,15 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         if (updatedRecords && updatedRecords.length > 0) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
-        } else if (isTemplateMode && targetRecord) {
+        } else if (isTemplateMode && refreshedTargetRecord) {
           const mergedTemplateRecord = {
             ...record,
-            policy_type_id: targetRecord.policy_type_id || record.policy_type_id,
-            policy_type_name: targetRecord.policy_type_name || record.policy_type_name,
-            document_type: targetRecord.document_type || getDerivedDocumentType(targetRecord) || getDerivedDocumentType(record),
-            zeyil_type: targetRecord.zeyil_type || getDerivedZeyilType(targetRecord) || record.zeyil_type,
-            extracted_data: targetRecord.extracted_data || record.extracted_data,
-            ai_prompt: targetRecord.ai_prompt || record.ai_prompt
+            policy_type_id: refreshedTargetRecord.policy_type_id || record.policy_type_id,
+            policy_type_name: refreshedTargetRecord.policy_type_name || record.policy_type_name,
+            document_type: refreshedTargetRecord.document_type || getDerivedDocumentType(refreshedTargetRecord) || getDerivedDocumentType(record),
+            zeyil_type: refreshedTargetRecord.zeyil_type || getDerivedZeyilType(refreshedTargetRecord) || record.zeyil_type,
+            extracted_data: refreshedTargetRecord.extracted_data || record.extracted_data,
+            ai_prompt: refreshedTargetRecord.ai_prompt || record.ai_prompt
           };
           await entityAPI.update(record.id, {
             policy_type_id: mergedTemplateRecord.policy_type_id,
@@ -405,8 +409,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             extracted_data: mergedTemplateRecord.extracted_data,
             ai_prompt: mergedTemplateRecord.ai_prompt
           });
-          if (!targetRecord.document_type && mergedTemplateRecord.document_type) {
-            await base44.entities.PolicyRecord.update(targetRecord.id, {
+          if (!refreshedTargetRecord.document_type && mergedTemplateRecord.document_type) {
+            await base44.entities.PolicyRecord.update(refreshedTargetRecord.id, {
               document_type: mergedTemplateRecord.document_type,
               zeyil_type: mergedTemplateRecord.zeyil_type
             });

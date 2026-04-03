@@ -675,12 +675,23 @@ export default function Companies() {
                               const hasDocumentType = Boolean(effectiveDocumentType);
                               const hasZeyilType = effectiveDocumentType === 'Zeyil' ? Boolean(effectiveZeyilType) : true;
                               const isComplete = hasDocumentType && hasZeyilType;
+                              const matchedPolicyRecord = policyRecords.find(record => {
+                                if (record.company_id !== template.company_id) return false;
+                                if (template.template_number && record.used_template_number === template.template_number) return true;
+                                if (template.policy_type_id && record.policy_type_id === template.policy_type_id) {
+                                  return record.extracted_data?.description && template.extracted_data?.description && record.extracted_data.description === template.extracted_data.description;
+                                }
+                                return false;
+                              });
+                              const templateRecordToOpen = matchedPolicyRecord
+                                ? { ...template, file_url: matchedPolicyRecord.file_url, template_file_url: matchedPolicyRecord.template_file_url || template.file_url }
+                                : template;
 
                               return (
                                 <button
                                   key={template.id}
                                   type="button"
-                                  onClick={() => setSelectedTemplateRecord(template)}
+                                  onClick={() => setSelectedTemplateRecord(templateRecordToOpen)}
                                   className={`text-left rounded-xl border-2 p-4 shadow-sm transition-colors ${isComplete ? 'border-green-500 bg-green-100 hover:bg-green-200' : 'border-red-500 bg-red-100 hover:bg-red-200'}`}
                                 >
                                   <div className="flex items-center justify-between gap-2 flex-wrap">

@@ -808,9 +808,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     return (
       <div className="pt-2 space-y-6">
         <div>
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-col gap-2 mb-3">
             <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Temel Veriler</h3>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 text-purple-600 border-purple-200 hover:bg-purple-50" onClick={handleReextractAll} disabled={isAnalyzing}>
                 {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
                 {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Baştan Çıkar'}

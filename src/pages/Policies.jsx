@@ -38,6 +38,7 @@ const DEFAULT_COLUMN_GROUPS = {
 
 const DEFAULT_VISIBLE_COLUMNS = [
   'file_name',
+  'folder_name',
   'branch_name',
   'company_name',
   'policy_type_name',
@@ -460,6 +461,9 @@ export default function Policies() {
     if (field === 'extracted_prim' || field === 'prim') {
       const primVal = getPrimTRY(record);
       return typeof primVal === 'number' ? primVal : 0;
+    }
+    if (field === 'folder_path') {
+      return record.folder_path ? record.folder_path.split(/[/\\]/).filter(Boolean).pop()?.toLowerCase() || '' : '';
     }
     if (field.startsWith('extracted_')) {
       const extractKey = field.replace('extracted_', '');
@@ -1196,8 +1200,13 @@ export default function Policies() {
                   />
                 </th>
                 {visibleColumns.find(c => c === 'file_name') && (
-                  <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-[10px] lg:text-[11px]" style={{ width: '14%' }} onClick={() => handleSort('file_name')}>
+                  <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-[10px] lg:text-[11px]" style={{ width: '12%' }} onClick={() => handleSort('file_name')}>
                     <div className="flex items-center gap-0.5">DOSYA <SortIcon field="file_name" /></div>
+                  </th>
+                )}
+                {visibleColumns.find(c => c === 'folder_name') && (
+                  <th className="text-left py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-[10px] lg:text-[11px]" style={{ width: '10%' }} onClick={() => handleSort('folder_path')}>
+                    <div className="flex items-center gap-0.5">KLASÖR <SortIcon field="folder_path" /></div>
                   </th>
                 )}
                 {visibleColumns.find(c => c === 'branch_name') && (
@@ -1292,6 +1301,13 @@ export default function Policies() {
                              {(r.file_name || 'Adsız').split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ')}
                            </span>
                          </div>
+                       </td>
+                     )}
+                    {visibleColumns.find(c => c === 'folder_name') && (
+                       <td className="py-1.5 px-1 md:py-2 md:px-2 max-w-[200px]">
+                         <span className="text-slate-600 truncate block text-[10px] md:text-[11px] lg:text-xs" title={r.folder_path || ''}>
+                           {r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '—'}
+                         </span>
                        </td>
                      )}
                     {visibleColumns.find(c => c === 'branch_name') && (

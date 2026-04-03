@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.04.03-1';
+const DEFAULT_VERSION = 'watcher-v2026.04.03-2';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {
@@ -284,6 +284,7 @@ def upload_pdf_file(file_path, branch_id):
             return False
 
         upload_name = to_upper_pdf_name(file_path)
+        folder = str(Path(file_path).parent)
         current_index, total_count = increment_upload_progress()
         progress_label = f" [{total_count}-{current_index}]" if total_count > 0 else ""
         print(f"[UPLOAD]{progress_label} {upload_name}", flush=True)
@@ -292,7 +293,7 @@ def upload_pdf_file(file_path, branch_id):
             throttle_upload_request()
             response = requests.post(
                 PUSH_URL,
-                data={"branch_id": branch_id},
+                data={"branch_id": branch_id, "folder_path": folder},
                 files={"file": (upload_name, file_handle, "application/pdf")},
                 headers={"X-Watcher-Token": CONFIG["agent_token"]},
                 timeout=60,

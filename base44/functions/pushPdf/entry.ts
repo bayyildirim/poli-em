@@ -56,9 +56,12 @@ Deno.serve(async (req) => {
     let file = null;
     let fileName = '';
 
+    let folderPath = '';
+
     if (contentType.includes('multipart/form-data')) {
       const formData = await req.formData();
       branchId = String(formData.get('branch_id') || '').trim();
+      folderPath = String(formData.get('folder_path') || '').trim();
       const uploadedFile = formData.get('file');
       if (uploadedFile instanceof File) {
         file = uploadedFile;
@@ -67,6 +70,7 @@ Deno.serve(async (req) => {
     } else {
       const body = await req.json();
       branchId = String(body.branch_id || '').trim();
+      folderPath = String(body.folder_path || '').trim();
       fileName = String(body.file_name || '').trim();
       const fileBase64 = body.file_base64;
 
@@ -124,6 +128,7 @@ Deno.serve(async (req) => {
         branch_id: branchId,
         branch_name: branch.name,
         file_name: toUpperCaseName(fileName),
+        folder_path: folderPath,
         file_url,
         extraction_status: 'pending',
         uploaded_by: 'watcher-agent',

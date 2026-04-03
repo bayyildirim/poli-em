@@ -30,6 +30,10 @@
       "type": "string",
       "description": "PDF dosya ad\u0131"
     },
+    "folder_path": {
+      "type": "string",
+      "description": "Dosyan\u0131n geldi\u011fi klas\u00f6r yolu"
+    },
     "file_url": {
       "type": "string",
       "description": "Y\u00fcklenen PDF'in URL'i"

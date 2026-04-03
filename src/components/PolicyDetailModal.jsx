@@ -484,6 +484,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   ];
 
   const getColorForKey = (key) => {
+    if (key === 'document_type' && !record.document_type) {
+      return 'bg-red-50 border-red-200 hover:border-red-400 text-red-950';
+    }
+    if (key === 'zeyil' && record.document_type === 'Zeyil' && !record.zeyil_type) {
+      return 'bg-red-50 border-red-200 hover:border-red-400 text-red-950';
+    }
     if (!key) return fieldColors[0];
     let hash = 0;
     for (let i = 0; i < key.length; i++) {

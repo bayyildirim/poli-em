@@ -761,7 +761,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         zeyil_type: record.zeyil_type || null
       };
       if (!isTemplateMode) updatePayload.extraction_status = 'pending';
-      await entityAPI.update(record.id, updatePayload);
+      if (!isTemplateMode || currentRecordId === record.id) {
+        await entityAPI.update(record.id, updatePayload);
+      }
 
       toast.success('Tür başarıyla oluşturuldu ve atandı. Veri çıkarımı arka planda başlatılacak.');
       if (onRefresh) onRefresh();

@@ -598,26 +598,6 @@ export default function Companies() {
                         size="icon"
                         onClick={(e) => {
                           e.stopPropagation();
-                          openAiMergeModal(c);
-                        }}
-                      >
-                        <Sparkles className="w-4 h-4 text-purple-600" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openMergeModal(c);
-                        }}
-                      >
-                        <ArrowRight className="w-4 h-4 text-amber-600" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={(e) => {
-                          e.stopPropagation();
                           openCompanyModal(c);
                         }}
                       >

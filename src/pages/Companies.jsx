@@ -528,7 +528,7 @@ export default function Companies() {
   );
 
   return (
-    <div className="p-6 space-y-6 max-w-4xl mx-auto">
+    <div className="p-6 space-y-6 max-w-[1600px] mx-auto">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Şirketler & Poliçe Türleri</h1>
@@ -581,7 +581,7 @@ export default function Companies() {
         </Card>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
         <div className="space-y-3">
           {companies.length === 0 && (
             <div className="text-center py-16 text-muted-foreground">

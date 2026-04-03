@@ -117,16 +117,13 @@ Deno.serve(async (req) => {
 
       if (!namesMatch(fileNamePart, extractedName)) {
         const isMasked = extractedName.includes('*');
+        const policeNo = record.extracted_data?.police_no || record.extracted_data?.policeno || record.extracted_data?.yenileme_no || '';
         const entry = {
-          id: record.id,
-          file_name: record.file_name,
-          extracted_name: extractedName,
-          file_name_parsed: fileNamePart,
-          branch_name: record.branch_name,
-          company_name: record.company_name,
-          policy_type_name: record.policy_type_name,
-          created_date: record.created_date,
-          is_masked: isMasked,
+          no: policeNo,
+          dosya: record.file_name,
+          ai: extractedName,
+          sube: record.branch_name,
+          sirket: record.company_name,
         };
         if (isMasked) {
           maskedMismatches.push(entry);
@@ -136,12 +133,13 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Çok kompakt: sadece poliçe no listesi
+    const noList = mismatches.map(m => m.no);
     return Response.json({
-      total_checked: allRecords.length,
-      real_mismatches_found: mismatches.length,
-      masked_mismatches_found: maskedMismatches.length,
-      real_mismatches: mismatches.sort((a, b) => new Date(a.created_date) - new Date(b.created_date)),
-      masked_mismatches: maskedMismatches.sort((a, b) => new Date(a.created_date) - new Date(b.created_date)),
+      toplam: allRecords.length,
+      gercek: mismatches.length,
+      police_nolari: noList,
+      detay: mismatches.map(m => `${m.no};;${m.dosya};;${m.ai};;${m.sube};;${m.sirket}`),
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

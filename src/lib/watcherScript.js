@@ -54,6 +54,7 @@ CONFIG = {
 }
 
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
+DELETE_FILE_URL = "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord"
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
 WATCHER_VERSION = "${WATCHER_VERSION}"
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
@@ -330,10 +331,45 @@ class PDFEventHandler(FileSystemEventHandler):
         self.process_file(event.src_path)
 
     def on_moved(self, event):
-        if event.is_directory or not event.dest_path.lower().endswith(".pdf"):
+        if event.is_directory:
             return
-        clear_failed_file(event.src_path)
-        self.process_file(event.dest_path)
+        src_is_pdf = event.src_path.lower().endswith(".pdf")
+        dest_is_pdf = event.dest_path.lower().endswith(".pdf")
+
+        # Eski PDF kaydını sunucudan sil
+        if src_is_pdf:
+            old_name = to_upper_pdf_name(event.src_path)
+            try:
+                print(f"[RENAME] Eski kayıt siliniyor: {old_name}", flush=True)
+                throttle_upload_request()
+                resp = requests.post(
+                    DELETE_FILE_URL,
+                    json={"file_name": old_name},
+                    headers={"X-Watcher-Token": CONFIG["agent_token"]},
+                    timeout=30,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    if data.get("deleted"):
+                        print(f"[OK] Eski kayıt silindi: {old_name}", flush=True)
+                    else:
+                        print(f"[INFO] Eski kayıt bulunamadı: {old_name}", flush=True)
+                else:
+                    print(f"[WARN] Eski kayıt silinemedi: {resp.status_code}", flush=True)
+            except Exception as err:
+                print(f"[WARN] Eski kayıt silme hatası: {err}", flush=True)
+            clear_failed_file(event.src_path)
+            # Cache'den eski yolu temizle
+            resolved_src = str(Path(event.src_path).resolve())
+            cache = load_scan_cache()
+            if resolved_src in cache:
+                del cache[resolved_src]
+                save_scan_cache(cache)
+
+        # Yeni PDF'yi yükle
+        if dest_is_pdf:
+            print(f"[RENAME] Yeni dosya yükleniyor: {to_upper_pdf_name(event.dest_path)}", flush=True)
+            self.process_file(event.dest_path)
 
 
 def scan_and_sync(watched_folders, folder_branch_map):

@@ -62,24 +62,19 @@ export default function Dashboard() {
   const [aiCleanupApplying, setAiCleanupApplying] = useState(false);
   const [descriptionStats, setDescriptionStats] = useState(null);
   const [checkingDescriptions, setCheckingDescriptions] = useState(false);
-  const [resetLoading, setResetLoading] = useState(false);
-
   const [fillingRates, setFillingRates] = useState(false);
   const [backfillLoading, setBackfillLoading] = useState(false);
 
   const mask = (val) => hideNumbers ? '•••••' : val;
 
-  const handleResetAllExtractions = async () => {
+  const handleResetAllExtractions = () => {
     if (!window.confirm('Tüm kayıtların extracted_data alanını silecek ve yeniden işlemeye alacaksınız. Devam etmek istediğinize emin misiniz?')) return;
-    setResetLoading(true);
-    try {
-      const res = await base44.functions.invoke('resetAllExtractions', {});
-      toast.success(res.data.message);
-    } catch (e) {
+    toast.info('Sıfırlama işlemi başlatıldı, arka planda devam ediyor...');
+    base44.functions.invoke('resetAllExtractions', {}).then(res => {
+      toast.success(res.data?.message || 'Sıfırlama tamamlandı');
+    }).catch(e => {
       toast.error('Sıfırlama hatası: ' + (e?.message || 'Bilinmeyen hata'));
-    } finally {
-      setResetLoading(false);
-    }
+    });
   };
 
 
@@ -133,55 +128,49 @@ export default function Dashboard() {
     }
   };
 
-  const handleApplyAiCleanup = async () => {
+  const handleApplyAiCleanup = () => {
     setAiCleanupApplying(true);
-    try {
-      await base44.functions.invoke('mergeSimilarPolicyTypes', { dry_run: false });
+    toast.info('Birleştirme işlemi başlatıldı, arka planda devam ediyor...');
+    setShowAiCleanup(false);
+    base44.functions.invoke('mergeSimilarPolicyTypes', { dry_run: false }).then(() => {
       toast.success('Benzer poliçe türleri başarıyla birleştirildi!');
-      setShowAiCleanup(false);
-    } catch (e) {
+    }).catch(e => {
       toast.error('Birleştirme başarısız: ' + (e?.message || 'Bilinmeyen hata'));
-    } finally {
+    }).finally(() => {
       setAiCleanupApplying(false);
-    }
+    });
   };
 
-  const handleCheckDescriptions = async () => {
+  const handleCheckDescriptions = () => {
     setCheckingDescriptions(true);
-    try {
-      const res = await base44.functions.invoke('checkPolicyDescriptions', {});
+    toast.info('Açıklama kontrolü başlatıldı...');
+    base44.functions.invoke('checkPolicyDescriptions', {}).then(res => {
       setDescriptionStats(res.data);
-    } catch (e) {
+    }).catch(e => {
       toast.error('Kontrol başarısız: ' + (e?.message || 'Bilinmeyen hata'));
-    } finally {
+    }).finally(() => {
       setCheckingDescriptions(false);
-    }
+    });
   };
 
-  const handleFillMissingRates = async () => {
-    setFillingRates(true);
-    try {
-      const res = await base44.functions.invoke('fillMissingExchangeRates', {});
+  const handleFillMissingRates = () => {
+    toast.info('Eksik kurlar çekiliyor, arka planda devam ediyor...');
+    base44.functions.invoke('fillMissingExchangeRates', {}).then(res => {
       const summary = res.data || {};
       toast.success(`${summary.updated || 0} poliçeye kur eklendi`);
-    } catch (e) {
+    }).catch(e => {
       toast.error('Kur çekme hatası: ' + (e?.message || 'Bilinmeyen hata'));
-    } finally {
-      setFillingRates(false);
-    }
+    });
   };
 
-  const handleBackfillDocumentTypes = async () => {
-    setBackfillLoading(true);
-    try {
-      const res = await base44.functions.invoke('backfillPolicyDocumentTypes', {});
+  const handleBackfillDocumentTypes = () => {
+    toast.info('Belge türleri düzeltiliyor, arka planda devam ediyor...');
+    base44.functions.invoke('backfillPolicyDocumentTypes', {}).then(res => {
       const summary = res.data || {};
       toast.success(`${summary.updated || 0} kayıt güncellendi${typeof summary.remaining === 'number' ? `, ${summary.remaining} kaldı` : ''}`);
-    } catch (e) {
+    }).catch(e => {
       toast.error('Belge türü güncelleme hatası: ' + (e?.message || 'Bilinmeyen hata'));
-    } finally {
-      setBackfillLoading(false);
-    }
+    });
   };
 
   const handleDeleteDuplicate = async (recordId) => {
@@ -501,8 +490,8 @@ export default function Dashboard() {
          <div className="flex items-center gap-2 flex-wrap">
            <WatcherStatusCard />
 
-           <Button variant="outline" size="sm" onClick={handleResetAllExtractions} disabled={resetLoading} className="text-xs border-red-200 text-red-700 hover:bg-red-50">
-             {resetLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Trash2 className="w-4 h-4 mr-1" />}
+           <Button variant="outline" size="sm" onClick={handleResetAllExtractions} className="text-xs border-red-200 text-red-700 hover:bg-red-50">
+             <Trash2 className="w-4 h-4 mr-1" />
              <span className="hidden sm:inline">Tümünü Sıfırla</span>
              <span className="sm:hidden">Sıfırla</span>
            </Button>
@@ -511,8 +500,8 @@ export default function Dashboard() {
              <span className="hidden sm:inline">Açıklamaları Kontrol Et</span>
              <span className="sm:hidden">Açıklamalar</span>
            </Button>
-           <Button variant="outline" size="sm" onClick={handleFillMissingRates} disabled={fillingRates} className="text-xs border-emerald-200 text-emerald-700 hover:bg-emerald-50">
-             {fillingRates ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <BadgeEuro className="w-4 h-4 mr-1" />}
+           <Button variant="outline" size="sm" onClick={handleFillMissingRates} className="text-xs border-emerald-200 text-emerald-700 hover:bg-emerald-50">
+             <BadgeEuro className="w-4 h-4 mr-1" />
              <span className="hidden sm:inline">Eksik Kurları Çek</span>
              <span className="sm:hidden">Kur Çek</span>
            </Button>
@@ -521,8 +510,8 @@ export default function Dashboard() {
              <span className="hidden sm:inline">Türleri Temizle</span>
              <span className="sm:hidden">Temizle</span>
            </Button>
-           <Button variant="outline" size="sm" onClick={handleBackfillDocumentTypes} disabled={backfillLoading} className="text-xs border-cyan-200 text-cyan-700 hover:bg-cyan-50">
-             {backfillLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <FileText className="w-4 h-4 mr-1" />}
+           <Button variant="outline" size="sm" onClick={handleBackfillDocumentTypes} className="text-xs border-cyan-200 text-cyan-700 hover:bg-cyan-50">
+             <FileText className="w-4 h-4 mr-1" />
              <span className="hidden sm:inline">Belge Türlerini Düzelt</span>
              <span className="sm:hidden">Tür Düzelt</span>
            </Button>

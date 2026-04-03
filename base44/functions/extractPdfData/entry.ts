@@ -357,12 +357,14 @@ Deno.serve(async (req) => {
 
       const detectionPrompt = `Sigorta poliçesi PDF'inden sadece şu 3 bilgiyi çıkar:
 1. Şirket: listedeki eşleşen şirket varsa ID döndür, yoksa company_name yaz.
-2. Ana tür: sadece "İzin Verilen Ana Türler" listesinden seç; emin değilsen null.
+2. Ana tür: sadece "İzin Verilen Ana Türler" listesinden en yakın olanı seç. Özellikle "Konut", "DASK", "Zorunlu Deprem", "Sağlık", "Kasko", "Trafik", "İşyeri" gibi ürün adlarını başlık ve içerikten yakala. Eğer belgede "Zorunlu Deprem Sigortası" geçiyorsa ana tür büyük ihtimalle DASK veya Konut grubudur; listede hangisi varsa onu seç.
 3. Belge başlığı: başlıkta yazanı aynen döndür; başlıkta olmayan açıklama ekleme.
 
 Kurallar:
 - Liste dışında ana tür yazma.
-- Eşleşme zayıfsa uydurma yapma.
+- Önce belge başlığını ve şirket adını oku, sonra ürün/poliçe adından ana türü eşleştir.
+- "Poliçe", "Sigorta Poliçesi", "Yenileme", "Teklif" gibi genel kelimeleri ana tür sanma.
+- Eşleşme zayıfsa null döndür, ama açık ürün adı varsa mutlaka en yakın ana türü seç.
 - Kısa düşün, sadece istenen alanları döndür.
 
 Sigorta Şirketleri:

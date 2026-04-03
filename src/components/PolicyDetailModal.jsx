@@ -63,7 +63,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     const templatePolicyNo = normalizeText(record?.extracted_data?.police_no);
     const templatePlate = normalizeText(record?.extracted_data?.plaka || record?.extracted_data?.arac_plaka);
 
-    return (matches || []).find(item => {
+    const exactMatch = (matches || []).find(item => {
       const itemDescription = normalizeText(item?.extracted_data?.description);
       const itemPolicyNo = normalizeText(item?.extracted_data?.police_no);
       const itemPlate = normalizeText(item?.extracted_data?.plaka || item?.extracted_data?.arac_plaka);
@@ -73,6 +73,15 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const samePlate = templatePlate && itemPlate && itemPlate === templatePlate;
 
       return sameDescription || samePolicyNo || (samePlate && sameDescription);
+    });
+
+    if (exactMatch) return exactMatch;
+
+    return (matches || []).find(item => {
+      const itemDescription = normalizeText(item?.extracted_data?.description);
+      return templateDescription && itemDescription && (
+        itemDescription.includes(templateDescription) || templateDescription.includes(itemDescription)
+      );
     }) || null;
   };
 
@@ -285,7 +294,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         police_zeyil_adi: zeyilValue.trim() || undefined
       });
 
-      const refreshedTargetRecord = isTemplateMode && targetRecordId
+      const refreshedTargetRecord = isTemplateMode && targetRecordId && targetRecord?.id
         ? (await base44.entities.PolicyRecord.filter({ id: targetRecordId }, null, 1))[0] || targetRecord
         : targetRecord;
 
@@ -380,7 +389,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         police_zeyil_adi: zeyilValue.trim() || undefined
       });
 
-      const refreshedTargetRecord = isTemplateMode && targetRecordId
+      const refreshedTargetRecord = isTemplateMode && targetRecordId && targetRecord?.id
         ? (await base44.entities.PolicyRecord.filter({ id: targetRecordId }, null, 1))[0] || targetRecord
         : targetRecord;
 

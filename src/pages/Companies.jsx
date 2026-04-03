@@ -150,6 +150,20 @@ export default function Companies() {
   const [selectedTemplateRecord, setSelectedTemplateRecord] = useState(null);
   const [selectedPolicyRecord, setSelectedPolicyRecord] = useState(null);
 
+  // Lightweight refresh: only reload templates (used by modal for individual field saves)
+  const refreshTemplatesOnly = async () => {
+    const tmpls = await base44.entities.PolicyTemplate.list();
+    setPolicyTemplates(tmpls);
+    setSelectedTemplateRecord(prev => {
+      if (!prev) return null;
+      const updated = tmpls.find(t => t.id === prev.id);
+      if (updated) {
+        return { ...prev, ...updated, prim_sign: updated.prim_sign, ai_prompt: updated.ai_prompt, document_type: updated.document_type || prev.document_type, zeyil_type: updated.zeyil_type || prev.zeyil_type, extracted_data: updated.extracted_data || prev.extracted_data };
+      }
+      return prev;
+    });
+  };
+
   const loadData = async () => {
     const [c, pt, pr, tmpls, userSettings] = await Promise.all([
       base44.entities.Company.list(),
@@ -1061,8 +1075,8 @@ export default function Companies() {
           companies={companies}
           typeGroups={mainCategories}
           isTemplateMode={true}
-          onClose={() => setSelectedTemplateRecord(null)}
-          onRefresh={loadData}
+          onClose={() => { setSelectedTemplateRecord(null); loadData(); }}
+          onRefresh={refreshTemplatesOnly}
         />
       )}
 

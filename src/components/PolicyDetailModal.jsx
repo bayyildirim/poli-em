@@ -502,6 +502,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       await entityAPI.update(record.id, { ai_prompt: valueToSave });
       setRecord({ ...record, ai_prompt: valueToSave });
       toast.success('Yapay zeka notu kaydedildi');
+      if (onRefresh) onRefresh();
     } catch (e) {
       const errorMessage = e?.response?.data?.error || e.message;
       toast.error('Hata: ' + errorMessage);
@@ -953,6 +954,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType }));
                     setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
                     toast.success('Belge türü güncellendi');
+                    if (onRefresh) onRefresh();
                   } catch (e) {
                     const errorMessage = e?.response?.data?.error || e.message;
                     toast.error('Hata: ' + errorMessage);
@@ -992,6 +994,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue }));
                       setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
                       toast.success('Zeyil türü güncellendi');
+                      if (onRefresh) onRefresh();
                     } catch (e) {
                       const errorMessage = e?.response?.data?.error || e.message;
                       toast.error('Hata: ' + errorMessage);
@@ -1031,6 +1034,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                         }
                         setRecord(prev => ({ ...prev, prim_sign: newValue }));
                         toast.success('Prim işareti güncellendi');
+                        if (onRefresh) onRefresh();
                       } catch (e) {
                         toast.error('Hata: ' + (e?.response?.data?.error || e.message));
                       }

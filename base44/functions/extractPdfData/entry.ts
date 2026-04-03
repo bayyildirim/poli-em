@@ -329,17 +329,15 @@ Deno.serve(async (req) => {
       const companiesList = companiesIndexed.map(c => `${c.idx}. [ID:${c.id}] ${c.name}`).join('\n');
       const categoriesList = globalCategories.map((c, i) => `${i + 1}. ${c}`).join('\n');
 
-      const detectionPrompt = `Bu bir sigorta poliçesi PDF belgesidir.
+      const detectionPrompt = `Sigorta poliçesi PDF'inden sadece şu 3 bilgiyi çıkar:
+1. Şirket: listedeki eşleşen şirket varsa ID döndür, yoksa company_name yaz.
+2. Ana tür: sadece "İzin Verilen Ana Türler" listesinden seç; emin değilsen null.
+3. Belge başlığı: başlıkta yazanı aynen döndür; başlıkta olmayan açıklama ekleme.
 
-GÖREV:
-1. Bu poliçeyi düzenleyen sigorta şirketini belirle ve aşağıdaki LİSTEDEN eşleşeni seç. Eşleşen varsa o kaydın ID'sini döndür. Yoksa şirket adını yaz.
-2. Bu poliçenin ANA TÜRÜNÜ belirle ve aşağıdaki İZİN VERİLEN ANA TÜRLER listesinden en uygun olanını SEÇ. Eğer hiçbirine uymuyorsa veya karar veremiyorsan, kendi kafandan yeni bir tür ekleme, değeri null olarak bırak.
-3. Poliçenin tam adını/başlığını (örn: "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK KATILIM SİGORTA POLİÇESİ") birebir aslına uygun şekilde çıkar. ÇOK ÖNEMLİ: Belgede başlık alanında ne yazıyorsa aynen yaz. Başlıkta gerçekten geçen bir ifadeyi çıkarma, kısaltma veya durdurma. Ama başlıkta olmayan hiçbir alt açıklamayı, zeyil sebebini, renkli vurguyu veya ek etiketi ekleme.
-
-ÇOK ÖNEMLİ KURALLAR (ANA TÜR SEÇİMİ İÇİN):
-- POLİÇE ANA TÜRÜ OLARAK KESİNLİKLE "İZİN VERİLEN ANA TÜRLER" LİSTESİ DIŞINDA BİR ŞEY YAZMA.
-- ÖRNEK: Belge başlığı "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK SİGORTASI" ise ve listede "TRAFİK" varsa, tür olarak "TRAFİK" döndür!
-- EĞER belgedeki tür bu listedeki hiçbir şeye uymuyorsa "policy_type_name" alanını kesinlikle null yap.
+Kurallar:
+- Liste dışında ana tür yazma.
+- Eşleşme zayıfsa uydurma yapma.
+- Kısa düşün, sadece istenen alanları döndür.
 
 Sigorta Şirketleri:
 ${companiesList}
@@ -347,12 +345,12 @@ ${companiesList}
 İzin Verilen Ana Türler:
 ${categoriesList}
 
-JSON formatında döndür:
+JSON:
 {
   "company_id": "eşleşen şirket ID'si veya null",
-  "company_name": "eşleşme yoksa şirket adı, eşleşme varsa boş bırak",
-  "policy_type_name": "İzin verilen ana türlerden seçilen tür adı, eşleşen yoksa null",
-  "document_title": "poliçenin tam başlığı"
+  "company_name": "eşleşme yoksa şirket adı, varsa boş olabilir",
+  "policy_type_name": "izin verilen ana tür veya null",
+  "document_title": "belgedeki tam başlık"
 }`;
 
       const detectionResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
@@ -697,7 +695,7 @@ JSON formatında döndür:
 
     const customNote = finalAiPrompt ? `\n\n⚠️ BU POLİÇE İÇİN ÖZEL TALİMAT (öncelikli uygula):\n${finalAiPrompt}` : '';
 
-    const prompt = `Bu bir sigorta poliçesi PDF belgesidir. SADECE aşağıdaki eksik alanları belgeden aynen çıkar.\nDaha önce dolu olan alanlara dokunma, sadece listelenen eksik alanları üret:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\nKurallar:\n- Para birimi/tutar alanları için sadece sayısal değer döndür (TL işareti, nokta/virgül ayracı olmadan. Örn: 15000.50 veya eksi ise -15000.50)\n- Tarihler için YYYY-MM-DD formatını kullan\n- Bulamadığın alanlar için null döndür\n- Veriyi olduğu gibi al, yorum yapma\n- Sadece JSON formatında yanıt ver`;
+    const prompt = `Sigorta poliçesi PDF'inden sadece eksik alanları çıkar:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\n\nKurallar:\n- Sadece listelenen alanları döndür\n- Tutarlarda sadece sayısal değer ver\n- Tarihler YYYY-MM-DD olsun\n- Bulamazsan null döndür\n- Yorum ekleme, sadece JSON dön`;
 
     const responseProperties = { ...properties };
     const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği', 'Satış'];

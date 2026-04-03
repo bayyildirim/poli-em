@@ -803,7 +803,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const visibleOtherFields = otherFieldsToDisplay;
 
   const renderEditableFields = () => {
-    if (standardFieldsToDisplay.length === 0 && visibleOtherFields.length === 0) return null;
+    // Şablon modunda kişisel veriler gizlense bile yapısal alanlar (Açıklama, Şirket, Ana Tür, Belge Türü) her zaman gösterilir
     return (
       <div className="pt-2 space-y-6">
         <div>

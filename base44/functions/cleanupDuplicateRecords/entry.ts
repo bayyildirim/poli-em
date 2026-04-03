@@ -1,14 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
-const toTitleCase = (name) => {
-  if (!name) return '';
-  return name
-    .trim()
-    .split(' ')
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join(' ');
-};
-
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 const isRateLimitError = (error) => {
@@ -61,52 +52,65 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Admin access required' }, { status: 403 });
     }
 
-    // Tüm kayıtları al (pagination ile)
+    // Tüm kayıtları al
     const allRecords = await listWithPagination(base44);
     
-    // Tüm kayıtları Title Case'e dönüştür
-    const updates = [];
-    
+    // file_name bazında grupla
+    const fileNameMap = {};
     for (const record of allRecords) {
-      const titleCaseName = toTitleCase(record.file_name);
-      if (record.file_name !== titleCaseName) {
-        updates.push({
-          id: record.id,
-          old_file_name: record.file_name,
-          new_file_name: titleCaseName
-        });
-      }
+      const key = (record.file_name || '').trim().toLocaleLowerCase('tr-TR');
+      if (!key) continue;
+      if (!fileNameMap[key]) fileNameMap[key] = [];
+      fileNameMap[key].push(record);
     }
 
-    // Dosya adlarını Title Case'e güncelle (sequential, throttle ile)
-    let updatedCount = 0;
-    
-    for (const update of updates) {
-      try {
-        await withRetry(
-          () => base44.asServiceRole.entities.PolicyRecord.update(update.id, {
-            file_name: update.new_file_name
-          }),
-          `Update record ${update.id}`
-        );
-        updatedCount++;
-      } catch (e) {
-        console.error(`Failed to update record ${update.id}:`, e.message);
+    // Birden fazla kayıt olan grupları bul
+    const duplicateGroups = Object.entries(fileNameMap).filter(([_, recs]) => recs.length > 1);
+
+    let deletedCount = 0;
+    const deletedDetails = [];
+
+    for (const [fileName, recs] of duplicateGroups) {
+      // En son oluşturulanı (veya completed olanı) tut, gerisini sil
+      const sorted = [...recs].sort((a, b) => {
+        // Öncelik: completed > diğerleri
+        if (a.extraction_status === 'completed' && b.extraction_status !== 'completed') return -1;
+        if (b.extraction_status === 'completed' && a.extraction_status !== 'completed') return 1;
+        // Aynı durumdaysa en yeni olan tutulur
+        return new Date(b.created_date) - new Date(a.created_date);
+      });
+
+      const keep = sorted[0];
+      const toDelete = sorted.slice(1);
+
+      for (const rec of toDelete) {
+        try {
+          await withRetry(
+            () => base44.asServiceRole.entities.PolicyRecord.delete(rec.id),
+            `Delete ${rec.id}`
+          );
+          deletedCount++;
+          if (deletedDetails.length < 10) {
+            deletedDetails.push({
+              file_name: rec.file_name,
+              kept_id: keep.id,
+              deleted_id: rec.id
+            });
+          }
+        } catch (e) {
+          console.error(`Failed to delete ${rec.id}:`, e.message);
+        }
+        await wait(300);
       }
-      
-      // Her update'ten sonra bekle (rate limit'ten kaçın)
-      await wait(300);
     }
 
     return Response.json({
       success: true,
-      total_updates: updates.length,
-      updated_count: updatedCount,
-      message: `${updatedCount} dosya adı Title Case'e dönüştürüldü`,
-      details: updates.slice(0, 10).map(u => ({
-        from: u.old_file_name,
-        to: u.new_file_name
-      }))
+      total_records: allRecords.length,
+      duplicate_groups: duplicateGroups.length,
+      deleted_count: deletedCount,
+      message: `${deletedCount} duplicate kayıt silindi (${duplicateGroups.length} grup)`,
+      details: deletedDetails
     });
   } catch (error) {
     console.error('cleanupDuplicateRecords error:', error.message);

@@ -25,7 +25,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [record, setRecord] = useState(initialRecord);
   const [isUpdatingType, setIsUpdatingType] = useState(false);
   const [editingZeyil, setEditingZeyil] = useState(false);
-  const [zeyilValue, setZeyilValue] = useState(record.extracted_data?.police_zeyil_adi || '');
+  const [zeyilValue, setZeyilValue] = useState(record.zeyil_type || '');
   const [savingZeyil, setSavingZeyil] = useState(false);
   
   const [aiPrompt, setAiPrompt] = useState(record.ai_prompt || '');
@@ -316,11 +316,13 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const handleSaveZeyil = async () => {
     setSavingZeyil(true);
     try {
-      const newData = { ...record.extracted_data, police_zeyil_adi: zeyilValue.trim() || null };
-      await entityAPI.update(record.id, { extracted_data: newData });
-      setRecord({ ...record, extracted_data: newData });
+      const newZeyilType = zeyilValue.trim() || null;
+      const newDocumentType = newZeyilType ? 'Zeyil' : 'Poliçe';
+      const newData = { ...record.extracted_data, police_zeyil_adi: newZeyilType || 'Poliçe' };
+      await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newZeyilType });
+      setRecord({ ...record, extracted_data: newData, document_type: newDocumentType, zeyil_type: newZeyilType });
       setEditingZeyil(false);
-      toast.success('Poliçe/Zeyil güncellendi');
+      toast.success('Zeyil güncellendi');
     } catch (e) {
       toast.error('Hata: ' + e.message);
     } finally {
@@ -596,10 +598,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           </div>
           <div className="grid grid-cols-1 gap-2">
             {renderField({ key: 'description', label: getFieldLabel('description') })}
-            <div className={`p-2.5 border rounded-lg shadow-sm ${getColorForKey('document_type')}`}>
-              <p className="text-[11px] font-semibold opacity-60 mb-1">POLİÇE</p>
-              <p className="font-semibold text-sm">{record.document_type || 'Veri Yok'}</p>
-            </div>
             <div className={`p-2.5 border rounded-lg group shadow-sm ${getColorForKey('sirket')}`}>
               <p className="text-[11px] font-semibold opacity-60 mb-1">ŞİRKET</p>
               <p 
@@ -723,41 +721,48 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                    </Select>
                    </div>
 
-                   <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('zeyil')}`}>
-                   <div className="flex items-center justify-between mb-1">
-                   <p className="text-[11px] font-semibold opacity-60">ZEYİL</p>
-                   </div>
-                   <Select
-                   value={record.zeyil_type || 'none'}
-                   disabled={savingZeyil}
-                   onValueChange={async (val) => {
-                   setSavingZeyil(true);
-                   try {
-                   const newValue = val === 'none' ? null : val;
-                   const newDocumentType = newValue ? 'Zeyil' : 'Poliçe';
-                   const newData = { ...record.extracted_data, police_zeyil_adi: newValue || 'Poliçe' };
-                   await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
-                   setRecord({ ...record, extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
-                   toast.success('Zeyil güncellendi');
-                   if (onRefresh) onRefresh();
-                   } catch (e) {
-                   toast.error('Hata: ' + e.message);
-                   } finally {
-                   setSavingZeyil(false);
-                   }
-                   }}
-                   >
-                   <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
-                   <SelectValue placeholder="Seçiniz..." />
-                   </SelectTrigger>
-                   <SelectContent>
-                   <SelectItem value="none">(Boş)</SelectItem>
-                   {zeyilTypes.map(zt => (
-                   <SelectItem key={zt} value={zt}>{zt}</SelectItem>
-                   ))}
-                   </SelectContent>
-                   </Select>
-                   </div>
+                   <div className={`p-2.5 border rounded-lg shadow-sm ${getColorForKey('document_type')}`}>
+              <p className="text-[11px] font-semibold opacity-60 mb-1">POLİÇE</p>
+              <p className="font-semibold text-sm">{record.document_type || 'Veri Yok'}</p>
+            </div>
+
+            {record.document_type === 'Zeyil' && (
+              <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('zeyil')}`}>
+                <div className="flex items-center justify-between mb-1">
+                  <p className="text-[11px] font-semibold opacity-60">ZEYİL TÜRÜ</p>
+                </div>
+                <Select
+                  value={record.zeyil_type || 'none'}
+                  disabled={savingZeyil}
+                  onValueChange={async (val) => {
+                    setSavingZeyil(true);
+                    try {
+                      const newValue = val === 'none' ? null : val;
+                      const newDocumentType = newValue ? 'Zeyil' : 'Poliçe';
+                      const newData = { ...record.extracted_data, police_zeyil_adi: newValue || 'Poliçe' };
+                      await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
+                      setRecord({ ...record, extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
+                      toast.success('Zeyil türü güncellendi');
+                      if (onRefresh) onRefresh();
+                    } catch (e) {
+                      toast.error('Hata: ' + e.message);
+                    } finally {
+                      setSavingZeyil(false);
+                    }
+                  }}
+                >
+                  <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
+                    <SelectValue placeholder="Seçiniz..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">(Boş)</SelectItem>
+                    {zeyilTypes.map(zt => (
+                      <SelectItem key={zt} value={zt}>{zt}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
                    {standardFieldsToDisplay.map(renderField)}
           </div>
@@ -956,6 +961,19 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
           {/* Extracted Data */}
           {renderEditableFields()}
+
+          <div className="grid grid-cols-1 gap-2">
+            <div className={`p-2.5 border rounded-lg shadow-sm ${getColorForKey('document_type')}`}>
+              <p className="text-[11px] font-semibold opacity-60 mb-1">POLİÇE</p>
+              <p className="font-semibold text-sm">{record.document_type || 'Veri Yok'}</p>
+            </div>
+            {record.document_type === 'Zeyil' && (
+              <div className={`p-2.5 border rounded-lg shadow-sm ${getColorForKey('zeyil_type')}`}>
+                <p className="text-[11px] font-semibold opacity-60 mb-1">ZEYİL TÜRÜ</p>
+                <p className="font-semibold text-sm">{record.zeyil_type || 'Veri Yok'}</p>
+              </div>
+            )}
+          </div>
 
           {/* AI Custom Prompt Area */}
           <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl space-y-3">

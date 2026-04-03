@@ -210,7 +210,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       toast.success('Referans şablon başarıyla oluşturuldu. Bekleyen diğer poliçeler işleme alındı.');
       if (onRefresh) onRefresh();
     } catch (e) {
-      toast.error('Hata: ' + e.message);
+      const errorMessage = e?.response?.data?.error || e.message;
+      toast.error('Hata: ' + errorMessage);
     } finally {
       setIsTogglingTemplate(false);
     }
@@ -246,9 +247,10 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
       }
     } catch (e) {
-      toast.error('Hata: ' + e.message);
-      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: e.message });
-      setRecord(prev => ({...prev, extraction_status: 'failed', extraction_error: e.message}));
+      const errorMessage = e?.response?.data?.error || e.message;
+      toast.error('Hata: ' + errorMessage);
+      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: errorMessage });
+      setRecord(prev => ({...prev, extraction_status: 'failed', extraction_error: errorMessage}));
       if (onRefresh) onRefresh();
     } finally {
       setIsAnalyzing(false);
@@ -293,9 +295,10 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
       }
     } catch (e) {
-      toast.error('Hata: ' + e.message);
-      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: e.message });
-      setRecord(prev => ({...prev, extraction_status: 'failed', extraction_error: e.message}));
+      const errorMessage = e?.response?.data?.error || e.message;
+      toast.error('Hata: ' + errorMessage);
+      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: errorMessage });
+      setRecord(prev => ({...prev, extraction_status: 'failed', extraction_error: errorMessage}));
       if (onRefresh) onRefresh();
     } finally {
       setIsAnalyzing(false);
@@ -311,7 +314,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       toast.success('Veri güncellendi');
       if (onRefresh) onRefresh();
     } catch (e) {
-      toast.error('Hata: ' + e.message);
+      const errorMessage = e?.response?.data?.error || e.message;
+      toast.error('Hata: ' + errorMessage);
     }
   };
 
@@ -326,7 +330,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       setEditingZeyil(false);
       toast.success('Zeyil güncellendi');
     } catch (e) {
-      toast.error('Hata: ' + e.message);
+      const errorMessage = e?.response?.data?.error || e.message;
+      toast.error('Hata: ' + errorMessage);
     } finally {
       setSavingZeyil(false);
     }
@@ -341,7 +346,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       toast.success('Yapay zeka notu kaydedildi');
       if (onRefresh) onRefresh();
     } catch (e) {
-      toast.error('Hata: ' + e.message);
+      const errorMessage = e?.response?.data?.error || e.message;
+      toast.error('Hata: ' + errorMessage);
     } finally {
       setSavingPrompt(false);
     }
@@ -775,7 +781,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                    toast.success('Belge türü güncellendi');
                    if (onRefresh) onRefresh();
                    } catch (e) {
-                   toast.error('Hata: ' + e.message);
+                   const errorMessage = e?.response?.data?.error || e.message;
+      toast.error('Hata: ' + errorMessage);
                    } finally {
                    setSavingZeyil(false);
                    }
@@ -812,7 +819,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                      toast.success('Zeyil türü güncellendi');
                      if (onRefresh) onRefresh();
                    } catch (e) {
-                     toast.error('Hata: ' + e.message);
+                     const errorMessage = e?.response?.data?.error || e.message;
+      toast.error('Hata: ' + errorMessage);
                    } finally {
                      setSavingZeyil(false);
                    }
@@ -879,7 +887,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       onClose();
 
     } catch (e) {
-      toast.error('Hata: ' + e.message);
+      const errorMessage = e?.response?.data?.error || e.message;
+      toast.error('Hata: ' + errorMessage);
     } finally {
       setIsCreatingType(false);
     }

@@ -279,6 +279,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
      const targetRecord = isTemplateMode ? await findLinkedPolicyRecord() : record;
      const targetRecordId = targetRecord?.id || currentRecordId;
      const targetFileUrl = targetRecord?.file_url || currentRecordFileUrl;
+     const templateUsesLinkedRecord = isTemplateMode && Boolean(targetRecord?.id && targetRecord.id !== currentRecordId);
 
      const res = await base44.functions.invoke('extractPdfData', { 
        record_id: targetRecordId, 

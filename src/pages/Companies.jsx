@@ -500,7 +500,12 @@ export default function Companies() {
       const normalizedValue = rawValue.toLocaleLowerCase('tr-TR');
       if (!rawValue || definedZeyilTypes.has(normalizedValue)) return acc;
 
-      const existing = acc.get(normalizedValue) || { value: rawValue, count: 0, examples: [] };
+      const existing = acc.get(normalizedValue) || {
+        id: normalizedValue,
+        value: rawValue,
+        count: 0,
+        examples: []
+      };
       existing.count += 1;
       const example = record.file_name || record.company_name || '';
       if (example && existing.examples.length < 2 && !existing.examples.includes(example)) {

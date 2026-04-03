@@ -19,8 +19,8 @@ export default function DetectedTypesPanel({ types }) {
             <p className="text-sm">Bulunan yeni zeyil türü yok</p>
           </div>
         ) : (
-          types.map((item, index) => (
-            <div key={`${item.value}-${index}`} className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-2">
+          types.map((item) => (
+            <div key={item.id} className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-2">
               <div>
                 <p className="font-medium text-sm break-words uppercase">{item.value}</p>
                 <p className="text-xs text-muted-foreground mt-1">{item.count} kayıt</p>

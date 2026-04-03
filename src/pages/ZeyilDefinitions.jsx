@@ -1,5 +1,152 @@
-import Companies from './Companies';
+import { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { Tags } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import ZeyilTypeManager from '@/components/ZeyilTypeManager';
+import DetectedTypesPanel from '@/components/companies/DetectedTypesPanel';
+import { toast } from 'sonner';
+
+const DEFAULT_TYPES = {
+  'Poliçe': [],
+  'İptal': [],
+  'Plaka Değişikliği': [],
+  'Adres Değişikliği': [],
+  'Bedel Değişikliği': [],
+  'Vade Değişikliği': [],
+  'Tecdit': [],
+  'Sigortalı Değişikliği': []
+};
 
 export default function ZeyilDefinitions() {
-  return <Companies initialView="zeyil" />;
+  const [zeyilTypes, setZeyilTypes] = useState(DEFAULT_TYPES);
+  const [policyRecords, setPolicyRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadData = async () => {
+      const [records, settings] = await Promise.all([
+        base44.entities.PolicyRecord.list('', 10000),
+        loadSettings()
+      ]);
+      setPolicyRecords(records);
+      setZeyilTypes(settings);
+      setLoading(false);
+    };
+
+    loadData();
+  }, []);
+
+  const loadSettings = async () => {
+    const user = await base44.auth.me();
+    if (!user) return DEFAULT_TYPES;
+    const settings = await base44.entities.UserSettings.filter({ user_email: user.email });
+
+    for (const setting of settings) {
+      if (setting.page === 'policies' || setting.page === 'companies') {
+        if (setting.zeyil_type_groups) {
+          try {
+            return JSON.parse(setting.zeyil_type_groups);
+          } catch {
+            return DEFAULT_TYPES;
+          }
+        }
+        if (setting.zeyil_types) {
+          try {
+            const parsed = JSON.parse(setting.zeyil_types);
+            return Array.isArray(parsed)
+              ? parsed.reduce((acc, type) => ({ ...acc, [type]: [] }), {})
+              : parsed;
+          } catch {
+            return DEFAULT_TYPES;
+          }
+        }
+      }
+    }
+
+    return DEFAULT_TYPES;
+  };
+
+  const saveZeyilTypes = async (newTypes) => {
+    const user = await base44.auth.me();
+    if (!user) return;
+
+    const settings = await base44.entities.UserSettings.filter({ user_email: user.email });
+    const relevantSettings = settings.filter(s => s.page === 'policies' || s.page === 'companies');
+
+    if (relevantSettings.length > 0) {
+      for (const setting of relevantSettings) {
+        await base44.entities.UserSettings.update(setting.id, {
+          zeyil_type_groups: JSON.stringify(newTypes)
+        });
+      }
+    } else {
+      await base44.entities.UserSettings.create({
+        user_email: user.email,
+        page: 'companies',
+        zeyil_type_groups: JSON.stringify(newTypes)
+      });
+    }
+
+    setZeyilTypes(newTypes);
+    toast.success('Zeyil tanımları başarıyla kaydedildi');
+  };
+
+  const definedZeyilTypes = new Set(
+    Object.entries(zeyilTypes || {}).flatMap(([mainType, aliases = []]) => [mainType, ...(aliases || [])])
+      .map(value => String(value).trim().toLocaleLowerCase('tr-TR'))
+      .filter(Boolean)
+  );
+
+  const detectedTypes = Array.from(
+    policyRecords.reduce((acc, record) => {
+      const rawValue = String(record.extracted_data?.police_zeyil_adi || '').trim();
+      const normalizedValue = rawValue.toLocaleLowerCase('tr-TR');
+      if (!rawValue || definedZeyilTypes.has(normalizedValue)) return acc;
+
+      const existing = acc.get(normalizedValue) || {
+        id: normalizedValue,
+        value: rawValue,
+        count: 0,
+        examples: []
+      };
+
+      existing.count += 1;
+      const example = record.file_name || record.company_name || '';
+      if (example && existing.examples.length < 2 && !existing.examples.includes(example)) {
+        existing.examples.push(example);
+      }
+      acc.set(normalizedValue, existing);
+      return acc;
+    }, new Map()).values()
+  ).sort((a, b) => a.value.localeCompare(b.value, 'tr'));
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 max-w-[1600px] mx-auto">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
+        <Card className="border-primary/20 bg-primary/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-xl">
+              <Tags className="w-5 h-5" />
+              Poliçe/Zeyil Tanımları
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ZeyilTypeManager zeyilTypes={zeyilTypes} onTypesChange={saveZeyilTypes} />
+          </CardContent>
+        </Card>
+
+        <div className="min-w-0">
+          <DetectedTypesPanel types={detectedTypes} />
+        </div>
+      </div>
+    </div>
+  );
 }

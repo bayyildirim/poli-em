@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+
 import { base44 } from '@/api/base44Client';
 import { Plus, Building2, Trash2, Pencil, ChevronDown, ChevronRight, Tag, Settings2, Wand2, Loader2, Sparkles, ArrowRight, AlertCircle, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -106,7 +106,7 @@ function FieldEditor({ fields, onChange }) {
 
 
 
-export default function Companies({ initialView = null }) {
+export default function Companies() {
   const [companies, setCompanies] = useState([]);
   const [policyTypes, setPolicyTypes] = useState([]);
   const [expandedCompany, setExpandedCompany] = useState(null);
@@ -131,8 +131,8 @@ export default function Companies({ initialView = null }) {
   const [aiMergePreview, setAiMergePreview] = useState(null);
   const [aiMergeApplying, setAiMergeApplying] = useState(false);
   const [mainCategories, setMainCategories] = useState({});
-  const [showCategoryManager, setShowCategoryManager] = useState(initialView === 'categories');
-  const [showZeyilManager, setShowZeyilManager] = useState(initialView === 'zeyil');
+  const [showCategoryManager, setShowCategoryManager] = useState(false);
+  const [showZeyilManager, setShowZeyilManager] = useState(false);
   const [zeyilTypes, setZeyilTypes] = useState({
     'Poliçe': [],
     'İptal': [],
@@ -556,12 +556,6 @@ export default function Companies({ initialView = null }) {
               ⚠️ {duplicates.length} çift kayıt tespit edildi
             </Button>
           )}
-          <Button variant="outline" asChild>
-            <Link to="/main-categories">⚙️ Ana Türleri Yönet</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link to="/zeyil-definitions">⚙️ Poliçe/Zeyil Tanımları</Link>
-          </Button>
           <Button onClick={() => openCompanyModal()}>
             <Plus className="w-4 h-4 mr-2" /> Şirket Ekle
           </Button>

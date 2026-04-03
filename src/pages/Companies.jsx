@@ -646,13 +646,25 @@ export default function Companies() {
 
                   {isExpanded && (
                     <div className="border-t border-border bg-muted/10 p-4">
-                      {policyTemplates.filter(t => t.company_id === c.id).length > 0 && (
-                        <div className="mt-4 pt-4 border-t border-border">
-                          <h4 className="font-medium text-sm mb-3 flex items-center gap-2">
-                            <Star className="w-4 h-4 text-amber-500" /> Referans Şablonlar
-                          </h4>
-                          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                            {policyTemplates.filter(t => t.company_id === c.id).map(template => {
+                      {policyTemplates.filter(t => t.company_id === c.id).length > 0 && (() => {
+                        const companyTemplates = policyTemplates.filter(t => t.company_id === c.id);
+                        const policeTemplates = companyTemplates.filter(t => {
+                          const dt = t.document_type || (() => {
+                            const raw = String(t.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
+                            if (!raw) return null;
+                            return raw === 'poliçe' ? 'Poliçe' : 'Zeyil';
+                          })();
+                          return !dt || dt === 'Poliçe';
+                        });
+                        const zeyilTemplates = companyTemplates.filter(t => {
+                          const dt = t.document_type || (() => {
+                            const raw = String(t.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
+                            if (!raw) return null;
+                            return raw === 'poliçe' ? 'Poliçe' : 'Zeyil';
+                          })();
+                          return dt === 'Zeyil';
+                        });
+                        const renderTemplateCard = (template) => {
                               const matchedPolicyRecord = policyRecords.find(record => {
                                  if (record.company_id !== template.company_id) return false;
                                  if (template.template_number && record.used_template_number === template.template_number) return true;
@@ -743,10 +755,34 @@ export default function Companies() {
                                   )}
                                 </button>
                               );
-                            })}
+                        };
+                        return (
+                          <div className="space-y-4">
+                            {policeTemplates.length > 0 && (
+                              <div className="mt-4 pt-4 border-t border-border">
+                                <h4 className="font-medium text-sm mb-3 flex items-center gap-2">
+                                  <Star className="w-4 h-4 text-green-500" /> Poliçe Şablonları
+                                  <Badge variant="secondary" className="text-[10px]">{policeTemplates.length}</Badge>
+                                </h4>
+                                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                                  {policeTemplates.map(renderTemplateCard)}
+                                </div>
+                              </div>
+                            )}
+                            {zeyilTemplates.length > 0 && (
+                              <div className="mt-4 pt-4 border-t border-border">
+                                <h4 className="font-medium text-sm mb-3 flex items-center gap-2">
+                                  <Star className="w-4 h-4 text-amber-500" /> Zeyil Şablonları
+                                  <Badge variant="secondary" className="text-[10px]">{zeyilTemplates.length}</Badge>
+                                </h4>
+                                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                                  {zeyilTemplates.map(renderTemplateCard)}
+                                </div>
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      )}
+                        );
+                      })()}
                     </div>
                   )}
                 </Card>

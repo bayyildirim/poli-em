@@ -54,6 +54,15 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [openTemplateRecord, setOpenTemplateRecord] = useState(null);
 
   useEffect(() => {
+    setRecord(initialRecord);
+    setZeyilValue(initialRecord.zeyil_type || '');
+    setAiPrompt(initialRecord.ai_prompt || '');
+    if (!editingField) {
+      setFieldValues(initialRecord.extracted_data || {});
+    }
+  }, [initialRecord]);
+
+  useEffect(() => {
     if (!editingField) {
       setFieldValues(record.extracted_data || {});
     }

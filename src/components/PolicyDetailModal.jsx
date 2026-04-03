@@ -1160,18 +1160,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           {/* Extracted Data */}
           {renderEditableFields()}
 
-          <div className="grid grid-cols-1 gap-2">
-            <div className={`p-2.5 border rounded-lg shadow-sm ${getColorForKey('document_type')}`}>
-              <p className="text-[11px] font-semibold opacity-60 mb-1">POLİÇE</p>
-              <p className="font-semibold text-sm">{record.document_type || 'Veri Yok'}</p>
-            </div>
-            {record.document_type === 'Zeyil' && (
+          {record.document_type === 'Zeyil' && (
+            <div className="grid grid-cols-1 gap-2">
               <div className={`p-2.5 border rounded-lg shadow-sm ${getColorForKey('zeyil_type')}`}>
                 <p className="text-[11px] font-semibold opacity-60 mb-1">ZEYİL TÜRÜ</p>
                 <p className="font-semibold text-sm">{record.zeyil_type || 'Veri Yok'}</p>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* AI Custom Prompt Area */}
           <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl space-y-3">

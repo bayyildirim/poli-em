@@ -13,6 +13,7 @@ const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Deği
 
 const STANDARD_EXTRACTION_FIELDS = [
   { key: 'police_zeyil_adi', label: 'POLİÇE/ZEYİL', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi?', is_required: false },
+  { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Poliçenin tanzim/düzenlenme tarihi', is_required: true },
   { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi', is_required: false },
   { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
   { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
@@ -544,6 +545,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     document_type: 'POLİÇE',
     zeyil_type: 'ZEYİL',
     police_zeyil_adi: 'POLİÇE/ZEYİL',
+    tanzim_tarihi: 'TANZİM',
+    düzenleme_tarihi: 'TANZİM',
+    duzenleme_tarihi: 'TANZİM',
     baslangic_tarihi: 'BAŞLANGIÇ',
     başlangıç_tarihi: 'BAŞLANGIÇ',
     baslangıç_tarihi: 'BAŞLANGIÇ',
@@ -626,9 +630,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     'police_no', 'policeno', 'yenileme_no', 'zeyil_no', 'ürün_no', 'urun_no', 'yenileme', 'zeyil', 'ürünno', 'urunno',
     'plaka', 'arac_plaka', 'araç_plaka',
     'prim', 'brüt_prim', 'brut_prim', 'prim_tutarı',
+    'tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi',
     'baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi',
     'bitis_tarihi', 'bitiş_tarihi',
-    'düzenleme_tarihi', 'duzenleme_tarihi',
     'para_birimi', 'kur'
   ]);
 

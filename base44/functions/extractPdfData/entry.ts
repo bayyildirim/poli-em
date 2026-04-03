@@ -2,8 +2,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const STANDARD_EXTRACTION_FIELDS = [
   { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil Adı', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi? Eğer normal poliçe ise "Poliçe" yaz. Eğer belgede "Sigortalının Değişmesi Nedeniyle İptal", "Devirden Dolayı Fesih" veya araç satışı kaynaklı iptal geçiyorsa kesinlikle "Satış" yaz. Sadece standart bir iptal ise "İptal" yaz. Eğer plaka değişikliği ise "Plaka Değişikliği" yaz. Adres değişikliği ise "Adres Değişikliği", bedel artışı ise "Bedel Değişikliği" yaz. Diğer türler için ne olduğunu kısaca yaz.', is_required: false },
-  { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi', is_required: false },
-  { key: 'düzenleme_tarihi', label: 'Düzenleme Tarihi', type: 'date', extraction_hint: 'Poliçenin düzenlenme/tanzim tarihi. "... tarihinde düzenlenmiştir" gibi ifadelerde geçen tarih', is_required: false },
+  { key: 'tanzim_tarihi', label: 'Tanzim Tarihi', type: 'date', extraction_hint: 'Poliçenin tanzim/düzenlenme tarihi. "... tarihinde düzenlenmiştir", "Tanzim Tarihi", "Düzenleme Tarihi" gibi ifadelerde geçen tarih. Bu tarih üretim raporlamasında kullanılacaktır.', is_required: true },
+  { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi (sigorta koruma dönemi başlangıcı)', is_required: false },
   { key: 'adi_soyadi', label: 'Adı Soyadı', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
   { key: 'sigortali_adi', label: 'Sigortalı Adı', type: 'text', extraction_hint: 'Sigortalının adı', is_required: false },
   { key: 'police_no', label: 'Poliçe No', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
@@ -22,7 +22,9 @@ const FIELD_EQUIVALENTS = {
   adi_soyadi: ['adi_soyadi', 'adı_soyadı', 'sigortali_adi', 'sigortalı_adi', 'sigortalı_adı'],
   sigortali_adi: ['adi_soyadi', 'adı_soyadı', 'sigortali_adi', 'sigortalı_adi', 'sigortalı_adı'],
   baslangic_tarihi: ['baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi'],
-  'başlangıç_tarihi': ['baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi']
+  'başlangıç_tarihi': ['baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi'],
+  tanzim_tarihi: ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi'],
+  'düzenleme_tarihi': ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi']
 };
 
 const hasMeaningfulValue = (value) => {
@@ -143,6 +145,7 @@ const normalizeExistingExtractedData = (data = {}) => {
   const normalized = { ...data };
   const policeNoValue = getExistingFieldValue(normalized, 'police_no');
   const baslangicTarihiValue = getExistingFieldValue(normalized, 'baslangic_tarihi');
+  const tanzimTarihiValue = getExistingFieldValue(normalized, 'tanzim_tarihi');
   const plakaValue = getExistingFieldValue(normalized, 'plaka');
   const sigortaliValue = getExistingFieldValue(normalized, 'sigortali_adi');
   const adiSoyadiValue = getExistingFieldValue(normalized, 'adi_soyadi');
@@ -152,6 +155,7 @@ const normalizeExistingExtractedData = (data = {}) => {
   });
 
   if (hasMeaningfulValue(policeNoValue)) normalized.police_no = policeNoValue;
+  if (hasMeaningfulValue(tanzimTarihiValue)) normalized.tanzim_tarihi = tanzimTarihiValue;
   if (hasMeaningfulValue(baslangicTarihiValue)) normalized.baslangic_tarihi = baslangicTarihiValue;
   if (hasMeaningfulValue(plakaValue)) {
     normalized.plaka = plakaValue;
@@ -551,19 +555,20 @@ JSON:
     const isAllianzSaglik = recCompanyName.includes('allianz') && (recTypeName.includes('sağlık') || recTypeName.includes('saglik') || recTypeName.includes('tamamlayıcı') || recTypeName.includes('tamamlayici'));
 
     if (isAllianzSaglik) {
-      // Düzenleme tarihini zorla yeniden çıkar
+      // Tanzim tarihini zorla yeniden çıkar
+      delete existingData['tanzim_tarihi'];
       delete existingData['düzenleme_tarihi'];
       delete existingData['duzenleme_tarihi'];
 
-      // Düzenleme tarihi alanını extraction fields'e ekle (yoksa)
-      const hasDuzenlemeField = fields.some(f => f.key === 'düzenleme_tarihi' || f.key === 'duzenleme_tarihi');
-      if (!hasDuzenlemeField) {
+      // Tanzim tarihi alanını extraction fields'e ekle (yoksa)
+      const hasTanzimField = fields.some(f => f.key === 'tanzim_tarihi' || f.key === 'düzenleme_tarihi' || f.key === 'duzenleme_tarihi');
+      if (!hasTanzimField) {
         fields = [...fields, {
-          key: 'düzenleme_tarihi',
-          label: 'Düzenleme Tarihi',
+          key: 'tanzim_tarihi',
+          label: 'Tanzim Tarihi',
           type: 'date',
-          extraction_hint: 'Poliçenin düzenlenme/tanzim tarihi. "... tarihinde düzenlenmiştir" gibi ifadelerde geçen tarih',
-          is_required: false
+          extraction_hint: 'Poliçenin tanzim/düzenlenme tarihi. "... tarihinde düzenlenmiştir" gibi ifadelerde geçen tarih',
+          is_required: true
         }];
       }
     }
@@ -718,9 +723,9 @@ JSON:
           'police_no', 'policeno', 'yenileme_no', 'zeyil_no', 'ürün_no', 'yenileme', 'zeyil', 'ürünno', 'urun_no', 'urunno',
           'plaka', 'arac_plaka', 'araç_plaka',
           'prim', 'brüt_prim', 'brut_prim', 'prim_tutarı',
+          'tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi',
           'baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi',
           'bitis_tarihi', 'bitiş_tarihi',
-          'düzenleme_tarihi', 'duzenleme_tarihi',
           'para_birimi', 'kur'
         ]);
 
@@ -880,11 +885,12 @@ JSON:
     if (isSatis) {
       normalizedData.police_zeyil_adi = 'Satış';
       
-      // Satışlarda başlangıç tarihi tanzim/düzenleme tarihi olacak
-      const duzenleme = normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
-      if (hasMeaningfulValue(duzenleme)) {
-        normalizedData.baslangic_tarihi = duzenleme;
-        normalizedData['başlangıç_tarihi'] = duzenleme;
+      // Satışlarda başlangıç tarihi tanzim tarihi olacak
+      const tanzim = normalizedData['tanzim_tarihi'] || normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
+      if (hasMeaningfulValue(tanzim)) {
+        normalizedData.tanzim_tarihi = tanzim;
+        normalizedData.baslangic_tarihi = tanzim;
+        normalizedData['başlangıç_tarihi'] = tanzim;
       }
       
       // Primler eksi olacak
@@ -928,12 +934,13 @@ JSON:
       }
     }
 
-    // Allianz sağlık poliçelerinde düzenleme tarihini başlangıç tarihi olarak kullan (normalize sonrası)
+    // Allianz sağlık poliçelerinde tanzim tarihini başlangıç tarihi olarak kullan (normalize sonrası)
     if (isAllianzSaglik) {
-      const duzenleme = normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
-      if (hasMeaningfulValue(duzenleme)) {
-        normalizedData.baslangic_tarihi = duzenleme;
-        normalizedData['başlangıç_tarihi'] = duzenleme;
+      const tanzim = normalizedData['tanzim_tarihi'] || normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
+      if (hasMeaningfulValue(tanzim)) {
+        normalizedData.tanzim_tarihi = tanzim;
+        normalizedData.baslangic_tarihi = tanzim;
+        normalizedData['başlangıç_tarihi'] = tanzim;
       }
     }
 
@@ -944,10 +951,11 @@ JSON:
       normalizedData.police_zeyil_adi.toLocaleLowerCase('tr-TR') !== 'police';
 
     if (isNotMainPolicy) {
-      const duzenleme = normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
-      if (hasMeaningfulValue(duzenleme)) {
-        normalizedData.baslangic_tarihi = duzenleme;
-        normalizedData['başlangıç_tarihi'] = duzenleme;
+      const tanzim = normalizedData['tanzim_tarihi'] || normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
+      if (hasMeaningfulValue(tanzim)) {
+        normalizedData.tanzim_tarihi = tanzim;
+        normalizedData.baslangic_tarihi = tanzim;
+        normalizedData['başlangıç_tarihi'] = tanzim;
       }
     }
 

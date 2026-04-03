@@ -12,7 +12,7 @@ export default function BranchDailyMonthlyTracker({ branches, records, getPrimTR
 
   const getRecordDate = (r) => {
     const data = r.extracted_data || {};
-    const dateStr = data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
+    const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
     if (!dateStr) return null;
     const d = new Date(dateStr);
     return isNaN(d.getTime()) ? null : d;

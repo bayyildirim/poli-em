@@ -28,6 +28,7 @@ const STATUS_CONFIG = {
 const DEFAULT_COLUMN_GROUPS = {
   'POLİÇE': ['document_type'],
   'ZEYİL': ['zeyil_type'],
+  'TANZİM': ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi'],
   'BAŞLANGIÇ': ['baslangic_tarihi', 'başlangiç_tari̇hi̇_', 'başlangıç_tarihi'],
   'SİGORTALI': ['adi_soyadi', 'sigortali_adi', 'ad_soyad'],
   'POLİÇE NO': ['police_no', 'poli̇çe_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
@@ -42,6 +43,7 @@ const DEFAULT_VISIBLE_COLUMNS = [
   'policy_type_name',
   { label: 'POLİÇE', subColumns: ['document_type'] },
   { label: 'ZEYİL', subColumns: ['zeyil_type'] },
+  { label: 'TANZİM', subColumns: ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi'] },
   { label: 'BAŞLANGIÇ', subColumns: ['baslangic_tarihi', 'başlangiç_tari̇hi̇_', 'başlangıç_tarihi'] },
   { label: 'SİGORTALI', subColumns: ['adi_soyadi', 'sigortali_adi', 'ad_soyad'] },
   { label: 'POLİÇE NO', subColumns: ['police_no', 'poli̇çe_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'] },
@@ -411,7 +413,7 @@ export default function Policies() {
 
   const getRecordDate = (r) => {
     const data = r.extracted_data || {};
-    const dateStr = data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
+    const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
     if (dateStr) {
       const d = new Date(dateStr);
       if (!isNaN(d.getTime())) return d;

@@ -50,7 +50,7 @@ export default function ProductionShareTable({
 }) {
   const resolveRecordDate = getRecordDate || ((record) => {
     const data = record?.extracted_data || {};
-    const dateStr = data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
+    const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
     if (!dateStr) return null;
     const date = new Date(dateStr);
     return Number.isNaN(date.getTime()) ? null : date;

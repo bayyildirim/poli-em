@@ -14,6 +14,7 @@ import MainCategoryManager from '@/components/MainCategoryManager';
 import ZeyilTypeManager from '@/components/ZeyilTypeManager';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import CompanyLogo from '@/components/CompanyLogo';
+import DetectedTypesPanel from '@/components/companies/DetectedTypesPanel';
 
 const FIELD_TYPES = [
   { value: 'text', label: 'Metin' },
@@ -487,6 +488,19 @@ export default function Companies() {
     loadData();
   };
 
+  const detectedTypes = policyTypes
+    .filter(pt => !pt.main_category)
+    .map(pt => {
+      const linkedRecord = policyRecords.find(record => record.policy_type_id === pt.id);
+      return {
+        ...pt,
+        display_name: linkedRecord?.extracted_data?.[pt.extracted_name_source] || pt.name,
+        description: linkedRecord?.extracted_data?.description || pt.description || '',
+        company_name: linkedRecord?.company_name || pt.company_name || ''
+      };
+    })
+    .sort((a, b) => String(a.display_name || a.name).localeCompare(String(b.display_name || b.name), 'tr'));
+
   const handleMergeCompanies = async () => {
     if (!mergeFromCompany || !mergeToCompany) {
       toast.error('Her iki şirketi de seçin');
@@ -567,177 +581,32 @@ export default function Companies() {
         </Card>
       )}
 
-      <div className="space-y-3">
-        {companies.length === 0 && (
-          <div className="text-center py-16 text-muted-foreground">
-            <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p>Henüz şirket eklenmemiş</p>
-          </div>
-        )}
-        {[...companies].sort((a, b) => a.name.localeCompare(b.name, 'tr')).map(c => {
-          const types = getPolicyTypesForCompany(c.id);
-          const isExpanded = expandedCompany === c.id;
-          return (
-            <Card key={c.id} className="border-0 shadow-sm overflow-hidden">
-              <div
-                className="flex items-center gap-3 px-5 py-4 cursor-pointer hover:bg-muted/30 transition-colors"
-                onClick={() => setExpandedCompany(isExpanded ? null : c.id)}
-              >
-                <div className="w-9 h-9 rounded-xl bg-primary/5 flex items-center justify-center shrink-0 overflow-hidden border border-primary/10">
-                  <CompanyLogo name={c.name} />
-                </div>
-                <div className="flex-1">
-                  <p className="font-semibold">{c.name}</p>
-                  {c.code && <p className="text-xs text-muted-foreground">{c.code}</p>}
-                </div>
-                <Button variant="ghost" size="icon" onClick={e => { e.stopPropagation(); openCompanyModal(c); }}>
-                  <Pencil className="w-4 h-4" />
-                </Button>
-                <Button variant="ghost" size="icon" onClick={e => { e.stopPropagation(); deleteCompany(c.id); }} className="text-red-500">
-                  <Trash2 className="w-4 h-4" />
-                </Button>
-                {isExpanded ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
-              </div>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="space-y-3">
+          {companies.length === 0 && (
+            <div className="text-center py-16 text-muted-foreground">
+              <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
+              <p>Henüz şirket eklenmemiş</p>
+            </div>
+          )}
+          {[...companies].sort((a, b) => a.name.localeCompare(b.name, 'tr')).map(c => {
+            const types = getPolicyTypesForCompany(c.id);
+            const isExpanded = expandedCompany === c.id;
+            return (
+              <Card key={c.id} className="border-0 shadow-sm overflow-hidden">
+...
+              </Card>
+            );
+          })}
+        </div>
 
-              {isExpanded && (
-                <div className="border-t border-border px-5 py-4 space-y-6 bg-muted/10">
-                  {/* Referans Şablonlar */}
-                  {(() => {
-                    const templates = policyTemplates.filter(t => t.company_id === c.id);
-                    if (templates.length > 0) {
-                      return (
-                        <div className="space-y-3">
-                          <div className="flex items-center gap-2">
-                            <h4 className="text-sm font-semibold text-amber-700 flex items-center gap-1.5">
-                              <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
-                              Referans Şablonlar
-                            </h4>
-                            <Badge variant="secondary" className="bg-amber-100 text-amber-800 border-amber-200">{templates.length}</Badge>
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            {templates.map(tmpl => (
-                              <div 
-                                key={tmpl.id} 
-                                className="p-3 bg-amber-50/50 border border-amber-200 rounded-xl flex items-start justify-between gap-3 shadow-sm cursor-pointer hover:border-amber-400 hover:bg-amber-100/50 transition-colors"
-                                onClick={() => setSelectedTemplateRecord(tmpl)}
-                              >
-                                <div className="min-w-0 flex-1">
-                                  <p className="font-medium text-sm truncate text-amber-900" title={tmpl.extracted_data?.description || tmpl.file_name}>
-                                    {tmpl.template_number ? <span className="font-bold mr-1">{tmpl.template_number} -</span> : ''}
-                                    {tmpl.extracted_data?.description || tmpl.file_name}
-                                  </p>
-                                  <p className="text-xs text-amber-700/70 mt-0.5 truncate">
-                                    {tmpl.policy_type_name || 'Tür Belirtilmemiş'}
-                                  </p>
-                                </div>
-                                <Button 
-                                  variant="ghost" 
-                                  size="icon" 
-                                  className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50 shrink-0"
-                                  onClick={async (e) => {
-                                    e.stopPropagation();
-                                    if (confirm('Bu referans şablonu tamamen silmek istediğinize emin misiniz?')) {
-                                      try {
-                                        await base44.entities.PolicyTemplate.delete(tmpl.id);
-                                        loadData();
-                                        toast.success('Şablon silindi');
-                                      } catch (err) {
-                                        toast.error('Hata: ' + err.message);
-                                      }
-                                    }
-                                  }}
-                                  title="Şablonu Sil"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </Button>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    }
-                    return null;
-                  })()}
-
-                  {/* PDF'den çekilen Poliçe Türleri */}
-                  <div>
-                    {types.length > 1 && (
-                      <div className="flex gap-2 mb-3">
-                        <Button size="sm" variant="outline" onClick={() => openMergeModal(c)}>
-                          Birleştir
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => openAiMergeModal(c)} className="border-purple-200 text-purple-700 hover:bg-purple-50">
-                          <Sparkles className="w-3.5 h-3.5 mr-1.5" /> AI ile Temizle
-                        </Button>
-                      </div>
-                    )}
-                    {types.length === 0 && (
-                      <p className="text-sm text-muted-foreground py-4 text-center">Bu şirket için PDF kaydı yok</p>
-                    )}
-                    {types.map(pt => (
-                       <div 
-                         key={pt.id}
-                         draggable={!pt.main_category}
-                         onDragStart={(e) => {
-                           e.dataTransfer.effectAllowed = 'move';
-                           e.dataTransfer.setData('typeId', pt.id);
-                           e.dataTransfer.setData('typeName', pt.display_name || pt.name);
-                         }}
-                         className={`flex items-stretch gap-3 p-3 bg-card rounded-xl border transition-all ${
-                           pt.main_category 
-                             ? 'border-primary/30 bg-primary/5' 
-                             : 'border-border cursor-move hover:shadow-md hover:border-amber-300'
-                         }`}>
-                        <div className="relative">
-                          <Tag className="w-4 h-4 text-primary mt-0.5 shrink-0" />
-                          {!pt.main_category && (
-                            <AlertCircle className="absolute -top-1 -right-1 w-3.5 h-3.5 text-amber-500" />
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex-1 min-w-0">
-                              <p className="font-medium whitespace-pre-wrap break-words">{pt.display_name || pt.name}</p>
-                              {pt.description && <p className="text-xs text-muted-foreground mt-0.5">{pt.description}</p>}
-                            </div>
-                            {pt.main_category && (
-                              <Badge className="mt-1 bg-green-100 text-green-700 text-xs shrink-0">{pt.main_category}</Badge>
-                            )}
-                          </div>
-                          {pt.extraction_fields?.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-2">
-                              {pt.extraction_fields.map(f => (
-                                <Badge key={f.key} variant="secondary" className="text-xs">{f.label}</Badge>
-                              ))}
-                            </div>
-                          )}
-                          {!pt.main_category && (
-                            <Button 
-                              size="sm" 
-                              variant="outline" 
-                              className="mt-2 text-amber-600 border-amber-200 hover:bg-amber-50 h-7 text-xs"
-                              onClick={() => { setCategoryAssignmentType(pt); setShowAssignCategoryModal(true); }}
-                            >
-                              <Plus className="w-3 h-3 mr-1" /> Ana Tür Ata
-                            </Button>
-                          )}
-                        </div>
-                        <div className="flex gap-1">
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openTypeModal(c, pt)}>
-                            <Settings2 className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => deleteType(pt.id)}>
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </Card>
-          );
-        })}
+        <DetectedTypesPanel
+          types={detectedTypes}
+          onAssign={(pt) => {
+            setCategoryAssignmentType(pt);
+            setShowAssignCategoryModal(true);
+          }}
+        />
       </div>
 
       {/* Company Modal */}

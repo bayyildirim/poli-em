@@ -178,9 +178,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     const normalizedPolicyTypeName = String(sourceRecord?.policy_type_name || '').trim().toLocaleLowerCase('tr-TR');
     if (!normalizedPolicyTypeName) return null;
     const matchedPolicyType = policyTypes.find((item) => {
-      const itemName = String(item.name || '').trim().toLocaleLowerCase('tr-TR');
       const itemCategory = String(item.main_category || '').trim().toLocaleLowerCase('tr-TR');
-      return itemName === normalizedPolicyTypeName || itemCategory === normalizedPolicyTypeName;
+      return itemCategory === normalizedPolicyTypeName;
     });
     return matchedPolicyType?.id || null;
   };

@@ -277,7 +277,7 @@ Deno.serve(async (req) => {
       const record = await getPolicyRecord(base44, record_id);
 
     if (!record) {
-      return Response.json({ error: 'Kayıt bulunamadı' }, { status: 404 });
+      return Response.json({ error: 'İşlem yapılacak kayıt artık sistemde yok.' }, { status: 404 });
     }
 
     if (isStaleRerun(record, rerun_batch_id)) {

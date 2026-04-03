@@ -703,7 +703,7 @@ export default function Companies() {
                                   </div>
                                   <div className="mt-2 flex flex-wrap gap-2">
                                     <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${hasPolicyType ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
-                                      Ana Tür: {(template.policy_type_name || 'Eksik')}
+                                      Ana Tür: {(hasPolicyType ? (template.policy_type_name || 'Tanımsız') : 'Eksik')}
                                     </span>
                                     <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${hasDocumentType ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
                                       Belge Türü: {inferredDocumentType || 'Eksik'}

@@ -10,6 +10,8 @@ import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import Policies from './pages/Policies';
 import Companies from './pages/Companies';
+import MainCategories from './pages/MainCategories';
+import ZeyilDefinitions from './pages/ZeyilDefinitions';
 import Branches from './pages/Branches';
 import Users from './pages/Users';
 import WatcherSetup from './pages/WatcherSetup';
@@ -41,6 +43,8 @@ const AuthenticatedApp = () => {
         <Route path="/" element={<Dashboard />} />
         <Route path="/policies" element={<Policies />} />
         <Route path="/companies" element={<Companies />} />
+        <Route path="/main-categories" element={<MainCategories />} />
+        <Route path="/zeyil-definitions" element={<ZeyilDefinitions />} />
         <Route path="/branches" element={<Branches />} />
         <Route path="/users" element={<Users />} />
         <Route path="/reports" element={<Reports />} />

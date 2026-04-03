@@ -12,7 +12,9 @@ import {
   GitBranch,
   ShieldCheck,
   FolderOpen,
-  BarChart3
+  BarChart3,
+  Tags,
+  Settings2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -23,6 +25,8 @@ const navItems = [
   { to: '/policies', label: 'Poliçeler', icon: FileText, roles: ['admin', 'operator', 'viewer'] },
   { to: '/branches', label: 'Şubeler', icon: GitBranch, roles: ['admin'] },
   { to: '/companies', label: 'Şirketler & Türler', icon: Building2, roles: ['admin'] },
+  { to: '/main-categories', label: 'Ana Türler', icon: Settings2, roles: ['admin'] },
+  { to: '/zeyil-definitions', label: 'Poliçe/Zeyil', icon: Tags, roles: ['admin'] },
   { to: '/users', label: 'Kullanıcılar', icon: ShieldCheck, roles: ['admin'] },
   { to: '/reports', label: 'Raporlar', icon: BarChart3, roles: ['admin', 'operator', 'viewer'] },
   { to: '/watcher', label: 'Klasör İzleme', icon: FolderOpen, roles: ['admin'] },

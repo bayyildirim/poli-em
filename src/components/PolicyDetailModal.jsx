@@ -298,7 +298,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         // Veritabanından en güncel halini al (şirket/tür vb. değişmiş olabilir)
         if (onRefresh) await onRefresh();
         const updatedRecords = await entityAPI.filter({ id: currentRecordId }, null, 1);
-        if (updatedRecords && updatedRecords.length > 0) {
+        if (updatedRecords && updatedRecords.length > 0 && (!templateUsesLinkedRecord || !isTemplateMode)) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
         } else if (isTemplateMode && refreshedTargetRecord) {
@@ -369,6 +369,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const targetRecord = isTemplateMode ? await findLinkedPolicyRecord() : record;
       const targetRecordId = targetRecord?.id || currentRecordId;
       const targetFileUrl = targetRecord?.file_url || currentRecordFileUrl;
+      const templateUsesLinkedRecord = isTemplateMode && Boolean(targetRecord?.id && targetRecord.id !== currentRecordId);
 
       const res = await base44.functions.invoke('extractPdfData', { 
         record_id: targetRecordId, 
@@ -388,7 +389,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         
         if (onRefresh) await onRefresh();
         const updatedRecords = await entityAPI.filter({ id: currentRecordId }, null, 1);
-        if (updatedRecords && updatedRecords.length > 0) {
+        if (updatedRecords && updatedRecords.length > 0 && (!templateUsesLinkedRecord || !isTemplateMode)) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
         } else if (isTemplateMode && refreshedTargetRecord) {

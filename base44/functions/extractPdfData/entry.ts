@@ -605,10 +605,19 @@ JSON:
 
       const statusInfo = await determineFinalStatus(base44, latestRecordBeforeSkipComplete, company?.id || latestRecordBeforeSkipComplete.company_id, company?.name || latestRecordBeforeSkipComplete.company_name, existingData, null, policyType?.name || latestRecordBeforeSkipComplete.policy_type_name);
 
+      // Derive document_type and zeyil_type from existing police_zeyil_adi even when skipping
+      const skipZeyilRaw = existingData.police_zeyil_adi || '';
+      const skipZeyilNorm = normalizeText(skipZeyilRaw);
+      const skipIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(skipZeyilNorm);
+      const skipDocumentType = skipIsPolice ? 'Poliçe' : (skipZeyilRaw ? 'Zeyil' : null);
+      const skipZeyilType = skipDocumentType === 'Zeyil' ? (resolveMappedZeyilType(skipZeyilRaw, referenceCache.zeyilTypeGroups || {}) || skipZeyilRaw) : null;
+
       const updatePayload = {
         extracted_data: existingData,
         extraction_status: statusInfo.status,
-        extraction_error: statusInfo.error
+        extraction_error: statusInfo.error,
+        document_type: skipDocumentType,
+        zeyil_type: skipZeyilType
       };
       if (statusInfo.used_template_number) updatePayload.used_template_number = statusInfo.used_template_number;
 

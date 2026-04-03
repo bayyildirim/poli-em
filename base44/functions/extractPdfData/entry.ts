@@ -703,8 +703,8 @@ JSON formatında döndür:
     const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği', 'Satış'];
 
     const zeyilDescription = finalAiPrompt
-      ? `🔴 ÖNEMLİ: Belge türü için öncelikli not: "${finalAiPrompt}". Belgede açıkça ne yazıyorsa onu döndür. Listedekilerle sınırlı değilsin. Emin değilsen null döndür, asla varsayılan olarak Poliçe yazma.`
-      : `Belgede poliçe/zeyil alanında açıkça ne yazıyorsa onu döndür. Listedekilerle sınırlı değilsin: ${ZEYIL_OPTIONS.join(', ')} ve benzeri değerler olabilir. Emin değilsen null döndür, asla varsayılan olarak Poliçe yazma.`;
+      ? `🔴 ÖNEMLİ: Belge türü için öncelikli not: "${finalAiPrompt}". Sadece belgede açıkça yazan poliçe/zeyil türünü döndür. Eğer belgede zeyil, ek belge, değişiklik, iptal, tecdit, tahakkuk, iade, satış, daini mürtein değişikliği gibi bir ifade varsa bunu "Poliçe" yapma. Normal ana poliçe ise sadece o zaman "Poliçe" yaz. Belgede hangi ifade geçiyorsa kısa ve net şekilde onu döndür.`
+      : `Sadece belgede açıkça yazan poliçe/zeyil türünü döndür. Normal ana poliçe ise "Poliçe" yaz. Eğer belgede zeyil, ek belge, değişiklik, iptal, tecdit, tahakkuk, iade, satış, daini mürtein değişikliği, plaka değişikliği, adres değişikliği, bedel değişikliği gibi ifadeler varsa asla "Poliçe" yazma; belgede geçen türe uygun değeri döndür. Liste örnekleri: ${ZEYIL_OPTIONS.join(', ')}. Belgede hangi ifade geçiyorsa kısa ve net şekilde onu döndür.`;
     responseProperties.police_zeyil_adi = {
       type: 'string',
       description: zeyilDescription
@@ -756,38 +756,47 @@ JSON formatında döndür:
       normalizedData.police_zeyil_adi = police_zeyil_adi.trim();
     }
 
-    if (normalizeText(normalizedData.police_zeyil_adi) === 'police') {
-      const zeyilSourceText = [
-        normalizedData.description,
-        detectionResult?.document_title,
-        finalAiPrompt
-      ].map(v => String(v || '')).join(' ');
+    const zeyilSourceText = [
+      normalizedData.police_zeyil_adi,
+      normalizedData.description,
+      detectionResult?.document_title,
+      finalAiPrompt
+    ].map(v => String(v || '')).join(' ');
 
-      if (!/poli[cç]e/i.test(zeyilSourceText) && /zeyil|iptal|degisiklik|değişiklik|tecdit|satis|satış/i.test(zeyilSourceText)) {
+    const zeyilSourceNorm = normalizeText(zeyilSourceText);
+
+    if (normalizeText(normalizedData.police_zeyil_adi) === 'police') {
+      if (!/poli[cç]e/i.test(zeyilSourceText) || /zeyil|iptal|degisiklik|değişiklik|tecdit|tahakkuk|iade|daini|murtein|satis|satış/.test(zeyilSourceText)) {
         normalizedData.police_zeyil_adi = null;
       }
     }
 
-    const zeyilAdiNorm = normalizeText(normalizedData.police_zeyil_adi);
+    let zeyilAdiNorm = normalizeText(normalizedData.police_zeyil_adi);
     const descNorm = normalizeText(normalizedData.description);
     const typeNameNorm = normalizeText(policyType?.name);
 
-    const hasZeyilExpression = descNorm.includes('zeyil');
-    if (hasZeyilExpression && zeyilAdiNorm === 'police') {
-      if (descNorm.includes('iptal')) {
-        normalizedData.police_zeyil_adi = 'İptal';
-      } else if (descNorm.includes('plakadegisikligi')) {
-        normalizedData.police_zeyil_adi = 'Plaka Değişikliği';
-      } else if (descNorm.includes('adresdegisikligi')) {
-        normalizedData.police_zeyil_adi = 'Adres Değişikliği';
-      } else if (descNorm.includes('bedeldegisikligi')) {
-        normalizedData.police_zeyil_adi = 'Bedel Değişikliği';
-      } else if (descNorm.includes('vadedegisikligi')) {
-        normalizedData.police_zeyil_adi = 'Vade Değişikliği';
-      } else if (descNorm.includes('sigortalidegisikligi') || descNorm.includes('sigortalinindegismesi')) {
-        normalizedData.police_zeyil_adi = 'Sigortalı Değişikliği';
-      } else if (descNorm.includes('tecdit')) {
-        normalizedData.police_zeyil_adi = 'Tecdit';
+    const inferZeyilType = () => {
+      if (zeyilSourceNorm.includes('sigortalinindegismesinedeniyleiptal') || zeyilSourceNorm.includes('devirdendolayifesih') || zeyilSourceNorm.includes('satis')) return 'Satış';
+      if (zeyilSourceNorm.includes('plakadegisikligi')) return 'Plaka Değişikliği';
+      if (zeyilSourceNorm.includes('adresdegisikligi')) return 'Adres Değişikliği';
+      if (zeyilSourceNorm.includes('bedeldegisikligi')) return 'Bedel Değişikliği';
+      if (zeyilSourceNorm.includes('vadedegisikligi')) return 'Vade Değişikliği';
+      if (zeyilSourceNorm.includes('sigortalidegisikligi') || zeyilSourceNorm.includes('sigortalinindegismesi')) return 'Sigortalı Değişikliği';
+      if (zeyilSourceNorm.includes('dainimurtein') && zeyilSourceNorm.includes('degis')) return 'Daini Mürtein Değişikliği';
+      if (zeyilSourceNorm.includes('iade')) return 'İade';
+      if (zeyilSourceNorm.includes('tahakkuk')) return 'Tahakkuk';
+      if (zeyilSourceNorm.includes('iptal')) return 'İptal';
+      if (zeyilSourceNorm.includes('tecdit')) return 'Tecdit';
+      if (zeyilSourceNorm.includes('zeyil')) return 'Zeyil';
+      if (zeyilSourceNorm.includes('police')) return 'Poliçe';
+      return null;
+    };
+
+    const inferredZeyilType = inferZeyilType();
+    if (!zeyilAdiNorm || zeyilAdiNorm === 'police') {
+      if (inferredZeyilType) {
+        normalizedData.police_zeyil_adi = inferredZeyilType;
+        zeyilAdiNorm = normalizeText(inferredZeyilType);
       }
     }
     

@@ -723,7 +723,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     );
   };
 
-  const showPdf = !initialRecord.policy_type_id;
+  const showPdf = Boolean(record?.template_file_url || record?.file_url);
 
   const handleCreateType = async () => {
     const finalTypeName = selectedTypeName === 'new' ? newTypeName.trim() : selectedTypeName;

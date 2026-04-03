@@ -664,7 +664,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   ];
 
   const getColorForKey = (key) => {
-    if (key === 'anatur' && !getDerivedPolicyTypeId(record)) {
+    if (key === 'anatur' && !record.policy_type_id) {
       return 'bg-red-50 border-red-200 hover:border-red-400 text-red-950';
     }
     if (key === 'document_type' && !record.document_type) {
@@ -833,7 +833,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 </Button>
               </div>
               <Select
-                value={getDerivedPolicyTypeId(record) || 'none'}
+                value={record.policy_type_id || 'none'}
                 disabled={isUpdatingType}
                 onValueChange={async (val) => {
                   setIsUpdatingType(true);

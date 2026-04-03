@@ -858,7 +858,19 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
         <div className={showPdf ? "flex gap-4 overflow-hidden flex-1 min-h-0" : "space-y-5"}>
           {showPdf && (
-            <div className="flex-1 min-w-0 h-full relative">
+            <div className="flex-1 min-w-0 h-full relative space-y-2">
+              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                <span>PDF içinden yazı kopyalamak için önce sayfa içine tıklayıp sonra metni seçin.</span>
+                <a
+                  href={record.template_file_url || record.file_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Yeni sekmede aç
+                </a>
+              </div>
               <iframe
                 src={`${record.template_file_url || record.file_url}${pdfSearchText ? `#search=${encodeURIComponent(pdfSearchText)}` : ''}`}
                 className="w-full h-full rounded-lg border border-border bg-white"

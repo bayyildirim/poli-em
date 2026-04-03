@@ -610,7 +610,138 @@ export default function Companies() {
               const isExpanded = expandedCompany === c.id;
               return (
                 <Card key={c.id} className="border-0 shadow-sm overflow-hidden">
-...
+                  <div
+                    className="flex items-center justify-between p-5 cursor-pointer hover:bg-muted/20 transition-colors"
+                    onClick={() => setExpandedCompany(isExpanded ? null : c.id)}
+                  >
+                    <div className="flex items-center gap-4 min-w-0">
+                      <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden shrink-0">
+                        <CompanyLogo name={c.name} className="w-8 h-8" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-semibold text-lg truncate">{c.name}</h3>
+                          {c.code && <Badge variant="secondary">{c.code}</Badge>}
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-1">{types.length} poliçe türü</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openTypeModal(c);
+                        }}
+                      >
+                        <Plus className="w-4 h-4 mr-1" /> Tür Ekle
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openAiMergeModal(c);
+                        }}
+                      >
+                        <Sparkles className="w-4 h-4 text-purple-600" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openMergeModal(c);
+                        }}
+                      >
+                        <ArrowRight className="w-4 h-4 text-amber-600" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openCompanyModal(c);
+                        }}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteCompany(c.id);
+                        }}
+                        className="text-red-500 hover:text-red-600"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                      {isExpanded ? <ChevronDown className="w-5 h-5 text-muted-foreground" /> : <ChevronRight className="w-5 h-5 text-muted-foreground" />}
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="border-t border-border bg-muted/10 p-4">
+                      {types.length === 0 ? (
+                        <div className="text-sm text-muted-foreground py-6 text-center">Bu şirkette henüz poliçe türü yok.</div>
+                      ) : (
+                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                          {types.map(type => (
+                            <div key={type.id} className="rounded-xl border bg-background p-4 shadow-sm">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <h4 className="font-medium break-words">{type.display_name || type.name}</h4>
+                                  {type.main_category && (
+                                    <Badge variant="outline" className="mt-2">{type.main_category}</Badge>
+                                  )}
+                                  {type.description && (
+                                    <p className="text-xs text-muted-foreground mt-2 break-words">{type.description}</p>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <Button variant="ghost" size="icon" onClick={() => openTypeModal(c, type)}>
+                                    <Pencil className="w-4 h-4" />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" onClick={() => deleteType(type.id)} className="text-red-500 hover:text-red-600">
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {policyTemplates.filter(t => t.company_id === c.id).length > 0 && (
+                        <div className="mt-4 pt-4 border-t border-border">
+                          <h4 className="font-medium text-sm mb-3 flex items-center gap-2">
+                            <Star className="w-4 h-4 text-amber-500" /> Referans Şablonlar
+                          </h4>
+                          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                            {policyTemplates.filter(t => t.company_id === c.id).map(template => (
+                              <button
+                                key={template.id}
+                                type="button"
+                                onClick={() => setSelectedTemplateRecord(template)}
+                                className="text-left rounded-xl border border-amber-200 bg-amber-50/60 p-4 shadow-sm hover:bg-amber-100/60 transition-colors"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="font-medium text-sm break-words">{template.policy_type_name}</p>
+                                  {template.template_number && <Badge variant="secondary">{template.template_number}</Badge>}
+                                </div>
+                                {template.extracted_data?.description && (
+                                  <p className="text-xs text-muted-foreground mt-2 break-words">{template.extracted_data.description}</p>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </Card>
               );
             })}

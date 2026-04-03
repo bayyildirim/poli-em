@@ -53,6 +53,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [pdfSearchText, setPdfSearchText] = useState('');
   const [zeyilTypes, setZeyilTypes] = useState(ZEYIL_OPTIONS);
 
+  const pdfUrl = record?.template_file_url || record?.file_url || '';
+  const browserPdfViewerUrl = pdfUrl
+    ? `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(pdfUrl)}${pdfSearchText ? `#search=${encodeURIComponent(pdfSearchText)}` : ''}`
+    : '';
+
   const currentRecordId = record?.id;
   const currentRecordFileUrl = record?.template_file_url || record?.file_url;
   const canPersistTemplateChanges = !isTemplateMode || Boolean(record?.id === initialRecord?.id);
@@ -1010,9 +1015,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <div className="flex-1 min-w-0 h-full relative space-y-2">
                 <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <span>PDF içinden yazı kopyalamak için önce sayfa içine tıklayıp sonra metni seçin.</span>
+                    <span>Arama ve yazı kopyalama için yerleşik PDF görüntüleyici kullanılıyor.</span>
                     <div className="flex items-center gap-2">
-                      <a href={record.template_file_url || record.file_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                      <a href={browserPdfViewerUrl || pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
                         <ExternalLink className="w-3.5 h-3.5" /> Yeni sekmede aç
                       </a>
                       <Button type="button" variant="outline" size="sm" className="h-8" onClick={onClose}>
@@ -1022,7 +1027,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   </div>
                   <Input value={pdfSearchText} onChange={(e) => setPdfSearchText(e.target.value)} placeholder="PDF içinde ara..." className="h-9 bg-background text-sm" />
                 </div>
-                <iframe src={`${record.template_file_url || record.file_url}${pdfSearchText ? `#search=${encodeURIComponent(pdfSearchText)}` : ''}`} className="w-full h-full rounded-lg border border-border bg-white" title="Poliçe PDF" />
+                <iframe src={browserPdfViewerUrl || pdfUrl} className="w-full h-full rounded-lg border border-border bg-white" title="Poliçe PDF" />
               </div>
             )}
             <div className={showPdf ? 'w-[30rem] xl:w-[34rem] shrink-0 overflow-y-auto space-y-5 pr-1' : 'space-y-5'}>

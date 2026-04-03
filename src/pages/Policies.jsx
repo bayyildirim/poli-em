@@ -327,7 +327,6 @@ export default function Policies() {
   };
 
   const handleCleanupDuplicates = async () => {
-    if (!window.confirm('Aynı dosya adına sahip duplicate kayıtlar silinecek (en yenisi/tamamlananı korunur). Devam etmek istediğinize emin misiniz?')) return;
     setCleanupDupLoading(true);
     try {
       const res = await base44.functions.invoke('cleanupDuplicateRecords', {});

@@ -726,7 +726,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <p className="font-semibold text-sm">{record.document_type || 'Veri Yok'}</p>
             </div>
 
-            {record.document_type === 'Zeyil' && (
+            {(record.document_type === 'Zeyil' || record.zeyil_type) && (
               <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('zeyil')}`}>
                 <div className="flex items-center justify-between mb-1">
                   <p className="text-[11px] font-semibold opacity-60">ZEYİL TÜRÜ</p>

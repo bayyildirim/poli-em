@@ -754,9 +754,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                    const newDocumentType = val === 'none' ? null : val;
                    const shouldClearZeyil = newDocumentType !== 'Zeyil';
                    const nextZeyilType = shouldClearZeyil ? null : record.zeyil_type;
+                   const currentExtractedValue = String(record.extracted_data?.police_zeyil_adi || '').trim();
                    const newData = {
                      ...record.extracted_data,
-                     police_zeyil_adi: newDocumentType === 'Zeyil' ? (nextZeyilType || record.extracted_data?.police_zeyil_adi || '') : 'Poliçe'
+                     police_zeyil_adi: newDocumentType === 'Zeyil'
+                       ? (nextZeyilType || (currentExtractedValue && currentExtractedValue.toLocaleLowerCase('tr-TR') !== 'poliçe' ? currentExtractedValue : ''))
+                       : (newDocumentType === 'Poliçe' ? 'Poliçe' : '')
                    };
                    await entityAPI.update(record.id, {
                      extracted_data: newData,

@@ -635,7 +635,12 @@ export default function Companies() {
                                  if (record.company_id !== template.company_id) return false;
                                  if (template.template_number && record.used_template_number === template.template_number) return true;
                                  if (template.policy_type_id && record.policy_type_id === template.policy_type_id) {
-                                   return record.extracted_data?.description && template.extracted_data?.description && record.extracted_data.description === template.extracted_data.description;
+                                   const templateDescription = String(template.extracted_data?.description || '').trim();
+                                   const recordDescription = String(record.extracted_data?.description || '').trim();
+                                   if (templateDescription && recordDescription && templateDescription === recordDescription) return true;
+                                   const templateFileUrl = String(template.file_url || '').trim();
+                                   const templateSourceUrl = String(record.template_file_url || '').trim();
+                                   if (templateFileUrl && templateSourceUrl && templateFileUrl === templateSourceUrl) return true;
                                  }
                                  return false;
                                });

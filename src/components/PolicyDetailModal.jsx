@@ -452,7 +452,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const handleSaveFieldValue = async (key) => {
     try {
       const newData = { ...record.extracted_data, [key]: fieldValues[key] };
-      await entityAPI.update(record.id, { extracted_data: newData });
+      if (!isTemplateMode || currentRecordId === record.id) {
+        await entityAPI.update(record.id, { extracted_data: newData });
+      }
       setRecord({ ...record, extracted_data: newData });
       setEditingField(null);
       toast.success('Veri güncellendi');
@@ -485,7 +487,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     setSavingPrompt(true);
     try {
       const valueToSave = aiPrompt.trim() || null;
-      await entityAPI.update(record.id, { ai_prompt: valueToSave });
+      if (!isTemplateMode || currentRecordId === record.id) {
+        await entityAPI.update(record.id, { ai_prompt: valueToSave });
+      }
       setRecord({ ...record, ai_prompt: valueToSave });
       toast.success('Yapay zeka notu kaydedildi');
       if (onRefresh) onRefresh();
@@ -502,12 +506,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const newData = { ...record.extracted_data, ...fieldValues };
       const newPrompt = aiPrompt.trim() || null;
 
-      await entityAPI.update(record.id, {
-        extracted_data: newData,
-        ai_prompt: newPrompt,
-        document_type: record.document_type || null,
-        zeyil_type: record.zeyil_type || null
-      });
+      if (!isTemplateMode || currentRecordId === record.id) {
+        await entityAPI.update(record.id, {
+          extracted_data: newData,
+          ai_prompt: newPrompt,
+          document_type: record.document_type || null,
+          zeyil_type: record.zeyil_type || null
+        });
+      }
 
       setRecord(prev => ({ ...prev, extracted_data: newData, ai_prompt: newPrompt }));
       setEditingField(null);
@@ -835,7 +841,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       typeName = selectedType?.name || null;
                     }
 
-                    await entityAPI.update(record.id, { policy_type_id: typeId, policy_type_name: typeName });
+                    if (!isTemplateMode || currentRecordId === record.id) {
+                      await entityAPI.update(record.id, { policy_type_id: typeId, policy_type_name: typeName });
+                    }
                     setRecord({ ...record, policy_type_id: typeId, policy_type_name: typeName });
                     toast.success('Poliçe türü güncellendi.');
                     if (onRefresh) onRefresh();
@@ -880,7 +888,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                         ? (nextZeyilType || (currentExtractedValue && currentExtractedValue.toLocaleLowerCase('tr-TR') !== 'poliçe' ? currentExtractedValue : ''))
                         : (newDocumentType === 'Poliçe' ? 'Poliçe' : '')
                     };
-                    await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType });
+                    if (!isTemplateMode || currentRecordId === record.id) {
+                      await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType });
+                    }
                     setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType }));
                     setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
                     toast.success('Belge türü güncellendi');
@@ -918,7 +928,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       const newValue = val === 'none' ? null : val;
                       const newDocumentType = newValue ? 'Zeyil' : 'Poliçe';
                       const newData = { ...record.extracted_data, police_zeyil_adi: newValue || 'Poliçe' };
-                      await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
+                      if (!isTemplateMode || currentRecordId === record.id) {
+                        await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
+                      }
                       setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue }));
                       setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
                       toast.success('Zeyil türü güncellendi');

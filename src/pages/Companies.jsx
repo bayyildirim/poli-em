@@ -318,25 +318,25 @@ export default function Companies() {
   };
 
   const getPolicyTypesForCompany = (companyId) => {
-    const typeMap = new Map(); // policy_type_id -> { type, displayName, firstRecord }
-    
-    // Collect unique policy types from records
+    const typeMap = new Map();
+
     for (const record of policyRecords) {
-      if (record.company_id === companyId && record.policy_type_id) {
-        if (!typeMap.has(record.policy_type_id)) {
-          const type = policyTypes.find(pt => pt.id === record.policy_type_id);
-          if (type && type.extracted_name_source && record.extracted_data) {
-            // Sadece extracted_name_source varsa ve extracted_data'da değer varsa ekle
-            const sourceValue = record.extracted_data[type.extracted_name_source];
-            if (sourceValue) {
-              typeMap.set(record.policy_type_id, { type, displayName: sourceValue, firstRecord: record });
-            }
-          }
-        }
+      if (record.company_id === companyId && record.policy_type_id && !typeMap.has(record.policy_type_id)) {
+        const type = policyTypes.find(pt => pt.id === record.policy_type_id);
+        if (!type) continue;
+
+        const sourceValue = type.extracted_name_source && record.extracted_data
+          ? record.extracted_data[type.extracted_name_source]
+          : null;
+
+        typeMap.set(record.policy_type_id, {
+          type,
+          displayName: sourceValue || type.name,
+          firstRecord: record
+        });
       }
     }
 
-    // Build result array
     const result = Array.from(typeMap.values()).map(item => ({
       ...item.type,
       display_name: item.displayName,

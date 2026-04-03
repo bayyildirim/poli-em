@@ -1004,7 +1004,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 <iframe src={`${record.template_file_url || record.file_url}${pdfSearchText ? `#search=${encodeURIComponent(pdfSearchText)}` : ''}`} className="w-full h-full rounded-lg border border-border bg-white" title="Poliçe PDF" />
               </div>
             )}
-            <div className={showPdf ? 'w-96 shrink-0 overflow-y-auto space-y-5 pr-1' : 'space-y-5'}>
+            <div className={showPdf ? 'w-[30rem] xl:w-[34rem] shrink-0 overflow-y-auto space-y-5 pr-1' : 'space-y-5'}>
               {renderEditableFields()}
               <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl space-y-3">
                 <div className="flex items-center gap-2 text-purple-800">

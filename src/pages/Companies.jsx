@@ -562,38 +562,7 @@ export default function Companies() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
-        <div className="space-y-6 min-w-0">
-          {showCategoryManager && (
-            <Card className="border-primary/20 bg-primary/5">
-              <CardHeader>
-                <CardTitle className="text-base">Ana Türler Yönetimi (Global)</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <MainCategoryManager
-                  mainCategories={mainCategories}
-                  allPolicyTypes={policyTypes}
-                  onCategoriesChange={saveMainCategories}
-                />
-              </CardContent>
-            </Card>
-          )}
-
-          {showZeyilManager && (
-            <Card className="border-primary/20 bg-primary/5">
-              <CardHeader>
-                <CardTitle className="text-base">Poliçe/Zeyil Tanımları (Global)</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ZeyilTypeManager
-                  zeyilTypes={zeyilTypes}
-                  onTypesChange={saveZeyilTypes}
-                />
-              </CardContent>
-            </Card>
-          )}
-
-          <div className="space-y-3">
+      <div className="space-y-3">
             {companies.length === 0 && (
               <div className="text-center py-16 text-muted-foreground">
                 <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
@@ -623,16 +592,6 @@ export default function Companies() {
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openTypeModal(c);
-                        }}
-                      >
-                        <Plus className="w-4 h-4 mr-1" /> Tür Ekle
-                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -741,12 +700,6 @@ export default function Companies() {
               );
             })}
           </div>
-        </div>
-
-        <div className="min-w-0">
-          <DetectedTypesPanel types={detectedTypes} />
-        </div>
-      </div>
 
       {/* Company Modal */}
       <Dialog open={showCompanyModal} onOpenChange={setShowCompanyModal}>

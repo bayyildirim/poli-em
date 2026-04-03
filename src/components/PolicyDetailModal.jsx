@@ -60,7 +60,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   const currentRecordId = record?.id;
   const currentRecordFileUrl = record?.template_file_url || record?.file_url;
-  const canPersistTemplateChanges = !isTemplateMode || Boolean(record?.id === initialRecord?.id);
+  const canPersistTemplateChanges = !isTemplateMode || Boolean(record?.id && record?.id === initialRecord?.id);
 
   const findLinkedPolicyRecord = async () => {
     if (!isTemplateMode || !record?.company_id) return null;
@@ -495,10 +495,27 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     setSavingPrompt(true);
     try {
       const valueToSave = aiPrompt.trim() || null;
+      let nextRecord = { ...record, ai_prompt: valueToSave };
+
       if (canPersistTemplateChanges) {
         await entityAPI.update(record.id, { ai_prompt: valueToSave });
+      } else if (isTemplateMode) {
+        const linkedRecord = await findLinkedPolicyRecord();
+        if (!linkedRecord?.id) {
+          toast.error('Bu şablon için kaydedilecek bağlı kayıt bulunamadı.');
+          return;
+        }
+        await base44.entities.PolicyRecord.update(linkedRecord.id, { ai_prompt: valueToSave });
+        nextRecord = {
+          ...nextRecord,
+          policy_type_id: linkedRecord.policy_type_id || nextRecord.policy_type_id,
+          policy_type_name: linkedRecord.policy_type_name || nextRecord.policy_type_name,
+          document_type: linkedRecord.document_type || nextRecord.document_type,
+          zeyil_type: linkedRecord.zeyil_type || nextRecord.zeyil_type
+        };
       }
-      setRecord({ ...record, ai_prompt: valueToSave });
+
+      setRecord(nextRecord);
       toast.success('Yapay zeka notu kaydedildi');
       if (onRefresh) onRefresh();
     } catch (e) {
@@ -513,6 +530,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     try {
       const newData = { ...record.extracted_data, ...fieldValues };
       const newPrompt = aiPrompt.trim() || null;
+      let nextRecord = { ...record, extracted_data: newData, ai_prompt: newPrompt };
 
       if (canPersistTemplateChanges) {
         await entityAPI.update(record.id, {
@@ -521,9 +539,28 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           document_type: record.document_type || null,
           zeyil_type: record.zeyil_type || null
         });
+      } else if (isTemplateMode) {
+        const linkedRecord = await findLinkedPolicyRecord();
+        if (!linkedRecord?.id) {
+          toast.error('Bu şablon için kaydedilecek bağlı kayıt bulunamadı.');
+          return;
+        }
+        await base44.entities.PolicyRecord.update(linkedRecord.id, {
+          extracted_data: newData,
+          ai_prompt: newPrompt,
+          document_type: record.document_type || null,
+          zeyil_type: record.zeyil_type || null
+        });
+        nextRecord = {
+          ...nextRecord,
+          policy_type_id: linkedRecord.policy_type_id || nextRecord.policy_type_id,
+          policy_type_name: linkedRecord.policy_type_name || nextRecord.policy_type_name,
+          document_type: linkedRecord.document_type || nextRecord.document_type,
+          zeyil_type: linkedRecord.zeyil_type || nextRecord.zeyil_type
+        };
       }
 
-      setRecord(prev => ({ ...prev, extracted_data: newData, ai_prompt: newPrompt }));
+      setRecord(nextRecord);
       setEditingField(null);
 
       toast.success(isTemplateMode ? 'Referans şablon güncellendi ve tüm değişiklikler kaydedildi' : 'Tüm değişiklikler kaydedildi');

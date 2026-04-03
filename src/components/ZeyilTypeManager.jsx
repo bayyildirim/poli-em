@@ -96,7 +96,7 @@ export default function ZeyilTypeManager({ zeyilTypes = [], onTypesChange }) {
                       </div>
                       <div>
                         <div className="font-medium uppercase">{type}</div>
-                        <div className="text-xs text-muted-foreground uppercase">ANA TÜR • EŞLEŞEN ALT TÜR: {aliases.length}</div>
+                        <div className="text-xs text-muted-foreground uppercase">ANA ZEYİL TÜRÜ • EŞLEŞEN ALT TÜR: {aliases.length}</div>
                       </div>
                       {isOpen ? <ChevronDown className="w-4 h-4 text-muted-foreground ml-auto" /> : <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto" />}
                     </button>

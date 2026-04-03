@@ -41,7 +41,7 @@ export default function DetectedTypesPanel({ types, mainTypes = [], onAssignType
                   onValueChange={(value) => setSelectedTargets((prev) => ({ ...prev, [item.id]: value }))}
                 >
                   <SelectTrigger className="h-8 text-xs bg-white">
-                    <SelectValue placeholder="Ana tür seç" />
+                    <SelectValue placeholder="Ana zeyil türü seç" />
                   </SelectTrigger>
                   <SelectContent>
                     {mainTypes.map((type) => (
@@ -57,7 +57,7 @@ export default function DetectedTypesPanel({ types, mainTypes = [], onAssignType
                     onClick={() => selectedTargets[item.id] && onAssignType?.(item.value, selectedTargets[item.id])}
                     disabled={!selectedTargets[item.id]}
                   >
-                    Ana türe ata
+                    Ana zeyil türüne ata
                   </Button>
                   <Button
                     size="sm"

@@ -55,6 +55,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   const currentRecordId = record?.id;
   const currentRecordFileUrl = record?.template_file_url || record?.file_url;
+  const canPersistTemplateChanges = !isTemplateMode || Boolean(record?.id === initialRecord?.id);
 
   const findLinkedPolicyRecord = async () => {
     if (!isTemplateMode || !record?.company_id) return null;
@@ -452,7 +453,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const handleSaveFieldValue = async (key) => {
     try {
       const newData = { ...record.extracted_data, [key]: fieldValues[key] };
-      if (!isTemplateMode || currentRecordId === record.id) {
+      if (canPersistTemplateChanges) {
         await entityAPI.update(record.id, { extracted_data: newData });
       }
       setRecord({ ...record, extracted_data: newData });
@@ -471,7 +472,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const newZeyilType = zeyilValue.trim() || null;
       const newDocumentType = newZeyilType ? 'Zeyil' : 'Poliçe';
       const newData = { ...record.extracted_data, police_zeyil_adi: newZeyilType || 'Poliçe' };
-      await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newZeyilType });
+      if (canPersistTemplateChanges) {
+        await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newZeyilType });
+      }
       setRecord({ ...record, extracted_data: newData, document_type: newDocumentType, zeyil_type: newZeyilType });
       setEditingZeyil(false);
       toast.success('Zeyil güncellendi');
@@ -487,7 +490,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     setSavingPrompt(true);
     try {
       const valueToSave = aiPrompt.trim() || null;
-      if (!isTemplateMode || currentRecordId === record.id) {
+      if (canPersistTemplateChanges) {
         await entityAPI.update(record.id, { ai_prompt: valueToSave });
       }
       setRecord({ ...record, ai_prompt: valueToSave });
@@ -506,7 +509,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const newData = { ...record.extracted_data, ...fieldValues };
       const newPrompt = aiPrompt.trim() || null;
 
-      if (!isTemplateMode || currentRecordId === record.id) {
+      if (canPersistTemplateChanges) {
         await entityAPI.update(record.id, {
           extracted_data: newData,
           ai_prompt: newPrompt,
@@ -761,7 +764,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         zeyil_type: record.zeyil_type || null
       };
       if (!isTemplateMode) updatePayload.extraction_status = 'pending';
-      if (!isTemplateMode || currentRecordId === record.id) {
+      if (canPersistTemplateChanges) {
         await entityAPI.update(record.id, updatePayload);
       }
 
@@ -843,7 +846,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       typeName = selectedType?.name || null;
                     }
 
-                    if (!isTemplateMode || currentRecordId === record.id) {
+                    if (canPersistTemplateChanges) {
                       await entityAPI.update(record.id, { policy_type_id: typeId, policy_type_name: typeName });
                     }
                     setRecord({ ...record, policy_type_id: typeId, policy_type_name: typeName });
@@ -890,7 +893,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                         ? (nextZeyilType || (currentExtractedValue && currentExtractedValue.toLocaleLowerCase('tr-TR') !== 'poliçe' ? currentExtractedValue : ''))
                         : (newDocumentType === 'Poliçe' ? 'Poliçe' : '')
                     };
-                    if (!isTemplateMode || currentRecordId === record.id) {
+                    if (canPersistTemplateChanges) {
                       await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType });
                     }
                     setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType }));
@@ -930,7 +933,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       const newValue = val === 'none' ? null : val;
                       const newDocumentType = newValue ? 'Zeyil' : 'Poliçe';
                       const newData = { ...record.extracted_data, police_zeyil_adi: newValue || 'Poliçe' };
-                      if (!isTemplateMode || currentRecordId === record.id) {
+                      if (canPersistTemplateChanges) {
                         await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
                       }
                       setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue }));

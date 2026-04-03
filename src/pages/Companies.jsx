@@ -631,8 +631,8 @@ export default function Companies() {
                           </h4>
                           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                             {policyTemplates.filter(t => t.company_id === c.id).map(template => {
-                              const effectiveDocumentType = template.document_type || null;
-                              const effectiveZeyilType = template.zeyil_type || null;
+                              const effectiveDocumentType = template.document_type || matchedPolicyRecord?.document_type || null;
+                              const effectiveZeyilType = template.zeyil_type || matchedPolicyRecord?.zeyil_type || null;
                               const hasDocumentType = Boolean(effectiveDocumentType);
                               const hasZeyilType = effectiveDocumentType === 'Zeyil' ? Boolean(effectiveZeyilType) : true;
                               const isComplete = hasDocumentType && hasZeyilType;

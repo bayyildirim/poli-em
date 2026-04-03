@@ -68,6 +68,7 @@ export default function Policies() {
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterYear, setFilterYear] = useState('all');
   const [filterMonth, setFilterMonth] = useState('all');
+  const [filterDocumentType, setFilterDocumentType] = useState('all');
   const [filterZeyil, setFilterZeyil] = useState('all');
   const [filterAudit, setFilterAudit] = useState('all');
   const [sortField, setSortField] = useState('created_date');
@@ -503,6 +504,14 @@ export default function Policies() {
       }
       if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
       if (filterStatus !== 'all' && filterStatus !== 'incomplete' && r.extraction_status !== filterStatus) return false;
+      if (filterDocumentType !== 'all') {
+        const documentTypeVal = String(r.document_type || '').trim();
+        if (filterDocumentType === '__empty__') {
+          if (documentTypeVal !== '') return false;
+        } else if (documentTypeVal !== filterDocumentType) {
+          return false;
+        }
+      }
       if (filterZeyil !== 'all') {
         const zeyilVal = String(r.zeyil_type || '').trim();
         if (filterZeyil === '__empty__') {
@@ -569,7 +578,7 @@ export default function Policies() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate]);
 
   // Sayfa değişince seçimleri temizle
   useEffect(() => {
@@ -965,12 +974,23 @@ export default function Policies() {
                 ))}
               </SelectContent>
             </Select>
-            <Select value={filterZeyil} onValueChange={setFilterZeyil}>
-              <SelectTrigger className="w-44">
-                <SelectValue placeholder="POLİÇE/ZEYİL" />
+            <Select value={filterDocumentType} onValueChange={setFilterDocumentType}>
+              <SelectTrigger className="w-36">
+                <SelectValue placeholder="Poliçe" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">POLİÇE/ZEYİL</SelectItem>
+                <SelectItem value="all">Tüm Belgeler</SelectItem>
+                <SelectItem value="Poliçe">Poliçe</SelectItem>
+                <SelectItem value="Zeyil">Zeyil</SelectItem>
+                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={filterZeyil} onValueChange={setFilterZeyil}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Zeyil" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Zeyiller</SelectItem>
                 <SelectItem value="__empty__">Boş Olanlar</SelectItem>
                 {Object.keys(zeyilTypeGroups)
                   .sort((a, b) => a.localeCompare(b, 'tr'))

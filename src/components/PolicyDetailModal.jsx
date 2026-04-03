@@ -768,7 +768,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                      document_type: newDocumentType,
                      zeyil_type: nextZeyilType
                    });
-                   setRecord({ ...record, extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType });
+                   setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType }));
+                   setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
                    toast.success('Belge türü güncellendi');
                    if (onRefresh) onRefresh();
                    } catch (e) {
@@ -804,7 +805,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                      const newDocumentType = newValue ? 'Zeyil' : 'Poliçe';
                      const newData = { ...record.extracted_data, police_zeyil_adi: newValue || 'Poliçe' };
                      await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
-                     setRecord({ ...record, extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
+                     setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue }));
+                     setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
                      toast.success('Zeyil türü güncellendi');
                      if (onRefresh) onRefresh();
                    } catch (e) {

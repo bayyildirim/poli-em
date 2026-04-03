@@ -654,9 +654,10 @@ export default function Companies() {
                               const inferredZeyilType = effectiveZeyilType || (inferredDocumentType === 'Zeyil'
                                 ? (template.extracted_data?.police_zeyil_adi || matchedPolicyRecord?.extracted_data?.police_zeyil_adi || null)
                                 : null);
+                              const hasPolicyType = Boolean(template.policy_type_id || matchedPolicyRecord?.policy_type_id);
                               const hasDocumentType = Boolean(inferredDocumentType);
                               const hasZeyilType = inferredDocumentType === 'Zeyil' ? Boolean(inferredZeyilType) : true;
-                              const isComplete = hasDocumentType && hasZeyilType;
+                              const isComplete = hasPolicyType && hasDocumentType && hasZeyilType;
                               const templateRecordToOpen = matchedPolicyRecord
                                 ? {
                                     ...matchedPolicyRecord,
@@ -694,6 +695,9 @@ export default function Companies() {
                                     )}
                                   </div>
                                   <div className="mt-2 flex flex-wrap gap-2">
+                                    <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${hasPolicyType ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
+                                      Ana Tür: {(template.policy_type_name || matchedPolicyRecord?.policy_type_name || 'Eksik')}
+                                    </span>
                                     <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${hasDocumentType ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
                                       Belge Türü: {inferredDocumentType || 'Eksik'}
                                     </span>

@@ -530,6 +530,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     police_zeyil_adi: 'POLİÇE/ZEYİL',
     baslangic_tarihi: 'BAŞLANGIÇ',
     başlangıç_tarihi: 'BAŞLANGIÇ',
+    baslangıç_tarihi: 'BAŞLANGIÇ',
+    başlagıç_tarihi: 'BAŞLANGIÇ',
     bitis_tarihi: 'BİTİŞ',
     bitiş_tarihi: 'BİTİŞ',
     adi_soyadi: 'SİGORTALI',
@@ -537,12 +539,23 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     sigortali_adi: 'SİGORTALI',
     sigortalı_adı: 'SİGORTALI',
     police_no: 'POLİÇE NO',
+    policeno: 'POLİÇE NO',
+    yenileme_no: 'POLİÇE NO',
+    zeyil_no: 'POLİÇE NO',
+    ürün_no: 'POLİÇE NO',
+    urun_no: 'POLİÇE NO',
+    yenileme: 'POLİÇE NO',
+    zeyil: 'POLİÇE NO',
+    ürünno: 'POLİÇE NO',
+    urunno: 'POLİÇE NO',
     plaka: 'PLAKA',
     arac_plaka: 'PLAKA',
     araç_plaka: 'PLAKA',
     brüt_prim: 'BRÜT PRİM',
+    brut_prim: 'BRÜT PRİM',
     prim: 'PRİM',
     düzenleme_tarihi: 'DÜZENLEME TARİHİ',
+    duzenleme_tarihi: 'DÜZENLEME TARİHİ',
     para_birimi: 'PARA BİRİMİ',
     kur: 'KUR',
     description: 'AÇIKLAMA / TANIMLANAN BÖLGE',
@@ -613,11 +626,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   }
 
   if (record.extracted_data) {
+    const seenLabels = new Set([...standardFieldsToDisplay, ...otherFieldsToDisplay].map(field => field.label));
     Object.keys(record.extracted_data).forEach(k => {
       const actualKey = policeNoVariants.includes(k.toLowerCase()) ? 'police_no' : k;
-      if (!addedKeys.has(actualKey)) {
-        otherFieldsToDisplay.push({ key: actualKey, label: getFieldLabel(actualKey) });
+      const normalizedLabel = getFieldLabel(actualKey);
+      if (!addedKeys.has(actualKey) && !seenLabels.has(normalizedLabel)) {
+        otherFieldsToDisplay.push({ key: actualKey, label: normalizedLabel });
         addedKeys.add(actualKey);
+        seenLabels.add(normalizedLabel);
       }
     });
   }

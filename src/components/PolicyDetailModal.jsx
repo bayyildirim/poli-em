@@ -721,48 +721,86 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                    </Select>
                    </div>
 
-                   <div className={`p-2.5 border rounded-lg shadow-sm ${getColorForKey('document_type')}`}>
-              <p className="text-[11px] font-semibold opacity-60 mb-1">POLİÇE</p>
-              <p className="font-semibold text-sm">{record.document_type || 'Veri Yok'}</p>
-            </div>
+                   <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('document_type')}`}>
+                   <div className="flex items-center justify-between mb-1">
+                   <p className="text-[11px] font-semibold opacity-60">BELGE TÜRÜ</p>
+                   </div>
+                   <Select
+                   value={record.document_type || 'none'}
+                   disabled={savingZeyil}
+                   onValueChange={async (val) => {
+                   setSavingZeyil(true);
+                   try {
+                   const newDocumentType = val === 'none' ? null : val;
+                   const shouldClearZeyil = newDocumentType !== 'Zeyil';
+                   const nextZeyilType = shouldClearZeyil ? null : record.zeyil_type;
+                   const newData = {
+                     ...record.extracted_data,
+                     police_zeyil_adi: newDocumentType === 'Zeyil' ? (nextZeyilType || record.extracted_data?.police_zeyil_adi || '') : 'Poliçe'
+                   };
+                   await entityAPI.update(record.id, {
+                     extracted_data: newData,
+                     document_type: newDocumentType,
+                     zeyil_type: nextZeyilType
+                   });
+                   setRecord({ ...record, extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType });
+                   toast.success('Belge türü güncellendi');
+                   if (onRefresh) onRefresh();
+                   } catch (e) {
+                   toast.error('Hata: ' + e.message);
+                   } finally {
+                   setSavingZeyil(false);
+                   }
+                   }}
+                   >
+                   <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
+                   <SelectValue placeholder="Seçiniz..." />
+                   </SelectTrigger>
+                   <SelectContent>
+                   <SelectItem value="none">(Boş)</SelectItem>
+                   <SelectItem value="Poliçe">Poliçe</SelectItem>
+                   <SelectItem value="Zeyil">Zeyil</SelectItem>
+                   </SelectContent>
+                   </Select>
+                   </div>
 
-            {record.document_type === 'Zeyil' && (
-              <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('zeyil')}`}>
-                <div className="flex items-center justify-between mb-1">
-                  <p className="text-[11px] font-semibold opacity-60">ZEYİL TÜRÜ</p>
-                </div>
-                <Select
-                  value={record.zeyil_type || 'none'}
-                  disabled={savingZeyil}
-                  onValueChange={async (val) => {
-                    setSavingZeyil(true);
-                    try {
-                      const newValue = val === 'none' ? null : val;
-                      const newDocumentType = newValue ? 'Zeyil' : 'Poliçe';
-                      const newData = { ...record.extracted_data, police_zeyil_adi: newValue || 'Poliçe' };
-                      await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
-                      setRecord({ ...record, extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
-                      toast.success('Zeyil türü güncellendi');
-                      if (onRefresh) onRefresh();
-                    } catch (e) {
-                      toast.error('Hata: ' + e.message);
-                    } finally {
-                      setSavingZeyil(false);
-                    }
-                  }}
-                >
-                  <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
-                    <SelectValue placeholder="Seçiniz..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">(Boş)</SelectItem>
-                    {zeyilTypes.map(zt => (
-                      <SelectItem key={zt} value={zt}>{zt}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+                   {record.document_type === 'Zeyil' && (
+                   <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('zeyil')}`}>
+                   <div className="flex items-center justify-between mb-1">
+                   <p className="text-[11px] font-semibold opacity-60">ZEYİL TÜRÜ</p>
+                   </div>
+                   <Select
+                   value={record.zeyil_type || 'none'}
+                   disabled={savingZeyil}
+                   onValueChange={async (val) => {
+                   setSavingZeyil(true);
+                   try {
+                     const newValue = val === 'none' ? null : val;
+                     const newDocumentType = newValue ? 'Zeyil' : 'Poliçe';
+                     const newData = { ...record.extracted_data, police_zeyil_adi: newValue || 'Poliçe' };
+                     await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
+                     setRecord({ ...record, extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
+                     toast.success('Zeyil türü güncellendi');
+                     if (onRefresh) onRefresh();
+                   } catch (e) {
+                     toast.error('Hata: ' + e.message);
+                   } finally {
+                     setSavingZeyil(false);
+                   }
+                   }}
+                   >
+                   <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
+                   <SelectValue placeholder="Seçiniz..." />
+                   </SelectTrigger>
+                   <SelectContent>
+                   <SelectItem value="none">(Boş)</SelectItem>
+                   {zeyilTypes.map(zt => (
+                     <SelectItem key={zt} value={zt}>{zt}</SelectItem>
+                   ))}
+                   </SelectContent>
+                   </Select>
+                   </div>
+                   )}
 
                    {standardFieldsToDisplay.map(renderField)}
           </div>

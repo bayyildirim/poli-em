@@ -207,19 +207,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const maxNum = existingNumbers.length > 0 ? Math.max(...existingNumbers) : 0;
       const newNumber = `SBL-${String(maxNum + 1).padStart(3, '0')}`;
 
-      let finalFileUrl = record.file_url;
-      if (!record.template_file_url && !isTemplateMode) {
-        try {
-          const res = await base44.functions.invoke('saveTemplateFile', { record_id: record.id });
-          if (res.data?.success) {
-            finalFileUrl = res.data.template_file_url;
-            await entityAPI.update(record.id, { template_file_url: finalFileUrl });
-          }
-        } catch (e) {
-          console.error('Failed to save permanent template file', e);
+      let finalFileUrl = record.template_file_url;
+      if (!finalFileUrl) {
+        const res = await base44.functions.invoke('saveTemplateFile', { record_id: record.id });
+        if (!res.data?.success || !res.data?.template_file_url) {
+          throw new Error(res.data?.error || 'Şablon PDF kopyası oluşturulamadı');
         }
-      } else if (record.template_file_url) {
-        finalFileUrl = record.template_file_url;
+        finalFileUrl = res.data.template_file_url;
+        await base44.entities.PolicyRecord.update(record.id, { template_file_url: finalFileUrl });
       }
 
       await base44.entities.PolicyTemplate.create({

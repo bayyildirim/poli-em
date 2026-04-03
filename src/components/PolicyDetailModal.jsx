@@ -142,6 +142,22 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
     .replace(/[^a-z0-9]/g, '');
 
+  const getDerivedDocumentType = (sourceRecord) => {
+    const rawValue = String(sourceRecord?.document_type || sourceRecord?.extracted_data?.police_zeyil_adi || '').trim();
+    const normalizedValue = normalizeText(rawValue);
+    if (!normalizedValue) return null;
+    if (['police', 'policee', 'policepolice', 'policepoliçe', 'policebelgesi', 'poliçe'].includes(normalizedValue)) {
+      return 'Poliçe';
+    }
+    return 'Zeyil';
+  };
+
+  const getDerivedZeyilType = (sourceRecord) => {
+    const documentType = getDerivedDocumentType(sourceRecord);
+    if (documentType !== 'Zeyil') return null;
+    return sourceRecord?.zeyil_type || sourceRecord?.extracted_data?.police_zeyil_adi || null;
+  };
+
   const handleToggleTemplate = async () => {
     setIsTogglingTemplate(true);
     try {
@@ -286,14 +302,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
         } else if (isTemplateMode && targetRecord) {
-          const normalizedPoliceZeyil = String(targetRecord.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
-          const derivedDocumentType = targetRecord.document_type || (['poliçe', 'police'].includes(normalizedPoliceZeyil) ? 'Poliçe' : (normalizedPoliceZeyil ? 'Zeyil' : record.document_type));
           const mergedTemplateRecord = {
             ...record,
             policy_type_id: targetRecord.policy_type_id || record.policy_type_id,
             policy_type_name: targetRecord.policy_type_name || record.policy_type_name,
-            document_type: derivedDocumentType,
-            zeyil_type: targetRecord.zeyil_type || record.zeyil_type,
+            document_type: targetRecord.document_type || getDerivedDocumentType(targetRecord) || getDerivedDocumentType(record),
+            zeyil_type: targetRecord.zeyil_type || getDerivedZeyilType(targetRecord) || record.zeyil_type,
             extracted_data: targetRecord.extracted_data || record.extracted_data,
             ai_prompt: targetRecord.ai_prompt || record.ai_prompt
           };
@@ -374,14 +388,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
         } else if (isTemplateMode && targetRecord) {
-          const normalizedPoliceZeyil = String(targetRecord.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
-          const derivedDocumentType = targetRecord.document_type || (['poliçe', 'police'].includes(normalizedPoliceZeyil) ? 'Poliçe' : (normalizedPoliceZeyil ? 'Zeyil' : record.document_type));
           const mergedTemplateRecord = {
             ...record,
             policy_type_id: targetRecord.policy_type_id || record.policy_type_id,
             policy_type_name: targetRecord.policy_type_name || record.policy_type_name,
-            document_type: derivedDocumentType,
-            zeyil_type: targetRecord.zeyil_type || record.zeyil_type,
+            document_type: targetRecord.document_type || getDerivedDocumentType(targetRecord) || getDerivedDocumentType(record),
+            zeyil_type: targetRecord.zeyil_type || getDerivedZeyilType(targetRecord) || record.zeyil_type,
             extracted_data: targetRecord.extracted_data || record.extracted_data,
             ai_prompt: targetRecord.ai_prompt || record.ai_prompt
           };
@@ -870,7 +882,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                    <p className="text-[11px] font-semibold opacity-60">BELGE TÜRÜ</p>
                    </div>
                    <Select
-                   value={record.document_type || 'none'}
+                   value={record.document_type || getDerivedDocumentType(record) || 'none'}
                    disabled={savingZeyil}
                    onValueChange={async (val) => {
                    setSavingZeyil(true);
@@ -913,7 +925,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                    </Select>
                    </div>
 
-                   {record.document_type === 'Zeyil' && (
+                   {(record.document_type || getDerivedDocumentType(record)) === 'Zeyil' && (
                    <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('zeyil')}`}>
                    <div className="flex items-center justify-between mb-1">
                    <p className="text-[11px] font-semibold opacity-60">ZEYİL TÜRÜ</p>
@@ -1162,7 +1174,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           {/* Extracted Data */}
           {renderEditableFields()}
 
-          {record.document_type === 'Zeyil' && (
+          {(record.document_type || getDerivedDocumentType(record)) === 'Zeyil' && (
             <div className="grid grid-cols-1 gap-2">
               <div className={`p-2.5 border rounded-lg shadow-sm ${getColorForKey('zeyil_type')}`}>
                 <p className="text-[11px] font-semibold opacity-60 mb-1">ZEYİL TÜRÜ</p>

@@ -585,10 +585,9 @@ JSON:
       }
     }
 
-    // force_reextract_all varsa şablon varsa onun file_url'ini kullan
-    if (force_reextract_all && matchedTemplate && (matchedTemplate.template_file_url || matchedTemplate.file_url)) {
-      file_url = matchedTemplate.template_file_url || matchedTemplate.file_url;
-    }
+    // force_reextract_all durumunda bile HER ZAMAN poliçenin kendi PDF'ini kullan
+    // Şablon PDF'i başka birinin poliçesi olabilir, kişisel veriler yanlış çıkar
+    // file_url değiştirilmez — poliçenin orijinal PDF'i kullanılır
 
     const missingFields = fields.filter((field) => !hasMeaningfulValue(getExistingFieldValue(existingData, field.key)));
     const shouldExtractCurrencyFields = !hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi')) || !hasMeaningfulValue(getExistingFieldValue(existingData, 'kur'));
@@ -713,9 +712,31 @@ JSON:
           }
         }
 
+        // Kişisel veriler şablondan ALINMAZ — sadece yapısal/format bilgisi gönderilir
+        const PERSONAL_DATA_KEYS = new Set([
+          'adi_soyadi', 'adı_soyadı', 'sigortali_adi', 'sigortalı_adi', 'sigortalı_adı',
+          'police_no', 'policeno', 'yenileme_no', 'zeyil_no', 'ürün_no', 'yenileme', 'zeyil', 'ürünno', 'urun_no', 'urunno',
+          'plaka', 'arac_plaka', 'araç_plaka',
+          'prim', 'brüt_prim', 'brut_prim', 'prim_tutarı',
+          'baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi',
+          'bitis_tarihi', 'bitiş_tarihi',
+          'düzenleme_tarihi', 'duzenleme_tarihi',
+          'para_birimi', 'kur'
+        ]);
+
         if (matchingTemplate && matchingTemplate.extracted_data) {
-          referenceInfo = `\n\nÖRNEK REFERANS VERİ (Bu şirket ve poliçe başlığı için onaylanmış TEK referans şablon. Lütfen veri çıkarma formatı olarak SADECE bu örneği rehber al):\n`;
-          referenceInfo += `\n${JSON.stringify(matchingTemplate.extracted_data, null, 2)}\n\n`;
+          // Şablondan sadece yapısal bilgileri al (alan adları ve veri tipleri), kişisel verileri çıkar
+          const structuralData = {};
+          for (const [key, value] of Object.entries(matchingTemplate.extracted_data)) {
+            if (PERSONAL_DATA_KEYS.has(key)) {
+              // Kişisel veri — sadece alan adını ve veri tipini göster, değeri gösterme
+              structuralData[key] = typeof value === 'number' ? '(sayısal değer)' : typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? '(YYYY-MM-DD tarih)' : '(metin)';
+            } else {
+              structuralData[key] = value;
+            }
+          }
+          referenceInfo = `\n\nREFERANS ŞABLON FORMAT BİLGİSİ (Bu şirket ve poliçe başlığı için onaylanmış referans şablon. Sadece alan yapısını ve formatı rehber al. Kişisel verileri KESİNLİKLE bu şablondan kopyalama, HER ZAMAN işlediğin PDF'den çıkar):\n`;
+          referenceInfo += `\n${JSON.stringify(structuralData, null, 2)}\n\n`;
 
           // Şablonun AI notunu kullan (eğer poliçenin özel notu yoksa)
           if (matchingTemplate.ai_prompt && !finalAiPrompt) {
@@ -737,7 +758,7 @@ JSON:
 
     const customNote = finalAiPrompt ? `\n\n⚠️ BU POLİÇE İÇİN ÖZEL TALİMAT (öncelikli uygula):\n${finalAiPrompt}` : '';
 
-    const prompt = `Sigorta poliçesi PDF'inden sadece eksik alanları çıkar:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\n\nKurallar:\n- Sadece listelenen alanları döndür\n- Tutarlarda sadece sayısal değer ver\n- Tarihler YYYY-MM-DD olsun\n- Bulamazsan null döndür\n- Yorum ekleme, sadece JSON dön`;
+    const prompt = `Sigorta poliçesi PDF'inden sadece eksik alanları çıkar:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\n\nKurallar:\n- Sadece listelenen alanları döndür\n- Tutarlarda sadece sayısal değer ver\n- Tarihler YYYY-MM-DD olsun\n- Bulamazsan null döndür\n- Yorum ekleme, sadece JSON dön\n- ⚠️ KRİTİK: Sigortalı adı, poliçe numarası, plaka, prim tutarları ve tarihler gibi kişisel/poliçeye özel veriler KESİNLİKLE referans şablondan kopyalanmamalı. Bu değerler SADECE işlediğin PDF belgesinden çıkarılmalıdır.`;
 
     const responseProperties = { ...properties };
     const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği', 'Satış'];

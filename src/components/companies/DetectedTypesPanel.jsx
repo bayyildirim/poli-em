@@ -1,4 +1,4 @@
-import { AlertCircle, Tag, Trash2 } from 'lucide-react';
+import { AlertCircle, Tag, Trash2, ExternalLink } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,6 +32,22 @@ export default function DetectedTypesPanel({ types, mainTypes = [], onAssignType
                   <p className="text-xs text-muted-foreground mt-1 break-words">
                     Örnek: {item.examples.join(', ')}
                   </p>
+                )}
+                {item.files?.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {item.files.map((file) => (
+                      <a
+                        key={file.url}
+                        href={file.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        {file.name}
+                      </a>
+                    ))}
+                  </div>
                 )}
               </div>
 

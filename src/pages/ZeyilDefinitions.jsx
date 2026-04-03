@@ -157,13 +157,20 @@ export default function ZeyilDefinitions() {
         id: normalizedValue,
         value: rawValue,
         count: 0,
-        examples: []
+        examples: [],
+        files: []
       };
 
       existing.count += 1;
       const example = record.file_name || record.company_name || '';
       if (example && existing.examples.length < 2 && !existing.examples.includes(example)) {
         existing.examples.push(example);
+      }
+      if (record.file_url && existing.files.length < 2 && !existing.files.some((file) => file.url === record.file_url)) {
+        existing.files.push({
+          name: record.file_name || 'Poliçe dosyası',
+          url: record.file_url
+        });
       }
       acc.set(normalizedValue, existing);
       return acc;

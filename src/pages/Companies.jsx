@@ -657,15 +657,9 @@ export default function Companies() {
                           </h4>
                           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                             {policyTemplates.filter(t => t.company_id === c.id).map(template => {
-                              const rawDocumentType = template.document_type;
-                              const fallbackDocumentType = template.extracted_data?.police_zeyil_adi;
-                              const normalizedFallbackDocumentType = String(fallbackDocumentType || '').trim().toLocaleLowerCase('tr-TR');
-                              const derivedDocumentType = fallbackDocumentType
-                                ? (normalizedFallbackDocumentType === 'poliçe' || normalizedFallbackDocumentType === 'police' ? 'Poliçe' : 'Zeyil')
-                                : null;
-                              const effectiveDocumentType = rawDocumentType || derivedDocumentType;
-                              const effectiveZeyilType = template.zeyil_type || (effectiveDocumentType === 'Zeyil' ? fallbackDocumentType : null);
-                              const hasDocumentType = Boolean(rawDocumentType);
+                              const effectiveDocumentType = template.document_type || null;
+                              const effectiveZeyilType = template.zeyil_type || null;
+                              const hasDocumentType = Boolean(effectiveDocumentType);
                               const hasZeyilType = effectiveDocumentType === 'Zeyil' ? Boolean(effectiveZeyilType) : true;
                               const isComplete = hasDocumentType && hasZeyilType;
 
@@ -686,7 +680,7 @@ export default function Companies() {
                                   </div>
                                   <div className="mt-2 flex flex-wrap gap-2">
                                     <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${hasDocumentType ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
-                                      Belge Türü: {rawDocumentType || 'Eksik'}
+                                      Belge Türü: {effectiveDocumentType || 'Eksik'}
                                     </span>
                                     {effectiveDocumentType === 'Zeyil' && (
                                       <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${effectiveZeyilType ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>

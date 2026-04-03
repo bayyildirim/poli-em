@@ -208,10 +208,34 @@ const isStaleRerun = (record, rerunBatchId) => {
   return record?.rerun_batch_id !== rerunBatchId;
 };
 
+const REQUIRED_FIELDS_FOR_COMPLETION = [
+  'tanzim_tarihi',
+  'adi_soyadi',
+  'police_no',
+  'brüt_prim',
+];
+
+const checkRequiredFields = (data = {}) => {
+  const missing = [];
+  for (const key of REQUIRED_FIELDS_FOR_COMPLETION) {
+    const value = getExistingFieldValue(data, key);
+    if (!hasMeaningfulValue(value)) {
+      missing.push(key);
+    }
+  }
+  return missing;
+};
+
 const determineFinalStatus = async (base44, record, companyId, companyName, dataToSave, detectedTitle, policyTypeName) => {
   
   const finalTitleNorm = normalizeText(dataToSave.description || detectedTitle || '');
   if (!companyId) return { status: 'failed', error: 'Şirket bulunamadı.' };
+
+  // Zorunlu alanlar eksikse completed olamaz
+  const missingRequired = checkRequiredFields(dataToSave);
+  if (missingRequired.length > 0) {
+    return { status: 'failed', error: `Eksik zorunlu alanlar: ${missingRequired.join(', ')}` };
+  }
   
   const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ 
     company_id: companyId 

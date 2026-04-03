@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Settings2 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import MainCategoryManager from '@/components/MainCategoryManager';
+import MainCategoriesHeader from '@/components/main-categories/MainCategoriesHeader';
+import MainCategoriesStats from '@/components/main-categories/MainCategoriesStats';
 import { toast } from 'sonner';
 
 export default function MainCategories() {
@@ -76,15 +77,11 @@ export default function MainCategories() {
   }
 
   return (
-    <div className="p-6 max-w-[1200px] mx-auto">
+    <div className="p-6 max-w-[1200px] mx-auto space-y-6">
+      <MainCategoriesHeader />
+      <MainCategoriesStats count={Object.keys(mainCategories || {}).length} />
       <Card className="border-primary/20 bg-primary/5">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-xl">
-            <Settings2 className="w-5 h-5" />
-            Ana Türler Yönetimi
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="p-6">
           <MainCategoryManager
             mainCategories={mainCategories}
             allPolicyTypes={policyTypes}

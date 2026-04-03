@@ -58,31 +58,34 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   const findLinkedPolicyRecord = async () => {
     if (!isTemplateMode || !record?.company_id) return null;
-    const matches = await base44.entities.PolicyRecord.filter({ company_id: record.company_id }, '-updated_date', 200);
+    const matches = await base44.entities.PolicyRecord.filter({ company_id: record.company_id }, '-updated_date', 500);
     const templateDescription = normalizeText(record?.extracted_data?.description);
     const templatePolicyNo = normalizeText(record?.extracted_data?.police_no);
     const templatePlate = normalizeText(record?.extracted_data?.plaka || record?.extracted_data?.arac_plaka);
 
-    const exactMatch = (matches || []).find(item => {
+    const scoredMatches = (matches || []).map((item) => {
       const itemDescription = normalizeText(item?.extracted_data?.description);
       const itemPolicyNo = normalizeText(item?.extracted_data?.police_no);
       const itemPlate = normalizeText(item?.extracted_data?.plaka || item?.extracted_data?.arac_plaka);
+      let score = 0;
 
-      const sameDescription = templateDescription && itemDescription && itemDescription === templateDescription;
-      const samePolicyNo = templatePolicyNo && itemPolicyNo && itemPolicyNo === templatePolicyNo;
-      const samePlate = templatePlate && itemPlate && itemPlate === templatePlate;
+      if (templateDescription && itemDescription) {
+        if (itemDescription === templateDescription) score += 100;
+        else if (itemDescription.includes(templateDescription) || templateDescription.includes(itemDescription)) score += 60;
 
-      return sameDescription || samePolicyNo || (samePlate && sameDescription);
-    });
+        const templateWords = templateDescription.match(/[a-z0-9]+/g) || [];
+        const itemWords = new Set(itemDescription.match(/[a-z0-9]+/g) || []);
+        const commonWords = templateWords.filter(word => word.length > 3 && itemWords.has(word)).length;
+        score += commonWords * 8;
+      }
 
-    if (exactMatch) return exactMatch;
+      if (templatePolicyNo && itemPolicyNo && itemPolicyNo === templatePolicyNo) score += 120;
+      if (templatePlate && itemPlate && itemPlate === templatePlate) score += 90;
 
-    return (matches || []).find(item => {
-      const itemDescription = normalizeText(item?.extracted_data?.description);
-      return templateDescription && itemDescription && (
-        itemDescription.includes(templateDescription) || templateDescription.includes(itemDescription)
-      );
-    }) || null;
+      return { item, score };
+    }).sort((a, b) => b.score - a.score);
+
+    return scoredMatches[0]?.score >= 24 ? scoredMatches[0].item : null;
   };
 
   useEffect(() => {

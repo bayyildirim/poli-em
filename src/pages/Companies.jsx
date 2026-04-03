@@ -497,7 +497,8 @@ export default function Companies() {
 
   const detectedTypes = Array.from(
     policyRecords.reduce((acc, record) => {
-      const rawValue = String(record.extracted_data?.police_zeyil_adi || '').trim();
+      const candidateValue = record.zeyil_type || record.extracted_data?.police_zeyil_adi || '';
+      const rawValue = String(candidateValue).trim();
       const normalizedValue = rawValue.toLocaleLowerCase('tr-TR');
       if (!rawValue || definedZeyilTypes.has(normalizedValue)) return acc;
 

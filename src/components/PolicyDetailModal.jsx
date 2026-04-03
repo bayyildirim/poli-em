@@ -953,7 +953,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType }));
                     setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
                     toast.success('Belge türü güncellendi');
-                    if (onRefresh) onRefresh();
                   } catch (e) {
                     const errorMessage = e?.response?.data?.error || e.message;
                     toast.error('Hata: ' + errorMessage);
@@ -993,7 +992,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue }));
                       setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
                       toast.success('Zeyil türü güncellendi');
-                      if (onRefresh) onRefresh();
                     } catch (e) {
                       const errorMessage = e?.response?.data?.error || e.message;
                       toast.error('Hata: ' + errorMessage);

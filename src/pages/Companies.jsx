@@ -131,7 +131,16 @@ export default function Companies() {
   const [mainCategories, setMainCategories] = useState({});
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [showZeyilManager, setShowZeyilManager] = useState(false);
-  const [zeyilTypes, setZeyilTypes] = useState(['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği']);
+  const [zeyilTypes, setZeyilTypes] = useState({
+    'Poliçe': [],
+    'İptal': [],
+    'Plaka Değişikliği': [],
+    'Adres Değişikliği': [],
+    'Bedel Değişikliği': [],
+    'Vade Değişikliği': [],
+    'Tecdit': [],
+    'Sigortalı Değişikliği': []
+  });
   const [showAssignCategoryModal, setShowAssignCategoryModal] = useState(false);
   const [categoryAssignmentType, setCategoryAssignmentType] = useState(null);
   const [policyRecords, setPolicyRecords] = useState([]);
@@ -186,19 +195,48 @@ export default function Companies() {
         user_email: user.email 
       });
       let tg = {};
-      let zt = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği'];
+      let zt = {
+        'Poliçe': [],
+        'İptal': [],
+        'Plaka Değişikliği': [],
+        'Adres Değişikliği': [],
+        'Bedel Değişikliği': [],
+        'Vade Değişikliği': [],
+        'Tecdit': [],
+        'Sigortalı Değişikliği': []
+      };
       
       for (const setting of settings) {
         if ((setting.page === 'policies' || setting.page === 'companies')) {
           if (setting.type_groups) { try { tg = JSON.parse(setting.type_groups); } catch(e){} }
-          if (setting.zeyil_types) { try { zt = JSON.parse(setting.zeyil_types); } catch(e){} }
+          if (setting.zeyil_type_groups) { try { zt = JSON.parse(setting.zeyil_type_groups); } catch(e){} }
+          else if (setting.zeyil_types) {
+            try {
+              const parsed = JSON.parse(setting.zeyil_types);
+              zt = Array.isArray(parsed)
+                ? parsed.reduce((acc, type) => ({ ...acc, [type]: [] }), {})
+                : parsed;
+            } catch(e){}
+          }
         }
       }
       return { typeGroups: tg, zeyilTypes: zt };
     } catch (e) {
       console.error('Error loading settings:', e);
     }
-    return { typeGroups: {}, zeyilTypes: ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği'] };
+    return { 
+      typeGroups: {}, 
+      zeyilTypes: {
+        'Poliçe': [],
+        'İptal': [],
+        'Plaka Değişikliği': [],
+        'Adres Değişikliği': [],
+        'Bedel Değişikliği': [],
+        'Vade Değişikliği': [],
+        'Tecdit': [],
+        'Sigortalı Değişikliği': []
+      }
+    };
   };
 
   const saveMainCategories = async (newCategories) => {
@@ -245,14 +283,14 @@ export default function Companies() {
       if (relevantSettings.length > 0) {
         for (const setting of relevantSettings) {
           await base44.entities.UserSettings.update(setting.id, { 
-            zeyil_types: JSON.stringify(newTypes) 
+            zeyil_type_groups: JSON.stringify(newTypes) 
           });
         }
       } else {
         await base44.entities.UserSettings.create({ 
           user_email: user.email, 
           page: 'companies', 
-          zeyil_types: JSON.stringify(newTypes) 
+          zeyil_type_groups: JSON.stringify(newTypes) 
         });
       }
       setZeyilTypes(newTypes);

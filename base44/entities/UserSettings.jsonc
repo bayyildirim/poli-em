@@ -25,6 +25,10 @@
     "zeyil_types": {
       "type": "string",
       "description": "Zeyil t\u00fcrleri (JSON string)"
+    },
+    "zeyil_type_groups": {
+      "type": "string",
+      "description": "Ana zeyil t\u00fcrleri ve alt e\u015fle\u015fmeleri (JSON string)"
     }
   },
   "required": [

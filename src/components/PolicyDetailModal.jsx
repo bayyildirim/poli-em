@@ -68,8 +68,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         if (!user) return;
         const settings = await base44.entities.UserSettings.filter({ user_email: user.email });
         for (const setting of settings) {
+          if (setting.zeyil_type_groups) {
+            const parsedGroups = JSON.parse(setting.zeyil_type_groups);
+            setZeyilTypes(Object.keys(parsedGroups || {}));
+            return;
+          }
           if (setting.zeyil_types) {
-            setZeyilTypes(JSON.parse(setting.zeyil_types));
+            const parsedTypes = JSON.parse(setting.zeyil_types);
+            setZeyilTypes(Array.isArray(parsedTypes) ? parsedTypes : Object.keys(parsedTypes || {}));
             return;
           }
         }

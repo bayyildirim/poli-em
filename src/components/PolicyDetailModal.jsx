@@ -239,7 +239,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
    setIsAnalyzing(true);
    try {
      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'processing' });
-     if (onRefresh) onRefresh();
+     if (onRefresh) await onRefresh();
 
      if (!currentRecordId || !currentRecordFileUrl) {
        toast.error('Bu kayıt için işlem yapılamıyor. Listeyi yenileyip tekrar deneyin.');
@@ -271,8 +271,26 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         if (updatedRecords && updatedRecords.length > 0) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
-        } else if (isTemplateMode && targetRecord?.extracted_data) {
-          setFieldValues(targetRecord.extracted_data || {});
+        } else if (isTemplateMode && targetRecord) {
+          const mergedTemplateRecord = {
+            ...record,
+            policy_type_id: targetRecord.policy_type_id || record.policy_type_id,
+            policy_type_name: targetRecord.policy_type_name || record.policy_type_name,
+            document_type: targetRecord.document_type || record.document_type,
+            zeyil_type: targetRecord.zeyil_type || record.zeyil_type,
+            extracted_data: targetRecord.extracted_data || record.extracted_data,
+            ai_prompt: targetRecord.ai_prompt || record.ai_prompt
+          };
+          await entityAPI.update(record.id, {
+            policy_type_id: mergedTemplateRecord.policy_type_id,
+            policy_type_name: mergedTemplateRecord.policy_type_name,
+            document_type: mergedTemplateRecord.document_type,
+            zeyil_type: mergedTemplateRecord.zeyil_type,
+            extracted_data: mergedTemplateRecord.extracted_data,
+            ai_prompt: mergedTemplateRecord.ai_prompt
+          });
+          setRecord(mergedTemplateRecord);
+          setFieldValues(mergedTemplateRecord.extracted_data || {});
         }
       } else {
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
@@ -333,8 +351,26 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         if (updatedRecords && updatedRecords.length > 0) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
-        } else if (isTemplateMode && targetRecord?.extracted_data) {
-          setFieldValues(targetRecord.extracted_data || {});
+        } else if (isTemplateMode && targetRecord) {
+          const mergedTemplateRecord = {
+            ...record,
+            policy_type_id: targetRecord.policy_type_id || record.policy_type_id,
+            policy_type_name: targetRecord.policy_type_name || record.policy_type_name,
+            document_type: targetRecord.document_type || record.document_type,
+            zeyil_type: targetRecord.zeyil_type || record.zeyil_type,
+            extracted_data: targetRecord.extracted_data || record.extracted_data,
+            ai_prompt: targetRecord.ai_prompt || record.ai_prompt
+          };
+          await entityAPI.update(record.id, {
+            policy_type_id: mergedTemplateRecord.policy_type_id,
+            policy_type_name: mergedTemplateRecord.policy_type_name,
+            document_type: mergedTemplateRecord.document_type,
+            zeyil_type: mergedTemplateRecord.zeyil_type,
+            extracted_data: mergedTemplateRecord.extracted_data,
+            ai_prompt: mergedTemplateRecord.ai_prompt
+          });
+          setRecord(mergedTemplateRecord);
+          setFieldValues(mergedTemplateRecord.extracted_data || {});
         }
       } else {
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');

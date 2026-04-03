@@ -552,61 +552,65 @@ export default function Companies() {
         </div>
       </div>
 
-      {showCategoryManager && (
-        <Card className="border-primary/20 bg-primary/5">
-          <CardHeader>
-            <CardTitle className="text-base">Ana Türler Yönetimi (Global)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <MainCategoryManager
-              mainCategories={mainCategories}
-              allPolicyTypes={policyTypes}
-              onCategoriesChange={saveMainCategories}
-            />
-          </CardContent>
-        </Card>
-      )}
-
-      {showZeyilManager && (
-        <Card className="border-primary/20 bg-primary/5">
-          <CardHeader>
-            <CardTitle className="text-base">Poliçe/Zeyil Tanımları (Global)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ZeyilTypeManager
-              zeyilTypes={zeyilTypes}
-              onTypesChange={saveZeyilTypes}
-            />
-          </CardContent>
-        </Card>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
-        <div className="space-y-3">
-          {companies.length === 0 && (
-            <div className="text-center py-16 text-muted-foreground">
-              <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
-              <p>Henüz şirket eklenmemiş</p>
-            </div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
+        <div className="space-y-6 min-w-0">
+          {showCategoryManager && (
+            <Card className="border-primary/20 bg-primary/5">
+              <CardHeader>
+                <CardTitle className="text-base">Ana Türler Yönetimi (Global)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <MainCategoryManager
+                  mainCategories={mainCategories}
+                  allPolicyTypes={policyTypes}
+                  onCategoriesChange={saveMainCategories}
+                />
+              </CardContent>
+            </Card>
           )}
-          {[...companies].sort((a, b) => a.name.localeCompare(b.name, 'tr')).map(c => {
-            const types = getPolicyTypesForCompany(c.id);
-            const isExpanded = expandedCompany === c.id;
-            return (
-              <Card key={c.id} className="border-0 shadow-sm overflow-hidden">
+
+          {showZeyilManager && (
+            <Card className="border-primary/20 bg-primary/5">
+              <CardHeader>
+                <CardTitle className="text-base">Poliçe/Zeyil Tanımları (Global)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ZeyilTypeManager
+                  zeyilTypes={zeyilTypes}
+                  onTypesChange={saveZeyilTypes}
+                />
+              </CardContent>
+            </Card>
+          )}
+
+          <div className="space-y-3">
+            {companies.length === 0 && (
+              <div className="text-center py-16 text-muted-foreground">
+                <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                <p>Henüz şirket eklenmemiş</p>
+              </div>
+            )}
+            {[...companies].sort((a, b) => a.name.localeCompare(b.name, 'tr')).map(c => {
+              const types = getPolicyTypesForCompany(c.id);
+              const isExpanded = expandedCompany === c.id;
+              return (
+                <Card key={c.id} className="border-0 shadow-sm overflow-hidden">
 ...
-              </Card>
-            );
-          })}
+                </Card>
+              );
+            })}
+          </div>
         </div>
 
-        <DetectedTypesPanel
-          types={detectedTypes}
-          onAssign={(pt) => {
-            setCategoryAssignmentType(pt);
-            setShowAssignCategoryModal(true);
-          }}
-        />
+        <div className="min-w-0">
+          <DetectedTypesPanel
+            types={detectedTypes}
+            onAssign={(pt) => {
+              setCategoryAssignmentType(pt);
+              setShowAssignCategoryModal(true);
+            }}
+          />
+        </div>
       </div>
 
       {/* Company Modal */}

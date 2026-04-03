@@ -371,6 +371,37 @@ class PDFEventHandler(FileSystemEventHandler):
             print(f"[RENAME] Yeni dosya yükleniyor: {to_upper_pdf_name(event.dest_path)}", flush=True)
             self.process_file(event.dest_path)
 
+    def on_deleted(self, event):
+        if event.is_directory or not event.src_path.lower().endswith(".pdf"):
+            return
+        deleted_name = to_upper_pdf_name(event.src_path)
+        print(f"[DELETE] Dosya silindi, kayıt kaldırılıyor: {deleted_name}", flush=True)
+        try:
+            throttle_upload_request()
+            resp = requests.post(
+                DELETE_FILE_URL,
+                json={"file_name": deleted_name},
+                headers={"X-Watcher-Token": CONFIG["agent_token"]},
+                timeout=30,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                if data.get("deleted"):
+                    print(f"[OK] Kayıt silindi: {deleted_name}", flush=True)
+                else:
+                    print(f"[INFO] Kayıt bulunamadı: {deleted_name}", flush=True)
+            else:
+                print(f"[WARN] Kayıt silinemedi: {resp.status_code}", flush=True)
+        except Exception as err:
+            print(f"[WARN] Silme hatası: {err}", flush=True)
+        # Cache ve failed queue temizliği
+        clear_failed_file(event.src_path)
+        resolved = str(Path(event.src_path).resolve())
+        cache = load_scan_cache()
+        if resolved in cache:
+            del cache[resolved]
+            save_scan_cache(cache)
+
 
 def scan_and_sync(watched_folders, folder_branch_map):
     print("\\n" + "=" * 60, flush=True)

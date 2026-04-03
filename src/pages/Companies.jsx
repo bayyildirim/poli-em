@@ -184,8 +184,16 @@ export default function Companies() {
     setPolicyTypes(pt);
     setPolicyRecords(pr);
     setPolicyTemplates(finalTemplates);
-    setSelectedPolicyRecord(prev => prev ? pr.find(record => record.id === prev.id) || null : null);
-    setSelectedTemplateRecord(prev => prev ? finalTemplates.find(template => template.id === prev.id) || null : null);
+    setSelectedPolicyRecord(prev => prev ? pr.find(record => record.id === prev.id) || prev : null);
+    setSelectedTemplateRecord(prev => {
+      if (!prev) return null;
+      const updated = finalTemplates.find(template => template.id === prev.id);
+      if (updated) {
+        // Merge updated template data back into the enriched record shape
+        return { ...prev, ...updated, prim_sign: updated.prim_sign, ai_prompt: updated.ai_prompt, document_type: updated.document_type || prev.document_type, zeyil_type: updated.zeyil_type || prev.zeyil_type, extracted_data: updated.extracted_data || prev.extracted_data };
+      }
+      return prev;
+    });
     setMainCategories(userSettings.typeGroups || {});
     setZeyilTypes(userSettings.zeyilTypes || []);
     setLoading(false);

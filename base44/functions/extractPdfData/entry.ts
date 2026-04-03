@@ -968,8 +968,8 @@ JSON:
     const derivedDocumentType = isPoliceDocument ? 'Poliçe' : (finalZeyilValue ? 'Zeyil' : null);
     const derivedZeyilType = derivedDocumentType === 'Zeyil' ? finalZeyilValue : null;
 
-    // Şablondan gelen prim_sign bilgisi varsa zorla uygula; Poliçe belge türünde otomatik "plus"
-    const effectivePrimSign = matchedTemplate?.prim_sign || (isPoliceDocument ? 'plus' : null);
+    // Şablondan gelen prim_sign bilgisi varsa zorla uygula; tanımlanmamışsa PDF'den gelen değer korunur
+    const effectivePrimSign = matchedTemplate?.prim_sign || null;
     if (effectivePrimSign) {
       const primFieldKeys = ['prim', 'brüt_prim', 'prim_tutarı'];
       primFieldKeys.forEach(pk => {

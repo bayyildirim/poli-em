@@ -223,6 +223,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'processing' });
      if (onRefresh) onRefresh();
 
+     if (!record?.id || !record?.file_url) {
+       toast.error('Bu kayıt için işlem yapılamıyor. Listeyi yenileyip tekrar deneyin.');
+       return;
+     }
+
      const res = await base44.functions.invoke('extractPdfData', { 
        record_id: record.id, 
        file_url: record.file_url,
@@ -247,9 +252,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
       }
     } catch (e) {
-      const errorMessage = e?.response?.data?.error || e.message;
+      const rawErrorMessage = e?.response?.data?.error || e.message;
+      const errorMessage = rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.'
+        ? 'Bu kayıt artık listede yok. Sayfayı yenileyip tekrar deneyin.'
+        : rawErrorMessage;
       toast.error('Hata: ' + errorMessage);
-      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: errorMessage });
+      if (!isTemplateMode && record?.id) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: errorMessage });
       setRecord(prev => ({...prev, extraction_status: 'failed', extraction_error: errorMessage}));
       if (onRefresh) onRefresh();
     } finally {
@@ -273,6 +281,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       setFieldValues(preservedData);
       if (onRefresh) onRefresh();
 
+      if (!record?.id || !record?.file_url) {
+        toast.error('Bu kayıt için işlem yapılamıyor. Listeyi yenileyip tekrar deneyin.');
+        return;
+      }
+
       const res = await base44.functions.invoke('extractPdfData', { 
         record_id: record.id, 
         file_url: record.file_url,
@@ -295,9 +308,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
       }
     } catch (e) {
-      const errorMessage = e?.response?.data?.error || e.message;
+      const rawErrorMessage = e?.response?.data?.error || e.message;
+      const errorMessage = rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.'
+        ? 'Bu kayıt artık listede yok. Sayfayı yenileyip tekrar deneyin.'
+        : rawErrorMessage;
       toast.error('Hata: ' + errorMessage);
-      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: errorMessage });
+      if (!isTemplateMode && record?.id) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: errorMessage });
       setRecord(prev => ({...prev, extraction_status: 'failed', extraction_error: errorMessage}));
       if (onRefresh) onRefresh();
     } finally {

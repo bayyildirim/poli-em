@@ -237,7 +237,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         document_type: record.document_type || (String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : null),
         zeyil_type: record.zeyil_type || null,
         ai_prompt: record.ai_prompt,
-        prim_sign: record.prim_sign || null
+        prim_sign: record.prim_sign || ((record.document_type || (String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : null)) === 'Poliçe' ? 'plus' : null)
       });
 
       if (!isTemplateMode) {
@@ -1020,32 +1020,36 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 <div className="flex items-center justify-between mb-1">
                   <p className="text-[11px] font-semibold opacity-60">PRİM İŞARETİ</p>
                 </div>
-                <Select
-                  value={record.prim_sign || 'none'}
-                  onValueChange={async (val) => {
-                    try {
-                      const newValue = val === 'none' ? null : val;
-                      if (canPersistTemplateChanges) {
-                        await entityAPI.update(record.id, { prim_sign: newValue });
+                {(record.document_type || getDerivedDocumentType(record)) === 'Poliçe' ? (
+                  <p className="font-semibold text-sm text-green-700">➕ Artı (Poliçe)</p>
+                ) : (
+                  <Select
+                    value={record.prim_sign || 'none'}
+                    onValueChange={async (val) => {
+                      try {
+                        const newValue = val === 'none' ? null : val;
+                        if (canPersistTemplateChanges) {
+                          await entityAPI.update(record.id, { prim_sign: newValue });
+                        }
+                        setRecord(prev => ({ ...prev, prim_sign: newValue }));
+                        toast.success('Prim işareti güncellendi');
+                        if (onRefresh) onRefresh();
+                      } catch (e) {
+                        toast.error('Hata: ' + (e?.response?.data?.error || e.message));
                       }
-                      setRecord(prev => ({ ...prev, prim_sign: newValue }));
-                      toast.success('Prim işareti güncellendi');
-                      if (onRefresh) onRefresh();
-                    } catch (e) {
-                      toast.error('Hata: ' + (e?.response?.data?.error || e.message));
-                    }
-                  }}
-                >
-                  <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
-                    <SelectValue placeholder="Seçiniz..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">(Belirtilmemiş)</SelectItem>
-                    <SelectItem value="plus">➕ Artı (Prim tahakkuk)</SelectItem>
-                    <SelectItem value="minus">➖ Eksi (İade / İptal)</SelectItem>
-                    <SelectItem value="zero">0️⃣ Sıfır (Prim yok)</SelectItem>
-                  </SelectContent>
-                </Select>
+                    }}
+                  >
+                    <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
+                      <SelectValue placeholder="Seçiniz..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">(Belirtilmemiş)</SelectItem>
+                      <SelectItem value="plus">➕ Artı (Prim tahakkuk)</SelectItem>
+                      <SelectItem value="minus">➖ Eksi (İade / İptal)</SelectItem>
+                      <SelectItem value="zero">0️⃣ Sıfır (Prim yok)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
             )}
 

@@ -928,22 +928,6 @@ JSON:
       }
     }
 
-    // Şablondan gelen prim_sign bilgisi varsa, prim işaretini zorla uygula
-    if (matchedTemplate?.prim_sign) {
-      const primFieldKeys = ['prim', 'brüt_prim', 'prim_tutarı'];
-      primFieldKeys.forEach(pk => {
-        if (normalizedData[pk] != null && normalizedData[pk] !== '' && typeof normalizedData[pk] === 'number') {
-          if (matchedTemplate.prim_sign === 'zero') {
-            normalizedData[pk] = 0;
-          } else if (matchedTemplate.prim_sign === 'minus') {
-            normalizedData[pk] = -Math.abs(normalizedData[pk]);
-          } else if (matchedTemplate.prim_sign === 'plus') {
-            normalizedData[pk] = Math.abs(normalizedData[pk]);
-          }
-        }
-      });
-    }
-
     // Allianz sağlık poliçelerinde düzenleme tarihini başlangıç tarihi olarak kullan (normalize sonrası)
     if (isAllianzSaglik) {
       const duzenleme = normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
@@ -983,6 +967,23 @@ JSON:
     const isPoliceDocument = normalizedZeyilValue === 'police' || normalizedZeyilValue === 'policee' || normalizedZeyilValue === 'policepoliçe' || normalizedZeyilValue === 'policepolice' || normalizedZeyilValue === 'poliçe';
     const derivedDocumentType = isPoliceDocument ? 'Poliçe' : (finalZeyilValue ? 'Zeyil' : null);
     const derivedZeyilType = derivedDocumentType === 'Zeyil' ? finalZeyilValue : null;
+
+    // Şablondan gelen prim_sign bilgisi varsa zorla uygula; Poliçe belge türünde otomatik "plus"
+    const effectivePrimSign = matchedTemplate?.prim_sign || (isPoliceDocument ? 'plus' : null);
+    if (effectivePrimSign) {
+      const primFieldKeys = ['prim', 'brüt_prim', 'prim_tutarı'];
+      primFieldKeys.forEach(pk => {
+        if (normalizedData[pk] != null && normalizedData[pk] !== '' && typeof normalizedData[pk] === 'number') {
+          if (effectivePrimSign === 'zero') {
+            normalizedData[pk] = 0;
+          } else if (effectivePrimSign === 'minus') {
+            normalizedData[pk] = -Math.abs(normalizedData[pk]);
+          } else if (effectivePrimSign === 'plus') {
+            normalizedData[pk] = Math.abs(normalizedData[pk]);
+          }
+        }
+      });
+    }
 
     let finalPolicyTypeName = policyType.name;
 

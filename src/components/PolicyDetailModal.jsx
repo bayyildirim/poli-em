@@ -57,9 +57,23 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const currentRecordFileUrl = record?.template_file_url || record?.file_url;
 
   const findLinkedPolicyRecord = async () => {
-    if (!isTemplateMode || !record?.company_id || !record?.extracted_data?.description) return null;
+    if (!isTemplateMode || !record?.company_id) return null;
     const matches = await base44.entities.PolicyRecord.filter({ company_id: record.company_id }, '-updated_date', 200);
-    return (matches || []).find(item => normalizeText(item.extracted_data?.description) === normalizeText(record.extracted_data?.description)) || null;
+    const templateDescription = normalizeText(record?.extracted_data?.description);
+    const templatePolicyNo = normalizeText(record?.extracted_data?.police_no);
+    const templatePlate = normalizeText(record?.extracted_data?.plaka || record?.extracted_data?.arac_plaka);
+
+    return (matches || []).find(item => {
+      const itemDescription = normalizeText(item?.extracted_data?.description);
+      const itemPolicyNo = normalizeText(item?.extracted_data?.police_no);
+      const itemPlate = normalizeText(item?.extracted_data?.plaka || item?.extracted_data?.arac_plaka);
+
+      const sameDescription = templateDescription && itemDescription && itemDescription === templateDescription;
+      const samePolicyNo = templatePolicyNo && itemPolicyNo && itemPolicyNo === templatePolicyNo;
+      const samePlate = templatePlate && itemPlate && itemPlate === templatePlate;
+
+      return sameDescription || samePolicyNo || (samePlate && sameDescription);
+    }) || null;
   };
 
   useEffect(() => {
@@ -272,11 +286,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
         } else if (isTemplateMode && targetRecord) {
+          const derivedDocumentType = targetRecord.document_type || (String(targetRecord.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : record.document_type);
           const mergedTemplateRecord = {
             ...record,
             policy_type_id: targetRecord.policy_type_id || record.policy_type_id,
             policy_type_name: targetRecord.policy_type_name || record.policy_type_name,
-            document_type: targetRecord.document_type || record.document_type,
+            document_type: derivedDocumentType,
             zeyil_type: targetRecord.zeyil_type || record.zeyil_type,
             extracted_data: targetRecord.extracted_data || record.extracted_data,
             ai_prompt: targetRecord.ai_prompt || record.ai_prompt
@@ -289,6 +304,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             extracted_data: mergedTemplateRecord.extracted_data,
             ai_prompt: mergedTemplateRecord.ai_prompt
           });
+          if (!targetRecord.document_type && mergedTemplateRecord.document_type) {
+            await base44.entities.PolicyRecord.update(targetRecord.id, {
+              document_type: mergedTemplateRecord.document_type,
+              zeyil_type: mergedTemplateRecord.zeyil_type
+            });
+          }
           setRecord(mergedTemplateRecord);
           setFieldValues(mergedTemplateRecord.extracted_data || {});
         }
@@ -352,11 +373,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
         } else if (isTemplateMode && targetRecord) {
+          const derivedDocumentType = targetRecord.document_type || (String(targetRecord.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : record.document_type);
           const mergedTemplateRecord = {
             ...record,
             policy_type_id: targetRecord.policy_type_id || record.policy_type_id,
             policy_type_name: targetRecord.policy_type_name || record.policy_type_name,
-            document_type: targetRecord.document_type || record.document_type,
+            document_type: derivedDocumentType,
             zeyil_type: targetRecord.zeyil_type || record.zeyil_type,
             extracted_data: targetRecord.extracted_data || record.extracted_data,
             ai_prompt: targetRecord.ai_prompt || record.ai_prompt
@@ -369,6 +391,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             extracted_data: mergedTemplateRecord.extracted_data,
             ai_prompt: mergedTemplateRecord.ai_prompt
           });
+          if (!targetRecord.document_type && mergedTemplateRecord.document_type) {
+            await base44.entities.PolicyRecord.update(targetRecord.id, {
+              document_type: mergedTemplateRecord.document_type,
+              zeyil_type: mergedTemplateRecord.zeyil_type
+            });
+          }
           setRecord(mergedTemplateRecord);
           setFieldValues(mergedTemplateRecord.extracted_data || {});
         }

@@ -6,6 +6,8 @@ import ZeyilTypeManager from '@/components/ZeyilTypeManager';
 import DetectedTypesPanel from '@/components/companies/DetectedTypesPanel';
 import { toast } from 'sonner';
 
+const normalizeValue = (value = '') => String(value).trim().toLocaleLowerCase('tr-TR');
+
 const DEFAULT_TYPES = {
   'Poliçe': [],
   'İptal': [],
@@ -91,6 +93,54 @@ export default function ZeyilDefinitions() {
     toast.success('Zeyil tanımları başarıyla kaydedildi');
   };
 
+  const assignDetectedType = async (detectedValue, targetType) => {
+    const normalizedDetectedValue = normalizeValue(detectedValue);
+    const updatedTypes = { ...zeyilTypes };
+
+    Object.keys(updatedTypes).forEach((mainType) => {
+      updatedTypes[mainType] = (updatedTypes[mainType] || []).filter(
+        (alias) => normalizeValue(alias) !== normalizedDetectedValue
+      );
+    });
+
+    const currentAliases = updatedTypes[targetType] || [];
+    if (!currentAliases.some((alias) => normalizeValue(alias) === normalizedDetectedValue)) {
+      updatedTypes[targetType] = [...currentAliases, detectedValue];
+    }
+
+    await saveZeyilTypes(updatedTypes);
+  };
+
+  const deleteDetectedTypeEverywhere = async (detectedValue) => {
+    const normalizedDetectedValue = normalizeValue(detectedValue);
+    const matchingRecords = policyRecords.filter(
+      (record) => normalizeValue(record.extracted_data?.police_zeyil_adi) === normalizedDetectedValue
+    );
+
+    for (const record of matchingRecords) {
+      await base44.entities.PolicyRecord.update(record.id, {
+        extracted_data: {
+          ...(record.extracted_data || {}),
+          police_zeyil_adi: null
+        }
+      });
+    }
+
+    setPolicyRecords((prev) => prev.map((record) => (
+      normalizeValue(record.extracted_data?.police_zeyil_adi) === normalizedDetectedValue
+        ? {
+            ...record,
+            extracted_data: {
+              ...(record.extracted_data || {}),
+              police_zeyil_adi: null
+            }
+          }
+        : record
+    )));
+
+    toast.success('Seçilen zeyil türü tüm kayıtlardan silindi');
+  };
+
   const definedZeyilTypes = new Set(
     Object.entries(zeyilTypes || {}).flatMap(([mainType, aliases = []]) => [mainType, ...(aliases || [])])
       .map(value => String(value).trim().toLocaleLowerCase('tr-TR'))
@@ -144,7 +194,12 @@ export default function ZeyilDefinitions() {
         </Card>
 
         <div className="min-w-0">
-          <DetectedTypesPanel types={detectedTypes} />
+          <DetectedTypesPanel
+            types={detectedTypes}
+            mainTypes={Object.keys(zeyilTypes || {})}
+            onAssignType={assignDetectedType}
+            onDeleteType={deleteDetectedTypeEverywhere}
+          />
         </div>
       </div>
     </div>

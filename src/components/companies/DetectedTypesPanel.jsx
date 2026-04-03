@@ -1,8 +1,12 @@
-import { AlertCircle, Tag } from 'lucide-react';
+import { AlertCircle, Tag, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useState } from 'react';
 
-export default function DetectedTypesPanel({ types }) {
+export default function DetectedTypesPanel({ types, mainTypes = [], onAssignType, onDeleteType }) {
+  const [selectedTargets, setSelectedTargets] = useState({});
   return (
     <Card className="border-0 shadow-sm sticky top-6">
       <CardHeader className="pb-3">
@@ -20,7 +24,7 @@ export default function DetectedTypesPanel({ types }) {
           </div>
         ) : (
           types.map((item) => (
-            <div key={item.id} className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-2">
+            <div key={item.id} className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-3">
               <div>
                 <p className="font-medium text-sm break-words uppercase">{item.value}</p>
                 <p className="text-xs text-muted-foreground mt-1">{item.count} kayıt</p>
@@ -29,6 +33,41 @@ export default function DetectedTypesPanel({ types }) {
                     Örnek: {item.examples.join(', ')}
                   </p>
                 )}
+              </div>
+
+              <div className="space-y-2">
+                <Select
+                  value={selectedTargets[item.id] || ''}
+                  onValueChange={(value) => setSelectedTargets((prev) => ({ ...prev, [item.id]: value }))}
+                >
+                  <SelectTrigger className="h-8 text-xs bg-white">
+                    <SelectValue placeholder="Ana tür seç" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {mainTypes.map((type) => (
+                      <SelectItem key={type} value={type}>{type}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    className="h-8 flex-1 text-xs"
+                    onClick={() => selectedTargets[item.id] && onAssignType?.(item.value, selectedTargets[item.id])}
+                    disabled={!selectedTargets[item.id]}
+                  >
+                    Ana türe ata
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 px-2 text-xs text-red-600 border-red-200 hover:bg-red-50"
+                    onClick={() => window.confirm(`\"${item.value}\" değerini tüm sistemden silmek istediğinize emin misiniz?`) && onDeleteType?.(item.value)}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
               </div>
             </div>
           ))

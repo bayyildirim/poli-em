@@ -612,16 +612,19 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       if (numericValue < 0) return <span className="text-red-600 font-bold">{formatted}</span>;
       return <span>{formatted}</span>;
     }
-    if (f?.type === 'date') {
+    const dateKeys = ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi', 'baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi', 'bitis_tarihi', 'bitiş_tarihi'];
+    const isDateField = f?.type === 'date' || dateKeys.includes(key);
+    if (isDateField) {
       try {
         const date = new Date(value);
-        const day = String(date.getDate()).padStart(2, '0');
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const year = date.getFullYear();
-        return `${day}-${month}-${year}`;
-      } catch {
-        return String(value);
-      }
+        if (!isNaN(date.getTime())) {
+          const day = String(date.getDate()).padStart(2, '0');
+          const month = String(date.getMonth() + 1).padStart(2, '0');
+          const year = date.getFullYear();
+          return `${day}-${month}-${year}`;
+        }
+      } catch {}
+      return String(value);
     }
     return String(value);
   };

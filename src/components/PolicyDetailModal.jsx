@@ -809,7 +809,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 </Button>
               </div>
               <Select
-                value={record.policy_type_id || 'none'}
+                value={getDerivedPolicyTypeId(record) || 'none'}
                 disabled={isUpdatingType}
                 onValueChange={async (val) => {
                   setIsUpdatingType(true);
@@ -862,13 +862,13 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     );
                   })}
                    
-                   {record.policy_type_id && !uniqueTypeNames.some(name => {
+                   {getDerivedPolicyTypeId(record) && !uniqueTypeNames.some(name => {
                      const existingPt = policyTypes.find(pt => pt.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
-                     return existingPt && existingPt.id === record.policy_type_id;
+                     return existingPt && existingPt.id === getDerivedPolicyTypeId(record);
                    }) && (
                      <>
                        <div className="px-2 py-1.5 text-xs font-semibold text-red-500/70 mt-2 border-t">Geçersiz/Uzun Türler</div>
-                       {policyTypes.filter(pt => pt.id === record.policy_type_id).map(pt => (
+                       {policyTypes.filter(pt => pt.id === getDerivedPolicyTypeId(record)).map(pt => (
                          <SelectItem key={pt.id} value={pt.id} className="text-muted-foreground line-through">{pt.name}</SelectItem>
                        ))}
                      </>
@@ -979,6 +979,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         )}
       </div>
     );
+  };
+
+  const getDerivedPolicyTypeId = (sourceRecord) => {
+    if (sourceRecord?.policy_type_id) return sourceRecord.policy_type_id;
+    const normalizedPolicyTypeName = String(sourceRecord?.policy_type_name || '').trim().toLocaleLowerCase('tr-TR');
+    if (!normalizedPolicyTypeName) return null;
+    const matchedPolicyType = policyTypes.find((item) => String(item.name || '').trim().toLocaleLowerCase('tr-TR') === normalizedPolicyTypeName);
+    return matchedPolicyType?.id || null;
   };
 
   const [showPdf, setShowPdf] = useState(!initialRecord.policy_type_id);

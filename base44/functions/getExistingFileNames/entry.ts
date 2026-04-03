@@ -2,7 +2,6 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const normalizeFilename = (name) => {
   if (!name) return '';
-  // Watcher.py ile uyumlu: trim + lowercase
   return name.trim().toLowerCase();
 };
 
@@ -20,7 +19,8 @@ const withRetry = async (operation, maxAttempts = 5) => {
       return await operation();
     } catch (error) {
       lastError = error;
-      const isRetryable = error?.status === 429 || error?.status === 500 || error?.status === 502 || error?.status === 503;
+      const status = error?.status || error?.response?.status;
+      const isRetryable = status === 429 || status === 500 || status === 502 || status === 503;
       if (!isRetryable || attempt === maxAttempts - 1) throw error;
       const delay = 2000 * (attempt + 1);
       console.warn(`Attempt ${attempt + 1} failed, retrying in ${delay}ms...`);
@@ -48,21 +48,26 @@ Deno.serve(async (req) => {
       return Response.json({ existing_file_names: [] });
     }
 
-    // Tüm dosya adlarını getir (retry ile, pagination ile tüm records)
-    const allRecords = await withRetry(async () => {
-      const records = [];
-      let skip = 0;
-      let hasMore = true;
-      while (hasMore) {
-        const batch = await base44.asServiceRole.entities.PolicyRecord.list(null, 500, skip) || [];
-        if (batch.length === 0) hasMore = false;
-        else {
-          records.push(...batch);
-          skip += 500;
-        }
+    // Tüm dosya adlarını getir (pagination ile)
+    const allRecords = [];
+    let skip = 0;
+    const batchSize = 500;
+    let hasMore = true;
+    
+    while (hasMore) {
+      const batch = await withRetry(() => 
+        base44.asServiceRole.entities.PolicyRecord.list(null, batchSize, skip)
+      );
+      if (!batch || batch.length === 0) {
+        hasMore = false;
+      } else {
+        allRecords.push(...batch);
+        skip += batchSize;
+        if (batch.length < batchSize) hasMore = false;
       }
-      return records;
-    }, 'Fetch all records');
+    }
+
+    console.log(`[INFO] Toplam ${allRecords.length} kayıt çekildi`);
 
     const existingMap = new Map(
       allRecords
@@ -74,14 +79,15 @@ Deno.serve(async (req) => {
      existingMap.has(normalizeFilename(f))
     );
 
-    // Veritabanında olan orijinal adları döndür
     const existingOriginal = found.map(f => existingMap.get(normalizeFilename(f)));
+
+    console.log(`[INFO] İstenen: ${fileNames.length}, Bulunan: ${existingOriginal.length}`);
 
     return Response.json({
      existing_file_names: existingOriginal
     });
   } catch (error) {
-    console.error('getExistingFileNames error:', error.message);
-    return Response.json({ error: error.message }, { status: 500 });
+    console.error('getExistingFileNames error:', error?.message || error);
+    return Response.json({ error: error?.message || 'Unknown error' }, { status: 500 });
   }
 });

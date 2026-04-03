@@ -991,9 +991,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <span>PDF içinden yazı kopyalamak için önce sayfa içine tıklayıp sonra metni seçin.</span>
-                    <a href={record.template_file_url || record.file_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
-                      <ExternalLink className="w-3.5 h-3.5" /> Yeni sekmede aç
-                    </a>
+                    <div className="flex items-center gap-2">
+                      <a href={record.template_file_url || record.file_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                        <ExternalLink className="w-3.5 h-3.5" /> Yeni sekmede aç
+                      </a>
+                      <Button type="button" variant="outline" size="sm" className="h-8" onClick={onClose}>
+                        PDF'yi kapat
+                      </Button>
+                    </div>
                   </div>
                   <Input value={pdfSearchText} onChange={(e) => setPdfSearchText(e.target.value)} placeholder="PDF içinde ara..." className="h-9 bg-background text-sm" />
                 </div>

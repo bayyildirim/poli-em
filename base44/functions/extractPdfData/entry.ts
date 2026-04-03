@@ -38,6 +38,19 @@ const normalizeText = (value = '') => String(value).trim().toLowerCase()
 
 const normalizeFieldKey = (value = '') => normalizeText(value);
 
+const resolveMappedZeyilType = (rawValue, zeyilTypeGroups = {}) => {
+  const normalizedRawValue = normalizeText(rawValue);
+  if (!normalizedRawValue) return null;
+
+  for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
+    if (normalizeText(mainType) === normalizedRawValue) return mainType;
+    const matchedAlias = (aliases || []).find((alias) => normalizeText(alias) === normalizedRawValue);
+    if (matchedAlias) return mainType;
+  }
+
+  return null;
+};
+
 const REFERENCE_CACHE_TTL = 5 * 60 * 1000;
 const referenceCache = {
   expiresAt: 0,
@@ -65,6 +78,7 @@ const getReferenceData = async (base44, forceRefresh = false) => {
   ]);
 
   let globalCategories = [];
+  let zeyilTypeGroups = {};
   if (userSettings && userSettings.length > 0) {
     // Collect all unique keys from type_groups across all settings
     const keys = new Set();
@@ -73,6 +87,15 @@ const getReferenceData = async (base44, forceRefresh = false) => {
         if (s.type_groups) {
           const parsed = JSON.parse(s.type_groups);
           Object.keys(parsed).forEach(k => keys.add(k));
+        }
+      } catch (e) {}
+
+      try {
+        if (s.zeyil_type_groups) {
+          const parsed = JSON.parse(s.zeyil_type_groups);
+          Object.entries(parsed || {}).forEach(([mainType, aliases]) => {
+            zeyilTypeGroups[mainType] = Array.isArray(aliases) ? aliases : [];
+          });
         }
       } catch (e) {}
     });
@@ -87,12 +110,14 @@ const getReferenceData = async (base44, forceRefresh = false) => {
   referenceCache.companies = companies || [];
   referenceCache.policyTypes = policyTypes || [];
   referenceCache.globalCategories = globalCategories;
+  referenceCache.zeyilTypeGroups = zeyilTypeGroups;
   referenceCache.expiresAt = now + REFERENCE_CACHE_TTL;
 
   return {
     companies: referenceCache.companies,
     policyTypes: referenceCache.policyTypes,
-    globalCategories: referenceCache.globalCategories
+    globalCategories: referenceCache.globalCategories,
+    zeyilTypeGroups: referenceCache.zeyilTypeGroups
   };
 };
 
@@ -280,6 +305,7 @@ Deno.serve(async (req) => {
     const companies = Array.isArray(referenceData.companies) ? referenceData.companies : [];
     const allPolicyTypes = Array.isArray(referenceData.policyTypes) ? referenceData.policyTypes : [];
     const globalCategories = referenceData.globalCategories || [];
+    const zeyilTypeGroups = referenceData.zeyilTypeGroups || {};
 
     // Şirket VE tür zaten atanmışsa, force_extract dahil hiçbir koşulda yeniden tespit etme
     let currentPt = null;
@@ -748,12 +774,6 @@ JSON:
 
     const normalizedData = normalizeExistingExtractedData(mergedData);
 
-    const normalizedZeyilValue = normalizeText(normalizedData.police_zeyil_adi);
-    const derivedDocumentType = normalizedZeyilValue === 'police' || normalizedZeyilValue === 'policee' || normalizedZeyilValue === 'policepoliçe' || normalizedZeyilValue === 'policepolice'
-      ? 'Poliçe'
-      : (normalizedData.police_zeyil_adi ? 'Zeyil' : null);
-    const derivedZeyilType = derivedDocumentType === 'Zeyil' ? normalizedData.police_zeyil_adi : null;
-
     // Satış ve İptal zeyillerinde özel kurallar
     // Frontend'den gelen değer varsa (yeniden sorgulama sırasında) bunu kullan
     if (police_zeyil_adi && police_zeyil_adi.trim()) {
@@ -802,6 +822,12 @@ JSON:
         normalizedData.police_zeyil_adi = inferredZeyilType;
         zeyilAdiNorm = normalizeText(inferredZeyilType);
       }
+    }
+
+    const mappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
+    if (mappedZeyilType && normalizeText(mappedZeyilType) !== 'police') {
+      normalizedData.police_zeyil_adi = mappedZeyilType;
+      zeyilAdiNorm = normalizeText(mappedZeyilType);
     }
     
     // Satış mantığı sadece araç sigortalarında (Trafik, Kasko vb.) geçerli olsun
@@ -897,6 +923,13 @@ JSON:
         message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.'
       });
     }
+
+    const finalMappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
+    const normalizedZeyilValue = normalizeText(finalMappedZeyilType || normalizedData.police_zeyil_adi);
+    const derivedDocumentType = normalizedZeyilValue === 'police' || normalizedZeyilValue === 'policee' || normalizedZeyilValue === 'policepoliçe' || normalizedZeyilValue === 'policepolice'
+      ? 'Poliçe'
+      : ((finalMappedZeyilType || normalizedData.police_zeyil_adi) ? 'Zeyil' : null);
+    const derivedZeyilType = derivedDocumentType === 'Zeyil' ? (finalMappedZeyilType || normalizedData.police_zeyil_adi) : null;
 
     let finalPolicyTypeName = policyType.name;
 

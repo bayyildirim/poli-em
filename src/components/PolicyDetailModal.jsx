@@ -53,6 +53,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [companyTemplates, setCompanyTemplates] = useState([]);
   const [openTemplateRecord, setOpenTemplateRecord] = useState(null);
 
+  const currentRecordId = record?.id;
+
   useEffect(() => {
     setRecord(initialRecord);
     setZeyilValue(initialRecord.zeyil_type || '');
@@ -251,12 +253,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         }
         
         // Veritabanından en güncel halini al (şirket/tür vb. değişmiş olabilir)
-        const updatedRecords = await entityAPI.filter({ id: record.id }, null, 1);
+        if (onRefresh) await onRefresh();
+        const updatedRecords = await entityAPI.filter({ id: currentRecordId }, null, 1);
         if (updatedRecords && updatedRecords.length > 0) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
         }
-        if (onRefresh) onRefresh();
       } else {
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
       }
@@ -307,12 +309,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       if (res.data?.success || res.data?.skipped) {
         toast.success('Yapay zeka analizi baştan yapılarak tüm veriler çekildi');
         
-        const updatedRecords = await entityAPI.filter({ id: record.id }, null, 1);
+        if (onRefresh) await onRefresh();
+        const updatedRecords = await entityAPI.filter({ id: currentRecordId }, null, 1);
         if (updatedRecords && updatedRecords.length > 0) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
         }
-        if (onRefresh) onRefresh();
       } else {
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
       }

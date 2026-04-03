@@ -148,6 +148,7 @@ export default function Companies() {
   const [policyRecords, setPolicyRecords] = useState([]);
   const [policyTemplates, setPolicyTemplates] = useState([]);
   const [selectedTemplateRecord, setSelectedTemplateRecord] = useState(null);
+  const [selectedPolicyRecord, setSelectedPolicyRecord] = useState(null);
 
   const loadData = async () => {
     const [c, pt, pr, tmpls, userSettings] = await Promise.all([
@@ -183,6 +184,8 @@ export default function Companies() {
     setPolicyTypes(pt);
     setPolicyRecords(pr);
     setPolicyTemplates(finalTemplates);
+    setSelectedPolicyRecord(prev => prev ? pr.find(record => record.id === prev.id) || null : null);
+    setSelectedTemplateRecord(prev => prev ? finalTemplates.find(template => template.id === prev.id) || null : null);
     setMainCategories(userSettings.typeGroups || {});
     setZeyilTypes(userSettings.zeyilTypes || []);
     setLoading(false);
@@ -634,7 +637,16 @@ export default function Companies() {
                                     <Badge variant="outline" className="mt-2">{type.main_category}</Badge>
                                   )}
                                   {type.description && (
-                                    <p className="text-xs text-muted-foreground mt-2 break-words">{type.description}</p>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const matchedRecord = policyRecords.find(record => record.company_id === c.id && record.policy_type_id === type.id);
+                                        if (matchedRecord) setSelectedPolicyRecord(matchedRecord);
+                                      }}
+                                      className="text-left text-xs text-muted-foreground mt-2 break-words hover:underline"
+                                    >
+                                      {type.description}
+                                    </button>
                                   )}
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
@@ -1029,6 +1041,17 @@ export default function Companies() {
           typeGroups={mainCategories}
           isTemplateMode={true}
           onClose={() => setSelectedTemplateRecord(null)}
+          onRefresh={loadData}
+        />
+      )}
+
+      {selectedPolicyRecord && (
+        <PolicyDetailModal
+          record={selectedPolicyRecord}
+          policyTypes={policyTypes}
+          companies={companies}
+          typeGroups={mainCategories}
+          onClose={() => setSelectedPolicyRecord(null)}
           onRefresh={loadData}
         />
       )}

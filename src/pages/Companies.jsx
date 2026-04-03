@@ -646,8 +646,16 @@ export default function Companies() {
                                });
                               const effectiveDocumentType = template.document_type || matchedPolicyRecord?.document_type || null;
                               const effectiveZeyilType = template.zeyil_type || matchedPolicyRecord?.zeyil_type || null;
-                              const hasDocumentType = Boolean(effectiveDocumentType);
-                              const hasZeyilType = effectiveDocumentType === 'Zeyil' ? Boolean(effectiveZeyilType) : true;
+                              const inferredDocumentType = effectiveDocumentType || (() => {
+                                const rawValue = String(template.extracted_data?.police_zeyil_adi || matchedPolicyRecord?.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
+                                if (!rawValue) return null;
+                                return rawValue === 'poliçe' ? 'Poliçe' : 'Zeyil';
+                              })();
+                              const inferredZeyilType = effectiveZeyilType || (inferredDocumentType === 'Zeyil'
+                                ? (template.extracted_data?.police_zeyil_adi || matchedPolicyRecord?.extracted_data?.police_zeyil_adi || null)
+                                : null);
+                              const hasDocumentType = Boolean(inferredDocumentType);
+                              const hasZeyilType = inferredDocumentType === 'Zeyil' ? Boolean(inferredZeyilType) : true;
                               const isComplete = hasDocumentType && hasZeyilType;
                               const templateRecordToOpen = matchedPolicyRecord
                                 ? {
@@ -687,11 +695,11 @@ export default function Companies() {
                                   </div>
                                   <div className="mt-2 flex flex-wrap gap-2">
                                     <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${hasDocumentType ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
-                                      Belge Türü: {effectiveDocumentType || 'Eksik'}
+                                      Belge Türü: {inferredDocumentType || 'Eksik'}
                                     </span>
-                                    {effectiveDocumentType === 'Zeyil' && (
-                                      <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${effectiveZeyilType ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
-                                        Zeyil Türü: {effectiveZeyilType || 'Eksik'}
+                                    {inferredDocumentType === 'Zeyil' && (
+                                      <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${inferredZeyilType ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
+                                        Zeyil Türü: {inferredZeyilType || 'Eksik'}
                                       </span>
                                     )}
                                   </div>

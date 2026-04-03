@@ -723,7 +723,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
                    <div className={`p-2.5 border rounded-lg shadow-sm ${getColorForKey('document_type')}`}>
               <p className="text-[11px] font-semibold opacity-60 mb-1">POLİÇE</p>
-              <p className="font-semibold text-sm">{record.document_type || 'Veri Yok'}</p>
+              <p className="font-semibold text-sm">{record.document_type || (record.zeyil_type ? 'Zeyil' : 'Poliçe')}</p>
             </div>
 
             {(record.document_type === 'Zeyil' || record.zeyil_type) && (
@@ -965,9 +965,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           <div className="grid grid-cols-1 gap-2">
             <div className={`p-2.5 border rounded-lg shadow-sm ${getColorForKey('document_type')}`}>
               <p className="text-[11px] font-semibold opacity-60 mb-1">POLİÇE</p>
-              <p className="font-semibold text-sm">{record.document_type || 'Veri Yok'}</p>
+              <p className="font-semibold text-sm">{record.document_type || (record.zeyil_type ? 'Zeyil' : 'Poliçe')}</p>
             </div>
-            {record.document_type === 'Zeyil' && (
+            {(record.document_type === 'Zeyil' || record.zeyil_type) && (
               <div className={`p-2.5 border rounded-lg shadow-sm ${getColorForKey('zeyil_type')}`}>
                 <p className="text-[11px] font-semibold opacity-60 mb-1">ZEYİL TÜRÜ</p>
                 <p className="font-semibold text-sm">{record.zeyil_type || 'Veri Yok'}</p>

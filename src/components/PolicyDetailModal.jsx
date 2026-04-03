@@ -352,7 +352,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       
       await entityAPI.update(record.id, { 
         extracted_data: newData,
-        ai_prompt: newPrompt
+        ai_prompt: newPrompt,
+        document_type: record.document_type || null,
+        zeyil_type: record.zeyil_type || null
       });
       
       setRecord(prev => ({ ...prev, extracted_data: newData, ai_prompt: newPrompt }));

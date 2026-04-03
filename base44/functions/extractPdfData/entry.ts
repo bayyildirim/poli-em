@@ -817,13 +817,32 @@ JSON formatında döndür:
           normalizedData[pk] = -Math.abs(normalizedData[pk]);
         }
       });
-    } else if (zeyilAdiNorm.includes('iptal') || descNorm.includes('iptal')) {
-      // İptal zeyillerinde de prim eksi olur
-      ['prim', 'brüt_prim', 'prim_tutarı'].forEach(pk => {
-        if (normalizedData[pk] && typeof normalizedData[pk] === 'number' && normalizedData[pk] > 0) {
-          normalizedData[pk] = -Math.abs(normalizedData[pk]);
-        }
-      });
+    } else {
+      const primFieldKeys = ['prim', 'brüt_prim', 'prim_tutarı'];
+      const zeyilDecisionText = [
+        normalizedData.police_zeyil_adi,
+        normalizedData.description,
+        detectionResult?.document_title,
+        finalAiPrompt
+      ].map(v => String(v || '').toLocaleLowerCase('tr-TR')).join(' ');
+
+      const hasIade = zeyilDecisionText.includes('iade');
+      const hasTahakkuk = zeyilDecisionText.includes('tahakkuk');
+      const hasIptal = zeyilAdiNorm.includes('iptal') || descNorm.includes('iptal');
+
+      if (hasIade || hasIptal) {
+        primFieldKeys.forEach(pk => {
+          if (normalizedData[pk] && typeof normalizedData[pk] === 'number' && normalizedData[pk] > 0) {
+            normalizedData[pk] = -Math.abs(normalizedData[pk]);
+          }
+        });
+      } else if (hasTahakkuk) {
+        primFieldKeys.forEach(pk => {
+          if (normalizedData[pk] && typeof normalizedData[pk] === 'number') {
+            normalizedData[pk] = Math.abs(normalizedData[pk]);
+          }
+        });
+      }
     }
 
     // Allianz sağlık poliçelerinde düzenleme tarihini başlangıç tarihi olarak kullan (normalize sonrası)

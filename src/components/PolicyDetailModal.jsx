@@ -618,12 +618,26 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     return String(value);
   };
 
+  // Şablon modunda kişisel veriler gösterilmez — sadece yapısal bilgiler kalır
+  const TEMPLATE_HIDDEN_KEYS = new Set([
+    'adi_soyadi', 'adı_soyadı', 'sigortali_adi', 'sigortalı_adi', 'sigortalı_adı',
+    'police_no', 'policeno', 'yenileme_no', 'zeyil_no', 'ürün_no', 'urun_no', 'yenileme', 'zeyil', 'ürünno', 'urunno',
+    'plaka', 'arac_plaka', 'araç_plaka',
+    'prim', 'brüt_prim', 'brut_prim', 'prim_tutarı',
+    'baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi',
+    'bitis_tarihi', 'bitiş_tarihi',
+    'düzenleme_tarihi', 'duzenleme_tarihi',
+    'para_birimi', 'kur'
+  ]);
+
+  const isTemplateHiddenKey = (key) => isTemplateMode && TEMPLATE_HIDDEN_KEYS.has(key);
+
   const standardFieldsToDisplay = [];
   const otherFieldsToDisplay = [];
   const addedKeys = new Set(['description', 'police_zeyil_adi']);
 
   STANDARD_EXTRACTION_FIELDS.forEach(f => {
-    if (!addedKeys.has(f.key)) {
+    if (!addedKeys.has(f.key) && !isTemplateHiddenKey(f.key)) {
       standardFieldsToDisplay.push({ key: f.key, label: f.label });
       addedKeys.add(f.key);
     }
@@ -632,7 +646,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   if (policyType?.extraction_fields) {
     policyType.extraction_fields.forEach(f => {
       const actualKey = policeNoVariants.includes(f.key.toLowerCase()) ? 'police_no' : f.key;
-      if (!addedKeys.has(actualKey)) {
+      if (!addedKeys.has(actualKey) && !isTemplateHiddenKey(actualKey)) {
         otherFieldsToDisplay.push({ key: actualKey, label: f.label ? f.label.toUpperCase() : getFieldLabel(actualKey) });
         addedKeys.add(actualKey);
       }
@@ -644,7 +658,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     Object.keys(record.extracted_data).forEach(k => {
       const actualKey = policeNoVariants.includes(k.toLowerCase()) ? 'police_no' : k;
       const normalizedLabel = getFieldLabel(actualKey);
-      if (!addedKeys.has(actualKey) && !seenLabels.has(normalizedLabel)) {
+      if (!addedKeys.has(actualKey) && !seenLabels.has(normalizedLabel) && !isTemplateHiddenKey(actualKey)) {
         otherFieldsToDisplay.push({ key: actualKey, label: normalizedLabel });
         addedKeys.add(actualKey);
         seenLabels.add(normalizedLabel);

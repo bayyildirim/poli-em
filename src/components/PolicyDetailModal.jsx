@@ -762,8 +762,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     }
   };
 
+  const hiddenExtraFieldKeys = new Set(['prim', 'prim_tutari']);
+  const visibleOtherFields = otherFieldsToDisplay.filter(field => !hiddenExtraFieldKeys.has(String(field.key).toLocaleLowerCase('tr-TR')));
+
   const renderEditableFields = () => {
-    if (standardFieldsToDisplay.length === 0 && otherFieldsToDisplay.length === 0) return null;
+    if (standardFieldsToDisplay.length === 0 && visibleOtherFields.length === 0) return null;
     return (
       <div className="pt-2 space-y-6">
         <div>
@@ -940,11 +943,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           </div>
         </div>
 
-        {otherFieldsToDisplay.length > 0 && (
+        {visibleOtherFields.length > 0 && (
           <div>
             <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Ekstra Veriler</h3>
             <div className="grid grid-cols-1 gap-2">
-              {otherFieldsToDisplay.map(field => renderField({ ...field, applyColor: false }))}
+              {visibleOtherFields.map(field => renderField({ ...field, applyColor: false }))}
             </div>
           </div>
         )}

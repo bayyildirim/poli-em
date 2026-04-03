@@ -182,7 +182,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         template_number: newNumber,
         file_url: finalFileUrl,
         extracted_data: record.extracted_data,
-        document_type: record.document_type || null,
+        document_type: record.document_type || (String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : null),
         zeyil_type: record.zeyil_type || null,
         ai_prompt: record.ai_prompt
       });
@@ -243,7 +243,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
      const res = await base44.functions.invoke('extractPdfData', { 
        record_id: currentRecordId, 
        file_url: currentRecordFileUrl,
-       force_extract: true
+       force_extract: true,
+       ai_prompt: aiPrompt.trim() || undefined,
+       police_zeyil_adi: zeyilValue.trim() || undefined
      });
       
       if (res.data?.success || res.data?.skipped) {
@@ -265,9 +267,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
     } catch (e) {
       const rawErrorMessage = e?.response?.data?.error || e.message;
-      const errorMessage = rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.' && isTemplateMode
-        ? 'Bu şablon eski kayıt yapısında olduğu için doğrudan analiz edilemiyor; alanları kaydedebilirsiniz.'
-        : rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.'
+      const errorMessage = rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.'
         ? 'Bu kayıt artık listede yok. Sayfayı yenileyip tekrar deneyin.'
         : rawErrorMessage;
       toast.error('Hata: ' + errorMessage);
@@ -323,9 +323,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
     } catch (e) {
       const rawErrorMessage = e?.response?.data?.error || e.message;
-      const errorMessage = rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.' && isTemplateMode
-        ? 'Bu şablon eski kayıt yapısında olduğu için doğrudan analiz edilemiyor; alanları kaydedebilirsiniz.'
-        : rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.'
+      const errorMessage = rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.'
         ? 'Bu kayıt artık listede yok. Sayfayı yenileyip tekrar deneyin.'
         : rawErrorMessage;
       toast.error('Hata: ' + errorMessage);
@@ -909,7 +907,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
       const updatePayload = {
         policy_type_id: typeToAssign.id,
-        policy_type_name: typeToAssign.name
+        policy_type_name: typeToAssign.name,
+        document_type: record.document_type || (String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : record.document_type),
+        zeyil_type: record.zeyil_type || null
       };
       if (!isTemplateMode) updatePayload.extraction_status = 'pending';
       await entityAPI.update(record.id, updatePayload);

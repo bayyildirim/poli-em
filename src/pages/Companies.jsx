@@ -682,7 +682,14 @@ export default function Companies() {
                                     company_id: template.company_id || matchedPolicyRecord.company_id,
                                     company_name: template.company_name || matchedPolicyRecord.company_name
                                   }
-                                : template;
+                                : {
+                                    ...template,
+                                    policy_type_id: template.policy_type_id || matchedPolicyRecord?.policy_type_id,
+                                    policy_type_name: template.policy_type_name || matchedPolicyRecord?.policy_type_name,
+                                    document_type: template.document_type || matchedPolicyRecord?.document_type,
+                                    zeyil_type: template.zeyil_type || matchedPolicyRecord?.zeyil_type,
+                                    ai_prompt: template.ai_prompt || matchedPolicyRecord?.ai_prompt
+                                  };
 
                               return (
                                 <button

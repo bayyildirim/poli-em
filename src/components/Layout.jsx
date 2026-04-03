@@ -14,7 +14,8 @@ import {
   FolderOpen,
   BarChart3,
   Tags,
-  Settings2
+  Settings2,
+  History
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -29,6 +30,7 @@ const navItems = [
   { to: '/zeyil-definitions', label: 'Poliçe/Zeyil', icon: Tags, roles: ['admin'] },
   { to: '/users', label: 'Kullanıcılar', icon: ShieldCheck, roles: ['admin'] },
   { to: '/reports', label: 'Raporlar', icon: BarChart3, roles: ['admin', 'operator', 'viewer'] },
+  { to: '/changelog', label: 'Değişiklikler', icon: History, roles: ['admin', 'operator'] },
   { to: '/watcher', label: 'Klasör İzleme', icon: FolderOpen, roles: ['admin'] },
 ];
 

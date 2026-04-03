@@ -1,0 +1,44 @@
+{
+  "name": "FileChangeLog",
+  "type": "object",
+  "properties": {
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "created",
+        "modified",
+        "renamed",
+        "deleted"
+      ],
+      "description": "De\u011fi\u015fiklik t\u00fcr\u00fc"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Dosya ad\u0131"
+    },
+    "old_file_name": {
+      "type": "string",
+      "description": "Eski dosya ad\u0131 (rename i\u00e7in)"
+    },
+    "folder_path": {
+      "type": "string",
+      "description": "Klas\u00f6r yolu"
+    },
+    "branch_id": {
+      "type": "string",
+      "description": "\u015eube ID"
+    },
+    "branch_name": {
+      "type": "string",
+      "description": "\u015eube ad\u0131"
+    },
+    "watcher_id": {
+      "type": "string",
+      "description": "Watcher kimli\u011fi"
+    }
+  },
+  "required": [
+    "event_type",
+    "file_name"
+  ]
+}

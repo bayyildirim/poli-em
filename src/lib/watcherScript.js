@@ -55,6 +55,7 @@ CONFIG = {
 
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
 DELETE_FILE_URL = "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord"
+LOG_CHANGE_URL = "https://pdf-pulse-track.base44.app/api/functions/logFileChange"
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
 WATCHER_VERSION = "${WATCHER_VERSION}"
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
@@ -257,6 +258,25 @@ def get_existing_file_names(file_names):
         return existing
 
 
+def log_file_change(event_type, file_name, folder_path=None, branch_id=None, branch_name=None, old_file_name=None):
+    try:
+        requests.post(
+            LOG_CHANGE_URL,
+            json={
+                "event_type": event_type,
+                "file_name": file_name,
+                "old_file_name": old_file_name,
+                "folder_path": folder_path,
+                "branch_id": branch_id,
+                "branch_name": branch_name,
+            },
+            headers={"X-Watcher-Token": CONFIG["agent_token"]},
+            timeout=15,
+        )
+    except Exception as err:
+        print(f"[WARN] Log kaydı gönderilemedi: {err}", flush=True)
+
+
 def upload_pdf_file(file_path, branch_id):
     try:
         if os.path.getsize(file_path) == 0:
@@ -323,6 +343,7 @@ class PDFEventHandler(FileSystemEventHandler):
     def on_created(self, event):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
             return
+        log_file_change("created", to_upper_pdf_name(event.src_path), folder_path=str(Path(event.src_path).parent), branch_id=self.branch_id)
         self.process_file(event.src_path)
 
     def on_modified(self, event):
@@ -368,6 +389,7 @@ class PDFEventHandler(FileSystemEventHandler):
 
         # Yeni PDF'yi yükle
         if dest_is_pdf:
+            log_file_change("renamed", to_upper_pdf_name(event.dest_path), folder_path=str(Path(event.dest_path).parent), branch_id=self.branch_id, old_file_name=old_name if src_is_pdf else None)
             print(f"[RENAME] Yeni dosya yükleniyor: {to_upper_pdf_name(event.dest_path)}", flush=True)
             self.process_file(event.dest_path)
 
@@ -375,6 +397,7 @@ class PDFEventHandler(FileSystemEventHandler):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
             return
         deleted_name = to_upper_pdf_name(event.src_path)
+        log_file_change("deleted", deleted_name, folder_path=str(Path(event.src_path).parent), branch_id=self.branch_id)
         print(f"[DELETE] Dosya silindi, kayıt kaldırılıyor: {deleted_name}", flush=True)
         try:
             throttle_upload_request()

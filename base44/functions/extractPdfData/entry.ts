@@ -579,8 +579,8 @@ JSON:
     }
 
     // force_reextract_all varsa şablon varsa onun file_url'ini kullan
-    if (force_reextract_all && matchedTemplate && matchedTemplate.template_file_url) {
-      file_url = matchedTemplate.template_file_url;
+    if (force_reextract_all && matchedTemplate && (matchedTemplate.template_file_url || matchedTemplate.file_url)) {
+      file_url = matchedTemplate.template_file_url || matchedTemplate.file_url;
     }
 
     const missingFields = fields.filter((field) => !hasMeaningfulValue(getExistingFieldValue(existingData, field.key)));

@@ -170,6 +170,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         template_number: newNumber,
         file_url: finalFileUrl,
         extracted_data: record.extracted_data,
+        document_type: record.document_type || null,
+        zeyil_type: record.zeyil_type || null,
         ai_prompt: record.ai_prompt
       });
 

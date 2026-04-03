@@ -656,22 +656,42 @@ export default function Companies() {
                             <Star className="w-4 h-4 text-amber-500" /> Referans Şablonlar
                           </h4>
                           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                            {policyTemplates.filter(t => t.company_id === c.id).map(template => (
-                              <button
-                                key={template.id}
-                                type="button"
-                                onClick={() => setSelectedTemplateRecord(template)}
-                                className="text-left rounded-xl border border-amber-200 bg-amber-50/60 p-4 shadow-sm hover:bg-amber-100/60 transition-colors"
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <p className="font-medium text-sm break-words">{template.policy_type_name}</p>
-                                  {template.template_number && <Badge variant="secondary">{template.template_number}</Badge>}
-                                </div>
-                                {template.extracted_data?.description && (
-                                  <p className="text-xs text-muted-foreground mt-2 break-words">{template.extracted_data.description}</p>
-                                )}
-                              </button>
-                            ))}
+                            {policyTemplates.filter(t => t.company_id === c.id).map(template => {
+                              const hasDocumentType = Boolean(template.document_type);
+                              const hasZeyilType = template.document_type === 'Zeyil' ? Boolean(template.zeyil_type) : true;
+                              const isComplete = hasDocumentType && hasZeyilType;
+
+                              return (
+                                <button
+                                  key={template.id}
+                                  type="button"
+                                  onClick={() => setSelectedTemplateRecord(template)}
+                                  className={`text-left rounded-xl border-2 p-4 shadow-sm transition-colors ${isComplete ? 'border-green-500 bg-green-100 hover:bg-green-200' : 'border-red-500 bg-red-100 hover:bg-red-200'}`}
+                                >
+                                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                                    <p className={`font-medium text-sm break-words ${isComplete ? 'text-green-900' : 'text-red-900'}`}>{template.policy_type_name}</p>
+                                    {template.template_number && (
+                                      <span className={`inline-flex items-center rounded-sm border px-2.5 py-0.5 text-xs font-semibold ${isComplete ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
+                                        {template.template_number}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="mt-2 flex flex-wrap gap-2">
+                                    <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${hasDocumentType ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
+                                      Belge Türü: {template.document_type || 'Eksik'}
+                                    </span>
+                                    {template.document_type === 'Zeyil' && (
+                                      <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${template.zeyil_type ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
+                                        Zeyil Türü: {template.zeyil_type || 'Eksik'}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {template.extracted_data?.description && (
+                                    <p className={`text-xs mt-2 break-words ${isComplete ? 'text-green-800' : 'text-red-800'}`}>{template.extracted_data.description}</p>
+                                  )}
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
                       )}

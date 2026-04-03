@@ -78,7 +78,7 @@ export default function ZeyilTypeManager({ zeyilTypes = [], onTypesChange }) {
       {Object.keys(normalizedGroups).length > 0 && (
         <div className="border border-border rounded-lg overflow-hidden bg-card">
           <div className="p-4 border-b border-border bg-muted/30">
-            <p className="text-sm font-semibold">Tanımlı Türler ({Object.keys(normalizedGroups).length})</p>
+            <p className="text-sm font-semibold">TANIMLI TÜRLER ({Object.keys(normalizedGroups).length})</p>
           </div>
           <div className="divide-y divide-border">
             {Object.entries(normalizedGroups).map(([type, aliases], idx) => {

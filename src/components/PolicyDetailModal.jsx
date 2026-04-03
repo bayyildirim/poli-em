@@ -286,7 +286,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
         } else if (isTemplateMode && targetRecord) {
-          const derivedDocumentType = targetRecord.document_type || (String(targetRecord.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : record.document_type);
+          const normalizedPoliceZeyil = String(targetRecord.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
+          const derivedDocumentType = targetRecord.document_type || (['poliçe', 'police'].includes(normalizedPoliceZeyil) ? 'Poliçe' : (normalizedPoliceZeyil ? 'Zeyil' : record.document_type));
           const mergedTemplateRecord = {
             ...record,
             policy_type_id: targetRecord.policy_type_id || record.policy_type_id,
@@ -373,7 +374,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
         } else if (isTemplateMode && targetRecord) {
-          const derivedDocumentType = targetRecord.document_type || (String(targetRecord.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : record.document_type);
+          const normalizedPoliceZeyil = String(targetRecord.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
+          const derivedDocumentType = targetRecord.document_type || (['poliçe', 'police'].includes(normalizedPoliceZeyil) ? 'Poliçe' : (normalizedPoliceZeyil ? 'Zeyil' : record.document_type));
           const mergedTemplateRecord = {
             ...record,
             policy_type_id: targetRecord.policy_type_id || record.policy_type_id,

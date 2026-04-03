@@ -42,6 +42,10 @@ const resolveMappedZeyilType = (rawValue, zeyilTypeGroups = {}) => {
   const normalizedRawValue = normalizeText(rawValue);
   if (!normalizedRawValue) return null;
 
+  if (['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(normalizedRawValue)) {
+    return 'Poliçe';
+  }
+
   for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
     if (normalizeText(mainType) === normalizedRawValue) return mainType;
     const matchedAlias = (aliases || []).find((alias) => normalizeText(alias) === normalizedRawValue);
@@ -927,11 +931,11 @@ JSON:
     }
 
     const finalMappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
-    const normalizedZeyilValue = normalizeText(finalMappedZeyilType || normalizedData.police_zeyil_adi);
-    const derivedDocumentType = normalizedZeyilValue === 'police' || normalizedZeyilValue === 'policee' || normalizedZeyilValue === 'policepoliçe' || normalizedZeyilValue === 'policepolice'
-      ? 'Poliçe'
-      : ((finalMappedZeyilType || normalizedData.police_zeyil_adi) ? 'Zeyil' : null);
-    const derivedZeyilType = derivedDocumentType === 'Zeyil' ? (finalMappedZeyilType || normalizedData.police_zeyil_adi) : null;
+    const finalZeyilValue = finalMappedZeyilType || normalizedData.police_zeyil_adi;
+    const normalizedZeyilValue = normalizeText(finalZeyilValue);
+    const isPoliceDocument = normalizedZeyilValue === 'police' || normalizedZeyilValue === 'policee' || normalizedZeyilValue === 'policepoliçe' || normalizedZeyilValue === 'policepolice' || normalizedZeyilValue === 'poliçe';
+    const derivedDocumentType = isPoliceDocument ? 'Poliçe' : (finalZeyilValue ? 'Zeyil' : null);
+    const derivedZeyilType = derivedDocumentType === 'Zeyil' ? finalZeyilValue : null;
 
     let finalPolicyTypeName = policyType.name;
 

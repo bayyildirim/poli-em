@@ -654,7 +654,12 @@ export default function Companies() {
                               const inferredZeyilType = effectiveZeyilType || (inferredDocumentType === 'Zeyil'
                                 ? (template.extracted_data?.police_zeyil_adi || matchedPolicyRecord?.extracted_data?.police_zeyil_adi || null)
                                 : null);
-                              const hasPolicyType = Boolean(template.policy_type_id || matchedPolicyRecord?.policy_type_id);
+                              const hasPolicyType = Boolean(
+                                template.policy_type_name ||
+                                matchedPolicyRecord?.policy_type_name ||
+                                template.policy_type_id ||
+                                matchedPolicyRecord?.policy_type_id
+                              );
                               const hasDocumentType = Boolean(inferredDocumentType);
                               const hasZeyilType = inferredDocumentType === 'Zeyil' ? Boolean(inferredZeyilType) : true;
                               const isComplete = hasPolicyType && hasDocumentType && hasZeyilType;

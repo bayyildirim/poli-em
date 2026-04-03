@@ -488,18 +488,28 @@ export default function Companies() {
     loadData();
   };
 
-  const detectedTypes = policyTypes
-    .filter(pt => !pt.main_category)
-    .map(pt => {
-      const linkedRecord = policyRecords.find(record => record.policy_type_id === pt.id);
-      return {
-        ...pt,
-        display_name: linkedRecord?.extracted_data?.[pt.extracted_name_source] || pt.name,
-        description: linkedRecord?.extracted_data?.description || pt.description || '',
-        company_name: linkedRecord?.company_name || pt.company_name || ''
-      };
-    })
-    .sort((a, b) => String(a.display_name || a.name).localeCompare(String(b.display_name || b.name), 'tr'));
+  const definedZeyilTypes = new Set(
+    Object.entries(zeyilTypes || {}).flatMap(([mainType, aliases = []]) => [mainType, ...(aliases || [])])
+      .map(value => String(value).trim().toLocaleLowerCase('tr-TR'))
+      .filter(Boolean)
+  );
+
+  const detectedTypes = Array.from(
+    policyRecords.reduce((acc, record) => {
+      const rawValue = String(record.extracted_data?.police_zeyil_adi || '').trim();
+      const normalizedValue = rawValue.toLocaleLowerCase('tr-TR');
+      if (!rawValue || definedZeyilTypes.has(normalizedValue)) return acc;
+
+      const existing = acc.get(normalizedValue) || { value: rawValue, count: 0, examples: [] };
+      existing.count += 1;
+      const example = record.file_name || record.company_name || '';
+      if (example && existing.examples.length < 2 && !existing.examples.includes(example)) {
+        existing.examples.push(example);
+      }
+      acc.set(normalizedValue, existing);
+      return acc;
+    }, new Map()).values()
+  ).sort((a, b) => a.value.localeCompare(b.value, 'tr'));
 
   const handleMergeCompanies = async () => {
     if (!mergeFromCompany || !mergeToCompany) {
@@ -603,13 +613,7 @@ export default function Companies() {
         </div>
 
         <div className="min-w-0">
-          <DetectedTypesPanel
-            types={detectedTypes}
-            onAssign={(pt) => {
-              setCategoryAssignmentType(pt);
-              setShowAssignCategoryModal(true);
-            }}
-          />
+          <DetectedTypesPanel types={detectedTypes} />
         </div>
       </div>
 

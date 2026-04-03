@@ -54,6 +54,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [openTemplateRecord, setOpenTemplateRecord] = useState(null);
 
   const currentRecordId = record?.id;
+  const currentRecordFileUrl = record?.template_file_url || record?.file_url;
 
   useEffect(() => {
     setRecord(initialRecord);
@@ -234,14 +235,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
      if (!isTemplateMode) await entityAPI.update(record.id, { extraction_status: 'processing' });
      if (onRefresh) onRefresh();
 
-     if (!record?.id || !record?.file_url) {
+     if (!currentRecordId || !currentRecordFileUrl) {
        toast.error('Bu kayıt için işlem yapılamıyor. Listeyi yenileyip tekrar deneyin.');
        return;
      }
 
      const res = await base44.functions.invoke('extractPdfData', { 
-       record_id: record.id, 
-       file_url: record.file_url,
+       record_id: currentRecordId, 
+       file_url: currentRecordFileUrl,
        force_extract: true
      });
       
@@ -264,7 +265,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
     } catch (e) {
       const rawErrorMessage = e?.response?.data?.error || e.message;
-      const errorMessage = rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.'
+      const errorMessage = rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.' && isTemplateMode
+        ? 'Bu şablon eski kayıt yapısında olduğu için doğrudan analiz edilemiyor; alanları kaydedebilirsiniz.'
+        : rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.'
         ? 'Bu kayıt artık listede yok. Sayfayı yenileyip tekrar deneyin.'
         : rawErrorMessage;
       toast.error('Hata: ' + errorMessage);
@@ -292,14 +295,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       setFieldValues(preservedData);
       if (onRefresh) onRefresh();
 
-      if (!record?.id || !record?.file_url) {
+      if (!currentRecordId || !currentRecordFileUrl) {
         toast.error('Bu kayıt için işlem yapılamıyor. Listeyi yenileyip tekrar deneyin.');
         return;
       }
 
       const res = await base44.functions.invoke('extractPdfData', { 
-        record_id: record.id, 
-        file_url: record.file_url,
+        record_id: currentRecordId, 
+        file_url: currentRecordFileUrl,
         force_extract: true,
         force_reextract_all: true,
         ai_prompt: aiPrompt.trim() || undefined,
@@ -320,7 +323,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
     } catch (e) {
       const rawErrorMessage = e?.response?.data?.error || e.message;
-      const errorMessage = rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.'
+      const errorMessage = rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.' && isTemplateMode
+        ? 'Bu şablon eski kayıt yapısında olduğu için doğrudan analiz edilemiyor; alanları kaydedebilirsiniz.'
+        : rawErrorMessage === 'İşlem yapılacak kayıt artık sistemde yok.'
         ? 'Bu kayıt artık listede yok. Sayfayı yenileyip tekrar deneyin.'
         : rawErrorMessage;
       toast.error('Hata: ' + errorMessage);

@@ -23,6 +23,18 @@
     "extracted_data": {
       "type": "object"
     },
+    "document_type": {
+      "type": "string",
+      "enum": [
+        "Poli\u00e7e",
+        "Zeyil"
+      ],
+      "description": "Belgenin poli\u00e7e mi zeyil mi oldu\u011fu"
+    },
+    "zeyil_type": {
+      "type": "string",
+      "description": "Belge zeyil ise zeyil t\u00fcr\u00fc"
+    },
     "ai_prompt": {
       "type": "string"
     }

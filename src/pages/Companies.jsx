@@ -571,6 +571,7 @@ export default function Companies() {
             )}
             {[...companies].sort((a, b) => a.name.localeCompare(b.name, 'tr')).map(c => {
               const types = getPolicyTypesForCompany(c.id);
+              const templateCount = policyTemplates.filter(t => t.company_id === c.id).length;
               const isExpanded = expandedCompany === c.id;
               return (
                 <Card key={c.id} className="border-0 shadow-sm overflow-hidden">
@@ -587,7 +588,7 @@ export default function Companies() {
                           <h3 className="font-semibold text-lg truncate">{c.name}</h3>
                           {c.code && <Badge variant="secondary">{c.code}</Badge>}
                         </div>
-                        <p className="text-sm text-muted-foreground mt-1">{types.length} poliçe türü</p>
+                        <p className="text-sm text-muted-foreground mt-1">{templateCount} şablon türü</p>
                       </div>
                     </div>
 

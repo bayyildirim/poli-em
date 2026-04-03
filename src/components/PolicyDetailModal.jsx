@@ -502,7 +502,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       await entityAPI.update(record.id, { ai_prompt: valueToSave });
       setRecord({ ...record, ai_prompt: valueToSave });
       toast.success('Yapay zeka notu kaydedildi');
-      if (onRefresh) onRefresh();
     } catch (e) {
       const errorMessage = e?.response?.data?.error || e.message;
       toast.error('Hata: ' + errorMessage);

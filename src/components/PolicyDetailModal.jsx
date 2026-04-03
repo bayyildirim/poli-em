@@ -571,7 +571,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 variant="outline" 
                 className="h-7 text-xs gap-1.5 text-purple-600 border-purple-200 hover:bg-purple-50"
                 onClick={handleReextractAll}
-                disabled={isAnalyzing || record.extraction_status === 'processing'}
+                disabled={true}
               >
                 {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
                 {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Baştan Çıkar'}
@@ -581,7 +581,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 variant="outline" 
                 className="h-7 text-xs gap-1.5 text-primary border-primary/20 hover:bg-primary/10"
                 onClick={handleAutoAnalyze}
-                disabled={isAnalyzing || record.extraction_status === 'processing'}
+                disabled={true}
               >
                 {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
                 {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Eksikleri Bul'}

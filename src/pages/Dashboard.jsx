@@ -65,6 +65,7 @@ export default function Dashboard() {
   const [resetLoading, setResetLoading] = useState(false);
   const [cleanupDupLoading, setCleanupDupLoading] = useState(false);
   const [fillingRates, setFillingRates] = useState(false);
+  const [backfillLoading, setBackfillLoading] = useState(false);
 
   const mask = (val) => hideNumbers ? '•••••' : val;
 
@@ -179,6 +180,19 @@ export default function Dashboard() {
       toast.error('Kur çekme hatası: ' + (e?.message || 'Bilinmeyen hata'));
     } finally {
       setFillingRates(false);
+    }
+  };
+
+  const handleBackfillDocumentTypes = async () => {
+    setBackfillLoading(true);
+    try {
+      const res = await base44.functions.invoke('backfillPolicyDocumentTypes', {});
+      const summary = res.data || {};
+      toast.success(`${summary.updated || 0} kayıt güncellendi${typeof summary.remaining === 'number' ? `, ${summary.remaining} kaldı` : ''}`);
+    } catch (e) {
+      toast.error('Belge türü güncelleme hatası: ' + (e?.message || 'Bilinmeyen hata'));
+    } finally {
+      setBackfillLoading(false);
     }
   };
 
@@ -522,6 +536,11 @@ export default function Dashboard() {
              <Sparkles className="w-4 h-4 mr-1" />
              <span className="hidden sm:inline">Türleri Temizle</span>
              <span className="sm:hidden">Temizle</span>
+           </Button>
+           <Button variant="outline" size="sm" onClick={handleBackfillDocumentTypes} disabled={backfillLoading} className="text-xs border-cyan-200 text-cyan-700 hover:bg-cyan-50">
+             {backfillLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <FileText className="w-4 h-4 mr-1" />}
+             <span className="hidden sm:inline">Belge Türlerini Düzelt</span>
+             <span className="sm:hidden">Tür Düzelt</span>
            </Button>
            <Button variant="outline" size="sm" onClick={handleFindDuplicates} className="text-xs">
              <AlertCircle className="w-4 h-4 mr-1" />

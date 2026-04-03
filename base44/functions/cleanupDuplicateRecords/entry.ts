@@ -43,6 +43,18 @@ const listWithPagination = async (base44) => {
   return allRecords;
 };
 
+const normalizePoliceNo = (val) => {
+  if (val == null) return '';
+  return String(val).trim().replace(/\s+/g, '').toLocaleLowerCase('tr-TR');
+};
+
+const normalizePrim = (val) => {
+  if (val == null || val === '') return '';
+  const num = typeof val === 'number' ? val : parseFloat(String(val).replace(/,/g, '.'));
+  if (isNaN(num)) return '';
+  return num.toFixed(2);
+};
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   
@@ -52,31 +64,35 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Admin access required' }, { status: 403 });
     }
 
-    // Tüm kayıtları al
     const allRecords = await listWithPagination(base44);
     
-    // file_name bazında grupla
-    const fileNameMap = {};
+    // Poliçe No + Brüt Prim + Şirket bazında grupla
+    const groupMap = {};
     for (const record of allRecords) {
-      const key = (record.file_name || '').trim().toLocaleLowerCase('tr-TR');
-      if (!key) continue;
-      if (!fileNameMap[key]) fileNameMap[key] = [];
-      fileNameMap[key].push(record);
+      const data = record.extracted_data || {};
+      const policeNo = normalizePoliceNo(data.police_no || data.policeno || data.yenileme_no || data.zeyil_no || data.ürün_no);
+      const prim = normalizePrim(data['brüt_prim'] || data['brut_prim']);
+      const companyId = (record.company_id || '').trim();
+
+      // Poliçe no yoksa gruplama yapma
+      if (!policeNo) continue;
+
+      const key = `${policeNo}|${prim}|${companyId}`;
+      if (!groupMap[key]) groupMap[key] = [];
+      groupMap[key].push(record);
     }
 
     // Birden fazla kayıt olan grupları bul
-    const duplicateGroups = Object.entries(fileNameMap).filter(([_, recs]) => recs.length > 1);
+    const duplicateGroups = Object.entries(groupMap).filter(([_, recs]) => recs.length > 1);
 
     let deletedCount = 0;
     const deletedDetails = [];
 
-    for (const [fileName, recs] of duplicateGroups) {
-      // En son oluşturulanı (veya completed olanı) tut, gerisini sil
+    for (const [groupKey, recs] of duplicateGroups) {
+      // En iyisini tut: completed > diğerleri, aynıysa en yeni
       const sorted = [...recs].sort((a, b) => {
-        // Öncelik: completed > diğerleri
         if (a.extraction_status === 'completed' && b.extraction_status !== 'completed') return -1;
         if (b.extraction_status === 'completed' && a.extraction_status !== 'completed') return 1;
-        // Aynı durumdaysa en yeni olan tutulur
         return new Date(b.created_date) - new Date(a.created_date);
       });
 
@@ -90,9 +106,12 @@ Deno.serve(async (req) => {
             `Delete ${rec.id}`
           );
           deletedCount++;
-          if (deletedDetails.length < 10) {
+          if (deletedDetails.length < 20) {
             deletedDetails.push({
-              file_name: rec.file_name,
+              police_no: rec.extracted_data?.police_no || rec.extracted_data?.policeno || '',
+              brut_prim: rec.extracted_data?.['brüt_prim'] || rec.extracted_data?.['brut_prim'] || '',
+              company_name: rec.company_name || '',
+              file_name: rec.file_name || '',
               kept_id: keep.id,
               deleted_id: rec.id
             });
@@ -109,7 +128,7 @@ Deno.serve(async (req) => {
       total_records: allRecords.length,
       duplicate_groups: duplicateGroups.length,
       deleted_count: deletedCount,
-      message: `${deletedCount} duplicate kayıt silindi (${duplicateGroups.length} grup)`,
+      message: `${deletedCount} duplicate kayıt silindi (${duplicateGroups.length} grup) — Poliçe No + Brüt Prim + Şirket eşleşmesi`,
       details: deletedDetails
     });
   } catch (error) {

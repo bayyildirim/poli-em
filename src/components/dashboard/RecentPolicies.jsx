@@ -70,7 +70,7 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
     const year = istanbulTime.getUTCFullYear();
     const hour = String(istanbulTime.getUTCHours()).padStart(2, '0');
     
-    return `${day}.${month}.${year} ${hour}:00`;
+    return `${day}-${month}-${year} ${hour}:00`;
   };
 
   const statusConfig = {

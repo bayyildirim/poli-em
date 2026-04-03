@@ -149,7 +149,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const hour = String(istanbulTime.getUTCHours()).padStart(2, '0');
       const minute = String(istanbulTime.getUTCMinutes()).padStart(2, '0');
 
-      return `${day}.${month}.${year} ${hour}:${minute}`;
+      return `${day}-${month}-${year} ${hour}:${minute}`;
     } catch {
       return '-';
     }
@@ -641,7 +641,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const isTemplateHiddenKey = (key) => isTemplateMode && TEMPLATE_HIDDEN_KEYS.has(key);
 
   const standardFieldsToDisplay = [];
-  const otherFieldsToDisplay = [];
+  const otherFieldsToDisplay = []; // kept for compatibility but no longer displayed
   const addedKeys = new Set(['description', 'police_zeyil_adi']);
 
   STANDARD_EXTRACTION_FIELDS.forEach(f => {
@@ -1064,14 +1064,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           </div>
         </div>
 
-        {visibleOtherFields.length > 0 && (
-          <div>
-            <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Ekstra Veriler</h3>
-            <div className="grid grid-cols-1 gap-2">
-              {visibleOtherFields.map(field => renderField({ ...field, applyColor: false }))}
-            </div>
-          </div>
-        )}
+
       </div>
     );
   };

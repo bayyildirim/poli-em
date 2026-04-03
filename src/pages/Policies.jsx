@@ -711,7 +711,7 @@ export default function Policies() {
     const month = String(istanbulTime.getUTCMonth() + 1).padStart(2, '0');
     const year = istanbulTime.getUTCFullYear();
     
-    return `${day}.${month}.${year}`;
+    return `${day}-${month}-${year}`;
   };
 
   // Format premium for display (show negative for cancelled policies)

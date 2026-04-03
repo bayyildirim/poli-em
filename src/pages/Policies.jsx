@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Zap } from 'lucide-react';
 import CompanyLogo from '@/components/CompanyLogo';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Button } from '@/components/ui/button';
@@ -89,6 +89,7 @@ export default function Policies() {
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [deletingSelected, setDeletingSelected] = useState(false);
+  const [cleanupDupLoading, setCleanupDupLoading] = useState(false);
   const [filterStartDate, setFilterStartDate] = useState('');
   const [filterEndDate, setFilterEndDate] = useState('');
   const retryLocksRef = useRef(new Set());
@@ -322,6 +323,20 @@ export default function Policies() {
       loadData();
     } catch (e) {
       toast.error('Hata: ' + e.message);
+    }
+  };
+
+  const handleCleanupDuplicates = async () => {
+    if (!window.confirm('Aynı dosya adına sahip duplicate kayıtlar silinecek (en yenisi/tamamlananı korunur). Devam etmek istediğinize emin misiniz?')) return;
+    setCleanupDupLoading(true);
+    try {
+      const res = await base44.functions.invoke('cleanupDuplicateRecords', {});
+      toast.success(`${res.data.deleted_count} duplicate kayıt silindi (${res.data.duplicate_groups} grup)`);
+      loadData();
+    } catch (e) {
+      toast.error('Temizleme hatası: ' + (e?.message || 'Bilinmeyen hata'));
+    } finally {
+      setCleanupDupLoading(false);
     }
   };
 
@@ -761,6 +776,10 @@ export default function Policies() {
               <SelectItem value="1000">1000 kayıt</SelectItem>
             </SelectContent>
           </Select>
+          <Button variant="outline" size="sm" onClick={handleCleanupDuplicates} disabled={cleanupDupLoading} className="text-xs border-orange-200 text-orange-700 hover:bg-orange-50">
+            {cleanupDupLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Zap className="w-4 h-4 mr-1" />}
+            Duplicates Temizle
+          </Button>
           <Button variant="outline" size="sm" onClick={loadData}>
             <RefreshCw className="w-4 h-4 mr-2" />
             Yenile

@@ -44,7 +44,14 @@ const resolveMappedZeyilType = (rawValue, zeyilTypeGroups = {}) => {
 
   for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
     if (normalizeText(mainType) === normalizedRawValue) return mainType;
-    const matchedAlias = (aliases || []).find((alias) => normalizeText(alias) === normalizedRawValue);
+    const matchedAlias = (aliases || []).find((alias) => {
+      const normalizedAlias = normalizeText(alias);
+      return normalizedAlias && (
+        normalizedAlias === normalizedRawValue ||
+        normalizedRawValue.includes(normalizedAlias) ||
+        normalizedAlias.includes(normalizedRawValue)
+      );
+    });
     if (matchedAlias) return mainType;
   }
 

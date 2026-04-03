@@ -970,17 +970,15 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       )}
       <Dialog open onOpenChange={onClose}>
         <DialogContent className={showPdf ? 'max-w-[98vw] w-[98vw] max-h-[98vh] h-[98vh] flex flex-col overflow-hidden p-4' : 'max-w-5xl max-h-[95vh] overflow-y-auto'}>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 justify-between">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-primary" />
-                {isTemplateMode ? 'Şablon Detayı' : 'Poliçe Detayı'}
-                {isTemplateMode && (
-                  <Badge variant="secondary" className="bg-amber-100 text-amber-700 ml-2 gap-1 border-amber-200">
-                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> Referans Şablon {record.template_number ? `(${record.template_number})` : ''}
-                  </Badge>
-                )}
-              </div>
+          <DialogHeader className="pr-8">
+            <DialogTitle className="flex items-center gap-2 flex-wrap">
+              <FileText className="w-5 h-5 text-primary shrink-0" />
+              <span>{isTemplateMode ? 'Şablon Detayı' : 'Poliçe Detayı'}</span>
+              {isTemplateMode && (
+                <Badge variant="secondary" className="bg-amber-100 text-amber-700 gap-1 border-amber-200">
+                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> Referans Şablon {record.template_number ? `(${record.template_number})` : ''}
+                </Badge>
+              )}
             </DialogTitle>
           </DialogHeader>
 

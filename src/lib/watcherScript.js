@@ -426,9 +426,9 @@ class PDFEventHandler(FileSystemEventHandler):
             save_scan_cache(cache)
 
 
-def scan_and_sync(watched_folders, folder_branch_map, is_periodic=False):
+def scan_and_sync(watched_folders, folder_branch_map):
     print("\\n" + "=" * 60, flush=True)
-    print("PERIYODIK TARAMA" if is_periodic else "BAŞLANGIÇ TARAMASI", flush=True)
+    print("TARAMA BAŞLATILIYOR", flush=True)
     print("=" * 60, flush=True)
 
     all_pdfs = []
@@ -450,36 +450,35 @@ def scan_and_sync(watched_folders, folder_branch_map, is_periodic=False):
         save_scan_cache(updated_cache)
         return
 
-    # Periyodik taramada: cache'deki dosyaların sunucuda hâlâ var olup olmadığını kontrol et
+    # Cache'deki dosyaların sunucuda hâlâ var olup olmadığını kontrol et
     # Sunucudan silinen dosyaları cache'den çıkar ki tekrar yüklensinler
-    if is_periodic:
-        cached_names = []
-        cached_path_map = {}
-        for pdf in all_pdfs:
-            resolved_path = str(pdf.resolve())
-            if resolved_path in updated_cache:
-                upload_name = os.path.basename(str(pdf))
-                stem, _ = os.path.splitext(upload_name)
-                normalized_upload_name = stem.strip().upper() + ".pdf"
-                cached_names.append(normalized_upload_name)
-                if normalized_upload_name.lower() not in cached_path_map:
-                    cached_path_map[normalized_upload_name.lower()] = []
-                cached_path_map[normalized_upload_name.lower()].append(resolved_path)
+    cached_names = []
+    cached_path_map = {}
+    for pdf in all_pdfs:
+        resolved_path = str(pdf.resolve())
+        if resolved_path in updated_cache:
+            upload_name = os.path.basename(str(pdf))
+            stem, _ = os.path.splitext(upload_name)
+            normalized_upload_name = stem.strip().upper() + ".pdf"
+            cached_names.append(normalized_upload_name)
+            if normalized_upload_name.lower() not in cached_path_map:
+                cached_path_map[normalized_upload_name.lower()] = []
+            cached_path_map[normalized_upload_name.lower()].append(resolved_path)
 
-        if cached_names:
-            print(f"[SYNC] Cache'deki {len(cached_names)} dosyanın sunucu durumu kontrol ediliyor...", flush=True)
-            still_on_server = get_existing_file_names(cached_names)
-            invalidated_count = 0
-            for name in cached_names:
-                if normalize_filename(name) not in still_on_server:
-                    paths = cached_path_map.get(name.lower(), [])
-                    for path in paths:
-                        if path in updated_cache:
-                            del updated_cache[path]
-                            invalidated_count += 1
-            if invalidated_count > 0:
-                print(f"[SYNC] Sunucudan silinmiş {invalidated_count} dosya cache'den çıkarıldı, tekrar yüklenecek.", flush=True)
-                save_scan_cache(updated_cache)
+    if cached_names:
+        print(f"[SYNC] Cache'deki {len(cached_names)} dosyanın sunucu durumu kontrol ediliyor...", flush=True)
+        still_on_server = get_existing_file_names(cached_names)
+        invalidated_count = 0
+        for name in cached_names:
+            if normalize_filename(name) not in still_on_server:
+                paths = cached_path_map.get(name.lower(), [])
+                for path in paths:
+                    if path in updated_cache:
+                        del updated_cache[path]
+                        invalidated_count += 1
+        if invalidated_count > 0:
+            print(f"[SYNC] Sunucudan silinmiş {invalidated_count} dosya cache'den çıkarıldı, tekrar yüklenecek.", flush=True)
+            save_scan_cache(updated_cache)
 
     files_to_check = []
     uploaded_count = 0
@@ -562,7 +561,7 @@ def scan_and_sync(watched_folders, folder_branch_map, is_periodic=False):
 def run_periodic_scan(watched_folders, folder_branch_map, stop_event):
     while not stop_event.wait(PERIODIC_SCAN_INTERVAL_SECONDS):
         print("[INFO] Periyodik mini tarama başlatılıyor...", flush=True)
-        scan_and_sync(watched_folders, folder_branch_map, is_periodic=True)
+        scan_and_sync(watched_folders, folder_branch_map)
 
 
 def main():

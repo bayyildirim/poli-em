@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const STANDARD_EXTRACTION_FIELDS = [
   { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil Adı', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi? Eğer normal poliçe ise "Poliçe" yaz. Eğer belgede "Sigortalının Değişmesi Nedeniyle İptal", "Devirden Dolayı Fesih" veya araç satışı kaynaklı iptal geçiyorsa kesinlikle "Satış" yaz. Sadece standart bir iptal ise "İptal" yaz. Eğer plaka değişikliği ise "Plaka Değişikliği" yaz. Adres değişikliği ise "Adres Değişikliği", bedel artışı ise "Bedel Değişikliği" yaz. Diğer türler için ne olduğunu kısaca yaz.', is_required: false },
-  { key: 'tanzim_tarihi', label: 'Tanzim Tarihi', type: 'date', extraction_hint: 'Poliçenin tanzim/düzenlenme tarihi. "Tanzim Tarihi", "Düzenleme Tarihi", "Düzenlenme Tarihi", "... tarihinde düzenlenmiştir" gibi ifadelerde geçen tarih. Genellikle poliçe belgesinin üst kısmında, başlangıç tarihinden farklı olarak yer alır. Eğer açıkça "Tanzim" veya "Düzenleme" ibareli bir tarih yoksa, belgedeki en erken tarihlerden birini dene. Bu alan zorunludur, mutlaka bir değer döndürmeye çalış.', is_required: true },
+  { key: 'tanzim_tarihi', label: 'Tanzim Tarihi', type: 'date', extraction_hint: 'Poliçenin tanzim/düzenlenme tarihi. "Tanzim Tarihi", "Düzenleme Tarihi", "Düzenlenme Tarihi", "Tanzim", "... tarihinde düzenlenmiştir" gibi ifadelerde geçen tarih. Genellikle poliçe belgesinin üst kısmında veya alt kısmında yer alır. Başlangıç tarihinden farklı olabilir ama aynı da olabilir. Eğer açıkça "Tanzim" veya "Düzenleme" ibareli bir tarih yoksa, başlangıç tarihini yaz. Bu alan zorunludur, kesinlikle null döndürme — mutlaka bir tarih bul ve yaz.', is_required: true },
   { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi (sigorta koruma dönemi başlangıcı)', is_required: false },
   { key: 'adi_soyadi', label: 'Adı Soyadı', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
   { key: 'sigortali_adi', label: 'Sigortalı Adı', type: 'text', extraction_hint: 'Sigortalının adı', is_required: false },
@@ -983,6 +983,14 @@ JSON:
         normalizedData.baslangic_tarihi = tanzim;
         normalizedData['başlangıç_tarihi'] = tanzim;
       }
+    }
+
+    // Tanzim tarihi bulunamadıysa başlangıç tarihinden kopyala (fallback)
+    const tanzimValue = normalizedData['tanzim_tarihi'] || normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
+    const baslangicValue = normalizedData['baslangic_tarihi'] || normalizedData['başlangıç_tarihi'] || normalizedData['baslangıç_tarihi'];
+    if (!hasMeaningfulValue(tanzimValue) && hasMeaningfulValue(baslangicValue)) {
+      normalizedData['tanzim_tarihi'] = baslangicValue;
+      console.log('[FALLBACK] Tanzim tarihi boş, başlangıç tarihinden kopyalandı:', baslangicValue);
     }
 
     const latestRecordBeforeComplete = await getPolicyRecord(base44, record_id);

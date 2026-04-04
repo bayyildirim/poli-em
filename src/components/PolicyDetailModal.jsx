@@ -302,7 +302,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const res = await base44.functions.invoke('extractPdfData', {
         record_id: targetRecordId,
         file_url: targetFileUrl,
-        force_extract: true,
+        force_extract: false,
         ai_prompt: aiPrompt.trim() || undefined,
         police_zeyil_adi: zeyilValue.trim() || undefined
       });

@@ -50,7 +50,7 @@ const getMainPolicyTypeName = (typeName = '') => {
 
 export default function Dashboard() {
   const [selectedBranch, setSelectedBranch] = useState('all');
-  const [selectedFolder, setSelectedFolder] = useState('all');
+
   const [selectedCompany, setSelectedCompany] = useState('all');
   const [expandedTypes, setExpandedTypes] = useState(true);
   const [hideNumbers, setHideNumbers] = useState(false);
@@ -272,27 +272,12 @@ export default function Dashboard() {
 
   const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
 
-  const availableFolders = useMemo(() => {
-    const folders = new Set();
-    records.forEach(r => {
-      if (r.folder_path) {
-        const folderName = r.folder_path.split(/[/\\]/).filter(Boolean).pop();
-        if (folderName) folders.add(folderName);
-      }
-    });
-    return Array.from(folders).sort((a, b) => a.localeCompare(b, 'tr'));
-  }, [records]);
-
   const filteredRecords = useMemo(() => {
     return records.filter(r => {
       if (selectedBranch !== 'all' && r.branch_id !== selectedBranch) return false;
-      if (selectedFolder !== 'all') {
-        const folderName = r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '';
-        if (folderName !== selectedFolder) return false;
-      }
       return true;
     });
-  }, [records, selectedBranch, selectedFolder]);
+  }, [records, selectedBranch]);
 
   const MONTHS_TR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
@@ -551,17 +536,7 @@ export default function Dashboard() {
                ))}
              </SelectContent>
            </Select>
-           <Select value={selectedFolder} onValueChange={setSelectedFolder}>
-             <SelectTrigger className="w-40 sm:w-52 font-medium text-sm">
-               <SelectValue placeholder="Klasör seç" />
-             </SelectTrigger>
-             <SelectContent>
-               <SelectItem value="all">Tüm Klasörler</SelectItem>
-               {availableFolders.map(f => (
-                 <SelectItem key={f} value={f}>{f}</SelectItem>
-               ))}
-             </SelectContent>
-           </Select>
+
          </div>
        </div>
 

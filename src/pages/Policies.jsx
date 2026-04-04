@@ -1355,11 +1355,11 @@ export default function Policies() {
                        </td>
                      )}
                     {visibleColumns.find(c => c === 'folder_name') && (
-                       <td className="py-1.5 px-1 md:py-2 md:px-2 max-w-[200px]">
-                         <span className="text-slate-600 truncate block text-[10px] md:text-[11px] lg:text-xs" title={r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : ''}>
-                           {r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '—'}
-                         </span>
-                       </td>
+                       <td className="py-1.5 px-1 md:py-2 md:px-2 max-w-[300px] min-w-[120px]">
+                                                 <span className="text-slate-600 truncate block text-[10px] md:text-[11px] lg:text-xs" title={r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : ''}>
+                                                   {r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '—'}
+                                                 </span>
+                                               </td>
                      )}
                     {visibleColumns.find(c => c === 'branch_name') && (
                      <td className="py-1.5 px-1 md:py-2 md:px-2">

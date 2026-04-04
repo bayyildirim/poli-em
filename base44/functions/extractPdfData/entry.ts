@@ -567,11 +567,16 @@ JSON:
       }));
     }
 
-    // police_zeyil_adi alanını her zaman ekle (yoksa)
+    // police_zeyil_adi ve tanzim_tarihi alanlarını her zaman ekle (yoksa)
     const hasPoliceZeyilField = fields.some(f => f.key === 'police_zeyil_adi');
     if (!hasPoliceZeyilField) {
       const zeyilField = STANDARD_EXTRACTION_FIELDS.find(f => f.key === 'police_zeyil_adi');
       if (zeyilField) fields = [zeyilField, ...fields];
+    }
+    const hasTanzimField = fields.some(f => f.key === 'tanzim_tarihi' || f.key === 'düzenleme_tarihi' || f.key === 'duzenleme_tarihi');
+    if (!hasTanzimField) {
+      const tanzimField = STANDARD_EXTRACTION_FIELDS.find(f => f.key === 'tanzim_tarihi');
+      if (tanzimField) fields = [...fields, tanzimField];
     }
 
     const existingData = normalizeExistingExtractedData(record.extracted_data || {});

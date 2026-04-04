@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const STANDARD_EXTRACTION_FIELDS = [
   { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil Adı', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi? Eğer normal poliçe ise "Poliçe" yaz. Eğer belgede "Sigortalının Değişmesi Nedeniyle İptal", "Devirden Dolayı Fesih" veya araç satışı kaynaklı iptal geçiyorsa kesinlikle "Satış" yaz. Sadece standart bir iptal ise "İptal" yaz. Eğer plaka değişikliği ise "Plaka Değişikliği" yaz. Adres değişikliği ise "Adres Değişikliği", bedel artışı ise "Bedel Değişikliği" yaz. Diğer türler için ne olduğunu kısaca yaz.', is_required: false },
+  { key: 'zeyil_konusu', label: 'Zeyil Konusu', type: 'text', extraction_hint: 'Belgede "Zeyil Konusu", "Zeyilname Konusu", "Zeyil Nedeni", "Değişiklik Konusu", "Zeyil Açıklaması" gibi etiketlerde yazanı aynen al. Eğer belgede böyle bir alan yoksa null döndür. Bu alan police_zeyil_adi\'ndan farklıdır — burada zeyilin detaylı sebebi/açıklaması yazılır.', is_required: false },
   { key: 'tanzim_tarihi', label: 'Tanzim Tarihi', type: 'date', extraction_hint: 'Poliçenin tanzim/düzenlenme tarihi. DİKKAT: Bu tarih, başlangıç tarihinden FARKLI olabilir! Tanzim tarihi = poliçenin yazıldığı/düzenlendiği gün. Başlangıç tarihi = sigortanın yürürlüğe girdiği gün. Bunları KARISTIRMA. Şu sırayla ara: 1) Belgede "Tanzim Tarihi", "Düzenleme Tarihi" etiketli alan varsa o tarihi al. 2) Yoksa belgede "İşbu Poliçe ... tarihinde ... tanzim edilmiştir" veya "İşbu Poliçe ... tarihinde ... tanzim ve imza edilmiştir" cümlesini bul — genellikle belgenin alt kısmındadır. O cümledeki tarihi al. ÖNEMLİ: Bu cümlede geçen tarih ile "Başlangıç Tarihi" veya "Sigorta Başlangıcı" farklı olabilir — karıştırma, cümledeki tarihi al. 3) Hiçbiri yoksa başlangıç tarihini yaz. Kesinlikle null döndürme.', is_required: true },
   { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Sigorta koruma döneminin başlangıç tarihi. "Başlangıç Tarihi", "Sigorta Başlangıcı", "Yürürlük Tarihi" gibi etiketlerde geçer. DİKKAT: Bu tarih tanzim tarihinden (belgenin düzenlendiği gün) FARKLI olabilir. İkisini karıştırma.', is_required: false },
   { key: 'adi_soyadi', label: 'Adı Soyadı', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
@@ -631,6 +632,11 @@ JSON:
       const zeyilNoField = STANDARD_EXTRACTION_FIELDS.find(f => f.key === 'zeyil_no');
       if (zeyilNoField) fields = [...fields, zeyilNoField];
     }
+    const hasZeyilKonusuField = fields.some(f => f.key === 'zeyil_konusu');
+    if (!hasZeyilKonusuField) {
+      const zeyilKonusuField = STANDARD_EXTRACTION_FIELDS.find(f => f.key === 'zeyil_konusu');
+      if (zeyilKonusuField) fields = [...fields, zeyilKonusuField];
+    }
 
     const existingData = normalizeExistingExtractedData(record.extracted_data || {});
 
@@ -896,6 +902,7 @@ JSON:
 
     const zeyilSourceText = [
       normalizedData.police_zeyil_adi,
+      normalizedData.zeyil_konusu,
       normalizedData.description,
       detectionResult?.document_title,
       finalAiPrompt
@@ -903,8 +910,13 @@ JSON:
 
     const zeyilSourceNorm = normalizeText(zeyilSourceText);
 
+    // zeyil_konusu varsa ve police_zeyil_adi "Poliçe" ise, zeyil_konusu'na bak ve gerekirse düzelt
+    const zeyilKonusuNorm = normalizeText(normalizedData.zeyil_konusu);
     if (normalizeText(normalizedData.police_zeyil_adi) === 'police') {
-      if (!/poli[cç]e/i.test(zeyilSourceText) || /zeyil|iptal|degisiklik|değişiklik|tecdit|tahakkuk|iade|daini|murtein|satis|satış/.test(zeyilSourceText)) {
+      // zeyil_konusu dolu ise bu zeyildir, "Poliçe" yanlış
+      if (zeyilKonusuNorm && zeyilKonusuNorm.length > 2) {
+        normalizedData.police_zeyil_adi = null; // inferZeyilType'a bırak
+      } else if (!/poli[cç]e/i.test(zeyilSourceText) || /zeyil|iptal|degisiklik|değişiklik|tecdit|tahakkuk|iade|daini|murtein|satis|satış/.test(zeyilSourceText)) {
         normalizedData.police_zeyil_adi = null;
       }
     }
@@ -975,6 +987,7 @@ JSON:
       const primFieldKeys = ['prim', 'brüt_prim', 'prim_tutarı'];
       const zeyilDecisionText = [
         normalizedData.police_zeyil_adi,
+        normalizedData.zeyil_konusu,
         normalizedData.description,
         detectionResult?.document_title,
         finalAiPrompt

@@ -556,9 +556,11 @@ export default function Policies() {
       // Handle numeric strings for proper sorting
       if (val !== null && val !== undefined && val !== '') {
         const num = parseFloat(String(val).replace(/,/g, '.'));
-        return !isNaN(num) ? num : String(val).toLowerCase();
+        if (!isNaN(num)) return num;
+        return String(val).toLowerCase();
       }
-      return '';
+      // Return a value that sorts consistently with numbers (nulls go to end)
+      return null;
     }
     return record[field] || '';
   };
@@ -669,14 +671,23 @@ export default function Policies() {
       let av = getSortValue(a, sortField);
       let bv = getSortValue(b, sortField);
       
+      // Null/empty values always go to the end regardless of sort direction
+      const aNull = av === null || av === undefined || av === '';
+      const bNull = bv === null || bv === undefined || bv === '';
+      if (aNull && bNull) return 0;
+      if (aNull) return 1;
+      if (bNull) return -1;
+      
       // Handle numeric sorting
       if (typeof av === 'number' && typeof bv === 'number') {
         return sortDir === 'asc' ? av - bv : bv - av;
       }
       
-      // Handle string sorting
+      // Mixed: number vs string — treat both as strings
       if (typeof av === 'string') av = av.toLowerCase();
       if (typeof bv === 'string') bv = bv.toLowerCase();
+      av = String(av);
+      bv = String(bv);
       if (av < bv) return sortDir === 'asc' ? -1 : 1;
       if (av > bv) return sortDir === 'asc' ? 1 : -1;
       return 0;

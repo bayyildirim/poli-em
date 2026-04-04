@@ -363,24 +363,23 @@ export default function Policies() {
 
   const [backfillProgress, setBackfillProgress] = useState(null);
 
-  const handleBackfillFolders = async () => {
+  const handleBackfillFolders = async (mode = 'reset') => {
     setBackfillLoading(true);
     setBackfillProgress(null);
     try {
-      // İlk çağrı
-      let res = await base44.functions.invoke('backfillFolderPaths', { batch_size: 50 });
+      let res = await base44.functions.invoke('backfillFolderPaths', { batch_size: 50, mode });
       let data = res.data;
       let totalUpdated = data.updated_in_this_batch || 0;
       const totalNeeds = data.total_needs_update || 0;
       
       setBackfillProgress({ total: totalNeeds, processed: data.processed_in_this_batch || 0, updated: totalUpdated });
 
-      // Devam çağrıları
       while (!data.done && data._pending_ids?.length > 0) {
         res = await base44.functions.invoke('backfillFolderPaths', {
           batch_size: 50,
+          mode,
           _pending_ids: data._pending_ids,
-          _branch_folder_map: data._branch_folder_map
+          _total: data._total || totalNeeds
         });
         data = res.data;
         totalUpdated += data.updated_in_this_batch || 0;
@@ -391,7 +390,7 @@ export default function Policies() {
         }));
       }
 
-      toast.success(`Tamamlandı! Toplam ${totalUpdated} kayıt güncellendi.`);
+      toast.success(`Tamamlandı! Toplam ${totalUpdated} kayıt ${mode === 'reset' ? 'sıfırlandı' : 'güncellendi'}.`);
       setBackfillProgress(null);
       loadData();
     } catch (e) {
@@ -879,9 +878,9 @@ export default function Policies() {
             Duplicates Temizle
           </Button>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleBackfillFolders} disabled={backfillLoading} className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
+            <Button variant="outline" size="sm" onClick={() => handleBackfillFolders('reset')} disabled={backfillLoading} className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
               {backfillLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-1" />}
-              Klasörleri Doldur
+              Klasörleri Sıfırla
             </Button>
             {backfillProgress && (
               <span className="text-xs text-blue-600 font-medium">

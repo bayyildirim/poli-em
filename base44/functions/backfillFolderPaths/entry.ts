@@ -125,12 +125,9 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Klasör adından baştaki numara- ve sondaki yılı kaldır (ör: "04-KAĞAN NİSAN 2026" → "KAĞAN NİSAN")
-      let cleaned = folderName.replace(/^\d+[-\s]*/, '').replace(/\s*\d{4}\s*$/, '').trim();
-      if (cleaned) return cleaned;
-      // Fallback: ay ismini çıkar
+      // Ay ismini çıkar
       const month = extractMonthName(folderName);
-      return month || null;
+      return month || null; // Ay bulunamazsa null (branch ana klasör adı gibi durumlar)
     };
 
     if (mode === 'reset') {
@@ -140,11 +137,8 @@ Deno.serve(async (req) => {
       for (const r of allRecords) {
         if (!r.folder_path) continue;
 
-        // Zaten kısa formatta mı? (ay ismi içeriyor ve tam yol değil)
-        const fpUpper = r.folder_path.toLocaleUpperCase('tr-TR');
-        const hasMonth = MONTHS_TR.some(m => fpUpper.includes(m));
-        const isFullPath = r.folder_path.includes('/') || r.folder_path.includes('\\');
-        if (hasMonth && !isFullPath) continue;
+        // Zaten sadece ay ismi mi?
+        if (MONTHS_TR.includes(r.folder_path.toLocaleUpperCase('tr-TR'))) continue;
 
         // Ay ismini çıkar
         const month = toMonthName(r.folder_path);
@@ -182,10 +176,7 @@ Deno.serve(async (req) => {
     const toUpdate = [];
     for (const r of allRecords) {
       if (!r.folder_path) continue;
-      const fpUpper2 = r.folder_path.toLocaleUpperCase('tr-TR');
-      const hasMonth2 = MONTHS_TR.some(m => fpUpper2.includes(m));
-      const isFullPath2 = r.folder_path.includes('/') || r.folder_path.includes('\\');
-      if (hasMonth2 && !isFullPath2) continue;
+      if (MONTHS_TR.includes(r.folder_path.toLocaleUpperCase('tr-TR'))) continue;
       const month = toMonthName(r.folder_path);
       if (month && month !== r.folder_path) {
         toUpdate.push({ id: r.id, newFP: month });

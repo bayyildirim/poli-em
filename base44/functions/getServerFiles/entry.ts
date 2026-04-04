@@ -20,8 +20,7 @@ Deno.serve(async (req) => {
         const parts = folder.replace(/\\/g, '/').split('/').filter(Boolean);
         folder = parts[parts.length - 1] || folder;
       }
-      // "04-KAĞAN NİSAN 2026" → "KAĞAN NİSAN" (baştaki numara- ve sondaki yıl kaldırılır)
-      folder = folder.replace(/^\d+-\s*/, '').replace(/\s*\d{4}\s*$/, '').trim();
+      // folder_path zaten ay ismi olarak saklanıyor, ek işlem gerekmiyor
       return {
         name: r.file_name.trim().toUpperCase(),
         folder: folder,

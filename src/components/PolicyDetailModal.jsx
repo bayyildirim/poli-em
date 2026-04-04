@@ -842,7 +842,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <p className="font-semibold text-sm cursor-pointer hover:underline underline-offset-4" onClick={async () => {
                 if (record.company_id) {
                   try {
-                    const templates = await base44.entities.PolicyTemplate.filter({ company_id: record.company_id });
+                    const filter = { company_id: record.company_id };
+                    if (record.policy_type_id) filter.policy_type_id = record.policy_type_id;
+                    const templates = await base44.entities.PolicyTemplate.filter(filter);
                     setCompanyTemplates(templates || []);
                     setShowCompanyTemplates(!showCompanyTemplates);
                   } catch (e) {

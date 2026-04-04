@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.04.04-6';
+const DEFAULT_VERSION = 'watcher-v2026.04.04-7';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {
@@ -459,13 +459,28 @@ def scan_and_sync(watched_folders, folder_branch_map):
         if not os.path.exists(cached_path):
             confirmed_deleted.append(cached_path)
 
-    # GÜVENLİK: Cache'in %50'sinden fazlası silinmiş görünüyorsa
-    # muhtemelen klasör erişim sorunu var, silme işlemini durdur
-    if len(confirmed_deleted) > 0 and len(updated_cache) > 0:
-        delete_ratio = len(confirmed_deleted) / len(updated_cache)
-        if delete_ratio > 0.5 and len(confirmed_deleted) > 10:
-            print(f"[SAFETY] Cache'deki {len(updated_cache)} dosyadan {len(confirmed_deleted)} tanesi diskte bulunamadı (%{int(delete_ratio*100)}).", flush=True)
-            print(f"[SAFETY] Bu muhtemelen bir klasör erişim sorunudur. Silme işlemi DURDURULDU.", flush=True)
+    # GÜVENLİK: 10'dan fazla dosya silinecekse kullanıcıdan onay iste
+    if len(confirmed_deleted) > 10:
+        # Silinen dosyaların ana klasörlerini bul
+        deleted_folders = {}
+        for p in confirmed_deleted:
+            folder = os.path.dirname(p)
+            deleted_folders[folder] = deleted_folders.get(folder, 0) + 1
+        print(f"", flush=True)
+        print(f"{'='*60}", flush=True)
+        print(f"[DİKKAT] {len(confirmed_deleted)} dosya diskte bulunamadı ve sunucudan silinecek!", flush=True)
+        print(f"Cache'de toplam: {len(updated_cache)} dosya", flush=True)
+        print(f"", flush=True)
+        print(f"Etkilenen klasörler:", flush=True)
+        for folder, count in sorted(deleted_folders.items(), key=lambda x: -x[1]):
+            print(f"  📁 {folder}  ({count} dosya)", flush=True)
+        print(f"{'='*60}", flush=True)
+        try:
+            answer = input("Bu dosyaları sunucudan silmek istiyor musunuz? (E/H): ").strip().upper()
+        except EOFError:
+            answer = "H"
+        if answer != "E":
+            print(f"[SAFETY] Silme işlemi kullanıcı tarafından İPTAL edildi.", flush=True)
             confirmed_deleted = []
 
     deleted_from_cache = 0

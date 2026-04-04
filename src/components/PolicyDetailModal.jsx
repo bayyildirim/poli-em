@@ -866,7 +866,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       className="w-full text-left p-2 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-amber-900 truncate">{tmpl.extracted_data?.description || tmpl.policy_type_name || 'Şablon'}</span>
+                        <span className="text-xs font-medium text-amber-900 break-words">{tmpl.extracted_data?.description || tmpl.policy_type_name || 'Şablon'}</span>
                         {tmpl.template_number && (
                           <Badge variant="secondary" className="bg-amber-100 text-amber-700 border-amber-200 text-[10px] shrink-0">
                             {tmpl.template_number}

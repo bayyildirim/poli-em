@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.04.03-2';
+const DEFAULT_VERSION = 'watcher-v2026.04.04-1';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {
@@ -506,6 +506,15 @@ def scan_and_sync(watched_folders, folder_branch_map):
         existing_file_names = get_existing_file_names(names_for_server_check)
         print(f"[INFO] Sunucuda bulunan eşleşme: {len(existing_file_names)}", flush=True)
 
+    # Sunucuda var olan ama folder_path güncellemesi gerekebilen dosyaları da
+    # pushPdf'e gönder (pushPdf duplicate olarak algılar, dosya yüklemez,
+    # sadece folder_path boşsa/yanlışsa günceller)
+    existing_need_folder_update = []
+    for pdf, resolved_path, signature, is_retry in files_to_check:
+        normalized_name = normalize_filename(pdf.name)
+        if normalized_name in existing_file_names and not is_retry:
+            existing_need_folder_update.append((pdf, resolved_path, signature))
+
     pending_upload_total = 0
     for pdf, _, _, is_retry in files_to_check:
         normalized_name = normalize_filename(pdf.name)
@@ -513,15 +522,32 @@ def scan_and_sync(watched_folders, folder_branch_map):
             continue
         pending_upload_total += 1
 
-    set_upload_progress(pending_upload_total, 0)
+    set_upload_progress(pending_upload_total + len(existing_need_folder_update), 0)
+
+    # Önce sunucuda var olanları folder_path güncellemesi için gönder
+    folder_update_count = 0
+    for pdf, resolved_path, signature in existing_need_folder_update:
+        branch_id = None
+        for parent in [pdf.parent, *pdf.parents]:
+            parent_key = normalize_path(str(parent))
+            if parent_key in folder_branch_map:
+                branch_id = folder_branch_map[parent_key]
+                break
+        if branch_id:
+            upload_pdf_file(str(pdf), branch_id)
+            folder_update_count += 1
+        updated_cache[resolved_path] = signature
+        skipped_count += 1
+
+    if folder_update_count > 0:
+        print(f"[SYNC] {folder_update_count} mevcut dosyanın klasör bilgisi güncellendi", flush=True)
 
     unsynced_files = []
 
     for pdf, resolved_path, signature, is_retry in files_to_check:
         normalized_name = normalize_filename(pdf.name)
         if normalized_name in existing_file_names and not is_retry:
-            updated_cache[resolved_path] = signature
-            skipped_count += 1
+            # Zaten yukarıda folder güncellemesi için işlendi
             continue
 
         branch_id = None

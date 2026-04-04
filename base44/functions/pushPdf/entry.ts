@@ -1,5 +1,17 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
+const MONTHS_TR = ['OCAK','ŞUBAT','MART','NİSAN','MAYIS','HAZİRAN','TEMMUZ','AĞUSTOS','EYLÜL','EKİM','KASIM','ARALIK'];
+
+// "03-PELİN MART 2026" → "MART", "PELİN 2026" → null
+const extractMonthName = (folderName) => {
+  if (!folderName) return null;
+  const upper = folderName.toLocaleUpperCase('tr-TR');
+  for (const m of MONTHS_TR) {
+    if (upper.includes(m)) return m;
+  }
+  return null;
+};
+
 const normalizeFilename = (name) => {
   if (!name) return '';
   // getExistingFileNames ile uyumlu: trim + lowercase
@@ -114,7 +126,9 @@ Deno.serve(async (req) => {
       // Mevcut kayıtta folder_path boşsa veya tam yolsa güncelle
       if (folderPath) {
         const existingRecord = allRecords.find(r => normalizeFilename(r.file_name) === normalizedFileName);
-        const needsUpdate = existingRecord && (!existingRecord.folder_path || existingRecord.folder_path.includes('\\') || existingRecord.folder_path.includes('/'));
+        const currentFP = existingRecord?.folder_path || '';
+        const isAlreadyMonth = MONTHS_TR.includes(currentFP.toLocaleUpperCase('tr-TR'));
+        const needsUpdate = existingRecord && !isAlreadyMonth;
         if (needsUpdate) {
           // Kısa folder path hesapla
           let shortFP = folderPath;
@@ -141,6 +155,8 @@ Deno.serve(async (req) => {
             const parts = shortFP.split(/[/\\]/).filter(Boolean);
             shortFP = parts[parts.length - 1] || shortFP;
           }
+          const monthFP = extractMonthName(shortFP);
+          if (monthFP) shortFP = monthFP;
           await withRateLimitRetry(
             () => base44.asServiceRole.entities.PolicyRecord.update(existingRecord.id, { folder_path: shortFP }),
             'Update folder_path'
@@ -187,6 +203,9 @@ Deno.serve(async (req) => {
       const parts = shortFolderPath.split(/[/\\]/).filter(Boolean);
       shortFolderPath = parts[parts.length - 1] || shortFolderPath;
     }
+    // Klasör adından sadece ay ismini çıkar
+    const monthName = extractMonthName(shortFolderPath);
+    if (monthName) shortFolderPath = monthName;
 
     const record = await withRateLimitRetry(
       () => base44.asServiceRole.entities.PolicyRecord.create({

@@ -2,6 +2,16 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+const MONTHS_TR = ['OCAK','ŞUBAT','MART','NİSAN','MAYIS','HAZİRAN','TEMMUZ','AĞUSTOS','EYLÜL','EKİM','KASIM','ARALIK'];
+const extractMonthName = (folderName) => {
+  if (!folderName) return null;
+  const upper = folderName.toLocaleUpperCase('tr-TR');
+  for (const m of MONTHS_TR) {
+    if (upper.includes(m)) return m;
+  }
+  return null;
+};
+
 const withRetry = async (operation, maxAttempts = 5) => {
   let lastError;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -80,13 +90,14 @@ Deno.serve(async (req) => {
       else { allRecords.push(...batch); skip += 500; if (batch.length < 500) hasMore = false; }
     }
 
-    // folder_path'ten branch base path'i çıkararak kısa isim hesapla
-    const shortenPath = (folderPath) => {
+    // folder_path'ten ay ismini çıkar
+    const toMonthName = (folderPath) => {
       if (!folderPath) return null;
       const normalizedFolder = folderPath.replace(/\\/g, '/');
 
-      // Tam yol mu kontrol et
+      // Tam yol ise son parçayı bul
       const isFullPath = folderPath.includes('\\') || (folderPath.includes('/') && folderPath.length > 40);
+      let folderName = folderPath;
       
       if (isFullPath) {
         // Branch base path'leriyle eşleştir
@@ -94,27 +105,29 @@ Deno.serve(async (req) => {
           const normalizedBase = basePath.replace(/\\/g, '/');
           if (normalizedFolder.toLowerCase().startsWith(normalizedBase.toLowerCase() + '/')) {
             const relative = normalizedFolder.slice(normalizedBase.length + 1);
-            // Alt klasör varsa onu döndür (ör: "03-PELİN MART 2026")
             if (relative) {
-              const relParts = relative.split('/').filter(Boolean);
-              return relParts[0]; // İlk alt klasör adını döndür
+              folderName = relative.split('/').filter(Boolean)[0];
+              break;
             }
           }
-          // Son parça eşleşmesi
           const baseParts = normalizedBase.split('/').filter(Boolean);
           const folderParts = normalizedFolder.split('/').filter(Boolean);
           const baseLastPart = baseParts[baseParts.length - 1]?.toLowerCase();
           const baseIdx = folderParts.findIndex(p => p.toLowerCase() === baseLastPart);
           if (baseIdx >= 0 && baseIdx < folderParts.length - 1) {
-            return folderParts[baseIdx + 1]; // Branch sonrasındaki ilk alt klasör
+            folderName = folderParts[baseIdx + 1];
+            break;
           }
         }
-        // Eşleşme bulunamazsa son parçayı al
-        const parts = normalizedFolder.split('/').filter(Boolean);
-        return parts[parts.length - 1] || folderPath;
+        if (folderName === folderPath) {
+          const parts = normalizedFolder.split('/').filter(Boolean);
+          folderName = parts[parts.length - 1] || folderPath;
+        }
       }
 
-      return null; // Zaten kısa, değiştirmeye gerek yok
+      // Ay ismini çıkar
+      const month = extractMonthName(folderName);
+      return month || null; // Ay bulunamazsa null (branch ana klasör adı gibi durumlar)
     };
 
     if (mode === 'reset') {
@@ -124,20 +137,15 @@ Deno.serve(async (req) => {
       for (const r of allRecords) {
         if (!r.folder_path) continue;
 
-        // Tam yol ise kısalt
-        const shortened = shortenPath(r.folder_path);
-        if (shortened && shortened !== r.folder_path) {
-          // Branch ana klasör adıyla aynıysa null yap, değilse kısa adı yaz
-          if (branchBaseLastParts.has(shortened)) {
-            toUpdate.push({ id: r.id, newFP: null });
-          } else {
-            toUpdate.push({ id: r.id, newFP: shortened });
-          }
-          continue;
-        }
+        // Zaten sadece ay ismi mi?
+        if (MONTHS_TR.includes(r.folder_path.toLocaleUpperCase('tr-TR'))) continue;
 
-        // Kısa ama branch ana klasör adıyla aynıysa null yap
-        if (branchBaseLastParts.has(r.folder_path)) {
+        // Ay ismini çıkar
+        const month = toMonthName(r.folder_path);
+        if (month) {
+          toUpdate.push({ id: r.id, newFP: month });
+        } else {
+          // Ay bulunamadı → null yap (branch ana klasör adı gibi durumlar)
           toUpdate.push({ id: r.id, newFP: null });
         }
       }
@@ -164,13 +172,14 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Fill modu: tam yolları kısalt
+    // Fill modu: tam yolları ay ismine dönüştür
     const toUpdate = [];
     for (const r of allRecords) {
       if (!r.folder_path) continue;
-      const shortened = shortenPath(r.folder_path);
-      if (shortened && shortened !== r.folder_path) {
-        toUpdate.push({ id: r.id, newFP: shortened });
+      if (MONTHS_TR.includes(r.folder_path.toLocaleUpperCase('tr-TR'))) continue;
+      const month = toMonthName(r.folder_path);
+      if (month && month !== r.folder_path) {
+        toUpdate.push({ id: r.id, newFP: month });
       }
     }
 

@@ -198,6 +198,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         return;
       }
 
+      if (!record.document_type) {
+        toast.error('Belge türü (Poliçe/Zeyil) seçilmeden referans şablon kaydedilemez.');
+        setIsTogglingTemplate(false);
+        return;
+      }
+
       const existingTemplates = await base44.entities.PolicyTemplate.filter({ company_id: record.company_id });
       const matchingTemplates = existingTemplates.filter(t => normalizeText(t.extracted_data?.description) === normalizeText(desc));
 

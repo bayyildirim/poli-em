@@ -157,8 +157,20 @@ const normalizeExistingExtractedData = (data = {}) => {
   });
 
   if (hasMeaningfulValue(policeNoValue)) normalized.police_no = policeNoValue;
-  if (hasMeaningfulValue(tanzimTarihiValue)) normalized.tanzim_tarihi = tanzimTarihiValue;
-  if (hasMeaningfulValue(baslangicTarihiValue)) normalized.baslangic_tarihi = baslangicTarihiValue;
+  // Tanzim tarihi: eşdeğer alanlardan (düzenleme_tarihi vb.) değer varsa tanzim_tarihi'ye kopyala
+  // VE eski eşdeğer anahtarları sil ki tekil tanzim_tarihi alanı kullanılsın
+  if (hasMeaningfulValue(tanzimTarihiValue)) {
+    normalized.tanzim_tarihi = tanzimTarihiValue;
+    // Eşdeğer anahtarları temizle, sadece tanzim_tarihi kalsın
+    delete normalized['düzenleme_tarihi'];
+    delete normalized['duzenleme_tarihi'];
+  }
+  if (hasMeaningfulValue(baslangicTarihiValue)) {
+    normalized.baslangic_tarihi = baslangicTarihiValue;
+    delete normalized['başlangıç_tarihi'];
+    delete normalized['baslangıç_tarihi'];
+    delete normalized['başlangic_tarihi'];
+  }
   if (hasMeaningfulValue(plakaValue)) {
     normalized.plaka = plakaValue;
     normalized.arac_plaka = plakaValue;

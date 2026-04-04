@@ -15,7 +15,8 @@ Deno.serve(async (req) => {
     const records = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 10000);
     const files = records.filter(r => r.file_name).map(r => ({
       name: r.file_name.trim().toUpperCase(),
-      folder: r.folder_path || ''
+      folder: r.folder_path || '',
+      branch_name: r.branch_name || ''
     }));
     const nullCount = records.filter(r => !r.file_name).length;
 
@@ -23,7 +24,7 @@ Deno.serve(async (req) => {
 
     return Response.json({ 
       files: files.map(f => f.name),
-      files_with_folders: files,
+      files_with_folders: files.map(f => ({ name: f.name, folder: f.folder, branch: f.branch_name })),
       count: files.length,
       debug: { total_records: records.length, null_file_names: nullCount }
     });

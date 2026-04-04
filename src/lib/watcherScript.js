@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.04.04-10';
+const DEFAULT_VERSION = 'watcher-v2026.04.04-11';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {
@@ -505,8 +505,9 @@ def scan_and_sync(watched_folders, folder_branch_map, is_initial=False):
                 for item in server_files_with_folders:
                     server_name = item.get("name", "") if isinstance(item, dict) else item
                     server_folder = item.get("folder", "") if isinstance(item, dict) else ""
+                    server_branch = item.get("branch", "") if isinstance(item, dict) else ""
                     if normalize_filename(server_name) not in disk_file_names:
-                        orphan_files.append({"name": server_name, "folder": server_folder})
+                        orphan_files.append({"name": server_name, "folder": server_folder, "branch": server_branch})
 
                 if orphan_files:
                     print(f"", flush=True)
@@ -514,9 +515,16 @@ def scan_and_sync(watched_folders, folder_branch_map, is_initial=False):
                     print(f"[REVERSE-SYNC] {len(orphan_files)} dosya sunucuda var ama diskte bulunamadı!", flush=True)
                     print(f"", flush=True)
                     for item in orphan_files[:30]:
-                        folder_display = item["folder"] if item["folder"] else "(klasör bilgisi yok)"
+                        folder_display = item.get("folder", "") or ""
+                        branch_display = item.get("branch", "") or ""
+                        info_parts = []
+                        if branch_display:
+                            info_parts.append(f"Şube: {branch_display}")
+                        if folder_display:
+                            info_parts.append(f"Klasör: {folder_display}")
+                        info_text = " | ".join(info_parts) if info_parts else "(bilgi yok)"
                         print(f"  🗑️  {item['name']}", flush=True)
-                        print(f"      📁 {folder_display}", flush=True)
+                        print(f"      📁 {info_text}", flush=True)
                     if len(orphan_files) > 30:
                         print(f"  ... ve {len(orphan_files) - 30} dosya daha", flush=True)
                     print(f"{'='*60}", flush=True)

@@ -1432,7 +1432,7 @@ export default function Policies() {
                         const isZeyilNoColumn = !isTanzimColumn && group.subColumns.some(sc => sc.includes('zeyil_no'));
                         const isWideColumn = isTanzimColumn || isZeyilNoColumn;
                         return (
-                          <td key={group.label} className={`py-1.5 px-1 md:py-2 md:px-2 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'} ${isTanzimColumn ? 'min-w-[105px]' : isZeyilNoColumn ? 'min-w-[90px]' : ''}`}>
+                          <td key={group.label} className={`py-1.5 px-1 md:py-2 md:px-2 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'} ${isTanzimColumn ? 'min-w-[140px]' : isZeyilNoColumn ? 'min-w-[90px]' : ''}`}>
                             <span
                               className={`block pr-0.5 truncate ${isPrimGroup && displayValue !== '—' ? `font-semibold text-[11px] md:text-xs lg:text-sm md:text-right ${isDovizli ? 'text-blue-600' : 'text-slate-900'}` : 'text-[10px] md:text-[11px] lg:text-xs'} ${!isPrimGroup && values.length === 0 ? "text-slate-400" : !isPrimGroup ? "text-slate-700" : ""}`}
                               title={values.length > 0 ? String(values[0]) : undefined}

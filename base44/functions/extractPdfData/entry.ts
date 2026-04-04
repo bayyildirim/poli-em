@@ -739,8 +739,40 @@ JSON:
       const skipZeyilRaw = existingData.police_zeyil_adi || '';
       const skipZeyilNorm = normalizeText(skipZeyilRaw);
       const skipIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(skipZeyilNorm);
-      const skipDocumentType = skipIsPolice ? 'Poliçe' : (skipZeyilRaw ? 'Zeyil' : null);
-      const skipZeyilType = skipDocumentType === 'Zeyil' ? (resolveMappedZeyilType(skipZeyilRaw, referenceCache.zeyilTypeGroups || {}) || skipZeyilRaw) : null;
+      let skipDocumentType = skipIsPolice ? 'Poliçe' : (skipZeyilRaw ? 'Zeyil' : null);
+      let skipZeyilType = skipDocumentType === 'Zeyil' ? (resolveMappedZeyilType(skipZeyilRaw, zeyilTypeGroups) || skipZeyilRaw) : null;
+
+      // Eğer zeyil_type hâlâ null ise ama description/başlık zeyil içeriyorsa, dinamik eşleştirme dene
+      if (!skipZeyilType || skipDocumentType === null) {
+        const skipSourceText = [skipZeyilRaw, existingData.description, existingData.zeyil_konusu].map(v => String(v || '')).join(' ');
+        const skipSourceNorm = normalizeText(skipSourceText);
+        // Dinamik eşleştirme: zeyilTypeGroups'taki ana türleri ve alias'ları kontrol et
+        let skipInferred = null;
+        for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
+          const mainTypeNorm = normalizeText(mainType);
+          if (mainTypeNorm && mainTypeNorm !== 'police' && mainTypeNorm !== 'police' && skipSourceNorm.includes(mainTypeNorm)) {
+            skipInferred = mainType;
+            break;
+          }
+          for (const alias of (aliases || [])) {
+            const aliasNorm = normalizeText(alias);
+            if (aliasNorm && skipSourceNorm.includes(aliasNorm)) {
+              skipInferred = mainType;
+              break;
+            }
+          }
+          if (skipInferred) break;
+        }
+        if (skipInferred) {
+          const skipInferredNorm = normalizeText(skipInferred);
+          const skipInferredIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe'].includes(skipInferredNorm);
+          if (!skipInferredIsPolice) {
+            skipDocumentType = 'Zeyil';
+            skipZeyilType = skipInferred;
+            existingData.police_zeyil_adi = skipInferred;
+          }
+        }
+      }
 
       const updatePayload = {
         extracted_data: existingData,

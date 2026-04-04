@@ -378,12 +378,15 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         extraction_status: 'processing',
         extracted_data: preservedData,
         policy_type_id: null,
-        policy_type_name: null
+        policy_type_name: null,
+        document_type: null,
+        zeyil_type: null
       };
       if (!isTemplateMode) await entityAPI.update(record.id, resetPayload);
       else if (currentRecordId === record.id) await entityAPI.update(record.id, { extracted_data: preservedData });
-      setRecord(prev => ({ ...prev, ...resetPayload }));
+      setRecord(prev => ({ ...prev, ...resetPayload, document_type: null, zeyil_type: null }));
       setFieldValues(preservedData);
+      setZeyilValue('');
       if (onRefresh) onRefresh();
 
       if (!currentRecordId || !currentRecordFileUrl) {

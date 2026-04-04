@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.04.04-4';
+const DEFAULT_VERSION = 'watcher-v2026.04.04-5';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {
@@ -450,6 +450,38 @@ def scan_and_sync(watched_folders, folder_branch_map):
         print("[INFO] Klasörlerde PDF bulunamadı", flush=True)
         save_scan_cache(updated_cache)
         return
+
+    # Diskte artık olmayan dosyaları cache'den ve sunucudan temizle
+    current_resolved_paths = set(str(pdf.resolve()) for pdf in all_pdfs)
+    deleted_from_cache = 0
+    for cached_path in list(updated_cache.keys()):
+        if cached_path not in current_resolved_paths:
+            deleted_name = to_upper_pdf_name(cached_path)
+            print(f"[DELETE-SYNC] Diskte bulunamadı, sunucudan siliniyor: {deleted_name}", flush=True)
+            try:
+                throttle_upload_request()
+                resp = requests.post(
+                    DELETE_FILE_URL,
+                    json={"file_name": deleted_name},
+                    headers={"X-Watcher-Token": CONFIG["agent_token"]},
+                    timeout=30,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    if data.get("deleted"):
+                        print(f"[OK] Sunucudan silindi: {deleted_name}", flush=True)
+                    else:
+                        print(f"[INFO] Sunucuda bulunamadı: {deleted_name}", flush=True)
+                else:
+                    print(f"[WARN] Silme başarısız: {resp.status_code}", flush=True)
+            except Exception as err:
+                print(f"[WARN] Silme hatası: {err}", flush=True)
+            del updated_cache[cached_path]
+            clear_failed_file(cached_path)
+            deleted_from_cache += 1
+    if deleted_from_cache > 0:
+        print(f"[DELETE-SYNC] {deleted_from_cache} silinen dosya temizlendi.", flush=True)
+        save_scan_cache(updated_cache)
 
     # Sadece cache'de OLMAYAN dosyaların sunucu durumunu kontrol et
     # Cache'de olan ve signature'ı değişmeyen dosyalar zaten sunucudadır

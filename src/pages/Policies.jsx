@@ -1374,23 +1374,23 @@ export default function Policies() {
                        </td>
                      )}
                     {visibleColumns.find(c => c === 'folder_name') && (
-                       <td className="py-1.5 px-1 md:py-2 md:px-2 max-w-[300px] min-w-[120px]">
-                                                 <span className="text-slate-600 truncate block text-[10px] md:text-[11px] lg:text-xs" title={r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : ''}>
-                                                   {r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '—'}
-                                                 </span>
-                                               </td>
+                       <td className="py-1.5 px-1 md:py-2 md:px-2">
+                         <span className="text-slate-600 break-words line-clamp-2 text-[10px] md:text-[11px] lg:text-xs" title={r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : ''}>
+                           {r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '—'}
+                         </span>
+                       </td>
                      )}
                     {visibleColumns.find(c => c === 'branch_name') && (
                      <td className="py-1.5 px-1 md:py-2 md:px-2">
-                       <span className="text-slate-700 truncate block">{r.branch_name || '-'}</span>
+                       <span className="text-slate-700 break-words line-clamp-2 block">{r.branch_name || '-'}</span>
                       </td>
                     )}
                     {visibleColumns.find(c => c === 'company_name') && (
-                       <td className="py-1.5 px-0 md:py-2 md:px-1 text-left text-slate-600 truncate">{r.company_name || '-'}</td>
+                       <td className="py-1.5 px-0 md:py-2 md:px-1 text-left text-slate-600"><span className="break-words line-clamp-2 block">{r.company_name || '-'}</span></td>
                      )}
                      {visibleColumns.find(c => c === 'policy_type_name') && (
                        <td className="py-1.5 px-1 md:py-2 md:px-2">
-                         <span className={`text-[10px] md:text-[11px] lg:text-xs font-semibold truncate block ${getPolicyTypeTextClass(r.policy_type_name)}`}>
+                         <span className={`text-[10px] md:text-[11px] lg:text-xs font-semibold break-words line-clamp-2 block ${getPolicyTypeTextClass(r.policy_type_name)}`}>
                            {Object.entries(typeGroups || {}).find(([, types]) => {
                              const rName = String(r.policy_type_name || '').trim().toLocaleLowerCase('tr-TR');
                              if (!rName) return false;
@@ -1452,9 +1452,9 @@ export default function Policies() {
                         const isZeyilNoColumn = !isTanzimColumn && !isBaslangicColumn && group.subColumns.some(sc => sc.includes('zeyil_no'));
                         const isWideColumn = isTanzimColumn || isZeyilNoColumn;
                         return (
-                          <td key={group.label} className={`py-1.5 px-1 md:py-2 md:px-2 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'} ${isTanzimColumn ? 'min-w-[140px]' : isBaslangicColumn ? 'min-w-[140px]' : isZeyilNoColumn ? 'min-w-[30px] max-w-[30px]' : ''}`}>
+                          <td key={group.label} className={`py-1.5 px-1 md:py-2 md:px-2 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'} ${isZeyilNoColumn ? 'max-w-[30px]' : ''}`}>
                             <span
-                              className={`block pr-0.5 truncate ${isPrimGroup && displayValue !== '—' ? `font-semibold text-[11px] md:text-xs lg:text-sm md:text-right ${isDovizli ? 'text-blue-600' : 'text-slate-900'}` : 'text-[10px] md:text-[11px] lg:text-xs'} ${!isPrimGroup && values.length === 0 ? "text-slate-400" : !isPrimGroup ? "text-slate-700" : ""}`}
+                              className={`block pr-0.5 break-words line-clamp-2 ${isPrimGroup && displayValue !== '—' ? `font-semibold text-[11px] md:text-xs lg:text-sm md:text-right ${isDovizli ? 'text-blue-600' : 'text-slate-900'}` : 'text-[10px] md:text-[11px] lg:text-xs'} ${!isPrimGroup && values.length === 0 ? "text-slate-400" : !isPrimGroup ? "text-slate-700" : ""}`}
                               title={values.length > 0 ? String(values[0]) : undefined}
                             >
                               {displayValue}
@@ -1470,7 +1470,7 @@ export default function Policies() {
                         {status.label}
                       </div>
                     </td>
-                    <td className="py-1.5 px-1 md:py-2 md:px-2 text-slate-600 whitespace-nowrap">
+                    <td className="py-1.5 px-1 md:py-2 md:px-2 text-slate-600">
                       {formatDateTR(r.created_date)}
                     </td>
                     <td className="py-1.5 px-1 md:py-2 md:px-2">

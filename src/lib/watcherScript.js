@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.04.04-7';
+const DEFAULT_VERSION = 'watcher-v2026.04.04-8';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {
@@ -451,65 +451,29 @@ def scan_and_sync(watched_folders, folder_branch_map):
         save_scan_cache(updated_cache)
         return
 
-    # Diskte artık olmayan dosyaları cache'den ve sunucudan temizle
-    # GÜVENLİK: Dosyanın gerçekten silindiğini os.path.exists ile doğrula
-    # rglob yol farkı olabilir, bu yüzden cache yolunu doğrudan kontrol et
-    confirmed_deleted = []
+    # Diskte artık olmayan dosyaları cache'den temizle
+    # SADECE cache'den kaldır, sunucudan SİLME — yanlış silmeleri önlemek için
+    # Sunucudan silme işlemi sadece watchdog on_deleted olayı ile olur (gerçek zamanlı)
+    # Cache'deki eski/geçersiz yollar sadece cache'den temizlenir
+    current_disk_paths = set()
+    for pdf in all_pdfs:
+        current_disk_paths.add(str(pdf.resolve()))
+        # Windows'ta büyük/küçük harf farkını da yakala
+        current_disk_paths.add(str(pdf.resolve()).lower())
+
+    stale_cache_entries = []
     for cached_path in list(updated_cache.keys()):
-        if not os.path.exists(cached_path):
-            confirmed_deleted.append(cached_path)
+        # Cache yolunun disk taramasında bulunup bulunmadığını kontrol et
+        if cached_path not in current_disk_paths and cached_path.lower() not in current_disk_paths:
+            # Ek güvenlik: os.path.exists ile de kontrol et
+            if not os.path.exists(cached_path):
+                stale_cache_entries.append(cached_path)
 
-    # GÜVENLİK: 10'dan fazla dosya silinecekse kullanıcıdan onay iste
-    if len(confirmed_deleted) > 10:
-        # Silinen dosyaların ana klasörlerini bul
-        deleted_folders = {}
-        for p in confirmed_deleted:
-            folder = os.path.dirname(p)
-            deleted_folders[folder] = deleted_folders.get(folder, 0) + 1
-        print(f"", flush=True)
-        print(f"{'='*60}", flush=True)
-        print(f"[DİKKAT] {len(confirmed_deleted)} dosya diskte bulunamadı ve sunucudan silinecek!", flush=True)
-        print(f"Cache'de toplam: {len(updated_cache)} dosya", flush=True)
-        print(f"", flush=True)
-        print(f"Etkilenen klasörler:", flush=True)
-        for folder, count in sorted(deleted_folders.items(), key=lambda x: -x[1]):
-            print(f"  📁 {folder}  ({count} dosya)", flush=True)
-        print(f"{'='*60}", flush=True)
-        try:
-            answer = input("Bu dosyaları sunucudan silmek istiyor musunuz? (E/H): ").strip().upper()
-        except EOFError:
-            answer = "H"
-        if answer != "E":
-            print(f"[SAFETY] Silme işlemi kullanıcı tarafından İPTAL edildi.", flush=True)
-            confirmed_deleted = []
-
-    deleted_from_cache = 0
-    for cached_path in confirmed_deleted:
-        deleted_name = to_upper_pdf_name(cached_path)
-        print(f"[DELETE-SYNC] Diskte bulunamadı, sunucudan siliniyor: {deleted_name}", flush=True)
-        try:
-            throttle_upload_request()
-            resp = requests.post(
-                DELETE_FILE_URL,
-                json={"file_name": deleted_name},
-                headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                timeout=30,
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                if data.get("deleted"):
-                    print(f"[OK] Sunucudan silindi: {deleted_name}", flush=True)
-                else:
-                    print(f"[INFO] Sunucuda bulunamadı: {deleted_name}", flush=True)
-            else:
-                print(f"[WARN] Silme başarısız: {resp.status_code}", flush=True)
-        except Exception as err:
-            print(f"[WARN] Silme hatası: {err}", flush=True)
-        del updated_cache[cached_path]
-        clear_failed_file(cached_path)
-        deleted_from_cache += 1
-    if deleted_from_cache > 0:
-        print(f"[DELETE-SYNC] {deleted_from_cache} silinen dosya temizlendi.", flush=True)
+    if stale_cache_entries:
+        print(f"[CACHE-CLEANUP] {len(stale_cache_entries)} eski cache kaydı temizleniyor (sunucudan SİLİNMEZ).", flush=True)
+        for cached_path in stale_cache_entries:
+            del updated_cache[cached_path]
+            clear_failed_file(cached_path)
         save_scan_cache(updated_cache)
 
     # Sadece cache'de OLMAYAN dosyaların sunucu durumunu kontrol et

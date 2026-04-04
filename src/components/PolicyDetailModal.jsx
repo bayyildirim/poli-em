@@ -688,14 +688,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   }
 
   const fieldColors = [
-    'bg-blue-50 border-blue-200 hover:border-blue-400 text-blue-950',
-    'bg-emerald-50 border-emerald-200 hover:border-emerald-400 text-emerald-950',
-    'bg-amber-50 border-amber-200 hover:border-amber-400 text-amber-950',
-    'bg-purple-50 border-purple-200 hover:border-purple-400 text-purple-950',
-    'bg-pink-50 border-pink-200 hover:border-pink-400 text-pink-950',
-    'bg-cyan-50 border-cyan-200 hover:border-cyan-400 text-cyan-950',
-    'bg-indigo-50 border-indigo-200 hover:border-indigo-400 text-indigo-950',
-    'bg-rose-50 border-rose-200 hover:border-rose-400 text-rose-950'
+    'bg-slate-50/80 border-slate-200/60 hover:border-slate-300 text-slate-900',
+    'bg-slate-50/60 border-slate-200/50 hover:border-slate-300 text-slate-900',
+    'bg-gray-50/70 border-gray-200/50 hover:border-gray-300 text-gray-900',
+    'bg-zinc-50/60 border-zinc-200/50 hover:border-zinc-300 text-zinc-900',
+    'bg-neutral-50/70 border-neutral-200/50 hover:border-neutral-300 text-neutral-900',
+    'bg-stone-50/60 border-stone-200/50 hover:border-stone-300 text-stone-900',
+    'bg-slate-50/50 border-slate-200/40 hover:border-slate-300 text-slate-900',
+    'bg-gray-50/60 border-gray-200/40 hover:border-gray-300 text-gray-900'
   ];
 
   const getColorForKey = (key) => {

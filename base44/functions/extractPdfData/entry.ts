@@ -92,7 +92,7 @@ const resolveMappedZeyilType = (rawValue, zeyilTypeGroups = {}) => {
   return null;
 };
 
-const REFERENCE_CACHE_TTL = 5 * 60 * 1000;
+const REFERENCE_CACHE_TTL = 60 * 1000;
 const referenceCache = {
   expiresAt: 0,
   companies: null,
@@ -141,6 +141,24 @@ const getReferenceData = async (base44, forceRefresh = false) => {
       } catch (e) {}
     });
     globalCategories = Array.from(keys);
+  }
+
+  // PolicyType entity'sindeki kayıtlardan da ana tür isimlerini ekle
+  // Böylece yeni eklenen türler de anında tanınır
+  if (policyTypes && policyTypes.length > 0) {
+    const existingNorm = new Set(globalCategories.map(c => normalizeText(c)));
+    for (const pt of policyTypes) {
+      const ptName = (pt.name || '').trim();
+      if (ptName && !existingNorm.has(normalizeText(ptName))) {
+        globalCategories.push(ptName);
+        existingNorm.add(normalizeText(ptName));
+      }
+      const ptMainCat = (pt.main_category || '').trim();
+      if (ptMainCat && !existingNorm.has(normalizeText(ptMainCat))) {
+        globalCategories.push(ptMainCat);
+        existingNorm.add(normalizeText(ptMainCat));
+      }
+    }
   }
 
   // Fallback to basic types if no custom groups are defined

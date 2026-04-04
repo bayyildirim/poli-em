@@ -66,7 +66,7 @@ const referenceCache = {
   policyTypes: null
 };
 
-const MAX_CONCURRENT_EXTRACTIONS = 3;
+const MAX_CONCURRENT_EXTRACTIONS = 5;
 
 const getReferenceData = async (base44, forceRefresh = false) => {
   const now = Date.now();
@@ -226,7 +226,7 @@ const checkRequiredFields = (data = {}) => {
   return missing;
 };
 
-const determineFinalStatus = async (base44, record, companyId, companyName, dataToSave, detectedTitle, policyTypeName) => {
+const determineFinalStatus = async (base44, record, companyId, companyName, dataToSave, detectedTitle, policyTypeName, preloadedTemplates = null) => {
   
   const finalTitleNorm = normalizeText(dataToSave.description || detectedTitle || '');
   if (!companyId) return { status: 'failed', error: 'Şirket bulunamadı.' };
@@ -237,7 +237,8 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
     return { status: 'failed', error: `Eksik zorunlu alanlar: ${missingRequired.join(', ')}` };
   }
   
-  const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ 
+  // Şablonları dışarıdan al (zaten çekilmişse tekrar API çağrısı yapma)
+  const templates = preloadedTemplates || await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ 
     company_id: companyId 
   }, null, 100));
   
@@ -278,7 +279,6 @@ const processNextPendingRecord = async (base44, currentRecordId) => {
 
   if (nextRecords.length === 0) return;
 
-  await wait(100);
   await Promise.all(nextRecords.map((nextRecord) =>
     withRateLimitRetry(() => base44.asServiceRole.functions.invoke('runPendingPolicyExtraction', {
       record_id: nextRecord.id
@@ -624,17 +624,19 @@ JSON:
     const shouldExtractCurrencyFields = !hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi')) || !hasMeaningfulValue(getExistingFieldValue(existingData, 'kur'));
 
     if (missingFields.length === 0 && !shouldExtractCurrencyFields && !force_extract) {
-      const latestRecordBeforeSkipComplete = await getPolicyRecord(base44, record_id);
-      if (isStaleRerun(latestRecordBeforeSkipComplete, rerun_batch_id)) {
-        return Response.json({
-          skipped: true,
-          stale: true,
-          record_id,
-          message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.'
-        });
+      // Stale check sadece rerun'da gerekli
+      if (rerun_batch_id) {
+        const latestCheck = await getPolicyRecord(base44, record_id);
+        if (isStaleRerun(latestCheck, rerun_batch_id)) {
+          return Response.json({ skipped: true, stale: true, record_id, message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.' });
+        }
       }
+      const latestRecordBeforeSkipComplete = record;
 
-      const statusInfo = await determineFinalStatus(base44, latestRecordBeforeSkipComplete, company?.id || latestRecordBeforeSkipComplete.company_id, company?.name || latestRecordBeforeSkipComplete.company_name, existingData, null, policyType?.name || latestRecordBeforeSkipComplete.policy_type_name);
+      // Şablonları bir kez çek, determineFinalStatus'a geç
+      const skipCompanyId = company?.id || latestRecordBeforeSkipComplete.company_id;
+      const skipTemplates = skipCompanyId ? await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ company_id: skipCompanyId }, null, 100)).catch(() => []) : [];
+      const statusInfo = await determineFinalStatus(base44, latestRecordBeforeSkipComplete, skipCompanyId, company?.name || latestRecordBeforeSkipComplete.company_name, existingData, null, policyType?.name || latestRecordBeforeSkipComplete.policy_type_name, skipTemplates);
 
       // Derive document_type and zeyil_type from existing police_zeyil_adi even when skipping
       const skipZeyilRaw = existingData.police_zeyil_adi || '';
@@ -723,67 +725,39 @@ JSON:
       currencyDescriptions.push('- kur (key: "kur"): Poliçede yazılı döviz kuru (sayısal değer). Örn: "1 EUR = 38.50 TL" ise 38.50 yaz. TRY ise 1 yaz. Ödeme planı tablosunda veya poliçe detaylarında bulunabilir.');
     }
 
+    // Şablon referans bilgisini oluştur (matchedTemplate zaten yukarıda bulundu, tekrar aramaya gerek yok)
     let referenceInfo = '';
-    if (company) {
-      try {
-        const detectedTitleNorm = normalizeText(detectionResult?.document_title || getExistingFieldValue(existingData, 'description') || '');
-        
-        const referenceRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ 
-          company_id: company.id 
-        }, '-created_date', 100));
-        
-        let matchingTemplate = null;
-        for (const tmpl of referenceRecords) {
-          const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
-          const titleMatch = tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle));
-          const companyMatch = tmpl.company_id === company.id;
-          if (companyMatch && titleMatch) {
-             matchingTemplate = tmpl;
-             break; // Take the most recent one that matches
-          }
+    if (matchedTemplate && matchedTemplate.extracted_data) {
+      const PERSONAL_DATA_KEYS = new Set([
+        'adi_soyadi', 'adı_soyadı', 'sigortali_adi', 'sigortalı_adi', 'sigortalı_adı',
+        'police_no', 'policeno', 'yenileme_no', 'zeyil_no', 'ürün_no', 'yenileme', 'zeyil', 'ürünno', 'urun_no', 'urunno',
+        'plaka', 'arac_plaka', 'araç_plaka',
+        'prim', 'brüt_prim', 'brut_prim', 'prim_tutarı',
+        'tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi',
+        'baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi',
+        'bitis_tarihi', 'bitiş_tarihi',
+        'para_birimi', 'kur'
+      ]);
+
+      const structuralData = {};
+      for (const [key, value] of Object.entries(matchedTemplate.extracted_data)) {
+        if (PERSONAL_DATA_KEYS.has(key)) {
+          structuralData[key] = typeof value === 'number' ? '(sayısal değer)' : typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? '(YYYY-MM-DD tarih)' : '(metin)';
+        } else {
+          structuralData[key] = value;
         }
+      }
+      referenceInfo = `\n\nREFERANS ŞABLON FORMAT BİLGİSİ (Sadece alan yapısını ve formatı rehber al. Kişisel verileri KESİNLİKLE bu şablondan kopyalama, HER ZAMAN işlediğin PDF'den çıkar):\n`;
+      referenceInfo += `\n${JSON.stringify(structuralData, null, 2)}\n\n`;
 
-        // Kişisel veriler şablondan ALINMAZ — sadece yapısal/format bilgisi gönderilir
-        const PERSONAL_DATA_KEYS = new Set([
-          'adi_soyadi', 'adı_soyadı', 'sigortali_adi', 'sigortalı_adi', 'sigortalı_adı',
-          'police_no', 'policeno', 'yenileme_no', 'zeyil_no', 'ürün_no', 'yenileme', 'zeyil', 'ürünno', 'urun_no', 'urunno',
-          'plaka', 'arac_plaka', 'araç_plaka',
-          'prim', 'brüt_prim', 'brut_prim', 'prim_tutarı',
-          'tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi',
-          'baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi',
-          'bitis_tarihi', 'bitiş_tarihi',
-          'para_birimi', 'kur'
-        ]);
+      if (matchedTemplate.ai_prompt && !finalAiPrompt) {
+        console.log('[TEMPLATE AI PROMPT] Şablondan AI notu kullanılıyor:', matchedTemplate.template_number);
+      }
 
-        if (matchingTemplate && matchingTemplate.extracted_data) {
-          // Şablondan sadece yapısal bilgileri al (alan adları ve veri tipleri), kişisel verileri çıkar
-          const structuralData = {};
-          for (const [key, value] of Object.entries(matchingTemplate.extracted_data)) {
-            if (PERSONAL_DATA_KEYS.has(key)) {
-              // Kişisel veri — sadece alan adını ve veri tipini göster, değeri gösterme
-              structuralData[key] = typeof value === 'number' ? '(sayısal değer)' : typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? '(YYYY-MM-DD tarih)' : '(metin)';
-            } else {
-              structuralData[key] = value;
-            }
-          }
-          referenceInfo = `\n\nREFERANS ŞABLON FORMAT BİLGİSİ (Bu şirket ve poliçe başlığı için onaylanmış referans şablon. Sadece alan yapısını ve formatı rehber al. Kişisel verileri KESİNLİKLE bu şablondan kopyalama, HER ZAMAN işlediğin PDF'den çıkar):\n`;
-          referenceInfo += `\n${JSON.stringify(structuralData, null, 2)}\n\n`;
-
-          // Şablonun AI notunu kullan (eğer poliçenin özel notu yoksa)
-          if (matchingTemplate.ai_prompt && !finalAiPrompt) {
-            // finalAiPrompt tanımlı olmaması için erken kontrol yapıyoruz ama burada tekrar kontrol etiyoruz
-            console.log('[TEMPLATE AI PROMPT] Şablondan AI notu kullanılıyor:', matchingTemplate.template_number);
-          }
-
-          // Kullanılan şablon numarasını kaydet
-          if (matchingTemplate.template_number) {
-            await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-              used_template_number: matchingTemplate.template_number
-            })).catch(() => {});
-          }
-        }
-      } catch (e) {
-        console.error('Error fetching reference template:', e);
+      if (matchedTemplate.template_number) {
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+          used_template_number: matchedTemplate.template_number
+        })).catch(() => {});
       }
     }
 
@@ -993,15 +967,14 @@ JSON:
       console.log('[FALLBACK] Tanzim tarihi boş, başlangıç tarihinden kopyalandı:', baslangicValue);
     }
 
-    const latestRecordBeforeComplete = await getPolicyRecord(base44, record_id);
-    if (isStaleRerun(latestRecordBeforeComplete, rerun_batch_id)) {
-      return Response.json({
-        skipped: true,
-        stale: true,
-        record_id,
-        message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.'
-      });
+    // Stale check sadece rerun'da gerekli — gereksiz API çağrısını engelle
+    if (rerun_batch_id) {
+      const latestCheck = await getPolicyRecord(base44, record_id);
+      if (isStaleRerun(latestCheck, rerun_batch_id)) {
+        return Response.json({ skipped: true, stale: true, record_id, message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.' });
+      }
     }
+    const latestRecordBeforeComplete = record;
 
     const finalMappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
     const finalZeyilValue = finalMappedZeyilType || normalizedData.police_zeyil_adi;
@@ -1029,7 +1002,10 @@ JSON:
 
     let finalPolicyTypeName = policyType.name;
 
-    const statusInfo = await determineFinalStatus(base44, latestRecordBeforeComplete, company?.id || latestRecordBeforeComplete.company_id, company?.name || latestRecordBeforeComplete.company_name, normalizedData, null, finalPolicyTypeName);
+    // Şablonları bir kez çek, determineFinalStatus'a geç (tekrar API çağrısı engellendi)
+    const finalCompanyId = company?.id || latestRecordBeforeComplete.company_id;
+    const finalTemplates = finalCompanyId ? await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ company_id: finalCompanyId }, null, 100)).catch(() => []) : [];
+    const statusInfo = await determineFinalStatus(base44, latestRecordBeforeComplete, finalCompanyId, company?.name || latestRecordBeforeComplete.company_name, normalizedData, null, finalPolicyTypeName, finalTemplates);
 
     const updateFinalPayload = {
       extracted_data: normalizedData,

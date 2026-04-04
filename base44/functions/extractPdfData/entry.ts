@@ -50,9 +50,20 @@ const computeTitleSimilarity = (normA, normB) => {
 
 const TITLE_SIMILARITY_THRESHOLD = 0.85;
 
-const hasMeaningfulValue = (value) => {
+const hasMeaningfulValue = (value, key = null) => {
   if (value === null || value === undefined) return false;
-  if (typeof value === 'string') return value.trim() !== '';
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed === '') return false;
+    // zeyil_no için "-", "0", "00", "000" gibi değerleri anlamsız say
+    if (key === 'zeyil_no') {
+      const normalized = trimmed.replace(/[\s\-–—_.\/\\]+/g, '').replace(/^0+$/, '');
+      return normalized.length > 0;
+    }
+    return true;
+  }
+  // zeyil_no için sayısal 0 da anlamsız
+  if (key === 'zeyil_no' && typeof value === 'number' && value === 0) return false;
   return true;
 };
 
@@ -155,7 +166,7 @@ const getExistingFieldValue = (data = {}, key) => {
   const normalizedCandidates = new Set([...candidates].map(normalizeFieldKey));
 
   for (const [existingKey, existingValue] of Object.entries(data)) {
-    if (!hasMeaningfulValue(existingValue)) continue;
+    if (!hasMeaningfulValue(existingValue, key)) continue;
     if (candidates.has(existingKey) || normalizedCandidates.has(normalizeFieldKey(existingKey))) {
       return existingValue;
     }

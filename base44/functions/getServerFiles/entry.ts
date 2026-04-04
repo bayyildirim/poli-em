@@ -13,11 +13,21 @@ Deno.serve(async (req) => {
 
     // Sunucuda kayıtlı tüm dosyaları getir
     const records = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 10000);
-    const files = records.filter(r => r.file_name).map(r => ({
-      name: r.file_name.trim().toUpperCase(),
-      folder: r.folder_path || '',
-      branch_name: r.branch_name || ''
-    }));
+    const files = records.filter(r => r.file_name).map(r => {
+      let folder = r.folder_path || '';
+      // Tam yoldan son klasör adını çıkar
+      if (folder.includes('/') || folder.includes('\\')) {
+        const parts = folder.replace(/\\/g, '/').split('/').filter(Boolean);
+        folder = parts[parts.length - 1] || folder;
+      }
+      // "04-KAĞAN NİSAN 2026" → "KAĞAN NİSAN" (baştaki numara- ve sondaki yıl kaldırılır)
+      folder = folder.replace(/^\d+-\s*/, '').replace(/\s*\d{4}\s*$/, '').trim();
+      return {
+        name: r.file_name.trim().toUpperCase(),
+        folder: folder,
+        branch_name: r.branch_name || ''
+      };
+    });
     const nullCount = records.filter(r => !r.file_name).length;
 
     console.log(`[getServerFiles] Total records: ${records.length}, Files: ${files.length}, Null: ${nullCount}`);

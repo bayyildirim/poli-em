@@ -17,6 +17,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Poliçenin başlangıç tarihi', is_required: false },
   { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
   { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
+  { key: 'zeyil_no', label: 'ZEYİL NO', type: 'text', extraction_hint: 'Zeyilname numarası', is_required: false },
   { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
   { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt sigorta primi', is_required: false },
   { key: 'para_birimi', label: 'PARA BİRİMİ', type: 'text', extraction_hint: 'Para birimi kodu', is_required: true },
@@ -539,7 +540,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   const policyType = policyTypes.find(p => p.id === record.policy_type_id);
   const fields = policyType?.extraction_fields || [];
-  const policeNoVariants = ['yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
+  const policeNoVariants = ['yenileme_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
 
   const labelMap = {
     company_name: 'ŞİRKET',
@@ -563,7 +564,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     police_no: 'POLİÇE NO',
     policeno: 'POLİÇE NO',
     yenileme_no: 'POLİÇE NO',
-    zeyil_no: 'POLİÇE NO',
+    zeyil_no: 'ZEYİL NO',
     ürün_no: 'POLİÇE NO',
     urun_no: 'POLİÇE NO',
     yenileme: 'POLİÇE NO',

@@ -44,6 +44,7 @@ const DEFAULT_VISIBLE_COLUMNS = [
   'policy_type_name',
   { label: 'POLİÇE', subColumns: ['document_type'] },
   { label: 'ZEYİL', subColumns: ['zeyil_type'] },
+  { label: 'ZEYİL NO', subColumns: ['zeyil_no'] },
   { label: 'TANZİM', subColumns: ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi'] },
   { label: 'BAŞLANGIÇ', subColumns: ['baslangic_tarihi', 'başlangiç_tari̇hi̇_', 'başlangıç_tarihi'] },
   { label: 'SİGORTALI', subColumns: ['adi_soyadi', 'sigortali_adi', 'ad_soyad'] },
@@ -658,7 +659,7 @@ export default function Policies() {
   // Collect all unique keys from extracted_data with type info
    const allDataKeys = [];
    const fieldMap = {};
-   const policeNoVariants = ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
+   const policeNoVariants = ['police_no', 'yenileme_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
 
    // Always include police_zeyil_adi in available fields
    fieldMap['document_type'] = { key: 'document_type', label: 'Poliçe', type: 'text' };

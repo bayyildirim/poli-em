@@ -9,6 +9,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'police_no', label: 'Poliçe No', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
   { key: 'plaka', label: 'Plaka', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
   { key: 'arac_plaka', label: 'Araç Plakası', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
+  { key: 'zeyil_no', label: 'Zeyil No', type: 'text', extraction_hint: 'Zeyilname numarası. Belgede "Zeyil No", "Zeyilname No", "Ek No" gibi etiketlerde aranır. Normal poliçelerde bu alan boş olabilir, o zaman null döndür.', is_required: false },
   { key: 'prim', label: 'Prim', type: 'currency', extraction_hint: 'Sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
   { key: 'brüt_prim', label: 'Brüt Prim', type: 'currency', extraction_hint: 'Brüt sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
   { key: 'prim_tutarı', label: 'Prim Tutarı', type: 'currency', extraction_hint: 'Sigorta primi tutarı. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
@@ -16,7 +17,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'kur', label: 'Kur', type: 'number', extraction_hint: 'Poliçede yazılı döviz kuru. 1 EUR = 38.50 TL ise 38.50 yaz. TRY ise 1 yaz.', is_required: true }
 ];
 
-const POLICY_NUMBER_KEYS = ['police_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
+const POLICY_NUMBER_KEYS = ['police_no', 'yenileme_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
 const FIELD_EQUIVALENTS = {
   police_no: POLICY_NUMBER_KEYS,
   plaka: ['plaka', 'arac_plaka', 'araç_plaka'],
@@ -247,6 +248,10 @@ const REQUIRED_FIELDS_FOR_COMPLETION = [
   'brüt_prim',
 ];
 
+const REQUIRED_FIELDS_FOR_ZEYIL = [
+  'zeyil_no',
+];
+
 const checkRequiredFields = (data = {}) => {
   const missing = [];
   for (const key of REQUIRED_FIELDS_FOR_COMPLETION) {
@@ -265,6 +270,14 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
 
   // Zorunlu alanlar eksikse completed olamaz
   const missingRequired = checkRequiredFields(dataToSave);
+  // Zeyil belgeler için zeyil_no da zorunlu
+  const isZeyilDoc = dataToSave.police_zeyil_adi && !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(normalizeText(dataToSave.police_zeyil_adi));
+  if (isZeyilDoc) {
+    for (const key of REQUIRED_FIELDS_FOR_ZEYIL) {
+      const value = getExistingFieldValue(dataToSave, key);
+      if (!hasMeaningfulValue(value)) missingRequired.push(key);
+    }
+  }
   if (missingRequired.length > 0) {
     return { status: 'failed', error: `Eksik zorunlu alanlar: ${missingRequired.join(', ')}` };
   }

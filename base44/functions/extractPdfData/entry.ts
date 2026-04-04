@@ -9,7 +9,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'police_no', label: 'Poliçe No', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
   { key: 'plaka', label: 'Plaka', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
   { key: 'arac_plaka', label: 'Araç Plakası', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
-  { key: 'zeyil_no', label: 'Zeyil No', type: 'text', extraction_hint: 'Zeyilname numarası. Belgede "Zeyil No", "Zeyilname No", "Ek No" gibi etiketlerde aranır. Normal poliçelerde bu alan boş olabilir, o zaman null döndür.', is_required: false },
+  { key: 'zeyil_no', label: 'Zeyil No', type: 'text', extraction_hint: 'Zeyilname numarası. Belgede "Zeyil No", "Zeyilname No", "Ek No" gibi etiketlerde aranır. Normal poliçelerde bu alan boş olabilir, o zaman "0" döndür. Bulamazsan "0" yaz, null döndürme.', is_required: false },
   { key: 'prim', label: 'Prim', type: 'currency', extraction_hint: 'Sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
   { key: 'brüt_prim', label: 'Brüt Prim', type: 'currency', extraction_hint: 'Brüt sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
   { key: 'prim_tutarı', label: 'Prim Tutarı', type: 'currency', extraction_hint: 'Sigorta primi tutarı. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
@@ -55,9 +55,9 @@ const hasMeaningfulValue = (value, key = null) => {
   if (typeof value === 'string') {
     const trimmed = value.trim();
     if (trimmed === '') return false;
-    // zeyil_no için "-", "0", "00", "000" gibi değerleri anlamsız say
+    // zeyil_no için "-", boşluk gibi değerleri anlamsız say, ama "0" geçerli
     if (key === 'zeyil_no') {
-      const normalized = trimmed.replace(/[\s\-–—_.\/\\]+/g, '').replace(/^0+$/, '');
+      const normalized = trimmed.replace(/[\s\-–—_.\/\\]+/g, '');
       return normalized.length > 0;
     }
     return true;

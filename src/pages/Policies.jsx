@@ -45,7 +45,7 @@ const DEFAULT_VISIBLE_COLUMNS = [
   { label: 'POLİÇE', subColumns: ['document_type'] },
   { label: 'POLİÇE NO', subColumns: ['police_no', 'poli̇çe_no', 'yenileme_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'] },
   { label: 'ZEYİL', subColumns: ['zeyil_type'] },
-  { label: 'ZEYİL NO', subColumns: ['zeyil_no'] },
+  { label: 'Z.NO', subColumns: ['zeyil_no'] },
   { label: 'TANZİM', subColumns: ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi'] },
   { label: 'BAŞLANGIÇ', subColumns: ['baslangic_tarihi', 'başlangiç_tari̇hi̇_', 'başlangıç_tarihi'] },
   { label: 'SİGORTALI', subColumns: ['adi_soyadi', 'sigortali_adi', 'ad_soyad'] },
@@ -1447,10 +1447,11 @@ export default function Policies() {
                         const isDovizli = isPrimGroup && !['TRY', 'TL', 'TR'].includes(paraBirimi);
 
                         const isTanzimColumn = group.subColumns.some(sc => sc.includes('tanzim'));
-                        const isZeyilNoColumn = !isTanzimColumn && group.subColumns.some(sc => sc.includes('zeyil_no'));
+                        const isBaslangicColumn = !isTanzimColumn && group.subColumns.some(sc => sc.includes('baslangic') || sc.includes('başlang'));
+                        const isZeyilNoColumn = !isTanzimColumn && !isBaslangicColumn && group.subColumns.some(sc => sc.includes('zeyil_no'));
                         const isWideColumn = isTanzimColumn || isZeyilNoColumn;
                         return (
-                          <td key={group.label} className={`py-1.5 px-1 md:py-2 md:px-2 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'} ${isTanzimColumn ? 'min-w-[140px]' : isZeyilNoColumn ? 'min-w-[90px]' : ''}`}>
+                          <td key={group.label} className={`py-1.5 px-1 md:py-2 md:px-2 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'} ${isTanzimColumn ? 'min-w-[140px]' : isBaslangicColumn ? 'min-w-[140px]' : isZeyilNoColumn ? 'min-w-[50px]' : ''}`}>
                             <span
                               className={`block pr-0.5 truncate ${isPrimGroup && displayValue !== '—' ? `font-semibold text-[11px] md:text-xs lg:text-sm md:text-right ${isDovizli ? 'text-blue-600' : 'text-slate-900'}` : 'text-[10px] md:text-[11px] lg:text-xs'} ${!isPrimGroup && values.length === 0 ? "text-slate-400" : !isPrimGroup ? "text-slate-700" : ""}`}
                               title={values.length > 0 ? String(values[0]) : undefined}

@@ -484,8 +484,8 @@ export default function Dashboard() {
     <div className="p-4 md:p-6 space-y-4 md:space-y-6 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
          <div>
-           <h1 className="text-2xl md:text-3xl font-extrabold text-foreground tracking-tight">Dashboard</h1>
-           <p className="text-muted-foreground text-sm mt-1">Şube üretim özeti ve performans analizi</p>
+           <h1 className="text-xl md:text-3xl font-extrabold text-foreground tracking-tight">Dashboard</h1>
+           <p className="text-muted-foreground text-[11px] md:text-sm mt-0.5">Şube üretim özeti ve performans analizi</p>
          </div>
          <div className="flex items-center gap-2 flex-wrap">
            <WatcherStatusCard />
@@ -751,7 +751,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
-                <div className="text-xl md:text-3xl font-extrabold text-foreground mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(filteredRecords.length.toLocaleString('tr-TR'))}</div>
+                <div className="text-lg md:text-3xl font-extrabold text-foreground mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(filteredRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
               <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-blue-50 flex items-center justify-center">
                 <FileText className="w-4 h-4 md:w-5 md:h-5 text-blue-600" />
@@ -766,7 +766,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Prim</p>
-                <div className="text-lg md:text-2xl font-extrabold text-primary mt-1 tabular-nums">
+                <div className="text-sm md:text-2xl font-extrabold text-primary mt-1 tabular-nums truncate">
                   {loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(formatPrim(totalPremium))}
                 </div>
               </div>
@@ -783,7 +783,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tamamlanan</p>
-                <div className="text-xl md:text-3xl font-extrabold text-emerald-600 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(completedRecords.length.toLocaleString('tr-TR'))}</div>
+                <div className="text-lg md:text-3xl font-extrabold text-emerald-600 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(completedRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
               <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-emerald-50 flex items-center justify-center">
                 <CheckCircle className="w-4 h-4 md:w-5 md:h-5 text-emerald-600" />
@@ -798,7 +798,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Bekleyen</p>
-                <div className="text-xl md:text-3xl font-extrabold text-amber-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(pendingRecords.length.toLocaleString('tr-TR'))}</div>
+                <div className="text-lg md:text-3xl font-extrabold text-amber-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(pendingRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
               <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-amber-50 flex items-center justify-center">
                 <Clock className="w-4 h-4 md:w-5 md:h-5 text-amber-500" />
@@ -813,7 +813,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Hatalı</p>
-                <div className="text-xl md:text-3xl font-extrabold text-red-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(failedRecords.length.toLocaleString('tr-TR'))}</div>
+                <div className="text-lg md:text-3xl font-extrabold text-red-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(failedRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
               <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-red-50 flex items-center justify-center">
                 <AlertCircle className="w-4 h-4 md:w-5 md:h-5 text-red-500" />
@@ -828,7 +828,7 @@ export default function Dashboard() {
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Şablon</p>
-                <div className="text-xl md:text-3xl font-extrabold text-purple-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(pendingTemplateRecords.length.toLocaleString('tr-TR'))}</div>
+                <div className="text-lg md:text-3xl font-extrabold text-purple-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(pendingTemplateRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
               <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-purple-50 flex items-center justify-center">
                 <LayoutTemplate className="w-4 h-4 md:w-5 md:h-5 text-purple-500" />
@@ -851,7 +851,7 @@ export default function Dashboard() {
         {/* Branch Production Chart */}
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-lg font-bold tracking-tight">Şube Bazlı Üretim</CardTitle>
+            <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Şube Bazlı Üretim</CardTitle>
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -879,7 +879,7 @@ export default function Dashboard() {
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2 gap-3">
             <div className="flex flex-row items-center justify-between">
-              <CardTitle className="text-lg font-bold tracking-tight">Aylık Şube Üretim Grafiği</CardTitle>
+              <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Aylık Şube Üretim Grafiği</CardTitle>
             </div>
             <div className="flex flex-wrap gap-2">
               <Select value={chartYear} onValueChange={setChartYear}>
@@ -1003,7 +1003,7 @@ export default function Dashboard() {
         {/* Policy Type Chart */}
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2 flex items-center justify-between">
-            <CardTitle className="text-lg font-bold tracking-tight">
+            <CardTitle className="text-sm md:text-lg font-bold tracking-tight">
               {selectedBranch === 'all' ? 'Ana Tür Dağılımı' : `Ana Tür - ${branches.find(b => b.id === selectedBranch)?.name}`}
             </CardTitle>
              <Button variant="ghost" size="sm" onClick={() => setExpandedTypes(!expandedTypes)} className="p-1 h-auto">
@@ -1071,19 +1071,19 @@ export default function Dashboard() {
       {/* Branch Summary Table */}
       <Card className="border-0 shadow-sm overflow-hidden">
         <CardHeader className="pb-3">
-          <CardTitle className="text-lg font-bold tracking-tight">Şube Detay Tablosu</CardTitle>
+          <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Şube Detay Tablosu</CardTitle>
         </CardHeader>
         <CardContent className="px-0 pb-0">
           <div className="overflow-x-auto -mx-0">
-            <table className="w-full text-sm">
+            <table className="w-full text-[11px] md:text-sm">
               <thead>
                 <tr className="border-b-2 border-border">
-                  <th className="text-left py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
-                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Toplam</th>
-                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Tamamlanan</th>
-                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Bekleyen</th>
-                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Hatalı</th>
-                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
+                  <th className="text-left py-2 px-2 md:py-3.5 md:px-5 text-[9px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
+                  <th className="text-right py-2 px-1.5 md:py-3.5 md:px-5 text-[9px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Top.</th>
+                  <th className="text-right py-2 px-1.5 md:py-3.5 md:px-5 text-[9px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Ok</th>
+                  <th className="text-right py-2 px-1.5 md:py-3.5 md:px-5 text-[9px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Bek.</th>
+                  <th className="text-right py-2 px-1.5 md:py-3.5 md:px-5 text-[9px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Hata</th>
+                  <th className="text-right py-2 px-2 md:py-3.5 md:px-5 text-[9px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">Brüt Prim</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
@@ -1091,23 +1091,23 @@ export default function Dashboard() {
                   <tr><td colSpan={6} className="py-12 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
                 ) : branchTableStats.map((branch, idx) => (
                   <tr key={branch.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="py-3.5 px-5 font-semibold">{branch.name}</td>
-                    <td className="py-3.5 px-5 text-right font-bold tabular-nums">{mask(branch.total.toLocaleString('tr-TR'))}</td>
-                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1.5 text-emerald-600 font-semibold"><span className="w-2 h-2 rounded-full bg-emerald-500" />{mask(branch.completed.toLocaleString('tr-TR'))}</span></td>
-                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1.5 text-amber-500 font-semibold"><span className="w-2 h-2 rounded-full bg-amber-400" />{mask(branch.pending.toLocaleString('tr-TR'))}</span></td>
-                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1.5 text-red-500 font-semibold"><span className="w-2 h-2 rounded-full bg-red-500" />{mask(branch.failed.toLocaleString('tr-TR'))}</span></td>
-                    <td className="py-3.5 px-5 text-right font-bold tabular-nums text-primary">{mask(formatPrim(branch.prim))}</td>
+                    <td className="py-2 px-2 md:py-3.5 md:px-5 font-semibold truncate max-w-[80px] md:max-w-none">{branch.name}</td>
+                    <td className="py-2 px-1.5 md:py-3.5 md:px-5 text-right font-bold tabular-nums">{mask(branch.total.toLocaleString('tr-TR'))}</td>
+                    <td className="py-2 px-1.5 md:py-3.5 md:px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1 text-emerald-600 font-semibold"><span className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-emerald-500" />{mask(branch.completed.toLocaleString('tr-TR'))}</span></td>
+                    <td className="py-2 px-1.5 md:py-3.5 md:px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1 text-amber-500 font-semibold"><span className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-amber-400" />{mask(branch.pending.toLocaleString('tr-TR'))}</span></td>
+                    <td className="py-2 px-1.5 md:py-3.5 md:px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1 text-red-500 font-semibold"><span className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-red-500" />{mask(branch.failed.toLocaleString('tr-TR'))}</span></td>
+                    <td className="py-2 px-2 md:py-3.5 md:px-5 text-right font-bold tabular-nums text-primary whitespace-nowrap">{mask(formatPrim(branch.prim))}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-border bg-muted/30">
-                  <td className="py-4 px-5 font-extrabold text-sm">Genel Toplam</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums">{mask(records.length.toLocaleString('tr-TR'))}</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-emerald-600">{mask(records.filter(r => r.extraction_status === 'completed').length.toLocaleString('tr-TR'))}</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-amber-500">{mask(records.filter(r => ['pending','processing'].includes(r.extraction_status)).length.toLocaleString('tr-TR'))}</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-red-500">{mask(records.filter(r => r.extraction_status === 'failed').length.toLocaleString('tr-TR'))}</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-primary">{mask(formatPrim(totalPremium))}</td>
+                  <td className="py-2.5 px-2 md:py-4 md:px-5 font-extrabold text-[11px] md:text-sm">Toplam</td>
+                  <td className="py-2.5 px-1.5 md:py-4 md:px-5 text-right font-extrabold tabular-nums">{mask(records.length.toLocaleString('tr-TR'))}</td>
+                  <td className="py-2.5 px-1.5 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-emerald-600">{mask(records.filter(r => r.extraction_status === 'completed').length.toLocaleString('tr-TR'))}</td>
+                  <td className="py-2.5 px-1.5 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-amber-500">{mask(records.filter(r => ['pending','processing'].includes(r.extraction_status)).length.toLocaleString('tr-TR'))}</td>
+                  <td className="py-2.5 px-1.5 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-red-500">{mask(records.filter(r => r.extraction_status === 'failed').length.toLocaleString('tr-TR'))}</td>
+                  <td className="py-2.5 px-2 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-primary whitespace-nowrap">{mask(formatPrim(totalPremium))}</td>
                 </tr>
               </tfoot>
             </table>

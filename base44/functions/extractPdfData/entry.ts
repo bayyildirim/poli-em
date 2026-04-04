@@ -29,6 +29,21 @@ const FIELD_EQUIVALENTS = {
   'düzenleme_tarihi': ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi']
 };
 
+const computeTitleSimilarity = (a, b) => {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.includes(b) || b.includes(a)) return 0.9;
+  // Word-based similarity
+  const wordsA = a.match(/[a-z0-9]+/g) || [];
+  const wordsB = new Set((b.match(/[a-z0-9]+/g) || []));
+  if (wordsA.length === 0) return 0;
+  const common = wordsA.filter(w => w.length > 2 && wordsB.has(w)).length;
+  const total = Math.max(wordsA.length, wordsB.size);
+  return total > 0 ? common / total : 0;
+};
+
+const TITLE_SIMILARITY_THRESHOLD = 0.75;
+
 const hasMeaningfulValue = (value) => {
   if (value === null || value === undefined) return false;
   if (typeof value === 'string') return value.trim() !== '';
@@ -256,13 +271,15 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
   
   let hasMatchingTemplate = false;
   let matchingTemplateNum = null;
+  let bestSim = 0;
   for (const tmpl of templates) {
     const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
-    const titleMatch = tmplTitle && finalTitleNorm && (tmplTitle === finalTitleNorm || tmplTitle.includes(finalTitleNorm) || finalTitleNorm.includes(tmplTitle));
-    if (titleMatch) {
+    if (!tmplTitle || !finalTitleNorm) continue;
+    const sim = computeTitleSimilarity(finalTitleNorm, tmplTitle);
+    if (sim >= TITLE_SIMILARITY_THRESHOLD && sim > bestSim) {
+       bestSim = sim;
        hasMatchingTemplate = true;
        matchingTemplateNum = tmpl.template_number;
-       break;
     }
   }
   
@@ -483,13 +500,15 @@ JSON:
           company_id: company.id 
         }, null, 100));
         
+        let bestSimilarity = 0;
         for (const tmpl of templates) {
           const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
-          const companyMatch = tmpl.company_id === company.id;
-          if (companyMatch && tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle))) {
+          if (!tmplTitle || !detectedTitleNorm) continue;
+          const sim = computeTitleSimilarity(detectedTitleNorm, tmplTitle);
+          if (sim >= TITLE_SIMILARITY_THRESHOLD && sim > bestSimilarity) {
+             bestSimilarity = sim;
              hasMatchingTemplate = true;
              matchedTemplate = tmpl;
-             break;
           }
         }
       }
@@ -623,12 +642,14 @@ JSON:
         company_id: company.id 
       }, null, 100));
       
+      let bestFRSim = 0;
       for (const tmpl of templates) {
         const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
-        const titleMatch = tmplTitle && detectedTitleNorm && (tmplTitle === detectedTitleNorm || tmplTitle.includes(detectedTitleNorm) || detectedTitleNorm.includes(tmplTitle));
-        if (titleMatch) {
+        if (!tmplTitle || !detectedTitleNorm) continue;
+        const sim = computeTitleSimilarity(detectedTitleNorm, tmplTitle);
+        if (sim >= TITLE_SIMILARITY_THRESHOLD && sim > bestFRSim) {
+           bestFRSim = sim;
            matchedTemplate = tmpl;
-           break;
         }
       }
     }

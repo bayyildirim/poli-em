@@ -946,7 +946,7 @@ JSON:
     const inferZeyilType = () => {
       if (zeyilSourceNorm.includes('sigortalinindegismesinedeniyleiptal') || zeyilSourceNorm.includes('devirdendolayifesih') || zeyilSourceNorm.includes('satis')) return 'Satış';
       if (zeyilSourceNorm.includes('plakadegisikligi') || zeyilSourceNorm.includes('plakaguncelleme')) return 'Plaka Değişikliği';
-      if (zeyilSourceNorm.includes('adresdegisikligi') || zeyilSourceNorm.includes('adresguncelleme')) return 'Adres Değişikliği';
+      if (zeyilSourceNorm.includes('adresdegisikligi') || zeyilSourceNorm.includes('adresguncelleme') || zeyilSourceNorm.includes('bilgidegisikligi')) return 'Adres Değişikliği';
       if (zeyilSourceNorm.includes('bedeldegisikligi')) return 'Bedel Değişikliği';
       if (zeyilSourceNorm.includes('vadedegisikligi')) return 'Vade Değişikliği';
       if (zeyilSourceNorm.includes('sigortalidegisikligi') || zeyilSourceNorm.includes('sigortalinindegismesi')) return 'Sigortalı Değişikliği';

@@ -1334,7 +1334,7 @@ export default function Policies() {
                    const isPlaka = label.includes('plaka');
                    const isSigortali = label.includes('sigortalı') || label.includes('sigortali') || label.includes('ad');
                    const isZeyilNo = label === 'z.no';
-                   const width = isZeyilNo ? '4%' : isPrim ? '8%' : isPlaka ? '6%' : isSigortali ? '14%' : '8%';
+                   const width = isZeyilNo ? '4%' : isPrim ? '8%' : isPlaka ? '10%' : isSigortali ? '14%' : '8%';
                    const sortKey = isPrim ? 'prim' : col.subColumns?.[0] ? `extracted_${col.subColumns[0]}` : '';
                    return (
                      <th 

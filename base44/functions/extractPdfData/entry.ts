@@ -83,11 +83,33 @@ const resolveMappedZeyilType = (rawValue, zeyilTypeGroups = {}) => {
     return 'Poliçe';
   }
 
+  // 1. Önce birebir eşleşme dene (tam isim)
   for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
     if (normalizeText(mainType) === normalizedRawValue) return mainType;
     const matchedAlias = (aliases || []).find((alias) => normalizeText(alias) === normalizedRawValue);
     if (matchedAlias) return mainType;
   }
+
+  // 2. Birebir eşleşme yoksa substring eşleşmesi dene
+  // LLM bazen "GENEL ZEYİL - Bilgi Değişikliği" gibi uzun string döndürebiliyor
+  // En uzun eşleşmeyi bul (kısa türlerin yanlış pozitif vermemesi için)
+  let bestMatch = null;
+  let bestMatchLength = 0;
+  for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
+    const mainTypeNorm = normalizeText(mainType);
+    if (mainTypeNorm && mainTypeNorm !== 'police' && normalizedRawValue.includes(mainTypeNorm) && mainTypeNorm.length > bestMatchLength) {
+      bestMatch = mainType;
+      bestMatchLength = mainTypeNorm.length;
+    }
+    for (const alias of (aliases || [])) {
+      const aliasNorm = normalizeText(alias);
+      if (aliasNorm && normalizedRawValue.includes(aliasNorm) && aliasNorm.length > bestMatchLength) {
+        bestMatch = mainType;
+        bestMatchLength = aliasNorm.length;
+      }
+    }
+  }
+  if (bestMatch) return bestMatch;
 
   return null;
 };

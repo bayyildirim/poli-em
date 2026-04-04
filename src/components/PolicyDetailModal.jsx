@@ -957,9 +957,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               </Select>
             </div>
 
-            <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('document_type')}`}>
+            <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${record.extracted_data?._auto_assigned_document_type ? 'bg-yellow-50 border-yellow-400 hover:border-yellow-500 text-yellow-950 ring-2 ring-yellow-300' : getColorForKey('document_type')}`}>
               <div className="flex items-center justify-between mb-1">
                 <p className="text-[11px] font-semibold opacity-60">BELGE TÜRÜ</p>
+                {record.extracted_data?._auto_assigned_document_type && (
+                  <span className="text-[10px] font-semibold text-yellow-700 bg-yellow-200 px-2 py-0.5 rounded border border-yellow-300">⚠️ Otomatik Atandı — Kontrol Edin</span>
+                )}
               </div>
               <Select
                 value={record.document_type || getDerivedDocumentType(record) || 'none'}
@@ -977,6 +980,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                         ? (nextZeyilType || (currentExtractedValue && currentExtractedValue.toLocaleLowerCase('tr-TR') !== 'poliçe' ? currentExtractedValue : ''))
                         : (newDocumentType === 'Poliçe' ? 'Poliçe' : '')
                     };
+                    // Kullanıcı manuel değiştirdi, otomatik atama işaretini kaldır
+                    delete newData._auto_assigned_document_type;
                     if (canPersistTemplateChanges) {
                       await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType });
                     }

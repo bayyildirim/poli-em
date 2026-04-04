@@ -1076,6 +1076,7 @@ JSON:
     // police_zeyil_adi hâlâ null ise fallback: "Poliçe" ata (belge türünün boş kalmasını engelle)
     if (!hasMeaningfulValue(normalizedData.police_zeyil_adi)) {
       normalizedData.police_zeyil_adi = 'Poliçe';
+      normalizedData._auto_assigned_document_type = true;
       console.log('[FALLBACK] police_zeyil_adi boş kaldı, varsayılan olarak "Poliçe" atandı');
     }
 

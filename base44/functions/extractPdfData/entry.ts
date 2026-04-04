@@ -944,14 +944,28 @@ JSON:
     const typeNameNorm = normalizeText(policyType?.name);
 
     const inferZeyilType = () => {
+      // Önce özel durumlar (birden fazla kelime kombinasyonu gerektiren)
       if (zeyilSourceNorm.includes('sigortalinindegismesinedeniyleiptal') || zeyilSourceNorm.includes('devirdendolayifesih') || zeyilSourceNorm.includes('satis')) return 'Satış';
-      if (zeyilSourceNorm.includes('plakadegisikligi') || zeyilSourceNorm.includes('plakaguncelleme')) return 'Plaka Değişikliği';
-      if (zeyilSourceNorm.includes('adresdegisikligi') || zeyilSourceNorm.includes('adresguncelleme')) return 'Adres Değişikliği';
-      if (zeyilSourceNorm.includes('bilgidegisikligi')) return 'Bilgi Değişikliği';
-      if (zeyilSourceNorm.includes('bedeldegisikligi')) return 'Bedel Değişikliği';
-      if (zeyilSourceNorm.includes('vadedegisikligi')) return 'Vade Değişikliği';
-      if (zeyilSourceNorm.includes('sigortalidegisikligi') || zeyilSourceNorm.includes('sigortalinindegismesi')) return 'Sigortalı Değişikliği';
       if (zeyilSourceNorm.includes('dainimurtein') && zeyilSourceNorm.includes('degis')) return 'Daini Mürtein Değişikliği';
+
+      // Dinamik eşleştirme: zeyilTypeGroups'taki tüm ana türleri ve alias'larını kontrol et
+      // Bu sayede yeni zeyil türü tanımlandığında kod değişikliği gerekmez
+      for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
+        const mainTypeNorm = normalizeText(mainType);
+        // Ana tür adını kontrol et (boşluklar/özel karakterler kaldırılmış haliyle)
+        if (mainTypeNorm && mainTypeNorm !== 'police' && mainTypeNorm !== 'poliçe' && zeyilSourceNorm.includes(mainTypeNorm)) {
+          return mainType;
+        }
+        // Alias'ları kontrol et
+        for (const alias of (aliases || [])) {
+          const aliasNorm = normalizeText(alias);
+          if (aliasNorm && zeyilSourceNorm.includes(aliasNorm)) {
+            return mainType;
+          }
+        }
+      }
+
+      // Fallback: temel anahtar kelimeler (zeyilTypeGroups'ta tanımlı değilse)
       if (zeyilSourceNorm.includes('iade')) return 'İade';
       if (zeyilSourceNorm.includes('tahakkuk')) return 'Tahakkuk';
       if (zeyilSourceNorm.includes('iptal')) return 'İptal';

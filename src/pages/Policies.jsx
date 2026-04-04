@@ -43,12 +43,12 @@ const DEFAULT_VISIBLE_COLUMNS = [
   'company_name',
   'policy_type_name',
   { label: 'POLİÇE', subColumns: ['document_type'] },
+  { label: 'POLİÇE NO', subColumns: ['police_no', 'poli̇çe_no', 'yenileme_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'] },
   { label: 'ZEYİL', subColumns: ['zeyil_type'] },
   { label: 'ZEYİL NO', subColumns: ['zeyil_no'] },
   { label: 'TANZİM', subColumns: ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi'] },
   { label: 'BAŞLANGIÇ', subColumns: ['baslangic_tarihi', 'başlangiç_tari̇hi̇_', 'başlangıç_tarihi'] },
   { label: 'SİGORTALI', subColumns: ['adi_soyadi', 'sigortali_adi', 'ad_soyad'] },
-  { label: 'POLİÇE NO', subColumns: ['police_no', 'poli̇çe_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'] },
   { label: 'PLAKA', subColumns: ['plaka', 'arac_plaka'] },
   { label: 'BRÜT PRİM', subColumns: ['prim', 'bürüt_prim', 'prim_tutari', 'brüt_prim', 'bürt_prim', 'prim_tutarı'] }
 ];

@@ -61,12 +61,14 @@ Deno.serve(async (req) => {
       });
     }
 
-    // İlk çağrı: Branch -> folder_path map oluştur
+    // İlk çağrı: Branch -> folder_path map oluştur (sadece son klasör adı)
     const branches = await withRetry(() => base44.asServiceRole.entities.Branch.list());
     const branchFolderMap = {};
     for (const branch of branches) {
       if (branch.folder_paths && branch.folder_paths.length > 0) {
-        branchFolderMap[branch.id] = branch.folder_paths[0];
+        const fullPath = branch.folder_paths[0];
+        const parts = fullPath.split(/[/\\]/).filter(Boolean);
+        branchFolderMap[branch.id] = parts.length > 0 ? parts[parts.length - 1] : fullPath;
       }
     }
 

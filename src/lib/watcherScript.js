@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.04.04-3';
+const DEFAULT_VERSION = 'watcher-v2026.04.04-4';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {
@@ -451,35 +451,44 @@ def scan_and_sync(watched_folders, folder_branch_map):
         save_scan_cache(updated_cache)
         return
 
-    # TÜM klasördeki PDF'lerin sunucuda var olup olmadığını kontrol et
-    # Sunucuda olmayanları cache'den çıkar ki yeniden yüklensinler
-    all_upload_names = []
-    name_to_paths = {}
+    # Sadece cache'de OLMAYAN dosyaların sunucu durumunu kontrol et
+    # Cache'de olan ve signature'ı değişmeyen dosyalar zaten sunucudadır
+    uncached_names = []
+    uncached_name_to_paths = {}
+    cached_count = 0
     for pdf in all_pdfs:
         resolved_path = str(pdf.resolve())
+        signature = get_file_signature(str(pdf))
+        # Cache'de varsa ve signature aynıysa sunucu kontrolüne gerek yok
+        if updated_cache.get(resolved_path) == signature:
+            cached_count += 1
+            continue
         upload_name = to_upper_pdf_name(str(pdf))
-        all_upload_names.append(upload_name)
+        uncached_names.append(upload_name)
         key = normalize_filename(upload_name)
-        if key not in name_to_paths:
-            name_to_paths[key] = []
-        name_to_paths[key].append(resolved_path)
+        if key not in uncached_name_to_paths:
+            uncached_name_to_paths[key] = []
+        uncached_name_to_paths[key].append(resolved_path)
 
-    print(f"[SYNC] {len(all_upload_names)} dosyanın sunucu durumu kontrol ediliyor...", flush=True)
-    on_server = get_existing_file_names(all_upload_names)
-    not_on_server_count = 0
-    for upload_name in all_upload_names:
-        key = normalize_filename(upload_name)
-        if key not in on_server:
-            paths = name_to_paths.get(key, [])
-            for path in paths:
-                if path in updated_cache:
-                    del updated_cache[path]
-                    not_on_server_count += 1
-    if not_on_server_count > 0:
-        print(f"[SYNC] Sunucuda olmayan {not_on_server_count} dosya cache'den çıkarıldı, tekrar yüklenecek.", flush=True)
-        save_scan_cache(updated_cache)
+    if uncached_names:
+        print(f"[SYNC] {cached_count} dosya cache'de mevcut (atlanıyor), {len(uncached_names)} dosyanın sunucu durumu kontrol ediliyor...", flush=True)
+        on_server = get_existing_file_names(uncached_names)
+        not_on_server_count = 0
+        for upload_name in uncached_names:
+            key = normalize_filename(upload_name)
+            if key not in on_server:
+                paths = uncached_name_to_paths.get(key, [])
+                for path in paths:
+                    if path in updated_cache:
+                        del updated_cache[path]
+                        not_on_server_count += 1
+        if not_on_server_count > 0:
+            print(f"[SYNC] Sunucuda olmayan {not_on_server_count} dosya cache'den çıkarıldı, tekrar yüklenecek.", flush=True)
+            save_scan_cache(updated_cache)
+        else:
+            print(f"[SYNC] Kontrol edilen dosyalar sunucuda mevcut.", flush=True)
     else:
-        print(f"[SYNC] Tüm dosyalar sunucuda mevcut.", flush=True)
+        print(f"[SYNC] Tüm {cached_count} dosya cache'de mevcut, sunucu kontrolü gerekmiyor.", flush=True)
 
     files_to_check = []
     uploaded_count = 0

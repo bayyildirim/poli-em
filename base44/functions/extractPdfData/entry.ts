@@ -615,6 +615,11 @@ JSON:
       const tanzimField = STANDARD_EXTRACTION_FIELDS.find(f => f.key === 'tanzim_tarihi');
       if (tanzimField) fields = [...fields, tanzimField];
     }
+    const hasZeyilNoField = fields.some(f => f.key === 'zeyil_no');
+    if (!hasZeyilNoField) {
+      const zeyilNoField = STANDARD_EXTRACTION_FIELDS.find(f => f.key === 'zeyil_no');
+      if (zeyilNoField) fields = [...fields, zeyilNoField];
+    }
 
     const existingData = normalizeExistingExtractedData(record.extracted_data || {});
 

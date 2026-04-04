@@ -832,8 +832,8 @@ export default function Policies() {
     <div className="p-6 space-y-4 max-w-full">
       <div className="flex items-center justify-between">
         <div>
-            <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold text-foreground">Poliçeler</h1>
-            <p className="text-muted-foreground text-xs md:text-sm lg:text-base mt-1">{allFilteredAndSorted.length} kayıt (gösterilen: {allFilteredAndSorted.length > 0 ? startIndex + 1 : 0}-{Math.min(endIndex, allFilteredAndSorted.length)})</p>
+            <h1 className="text-lg md:text-3xl lg:text-4xl font-bold text-foreground">Poliçeler</h1>
+            <p className="text-muted-foreground text-[10px] md:text-sm lg:text-base mt-0.5">{allFilteredAndSorted.length} kayıt ({allFilteredAndSorted.length > 0 ? startIndex + 1 : 0}-{Math.min(endIndex, allFilteredAndSorted.length)})</p>
             <div className="flex flex-wrap items-center gap-2 mt-1">
               <p className="text-xs text-amber-700">Şüpheli Poliçe/Zeyil: {suspiciousZeyilRecords.length}</p>
               {suspiciousZeyilRecords.length > 0 && (
@@ -944,52 +944,52 @@ export default function Policies() {
         <CardContent className="p-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-muted-foreground text-sm">Toplam Brüt Prim</p>
-              <div className="text-3xl font-bold text-primary mt-1">
-                {loading ? <Loader2 className="w-6 h-6 animate-spin text-primary mt-1" /> : `${formatWholeNumber(totalBrutPremium)} TL`}
+              <p className="text-muted-foreground text-[10px] md:text-sm">Toplam Brüt Prim</p>
+              <div className="text-lg md:text-3xl font-bold text-primary mt-0.5">
+                {loading ? <Loader2 className="w-5 h-5 animate-spin text-primary mt-1" /> : `${formatWholeNumber(totalBrutPremium)} TL`}
               </div>
-              <p className="text-xs text-muted-foreground mt-1">Pozitif: {loading ? '-' : `${formatWholeNumber(totalPositivePremium)} TL`}</p>
+              <p className="text-[9px] md:text-xs text-muted-foreground mt-0.5">Pozitif: {loading ? '-' : `${formatWholeNumber(totalPositivePremium)} TL`}</p>
             </div>
             <div className="text-center">
-              <p className="text-muted-foreground text-sm">İptal Primleri</p>
-              <div className="text-3xl font-bold text-red-600 mt-1">
-                {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : `−${formatWholeNumber(totalCancelledPremium)} TL`}
+              <p className="text-muted-foreground text-[10px] md:text-sm">İptal Primleri</p>
+              <div className="text-lg md:text-3xl font-bold text-red-600 mt-0.5">
+                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : `−${formatWholeNumber(totalCancelledPremium)} TL`}
               </div>
             </div>
             <div className="text-right">
-              <p className="text-muted-foreground text-sm">Filtrelenen Kayıtlar</p>
-              <div className="text-2xl font-semibold text-foreground mt-1 flex justify-end">{loading ? <Loader2 className="w-5 h-5 animate-spin" /> : filteredAndSorted.length}</div>
+              <p className="text-muted-foreground text-[10px] md:text-sm">Filtrelenen Kayıtlar</p>
+              <div className="text-lg md:text-2xl font-semibold text-foreground mt-0.5 flex justify-end">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : filteredAndSorted.length}</div>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-4 mt-4 pt-4 border-t border-primary/10">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-green-100/50 text-green-700">
-              <CheckCircle className="w-4 h-4" />
-              <span className="text-sm font-medium">Ok: {loading ? '-' : statusCounts.completed}</span>
+          <div className="flex flex-wrap gap-2 md:gap-4 mt-3 pt-3 md:mt-4 md:pt-4 border-t border-primary/10">
+            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-green-100/50 text-green-700">
+              <CheckCircle className="w-3 h-3 md:w-4 md:h-4" />
+              <span className="text-[10px] md:text-sm font-medium">Ok: {loading ? '-' : statusCounts.completed}</span>
             </div>
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-100/50 text-amber-600">
-              <Clock className="w-4 h-4" />
-              <span className="text-sm font-medium">Bekliyor: {loading ? '-' : statusCounts.pending}</span>
+            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-amber-100/50 text-amber-600">
+              <Clock className="w-3 h-3 md:w-4 md:h-4" />
+              <span className="text-[10px] md:text-sm font-medium">Bek: {loading ? '-' : statusCounts.pending}</span>
             </div>
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-100/50 text-blue-600">
-              <Loader2 className={`w-4 h-4 ${statusCounts.processing > 0 ? 'animate-spin' : ''}`} />
-              <span className="text-sm font-medium">İşleniyor: {loading ? '-' : statusCounts.processing}</span>
+            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-blue-100/50 text-blue-600">
+              <Loader2 className={`w-3 h-3 md:w-4 md:h-4 ${statusCounts.processing > 0 ? 'animate-spin' : ''}`} />
+              <span className="text-[10px] md:text-sm font-medium">İşl: {loading ? '-' : statusCounts.processing}</span>
             </div>
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-red-100/50 text-red-600">
-              <AlertCircle className="w-4 h-4" />
-              <span className="text-sm font-medium">Hatalı: {loading ? '-' : statusCounts.failed}</span>
+            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-red-100/50 text-red-600">
+              <AlertCircle className="w-3 h-3 md:w-4 md:h-4" />
+              <span className="text-[10px] md:text-sm font-medium">Hata: {loading ? '-' : statusCounts.failed}</span>
             </div>
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-orange-100/50 text-orange-600">
-              <Clock className="w-4 h-4" />
-              <span className="text-sm font-medium">Şablon: {loading ? '-' : statusCounts.pending_template}</span>
+            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-orange-100/50 text-orange-600">
+              <Clock className="w-3 h-3 md:w-4 md:h-4" />
+              <span className="text-[10px] md:text-sm font-medium">Şbl: {loading ? '-' : statusCounts.pending_template}</span>
             </div>
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-100/50 text-purple-600">
-              <Clock className="w-4 h-4" />
-              <span className="text-sm font-medium">Tür Bek: {loading ? '-' : statusCounts.pending_type}</span>
+            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-purple-100/50 text-purple-600">
+              <Clock className="w-3 h-3 md:w-4 md:h-4" />
+              <span className="text-[10px] md:text-sm font-medium">Tür: {loading ? '-' : statusCounts.pending_type}</span>
             </div>
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-700">
-              <AlertCircle className="w-4 h-4" />
-              <span className="text-sm font-medium">Tamamlanmayan: {loading ? '-' : statusCounts.incomplete}</span>
+            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-slate-100 text-slate-700">
+              <AlertCircle className="w-3 h-3 md:w-4 md:h-4" />
+              <span className="text-[10px] md:text-sm font-medium">Eksik: {loading ? '-' : statusCounts.incomplete}</span>
             </div>
           </div>
         </CardContent>

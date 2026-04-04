@@ -70,14 +70,15 @@ Deno.serve(async (req) => {
     const groupMap = {};
     for (const record of allRecords) {
       const data = record.extracted_data || {};
-      const policeNo = normalizePoliceNo(data.police_no || data.policeno || data.yenileme_no || data.zeyil_no || data.ürün_no);
+      const policeNo = normalizePoliceNo(data.police_no || data.policeno || data.yenileme_no || data.ürün_no);
+      const zeyilNo = normalizePoliceNo(data.zeyil_no);
       const prim = normalizePrim(data['brüt_prim'] || data['brut_prim']);
       const companyId = (record.company_id || '').trim();
 
       // Poliçe no yoksa gruplama yapma
       if (!policeNo) continue;
 
-      const key = `${policeNo}|${prim}|${companyId}`;
+      const key = `${policeNo}|${zeyilNo}|${prim}|${companyId}`;
       if (!groupMap[key]) groupMap[key] = [];
       groupMap[key].push(record);
     }
@@ -128,7 +129,7 @@ Deno.serve(async (req) => {
       total_records: allRecords.length,
       duplicate_groups: duplicateGroups.length,
       deleted_count: deletedCount,
-      message: `${deletedCount} duplicate kayıt silindi (${duplicateGroups.length} grup) — Poliçe No + Brüt Prim + Şirket eşleşmesi`,
+      message: `${deletedCount} duplicate kayıt silindi (${duplicateGroups.length} grup) — Poliçe No + Zeyil No + Brüt Prim + Şirket eşleşmesi`,
       details: deletedDetails
     });
   } catch (error) {

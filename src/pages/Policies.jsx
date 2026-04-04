@@ -64,16 +64,35 @@ export default function Policies() {
   const [policyTypes, setPolicyTypes] = useState([]);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [filterBranch, setFilterBranch] = useState('all');
-  const [filterCompany, setFilterCompany] = useState('all');
-  const [filterType, setFilterType] = useState('all');
-  const [filterStatus, setFilterStatus] = useState('all');
-  const [filterYear, setFilterYear] = useState('all');
-  const [filterMonth, setFilterMonth] = useState('all');
-  const [filterDocumentType, setFilterDocumentType] = useState('all');
-  const [filterZeyil, setFilterZeyil] = useState('all');
-  const [filterAudit, setFilterAudit] = useState('all');
+  const getInitialFilters = () => {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      search: params.get('search') || '',
+      branch: params.get('branch') || 'all',
+      company: params.get('company') || 'all',
+      type: params.get('type') || 'all',
+      status: params.get('status') || 'all',
+      year: params.get('year') || 'all',
+      month: params.get('month') || 'all',
+      documentType: params.get('documentType') || 'all',
+      zeyil: params.get('zeyil') || 'all',
+      audit: params.get('audit') || 'all',
+      startDate: params.get('startDate') || '',
+      endDate: params.get('endDate') || '',
+    };
+  };
+  const initialFilters = getInitialFilters();
+
+  const [search, setSearch] = useState(initialFilters.search);
+  const [filterBranch, setFilterBranch] = useState(initialFilters.branch);
+  const [filterCompany, setFilterCompany] = useState(initialFilters.company);
+  const [filterType, setFilterType] = useState(initialFilters.type);
+  const [filterStatus, setFilterStatus] = useState(initialFilters.status);
+  const [filterYear, setFilterYear] = useState(initialFilters.year);
+  const [filterMonth, setFilterMonth] = useState(initialFilters.month);
+  const [filterDocumentType, setFilterDocumentType] = useState(initialFilters.documentType);
+  const [filterZeyil, setFilterZeyil] = useState(initialFilters.zeyil);
+  const [filterAudit, setFilterAudit] = useState(initialFilters.audit);
   const [sortField, setSortField] = useState('created_date');
   const [sortDir, setSortDir] = useState('desc');
   const [selectedRecord, setSelectedRecord] = useState(null);
@@ -93,8 +112,8 @@ export default function Policies() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [deletingSelected, setDeletingSelected] = useState(false);
   const [cleanupDupLoading, setCleanupDupLoading] = useState(false);
-  const [filterStartDate, setFilterStartDate] = useState('');
-  const [filterEndDate, setFilterEndDate] = useState('');
+  const [filterStartDate, setFilterStartDate] = useState(initialFilters.startDate);
+  const [filterEndDate, setFilterEndDate] = useState(initialFilters.endDate);
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
@@ -595,6 +614,26 @@ export default function Policies() {
   const startIndex = (currentPage - 1) * pageSize;
   const endIndex = startIndex + pageSize;
   const filteredAndSorted = allFilteredAndSorted.slice(startIndex, endIndex);
+
+  // Filtreler değiştiğinde URL'yi güncelle
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    if (filterBranch !== 'all') params.set('branch', filterBranch);
+    if (filterCompany !== 'all') params.set('company', filterCompany);
+    if (filterType !== 'all') params.set('type', filterType);
+    if (filterStatus !== 'all') params.set('status', filterStatus);
+    if (filterYear !== 'all') params.set('year', filterYear);
+    if (filterMonth !== 'all') params.set('month', filterMonth);
+    if (filterDocumentType !== 'all') params.set('documentType', filterDocumentType);
+    if (filterZeyil !== 'all') params.set('zeyil', filterZeyil);
+    if (filterAudit !== 'all') params.set('audit', filterAudit);
+    if (filterStartDate) params.set('startDate', filterStartDate);
+    if (filterEndDate) params.set('endDate', filterEndDate);
+    const qs = params.toString();
+    const newUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState(null, '', newUrl);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate]);
 
   useEffect(() => {
     setCurrentPage(1);

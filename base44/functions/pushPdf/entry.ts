@@ -111,6 +111,16 @@ Deno.serve(async (req) => {
     );
 
     if (isDuplicate) {
+      // Mevcut kayıtta folder_path boşsa güncelle
+      if (folderPath) {
+        const existingRecord = allRecords.find(r => normalizeFilename(r.file_name) === normalizedFileName);
+        if (existingRecord && !existingRecord.folder_path) {
+          await withRateLimitRetry(
+            () => base44.asServiceRole.entities.PolicyRecord.update(existingRecord.id, { folder_path: folderPath }),
+            'Update folder_path'
+          ).catch(() => {});
+        }
+      }
       return Response.json({
         success: true,
         skipped: true,

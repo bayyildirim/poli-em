@@ -81,6 +81,7 @@ export default function Policies() {
       startDate: params.get('startDate') || '',
       endDate: params.get('endDate') || '',
       folder: params.get('folder') || 'all',
+      zeyilNo: params.get('zeyilNo') || 'all',
     };
   };
   const initialFilters = getInitialFilters();
@@ -118,6 +119,7 @@ export default function Policies() {
   const [filterStartDate, setFilterStartDate] = useState(initialFilters.startDate);
   const [filterEndDate, setFilterEndDate] = useState(initialFilters.endDate);
   const [filterFolder, setFilterFolder] = useState(initialFilters.folder || 'all');
+  const [filterZeyilNo, setFilterZeyilNo] = useState(initialFilters.zeyilNo || 'all');
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
@@ -443,6 +445,21 @@ export default function Policies() {
     }
   };
 
+  const availableZeyilNos = (() => {
+    const nos = new Set();
+    records.forEach(r => {
+      const val = r.extracted_data?.zeyil_no;
+      if (val !== null && val !== undefined && String(val).trim() !== '') {
+        nos.add(String(val).trim());
+      }
+    });
+    return Array.from(nos).sort((a, b) => {
+      const na = parseFloat(a), nb = parseFloat(b);
+      if (!isNaN(na) && !isNaN(nb)) return na - nb;
+      return a.localeCompare(b, 'tr');
+    });
+  })();
+
   const availableFolders = (() => {
     const folders = new Set();
     records.forEach(r => {
@@ -635,6 +652,12 @@ export default function Policies() {
           if (!allowedValues.includes(zeyilVal.toLocaleLowerCase('tr-TR'))) return false;
         }
       }
+      if (filterZeyilNo !== 'all') {
+        const zeyilNoVal = String(r.extracted_data?.zeyil_no ?? '').trim();
+        if (filterZeyilNo === '__empty__') {
+          if (zeyilNoVal !== '') return false;
+        } else if (zeyilNoVal !== filterZeyilNo) return false;
+      }
       if (filterAudit === 'suspicious_zeyil' && !suspiciousZeyilIds.has(r.id)) return false;
       if (filterYear !== 'all' || filterMonth !== 'all' || filterStartDate || filterEndDate) {
         const d = r.created_date ? new Date(r.created_date) : null;
@@ -714,14 +737,15 @@ export default function Policies() {
     if (filterStartDate) params.set('startDate', filterStartDate);
     if (filterEndDate) params.set('endDate', filterEndDate);
     if (filterFolder !== 'all') params.set('folder', filterFolder);
+    if (filterZeyilNo !== 'all') params.set('zeyilNo', filterZeyilNo);
     const qs = params.toString();
     const newUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
     window.history.replaceState(null, '', newUrl);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder, filterZeyilNo]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate, filterFolder]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate, filterFolder, filterZeyilNo]);
 
   // Sayfa değişince seçimleri temizle
   useEffect(() => {
@@ -1165,6 +1189,16 @@ export default function Policies() {
                   .map(v => (
                     <SelectItem key={v} value={v}>{v}</SelectItem>
                   ))}
+              </SelectContent>
+            </Select>
+            <Select value={filterZeyilNo} onValueChange={setFilterZeyilNo}>
+              <SelectTrigger className="w-32">
+                <SelectValue placeholder="Z.No" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Z.No</SelectItem>
+                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
+                {availableZeyilNos.map(n => <SelectItem key={n} value={n}>{n}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={filterStatus} onValueChange={setFilterStatus}>

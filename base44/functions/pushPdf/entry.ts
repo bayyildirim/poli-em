@@ -111,12 +111,38 @@ Deno.serve(async (req) => {
     );
 
     if (isDuplicate) {
-      // Mevcut kayıtta folder_path boşsa güncelle
+      // Mevcut kayıtta folder_path boşsa veya tam yolsa güncelle
       if (folderPath) {
         const existingRecord = allRecords.find(r => normalizeFilename(r.file_name) === normalizedFileName);
-        if (existingRecord && !existingRecord.folder_path) {
+        const needsUpdate = existingRecord && (!existingRecord.folder_path || existingRecord.folder_path.includes('\\') || existingRecord.folder_path.includes('/'));
+        if (needsUpdate) {
+          // Kısa folder path hesapla
+          let shortFP = folderPath;
+          if (branch.folder_paths && branch.folder_paths.length > 0) {
+            for (const basePath of branch.folder_paths) {
+              const normalizedBase = basePath.replace(/[/\\]+$/, '').replace(/\\/g, '/');
+              const normalizedFolder = folderPath.replace(/\\/g, '/');
+              if (normalizedFolder.startsWith(normalizedBase + '/') || normalizedFolder.startsWith(normalizedBase + '\\')) {
+                const relative = normalizedFolder.slice(normalizedBase.length + 1);
+                shortFP = relative || folderPath.split(/[/\\]/).filter(Boolean).pop() || folderPath;
+                break;
+              }
+              const baseParts = normalizedBase.split('/').filter(Boolean);
+              const folderParts = normalizedFolder.split('/').filter(Boolean);
+              const baseLastPart = baseParts[baseParts.length - 1]?.toLowerCase();
+              const baseIdx = folderParts.findIndex(p => p.toLowerCase() === baseLastPart);
+              if (baseIdx >= 0 && baseIdx < folderParts.length - 1) {
+                shortFP = folderParts.slice(baseIdx + 1).join('/');
+                break;
+              }
+            }
+          }
+          if (shortFP.includes('\\') || shortFP.includes('/')) {
+            const parts = shortFP.split(/[/\\]/).filter(Boolean);
+            shortFP = parts[parts.length - 1] || shortFP;
+          }
           await withRateLimitRetry(
-            () => base44.asServiceRole.entities.PolicyRecord.update(existingRecord.id, { folder_path: folderPath }),
+            () => base44.asServiceRole.entities.PolicyRecord.update(existingRecord.id, { folder_path: shortFP }),
             'Update folder_path'
           ).catch(() => {});
         }
@@ -133,12 +159,41 @@ Deno.serve(async (req) => {
       'File upload'
     );
 
+    // folder_path'ten branch ana klasör yolunu çıkar, sadece alt klasör adını sakla
+    let shortFolderPath = folderPath;
+    if (folderPath && branch.folder_paths && branch.folder_paths.length > 0) {
+      for (const basePath of branch.folder_paths) {
+        const normalizedBase = basePath.replace(/[/\\]+$/, '').replace(/\\/g, '/');
+        const normalizedFolder = folderPath.replace(/\\/g, '/');
+        if (normalizedFolder.startsWith(normalizedBase + '/') || normalizedFolder.startsWith(normalizedBase + '\\')) {
+          const relative = normalizedFolder.slice(normalizedBase.length + 1);
+          shortFolderPath = relative || folderPath.split(/[/\\]/).filter(Boolean).pop() || folderPath;
+          break;
+        }
+        // Aynı son parçayla eşleşme (case insensitive)
+        const baseParts = normalizedBase.split('/').filter(Boolean);
+        const folderParts = normalizedFolder.split('/').filter(Boolean);
+        const baseLastPart = baseParts[baseParts.length - 1]?.toLowerCase();
+        // Branch ana klasörünü folder parçalarında bul
+        const baseIdx = folderParts.findIndex(p => p.toLowerCase() === baseLastPart);
+        if (baseIdx >= 0 && baseIdx < folderParts.length - 1) {
+          shortFolderPath = folderParts.slice(baseIdx + 1).join('/');
+          break;
+        }
+      }
+    }
+    // Eğer hâlâ tam yol gibiyse, son parçayı al
+    if (shortFolderPath.includes('\\') || shortFolderPath.includes('/')) {
+      const parts = shortFolderPath.split(/[/\\]/).filter(Boolean);
+      shortFolderPath = parts[parts.length - 1] || shortFolderPath;
+    }
+
     const record = await withRateLimitRetry(
       () => base44.asServiceRole.entities.PolicyRecord.create({
         branch_id: branchId,
         branch_name: branch.name,
         file_name: toUpperCaseName(fileName),
-        folder_path: folderPath,
+        folder_path: shortFolderPath,
         file_url,
         extraction_status: 'pending',
         uploaded_by: 'watcher-agent',

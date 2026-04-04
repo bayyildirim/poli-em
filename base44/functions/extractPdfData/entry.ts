@@ -1073,6 +1073,12 @@ JSON:
       console.log('[ZEYIL_NO→POLİÇE] Zeyil_no açıkça 0, belge ana poliçe olarak düzeltildi');
     }
 
+    // police_zeyil_adi hâlâ null ise fallback: "Poliçe" ata (belge türünün boş kalmasını engelle)
+    if (!hasMeaningfulValue(normalizedData.police_zeyil_adi)) {
+      normalizedData.police_zeyil_adi = 'Poliçe';
+      console.log('[FALLBACK] police_zeyil_adi boş kaldı, varsayılan olarak "Poliçe" atandı');
+    }
+
     const finalMappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
     const finalZeyilValue = finalMappedZeyilType || normalizedData.police_zeyil_adi;
     const normalizedZeyilValue = normalizeText(finalZeyilValue);

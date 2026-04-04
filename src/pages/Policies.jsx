@@ -113,6 +113,7 @@ export default function Policies() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [deletingSelected, setDeletingSelected] = useState(false);
   const [cleanupDupLoading, setCleanupDupLoading] = useState(false);
+  const [backfillLoading, setBackfillLoading] = useState(false);
   const [filterStartDate, setFilterStartDate] = useState(initialFilters.startDate);
   const [filterEndDate, setFilterEndDate] = useState(initialFilters.endDate);
   const retryLocksRef = useRef(new Set());
@@ -357,6 +358,19 @@ export default function Policies() {
       loadData();
     } catch (e) {
       toast.error('Hata: ' + e.message);
+    }
+  };
+
+  const handleBackfillFolders = async () => {
+    setBackfillLoading(true);
+    try {
+      const res = await base44.functions.invoke('backfillFolderPaths', {});
+      toast.success(res.data?.message || 'Klasör yolları dolduruldu');
+      loadData();
+    } catch (e) {
+      toast.error('Hata: ' + (e?.message || 'Bilinmeyen hata'));
+    } finally {
+      setBackfillLoading(false);
     }
   };
 
@@ -835,6 +849,10 @@ export default function Policies() {
           <Button variant="outline" size="sm" onClick={handleCleanupDuplicates} disabled={cleanupDupLoading} className="text-xs border-orange-200 text-orange-700 hover:bg-orange-50">
             {cleanupDupLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Zap className="w-4 h-4 mr-1" />}
             Duplicates Temizle
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleBackfillFolders} disabled={backfillLoading} className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
+            {backfillLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-1" />}
+            Klasörleri Doldur
           </Button>
           <Button variant="outline" size="sm" onClick={loadData}>
             <RefreshCw className="w-4 h-4 mr-2" />

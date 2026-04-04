@@ -379,10 +379,8 @@ export default function Policies() {
       while (!data.done && data._pending_ids?.length > 0) {
         res = await base44.functions.invoke('backfillFolderPaths', {
           batch_size: 50,
-          start_from: 1,
-          _skip_map: true,
           _pending_ids: data._pending_ids,
-          _folder_map: data._folder_map
+          _branch_folder_map: data._branch_folder_map
         });
         data = res.data;
         totalUpdated += data.updated_in_this_batch || 0;

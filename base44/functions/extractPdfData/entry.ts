@@ -47,7 +47,7 @@ const computeTitleSimilarity = (normA, normB) => {
   return (2 * intersection) / (setA.size + setB.size);
 };
 
-const TITLE_SIMILARITY_THRESHOLD = 0.75;
+const TITLE_SIMILARITY_THRESHOLD = 0.85;
 
 const hasMeaningfulValue = (value) => {
   if (value === null || value === undefined) return false;

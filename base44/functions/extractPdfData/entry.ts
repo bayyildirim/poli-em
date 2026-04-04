@@ -29,17 +29,22 @@ const FIELD_EQUIVALENTS = {
   'düzenleme_tarihi': ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi']
 };
 
-const computeTitleSimilarity = (a, b) => {
-  if (!a || !b) return 0;
-  if (a === b) return 1;
-  if (a.includes(b) || b.includes(a)) return 0.9;
-  // Word-based similarity
-  const wordsA = a.match(/[a-z0-9]+/g) || [];
-  const wordsB = new Set((b.match(/[a-z0-9]+/g) || []));
-  if (wordsA.length === 0) return 0;
-  const common = wordsA.filter(w => w.length > 2 && wordsB.has(w)).length;
-  const total = Math.max(wordsA.length, wordsB.size);
-  return total > 0 ? common / total : 0;
+const computeTitleSimilarity = (normA, normB) => {
+  if (!normA || !normB) return 0;
+  if (normA === normB) return 1;
+  if (normA.includes(normB) || normB.includes(normA)) return 0.9;
+  // Character-level Dice coefficient for single-token normalized strings
+  const bigrams = (s) => {
+    const bg = new Set();
+    for (let i = 0; i < s.length - 1; i++) bg.add(s.substring(i, i + 2));
+    return bg;
+  };
+  const setA = bigrams(normA);
+  const setB = bigrams(normB);
+  if (setA.size === 0 || setB.size === 0) return 0;
+  let intersection = 0;
+  for (const bg of setA) { if (setB.has(bg)) intersection++; }
+  return (2 * intersection) / (setA.size + setB.size);
 };
 
 const TITLE_SIMILARITY_THRESHOLD = 0.75;

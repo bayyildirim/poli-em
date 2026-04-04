@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.04.04-8';
+const DEFAULT_VERSION = 'watcher-v2026.04.04-9';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {
@@ -57,6 +57,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
 DELETE_FILE_URL = "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord"
 LOG_CHANGE_URL = "https://pdf-pulse-track.base44.app/api/functions/logFileChange"
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
+GET_SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
 WATCHER_VERSION = "${WATCHER_VERSION}"
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
 FAILED_FILE = Path(__file__).with_name("watcher_failed_queue.json")
@@ -427,9 +428,9 @@ class PDFEventHandler(FileSystemEventHandler):
             save_scan_cache(cache)
 
 
-def scan_and_sync(watched_folders, folder_branch_map):
+def scan_and_sync(watched_folders, folder_branch_map, is_initial=False):
     print("\\n" + "=" * 60, flush=True)
-    print("TARAMA BAŞLATILIYOR", flush=True)
+    print("TARAMA BAŞLATILIYOR" + (" (İLK BAŞLANGIÇ)" if is_initial else ""), flush=True)
     print("=" * 60, flush=True)
 
     all_pdfs = []
@@ -470,11 +471,81 @@ def scan_and_sync(watched_folders, folder_branch_map):
                 stale_cache_entries.append(cached_path)
 
     if stale_cache_entries:
-        print(f"[CACHE-CLEANUP] {len(stale_cache_entries)} eski cache kaydı temizleniyor (sunucudan SİLİNMEZ).", flush=True)
+        print(f"[CACHE-CLEANUP] {len(stale_cache_entries)} eski cache kaydı temizleniyor.", flush=True)
         for cached_path in stale_cache_entries:
             del updated_cache[cached_path]
             clear_failed_file(cached_path)
         save_scan_cache(updated_cache)
+
+    # TERS SENKRONIZASYON: Sunucudaki dosyaları çek, diskte olmayanları tespit et
+    # Bu adım watcher kapalıyken silinen dosyaları yakalar
+    # Sadece ilk başlangıç taramasında çalışır (periyodik taramada çalışmaz)
+    if is_initial:
+        disk_file_names = set()
+        for pdf in all_pdfs:
+            disk_file_names.add(normalize_filename(to_upper_pdf_name(str(pdf))))
+
+        try:
+            print("[REVERSE-SYNC] Sunucudaki dosya listesi kontrol ediliyor...", flush=True)
+            resp = requests.get(
+                GET_SERVER_FILES_URL,
+                headers={"X-Watcher-Token": CONFIG["agent_token"]},
+                timeout=60,
+            )
+            if resp.status_code == 200:
+                server_data = resp.json()
+                server_files = server_data.get("files", [])
+                print(f"[REVERSE-SYNC] Sunucuda {len(server_files)} dosya, diskte {len(disk_file_names)} dosya.", flush=True)
+
+                # Sunucuda olup diskte olmayan dosyaları bul
+                orphan_files = []
+                for server_name in server_files:
+                    if normalize_filename(server_name) not in disk_file_names:
+                        orphan_files.append(server_name)
+
+                if orphan_files:
+                    print(f"", flush=True)
+                    print(f"{'='*60}", flush=True)
+                    print(f"[REVERSE-SYNC] {len(orphan_files)} dosya sunucuda var ama diskte bulunamadı!", flush=True)
+                    print(f"", flush=True)
+                    for name in orphan_files[:30]:
+                        print(f"  🗑️  {name}", flush=True)
+                    if len(orphan_files) > 30:
+                        print(f"  ... ve {len(orphan_files) - 30} dosya daha", flush=True)
+                    print(f"{'='*60}", flush=True)
+
+                    try:
+                        answer = input("Bu dosyaları sunucudan silmek istiyor musunuz? (E/H): ").strip().upper()
+                    except EOFError:
+                        answer = "H"
+
+                    if answer == "E":
+                        deleted_count = 0
+                        for orphan_name in orphan_files:
+                            try:
+                                throttle_upload_request()
+                                del_resp = requests.post(
+                                    DELETE_FILE_URL,
+                                    json={"file_name": orphan_name},
+                                    headers={"X-Watcher-Token": CONFIG["agent_token"]},
+                                    timeout=30,
+                                )
+                                if del_resp.status_code == 200 and del_resp.json().get("deleted"):
+                                    print(f"[OK] Sunucudan silindi: {orphan_name}", flush=True)
+                                    deleted_count += 1
+                                else:
+                                    print(f"[INFO] Silinemedi veya bulunamadı: {orphan_name}", flush=True)
+                            except Exception as err:
+                                print(f"[WARN] Silme hatası: {orphan_name} - {err}", flush=True)
+                        print(f"[REVERSE-SYNC] {deleted_count}/{len(orphan_files)} dosya sunucudan silindi.", flush=True)
+                    else:
+                        print(f"[REVERSE-SYNC] Silme işlemi kullanıcı tarafından iptal edildi.", flush=True)
+                else:
+                    print(f"[REVERSE-SYNC] Tüm sunucu dosyaları diskte mevcut. ✓", flush=True)
+            else:
+                print(f"[WARN] Sunucu dosya listesi alınamadı: {resp.status_code}", flush=True)
+        except Exception as err:
+            print(f"[WARN] Ters senkronizasyon hatası: {err}", flush=True)
 
     # Sadece cache'de OLMAYAN dosyaların sunucu durumunu kontrol et
     # Cache'de olan ve signature'ı değişmeyen dosyalar zaten sunucudadır
@@ -634,7 +705,7 @@ def main():
         input("Çıkmak için Enter'a basın...")
         sys.exit(1)
 
-    scan_and_sync(watched_folders, folder_branch_map)
+    scan_and_sync(watched_folders, folder_branch_map, is_initial=True)
 
     observer.start()
     stop_event = threading.Event()

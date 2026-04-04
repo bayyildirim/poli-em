@@ -108,7 +108,8 @@ const getReferenceData = async (base44, forceRefresh = false) => {
     return {
       companies: referenceCache.companies,
       policyTypes: referenceCache.policyTypes,
-      globalCategories: referenceCache.globalCategories
+      globalCategories: referenceCache.globalCategories,
+      zeyilTypeGroups: referenceCache.zeyilTypeGroups || {}
     };
   }
 

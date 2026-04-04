@@ -9,7 +9,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'police_no', label: 'Poliçe No', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
   { key: 'plaka', label: 'Plaka', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
   { key: 'arac_plaka', label: 'Araç Plakası', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
-  { key: 'zeyil_no', label: 'Zeyil No', type: 'text', extraction_hint: 'Zeyilname numarası. Belgede "Zeyil No", "Zeyilname No", "Ek No" gibi etiketlerde aranır. Normal ana poliçelerde "0" döndür. Zeyil belgelerinde (iptal, değişiklik, tecdit vb.) zeyil numarası 1\'den başlar, 0 olamaz. Zeyil belgesinde numara bulamazsan "1" yaz.', is_required: false },
+  { key: 'zeyil_no', label: 'Zeyil No', type: 'text', extraction_hint: 'Zeyilname numarası. Belgede "Zeyil No", "Zeyilname No", "Ek No" gibi etiketlerde aranır. Normal ana poliçelerde "0" döndür. ÖNEMLİ: Eğer zeyil_no açıkça "0" yazıyorsa bu belge zeyil değil, ana poliçedir. Zeyil belgelerinde zeyil numarası 1\'den başlar, 0 olamaz. Bulamazsan null döndür.', is_required: false },
   { key: 'prim', label: 'Prim', type: 'currency', extraction_hint: 'Sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
   { key: 'brüt_prim', label: 'Brüt Prim', type: 'currency', extraction_hint: 'Brüt sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
   { key: 'prim_tutarı', label: 'Prim Tutarı', type: 'currency', extraction_hint: 'Sigorta primi tutarı. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
@@ -1048,15 +1048,16 @@ JSON:
     }
     const latestRecordBeforeComplete = record;
 
-    // Zeyil belgelerinde zeyil_no "0" olamaz, en az "1" olmalı
-    const isZeyilDocument = normalizedData.police_zeyil_adi && 
-      !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(normalizeText(normalizedData.police_zeyil_adi));
-    if (isZeyilDocument) {
-      const zeyilNoVal = String(normalizedData.zeyil_no || '').trim();
-      if (zeyilNoVal === '0' || zeyilNoVal === '') {
-        normalizedData.zeyil_no = '1';
-        console.log('[ZEYIL_NO FIX] Zeyil belgesinde zeyil_no 0/boş idi, 1 yapıldı');
-      }
+    // Zeyil_no açıkça "0" ise bu ana poliçedir, zeyil değildir → Poliçe olarak işaretle
+    const zeyilNoVal = String(normalizedData.zeyil_no || '').trim();
+    const currentPoliceZeyilNorm = normalizeText(normalizedData.police_zeyil_adi);
+    const isCurrentlyMarkedAsZeyil = normalizedData.police_zeyil_adi && 
+      !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(currentPoliceZeyilNorm);
+    
+    if (isCurrentlyMarkedAsZeyil && zeyilNoVal === '0') {
+      // PDF'de zeyil_no açıkça 0 yazıyorsa bu ana poliçedir
+      normalizedData.police_zeyil_adi = 'Poliçe';
+      console.log('[ZEYIL_NO→POLİÇE] Zeyil_no açıkça 0, belge ana poliçe olarak düzeltildi');
     }
 
     const finalMappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);

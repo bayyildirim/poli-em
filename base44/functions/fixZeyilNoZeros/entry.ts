@@ -52,12 +52,15 @@ Deno.serve(async (req) => {
       const zeyilNo = String(data.zeyil_no || '').trim();
 
       if (zeyilNo === '0') {
-        const newData = { ...data, zeyil_no: '1' };
+        // Zeyil_no açıkça 0 ise bu ana poliçedir, zeyil değildir
+        const newData = { ...data, police_zeyil_adi: 'Poliçe' };
         await withRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
-          extracted_data: newData
+          extracted_data: newData,
+          document_type: 'Poliçe',
+          zeyil_type: null
         }));
         fixedCount++;
-        fixed.push({ id: record.id, file_name: record.file_name, old: '0', new: '1' });
+        fixed.push({ id: record.id, file_name: record.file_name, change: 'zeyil_no=0 → Poliçe olarak düzeltildi' });
         await wait(200);
       }
     }

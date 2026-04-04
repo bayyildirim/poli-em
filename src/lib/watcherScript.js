@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.04.04-9';
+const DEFAULT_VERSION = 'watcher-v2026.04.04-10';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {
@@ -494,22 +494,29 @@ def scan_and_sync(watched_folders, folder_branch_map, is_initial=False):
             )
             if resp.status_code == 200:
                 server_data = resp.json()
-                server_files = server_data.get("files", [])
-                print(f"[REVERSE-SYNC] Sunucuda {len(server_files)} dosya, diskte {len(disk_file_names)} dosya.", flush=True)
+                server_files_with_folders = server_data.get("files_with_folders", [])
+                # Eski format uyumluluğu: files_with_folders yoksa files kullan
+                if not server_files_with_folders:
+                    server_files_with_folders = [{"name": f, "folder": ""} for f in server_data.get("files", [])]
+                print(f"[REVERSE-SYNC] Sunucuda {len(server_files_with_folders)} dosya, diskte {len(disk_file_names)} dosya.", flush=True)
 
                 # Sunucuda olup diskte olmayan dosyaları bul
                 orphan_files = []
-                for server_name in server_files:
+                for item in server_files_with_folders:
+                    server_name = item.get("name", "") if isinstance(item, dict) else item
+                    server_folder = item.get("folder", "") if isinstance(item, dict) else ""
                     if normalize_filename(server_name) not in disk_file_names:
-                        orphan_files.append(server_name)
+                        orphan_files.append({"name": server_name, "folder": server_folder})
 
                 if orphan_files:
                     print(f"", flush=True)
                     print(f"{'='*60}", flush=True)
                     print(f"[REVERSE-SYNC] {len(orphan_files)} dosya sunucuda var ama diskte bulunamadı!", flush=True)
                     print(f"", flush=True)
-                    for name in orphan_files[:30]:
-                        print(f"  🗑️  {name}", flush=True)
+                    for item in orphan_files[:30]:
+                        folder_display = item["folder"] if item["folder"] else "(klasör bilgisi yok)"
+                        print(f"  🗑️  {item['name']}", flush=True)
+                        print(f"      📁 {folder_display}", flush=True)
                     if len(orphan_files) > 30:
                         print(f"  ... ve {len(orphan_files) - 30} dosya daha", flush=True)
                     print(f"{'='*60}", flush=True)
@@ -521,7 +528,8 @@ def scan_and_sync(watched_folders, folder_branch_map, is_initial=False):
 
                     if answer == "E":
                         deleted_count = 0
-                        for orphan_name in orphan_files:
+                        for item in orphan_files:
+                            orphan_name = item["name"]
                             try:
                                 throttle_upload_request()
                                 del_resp = requests.post(

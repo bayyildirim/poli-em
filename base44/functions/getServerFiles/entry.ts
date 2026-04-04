@@ -13,13 +13,17 @@ Deno.serve(async (req) => {
 
     // Sunucuda kayıtlı tüm dosyaları getir
     const records = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 10000);
-    const files = records.map(r => r.file_name).filter(Boolean).map(f => f.trim().toUpperCase());
+    const files = records.filter(r => r.file_name).map(r => ({
+      name: r.file_name.trim().toUpperCase(),
+      folder: r.folder_path || ''
+    }));
     const nullCount = records.filter(r => !r.file_name).length;
 
     console.log(`[getServerFiles] Total records: ${records.length}, Files: ${files.length}, Null: ${nullCount}`);
 
     return Response.json({ 
-      files: files,
+      files: files.map(f => f.name),
+      files_with_folders: files,
       count: files.length,
       debug: { total_records: records.length, null_file_names: nullCount }
     });

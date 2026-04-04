@@ -700,13 +700,13 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   const getColorForKey = (key) => {
     if (key === 'anatur' && !record.policy_type_id) {
-      return 'bg-red-50 border-red-200 hover:border-red-400 text-red-950';
+      return 'bg-orange-50/70 border-orange-200/60 hover:border-orange-300 text-orange-950';
     }
     if (key === 'document_type' && !record.document_type) {
-      return 'bg-red-50 border-red-200 hover:border-red-400 text-red-950';
+      return 'bg-orange-50/70 border-orange-200/60 hover:border-orange-300 text-orange-950';
     }
     if (key === 'zeyil' && record.document_type === 'Zeyil' && !record.zeyil_type) {
-      return 'bg-red-50 border-red-200 hover:border-red-400 text-red-950';
+      return 'bg-orange-50/70 border-orange-200/60 hover:border-orange-300 text-orange-950';
     }
     if (!key) return fieldColors[0];
     let hash = 0;

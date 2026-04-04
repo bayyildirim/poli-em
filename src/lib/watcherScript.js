@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.04.04-2';
+const DEFAULT_VERSION = 'watcher-v2026.04.04-3';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {
@@ -480,31 +480,6 @@ def scan_and_sync(watched_folders, folder_branch_map):
         save_scan_cache(updated_cache)
     else:
         print(f"[SYNC] Tüm dosyalar sunucuda mevcut.", flush=True)
-
-    # Sunucuda var olan TÜM dosyaları pushPdf'e gönder (folder_path güncellemesi için).
-    # pushPdf duplicate algılar, dosya yüklemez, sadece folder_path boşsa/yanlışsa günceller.
-    folder_update_count = 0
-    on_server_pdfs = []
-    for pdf in all_pdfs:
-        key = normalize_filename(to_upper_pdf_name(str(pdf)))
-        if key in on_server:
-            on_server_pdfs.append(pdf)
-
-    if on_server_pdfs:
-        set_upload_progress(len(on_server_pdfs), 0)
-        print(f"[SYNC] {len(on_server_pdfs)} mevcut dosyanın klasör bilgisi kontrol ediliyor...", flush=True)
-        for pdf in on_server_pdfs:
-            branch_id = None
-            for parent in [pdf.parent, *pdf.parents]:
-                parent_key = normalize_path(str(parent))
-                if parent_key in folder_branch_map:
-                    branch_id = folder_branch_map[parent_key]
-                    break
-            if branch_id:
-                upload_pdf_file(str(pdf), branch_id)
-                folder_update_count += 1
-        if folder_update_count > 0:
-            print(f"[SYNC] {folder_update_count} dosya için klasör bilgisi güncelleme isteği gönderildi", flush=True)
 
     files_to_check = []
     uploaded_count = 0

@@ -833,6 +833,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 <Check className="w-3.5 h-3.5" />
                 Tümünü Kaydet
               </Button>
+              {!isTemplateMode && (
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 text-amber-700 border-amber-300 hover:bg-amber-50" onClick={handleToggleTemplate} disabled={isTogglingTemplate}>
+                  {isTogglingTemplate ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />}
+                  {isTogglingTemplate ? 'Kaydediliyor...' : 'Referans Yap'}
+                </Button>
+              )}
             </div>
           </div>
           <div className="grid grid-cols-1 gap-2">

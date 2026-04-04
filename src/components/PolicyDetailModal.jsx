@@ -934,7 +934,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   }
                 }}
               >
-                <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
+                <SelectTrigger className="h-7 text-xs w-full bg-transparent border-transparent hover:bg-slate-100/50">
                   <SelectValue placeholder="Tür Seçin">
                     {record.policy_type_id
                       ? (policyTypes.find(p => p.id === record.policy_type_id)?.name || record.policy_type_name || 'Tür Seçin')
@@ -992,7 +992,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   }
                 }}
               >
-                <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
+                <SelectTrigger className="h-7 text-xs w-full bg-transparent border-transparent hover:bg-slate-100/50">
                   <SelectValue placeholder="Seçiniz..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -1032,7 +1032,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     }
                   }}
                 >
-                  <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
+                  <SelectTrigger className="h-7 text-xs w-full bg-transparent border-transparent hover:bg-slate-100/50">
                     <SelectValue placeholder="Seçiniz..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -1069,7 +1069,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       }
                     }}
                   >
-                    <SelectTrigger className="h-7 text-xs w-full bg-secondary border-transparent hover:bg-secondary/80">
+                    <SelectTrigger className="h-7 text-xs w-full bg-transparent border-transparent hover:bg-slate-100/50">
                       <SelectValue placeholder="Seçiniz..." />
                     </SelectTrigger>
                     <SelectContent>

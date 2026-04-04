@@ -33,7 +33,6 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
-    // Fetch all records
     const allRecords = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.list('-created_date'));
 
     const POLICE_VARIANTS = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'];
@@ -43,16 +42,13 @@ Deno.serve(async (req) => {
 
     for (const record of allRecords) {
       const data = record.extracted_data || {};
-      const policeZeyilAdi = data.police_zeyil_adi || record.document_type || '';
+      const policeZeyilAdi = data.police_zeyil_adi || '';
       const normalized = normalizeText(policeZeyilAdi);
-
-      // Skip if it's a normal policy (not zeyil)
-      if (!normalized || POLICE_VARIANTS.includes(normalized) || normalized === '') continue;
-
       const zeyilNo = String(data.zeyil_no || '').trim();
 
-      if (zeyilNo === '0') {
-        // Zeyil_no açıkça 0 ise bu ana poliçedir, zeyil değildir
+      // DURUM 1: Zeyil olarak işaretlenmiş ama zeyil_no açıkça "0" → Ana poliçe
+      const isMarkedAsZeyil = normalized && !POLICE_VARIANTS.includes(normalized);
+      if (isMarkedAsZeyil && zeyilNo === '0') {
         const newData = { ...data, police_zeyil_adi: 'Poliçe' };
         await withRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
           extracted_data: newData,
@@ -61,6 +57,20 @@ Deno.serve(async (req) => {
         }));
         fixedCount++;
         fixed.push({ id: record.id, file_name: record.file_name, change: 'zeyil_no=0 → Poliçe olarak düzeltildi' });
+        await wait(200);
+        continue;
+      }
+
+      // DURUM 2: Eski yanlış mantıkla zeyil_no 0→1 yapılmış olabilecek kayıtları bul
+      // Zeyil olarak işaretlenmiş, zeyil_no="1", ama zeyil_type boş → şüpheli, yeniden çıkarmaya gönder
+      if (isMarkedAsZeyil && zeyilNo === '1' && !record.zeyil_type && record.file_url) {
+        // Bu kaydı yeniden extraction'a gönder, doğru mantık artık extractPdfData'da var
+        await withRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+          extraction_status: 'pending',
+          extraction_error: 'Zeyil_no=1 ve zeyil_type boş — yeniden doğrulama için tekrar çıkarılacak'
+        }));
+        fixedCount++;
+        fixed.push({ id: record.id, file_name: record.file_name, change: 'zeyil_no=1 & zeyil_type boş → yeniden extraction\'a gönderildi' });
         await wait(200);
       }
     }

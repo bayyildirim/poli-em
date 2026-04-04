@@ -708,12 +708,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     if (key === 'zeyil' && record.document_type === 'Zeyil' && !record.zeyil_type) {
       return 'bg-orange-50/70 border-orange-200/60 hover:border-orange-300 text-orange-950';
     }
-    if (!key) return fieldColors[0];
-    let hash = 0;
-    for (let i = 0; i < key.length; i++) {
-      hash = key.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    return fieldColors[Math.abs(hash) % fieldColors.length];
+    return fieldColors[0];
   };
 
   const renderField = ({ key, label, applyColor = true }) => {

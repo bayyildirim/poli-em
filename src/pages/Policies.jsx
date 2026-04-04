@@ -80,6 +80,7 @@ export default function Policies() {
       audit: params.get('audit') || 'all',
       startDate: params.get('startDate') || '',
       endDate: params.get('endDate') || '',
+      folder: params.get('folder') || 'all',
     };
   };
   const initialFilters = getInitialFilters();
@@ -116,6 +117,7 @@ export default function Policies() {
   const [backfillLoading, setBackfillLoading] = useState(false);
   const [filterStartDate, setFilterStartDate] = useState(initialFilters.startDate);
   const [filterEndDate, setFilterEndDate] = useState(initialFilters.endDate);
+  const [filterFolder, setFilterFolder] = useState(initialFilters.folder || 'all');
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
@@ -441,6 +443,17 @@ export default function Policies() {
     }
   };
 
+  const availableFolders = (() => {
+    const folders = new Set();
+    records.forEach(r => {
+      if (r.folder_path) {
+        const name = r.folder_path.split(/[/\\]/).filter(Boolean).pop();
+        if (name) folders.add(name);
+      }
+    });
+    return Array.from(folders).sort((a, b) => a.localeCompare(b, 'tr'));
+  })();
+
   const suspiciousZeyilRecords = findSuspiciousZeyilRecords(records);
   const suspiciousZeyilIds = new Set(suspiciousZeyilRecords.map(record => record.id));
 
@@ -584,6 +597,12 @@ export default function Policies() {
       if (filterBranch !== 'all' && filterBranch !== '__empty__' && r.branch_id !== filterBranch) return false;
       if (filterCompany === '__empty__' && r.company_id) return false;
       if (filterCompany !== 'all' && filterCompany !== '__empty__' && r.company_id !== filterCompany) return false;
+      if (filterFolder !== 'all') {
+        const folderName = r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '';
+        if (filterFolder === '__empty__') {
+          if (folderName) return false;
+        } else if (folderName !== filterFolder) return false;
+      }
       if (matchingTypeFilter) {
         if (matchingTypeFilter.isEmpty) {
           if (r.policy_type_id) return false;
@@ -683,14 +702,15 @@ export default function Policies() {
     if (filterAudit !== 'all') params.set('audit', filterAudit);
     if (filterStartDate) params.set('startDate', filterStartDate);
     if (filterEndDate) params.set('endDate', filterEndDate);
+    if (filterFolder !== 'all') params.set('folder', filterFolder);
     const qs = params.toString();
     const newUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
     window.history.replaceState(null, '', newUrl);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate, filterFolder]);
 
   // Sayfa değişince seçimleri temizle
   useEffect(() => {
@@ -1049,6 +1069,16 @@ export default function Policies() {
                 <SelectItem value="all">Tüm Şubeler</SelectItem>
                 <SelectItem value="__empty__">Boş Olanlar</SelectItem>
                 {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={filterFolder} onValueChange={setFilterFolder}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Klasör" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Klasörler</SelectItem>
+                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
+                {availableFolders.map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={filterCompany} onValueChange={setFilterCompany}>

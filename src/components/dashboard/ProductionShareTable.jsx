@@ -241,23 +241,24 @@ export default function ProductionShareTable({
       .map((type) => {
         const branchRows = Object.values(type.branches)
           .map((branch) => {
-            // Şirket payı = şirketin bu şubedeki toplam primi / şubenin toplam primi
-            const branchTotal = branchTotals[branch.id] || 0;
+            // Şirket payı = şirketin bu şubedeki BU TÜRDEKİ primi / şirketin bu şubedeki TOPLAM primi
+            // "Çalı Şube, Doğa Sigorta toplam 100K üretmiş, bunun %40'ı Trafik" gibi
             const companyRows = Object.values(branch.companies)
               .map((company) => {
                 const companyTotalInBranch = companyBranchTotals[`${company.id}__${branch.id}`] || 0;
                 return {
                   ...company,
-                  share: branchTotal !== 0 ? (companyTotalInBranch / branchTotal) * 100 : 0,
+                  share: companyTotalInBranch !== 0 ? (company.prim / companyTotalInBranch) * 100 : 0,
                 };
               })
               .filter((c) => c.count > 0)
-              .sort((a, b) => b.share - a.share);
+              .sort((a, b) => Math.abs(b.prim) - Math.abs(a.prim));
 
-            // Şube payı = şubenin toplam primi / genel toplam prim
+            // Şube payı = şubenin bu türdeki primi / bu türün toplam primi
+            const typePrim = type.prim;
             return {
               ...branch,
-              share: baseTotalPrim !== 0 ? (branchTotal / baseTotalPrim) * 100 : 0,
+              share: typePrim !== 0 ? (branch.prim / typePrim) * 100 : 0,
               companies: companyRows,
             };
           })

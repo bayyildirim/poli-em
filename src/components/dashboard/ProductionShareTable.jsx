@@ -179,36 +179,6 @@ export default function ProductionShareTable({
       typeMap[typeName].branches[branchId].companies[companyId].prim += prim;
     });
 
-    // Compute company totals (across all types) per branch — type filter excluded
-    const companyBranchTotals = {};
-    records.filter((r) => {
-      if (r.extraction_status !== 'completed') return false;
-      if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
-      if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
-
-      const recordDate = resolveRecordDate(r);
-      if (startDate) {
-        if (!recordDate) return false;
-        const start = new Date(startDate);
-        start.setHours(0, 0, 0, 0);
-        if (recordDate < start) return false;
-      }
-      if (endDate) {
-        if (!recordDate) return false;
-        const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999);
-        if (recordDate > end) return false;
-      }
-
-      return true;
-    }).forEach((r) => {
-      const companyId = r.company_id || 'unknown';
-      const branchId = r.branch_id || 'unknown';
-      const key = `${companyId}__${branchId}`;
-      if (!companyBranchTotals[key]) companyBranchTotals[key] = 0;
-      companyBranchTotals[key] += getPrimTRY(r);
-    });
-
     // Compute branch totals (across all types, respecting branch+company filters only) for branch share
     const branchTotals = {};
     records.filter((r) => {
@@ -243,12 +213,14 @@ export default function ProductionShareTable({
           .map((branch) => {
             // Şirket payı = şirketin bu şubedeki BU TÜRDEKİ primi / şirketin bu şubedeki TOPLAM primi
             // "Çalı Şube, Doğa Sigorta toplam 100K üretmiş, bunun %40'ı Trafik" gibi
+            // Şirket payı = şirketin bu şube+türdeki primi / şubenin bu türdeki toplam primi
+            // "TRAFİK + MERKEZ'de KORU SİGORTA ne kadar pay alıyor?" sorusuna cevap verir
+            const branchTypePrim = branch.prim;
             const companyRows = Object.values(branch.companies)
               .map((company) => {
-                const companyTotalInBranch = companyBranchTotals[`${company.id}__${branch.id}`] || 0;
                 return {
                   ...company,
-                  share: companyTotalInBranch !== 0 ? (company.prim / companyTotalInBranch) * 100 : 0,
+                  share: branchTypePrim !== 0 ? (company.prim / branchTypePrim) * 100 : 0,
                 };
               })
               .filter((c) => c.count > 0)

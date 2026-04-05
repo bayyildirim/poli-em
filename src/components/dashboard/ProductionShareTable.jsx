@@ -185,6 +185,17 @@ export default function ProductionShareTable({
       typeMap[typeName].branches[branchId].companies[companyId].prim += prim;
     });
 
+    // Compute company totals per branch (across all types) — for company share calculation
+    // "KORU SİGORTA MERKEZ'de toplam 100K üretmiş, bunun %70'i Trafik" mantığı
+    const companyBranchTotals = {};
+    filteredRecords.forEach((r) => {
+      const companyId = r.company_id || 'unknown';
+      const branchId = r.branch_id || 'unknown';
+      const key = `${companyId}__${branchId}`;
+      if (!companyBranchTotals[key]) companyBranchTotals[key] = 0;
+      companyBranchTotals[key] += getPrimTRY(r);
+    });
+
     // Compute branch totals (across all types, respecting branch+company filters only) for branch share
     const branchTotals = {};
     records.filter((r) => {
@@ -217,16 +228,14 @@ export default function ProductionShareTable({
       .map((type) => {
         const branchRows = Object.values(type.branches)
           .map((branch) => {
-            // Şirket payı = şirketin bu şubedeki BU TÜRDEKİ primi / şirketin bu şubedeki TOPLAM primi
-            // "Çalı Şube, Doğa Sigorta toplam 100K üretmiş, bunun %40'ı Trafik" gibi
-            // Şirket payı = şirketin bu şube+türdeki primi / şubenin bu türdeki toplam primi
-            // "TRAFİK + MERKEZ'de KORU SİGORTA ne kadar pay alıyor?" sorusuna cevap verir
-            const branchTypePrim = branch.prim;
+            // Şirket payı = şirketin bu şube+türdeki primi / şirketin bu şubedeki TOPLAM primi (tüm türler)
+            // "KORU SİGORTA MERKEZ'de toplam 100K üretmiş, bunun %70'i Trafik" mantığı
             const companyRows = Object.values(branch.companies)
               .map((company) => {
+                const companyTotalInBranch = companyBranchTotals[`${company.id}__${branch.id}`] || 0;
                 return {
                   ...company,
-                  share: branchTypePrim !== 0 ? (company.prim / branchTypePrim) * 100 : 0,
+                  share: companyTotalInBranch !== 0 ? (company.prim / companyTotalInBranch) * 100 : 0,
                 };
               })
               .filter((c) => c.count > 0)

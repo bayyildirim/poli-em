@@ -252,7 +252,7 @@ export default function ProductionShareTable({
                 };
               })
               .filter((c) => c.count > 0)
-              .sort((a, b) => Math.abs(b.prim) - Math.abs(a.prim));
+              .sort((a, b) => b.share - a.share);
 
             // Şube payı = şubenin bu türdeki primi / bu türün toplam primi
             const typePrim = type.prim;
@@ -267,7 +267,7 @@ export default function ProductionShareTable({
 
         return {
           ...type,
-          share: baseTotalPrim > 0 ? (type.prim / baseTotalPrim) * 100 : 0,
+          share: baseTotalPrim !== 0 ? (type.prim / baseTotalPrim) * 100 : 0,
           branches: branchRows,
         };
       })

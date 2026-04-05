@@ -912,9 +912,9 @@ export default function Dashboard() {
             ) : filteredBranchStats.length === 0 ? (
               <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
             ) : (
-              <ResponsiveContainer width="100%" height={220}>
+              <ResponsiveContainer width="100%" height={280}>
                 <BarChart data={filteredBranchStats} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                  <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-30} textAnchor="end" height={70} />
                   <YAxis tick={{ fontSize: 12 }} scale="sqrt" domain={[0, 'auto']} tickFormatter={(v) => hideNumbers ? '•••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
                   <Tooltip formatter={(v) => hideNumbers ? '•••••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
                   <Bar dataKey="prim" name="Brüt Prim" radius={[6, 6, 0, 0]} isAnimationActive={false}>

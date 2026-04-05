@@ -1004,12 +1004,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             </div>
 
             {(record.document_type || getDerivedDocumentType(record)) === 'Zeyil' && (
-              <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${!record.zeyil_type ? 'bg-red-50/80 border-red-300 hover:border-red-400 text-red-950 ring-1 ring-red-200' : getColorForKey('zeyil')}`}>
+              <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('zeyil')}`}>
                 <div className="flex items-center justify-between mb-1">
                   <p className="text-[11px] font-semibold opacity-60">ZEYİL TÜRÜ</p>
-                  {!record.zeyil_type && (
-                    <span className="text-[10px] font-semibold text-red-600 bg-red-100 px-2 py-0.5 rounded border border-red-200">⚠️ Zeyil türü seçilmedi</span>
-                  )}
                 </div>
                 <Select
                   value={record.zeyil_type || getDerivedZeyilType(record) || 'none'}

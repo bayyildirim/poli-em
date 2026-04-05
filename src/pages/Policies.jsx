@@ -1018,34 +1018,29 @@ export default function Policies() {
           </div>
 
           <div className="flex flex-wrap gap-2 md:gap-4 mt-3 pt-3 md:mt-4 md:pt-4 border-t border-primary/10">
-            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-green-100/50 text-green-700">
-              <CheckCircle className="w-3 h-3 md:w-4 md:h-4" />
-              <span className="text-[10px] md:text-sm font-medium">Ok: {loading ? '-' : statusCounts.completed}</span>
-            </div>
-            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-amber-100/50 text-amber-600">
-              <Clock className="w-3 h-3 md:w-4 md:h-4" />
-              <span className="text-[10px] md:text-sm font-medium">Bek: {loading ? '-' : statusCounts.pending}</span>
-            </div>
-            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-blue-100/50 text-blue-600">
-              <Loader2 className={`w-3 h-3 md:w-4 md:h-4 ${statusCounts.processing > 0 ? 'animate-spin' : ''}`} />
-              <span className="text-[10px] md:text-sm font-medium">İşl: {loading ? '-' : statusCounts.processing}</span>
-            </div>
-            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-red-100/50 text-red-600">
-              <AlertCircle className="w-3 h-3 md:w-4 md:h-4" />
-              <span className="text-[10px] md:text-sm font-medium">Hata: {loading ? '-' : statusCounts.failed}</span>
-            </div>
-            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-orange-100/50 text-orange-600">
-              <Clock className="w-3 h-3 md:w-4 md:h-4" />
-              <span className="text-[10px] md:text-sm font-medium">Şbl: {loading ? '-' : statusCounts.pending_template}</span>
-            </div>
-            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-purple-100/50 text-purple-600">
-              <Clock className="w-3 h-3 md:w-4 md:h-4" />
-              <span className="text-[10px] md:text-sm font-medium">Tür: {loading ? '-' : statusCounts.pending_type}</span>
-            </div>
-            <div className="flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md bg-slate-100 text-slate-700">
-              <AlertCircle className="w-3 h-3 md:w-4 md:h-4" />
-              <span className="text-[10px] md:text-sm font-medium">Eksik: {loading ? '-' : statusCounts.incomplete}</span>
-            </div>
+            {[
+              { status: 'completed', label: 'Ok', count: statusCounts.completed, icon: CheckCircle, bg: 'bg-green-100/50', activeBg: 'bg-green-200 ring-2 ring-green-400', text: 'text-green-700' },
+              { status: 'pending', label: 'Bek', count: statusCounts.pending, icon: Clock, bg: 'bg-amber-100/50', activeBg: 'bg-amber-200 ring-2 ring-amber-400', text: 'text-amber-600' },
+              { status: 'processing', label: 'İşl', count: statusCounts.processing, icon: Loader2, bg: 'bg-blue-100/50', activeBg: 'bg-blue-200 ring-2 ring-blue-400', text: 'text-blue-600', spin: true },
+              { status: 'failed', label: 'Hata', count: statusCounts.failed, icon: AlertCircle, bg: 'bg-red-100/50', activeBg: 'bg-red-200 ring-2 ring-red-400', text: 'text-red-600' },
+              { status: 'pending_template', label: 'Şbl', count: statusCounts.pending_template, icon: Clock, bg: 'bg-orange-100/50', activeBg: 'bg-orange-200 ring-2 ring-orange-400', text: 'text-orange-600' },
+              { status: 'pending_type', label: 'Tür', count: statusCounts.pending_type, icon: Clock, bg: 'bg-purple-100/50', activeBg: 'bg-purple-200 ring-2 ring-purple-400', text: 'text-purple-600' },
+              { status: 'incomplete', label: 'Eksik', count: statusCounts.incomplete, icon: AlertCircle, bg: 'bg-slate-100', activeBg: 'bg-slate-200 ring-2 ring-slate-400', text: 'text-slate-700' },
+            ].map(item => {
+              const Icon = item.icon;
+              const isActive = filterStatus === item.status;
+              return (
+                <button
+                  key={item.status}
+                  type="button"
+                  onClick={() => setFilterStatus(isActive ? 'all' : item.status)}
+                  className={`flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md cursor-pointer transition-all ${isActive ? item.activeBg : item.bg} ${item.text}`}
+                >
+                  <Icon className={`w-3 h-3 md:w-4 md:h-4 ${item.spin && item.count > 0 ? 'animate-spin' : ''}`} />
+                  <span className="text-[10px] md:text-sm font-medium">{item.label}: {loading ? '-' : item.count}</span>
+                </button>
+              );
+            })}
           </div>
         </CardContent>
       </Card>

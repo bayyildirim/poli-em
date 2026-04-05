@@ -255,6 +255,7 @@ export default function ProductionShareTable({
                 const absTotal = Math.abs(companyTotalInBranch);
                 return {
                   ...company,
+                  totalPrim: companyTotalInBranch,
                   share: absTotal > 0 ? (company.prim / absTotal) * 100 : 0,
                 };
               })
@@ -352,7 +353,8 @@ export default function ProductionShareTable({
               <tr className="border-b-2 border-border">
                 <th className="py-3.5 px-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">Tür / Şube / Şirket</th>
                 <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-20">Adet</th>
-                <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
+                <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Seçili Tür</th>
+                <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Toplam Üretim</th>
                 <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-20">Pay</th>
                 <th className="py-3.5 px-4 w-36"></th>
               </tr>
@@ -360,13 +362,13 @@ export default function ProductionShareTable({
             <tbody className="divide-y divide-border/40">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-16 text-center">
-                    <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary" />
+                  <td colSpan={6} className="py-16 text-center">
+                   <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary" />
                   </td>
                 </tr>
               ) : typeRows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-sm text-muted-foreground">Gösterilecek üretim verisi yok</td>
+                  <td colSpan={6} className="py-12 text-center text-sm text-muted-foreground">Gösterilecek üretim verisi yok</td>
                 </tr>
               ) : (
                 typeRows.map((type, typeIdx) => (
@@ -384,6 +386,7 @@ export default function ProductionShareTable({
                       </td>
                       <td className="py-4 px-4 text-right font-semibold tabular-nums">{mask(String(type.count))}</td>
                       <td className="py-4 px-4 text-right font-bold tabular-nums">{mask(formatPrim(type.prim))}</td>
+                      <td className="py-4 px-4 text-right font-bold tabular-nums text-muted-foreground">—</td>
                       <td className="py-4 px-4 text-right">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={type.share} />}</td>
                       <td className="py-4 px-4"><ShareBar share={type.share} color="primary" /></td>
                     </tr>
@@ -405,6 +408,7 @@ export default function ProductionShareTable({
                             </td>
                             <td className="py-3 px-4 text-right font-medium tabular-nums">{mask(String(branch.count))}</td>
                             <td className="py-3 px-4 text-right font-semibold tabular-nums">{mask(formatPrim(branch.prim))}</td>
+                            <td className="py-3 px-4 text-right font-semibold tabular-nums text-muted-foreground">—</td>
                             <td className="py-3 px-4 text-right">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={branch.share} />}</td>
                             <td className="py-3 px-4"><ShareBar share={branch.share} color="sky" /></td>
                           </tr>
@@ -420,6 +424,7 @@ export default function ProductionShareTable({
                               </td>
                               <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{mask(String(company.count))}</td>
                               <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{mask(formatPrim(company.prim))}</td>
+                              <td className="py-2.5 px-4 text-right text-xs tabular-nums font-semibold">{mask(formatPrim(company.totalPrim))}</td>
                               <td className="py-2.5 px-4 text-right text-xs">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={company.share} />}</td>
                               <td className="py-2.5 px-4"><ShareBar share={company.share} color="slate" /></td>
                             </tr>
@@ -442,6 +447,7 @@ export default function ProductionShareTable({
                   </td>
                   <td className="py-4 px-4 text-right font-bold tabular-nums">{mask(String(filteredRecords.length))}</td>
                   <td className="py-4 px-4 text-right font-bold tabular-nums text-primary">{mask(formatPrim(totalPrim))}</td>
+                  <td className="py-4 px-4 text-right font-bold tabular-nums text-muted-foreground">—</td>
                   <td className="py-4 px-4 text-right font-bold text-primary">{mask('%100,0')}</td>
                   <td className="py-4 px-4 w-36"></td>
                 </tr>

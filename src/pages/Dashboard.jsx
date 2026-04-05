@@ -973,11 +973,46 @@ export default function Dashboard() {
             {loading ? (
               <div className="flex items-center justify-center h-48"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
             ) : (() => {
-              // Group flat data back into per-month arrays, each sorted by prim desc
-              const months = chartMonth === 'all'
-                ? Array.from({ length: 12 }, (_, m) => m)
-                : [Number(chartMonth)];
+              const isSingleMonth = chartMonth !== 'all';
+              const months = isSingleMonth
+                ? [Number(chartMonth)]
+                : Array.from({ length: 12 }, (_, m) => m);
 
+              if (isSingleMonth) {
+                // Single month: each branch is a separate bar on X axis
+                const m = Number(chartMonth);
+                const singleMonthData = chartBranches
+                  .map((b, idx) => {
+                    const prim = monthlyBranchChartData
+                      .filter(d => d.month === m && d.branchId === b.id)
+                      .reduce((s, d) => s + d.prim, 0);
+                    return { name: b.name, prim, color: COLORS[idx % COLORS.length] };
+                  })
+                  .filter(d => d.prim > 0)
+                  .sort((a, b) => b.prim - a.prim);
+
+                return (
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={singleMonthData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                      <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-25} textAnchor="end" height={60} />
+                      <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => {
+                        if (hideNumbers) return '•••';
+                        if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M ₺';
+                        if (v >= 1000) return (v / 1000).toFixed(0) + 'K ₺';
+                        return v + ' ₺';
+                      }} />
+                      <Tooltip formatter={(v) => hideNumbers ? '•••••' : formatPrim(v)} />
+                      <Bar dataKey="prim" name="Brüt Prim" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                        {singleMonthData.map((entry, i) => (
+                          <Cell key={i} fill={entry.color} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                );
+              }
+
+              // Multiple months: grouped bars per month
               const perMonthData = months.map(m => {
                 const entry = { name: MONTHS_TR[m] };
                 const monthRows = monthlyBranchChartData

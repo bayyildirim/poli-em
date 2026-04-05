@@ -1,0 +1,184 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { AlertTriangle, CheckCircle, Target, Loader2 } from 'lucide-react';
+
+const STORAGE_KEY = 'quotaTracking_trafficQuotas';
+
+const loadQuotas = () => {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  } catch { return {}; }
+};
+
+const saveQuotas = (quotas) => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(quotas));
+};
+
+export default function CompanyTrafficQuota({ companies, records, getDashboardTypeName, getPrimTRY, loading, formatPrim, hideNumbers }) {
+  const [quotas, setQuotas] = useState(loadQuotas);
+  const mask = (val) => hideNumbers ? '•••••' : val;
+
+  useEffect(() => { saveQuotas(quotas); }, [quotas]);
+
+  const companyData = useMemo(() => {
+    const completed = records.filter(r => r.extraction_status === 'completed');
+
+    return companies.map(c => {
+      const companyRecords = completed.filter(r => r.company_id === c.id);
+      const totalPrim = companyRecords.reduce((sum, r) => sum + getPrimTRY(r), 0);
+      const trafikPrim = companyRecords
+        .filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik')
+        .reduce((sum, r) => sum + getPrimTRY(r), 0);
+      const trafikOran = totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0;
+      const quota = quotas[c.id] != null ? quotas[c.id] : '';
+      const quotaNum = parseFloat(quota);
+      const isOverQuota = !isNaN(quotaNum) && quotaNum > 0 && trafikOran > quotaNum;
+
+      return {
+        id: c.id,
+        name: c.name,
+        totalPrim,
+        trafikPrim,
+        trafikOran,
+        quota,
+        isOverQuota,
+        policyCount: companyRecords.length,
+        trafikCount: companyRecords.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik').length,
+      };
+    })
+    .filter(c => c.policyCount > 0)
+    .sort((a, b) => b.trafikOran - a.trafikOran);
+  }, [companies, records, getDashboardTypeName, getPrimTRY, quotas]);
+
+  const overQuotaCount = companyData.filter(c => c.isOverQuota).length;
+
+  const handleQuotaChange = (companyId, value) => {
+    const cleaned = value.replace(/[^0-9.,]/g, '');
+    setQuotas(prev => ({ ...prev, [companyId]: cleaned }));
+  };
+
+  if (loading) {
+    return (
+      <Card className="border-0 shadow-sm">
+        <CardContent className="py-16 flex items-center justify-center">
+          <Loader2 className="w-6 h-6 animate-spin text-primary" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="border-0 shadow-sm">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2">
+            <Target className="w-5 h-5 text-primary" />
+            <CardTitle className="text-base font-semibold">Şirket Trafik Oranı Kota Takibi</CardTitle>
+          </div>
+          <div className="flex items-center gap-3">
+            {overQuotaCount > 0 && (
+              <Badge variant="destructive" className="gap-1">
+                <AlertTriangle className="w-3 h-3" />
+                {overQuotaCount} şirket kota aşımında
+              </Badge>
+            )}
+            {overQuotaCount === 0 && companyData.some(c => c.quota !== '') && (
+              <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 gap-1">
+                <CheckCircle className="w-3 h-3" />
+                Tüm şirketler kota içinde
+              </Badge>
+            )}
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="px-0 pb-0">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b-2 border-border">
+                <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">Şirket</th>
+                <th className="py-3 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-20">Poliçe</th>
+                <th className="py-3 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Toplam Prim</th>
+                <th className="py-3 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-20">Trafik</th>
+                <th className="py-3 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Trafik Primi</th>
+                <th className="py-3 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-28">Trafik Oranı</th>
+                <th className="py-3 px-4 text-center text-xs font-bold text-muted-foreground uppercase tracking-wider w-32">Kota Sınırı (%)</th>
+                <th className="py-3 px-4 text-center text-xs font-bold text-muted-foreground uppercase tracking-wider w-24">Durum</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/40">
+              {companyData.map(c => {
+                const quotaNum = parseFloat(c.quota);
+                const hasQuota = !isNaN(quotaNum) && quotaNum > 0;
+                return (
+                  <tr
+                    key={c.id}
+                    className={`transition-colors ${c.isOverQuota ? 'bg-red-50/70 hover:bg-red-50' : 'hover:bg-muted/30'}`}
+                  >
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2">
+                        {c.isOverQuota && <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />}
+                        <span className={`font-semibold ${c.isOverQuota ? 'text-red-700' : 'text-foreground'}`}>
+                          {c.name}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 text-right tabular-nums font-medium">{mask(String(c.policyCount))}</td>
+                    <td className="py-3 px-4 text-right tabular-nums font-medium">{mask(formatPrim(c.totalPrim))}</td>
+                    <td className="py-3 px-4 text-right tabular-nums font-medium text-blue-600">{mask(String(c.trafikCount))}</td>
+                    <td className="py-3 px-4 text-right tabular-nums font-medium text-blue-600">{mask(formatPrim(c.trafikPrim))}</td>
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <div className="flex-1 max-w-[80px] h-2 rounded-full bg-muted/60 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${c.isOverQuota ? 'bg-gradient-to-r from-red-400 to-red-500' : 'bg-gradient-to-r from-blue-400 to-blue-500'}`}
+                            style={{ width: `${Math.min(Math.abs(c.trafikOran), 100)}%` }}
+                          />
+                        </div>
+                        <span className={`font-bold tabular-nums text-sm ${c.isOverQuota ? 'text-red-600' : c.trafikOran > 0 ? 'text-foreground' : 'text-muted-foreground'}`}>
+                          {hideNumbers ? '•••••' : `%${c.trafikOran.toFixed(1)}`}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex justify-center">
+                        <div className="relative">
+                          <Input
+                            type="text"
+                            inputMode="decimal"
+                            value={c.quota}
+                            onChange={(e) => handleQuotaChange(c.id, e.target.value)}
+                            placeholder="—"
+                            className={`w-20 h-8 text-center text-sm font-semibold tabular-nums ${c.isOverQuota ? 'border-red-300 bg-red-50 text-red-700 focus-visible:ring-red-400' : ''}`}
+                          />
+                          {c.quota !== '' && <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">%</span>}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      {!hasQuota ? (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      ) : c.isOverQuota ? (
+                        <Badge variant="destructive" className="text-[10px] gap-1">
+                          <AlertTriangle className="w-3 h-3" />
+                          AŞIM
+                        </Badge>
+                      ) : (
+                        <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 text-[10px] gap-1">
+                          <CheckCircle className="w-3 h-3" />
+                          OK
+                        </Badge>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
+import CompanyTrafficQuota from '@/components/quota/CompanyTrafficQuota';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
@@ -109,6 +110,16 @@ export default function QuotaTracking() {
           {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
         </Button>
       </div>
+
+      <CompanyTrafficQuota
+        companies={companies}
+        records={records}
+        getDashboardTypeName={getDashboardTypeName}
+        getPrimTRY={getPrimTRY}
+        loading={loading}
+        formatPrim={formatPrim}
+        hideNumbers={hideNumbers}
+      />
 
       <ProductionShareTable
         records={records}

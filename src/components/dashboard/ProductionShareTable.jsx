@@ -352,7 +352,7 @@ export default function ProductionShareTable({
               <tr className="border-b-2 border-border">
                 <th className="py-3.5 px-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">Tür / Şube / Şirket</th>
                 <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-20">Adet</th>
-                <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Seçili Tür</th>
+                <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
                 <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Toplam Üretim</th>
                 <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-20">Pay</th>
                 <th className="py-3.5 px-4 w-36"></th>

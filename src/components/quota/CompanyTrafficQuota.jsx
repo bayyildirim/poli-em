@@ -16,11 +16,38 @@ export const saveQuotas = (quotas) => {
   localStorage.setItem(QUOTA_STORAGE_KEY, JSON.stringify(quotas));
 };
 
-export default function CompanyTrafficQuota({ companies, records, getDashboardTypeName, getPrimTRY, loading, formatPrim, hideNumbers, quotas, onQuotasChange }) {
+export default function CompanyTrafficQuota({ companies, records, getDashboardTypeName, getPrimTRY, loading, formatPrim, hideNumbers, quotas, onQuotasChange, getRecordDate }) {
   const mask = (val) => hideNumbers ? '•••••' : val;
 
+  const resolveRecordDate = getRecordDate || ((record) => {
+    const data = record?.extracted_data || {};
+    const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
+    if (!dateStr) return null;
+    const date = new Date(dateStr);
+    return Number.isNaN(date.getTime()) ? null : date;
+  });
+
+  const [startDate] = useState(() => `${new Date().getFullYear()}-01-01`);
+  const [endDate] = useState(() => new Date().toISOString().slice(0, 10));
+
   const companyData = useMemo(() => {
-    const completed = records.filter(r => r.extraction_status === 'completed');
+    const completed = records.filter(r => {
+      if (r.extraction_status !== 'completed') return false;
+      const recordDate = resolveRecordDate(r);
+      if (startDate) {
+        if (!recordDate) return false;
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+        if (recordDate < start) return false;
+      }
+      if (endDate) {
+        if (!recordDate) return false;
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        if (recordDate > end) return false;
+      }
+      return true;
+    });
 
     return companies.map(c => {
       const companyRecords = completed.filter(r => r.company_id === c.id);

@@ -127,6 +127,7 @@ export default function QuotaTracking() {
         hideNumbers={hideNumbers}
         quotas={quotas}
         onQuotasChange={handleQuotasChange}
+        getRecordDate={getRecordDate}
       />
 
       <ProductionShareTable

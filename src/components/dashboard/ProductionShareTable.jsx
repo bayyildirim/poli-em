@@ -255,7 +255,7 @@ export default function ProductionShareTable({
                 return {
                   ...company,
                   totalPrim: companyTotalInBranch,
-                  share: companyTotalInBranch !== 0 ? (company.prim / companyTotalInBranch) * 100 : 0,
+                  share: branch.prim !== 0 ? (company.prim / branch.prim) * 100 : 0,
                 };
               })
               .filter((c) => c.count > 0)

@@ -85,7 +85,10 @@ const resolveMappedZeyilType = (rawValue, zeyilTypeGroups = {}) => {
 
   // Özel ifade eşleştirmeleri (zeyilTypeGroups'tan bağımsız sabit kurallar)
   if (normalizedRawValue.includes('menfaatbilgisi') && normalizedRawValue.includes('degis')) {
-    return 'Daini Mürtein Değişikliği';
+    // zeyilTypeGroups'tan "dainimurtein" içeren ana türü bul
+    const dmType = Object.keys(zeyilTypeGroups).find(k => normalizeText(k).includes('dainimurtein'));
+    if (dmType) return dmType;
+    return 'Daini Mürtein Değişikliği'; // fallback
   }
 
   // 1. Önce birebir eşleşme dene (tam isim)
@@ -821,7 +824,7 @@ JSON:
         if (skipSourceNorm.includes('sigortalinindegismesinedeniyleiptal') || skipSourceNorm.includes('devirdendolayifesih') || skipSourceNorm.includes('satis')) {
           skipInferred = 'Satış';
         } else if ((skipSourceNorm.includes('dainimurtein') && skipSourceNorm.includes('degis')) || (skipSourceNorm.includes('menfaatbilgisi') && skipSourceNorm.includes('degis'))) {
-          skipInferred = 'Daini Mürtein Değişikliği';
+          skipInferred = Object.keys(zeyilTypeGroups).find(k => normalizeText(k).includes('dainimurtein')) || 'Daini Mürtein Değişikliği';
         }
 
         // Dinamik eşleştirme: zeyilTypeGroups'taki ana türleri ve alias'ları kontrol et
@@ -1066,8 +1069,8 @@ JSON:
     const inferZeyilType = () => {
       // Önce özel durumlar (birden fazla kelime kombinasyonu gerektiren)
       if (zeyilSourceNorm.includes('sigortalinindegismesinedeniyleiptal') || zeyilSourceNorm.includes('devirdendolayifesih') || zeyilSourceNorm.includes('satis')) return 'Satış';
-      if (zeyilSourceNorm.includes('dainimurtein') && zeyilSourceNorm.includes('degis')) return 'Daini Mürtein Değişikliği';
-      if (zeyilSourceNorm.includes('menfaatbilgisi') && zeyilSourceNorm.includes('degis')) return 'Daini Mürtein Değişikliği';
+      if (zeyilSourceNorm.includes('dainimurtein') && zeyilSourceNorm.includes('degis')) return Object.keys(zeyilTypeGroups).find(k => normalizeText(k).includes('dainimurtein')) || 'Daini Mürtein Değişikliği';
+      if (zeyilSourceNorm.includes('menfaatbilgisi') && zeyilSourceNorm.includes('degis')) return Object.keys(zeyilTypeGroups).find(k => normalizeText(k).includes('dainimurtein')) || 'Daini Mürtein Değişikliği';
 
       // Dinamik eşleştirme: zeyilTypeGroups'taki tüm ana türleri ve alias'larını kontrol et
       // Bu sayede yeni zeyil türü tanımlandığında kod değişikliği gerekmez

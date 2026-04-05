@@ -705,8 +705,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     if (key === 'document_type' && !record.document_type) {
       return 'bg-orange-50/70 border-orange-200/60 hover:border-orange-300 text-orange-950';
     }
-    if (key === 'zeyil' && record.document_type === 'Zeyil' && !record.zeyil_type) {
-      return 'bg-orange-50/70 border-orange-200/60 hover:border-orange-300 text-orange-950';
+    if (key === 'zeyil' && record.document_type === 'Zeyil') {
+      const zt = (record.zeyil_type || '').trim().toLocaleLowerCase('tr-TR');
+      // Zeyil türü boş veya sadece genel "Zeyil" ise eksik olarak işaretle
+      if (!zt || zt === 'zeyil') {
+        return 'bg-orange-50/70 border-orange-200/60 hover:border-orange-300 text-orange-950';
+      }
     }
     return fieldColors[0];
   };

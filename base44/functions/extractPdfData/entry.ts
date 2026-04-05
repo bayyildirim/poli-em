@@ -767,10 +767,12 @@ JSON:
       const skipZeyilNorm = normalizeText(skipZeyilRaw);
       const skipIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(skipZeyilNorm);
       let skipDocumentType = skipIsPolice ? 'Poliçe' : (skipZeyilRaw ? 'Zeyil' : null);
-      let skipZeyilType = skipDocumentType === 'Zeyil' ? (resolveMappedZeyilType(skipZeyilRaw, zeyilTypeGroups) || skipZeyilRaw) : null;
+      let skipZeyilType = skipDocumentType === 'Zeyil' ? resolveMappedZeyilType(skipZeyilRaw, zeyilTypeGroups) : null;
+      // resolveMappedZeyilType null döndüyse skipZeyilRaw'ı KULLANMA — genel "Zeyil" gibi belirsiz değerler kalmasın
 
-      // Eğer zeyil_type hâlâ null ise ama description/başlık zeyil içeriyorsa, dinamik eşleştirme dene
-      if (!skipZeyilType || skipDocumentType === null) {
+      // Eğer zeyil_type bulunamadıysa veya genel "Zeyil" ise, dinamik eşleştirme dene
+      const skipZeyilIsGeneric = !skipZeyilType || normalizeText(skipZeyilType) === 'zeyil';
+      if (skipZeyilIsGeneric || skipDocumentType === null) {
         const skipSourceText = [skipZeyilRaw, existingData.description, existingData.zeyil_konusu].map(v => String(v || '')).join(' ');
         const skipSourceNorm = normalizeText(skipSourceText);
 
@@ -1049,7 +1051,7 @@ JSON:
       if (zeyilSourceNorm.includes('tahakkuk')) return 'Tahakkuk';
       if (zeyilSourceNorm.includes('iptal')) return 'İptal';
       if (zeyilSourceNorm.includes('tecdit')) return 'Tecdit';
-      if (zeyilSourceNorm.includes('zeyil')) return 'Zeyil';
+      // "zeyil" ve "police" gibi genel değerleri döndürme — bunlar spesifik tür değil
       if (zeyilSourceNorm.includes('police')) return 'Poliçe';
       return null;
     };
@@ -1059,15 +1061,18 @@ JSON:
     // Önce mevcut police_zeyil_adi'yi resolveMappedZeyilType ile eşleştirmeye çalış
     const mappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
     
-    if (mappedZeyilType && normalizeText(mappedZeyilType) !== 'police') {
+    const inferredIsSpecific = inferredZeyilType && normalizeText(inferredZeyilType) !== 'police' && normalizeText(inferredZeyilType) !== 'zeyil';
+    const mappedIsSpecific = mappedZeyilType && normalizeText(mappedZeyilType) !== 'police' && normalizeText(mappedZeyilType) !== 'zeyil';
+
+    if (mappedIsSpecific) {
       // Doğrudan eşleşme bulundu (ör: "Bilgi Değişikliği" → ana tür)
       normalizedData.police_zeyil_adi = mappedZeyilType;
       zeyilAdiNorm = normalizeText(mappedZeyilType);
-    } else if (inferredZeyilType && normalizeText(inferredZeyilType) !== 'police') {
-      // Doğrudan eşleşme yok ama inferZeyilType kaynaklardan (zeyil_konusu, description vb.) bir tür çıkardı
+    } else if (inferredIsSpecific) {
+      // Doğrudan eşleşme yok ama inferZeyilType kaynaklardan (zeyil_konusu, description vb.) spesifik bir tür çıkardı
       normalizedData.police_zeyil_adi = inferredZeyilType;
       zeyilAdiNorm = normalizeText(inferredZeyilType);
-    } else if (!zeyilAdiNorm || zeyilAdiNorm === 'police') {
+    } else if (!zeyilAdiNorm || zeyilAdiNorm === 'police' || zeyilAdiNorm === 'zeyil') {
       // Hiçbir eşleşme yoksa ve mevcut değer boş/Poliçe ise, inferredZeyilType'ı kullan (Poliçe dahil)
       if (inferredZeyilType) {
         normalizedData.police_zeyil_adi = inferredZeyilType;

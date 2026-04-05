@@ -204,6 +204,27 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         return;
       }
 
+      // Zeyil belgelerinde zeyil_type zorunlu
+      if (record.document_type === 'Zeyil' && !record.zeyil_type) {
+        toast.error('Zeyil türü seçilmeden referans şablon kaydedilemez. Lütfen Zeyil Türü alanını doldurun.');
+        setIsTogglingTemplate(false);
+        return;
+      }
+
+      // Ana tür zorunlu
+      if (!record.policy_type_id) {
+        toast.error('Ana tür seçilmeden referans şablon kaydedilemez. Lütfen Ana Tür alanını doldurun.');
+        setIsTogglingTemplate(false);
+        return;
+      }
+
+      // Şirket zorunlu
+      if (!record.company_id) {
+        toast.error('Şirket bilgisi olmadan referans şablon kaydedilemez.');
+        setIsTogglingTemplate(false);
+        return;
+      }
+
       const existingTemplates = await base44.entities.PolicyTemplate.filter({ company_id: record.company_id });
       const matchingTemplates = existingTemplates.filter(t => normalizeText(t.extracted_data?.description) === normalizeText(desc));
 

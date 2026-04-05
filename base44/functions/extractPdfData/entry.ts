@@ -744,10 +744,38 @@ JSON:
     // Şablon PDF'i başka birinin poliçesi olabilir, kişisel veriler yanlış çıkar
     // file_url değiştirilmez — poliçenin orijinal PDF'i kullanılır
 
-    const missingFields = fields.filter((field) => !hasMeaningfulValue(getExistingFieldValue(existingData, field.key)));
+    let missingFields = fields.filter((field) => !hasMeaningfulValue(getExistingFieldValue(existingData, field.key)));
     const shouldExtractCurrencyFields = !hasMeaningfulValue(getExistingFieldValue(existingData, 'para_birimi')) || !hasMeaningfulValue(getExistingFieldValue(existingData, 'kur'));
 
-    if (missingFields.length === 0 && !shouldExtractCurrencyFields && !force_extract) {
+    // Zeyil belgelerinde zeyil_type belirsizse (null veya genel "Zeyil") skip etme,
+    // LLM'den zeyil_konusu çıkarmasını sağla ki spesifik tür belirlenebilsin
+    const currentZeyilRaw = existingData.police_zeyil_adi || '';
+    const currentZeyilNorm = normalizeText(currentZeyilRaw);
+    const currentIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(currentZeyilNorm);
+    const currentIsZeyil = !currentIsPolice && currentZeyilRaw;
+    const currentMappedZeyilType = currentIsZeyil ? resolveMappedZeyilType(currentZeyilRaw, zeyilTypeGroups) : null;
+    const currentZeyilIsGeneric = currentIsZeyil && (!currentMappedZeyilType || normalizeText(currentMappedZeyilType) === 'zeyil') && (currentZeyilNorm === 'zeyil' || !currentMappedZeyilType);
+    const needsZeyilReclassification = currentZeyilIsGeneric && !hasMeaningfulValue(existingData.zeyil_konusu);
+
+    // Zeyil türü belirsizse, zeyil_konusu ve police_zeyil_adi'yi zorla yeniden çıkar
+    if (needsZeyilReclassification) {
+      delete existingData['zeyil_konusu'];
+      delete existingData['police_zeyil_adi'];
+      // missingFields'e zeyil_konusu ekle (yoksa)
+      const hasZeyilKonusu = missingFields.some(f => f.key === 'zeyil_konusu');
+      if (!hasZeyilKonusu) {
+        const zeyilKonusuField = STANDARD_EXTRACTION_FIELDS.find(f => f.key === 'zeyil_konusu');
+        if (zeyilKonusuField) missingFields = [...missingFields, zeyilKonusuField];
+      }
+      const hasPoliceZeyilAdi = missingFields.some(f => f.key === 'police_zeyil_adi');
+      if (!hasPoliceZeyilAdi) {
+        const policeZeyilAdiField = STANDARD_EXTRACTION_FIELDS.find(f => f.key === 'police_zeyil_adi');
+        if (policeZeyilAdiField) missingFields = [...missingFields, policeZeyilAdiField];
+      }
+      console.log('[ZEYIL RECLASSIFICATION] Zeyil türü belirsiz, zeyil_konusu ve police_zeyil_adi yeniden çıkarılacak');
+    }
+
+    if (missingFields.length === 0 && !shouldExtractCurrencyFields && !force_extract && !needsZeyilReclassification) {
       // Stale check sadece rerun'da gerekli
       if (rerun_batch_id) {
         const latestCheck = await getPolicyRecord(base44, record_id);

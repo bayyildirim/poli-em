@@ -461,18 +461,20 @@ export default function ProductionShareTable({
                           {/* Level 3: Companies under branch */}
                           {isBranchExpanded(branchKey) && branch.companies.map((company, cIdx) => {
                             const cInfo = companyTrafficInfo[company.id];
-                            const isOver = cInfo?.isOverQuota && type.label === 'Trafik';
                             const isTrafikType = type.label === 'Trafik';
+                            // Use the same share value (company.prim / companyTotalInBranch) for quota check
+                            const quotaVal = cInfo?.quota;
+                            const isOver = isTrafikType && quotaVal != null && company.share > quotaVal;
                             return (
                             <tr key={`${branchKey}__${company.id}`} className={`group transition-colors ${isOver ? 'bg-red-50/40 hover:bg-red-50/70' : 'hover:bg-slate-50/60'}`}>
                               <td className="py-2.5 px-4 pl-8 border-l-4 border-l-slate-200">
                                 <div className="flex items-center gap-2 pl-12">
                                   <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
                                   <span className={`text-xs font-medium ${isOver ? 'text-red-700' : 'text-foreground/70'}`}>{company.label.toLocaleUpperCase('tr-TR')}</span>
-                                  {isTrafikType && cInfo?.quota != null && (
+                                  {isTrafikType && quotaVal != null && (
                                     <QuotaIndicator
-                                      trafikOran={cInfo.trafikOran}
-                                      quota={cInfo.quota}
+                                      trafikOran={company.share}
+                                      quota={quotaVal}
                                       companyName={company.label}
                                     />
                                   )}

@@ -6,18 +6,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Input } from '@/components/ui/input';
 
 const ShareBar = ({ share, color = 'primary' }) => {
-  const pct = Math.min(share, 100);
+  const absPct = Math.min(Math.abs(share), 100);
+  const isNegative = share < 0;
   const colorMap = {
     primary: 'from-blue-500 to-blue-600',
     sky: 'from-sky-400 to-cyan-500',
     slate: 'from-slate-400 to-slate-500',
   };
+  const negativeColor = 'from-red-400 to-red-500';
   return (
     <div className="flex items-center gap-2 min-w-[120px]">
       <div className="flex-1 h-2.5 rounded-full bg-muted/60 overflow-hidden">
         <div
-          className={`h-full rounded-full bg-gradient-to-r ${colorMap[color]} transition-all duration-500`}
-          style={{ width: `${pct}%` }}
+          className={`h-full rounded-full bg-gradient-to-r ${isNegative ? negativeColor : colorMap[color]} transition-all duration-500`}
+          style={{ width: `${absPct}%` }}
         />
       </div>
     </div>
@@ -27,7 +29,8 @@ const ShareBar = ({ share, color = 'primary' }) => {
 const ShareBadge = ({ share }) => {
   const val = share;
   let cls = 'text-red-600';
-  if (val >= 80) cls = 'text-emerald-600';
+  if (val < 0) cls = 'text-red-600';
+  else if (val >= 80) cls = 'text-emerald-600';
   else if (val >= 50) cls = 'text-blue-600';
   else if (val >= 25) cls = 'text-amber-600';
   return (
@@ -238,28 +241,23 @@ export default function ProductionShareTable({
       .map((type) => {
         const branchRows = Object.values(type.branches)
           .map((branch) => {
-            // Şirket payı: sadece pozitif primli şirketlerin toplamına göre hesapla (negatifler %100'ü bozmasın)
-            const companiesList = Object.values(branch.companies);
-            const positiveBranchTypePrim = companiesList.reduce((s, c) => c.prim > 0 ? s + c.prim : s, 0);
-            const companyRows = companiesList
+            // Şirket payı = şirketin bu şubedeki toplam primi / şubenin toplam primi
+            const branchTotal = branchTotals[branch.id] || 0;
+            const companyRows = Object.values(branch.companies)
               .map((company) => {
-                const denominator = positiveBranchTypePrim || 1;
-                const rawShare = company.prim > 0 ? (company.prim / denominator) * 100 : 0;
+                const companyTotalInBranch = companyBranchTotals[`${company.id}__${branch.id}`] || 0;
                 return {
                   ...company,
-                  share: Math.min(rawShare, 100),
+                  share: branchTotal !== 0 ? (companyTotalInBranch / branchTotal) * 100 : 0,
                 };
               })
               .filter((c) => c.count > 0)
               .sort((a, b) => b.share - a.share);
 
-            // Şube payı: sadece pozitif primli şubelerin toplamına göre hesapla
-            const positiveBranches = Object.values(type.branches);
-            const positiveTypePrim = positiveBranches.reduce((s, b2) => b2.prim > 0 ? s + b2.prim : s, 0);
-            const branchRawShare = positiveTypePrim > 0 && branch.prim > 0 ? (branch.prim / positiveTypePrim) * 100 : 0;
+            // Şube payı = şubenin toplam primi / genel toplam prim
             return {
               ...branch,
-              share: Math.min(branchRawShare, 100),
+              share: baseTotalPrim !== 0 ? (branchTotal / baseTotalPrim) * 100 : 0,
               companies: companyRows,
             };
           })

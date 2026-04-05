@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Loader2, TrendingUp, AlertTriangle } from 'lucide-react';
+import { ChevronDown, ChevronRight, Loader2, TrendingUp } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
+import QuotaIndicator, { QuotaSummaryBadge } from './QuotaIndicator';
 
 const ShareBar = ({ share, color = 'primary' }) => {
   const absPct = Math.min(Math.abs(share), 100);
@@ -405,12 +406,7 @@ export default function ProductionShareTable({
                           </div>
                           <span className="font-bold text-foreground tracking-wide">{type.label.toLocaleUpperCase('tr-TR')}</span>
                           <span className="text-xs text-muted-foreground ml-1">({type.count})</span>
-                          {type.label === 'Trafik' && Object.values(companyTrafficInfo).some(i => i.isOverQuota) && (
-                            <Badge variant="destructive" className="text-[9px] py-0 px-1.5 h-4 gap-0.5 ml-2">
-                              <AlertTriangle className="w-3 h-3" />
-                              {Object.values(companyTrafficInfo).filter(i => i.isOverQuota).length} kota aşımı
-                            </Badge>
-                          )}
+                          {type.label === 'Trafik' && <QuotaSummaryBadge companyTrafficInfo={companyTrafficInfo} />}
                         </div>
                       </td>
                       <td className="py-4 px-4 text-right font-semibold tabular-nums">{mask(String(type.count))}</td>
@@ -446,13 +442,20 @@ export default function ProductionShareTable({
                           {isBranchExpanded(branchKey) && branch.companies.map((company, cIdx) => {
                             const cInfo = companyTrafficInfo[company.id];
                             const isOver = cInfo?.isOverQuota && type.label === 'Trafik';
+                            const isTrafikType = type.label === 'Trafik';
                             return (
-                            <tr key={`${branchKey}__${company.id}`} className={`group transition-colors ${isOver ? 'bg-red-50/60 hover:bg-red-50' : 'hover:bg-slate-50/60'}`}>
+                            <tr key={`${branchKey}__${company.id}`} className={`group transition-colors ${isOver ? 'bg-red-50/40 hover:bg-red-50/70' : 'hover:bg-slate-50/60'}`}>
                               <td className="py-2.5 px-4 pl-8 border-l-4 border-l-slate-200">
                                 <div className="flex items-center gap-2 pl-12">
-                                  {isOver ? <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" /> : <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />}
+                                  <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
                                   <span className={`text-xs font-medium ${isOver ? 'text-red-700' : 'text-foreground/70'}`}>{company.label.toLocaleUpperCase('tr-TR')}</span>
-                                  {isOver && <Badge variant="destructive" className="text-[9px] py-0 px-1.5 h-4 gap-0.5">KOTA AŞIMI %{cInfo.trafikOran.toFixed(1)} / %{cInfo.quota}</Badge>}
+                                  {isTrafikType && cInfo?.quota != null && (
+                                    <QuotaIndicator
+                                      trafikOran={cInfo.trafikOran}
+                                      quota={cInfo.quota}
+                                      companyName={company.label}
+                                    />
+                                  )}
                                 </div>
                               </td>
                               <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{mask(String(company.count))}</td>

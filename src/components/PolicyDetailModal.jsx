@@ -340,17 +340,25 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         : targetRecord;
 
       if (res.data?.success || res.data?.skipped) {
-        if (res.data?.skipped) {
-          toast.info(res.data.message || 'Eksik veri bulunamadı.');
-        } else {
-          toast.success('Yapay zeka analizi tamamlandı');
-        }
-
         if (onRefresh) await onRefresh();
         const updatedRecords = await entityAPI.filter({ id: currentRecordId }, null, 1);
         if (updatedRecords && updatedRecords.length > 0 && (!templateUsesLinkedRecord || !isTemplateMode)) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
+          if (res.data?.skipped) {
+            toast.info(res.data.message || 'Eksik veri bulunamadı.');
+          } else {
+            const extractedKeys = Object.keys(updatedRecords[0].extracted_data || {}).filter(k => !k.startsWith('_'));
+            const hasRealData = extractedKeys.some(k => {
+              const v = updatedRecords[0].extracted_data[k];
+              return v != null && v !== '' && v !== 'NULL' && k !== 'description';
+            });
+            if (hasRealData) {
+              toast.success('Yapay zeka analizi tamamlandı');
+            } else {
+              toast.warning('Analiz tamamlandı ancak PDF\'den veri çıkarılamadı. Şablonu kontrol edin veya yapay zeka notuna ipucu ekleyin.');
+            }
+          }
         } else if (isTemplateMode && refreshedTargetRecord) {
           const mergedTemplateRecord = {
             ...record,
@@ -440,13 +448,22 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         : targetRecord;
 
       if (res.data?.success || res.data?.skipped) {
-        toast.success('Yapay zeka analizi baştan yapılarak tüm veriler çekildi');
-
         if (onRefresh) await onRefresh();
         const updatedRecords = await entityAPI.filter({ id: currentRecordId }, null, 1);
         if (updatedRecords && updatedRecords.length > 0 && (!templateUsesLinkedRecord || !isTemplateMode)) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
+          // Check if data was actually extracted
+          const extractedKeys = Object.keys(updatedRecords[0].extracted_data || {}).filter(k => !k.startsWith('_'));
+          const hasRealData = extractedKeys.some(k => {
+            const v = updatedRecords[0].extracted_data[k];
+            return v != null && v !== '' && v !== 'NULL' && k !== 'description';
+          });
+          if (hasRealData) {
+            toast.success('Yapay zeka analizi baştan yapılarak veriler çekildi');
+          } else {
+            toast.warning('Analiz tamamlandı ancak PDF\'den veri çıkarılamadı. Şablonu kontrol edin veya yapay zeka notuna ipucu ekleyin.');
+          }
         } else if (isTemplateMode && refreshedTargetRecord) {
           const mergedTemplateRecord = {
             ...record,

@@ -239,7 +239,19 @@ export default function Policies() {
       });
       
       if (res.data?.success || res.data?.skipped) {
-        toast.success('Yapay zeka analizi baştan yapılarak tüm veriler çekildi');
+        // Verify that data was actually extracted
+        const refreshed = await base44.entities.PolicyRecord.filter({ id: record.id }, null, 1);
+        const extractedData = refreshed?.[0]?.extracted_data || {};
+        const extractedKeys = Object.keys(extractedData).filter(k => !k.startsWith('_'));
+        const hasRealData = extractedKeys.some(k => {
+          const v = extractedData[k];
+          return v != null && v !== '' && v !== 'NULL' && k !== 'description';
+        });
+        if (hasRealData) {
+          toast.success('Yapay zeka analizi tamamlandı');
+        } else {
+          toast.warning('Analiz tamamlandı ancak veriler çıkarılamadı. Şablonu veya yapay zeka notunu kontrol edin.');
+        }
       } else {
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
       }

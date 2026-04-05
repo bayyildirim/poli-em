@@ -396,6 +396,7 @@ export default function ProductionShareTable({
             <thead>
               <tr className="border-b-2 border-border">
                 <th className="py-3.5 px-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">Tür / Şube / Şirket</th>
+                <th className="py-3.5 px-4 text-center text-xs font-bold text-muted-foreground uppercase tracking-wider w-40">Kota</th>
                 <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-20">Adet</th>
                 <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
                 <th className="py-3.5 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Toplam Üretim</th>
@@ -406,13 +407,13 @@ export default function ProductionShareTable({
             <tbody className="divide-y divide-border/40">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-16 text-center">
+                  <td colSpan={7} className="py-16 text-center">
                    <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary" />
                   </td>
                 </tr>
               ) : typeRows.rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-sm text-muted-foreground">Gösterilecek üretim verisi yok</td>
+                  <td colSpan={7} className="py-12 text-center text-sm text-muted-foreground">Gösterilecek üretim verisi yok</td>
                 </tr>
               ) : (
                 typeRows.rows.map((type, typeIdx) => (
@@ -429,6 +430,7 @@ export default function ProductionShareTable({
                           {type.label === 'Trafik' && <QuotaSummaryBadge companyTrafficInfo={companyTrafficInfo} />}
                         </div>
                       </td>
+                      <td className="py-4 px-4"></td>
                       <td className="py-4 px-4 text-right font-semibold tabular-nums">{mask(String(type.count))}</td>
                       <td className="py-4 px-4 text-right font-bold tabular-nums">{mask(formatPrim(type.prim))}</td>
                       <td className="py-4 px-4 text-right font-bold tabular-nums text-muted-foreground">{mask(formatPrim(baseTotalPrim))}</td>
@@ -451,6 +453,7 @@ export default function ProductionShareTable({
                                 <span className="text-xs text-muted-foreground">({branch.count})</span>
                               </div>
                             </td>
+                            <td className="py-3 px-4"></td>
                             <td className="py-3 px-4 text-right font-medium tabular-nums">{mask(String(branch.count))}</td>
                             <td className="py-3 px-4 text-right font-semibold tabular-nums">{mask(formatPrim(branch.prim))}</td>
                             <td className="py-3 px-4 text-right font-semibold tabular-nums text-muted-foreground">{mask(formatPrim(branch.totalPrim))}</td>
@@ -471,14 +474,16 @@ export default function ProductionShareTable({
                                 <div className="flex items-center gap-2 pl-12">
                                   <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
                                   <span className={`text-xs font-medium ${isOver ? 'text-red-700' : 'text-foreground/70'}`}>{company.label.toLocaleUpperCase('tr-TR')}</span>
-                                  {isTrafikType && quotaVal != null && (
-                                    <QuotaIndicator
-                                      trafikOran={company.share}
-                                      quota={quotaVal}
-                                      companyName={company.label}
-                                    />
-                                  )}
                                 </div>
+                              </td>
+                              <td className="py-2.5 px-4 text-center">
+                                {isTrafikType && quotaVal != null && (
+                                  <QuotaIndicator
+                                    trafikOran={company.share}
+                                    quota={quotaVal}
+                                    companyName={company.label}
+                                  />
+                                )}
                               </td>
                               <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{mask(String(company.count))}</td>
                               <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{mask(formatPrim(company.prim))}</td>
@@ -504,6 +509,7 @@ export default function ProductionShareTable({
                       <span className="font-bold text-sm">Genel Toplam</span>
                     </div>
                   </td>
+                  <td className="py-4 px-4"></td>
                   <td className="py-4 px-4 text-right font-bold tabular-nums">{mask(String(filteredRecords.length))}</td>
                   <td className="py-4 px-4 text-right font-bold tabular-nums text-primary">{mask(formatPrim(totalPrim))}</td>
                   <td className="py-4 px-4 text-right font-bold tabular-nums text-muted-foreground">{mask(formatPrim(baseTotalPrim))}</td>

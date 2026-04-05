@@ -1002,6 +1002,7 @@ JSON:
       // Önce özel durumlar (birden fazla kelime kombinasyonu gerektiren)
       if (zeyilSourceNorm.includes('sigortalinindegismesinedeniyleiptal') || zeyilSourceNorm.includes('devirdendolayifesih') || zeyilSourceNorm.includes('satis')) return 'Satış';
       if (zeyilSourceNorm.includes('dainimurtein') && zeyilSourceNorm.includes('degis')) return 'Daini Mürtein Değişikliği';
+      if (zeyilSourceNorm.includes('menfaatbilgisi') && zeyilSourceNorm.includes('degis')) return 'Daini Mürtein Değişikliği';
 
       // Dinamik eşleştirme: zeyilTypeGroups'taki tüm ana türleri ve alias'larını kontrol et
       // Bu sayede yeni zeyil türü tanımlandığında kod değişikliği gerekmez

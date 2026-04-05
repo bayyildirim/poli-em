@@ -192,8 +192,6 @@ export default function ProductionShareTable({
       if (r.extraction_status !== 'completed') return false;
       if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
-      // Ana tür (getDashboardTypeName) null olanları dışla — tabloda gösterilmeyen kayıtları say
-      if (!getDashboardTypeName(r.policy_type_name)) return false;
 
       const recordDate = resolveRecordDate(r);
       if (startDate) {

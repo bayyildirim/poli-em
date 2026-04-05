@@ -312,6 +312,32 @@ export default function Dashboard() {
     }).sort((a, b) => b.prim - a.prim);
   }, [branches, records]);
 
+  // Filtered branch stats for the "Şube Bazlı Üretim" chart
+  const filteredBranchStats = useMemo(() => {
+    return branches.map(b => {
+      const branchRecords = records.filter(r => {
+        if (r.branch_id !== b.id || r.extraction_status !== 'completed') return false;
+        if (branchChartYear !== 'all' || branchChartMonth !== 'all') {
+          const d = getRecordDate(r);
+          if (!d) return false;
+          if (branchChartYear !== 'all' && d.getFullYear() !== Number(branchChartYear)) return false;
+          if (branchChartMonth !== 'all' && d.getMonth() !== Number(branchChartMonth)) return false;
+        }
+        return true;
+      });
+      return {
+        name: b.name,
+        count: branchRecords.length,
+        prim: branchRecords.reduce((s, r) => s + getPrimTRY(r), 0),
+        id: b.id
+      };
+    }).sort((a, b) => b.prim - a.prim);
+  }, [branches, records, branchChartYear, branchChartMonth]);
+
+  // Branch production chart filters
+  const [branchChartYear, setBranchChartYear] = useState('all');
+  const [branchChartMonth, setBranchChartMonth] = useState('all');
+
   // Monthly branch production chart data
   const currentYear = new Date().getFullYear();
   const [chartYear, setChartYear] = useState(String(currentYear));
@@ -853,22 +879,46 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-4 md:gap-6">
         {/* Branch Production Chart */}
         <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-2">
+          <CardHeader className="pb-2 gap-3">
             <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Şube Bazlı Üretim</CardTitle>
+            <div className="flex flex-wrap gap-2">
+              <Select value={branchChartYear} onValueChange={setBranchChartYear}>
+                <SelectTrigger className="w-28">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tüm Yıllar</SelectItem>
+                  {availableYears.map(y => (
+                    <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={branchChartMonth} onValueChange={setBranchChartMonth}>
+                <SelectTrigger className="w-36">
+                  <SelectValue placeholder="Ay" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tüm Aylar</SelectItem>
+                  {MONTHS_FULL.map((m, i) => (
+                    <SelectItem key={i} value={String(i)}>{m}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </CardHeader>
           <CardContent>
             {loading ? (
               <div className="flex items-center justify-center h-40"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
-            ) : branchStats.length === 0 ? (
+            ) : filteredBranchStats.length === 0 ? (
               <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
             ) : (
               <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={branchStats} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                <BarChart data={filteredBranchStats} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                   <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                   <YAxis tick={{ fontSize: 12 }} scale="sqrt" domain={[0, 'auto']} tickFormatter={(v) => hideNumbers ? '•••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
                   <Tooltip formatter={(v) => hideNumbers ? '•••••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
                   <Bar dataKey="prim" name="Brüt Prim" radius={[6, 6, 0, 0]} isAnimationActive={false}>
-                    {branchStats.map((_, i) => (
+                    {filteredBranchStats.map((_, i) => (
                       <Cell key={i} fill={COLORS[i % COLORS.length]} />
                     ))}
                   </Bar>

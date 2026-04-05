@@ -212,7 +212,7 @@ export default function ProductionShareTable({
       const branchId = r.branch_id || 'unknown';
       const key = `${companyId}__${branchId}`;
       if (!companyBranchTotals[key]) companyBranchTotals[key] = 0;
-      companyBranchTotals[key] += getPrimTRY(r);
+      companyBranchTotals[key] += Math.abs(getPrimTRY(r));
     });
 
     // Compute branch totals (across all types, respecting branch+company filters only) for branch share

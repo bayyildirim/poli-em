@@ -83,6 +83,11 @@ const resolveMappedZeyilType = (rawValue, zeyilTypeGroups = {}) => {
     return 'Poliçe';
   }
 
+  // Özel ifade eşleştirmeleri (zeyilTypeGroups'tan bağımsız sabit kurallar)
+  if (normalizedRawValue.includes('menfaatbilgisi') && normalizedRawValue.includes('degis')) {
+    return 'Daini Mürtein Değişikliği';
+  }
+
   // 1. Önce birebir eşleşme dene (tam isim)
   for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
     if (normalizeText(mainType) === normalizedRawValue) return mainType;
@@ -1032,17 +1037,24 @@ JSON:
     };
 
     const inferredZeyilType = inferZeyilType();
-    if (!zeyilAdiNorm || zeyilAdiNorm === 'police') {
+    
+    // Önce mevcut police_zeyil_adi'yi resolveMappedZeyilType ile eşleştirmeye çalış
+    const mappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
+    
+    if (mappedZeyilType && normalizeText(mappedZeyilType) !== 'police') {
+      // Doğrudan eşleşme bulundu (ör: "Bilgi Değişikliği" → ana tür)
+      normalizedData.police_zeyil_adi = mappedZeyilType;
+      zeyilAdiNorm = normalizeText(mappedZeyilType);
+    } else if (inferredZeyilType && normalizeText(inferredZeyilType) !== 'police') {
+      // Doğrudan eşleşme yok ama inferZeyilType kaynaklardan (zeyil_konusu, description vb.) bir tür çıkardı
+      normalizedData.police_zeyil_adi = inferredZeyilType;
+      zeyilAdiNorm = normalizeText(inferredZeyilType);
+    } else if (!zeyilAdiNorm || zeyilAdiNorm === 'police') {
+      // Hiçbir eşleşme yoksa ve mevcut değer boş/Poliçe ise, inferredZeyilType'ı kullan (Poliçe dahil)
       if (inferredZeyilType) {
         normalizedData.police_zeyil_adi = inferredZeyilType;
         zeyilAdiNorm = normalizeText(inferredZeyilType);
       }
-    }
-
-    const mappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
-    if (mappedZeyilType && normalizeText(mappedZeyilType) !== 'police') {
-      normalizedData.police_zeyil_adi = mappedZeyilType;
-      zeyilAdiNorm = normalizeText(mappedZeyilType);
     }
     
     // Satış mantığı sadece araç sigortalarında (Trafik, Kasko vb.) geçerli olsun

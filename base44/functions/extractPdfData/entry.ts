@@ -752,10 +752,22 @@ JSON:
     const currentZeyilRaw = existingData.police_zeyil_adi || '';
     const currentZeyilNorm = normalizeText(currentZeyilRaw);
     const currentIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(currentZeyilNorm);
-    const currentIsZeyil = !currentIsPolice && currentZeyilRaw;
+    // document_type "Zeyil" ise ama police_zeyil_adi boş/genel ise de zeyil olarak kabul et
+    const recordDocType = record.document_type || '';
+    const currentIsZeyilFromDocType = recordDocType === 'Zeyil';
+    const currentIsZeyil = (!currentIsPolice && currentZeyilRaw) || currentIsZeyilFromDocType;
     const currentMappedZeyilType = currentIsZeyil ? resolveMappedZeyilType(currentZeyilRaw, zeyilTypeGroups) : null;
-    const currentZeyilIsGeneric = currentIsZeyil && (!currentMappedZeyilType || normalizeText(currentMappedZeyilType) === 'zeyil') && (currentZeyilNorm === 'zeyil' || !currentMappedZeyilType);
-    const needsZeyilReclassification = currentZeyilIsGeneric && !hasMeaningfulValue(existingData.zeyil_konusu);
+    // Genel zeyil kontrolü: police_zeyil_adi boş, "Zeyil", veya map edilemiyorsa
+    const currentZeyilIsGeneric = currentIsZeyil && (
+      !currentZeyilRaw || 
+      currentZeyilNorm === 'zeyil' || 
+      (!currentMappedZeyilType || normalizeText(currentMappedZeyilType) === 'zeyil')
+    );
+    // record.zeyil_type de boşsa veya genel "Zeyil" ise reclassification gerekli
+    const recordZeyilType = record.zeyil_type || '';
+    const recordZeyilTypeNorm = normalizeText(recordZeyilType);
+    const recordZeyilTypeIsGeneric = !recordZeyilType || recordZeyilTypeNorm === 'zeyil';
+    const needsZeyilReclassification = currentZeyilIsGeneric && recordZeyilTypeIsGeneric && !hasMeaningfulValue(existingData.zeyil_konusu);
 
     // Zeyil türü belirsizse, zeyil_konusu ve police_zeyil_adi'yi zorla yeniden çıkar
     if (needsZeyilReclassification) {

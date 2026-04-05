@@ -185,10 +185,31 @@ export default function ProductionShareTable({
       typeMap[typeName].branches[branchId].companies[companyId].prim += prim;
     });
 
-    // Compute company totals per branch (across all types) — for company share calculation
+    // Compute company totals per branch (across ALL types, ignoring mainTypeFilter)
     // "KORU SİGORTA MERKEZ'de toplam 100K üretmiş, bunun %70'i Trafik" mantığı
     const companyBranchTotals = {};
-    filteredRecords.forEach((r) => {
+    records.filter((r) => {
+      if (r.extraction_status !== 'completed') return false;
+      if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
+      if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
+      // Ana tür (getDashboardTypeName) null olanları dışla — tabloda gösterilmeyen kayıtları say
+      if (!getDashboardTypeName(r.policy_type_name)) return false;
+
+      const recordDate = resolveRecordDate(r);
+      if (startDate) {
+        if (!recordDate) return false;
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+        if (recordDate < start) return false;
+      }
+      if (endDate) {
+        if (!recordDate) return false;
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        if (recordDate > end) return false;
+      }
+      return true;
+    }).forEach((r) => {
       const companyId = r.company_id || 'unknown';
       const branchId = r.branch_id || 'unknown';
       const key = `${companyId}__${branchId}`;

@@ -773,22 +773,40 @@ JSON:
       if (!skipZeyilType || skipDocumentType === null) {
         const skipSourceText = [skipZeyilRaw, existingData.description, existingData.zeyil_konusu].map(v => String(v || '')).join(' ');
         const skipSourceNorm = normalizeText(skipSourceText);
-        // Dinamik eşleştirme: zeyilTypeGroups'taki ana türleri ve alias'ları kontrol et
+
+        // Önce özel ifade eşleştirmeleri (sabit kurallar)
         let skipInferred = null;
-        for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
-          const mainTypeNorm = normalizeText(mainType);
-          if (mainTypeNorm && mainTypeNorm !== 'police' && mainTypeNorm !== 'police' && skipSourceNorm.includes(mainTypeNorm)) {
-            skipInferred = mainType;
-            break;
-          }
-          for (const alias of (aliases || [])) {
-            const aliasNorm = normalizeText(alias);
-            if (aliasNorm && skipSourceNorm.includes(aliasNorm)) {
+        if (skipSourceNorm.includes('sigortalinindegismesinedeniyleiptal') || skipSourceNorm.includes('devirdendolayifesih') || skipSourceNorm.includes('satis')) {
+          skipInferred = 'Satış';
+        } else if ((skipSourceNorm.includes('dainimurtein') && skipSourceNorm.includes('degis')) || (skipSourceNorm.includes('menfaatbilgisi') && skipSourceNorm.includes('degis'))) {
+          skipInferred = 'Daini Mürtein Değişikliği';
+        }
+
+        // Dinamik eşleştirme: zeyilTypeGroups'taki ana türleri ve alias'ları kontrol et
+        if (!skipInferred) {
+          for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
+            const mainTypeNorm = normalizeText(mainType);
+            if (mainTypeNorm && mainTypeNorm !== 'police' && skipSourceNorm.includes(mainTypeNorm)) {
               skipInferred = mainType;
               break;
             }
+            for (const alias of (aliases || [])) {
+              const aliasNorm = normalizeText(alias);
+              if (aliasNorm && skipSourceNorm.includes(aliasNorm)) {
+                skipInferred = mainType;
+                break;
+              }
+            }
+            if (skipInferred) break;
           }
-          if (skipInferred) break;
+        }
+
+        // Fallback anahtar kelimeler
+        if (!skipInferred) {
+          if (skipSourceNorm.includes('iade')) skipInferred = 'İade';
+          else if (skipSourceNorm.includes('tahakkuk')) skipInferred = 'Tahakkuk';
+          else if (skipSourceNorm.includes('iptal')) skipInferred = 'İptal';
+          else if (skipSourceNorm.includes('tecdit')) skipInferred = 'Tecdit';
         }
         if (skipInferred) {
           const skipInferredNorm = normalizeText(skipInferred);

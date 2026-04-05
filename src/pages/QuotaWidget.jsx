@@ -28,9 +28,9 @@ const getMainPolicyTypeName = (typeName = '') => {
 export default function QuotaWidget() {
   const [quotas] = useState(loadQuotas);
 
-  const { data: branches = [], isLoading: lb } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
-  const { data: companies = [], isLoading: lc } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
-  const { data: records = [], isLoading: lr } = useQuery({ queryKey: ['policyRecords'], queryFn: () => base44.entities.PolicyRecord.list('-created_date') });
+  const { data: branches = [], isLoading: lb } = useQuery({ queryKey: ['branches-widget'], queryFn: () => base44.entities.Branch.list() });
+  const { data: companies = [], isLoading: lc } = useQuery({ queryKey: ['companies-widget'], queryFn: () => base44.entities.Company.list() });
+  const { data: records = [], isLoading: lr } = useQuery({ queryKey: ['policyRecords-widget'], queryFn: () => base44.entities.PolicyRecord.list('-created_date') });
 
   const loading = lb || lc || lr;
 

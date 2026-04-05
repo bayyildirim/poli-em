@@ -770,7 +770,11 @@ JSON:
     const recordZeyilType = record.zeyil_type || '';
     const recordZeyilTypeNorm = normalizeText(recordZeyilType);
     const recordZeyilTypeIsGeneric = !recordZeyilType || recordZeyilTypeNorm === 'zeyil';
-    const needsZeyilReclassification = currentZeyilIsGeneric && recordZeyilTypeIsGeneric && !hasMeaningfulValue(existingData.zeyil_konusu);
+    // Reclassification gerekli: zeyil_type boş/genel VE (police_zeyil_adi de genel VEYA document_type "Zeyil" ama zeyil_type boş)
+    const needsZeyilReclassification = recordZeyilTypeIsGeneric && (
+      (currentZeyilIsGeneric && !hasMeaningfulValue(existingData.zeyil_konusu)) ||
+      (currentIsZeyilFromDocType && !recordZeyilType)
+    );
 
     // Zeyil türü belirsizse, zeyil_konusu ve police_zeyil_adi'yi zorla yeniden çıkar
     if (needsZeyilReclassification) {

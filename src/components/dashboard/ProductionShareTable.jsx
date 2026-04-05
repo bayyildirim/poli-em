@@ -284,12 +284,32 @@ export default function ProductionShareTable({
   }, [filteredRecords, records, getDashboardTypeName, getPrimTRY, baseTotalPrim, branchFilter, companyFilter, startDate, endDate, resolveRecordDate]);
 
   // Compute per-company traffic ratio for quota checks
+  // Use the same base filtered records (branch+company+date filters, no type filter) for traffic ratio
   const companyTrafficInfo = useMemo(() => {
     if (!trafficQuotas || Object.keys(trafficQuotas).length === 0) return {};
-    const completed = records.filter(r => r.extraction_status === 'completed');
+    const baseRecords = records.filter((r) => {
+      if (r.extraction_status !== 'completed') return false;
+      if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
+      if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
+
+      const recordDate = resolveRecordDate(r);
+      if (startDate) {
+        if (!recordDate) return false;
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+        if (recordDate < start) return false;
+      }
+      if (endDate) {
+        if (!recordDate) return false;
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        if (recordDate > end) return false;
+      }
+      return true;
+    });
     const info = {};
     companies.forEach(c => {
-      const companyRecs = completed.filter(r => r.company_id === c.id);
+      const companyRecs = baseRecords.filter(r => r.company_id === c.id);
       const totalPrim = companyRecs.reduce((sum, r) => sum + getPrimTRY(r), 0);
       const trafikPrim = companyRecs
         .filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik')
@@ -304,7 +324,7 @@ export default function ProductionShareTable({
       };
     });
     return info;
-  }, [records, companies, trafficQuotas, getPrimTRY, getDashboardTypeName]);
+  }, [records, companies, trafficQuotas, getPrimTRY, getDashboardTypeName, branchFilter, companyFilter, startDate, endDate, resolveRecordDate]);
 
   const toggleType = (key) => setExpandedTypes((prev) => ({ ...prev, [key]: !prev[key] }));
   const toggleBranch = (key) => setExpandedBranches((prev) => ({ ...prev, [key]: !prev[key] }));

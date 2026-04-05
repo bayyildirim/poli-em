@@ -312,6 +312,10 @@ export default function Dashboard() {
     }).sort((a, b) => b.prim - a.prim);
   }, [branches, records]);
 
+  // Branch production chart filters
+  const [branchChartYear, setBranchChartYear] = useState('all');
+  const [branchChartMonth, setBranchChartMonth] = useState('all');
+
   // Filtered branch stats for the "Şube Bazlı Üretim" chart
   const filteredBranchStats = useMemo(() => {
     return branches.map(b => {
@@ -333,10 +337,6 @@ export default function Dashboard() {
       };
     }).sort((a, b) => b.prim - a.prim);
   }, [branches, records, branchChartYear, branchChartMonth]);
-
-  // Branch production chart filters
-  const [branchChartYear, setBranchChartYear] = useState('all');
-  const [branchChartMonth, setBranchChartMonth] = useState('all');
 
   // Monthly branch production chart data
   const currentYear = new Date().getFullYear();

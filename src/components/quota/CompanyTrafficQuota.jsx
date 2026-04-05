@@ -4,23 +4,20 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, CheckCircle, Target, Loader2 } from 'lucide-react';
 
-const STORAGE_KEY = 'quotaTracking_trafficQuotas';
+export const QUOTA_STORAGE_KEY = 'quotaTracking_trafficQuotas';
 
-const loadQuotas = () => {
+export const loadQuotas = () => {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    return JSON.parse(localStorage.getItem(QUOTA_STORAGE_KEY) || '{}');
   } catch { return {}; }
 };
 
-const saveQuotas = (quotas) => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(quotas));
+export const saveQuotas = (quotas) => {
+  localStorage.setItem(QUOTA_STORAGE_KEY, JSON.stringify(quotas));
 };
 
-export default function CompanyTrafficQuota({ companies, records, getDashboardTypeName, getPrimTRY, loading, formatPrim, hideNumbers }) {
-  const [quotas, setQuotas] = useState(loadQuotas);
+export default function CompanyTrafficQuota({ companies, records, getDashboardTypeName, getPrimTRY, loading, formatPrim, hideNumbers, quotas, onQuotasChange }) {
   const mask = (val) => hideNumbers ? '•••••' : val;
-
-  useEffect(() => { saveQuotas(quotas); }, [quotas]);
 
   const companyData = useMemo(() => {
     const completed = records.filter(r => r.extraction_status === 'completed');
@@ -56,7 +53,7 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
 
   const handleQuotaChange = (companyId, value) => {
     const cleaned = value.replace(/[^0-9.,]/g, '');
-    setQuotas(prev => ({ ...prev, [companyId]: cleaned }));
+    onQuotasChange({ ...quotas, [companyId]: cleaned });
   };
 
   if (loading) {

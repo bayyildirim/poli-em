@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
-import CompanyTrafficQuota from '@/components/quota/CompanyTrafficQuota';
+import CompanyTrafficQuota, { loadQuotas, saveQuotas } from '@/components/quota/CompanyTrafficQuota';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
@@ -29,6 +29,12 @@ const getMainPolicyTypeName = (typeName = '') => {
 
 export default function QuotaTracking() {
   const [hideNumbers, setHideNumbers] = useState(false);
+  const [quotas, setQuotas] = useState(loadQuotas);
+
+  const handleQuotasChange = (newQuotas) => {
+    setQuotas(newQuotas);
+    saveQuotas(newQuotas);
+  };
 
   const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: loadingCompanies } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
@@ -119,6 +125,8 @@ export default function QuotaTracking() {
         loading={loading}
         formatPrim={formatPrim}
         hideNumbers={hideNumbers}
+        quotas={quotas}
+        onQuotasChange={handleQuotasChange}
       />
 
       <ProductionShareTable
@@ -131,6 +139,7 @@ export default function QuotaTracking() {
         formatPrim={formatPrim}
         hideNumbers={hideNumbers}
         getRecordDate={getRecordDate}
+        trafficQuotas={quotas}
       />
     </div>
   );

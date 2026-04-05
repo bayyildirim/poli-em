@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Loader2, TrendingUp } from 'lucide-react';
+import { ChevronDown, ChevronRight, Loader2, TrendingUp, AlertTriangle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -50,6 +50,7 @@ export default function ProductionShareTable({
   formatPrim,
   hideNumbers,
   getRecordDate,
+  trafficQuotas = {},
 }) {
   const resolveRecordDate = getRecordDate || ((record) => {
     const data = record?.extracted_data || {};
@@ -281,6 +282,29 @@ export default function ProductionShareTable({
     return { rows, branchTotals };
   }, [filteredRecords, records, getDashboardTypeName, getPrimTRY, baseTotalPrim, branchFilter, companyFilter, startDate, endDate, resolveRecordDate]);
 
+  // Compute per-company traffic ratio for quota checks
+  const companyTrafficInfo = useMemo(() => {
+    if (!trafficQuotas || Object.keys(trafficQuotas).length === 0) return {};
+    const completed = records.filter(r => r.extraction_status === 'completed');
+    const info = {};
+    companies.forEach(c => {
+      const companyRecs = completed.filter(r => r.company_id === c.id);
+      const totalPrim = companyRecs.reduce((sum, r) => sum + getPrimTRY(r), 0);
+      const trafikPrim = companyRecs
+        .filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik')
+        .reduce((sum, r) => sum + getPrimTRY(r), 0);
+      const trafikOran = totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0;
+      const quotaVal = parseFloat(trafficQuotas[c.id]);
+      const hasQuota = !isNaN(quotaVal) && quotaVal > 0;
+      info[c.id] = {
+        trafikOran,
+        quota: hasQuota ? quotaVal : null,
+        isOverQuota: hasQuota && trafikOran > quotaVal,
+      };
+    });
+    return info;
+  }, [records, companies, trafficQuotas, getPrimTRY, getDashboardTypeName]);
+
   const toggleType = (key) => setExpandedTypes((prev) => ({ ...prev, [key]: !prev[key] }));
   const toggleBranch = (key) => setExpandedBranches((prev) => ({ ...prev, [key]: !prev[key] }));
 
@@ -381,6 +405,12 @@ export default function ProductionShareTable({
                           </div>
                           <span className="font-bold text-foreground tracking-wide">{type.label.toLocaleUpperCase('tr-TR')}</span>
                           <span className="text-xs text-muted-foreground ml-1">({type.count})</span>
+                          {type.label === 'Trafik' && Object.values(companyTrafficInfo).some(i => i.isOverQuota) && (
+                            <Badge variant="destructive" className="text-[9px] py-0 px-1.5 h-4 gap-0.5 ml-2">
+                              <AlertTriangle className="w-3 h-3" />
+                              {Object.values(companyTrafficInfo).filter(i => i.isOverQuota).length} kota aşımı
+                            </Badge>
+                          )}
                         </div>
                       </td>
                       <td className="py-4 px-4 text-right font-semibold tabular-nums">{mask(String(type.count))}</td>
@@ -413,12 +443,16 @@ export default function ProductionShareTable({
                           </tr>
 
                           {/* Level 3: Companies under branch */}
-                          {isBranchExpanded(branchKey) && branch.companies.map((company, cIdx) => (
-                            <tr key={`${branchKey}__${company.id}`} className="group hover:bg-slate-50/60 transition-colors">
+                          {isBranchExpanded(branchKey) && branch.companies.map((company, cIdx) => {
+                            const cInfo = companyTrafficInfo[company.id];
+                            const isOver = cInfo?.isOverQuota && type.label === 'Trafik';
+                            return (
+                            <tr key={`${branchKey}__${company.id}`} className={`group transition-colors ${isOver ? 'bg-red-50/60 hover:bg-red-50' : 'hover:bg-slate-50/60'}`}>
                               <td className="py-2.5 px-4 pl-8 border-l-4 border-l-slate-200">
                                 <div className="flex items-center gap-2 pl-12">
-                                  <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
-                                  <span className="text-xs font-medium text-foreground/70">{company.label.toLocaleUpperCase('tr-TR')}</span>
+                                  {isOver ? <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" /> : <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />}
+                                  <span className={`text-xs font-medium ${isOver ? 'text-red-700' : 'text-foreground/70'}`}>{company.label.toLocaleUpperCase('tr-TR')}</span>
+                                  {isOver && <Badge variant="destructive" className="text-[9px] py-0 px-1.5 h-4 gap-0.5">KOTA AŞIMI %{cInfo.trafikOran.toFixed(1)} / %{cInfo.quota}</Badge>}
                                 </div>
                               </td>
                               <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{mask(String(company.count))}</td>
@@ -427,7 +461,8 @@ export default function ProductionShareTable({
                               <td className="py-2.5 px-4 text-right text-xs">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={company.share} />}</td>
                               <td className="py-2.5 px-4"><ShareBar share={company.share} color="slate" /></td>
                             </tr>
-                          ))}
+                            );
+                          })}
                         </React.Fragment>
                       );
                     })}

@@ -54,8 +54,8 @@ const AuthenticatedApp = () => {
         <Route path="/changelog" element={<ChangeLog />} />
         <Route path="/quota-tracking" element={<QuotaTracking />} />
         <Route path="/watcher" element={<WatcherSetup />} />
-        <Route path="/quota-widget" element={<QuotaWidget />} />
       </Route>
+      <Route path="/quota-widget" element={<QuotaWidget />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );

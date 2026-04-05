@@ -18,6 +18,7 @@ import WatcherSetup from './pages/WatcherSetup';
 import Reports from './pages/Reports';
 import ChangeLog from './pages/ChangeLog';
 import QuotaTracking from './pages/QuotaTracking';
+import QuotaWidget from './pages/QuotaWidget';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -53,6 +54,7 @@ const AuthenticatedApp = () => {
         <Route path="/changelog" element={<ChangeLog />} />
         <Route path="/quota-tracking" element={<QuotaTracking />} />
         <Route path="/watcher" element={<WatcherSetup />} />
+        <Route path="/quota-widget" element={<QuotaWidget />} />
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>

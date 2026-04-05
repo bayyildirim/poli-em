@@ -238,23 +238,28 @@ export default function ProductionShareTable({
       .map((type) => {
         const branchRows = Object.values(type.branches)
           .map((branch) => {
-            // Şirket payı = şirketin bu tür+şubedeki primi / bu tür+şubedeki toplam prim
-            const branchTypePrim = branch.prim;
-            const companyRows = Object.values(branch.companies)
+            // Şirket payı: sadece pozitif primli şirketlerin toplamına göre hesapla (negatifler %100'ü bozmasın)
+            const companiesList = Object.values(branch.companies);
+            const positiveBranchTypePrim = companiesList.reduce((s, c) => c.prim > 0 ? s + c.prim : s, 0);
+            const companyRows = companiesList
               .map((company) => {
+                const denominator = positiveBranchTypePrim || 1;
+                const rawShare = company.prim > 0 ? (company.prim / denominator) * 100 : 0;
                 return {
                   ...company,
-                  share: branchTypePrim > 0 ? (company.prim / branchTypePrim) * 100 : 0,
+                  share: Math.min(rawShare, 100),
                 };
               })
               .filter((c) => c.count > 0)
               .sort((a, b) => b.share - a.share);
 
-            // Şube payı = şubenin bu türdeki primi / bu türün toplam primi
-            const typePrim = type.prim;
+            // Şube payı: sadece pozitif primli şubelerin toplamına göre hesapla
+            const positiveBranches = Object.values(type.branches);
+            const positiveTypePrim = positiveBranches.reduce((s, b2) => b2.prim > 0 ? s + b2.prim : s, 0);
+            const branchRawShare = positiveTypePrim > 0 && branch.prim > 0 ? (branch.prim / positiveTypePrim) * 100 : 0;
             return {
               ...branch,
-              share: typePrim > 0 ? (branch.prim / typePrim) * 100 : 0,
+              share: Math.min(branchRawShare, 100),
               companies: companyRows,
             };
           })

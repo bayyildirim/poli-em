@@ -835,14 +835,14 @@ export default function Policies() {
     return 'text-slate-700';
   };
 
-  // Calculate positive premiums (non-cancelled)
-  const totalPositivePremium = records.reduce((sum, r) => {
+  // Calculate positive premiums (non-cancelled) — filtered
+  const totalPositivePremium = allFilteredAndSorted.reduce((sum, r) => {
     const primTRY = getPrimTRY(r);
     return primTRY > 0 ? sum + primTRY : sum;
   }, 0);
 
-  // Calculate cancelled premiums (negative)
-  const totalCancelledPremium = records.reduce((sum, r) => {
+  // Calculate cancelled premiums (negative) — filtered
+  const totalCancelledPremium = allFilteredAndSorted.reduce((sum, r) => {
     const primTRY = getPrimTRY(r);
     return primTRY < 0 ? sum + Math.abs(primTRY) : sum;
   }, 0);
@@ -874,13 +874,13 @@ export default function Policies() {
   };
 
   const statusCounts = {
-    completed: records.filter(r => r.extraction_status === 'completed').length,
-    pending: records.filter(r => r.extraction_status === 'pending').length,
-    processing: records.filter(r => r.extraction_status === 'processing').length,
-    failed: records.filter(r => r.extraction_status === 'failed').length,
-    pending_template: records.filter(r => r.extraction_status === 'pending_template').length,
-    pending_type: records.filter(r => r.extraction_status === 'pending_type').length,
-    incomplete: records.filter(r => r.extraction_status !== 'completed').length,
+    completed: allFilteredAndSorted.filter(r => r.extraction_status === 'completed').length,
+    pending: allFilteredAndSorted.filter(r => r.extraction_status === 'pending').length,
+    processing: allFilteredAndSorted.filter(r => r.extraction_status === 'processing').length,
+    failed: allFilteredAndSorted.filter(r => r.extraction_status === 'failed').length,
+    pending_template: allFilteredAndSorted.filter(r => r.extraction_status === 'pending_template').length,
+    pending_type: allFilteredAndSorted.filter(r => r.extraction_status === 'pending_type').length,
+    incomplete: allFilteredAndSorted.filter(r => r.extraction_status !== 'completed').length,
   };
 
   return (
@@ -1013,7 +1013,7 @@ export default function Policies() {
             </div>
             <div className="text-right">
               <p className="text-muted-foreground text-[10px] md:text-sm">Filtrelenen Kayıtlar</p>
-              <div className="text-lg md:text-2xl font-semibold text-foreground mt-0.5 flex justify-end">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : filteredAndSorted.length}</div>
+              <div className="text-lg md:text-2xl font-semibold text-foreground mt-0.5 flex justify-end">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : allFilteredAndSorted.length}</div>
             </div>
           </div>
 

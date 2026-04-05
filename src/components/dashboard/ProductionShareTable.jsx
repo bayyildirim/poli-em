@@ -64,8 +64,14 @@ export default function ProductionShareTable({
   const [branchFilter, setBranchFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
   const [mainTypeFilter, setMainTypeFilter] = useState('all');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [startDate, setStartDate] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-01-01`;
+  });
+  const [endDate, setEndDate] = useState(() => {
+    const now = new Date();
+    return now.toISOString().slice(0, 10);
+  });
   const [expandedTypes, setExpandedTypes] = useState({});
   const [expandedBranches, setExpandedBranches] = useState({});
 

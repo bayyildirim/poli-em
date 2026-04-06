@@ -161,12 +161,14 @@ Her öneri için:
 - Öncelik seviyesi: yüksek / orta / düşük
 
 Özellikle şunlara dikkat et:
-- Teminat kapsamında eksiklikler veya kısıtlamalar
-- Muafiyet koşullarının riskleri
+- Teminat kapsamında eksiklikler veya kısıtlamalar (teminat limitleri, tutarlar, yüzdeler)
+- Muafiyet koşullarının riskleri (muafiyet tutarları, oranları)
 - Özel şartlardaki dikkat edilecek hükümler
 - Genel iyileştirme önerileri
 
-ÖNEMLİ: Prim ve fiyat değerlendirmesi YAPMA. Prim tutarı hakkında yorum veya öneri üretme.
+ÖNEMLİ KURALLAR:
+- Prim ve fiyat değerlendirmesi YAPMA. Prim tutarı hakkında yorum veya öneri üretme.
+- Önerilerinde mümkün olduğunca RAKAMSAL VERİ kullan. Poliçedeki tutarları, limitleri, muafiyet yüzdelerini, teminat bedellerini doğrudan belirt. Örneğin "Manevi tazminat limiti 125.000 TL, bu sektör ortalamasının altında kalabilir" gibi somut ifadeler kullan.
 
 Poliçe Verileri:
 ${JSON.stringify(ed, null, 2)}

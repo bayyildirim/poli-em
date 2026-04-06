@@ -28,58 +28,104 @@ Deno.serve(async (req) => {
 
     const existingData = record.extracted_data || {};
 
-    const prompt = `Sen bir sigorta uzmanısın. Bu sigorta poliçesi PDF'ini analiz et ve aşağıdaki 5 bölümü Türkçe olarak döndür.
+    // Check which special fields already exist from extractPdfData
+    const hasTeminat = !!(existingData.teminatlar || existingData.teminat || existingData.teminat_bilgileri);
+    const hasMuafiyet = !!(existingData.muafiyet || existingData['muafi̇yet'] || existingData.muafiyetler);
+    const hasOzelSart = !!(existingData.ozel_sartlar || existingData['özel_şartlar'] || existingData['özel_sartlar']);
+    const hasIndirim = !!existingData.indirimler;
 
-1. **teminatlar**: Poliçedeki tüm teminat kalemleri, limitleri, tutarları ve kapsamları. Teminat yoksa "Bu poliçede teminat bilgisi bulunmamaktadır." yaz.
+    const allFieldsExist = hasTeminat && hasMuafiyet && hasOzelSart && hasIndirim;
 
-2. **muafiyet**: Tüm muafiyet oranları, tutarları, koşulları ve istisnaları. Muafiyet yoksa "Bu poliçede muafiyet bilgisi bulunmamaktadır." yaz.
+    // Build prompt for missing fields + suggestions
+    const missingParts = [];
+    const schemaProperties = {};
 
-3. **ozel_sartlar**: Tüm özel şartlar, ek klozlar, kısıtlamalar ve özel koşullar. Yoksa "Bu poliçede özel şart bulunmamaktadır." yaz.
+    if (!hasTeminat) {
+      missingParts.push('1. **teminatlar**: Poliçedeki tüm teminat kalemleri, limitleri, tutarları ve kapsamları. Teminat yoksa "Bu poliçede teminat bilgisi bulunmamaktadır." yaz.');
+      schemaProperties.teminatlar = { type: 'string', description: 'Teminat bilgileri metni' };
+    }
+    if (!hasMuafiyet) {
+      missingParts.push('2. **muafiyet**: Tüm muafiyet oranları, tutarları, koşulları ve istisnaları. Muafiyet yoksa "Bu poliçede muafiyet bilgisi bulunmamaktadır." yaz.');
+      schemaProperties.muafiyet = { type: 'string', description: 'Muafiyet bilgileri metni' };
+    }
+    if (!hasOzelSart) {
+      missingParts.push('3. **ozel_sartlar**: Tüm özel şartlar, ek klozlar, kısıtlamalar ve özel koşullar. Yoksa "Bu poliçede özel şart bulunmamaktadır." yaz.');
+      schemaProperties.ozel_sartlar = { type: 'string', description: 'Özel şartlar metni' };
+    }
+    if (!hasIndirim) {
+      missingParts.push('4. **indirimler**: Hasarsızlık indirimi, erken ödeme indirimi, süprim, kampanya indirimi vb. tüm prim ayarlamaları. Her kalem için oran (%) ve tutarı belirt. Yoksa "Bu poliçede indirim/süprim bilgisi bulunmamaktadır." yaz.');
+      schemaProperties.indirimler = { type: 'string', description: 'İndirim/süprim bilgileri metni' };
+    }
 
-4. **indirimler**: Hasarsızlık indirimi, erken ödeme indirimi, süprim, kampanya indirimi vb. tüm prim ayarlamaları. Her kalem için oran (%) ve tutarı belirt. Yoksa "Bu poliçede indirim/süprim bilgisi bulunmamaktadır." yaz.
+    // Always generate suggestions
+    schemaProperties.suggestions = {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          description: { type: 'string' },
+          priority: { type: 'string', enum: ['yüksek', 'orta', 'düşük'] }
+        }
+      }
+    };
 
-5. **suggestions**: Sigortalı/acente için dikkat edilmesi gereken önemli konular, riskler ve öneriler. Her öneri için:
-   - title: Kısa başlık
-   - description: Neden önemli, ne yapılmalı (mümkünse rakamsal veri kullan)
-   - priority: "yüksek", "orta" veya "düşük"
-   
-   ÖNEMLİ: Prim ve fiyat değerlendirmesi YAPMA. Teminat limitleri, muafiyet oranları gibi somut verilere odaklan.
+    const suggestionsPromptPart = `
+**suggestions**: Sigortalı/acente için dikkat edilmesi gereken önemli konular, riskler ve öneriler. Her öneri için:
+- title: Kısa başlık
+- description: Neden önemli, ne yapılmalı (mümkünse rakamsal veri kullan)
+- priority: "yüksek", "orta" veya "düşük"
+
+ÖNEMLİ: Prim ve fiyat değerlendirmesi YAPMA. Teminat limitleri, muafiyet oranları gibi somut verilere odaklan.`;
+
+    let prompt;
+    if (allFieldsExist) {
+      // All special fields already extracted — only generate suggestions based on existing data (NO PDF needed)
+      prompt = `Sen bir sigorta uzmanısın. Aşağıdaki sigorta poliçesi verilerini analiz et ve öneriler üret.
+
+${suggestionsPromptPart}
+
+Mevcut poliçe verileri:
+${JSON.stringify(existingData, null, 2)}
+
+JSON formatında döndür.`;
+      
+      console.log('[extractAllSpecialFields] Tüm özel alanlar mevcut — sadece suggestions üretiliyor (PDF gönderilmeden)');
+    } else {
+      prompt = `Sen bir sigorta uzmanısın. Bu sigorta poliçesi PDF'ini analiz et ve aşağıdaki bölümleri Türkçe olarak döndür.
+
+${missingParts.join('\n\n')}
+
+${suggestionsPromptPart}
 
 Mevcut poliçe verileri (bağlam için):
 ${JSON.stringify(existingData, null, 2)}
 
 JSON formatında döndür.`;
+      
+      console.log('[extractAllSpecialFields] Eksik alanlar:', missingParts.length, '- PDF ile LLM çağrısı yapılıyor');
+    }
 
-    const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
+    const llmParams = {
       prompt,
-      file_urls: [fileUrl],
       response_json_schema: {
         type: 'object',
-        properties: {
-          teminatlar: { type: 'string', description: 'Teminat bilgileri metni' },
-          muafiyet: { type: 'string', description: 'Muafiyet bilgileri metni' },
-          ozel_sartlar: { type: 'string', description: 'Özel şartlar metni' },
-          indirimler: { type: 'string', description: 'İndirim/süprim bilgileri metni' },
-          suggestions: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                title: { type: 'string' },
-                description: { type: 'string' },
-                priority: { type: 'string', enum: ['yüksek', 'orta', 'düşük'] }
-              }
-            }
-          }
-        }
+        properties: schemaProperties
       }
-    });
+    };
+
+    // Only send PDF if we need to extract missing fields
+    if (!allFieldsExist) {
+      llmParams.file_urls = [fileUrl];
+    }
+
+    const result = await base44.asServiceRole.integrations.Core.InvokeLLM(llmParams);
 
     if (!result) {
       return Response.json({ error: 'LLM yanıt vermedi' }, { status: 500 });
     }
 
-    // Extracted_data'ya kaydet
+    // Update extracted_data
     const updatedData = { ...existingData };
     
     if (result.teminatlar) updatedData.teminatlar = result.teminatlar;
@@ -92,11 +138,12 @@ JSON formatında döndür.`;
 
     return Response.json({
       success: true,
-      teminatlar: result.teminatlar || null,
-      muafiyet: result.muafiyet || null,
-      ozel_sartlar: result.ozel_sartlar || null,
-      indirimler: result.indirimler || null,
-      suggestions: result.suggestions || []
+      teminatlar: result.teminatlar || existingData.teminatlar || null,
+      muafiyet: result.muafiyet || existingData.muafiyet || null,
+      ozel_sartlar: result.ozel_sartlar || existingData['özel_şartlar'] || null,
+      indirimler: result.indirimler || existingData.indirimler || null,
+      suggestions: result.suggestions || [],
+      skipped_fields: allFieldsExist ? 'all (already extracted by extractPdfData)' : 'none'
     });
 
   } catch (error) {

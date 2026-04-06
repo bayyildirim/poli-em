@@ -146,8 +146,8 @@ export default function LLMUsageCard({ records = [], loading, mask }) {
                 <tr className="bg-purple-50/50">
                   <td className="py-2 px-3 font-mono font-semibold text-purple-700">extractAllSpecialFields</td>
                   <td className="py-2 px-3">"Tümünü Analiz Et" butonu</td>
-                  <td className="py-2 px-3 text-center font-extrabold text-purple-700">1</td>
-                  <td className="py-2 px-3 text-muted-foreground">Teminat + Muafiyet + Özel Şart + İndirim + Öneri — tek çağrı</td>
+                  <td className="py-2 px-3 text-center font-extrabold text-purple-700">0~1</td>
+                  <td className="py-2 px-3 text-muted-foreground">Özel alanlar extractPdfData'dan geldiyse sadece öneri üretir (PDF göndermez). Eksik alan varsa 1 çağrı yapar.</td>
                 </tr>
                 <tr className="bg-amber-50/50">
                   <td className="py-2 px-3 font-mono font-semibold text-amber-700">extractSpecialField</td>
@@ -210,8 +210,8 @@ export default function LLMUsageCard({ records = [], loading, mask }) {
                 </tr>
                 <tr>
                   <td className="py-2 px-3 font-medium">Yükleme + "Tümünü Analiz Et"</td>
-                  <td className="py-2 px-3 text-muted-foreground">extractPdfData → extractAllSpecialFields</td>
-                  <td className="py-2 px-3 text-center font-extrabold">2</td>
+                  <td className="py-2 px-3 text-muted-foreground">extractPdfData → extractAllSpecialFields (sadece öneri)</td>
+                  <td className="py-2 px-3 text-center font-extrabold">1+1</td>
                 </tr>
                 <tr>
                   <td className="py-2 px-3 font-medium">Yükleme + Tekil "PDF'den Çek" ×3</td>

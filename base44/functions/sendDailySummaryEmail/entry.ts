@@ -184,17 +184,38 @@ Kısa ve öz yaz, madde madde listele. Türkçe yaz.`,
       // AI hatası olursa mail yine gönderilsin, sadece bu bölüm atlanır
     }
 
-    // Detaylı bilgiler (muafiyet, özel şartlar, teminatlar)
-    const detailSections = rows.map((r, i) => `
-      <div style="margin-bottom: 20px; padding: 16px; background: #f8fafc; border-radius: 8px; border-left: 4px solid #1e40af;">
-        <h4 style="margin: 0 0 8px 0; color: #1e40af; font-size: 14px;">${i + 1}. ${r.company} - ${r.type} - ${r.sigortali}</h4>
-        <table style="width: 100%; font-size: 12px;">
-          <tr><td style="color: #64748b; padding: 3px 0; width: 120px;">Muafiyet:</td><td style="padding: 3px 0;">${r.muafiyet}</td></tr>
-          <tr><td style="color: #64748b; padding: 3px 0;">Özel Şartlar:</td><td style="padding: 3px 0;">${r.ozelSartlar}</td></tr>
-          <tr><td style="color: #64748b; padding: 3px 0;">Teminatlar:</td><td style="padding: 3px 0;">${typeof r.teminatlar === 'object' ? JSON.stringify(r.teminatlar, null, 2) : r.teminatlar}</td></tr>
-        </table>
-      </div>
-    `).join('');
+    // Detaylı bilgiler (extracted_data'dan anlamlı alanlar)
+    const detailSections = emailWorthy.map((r, i) => {
+      const ed = r.extracted_data || {};
+      const row = rows[i];
+      const detailRows = [];
+      
+      const addRow = (label, value) => {
+        if (value && value !== '-' && value !== 'null' && value !== 'undefined') {
+          detailRows.push(`<tr><td style="color: #64748b; padding: 3px 0; width: 140px; vertical-align: top;">${label}:</td><td style="padding: 3px 0;">${value}</td></tr>`);
+        }
+      };
+
+      addRow('Poliçe No', row.policeNo);
+      addRow('Sigortalı', row.sigortali);
+      addRow('Başlangıç', ed.baslangic_tarihi);
+      addRow('Tanzim Tarihi', ed.tanzim_tarihi);
+      addRow('Plaka', ed.plaka || ed.arac_plaka);
+      addRow('Brüt Prim', `${row.brutPrim} ${row.paraBirimi}`);
+      addRow('Açıklama', ed.description);
+      addRow('Muafiyet', ed.muafiyet || ed['muafi̇yet'] || ed.muafiyetler);
+      addRow('Özel Şartlar', ed.ozel_sartlar || ed['özel_şartlar'] || ed['özel_sartlar']);
+      addRow('Teminatlar', typeof (ed.teminatlar || ed.teminat || ed.teminat_bilgileri) === 'object' ? JSON.stringify(ed.teminatlar || ed.teminat || ed.teminat_bilgileri) : (ed.teminatlar || ed.teminat || ed.teminat_bilgileri));
+
+      return `
+        <div style="margin-bottom: 16px; padding: 14px; background: #f8fafc; border-radius: 8px; border-left: 4px solid #1e40af;">
+          <h4 style="margin: 0 0 8px 0; color: #1e40af; font-size: 14px;">${i + 1}. ${row.company} - ${row.type} - ${row.sigortali}</h4>
+          <table style="width: 100%; font-size: 12px;">
+            ${detailRows.join('')}
+          </table>
+        </div>
+      `;
+    }).join('');
 
     const htmlBody = `
       <div style="font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto;">

@@ -188,32 +188,40 @@ JSON formatında döndür.`,
           </div>
         ) : (
           <div className="space-y-3 mt-2">
-            {/* Regular fields first — table style */}
-            <div className="border-2 border-slate-200 bg-slate-50 rounded-lg overflow-hidden">
-              <div className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-200 bg-slate-100">
-                <FileText className="w-4 h-4 text-slate-600" />
-                <span className="text-sm font-bold text-slate-700">Poliçe Bilgileri</span>
+            {/* Regular fields first — panel style matching special groups */}
+            <div className="border-2 border-slate-300 bg-slate-50 rounded-lg p-4 space-y-3">
+              <div className="flex items-center gap-2 mb-1">
+                <FileText className="w-4 h-4 text-slate-700" />
+                <span className="text-sm font-bold text-slate-800">Poliçe Bilgileri</span>
                 <Badge variant="secondary" className="text-[10px] ml-auto">
                   {entries.filter(([key]) => !highlightFields.has(key)).length} alan
                 </Badge>
               </div>
               {entries.filter(([key]) => !highlightFields.has(key)).length > 0 ? (
-                <table className="w-full text-sm">
-                  <tbody>
-                    {entries
-                      .filter(([key]) => !highlightFields.has(key))
-                      .map(([key, val], idx) => {
-                        const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-                        const displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
-                        return (
-                          <tr key={key} className={idx % 2 === 0 ? 'bg-white/60' : 'bg-slate-50/60'}>
-                            <td className="px-4 py-2 text-xs text-slate-500 font-semibold w-[140px] align-top">{label}</td>
-                            <td className="px-4 py-2 text-sm text-slate-900 font-medium break-all">{displayVal.length > 300 ? displayVal.slice(0, 300) + '...' : displayVal}</td>
-                          </tr>
-                        );
-                      })}
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto rounded-md border border-current/10">
+                  <table className="w-full text-xs table-fixed">
+                    <thead>
+                      <tr className="bg-black/5">
+                        <th className="px-3 py-2 text-left font-semibold text-slate-800 w-[35%]">Alan</th>
+                        <th className="px-3 py-2 text-left font-semibold text-slate-800">Değer</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {entries
+                        .filter(([key]) => !highlightFields.has(key))
+                        .map(([key, val], idx) => {
+                          const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                          const displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
+                          return (
+                            <tr key={key} className={idx % 2 === 0 ? 'bg-white/50' : 'bg-black/[0.02]'}>
+                              <td className="px-3 py-1.5 text-slate-600 font-medium break-words">{label}</td>
+                              <td className="px-3 py-1.5 font-medium text-slate-900 break-words">{displayVal.length > 300 ? displayVal.slice(0, 300) + '...' : displayVal}</td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
               ) : (
                 <p className="text-sm text-muted-foreground text-center py-4">Çıkarılmış veri yok</p>
               )}

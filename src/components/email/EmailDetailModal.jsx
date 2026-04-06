@@ -200,12 +200,6 @@ JSON formatında döndür.`,
               {entries.filter(([key]) => !highlightFields.has(key)).length > 0 ? (
                 <div className="overflow-x-auto rounded-md border border-current/10">
                   <table className="w-full text-xs table-fixed">
-                    <thead>
-                      <tr className="bg-black/5">
-                        <th className="px-3 py-2 text-left font-semibold text-slate-800 w-[35%]">Alan</th>
-                        <th className="px-3 py-2 text-left font-semibold text-slate-800">Değer</th>
-                      </tr>
-                    </thead>
                     <tbody>
                       {entries
                         .filter(([key]) => !highlightFields.has(key))

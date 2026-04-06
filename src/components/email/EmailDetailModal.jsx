@@ -133,13 +133,13 @@ JSON formatında döndür.`,
         }
       });
       const newSuggestions = res?.suggestions || [];
-      setSuggestions(newSuggestions);
-      // Save to extracted_data so it persists
+      // Save to DB FIRST so it persists even if modal closes
       if (rec?.id && newSuggestions.length > 0) {
         const updatedData = { ...rec.extracted_data, _suggestions: newSuggestions };
         await base44.entities.PolicyRecord.update(rec.id, { extracted_data: updatedData });
         setPolicyRecord(prev => prev ? { ...prev, extracted_data: updatedData } : prev);
       }
+      setSuggestions(newSuggestions);
     } catch (err) {
       console.error('Suggestion error:', err);
       setSuggestions([]);

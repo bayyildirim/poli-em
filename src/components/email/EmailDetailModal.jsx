@@ -112,11 +112,10 @@ export default function EmailDetailModal({ log, open, onClose }) {
           </div>
         ) : (
           <div className="space-y-3 mt-2">
-            {/* Special group toggle buttons */}
+            {/* Special group toggle buttons — always visible */}
             <div className="flex flex-wrap gap-2">
               {specialGroups.map(group => {
                 const hasData = entries.some(([key]) => group.keys.has(key));
-                if (!hasData) return null;
                 const Icon = group.icon;
                 const isActive = expandedGroup === group.id;
                 return (
@@ -124,11 +123,12 @@ export default function EmailDetailModal({ log, open, onClose }) {
                     key={group.id}
                     size="sm"
                     variant={isActive ? 'default' : 'outline'}
-                    className="gap-1.5 text-xs"
+                    className={`gap-1.5 text-xs ${!hasData ? 'opacity-60 border-dashed' : ''}`}
                     onClick={() => setExpandedGroup(isActive ? null : group.id)}
                   >
                     <Icon className="w-3.5 h-3.5" />
                     {group.label}
+                    {!hasData && <span className="text-[10px] opacity-70">(yok)</span>}
                     {isActive && <X className="w-3 h-3 ml-1" />}
                   </Button>
                 );
@@ -140,11 +140,22 @@ export default function EmailDetailModal({ log, open, onClose }) {
               const group = specialGroups.find(g => g.id === expandedGroup);
               if (!group) return null;
               const groupEntries = entries.filter(([key]) => group.keys.has(key));
-              if (groupEntries.length === 0) return null;
+              const Icon = group.icon;
+              if (groupEntries.length === 0) {
+                return (
+                  <div className="border-2 border-red-200 bg-red-50 rounded-lg p-4">
+                    <div className="flex items-center gap-2">
+                      <Icon className="w-4 h-4 text-red-500" />
+                      <span className="text-sm font-bold text-red-700">{group.label}</span>
+                    </div>
+                    <p className="text-sm text-red-600 mt-2 italic">Bu poliçede {group.label.toLowerCase()} verisi bulunamadı.</p>
+                  </div>
+                );
+              }
               return (
                 <div className="border-2 border-amber-300 bg-amber-50 rounded-lg p-4 space-y-3">
                   <div className="flex items-center gap-2 mb-1">
-                    <group.icon className="w-4 h-4 text-amber-700" />
+                    <Icon className="w-4 h-4 text-amber-700" />
                     <span className="text-sm font-bold text-amber-800">{group.label}</span>
                   </div>
                   {groupEntries.map(([key, val]) => {

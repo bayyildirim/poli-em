@@ -7,6 +7,17 @@ import { Loader2, Shield, FileText, AlertTriangle, X } from 'lucide-react';
 
 const skipFields = new Set(['_auto_assigned_document_type', 'police_zeyil_adi']);
 
+// Duplicate field groups — only the first found key is shown
+const duplicateGroups = [
+  ['adi_soyadi', 'sigortali_adi', 'ad_soyad'],
+  ['plaka', 'arac_plaka'],
+  ['brüt_prim', 'prim', 'prim_tutarı'],
+  ['police_no', 'policeno', 'poli̇çe_no'],
+  ['muafiyet', 'muafi̇yet', 'muafiyetler'],
+  ['ozel_sartlar', 'özel_şartlar', 'özel_sartlar'],
+  ['teminatlar', 'teminat', 'teminat_bilgileri'],
+];
+
 const knownLabels = {
   police_no: 'Poliçe No',
   adi_soyadi: 'Sigortalı',
@@ -64,11 +75,20 @@ export default function EmailDetailModal({ log, open, onClose }) {
   }, [open, log?.policy_record_id]);
 
   const ed = policyRecord?.extracted_data || {};
-  const entries = Object.entries(ed).filter(([key, val]) => {
-    if (skipFields.has(key)) return false;
-    if (val === null || val === undefined || val === 'null' || val === 'undefined' || val === '') return false;
-    return true;
-  });
+  const entries = (() => {
+    const shown = new Set();
+    return Object.entries(ed).filter(([key, val]) => {
+      if (skipFields.has(key)) return false;
+      if (val === null || val === undefined || val === 'null' || val === 'undefined' || val === '') return false;
+      // Check if another key from the same duplicate group was already shown
+      const group = duplicateGroups.find(g => g.includes(key));
+      if (group) {
+        if (group.some(k => shown.has(k))) return false;
+      }
+      shown.add(key);
+      return true;
+    });
+  })();
 
   return (
     <Dialog open={open} onOpenChange={onClose}>

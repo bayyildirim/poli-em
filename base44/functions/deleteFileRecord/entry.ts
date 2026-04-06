@@ -65,16 +65,32 @@ Deno.serve(async (req) => {
       return Response.json({ message: 'Kayıt bulunamadı', deleted: false });
     }
 
-    // Kaydı sil
+    const recordId = records[0].id;
+
+    // İlgili EmailLog kayıtlarını bul ve sil
+    const emailLogs = await withRateLimitRetry(
+      () => base44ServiceRole.entities.EmailLog.filter({ policy_record_id: recordId }),
+      'EmailLog lookup'
+    );
+
+    for (const log of emailLogs) {
+      await withRateLimitRetry(
+        () => base44ServiceRole.entities.EmailLog.delete(log.id),
+        'EmailLog delete'
+      );
+    }
+
+    // PolicyRecord kaydını sil
     await withRateLimitRetry(
-      () => base44ServiceRole.entities.PolicyRecord.delete(records[0].id),
+      () => base44ServiceRole.entities.PolicyRecord.delete(recordId),
       'File record delete'
     );
 
     return Response.json({ 
-      message: `${file_name} kaydı silindi`, 
+      message: `${file_name} kaydı ve ${emailLogs.length} email logu silindi`, 
       deleted: true,
-      record_id: records[0].id
+      record_id: recordId,
+      deleted_email_logs: emailLogs.length
     });
   } catch (error) {
     console.error('deleteFileRecord error:', error);

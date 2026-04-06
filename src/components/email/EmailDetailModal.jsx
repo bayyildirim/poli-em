@@ -93,7 +93,7 @@ export default function EmailDetailModal({ log, open, onClose }) {
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-base font-bold">
             {log?.company_name || '-'} — {log?.policy_type_name || '-'}
@@ -195,8 +195,111 @@ export default function EmailDetailModal({ log, open, onClose }) {
 
               const formatContent = (val) => {
                 const raw = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
-                // Split into lines/bullets
-                const lines = raw.split(/\n|(?:^|\n)\s*[-•*]\s*|(?:^|\n)\s*\d+[.)]\s*/g)
+
+                // Try to detect markdown-style table (pipes)
+                const tableMatch = raw.match(/\|[^\n]+\|/g);
+                const hasTable = tableMatch && tableMatch.length >= 2;
+
+                // Try to detect sections with ### headers
+                const sections = raw.split(/(?=###\s)/).filter(s => s.trim());
+                const hasMarkdownSections = sections.length > 1;
+
+                // Parse table rows
+                const renderTable = (text) => {
+                  const rows = text.split(/\\n|\n/).filter(r => r.includes('|'));
+                  if (rows.length < 2) return null;
+                  const parseRow = (r) => r.split('|').map(c => c.trim()).filter(c => c && !c.match(/^[-:]+$/));
+                  const header = parseRow(rows[0]);
+                  const isSeparator = (r) => r.replace(/[\s|:-]/g, '').length === 0;
+                  const dataRows = rows.slice(1).filter(r => !isSeparator(r)).map(parseRow);
+                  if (header.length === 0 || dataRows.length === 0) return null;
+                  return (
+                    <div className="overflow-x-auto rounded-lg border border-slate-200">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="bg-slate-100">
+                            {header.map((h, i) => (
+                              <th key={i} className="px-3 py-2 text-left font-semibold text-slate-700 border-b border-slate-200">{h}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {dataRows.map((row, i) => (
+                            <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                              {header.map((_, j) => (
+                                <td key={j} className="px-3 py-2 text-slate-700 border-b border-slate-100">{row[j] || '-'}</td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                };
+
+                // Parse into sections
+                if (hasMarkdownSections) {
+                  return (
+                    <div className="space-y-4">
+                      {sections.map((section, si) => {
+                        const headerMatch = section.match(/^###\s*(.+)/);
+                        const title = headerMatch ? headerMatch[1].trim() : null;
+                        const body = headerMatch ? section.slice(headerMatch[0].length).trim() : section.trim();
+
+                        const tableInSection = body.match(/\|[^\n]+\|/g);
+                        const sectionHasTable = tableInSection && tableInSection.length >= 2;
+
+                        const bulletLines = body.split(/\\n|\n|\*\s+/)
+                          .map(l => l.replace(/^\*+\s*/, '').trim())
+                          .filter(l => l.length > 0 && !l.match(/^\|/) && !l.match(/^[-:]+$/));
+
+                        return (
+                          <div key={si}>
+                            {title && <h4 className={`text-xs font-bold ${colors.title} uppercase tracking-wide mb-2`}>{title.replace(/\*+/g, '')}</h4>}
+                            {sectionHasTable && renderTable(body)}
+                            {bulletLines.length > 0 && (
+                              <ul className="space-y-1.5 mt-2">
+                                {bulletLines.map((line, i) => (
+                                  <li key={i} className="flex items-start gap-2">
+                                    <span className={`w-1.5 h-1.5 rounded-full ${colors.bullet} mt-1.5 shrink-0`} />
+                                    <span className={`text-sm ${colors.text} leading-relaxed`}>{line.replace(/\*+/g, '')}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                }
+
+                // Simple table without sections
+                if (hasTable) {
+                  const tableEl = renderTable(raw);
+                  const nonTableLines = raw.split(/\\n|\n/)
+                    .filter(l => !l.includes('|') && !l.match(/^[-:]+$/) && l.trim())
+                    .map(l => l.replace(/^\*+\s*/, '').trim())
+                    .filter(l => l.length > 0);
+                  return (
+                    <div className="space-y-3">
+                      {tableEl}
+                      {nonTableLines.length > 0 && (
+                        <ul className="space-y-1.5">
+                          {nonTableLines.map((line, i) => (
+                            <li key={i} className="flex items-start gap-2">
+                              <span className={`w-1.5 h-1.5 rounded-full ${colors.bullet} mt-1.5 shrink-0`} />
+                              <span className={`text-sm ${colors.text} leading-relaxed`}>{line.replace(/\*+/g, '')}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                }
+
+                // Plain text — split into bullets
+                const lines = raw.split(/\\n|\n|\*\s+|(?:^|\n)\s*[-•]\s*|(?:^|\n)\s*\d+[.)]\s*/g)
                   .map(l => l.trim())
                   .filter(l => l.length > 0);
                 if (lines.length <= 1) return <p className={`text-sm ${colors.text} leading-relaxed`}>{raw}</p>;
@@ -205,7 +308,7 @@ export default function EmailDetailModal({ log, open, onClose }) {
                     {lines.map((line, i) => (
                       <li key={i} className="flex items-start gap-2">
                         <span className={`w-1.5 h-1.5 rounded-full ${colors.bullet} mt-1.5 shrink-0`} />
-                        <span className={`text-sm ${colors.text} leading-relaxed`}>{line}</span>
+                        <span className={`text-sm ${colors.text} leading-relaxed`}>{line.replace(/\*+/g, '')}</span>
                       </li>
                     ))}
                   </ul>

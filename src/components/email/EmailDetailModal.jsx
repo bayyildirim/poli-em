@@ -60,6 +60,7 @@ export default function EmailDetailModal({ log, open, onClose }) {
   const [policyRecord, setPolicyRecord] = useState(null);
   const [loading, setLoading] = useState(false);
   const [expandedGroup, setExpandedGroup] = useState(null);
+  const [extracting, setExtracting] = useState(null); // which group is being extracted
 
   useEffect(() => {
     if (!open || !log?.policy_record_id) {
@@ -141,6 +142,8 @@ export default function EmailDetailModal({ log, open, onClose }) {
               if (!group) return null;
               const groupEntries = entries.filter(([key]) => group.keys.has(key));
               const Icon = group.icon;
+              const isExtracting = extracting === group.id;
+
               if (groupEntries.length === 0) {
                 return (
                   <div className="border-2 border-red-200 bg-red-50 rounded-lg p-4">
@@ -149,6 +152,37 @@ export default function EmailDetailModal({ log, open, onClose }) {
                       <span className="text-sm font-bold text-red-700">{group.label}</span>
                     </div>
                     <p className="text-sm text-red-600 mt-2 italic">Bu poliçede {group.label.toLowerCase()} verisi bulunamadı.</p>
+                    {policyRecord?.file_url && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mt-3 gap-1.5 text-xs border-red-300 text-red-700 hover:bg-red-100"
+                        disabled={isExtracting}
+                        onClick={async () => {
+                          setExtracting(group.id);
+                          try {
+                            const res = await base44.functions.invoke('extractSpecialField', {
+                              policy_record_id: policyRecord.id,
+                              field_type: group.id,
+                            });
+                            if (res.data?.found && res.data?.data) {
+                              const fieldKey = group.id === 'ozel_sartlar' ? 'özel_şartlar' : group.id;
+                              setPolicyRecord(prev => ({
+                                ...prev,
+                                extracted_data: { ...(prev.extracted_data || {}), [fieldKey]: res.data.data }
+                              }));
+                            }
+                          } catch (err) {
+                            console.error('Extract error:', err);
+                          } finally {
+                            setExtracting(null);
+                          }
+                        }}
+                      >
+                        {isExtracting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
+                        {isExtracting ? 'PDF analiz ediliyor...' : 'PDF\'den Çek'}
+                      </Button>
+                    )}
                   </div>
                 );
               }

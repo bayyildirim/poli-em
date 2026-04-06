@@ -56,7 +56,15 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
     return unsubscribe;
   }, [cutoff]);
 
-  const recentRecords = records.slice(0, 15);
+  // İptal/Satış (negatif prim) poliçeleri yeni eklenenlerde gösterme
+  const recentRecords = records.filter(r => {
+    if (r.extraction_status !== 'completed') return true;
+    const zeyilAdi = String(r.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR');
+    if (zeyilAdi.includes('iptal') || zeyilAdi.includes('satış') || zeyilAdi.includes('satis')) return false;
+    const prim = getPrimTRY(r);
+    if (prim < 0) return false;
+    return true;
+  }).slice(0, 15);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '-';

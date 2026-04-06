@@ -498,25 +498,88 @@ Deno.serve(async (req) => {
         policyType.extraction_fields = STANDARD_EXTRACTION_FIELDS;
       }
     } else {
-      // Auto-detect company and policy type from PDF, and ALWAYS get document_title
-      
-      // Build indexed lists for LLM to pick by ID (avoids string matching issues)
-      const companiesIndexed = companies.map((c, i) => ({ idx: i + 1, id: c.id, name: c.name }));
+      // ===== BİRLEŞİK TEK LLM ÇAĞRISI: Şirket/tür tespiti + alan çıkarımı =====
+      // Önceki 2 ayrı LLM çağrısı yerine hepsini tek seferde yapıyoruz.
 
+      const companiesIndexed = companies.map((c, i) => ({ idx: i + 1, id: c.id, name: c.name }));
       const companiesList = companiesIndexed.map(c => `${c.idx}. [ID:${c.id}] ${c.name}`).join('\n');
       const categoriesList = globalCategories.map((c, i) => `${i + 1}. ${c}`).join('\n');
 
-      const detectionPrompt = `Sigorta poliçesi PDF'inden sadece şu 3 bilgiyi çıkar:
-1. Şirket: listedeki eşleşen şirket varsa ID döndür, yoksa company_name yaz.
-2. Ana tür: sadece "İzin Verilen Ana Türler" listesinden en yakın olanı seç. Özellikle "Konut", "DASK", "Zorunlu Deprem", "Sağlık", "Kasko", "Trafik", "İşyeri" gibi ürün adlarını başlık ve içerikten yakala. Eğer belgede "Zorunlu Deprem Sigortası" geçiyorsa ana tür büyük ihtimalle DASK veya Konut grubudur; listede hangisi varsa onu seç.
-3. Belge başlığı: başlıkta yazanı aynen döndür; başlıkta olmayan açıklama ekleme.
+      // Standart alanlar her zaman kullanılıyor — fields'i hemen ayarla
+      fields = STANDARD_EXTRACTION_FIELDS;
 
-Kurallar:
-- Liste dışında ana tür yazma.
-- Önce belge başlığını ve şirket adını oku, sonra ürün/poliçe adından ana türü eşleştir.
-- "Poliçe", "Sigorta Poliçesi", "Yenileme", "Teklif" gibi genel kelimeleri ana tür sanma.
-- Eşleşme zayıfsa null döndür, ama açık ürün adı varsa mutlaka en yakın ana türü seç.
-- Kısa düşün, sadece istenen alanları döndür.
+      const existingDataForCombined = normalizeExistingExtractedData(record.extracted_data || {});
+      if (rerun_batch_id) delete existingDataForCombined['description'];
+      if (force_reextract_all) {
+        Object.keys(existingDataForCombined).forEach(k => { if (k !== 'description') delete existingDataForCombined[k]; });
+      }
+
+      // Eksik alanları hesapla
+      let combinedMissingFields = fields.filter((field) => !hasMeaningfulValue(getExistingFieldValue(existingDataForCombined, field.key)));
+      
+      // Zeyil reclassification kontrolü
+      const combZeyilRaw = existingDataForCombined.police_zeyil_adi || '';
+      const combZeyilNorm = normalizeText(combZeyilRaw);
+      const combIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(combZeyilNorm);
+      const combRecordDocType = record.document_type || '';
+      const combIsZeyilFromDocType = combRecordDocType === 'Zeyil';
+      const combIsZeyil = (!combIsPolice && combZeyilRaw) || combIsZeyilFromDocType;
+      const combMappedZeyilType = combIsZeyil ? resolveMappedZeyilType(combZeyilRaw, zeyilTypeGroups) : null;
+      const combZeyilIsGeneric = combIsZeyil && (!combZeyilRaw || combZeyilNorm === 'zeyil' || (!combMappedZeyilType || normalizeText(combMappedZeyilType) === 'zeyil'));
+      const combRecordZeyilType = record.zeyil_type || '';
+      const combRecordZeyilTypeIsGeneric = !combRecordZeyilType || normalizeText(combRecordZeyilType) === 'zeyil';
+      const combNeedsZeyilReclassification = combRecordZeyilTypeIsGeneric && (
+        (combZeyilIsGeneric && !hasMeaningfulValue(existingDataForCombined.zeyil_konusu)) ||
+        (combIsZeyilFromDocType && !combRecordZeyilType)
+      );
+      if (combNeedsZeyilReclassification) {
+        delete existingDataForCombined['zeyil_konusu'];
+        delete existingDataForCombined['police_zeyil_adi'];
+        if (!combinedMissingFields.some(f => f.key === 'zeyil_konusu')) {
+          const zf = STANDARD_EXTRACTION_FIELDS.find(f => f.key === 'zeyil_konusu');
+          if (zf) combinedMissingFields = [...combinedMissingFields, zf];
+        }
+        if (!combinedMissingFields.some(f => f.key === 'police_zeyil_adi')) {
+          const pf = STANDARD_EXTRACTION_FIELDS.find(f => f.key === 'police_zeyil_adi');
+          if (pf) combinedMissingFields = [...combinedMissingFields, pf];
+        }
+      }
+
+      // Alan açıklamalarını oluştur
+      const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği', 'Satış'];
+      const combinedFieldDescriptions = combinedMissingFields.map(f => {
+        const typeDesc = f.type === 'currency' ? 'Sayısal değer' : f.type === 'number' ? 'Sayısal değer' : f.type === 'date' ? 'Tarih YYYY-MM-DD' : 'Metin';
+        let hint = f.extraction_hint || '';
+        if (f.key === 'police_no') hint = 'Poliçe, Yenileme, Zeyil veya Ürün No alanlarından herhangi biri olabilir';
+        if (f.key === 'police_zeyil_adi') hint = `Belgede poliçe/zeyil alanında ne yazıyorsa aynen çıkar. Liste dışı bir değer de olabilir. Emin değilsen null döndür. Örnekler: ${ZEYIL_OPTIONS.join(', ')}`;
+        return `- ${f.label} (key: "${f.key}"): ${typeDesc}${hint ? ' | ' + hint : ''}`;
+      }).join('\n');
+
+      // description ve para_birimi/kur alanlarını ekle
+      const extraFieldDescs = [];
+      if (!hasMeaningfulValue(getExistingFieldValue(existingDataForCombined, 'description'))) {
+        extraFieldDescs.push('- description (key: "description"): Başlık alanında yazan metni aynen al.');
+      }
+      if (!hasMeaningfulValue(getExistingFieldValue(existingDataForCombined, 'para_birimi'))) {
+        extraFieldDescs.push('- para_birimi (key: "para_birimi"): Para birimi kodu (TRY, EUR, USD). Belirtilmemişse TRY.');
+      }
+      if (!hasMeaningfulValue(getExistingFieldValue(existingDataForCombined, 'kur'))) {
+        extraFieldDescs.push('- kur (key: "kur"): Döviz kuru (TRY için 1).');
+      }
+
+      const allFieldDescs = [combinedFieldDescriptions, ...extraFieldDescs].filter(Boolean).join('\n');
+
+      // Birleşik prompt: tespit + çıkarım
+      const combinedPrompt = `Sigorta poliçesi PDF'inden aşağıdaki bilgileri TEK SEFERDE çıkar:
+
+BÖLÜM 1 — TESPİT:
+- company_id: Aşağıdaki listeden eşleşen şirketin ID'si (yoksa null)
+- company_name: Şirket eşleşmediyse şirket adı (eşleştiyse boş)
+- policy_type_name: Sadece "İzin Verilen Ana Türler" listesinden en yakın olanı seç. Liste dışı tür YAZMA.
+- document_title: Belge başlığında yazan metni aynen döndür.
+
+BÖLÜM 2 — ALAN ÇIKARIMI:
+${allFieldDescs}
 
 Sigorta Şirketleri:
 ${companiesList}
@@ -524,33 +587,71 @@ ${companiesList}
 İzin Verilen Ana Türler:
 ${categoriesList}
 
-JSON:
-{
-  "company_id": "eşleşen şirket ID'si veya null",
-  "company_name": "eşleşme yoksa şirket adı, varsa boş olabilir",
-  "policy_type_name": "izin verilen ana tür veya null",
-  "document_title": "belgedeki tam başlık"
-}`;
+Kurallar:
+- Liste dışında ana tür yazma.
+- "Poliçe", "Sigorta Poliçesi" gibi genel kelimeleri ana tür sanma.
+- Bulamazsan null döndür.
+- Tutarlarda sadece sayısal değer ver. Tarihler YYYY-MM-DD olsun.
+- Yorum ekleme, sadece JSON dön.`;
 
-      const detectionResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
-        prompt: detectionPrompt,
+      // Response schema: tespit + çıkarım alanları birlikte
+      const combinedResponseProperties = {
+        company_id: { type: 'string' },
+        company_name: { type: 'string' },
+        policy_type_name: { type: 'string' },
+        document_title: { type: 'string' },
+      };
+      for (const field of combinedMissingFields) {
+        combinedResponseProperties[field.key] = {
+          type: (field.type === 'number' || field.type === 'currency') ? 'number' : 'string',
+          description: field.extraction_hint || field.label
+        };
+      }
+      combinedResponseProperties.police_zeyil_adi = {
+        type: 'string',
+        description: `Belgede açıkça yazan poliçe/zeyil türü. Normal poliçe ise "Poliçe". Zeyil ise belgede geçen türü yaz. Örnekler: ${ZEYIL_OPTIONS.join(', ')}.`
+      };
+      if (!hasMeaningfulValue(getExistingFieldValue(existingDataForCombined, 'description'))) {
+        combinedResponseProperties.description = { type: 'string', description: 'Belge başlığı' };
+      }
+      if (!hasMeaningfulValue(getExistingFieldValue(existingDataForCombined, 'para_birimi'))) {
+        combinedResponseProperties.para_birimi = { type: 'string', description: 'Para birimi kodu' };
+      }
+      if (!hasMeaningfulValue(getExistingFieldValue(existingDataForCombined, 'kur'))) {
+        combinedResponseProperties.kur = { type: 'number', description: 'Döviz kuru' };
+      }
+
+      console.log('[COMBINED] Tek LLM çağrısı: tespit + çıkarım, alan sayısı:', Object.keys(combinedResponseProperties).length);
+
+      const combinedResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
+        prompt: combinedPrompt,
         file_urls: [file_url],
         response_json_schema: {
           type: 'object',
-          properties: {
-            company_id: { type: 'string' },
-            company_name: { type: 'string' },
-            policy_type_name: { type: 'string' },
-            document_title: { type: 'string' }
-          }
+          properties: combinedResponseProperties
         }
       });
-      
-      if (!detectionResult) {
-        throw new Error('PDF içinden şirket veya poliçe türü güvenli şekilde tespit edilemedi');
+
+      if (!combinedResult) {
+        throw new Error('PDF içinden veri çıkarılamadı — boş yanıt');
       }
 
-      console.log('[DETECTION] Result:', JSON.stringify(detectionResult));
+      console.log('[COMBINED RESULT]', JSON.stringify(combinedResult));
+
+      // === Tespit verilerini ayır ===
+      detectionResult = {
+        company_id: combinedResult.company_id,
+        company_name: combinedResult.company_name,
+        policy_type_name: combinedResult.policy_type_name,
+        document_title: combinedResult.document_title
+      };
+
+      // === Çıkarım verilerini ayır (tespit alanlarını çıkar) ===
+      const extractionData = { ...combinedResult };
+      delete extractionData.company_id;
+      delete extractionData.company_name;
+      delete extractionData.policy_type_name;
+      delete extractionData.document_title;
 
       // Resolve company
       if (detectionResult.company_id) {
@@ -563,26 +664,19 @@ JSON:
           || companies.find(c => detectedCompanyNorm.includes(normalizeText(c.name).replace(/sigorta|anonim|turk|sirketi|as/g, '').trim()));
       }
       if (!company) {
-        const companyName = detectionResult.company_name || null;
-        console.error(`[AUTO-CREATE COMPANY] Eşleşme bulunamadı: "${companyName}" — otomatik şirket oluşturma kapatıldı.`);
+        console.error(`[AUTO-CREATE COMPANY] Eşleşme bulunamadı: "${detectionResult.company_name}" — otomatik şirket oluşturma kapatıldı.`);
       }
 
-      // Set description early if we have it from the initial check
+      // Set description
       if (detectionResult.document_title) {
-         currentDescription = detectionResult.document_title;
-         const preData = record.extracted_data || {};
-         preData.description = detectionResult.document_title;
-         await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-           extracted_data: preData
-         }));
+        currentDescription = detectionResult.document_title;
       }
 
       let hasMatchingTemplate = false;
       let matchedTemplate = null;
 
-      // Eğer otomatik analizse (ilk yükleme) VE şirket biliniyorsa, doğrudan şablon var mı diye bakalım
-      if (company && detectionResult.document_title) {
-        const detectedTitleNorm = normalizeText(detectionResult.document_title);
+      if (company && currentDescription) {
+        const detectedTitleNorm = normalizeText(currentDescription);
         const templates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ 
           company_id: company.id 
         }, null, 100));
@@ -600,40 +694,26 @@ JSON:
         }
       }
 
-      // 1. Önce şablondan türü almaya çalış
+      // Tür eşleştirme: Şablon → LLM önerisi → pending_type
       if (matchedTemplate && matchedTemplate.policy_type_id) {
         policyType = allPolicyTypes.find(pt => pt.id === matchedTemplate.policy_type_id);
       }
-
-      // 2. Şablondan tür gelmediyse, LLM'nin önerdiği tür adını mevcut PolicyType kayıtlarında ara.
-       // YENİ KURAL: Küresel PolicyType kayıtlarında birebir eşleştirme yapılır (şirketten bağımsız).
-       // Eşleşme bulunamazsa otomatik oluşturma YOK → pending_type durumuna geçilir.
-       if (!policyType && detectionResult.policy_type_name) {
-         const rawTypeName = detectionResult.policy_type_name.trim();
-         const detectedTypeNorm = normalizeText(rawTypeName);
-
-         // Tüm PolicyType kayıtlarından normalize edilmiş isim ile birebir eşleştirme yap
-         policyType = allPolicyTypes.find(pt => normalizeText(pt.name) === detectedTypeNorm);
-
+      if (!policyType && detectionResult.policy_type_name) {
+        const rawTypeName = detectionResult.policy_type_name.trim();
+        const detectedTypeNorm = normalizeText(rawTypeName);
+        policyType = allPolicyTypes.find(pt => normalizeText(pt.name) === detectedTypeNorm);
         if (policyType) {
           console.log(`[EXACT-MATCH TYPE] "${rawTypeName}" → "${policyType.name}" eşleştirildi`);
         } else {
-          console.log(`[NO TYPE MATCH] "${rawTypeName}" için şirkete ait mevcut bir PolicyType bulunamadı → pending_type`);
+          console.log(`[NO TYPE MATCH] "${rawTypeName}" için mevcut bir PolicyType bulunamadı → pending_type`);
         }
-        // Otomatik PolicyType oluşturma KAPALI - sadece önceden tanımlı türler kullanılır
       }
 
       const latestRecordBeforeStaging = await getPolicyRecord(base44, record_id);
       if (isStaleRerun(latestRecordBeforeStaging, rerun_batch_id)) {
-        return Response.json({
-          skipped: true,
-          stale: true,
-          record_id,
-          message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.'
-        });
+        return Response.json({ skipped: true, stale: true, record_id, message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.' });
       }
 
-      // Tür bulunamadıysa ama şablon varsa, şablondan tür bilgisini al
       if (company && !policyType && matchedTemplate && matchedTemplate.policy_type_id) {
         const tmplType = allPolicyTypes.find(pt => pt.id === matchedTemplate.policy_type_id);
         if (tmplType) {
@@ -643,11 +723,15 @@ JSON:
       }
 
       if (!company || !policyType) {
+        // Şirket/tür bulunamadı — ama çıkarılan verileri yine de kaydet (boşa gitmesin)
+        const partialData = { ...(record.extracted_data || {}), ...extractionData };
+        if (currentDescription) partialData.description = currentDescription;
         await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
           company_id: company ? company.id : null,
           company_name: company ? company.name : null,
           policy_type_id: null,
           policy_type_name: null,
+          extracted_data: partialData,
           extraction_status: 'pending_type',
           extraction_error: 'Şirket veya poliçe türü otomatik olarak tanımlanamadı. Lütfen detaya girerek manuel olarak atayın.'
         }));
@@ -655,23 +739,224 @@ JSON:
         return Response.json({ success: true, message: !policyType ? 'Ana tür bulunamadı, manuel tanımlama bekleniyor.' : 'Şirket bulunamadı.' });
       }
 
-      fields = policyType && Array.isArray(policyType.extraction_fields) ? policyType.extraction_fields : [];
-
-      if (fields.length === 0) {
-        fields = STANDARD_EXTRACTION_FIELDS;
-      }
-
-      let extractedPolicyTypeName = policyType ? policyType.name : null;
-
+      // Şirket ve tür bulundu — kayıt bilgilerini güncelle
       await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-        company_id: company ? company.id : null,
-        company_name: company ? company.name : null,
-        policy_type_id: policyType ? policyType.id : null,
-        policy_type_name: extractedPolicyTypeName,
+        company_id: company.id,
+        company_name: company.name,
+        policy_type_id: policyType.id,
+        policy_type_name: policyType.name,
         extraction_status: 'processing',
         extraction_error: null
       }));
+
+      // Çıkarılan verileri mevcut verilerle birleştir ve doğrudan post-processing'e geç
+      // (İkinci LLM çağrısına gerek yok — veriler zaten geldi)
+      const mergedCombinedData = { ...existingDataForCombined, ...extractionData };
+      if (currentDescription) mergedCombinedData.description = currentDescription;
+      const normalizedData = normalizeExistingExtractedData(mergedCombinedData);
+
+      // === POST-PROCESSING başlangıcı (birleşik akış için) ===
+      // Frontend'den gelen değer varsa kullan
+      if (police_zeyil_adi && police_zeyil_adi.trim()) {
+        normalizedData.police_zeyil_adi = police_zeyil_adi.trim();
+      }
+
+      const finalAiPromptCombined = (ai_prompt && ai_prompt.trim()) || record.ai_prompt || (matchedTemplate?.ai_prompt);
+
+      // Şablon template_number kaydet
+      if (matchedTemplate?.template_number) {
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+          used_template_number: matchedTemplate.template_number
+        })).catch(() => {});
+      }
+
+      // Zeyil türü eşleştirmesi
+      const combZeyilSourceText = [
+        normalizedData.police_zeyil_adi, normalizedData.zeyil_konusu,
+        normalizedData.description, detectionResult?.document_title, finalAiPromptCombined
+      ].map(v => String(v || '')).join(' ');
+      const combZeyilSourceNorm = normalizeText(combZeyilSourceText);
+
+      const combZeyilKonusuNorm = normalizeText(normalizedData.zeyil_konusu);
+      if (normalizeText(normalizedData.police_zeyil_adi) === 'police') {
+        if (combZeyilKonusuNorm && combZeyilKonusuNorm.length > 2) {
+          normalizedData.police_zeyil_adi = null;
+        } else if (!/poli[cç]e/i.test(combZeyilSourceText) || /zeyil|iptal|degisiklik|değişiklik|tecdit|tahakkuk|iade|daini|murtein|satis|satış/.test(combZeyilSourceText)) {
+          normalizedData.police_zeyil_adi = null;
+        }
+      }
+
+      let combZeyilAdiNorm = normalizeText(normalizedData.police_zeyil_adi);
+      const combDescNorm = normalizeText(normalizedData.description);
+      const combTypeNameNorm = normalizeText(policyType?.name);
+
+      const combInferZeyilType = () => {
+        if (combZeyilSourceNorm.includes('sigortalinindegismesinedeniyleiptal') || combZeyilSourceNorm.includes('devirdendolayifesih') || combZeyilSourceNorm.includes('satis')) return 'Satış';
+        if ((combZeyilSourceNorm.includes('dain') && combZeyilSourceNorm.includes('murtein')) || (combZeyilSourceNorm.includes('menfaatbilgisi') && combZeyilSourceNorm.includes('degis'))) {
+          return Object.keys(zeyilTypeGroups).find(k => { const kn = normalizeText(k); return kn.includes('dain') && kn.includes('murtein'); }) || 'Daini Mürtein Değişikliği';
+        }
+        for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
+          const mainTypeNorm = normalizeText(mainType);
+          if (mainTypeNorm && mainTypeNorm !== 'police' && mainTypeNorm !== 'poliçe' && combZeyilSourceNorm.includes(mainTypeNorm)) return mainType;
+          for (const alias of (aliases || [])) {
+            const aliasNorm = normalizeText(alias);
+            if (aliasNorm && combZeyilSourceNorm.includes(aliasNorm)) return mainType;
+          }
+        }
+        if (combZeyilSourceNorm.includes('iade')) return 'İade';
+        if (combZeyilSourceNorm.includes('tahakkuk')) return 'Tahakkuk';
+        if (combZeyilSourceNorm.includes('iptal')) return 'İptal';
+        if (combZeyilSourceNorm.includes('tecdit')) return 'Tecdit';
+        if (combZeyilSourceNorm.includes('police')) return 'Poliçe';
+        return null;
+      };
+
+      const combInferredZeyilType = combInferZeyilType();
+      const combMappedZeyilType2 = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
+      const combInferredIsSpecific = combInferredZeyilType && normalizeText(combInferredZeyilType) !== 'police' && normalizeText(combInferredZeyilType) !== 'zeyil';
+      const combMappedIsSpecific = combMappedZeyilType2 && normalizeText(combMappedZeyilType2) !== 'police' && normalizeText(combMappedZeyilType2) !== 'zeyil';
+
+      if (combMappedIsSpecific) {
+        normalizedData.police_zeyil_adi = combMappedZeyilType2;
+        combZeyilAdiNorm = normalizeText(combMappedZeyilType2);
+      } else if (combInferredIsSpecific) {
+        normalizedData.police_zeyil_adi = combInferredZeyilType;
+        combZeyilAdiNorm = normalizeText(combInferredZeyilType);
+      } else if (!combZeyilAdiNorm || combZeyilAdiNorm === 'police' || combZeyilAdiNorm === 'zeyil') {
+        if (combInferredZeyilType) {
+          normalizedData.police_zeyil_adi = combInferredZeyilType;
+          combZeyilAdiNorm = normalizeText(combInferredZeyilType);
+        }
+      }
+
+      // Satış mantığı
+      const combIsAracSigortasi = combTypeNameNorm.includes('trafik') || combTypeNameNorm.includes('kasko') || combTypeNameNorm.includes('arac') || combTypeNameNorm.includes('motorlu');
+      const combIsSatis = combIsAracSigortasi && (combZeyilAdiNorm.includes('satis') || combDescNorm.includes('sigortalinindegismesinedeniyleiptal') || combDescNorm.includes('devirdendolayifesih') || combDescNorm.includes('satis'));
+
+      if (combIsSatis) {
+        normalizedData.police_zeyil_adi = 'Satış';
+        const tanzim = normalizedData['tanzim_tarihi'] || normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
+        if (hasMeaningfulValue(tanzim)) {
+          normalizedData.tanzim_tarihi = tanzim;
+          normalizedData.baslangic_tarihi = tanzim;
+          normalizedData['başlangıç_tarihi'] = tanzim;
+        }
+        ['prim', 'brüt_prim', 'prim_tutarı'].forEach(pk => {
+          if (normalizedData[pk] && typeof normalizedData[pk] === 'number' && normalizedData[pk] > 0) normalizedData[pk] = -Math.abs(normalizedData[pk]);
+        });
+      } else {
+        const combPrimFieldKeys = ['prim', 'brüt_prim', 'prim_tutarı'];
+        const combZeyilDecisionText = [normalizedData.police_zeyil_adi, normalizedData.zeyil_konusu, normalizedData.description, detectionResult?.document_title, finalAiPromptCombined].map(v => String(v || '').toLocaleLowerCase('tr-TR')).join(' ');
+        const combHasIade = combZeyilDecisionText.includes('iade');
+        const combHasTahakkuk = combZeyilDecisionText.includes('tahakkuk');
+        const combHasIptal = combZeyilAdiNorm.includes('iptal') || combDescNorm.includes('iptal');
+        const combHasDainiMurtein = combZeyilDecisionText.includes('daini') && combZeyilDecisionText.includes('mürtein') && combZeyilDecisionText.includes('değiş');
+
+        if (combHasDainiMurtein) {
+          combPrimFieldKeys.forEach(pk => { if (normalizedData[pk] !== null && normalizedData[pk] !== undefined && normalizedData[pk] !== '') normalizedData[pk] = 0; });
+        } else if (combHasIade || combHasIptal) {
+          combPrimFieldKeys.forEach(pk => { if (normalizedData[pk] && typeof normalizedData[pk] === 'number' && normalizedData[pk] > 0) normalizedData[pk] = -Math.abs(normalizedData[pk]); });
+        } else if (combHasTahakkuk) {
+          combPrimFieldKeys.forEach(pk => { if (normalizedData[pk] && typeof normalizedData[pk] === 'number') normalizedData[pk] = Math.abs(normalizedData[pk]); });
+        }
+      }
+
+      // Allianz sağlık özel kuralı
+      const combRecCompanyName = (company?.name || '').toLocaleLowerCase('tr-TR');
+      const combRecTypeName = (policyType?.name || '').toLocaleLowerCase('tr-TR');
+      const combIsAllianzSaglik = combRecCompanyName.includes('allianz') && (combRecTypeName.includes('sağlık') || combRecTypeName.includes('saglik') || combRecTypeName.includes('tamamlayıcı') || combRecTypeName.includes('tamamlayici'));
+      if (combIsAllianzSaglik) {
+        const tanzim = normalizedData['tanzim_tarihi'] || normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
+        if (hasMeaningfulValue(tanzim)) {
+          normalizedData.tanzim_tarihi = tanzim;
+          normalizedData.baslangic_tarihi = tanzim;
+          normalizedData['başlangıç_tarihi'] = tanzim;
+        }
+      }
+
+      // Zeyil belgelerinde başlangıç tarihi = tanzim tarihi
+      const combIsNotMainPolicy = normalizedData.police_zeyil_adi && normalizedData.police_zeyil_adi.toLocaleLowerCase('tr-TR') !== 'poliçe' && normalizedData.police_zeyil_adi.toLocaleLowerCase('tr-TR') !== 'police';
+      if (combIsNotMainPolicy) {
+        const tanzim = normalizedData['tanzim_tarihi'] || normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
+        if (hasMeaningfulValue(tanzim)) {
+          normalizedData.tanzim_tarihi = tanzim;
+          normalizedData.baslangic_tarihi = tanzim;
+          normalizedData['başlangıç_tarihi'] = tanzim;
+        }
+      }
+
+      // Tanzim tarihi fallback
+      const combTanzimValue = normalizedData['tanzim_tarihi'] || normalizedData['düzenleme_tarihi'] || normalizedData['duzenleme_tarihi'];
+      const combBaslangicValue = normalizedData['baslangic_tarihi'] || normalizedData['başlangıç_tarihi'] || normalizedData['baslangıç_tarihi'];
+      if (!hasMeaningfulValue(combTanzimValue) && hasMeaningfulValue(combBaslangicValue)) {
+        normalizedData['tanzim_tarihi'] = combBaslangicValue;
+      }
+
+      // Zeyil_no "0" → Poliçe
+      const combZeyilNoVal = String(normalizedData.zeyil_no || '').trim();
+      const combCurrentPoliceZeyilNorm = normalizeText(normalizedData.police_zeyil_adi);
+      const combIsMarkedAsZeyil = normalizedData.police_zeyil_adi && !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(combCurrentPoliceZeyilNorm);
+      if (combIsMarkedAsZeyil && combZeyilNoVal === '0') {
+        normalizedData.police_zeyil_adi = 'Poliçe';
+      }
+
+      // police_zeyil_adi null fallback
+      if (!hasMeaningfulValue(normalizedData.police_zeyil_adi)) {
+        normalizedData.police_zeyil_adi = 'Poliçe';
+        normalizedData._auto_assigned_document_type = true;
+      }
+
+      // Document type & zeyil type derivation
+      const combFinalMappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
+      const combFinalZeyilValue = combFinalMappedZeyilType || normalizedData.police_zeyil_adi;
+      const combNormalizedZeyilValue = normalizeText(combFinalZeyilValue);
+      const combIsPoliceDocument = ['police', 'policee', 'policepoliçe', 'policepolice', 'poliçe'].includes(combNormalizedZeyilValue);
+      const combDerivedDocumentType = combIsPoliceDocument ? 'Poliçe' : (combFinalZeyilValue ? 'Zeyil' : null);
+      const combDerivedZeyilType = combDerivedDocumentType === 'Zeyil' ? combFinalZeyilValue : null;
+
+      // Prim sign from template
+      const combEffectivePrimSign = matchedTemplate?.prim_sign || null;
+      if (combEffectivePrimSign) {
+        ['prim', 'brüt_prim', 'prim_tutarı'].forEach(pk => {
+          if (normalizedData[pk] != null && normalizedData[pk] !== '' && typeof normalizedData[pk] === 'number') {
+            if (combEffectivePrimSign === 'zero') normalizedData[pk] = 0;
+            else if (combEffectivePrimSign === 'minus') normalizedData[pk] = -Math.abs(normalizedData[pk]);
+            else if (combEffectivePrimSign === 'plus') normalizedData[pk] = Math.abs(normalizedData[pk]);
+          }
+        });
+      }
+
+      // Stale check
+      if (rerun_batch_id) {
+        const latestCheck = await getPolicyRecord(base44, record_id);
+        if (isStaleRerun(latestCheck, rerun_batch_id)) {
+          return Response.json({ skipped: true, stale: true, record_id, message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.' });
+        }
+      }
+
+      // Final status
+      const combFinalCompanyId = company.id;
+      const combFinalTemplates = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.filter({ company_id: combFinalCompanyId }, null, 100)).catch(() => []);
+      const combStatusInfo = await determineFinalStatus(base44, record, combFinalCompanyId, company.name, normalizedData, null, policyType.name, combFinalTemplates);
+
+      const combUpdateFinalPayload = {
+        extracted_data: normalizedData,
+        document_type: combDerivedDocumentType,
+        zeyil_type: combDerivedZeyilType,
+        policy_type_name: policyType.name,
+        extraction_status: combStatusInfo.status,
+        extraction_error: combStatusInfo.error
+      };
+      if (combStatusInfo.used_template_number) combUpdateFinalPayload.used_template_number = combStatusInfo.used_template_number;
+
+      await base44.asServiceRole.entities.PolicyRecord.update(record_id, combUpdateFinalPayload);
+      await processNextPendingRecord(base44, record_id);
+
+      return Response.json({ success: true, extracted_data: normalizedData });
     }
+
+    // ===== MEVCUT ŞİRKET/TÜR OLAN KAYITLAR İÇİN STANDART AKIŞ =====
+    // (shouldDetect=false — şirket ve tür zaten atanmış, sadece eksik alanları çıkar)
 
     // police_zeyil_adi ve tanzim_tarihi alanlarını her zaman ekle (yoksa)
     const hasPoliceZeyilField = fields.some(f => f.key === 'police_zeyil_adi');
@@ -720,8 +1005,8 @@ JSON:
       delete existingData['duzenleme_tarihi'];
 
       // Tanzim tarihi alanını extraction fields'e ekle (yoksa)
-      const hasTanzimField = fields.some(f => f.key === 'tanzim_tarihi' || f.key === 'düzenleme_tarihi' || f.key === 'duzenleme_tarihi');
-      if (!hasTanzimField) {
+      const hasTanzimField2 = fields.some(f => f.key === 'tanzim_tarihi' || f.key === 'düzenleme_tarihi' || f.key === 'duzenleme_tarihi');
+      if (!hasTanzimField2) {
         fields = [...fields, {
           key: 'tanzim_tarihi',
           label: 'Tanzim Tarihi',

@@ -5,19 +5,20 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 export default function QuotaIndicator({ trafikOran, quota, companyName }) {
   if (quota == null) return null;
 
-  const isOver = trafikOran > quota;
-  const ratio = Math.min(trafikOran / quota, 2);
-  const pct = Math.min(ratio * 100, 100);
+  const noQuota = quota >= 100;
+  const isOver = !noQuota && trafikOran > quota;
+  const ratio = noQuota ? 0 : Math.min(trafikOran / quota, 2);
+  const pct = noQuota ? Math.min((trafikOran / 100) * 100, 100) : Math.min(ratio * 100, 100);
 
   // Color thresholds
   let barColor = 'bg-emerald-500';
   let textColor = 'text-emerald-700';
   let bgTint = '';
-  if (ratio >= 1) {
+  if (!noQuota && ratio >= 1) {
     barColor = 'bg-red-500';
     textColor = 'text-red-600';
     bgTint = 'bg-red-50';
-  } else if (ratio >= 0.85) {
+  } else if (!noQuota && ratio >= 0.85) {
     barColor = 'bg-amber-500';
     textColor = 'text-amber-600';
     bgTint = 'bg-amber-50/50';

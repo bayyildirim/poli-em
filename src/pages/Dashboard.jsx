@@ -14,6 +14,7 @@ import RecentPolicies from '@/components/dashboard/RecentPolicies';
 import ProductionSummaryCards from '@/components/dashboard/ProductionSummaryCards';
 import WatcherStatusCard from '@/components/dashboard/WatcherStatusCard';
 import NotificationEmailSetting from '@/components/settings/NotificationEmailSetting';
+import LLMUsageCard from '@/components/dashboard/LLMUsageCard';
 
 
 
@@ -1197,6 +1198,9 @@ export default function Dashboard() {
         </CardContent>
       </Card>
 
+
+      {/* LLM Kredi Kullanımı */}
+      <LLMUsageCard records={records} loading={loading} mask={mask} />
 
       {/* Email Bildirim Ayarı */}
       <NotificationEmailSetting />

@@ -164,8 +164,9 @@ Her öneri için:
 - Teminat kapsamında eksiklikler veya kısıtlamalar
 - Muafiyet koşullarının riskleri
 - Özel şartlardaki dikkat edilecek hükümler
-- Prim/fiyat değerlendirmesi
 - Genel iyileştirme önerileri
+
+ÖNEMLİ: Prim ve fiyat değerlendirmesi YAPMA. Prim tutarı hakkında yorum veya öneri üretme.
 
 Poliçe Verileri:
 ${JSON.stringify(ed, null, 2)}

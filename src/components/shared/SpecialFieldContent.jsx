@@ -43,55 +43,143 @@ export function formatSpecialContent(value, color = 'amber') {
     raw = String(value);
   }
 
-  // Split into lines — handle literal \n as well as real newlines
-  const lines = raw.split(/\\n|\n/).map(l => l.trim()).filter(Boolean);
+  // Pre-process: split inline ### sections and " - " delimited items into real lines
+  const preprocessed = raw
+    .replace(/\s*###\s*/g, '\n###')           // ### before becomes newline + header
+    .replace(/\s+-\s+/g, '\n- ')              // " - " separators become newline items
+    .split(/\\n|\n/)
+    .map(l => l.trim())
+    .filter(Boolean);
 
-  if (lines.length === 0) return null;
+  if (preprocessed.length === 0) return null;
 
   // Check if any line looks like a table (pipe-separated)
-  const isTable = lines.some(l => l.includes('|') && l.split('|').length >= 3);
+  const isTable = preprocessed.some(l => l.includes('|') && l.split('|').length >= 3);
 
   if (isTable) {
-    return renderTable(lines, c);
+    return renderTable(preprocessed, c);
   }
 
-  // Render as list items
+  // Detect if we have "key: value" pattern lines (e.g. "İMM ... : 3.000.000 TL")
+  // which are better rendered as a table
+  const kvLines = preprocessed.filter(l => !l.startsWith('###'));
+  const kvPattern = /^(.+?):\s*(.+)$/;
+  const kvMatches = kvLines.filter(l => {
+    const clean = l.replace(/^[-•●]\s*/, '');
+    return kvPattern.test(clean) && /\d/.test(clean);
+  });
+  const hasKeyValueStructure = kvMatches.length >= 3 && kvMatches.length >= kvLines.length * 0.4;
+
+  // Build structured sections: [{header?, items[]}]
+  const sections = [];
+  let currentSection = { header: null, items: [] };
+
+  for (const line of preprocessed) {
+    const headerMatch = line.match(/^###?\s*(.+)/) || line.match(/^\*\*(.+?)\*\*:?$/);
+    if (headerMatch) {
+      if (currentSection.header || currentSection.items.length > 0) {
+        sections.push(currentSection);
+      }
+      currentSection = { header: headerMatch[1].replace(/\*\*/g, ''), items: [] };
+    } else {
+      const cleanLine = line.replace(/^[-•●]\s*/, '');
+      if (cleanLine) currentSection.items.push(cleanLine);
+    }
+  }
+  if (currentSection.header || currentSection.items.length > 0) {
+    sections.push(currentSection);
+  }
+
+  // Render sections
   return (
-    <ul className="space-y-1.5">
-      {lines.map((line, idx) => {
-        // Check for bold header (### or **text**)
-        const headerMatch = line.match(/^###?\s*(.+)/) || line.match(/^\*\*(.+?)\*\*:?$/);
-        const isException = isExceptionText(line);
+    <div className="space-y-3">
+      {sections.map((section, si) => (
+        <div key={si}>
+          {section.header && (
+            <div className={`font-bold text-sm mb-1.5 ${isExceptionText(section.header) ? c.exText : c.text}`}>
+              {section.header}
+            </div>
+          )}
+          {hasKeyValueStructure ? (
+            renderKVTable(section.items, c)
+          ) : (
+            <ul className="space-y-1.5">
+              {section.items.map((item, idx) => {
+                const exception = isExceptionText(item);
+                if (exception) {
+                  return (
+                    <li key={idx} className={`flex gap-2 items-start ${c.exBg} ${c.exBorder} border rounded-md px-2.5 py-1.5`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${c.exBullet} mt-1.5 shrink-0`} />
+                      <span className={`text-xs leading-relaxed ${c.exText} font-medium`}>{item}</span>
+                    </li>
+                  );
+                }
+                return (
+                  <li key={idx} className="flex gap-2 items-start">
+                    <span className={`w-1.5 h-1.5 rounded-full ${c.bullet} mt-1.5 shrink-0`} />
+                    <span className={`text-xs leading-relaxed ${c.text}`}>{item}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 
-        if (headerMatch) {
-          return (
-            <li key={idx} className={`font-bold text-sm mt-2 ${isException ? c.exText : c.text}`}>
-              {headerMatch[1].replace(/\*\*/g, '')}
+function renderKVTable(items, c) {
+  const kvPattern = /^(.+?):\s*(.+)$/;
+  const rows = [];
+  const plainItems = [];
+
+  for (const item of items) {
+    const match = item.match(kvPattern);
+    if (match && /\d/.test(item)) {
+      rows.push({ label: match[1].trim(), value: match[2].trim() });
+    } else {
+      plainItems.push(item);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {plainItems.length > 0 && (
+        <ul className="space-y-1">
+          {plainItems.map((item, i) => (
+            <li key={i} className="flex gap-2 items-start">
+              <span className={`w-1.5 h-1.5 rounded-full ${c.bullet} mt-1.5 shrink-0`} />
+              <span className={`text-xs leading-relaxed ${c.text}`}>{item}</span>
             </li>
-          );
-        }
-
-        // Clean leading bullet markers
-        const cleanLine = line.replace(/^[-•●]\s*/, '');
-        const exception = isException;
-
-        if (exception) {
-          return (
-            <li key={idx} className={`flex gap-2 items-start ${c.exBg} ${c.exBorder} border rounded-md px-2.5 py-1.5`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${c.exBullet} mt-1.5 shrink-0`} />
-              <span className={`text-xs leading-relaxed ${c.exText} font-medium`}>{cleanLine}</span>
-            </li>
-          );
-        }
-
-        return (
-          <li key={idx} className="flex gap-2 items-start">
-            <span className={`w-1.5 h-1.5 rounded-full ${c.bullet} mt-1.5 shrink-0`} />
-            <span className={`text-xs leading-relaxed ${c.text}`}>{cleanLine}</span>
-          </li>
-        );
-      })}
-    </ul>
+          ))}
+        </ul>
+      )}
+      {rows.length > 0 && (
+        <div className="overflow-x-auto rounded-md border border-current/10">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-black/5">
+                <th className={`px-3 py-2 text-left font-semibold ${c.text}`}>Teminat / Kalem</th>
+                <th className={`px-3 py-2 text-right font-semibold ${c.text} whitespace-nowrap`}>Tutar / Limit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, ri) => {
+                const rowText = `${row.label} ${row.value}`;
+                const exception = isExceptionText(rowText);
+                return (
+                  <tr key={ri} className={exception ? c.exBg : (ri % 2 === 0 ? 'bg-white/50' : 'bg-black/[0.02]')}>
+                    <td className={`px-3 py-1.5 ${exception ? c.exText + ' font-medium' : c.text}`}>{row.label}</td>
+                    <td className={`px-3 py-1.5 text-right font-medium whitespace-nowrap ${exception ? c.exText : c.text}`}>{row.value}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }
 

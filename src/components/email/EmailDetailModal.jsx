@@ -203,7 +203,7 @@ JSON formatında döndür.`,
               </div>
               {entries.filter(([key]) => !highlightFields.has(key)).length > 0 ? (
                 <div className="overflow-x-auto rounded-md border border-current/10">
-                  <table className="w-full text-xs table-fixed">
+                  <table className="w-full text-xs">
                     <tbody>
                       {entries
                         .filter(([key]) => !highlightFields.has(key))
@@ -220,7 +220,7 @@ JSON formatında döndür.`,
                           const displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
                           return (
                             <tr key={key} className={idx % 2 === 0 ? 'bg-white/50' : 'bg-black/[0.02]'}>
-                              <td className="px-3 py-1.5 text-slate-600 font-medium break-words">{label}</td>
+                              <td className="px-3 py-1.5 text-slate-600 font-medium break-words whitespace-nowrap w-0">{label}</td>
                               <td className="px-3 py-1.5 font-medium text-slate-900 break-words">{displayVal.length > 300 ? displayVal.slice(0, 300) + '...' : displayVal}</td>
                             </tr>
                           );

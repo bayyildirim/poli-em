@@ -64,7 +64,7 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-blue-600" />
                 <div className="flex items-start justify-between pt-1">
                   <div>
-                    <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
                     <div className="text-2xl font-extrabold text-foreground mt-1 tabular-nums">{mask(data.total.toLocaleString('tr-TR'))}</div>
                   </div>
                   <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center">
@@ -79,8 +79,8 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-indigo-500" />
                 <div className="flex items-start justify-between pt-1">
                   <div>
-                    <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Toplam Prim</p>
-                    <div className="text-lg font-extrabold text-primary mt-1 tabular-nums">{mask(formatPrim(data.prim))}</div>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Prim</p>
+                    <div className="text-xl font-extrabold text-primary mt-1 tabular-nums">{mask(formatPrim(data.prim))}</div>
                   </div>
                   <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
                     <TrendingUp className="w-4 h-4 text-primary" />

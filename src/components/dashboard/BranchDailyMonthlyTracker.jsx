@@ -123,10 +123,10 @@ export default function BranchDailyMonthlyTracker({ branches, records, getPrimTR
                 </th>
               </tr>
               <tr className="border-b-2 border-border">
-                <th className="text-right py-2 px-3 text-[11px] font-semibold text-blue-500 bg-blue-50/60">Adet</th>
-                <th className="text-right py-2 px-3 text-[11px] font-semibold text-blue-500 bg-blue-50/60">Prim</th>
-                <th className="text-right py-2 px-3 text-[11px] font-semibold text-violet-500 bg-violet-50/60 border-l-2 border-l-violet-200">Adet</th>
-                <th className="text-right py-2 px-3 text-[11px] font-semibold text-violet-500 bg-violet-50/60">Prim</th>
+                <th className="text-right py-2 px-3 text-xs font-semibold text-blue-500 bg-blue-50/60">Adet</th>
+                <th className="text-right py-2 px-3 text-xs font-semibold text-blue-500 bg-blue-50/60">Prim</th>
+                <th className="text-right py-2 px-3 text-xs font-semibold text-violet-500 bg-violet-50/60 border-l-2 border-l-violet-200">Adet</th>
+                <th className="text-right py-2 px-3 text-xs font-semibold text-violet-500 bg-violet-50/60">Prim</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/40">

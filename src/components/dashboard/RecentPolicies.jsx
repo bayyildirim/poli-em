@@ -106,15 +106,15 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                        <span className="truncate text-xs text-muted-foreground">{r.file_name || 'Adsız'}</span>
-                        {r.branch_name && <span className="text-[10px] font-semibold text-primary shrink-0">({r.branch_name})</span>}
+                        <span className="truncate text-sm text-muted-foreground">{r.file_name || 'Adsız'}</span>
+                        {r.branch_name && <span className="text-xs font-semibold text-primary shrink-0">({r.branch_name})</span>}
                       </div>
-                      <Badge variant="outline" className={`text-[10px] px-2 py-0.5 shrink-0 ${status.className}`}>
+                      <Badge variant="outline" className={`text-xs px-2 py-0.5 shrink-0 ${status.className}`}>
                         {status.label}
                       </Badge>
                     </div>
                     <div className="flex items-center justify-between">
-                      <div className="text-xs space-y-0.5">
+                      <div className="text-sm space-y-0.5">
                         <span className="font-medium">{r.branch_name || '-'}</span>
                         <span className="text-muted-foreground"> · {r.company_name || '-'}</span>
                         {r.policy_type_name && (
@@ -123,11 +123,11 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                       </div>
                       <div className="text-right shrink-0 ml-2">
                         {prim !== 0 && (
-                          <p className={`text-xs font-bold tabular-nums ${prim < 0 ? 'text-red-600' : 'text-primary'}`}>
-                            {mask(formatPrim(prim))}
-                          </p>
-                        )}
-                        <p className="text-[10px] text-muted-foreground">{formatDate(r.created_date)}</p>
+                            <p className={`text-sm font-bold tabular-nums ${prim < 0 ? 'text-red-600' : 'text-primary'}`}>
+                              {mask(formatPrim(prim))}
+                            </p>
+                          )}
+                          <p className="text-xs text-muted-foreground">{formatDate(r.created_date)}</p>
                       </div>
                     </div>
                   </div>

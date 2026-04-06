@@ -1,0 +1,17 @@
+{
+  "name": "AppSettings",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "Ayar anahtar\u0131"
+    },
+    "value": {
+      "type": "string",
+      "description": "Ayar de\u011feri"
+    }
+  },
+  "required": [
+    "key"
+  ]
+}

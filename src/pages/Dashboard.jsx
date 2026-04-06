@@ -13,6 +13,7 @@ import BranchDailyMonthlyTracker from '@/components/dashboard/BranchDailyMonthly
 import RecentPolicies from '@/components/dashboard/RecentPolicies';
 import ProductionSummaryCards from '@/components/dashboard/ProductionSummaryCards';
 import WatcherStatusCard from '@/components/dashboard/WatcherStatusCard';
+import NotificationEmailSetting from '@/components/settings/NotificationEmailSetting';
 
 
 
@@ -1196,6 +1197,9 @@ export default function Dashboard() {
         </CardContent>
       </Card>
 
+
+      {/* Email Bildirim Ayarı */}
+      <NotificationEmailSetting />
 
     </div>
   );

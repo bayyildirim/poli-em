@@ -15,6 +15,7 @@ export default function EmailAnalysis() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
   const [dateRange, setDateRange] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
 
   const { data: logs = [], isLoading } = useQuery({
     queryKey: ['emailLogs'],
@@ -25,6 +26,7 @@ export default function EmailAnalysis() {
     return logs.filter(log => {
       if (statusFilter !== 'all' && log.status !== statusFilter) return false;
       if (companyFilter !== 'all' && log.company_name !== companyFilter) return false;
+      if (typeFilter !== 'all' && log.policy_type_name !== typeFilter) return false;
       if (search) {
         const q = search.toLocaleLowerCase('tr-TR');
         const searchable = [log.subject, log.company_name, log.sigortali, log.branch_name, log.file_name, log.policy_type_name].map(v => String(v || '').toLocaleLowerCase('tr-TR')).join(' ');
@@ -44,11 +46,17 @@ export default function EmailAnalysis() {
       }
       return true;
     });
-  }, [logs, statusFilter, companyFilter, search, dateRange]);
+  }, [logs, statusFilter, companyFilter, typeFilter, search, dateRange]);
 
   const companies = useMemo(() => {
     const set = new Set();
     logs.forEach(l => { if (l.company_name) set.add(l.company_name); });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'tr'));
+  }, [logs]);
+
+  const policyTypes = useMemo(() => {
+    const set = new Set();
+    logs.forEach(l => { if (l.policy_type_name) set.add(l.policy_type_name); });
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'tr'));
   }, [logs]);
 
@@ -95,6 +103,17 @@ export default function EmailAnalysis() {
                 <SelectItem value="all">Tüm Şirketler</SelectItem>
                 {companies.map(c => (
                   <SelectItem key={c} value={c}>{c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Tür" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Türler</SelectItem>
+                {policyTypes.map(t => (
+                  <SelectItem key={t} value={t}>{t}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

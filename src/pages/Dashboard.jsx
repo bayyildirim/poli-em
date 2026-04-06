@@ -15,6 +15,7 @@ import ProductionSummaryCards from '@/components/dashboard/ProductionSummaryCard
 import WatcherStatusCard from '@/components/dashboard/WatcherStatusCard';
 import NotificationEmailSetting from '@/components/settings/NotificationEmailSetting';
 import LLMUsageCard from '@/components/dashboard/LLMUsageCard';
+import PullToRefresh from '@/components/mobile/PullToRefresh';
 
 
 
@@ -510,7 +511,18 @@ export default function Dashboard() {
     return companies.find(company => company.id === selectedCompany)?.name || '';
   }, [companies, selectedCompany]);
 
+  const handlePullRefresh = async () => {
+    // Trigger react-query refetch by invalidating — but simpler: just reload data
+    await Promise.all([
+      base44.entities.Branch.list(),
+      base44.entities.Company.list(),
+      base44.entities.PolicyRecord.list('-created_date'),
+    ]);
+    window.location.reload();
+  };
+
   return (
+    <PullToRefresh onRefresh={handlePullRefresh}>
     <div className="p-4 md:p-6 space-y-4 md:space-y-6 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
          <div>
@@ -1206,5 +1218,6 @@ export default function Dashboard() {
       <NotificationEmailSetting />
 
     </div>
+    </PullToRefresh>
   );
 }

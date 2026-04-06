@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, FileText, Target, BarChart3, MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -13,9 +13,24 @@ const primaryTabs = [
 
 export default function BottomTabBar({ user, allNavItems, onLogout }) {
   const [showMore, setShowMore] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const primaryPaths = primaryTabs.map(t => t.to);
   const moreItems = allNavItems.filter(item => !primaryPaths.includes(item.to));
+
+  const handleTabClick = (e, tab) => {
+    const isActive = location.pathname === tab.to;
+    if (isActive) {
+      e.preventDefault();
+      // Scroll to top as a "reset" for the current tab
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const main = document.querySelector('main');
+      if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
+      // Force re-navigate to reset any sub-state
+      navigate(tab.to, { replace: true });
+    }
+  };
 
   return (
     <>
@@ -28,6 +43,7 @@ export default function BottomTabBar({ user, allNavItems, onLogout }) {
               key={tab.to}
               to={tab.to}
               end={tab.to === '/'}
+              onClick={(e) => handleTabClick(e, tab)}
               className={({ isActive }) => cn(
                 "flex flex-col items-center justify-center flex-1 gap-0.5 min-h-[44px] select-none transition-colors",
                 isActive ? "text-primary" : "text-muted-foreground"

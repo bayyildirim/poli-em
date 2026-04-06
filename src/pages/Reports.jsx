@@ -5,6 +5,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import BranchPerformanceTable from '@/components/dashboard/BranchPerformanceTable';
 import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
+import PullToRefresh from '@/components/mobile/PullToRefresh';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
@@ -92,8 +93,13 @@ export default function Reports() {
 
   const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
 
+  const handlePullRefresh = async () => {
+    window.location.reload();
+  };
+
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <PullToRefresh onRefresh={handlePullRefresh}>
+    <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-extrabold text-foreground tracking-tight">Raporlar</h1>
@@ -123,5 +129,6 @@ export default function Reports() {
         hideNumbers={hideNumbers}
       />
     </div>
+    </PullToRefresh>
   );
 }

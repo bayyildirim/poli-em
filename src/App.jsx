@@ -7,6 +7,7 @@ import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import Layout from './components/Layout';
+import AnimatedRoutes from './components/AnimatedRoutes';
 import Dashboard from './pages/Dashboard';
 import Policies from './pages/Policies';
 import Companies from './pages/Companies';
@@ -42,24 +43,26 @@ const AuthenticatedApp = () => {
   }
 
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/policies" element={<Policies />} />
-        <Route path="/companies" element={<Companies />} />
-        <Route path="/main-categories" element={<MainCategories />} />
-        <Route path="/zeyil-definitions" element={<ZeyilDefinitions />} />
-        <Route path="/branches" element={<Branches />} />
-        <Route path="/users" element={<Users />} />
-        <Route path="/reports" element={<Reports />} />
-        <Route path="/changelog" element={<ChangeLog />} />
-        <Route path="/quota-tracking" element={<QuotaTracking />} />
-        <Route path="/watcher" element={<WatcherSetup />} />
-        <Route path="/email-analysis" element={<EmailAnalysis />} />
-      </Route>
-      <Route path="/quota-widget" element={<QuotaWidget />} />
-      <Route path="*" element={<PageNotFound />} />
-    </Routes>
+    <AnimatedRoutes>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/policies" element={<Policies />} />
+          <Route path="/companies" element={<Companies />} />
+          <Route path="/main-categories" element={<MainCategories />} />
+          <Route path="/zeyil-definitions" element={<ZeyilDefinitions />} />
+          <Route path="/branches" element={<Branches />} />
+          <Route path="/users" element={<Users />} />
+          <Route path="/reports" element={<Reports />} />
+          <Route path="/changelog" element={<ChangeLog />} />
+          <Route path="/quota-tracking" element={<QuotaTracking />} />
+          <Route path="/watcher" element={<WatcherSetup />} />
+          <Route path="/email-analysis" element={<EmailAnalysis />} />
+        </Route>
+        <Route path="/quota-widget" element={<QuotaWidget />} />
+        <Route path="*" element={<PageNotFound />} />
+      </Routes>
+    </AnimatedRoutes>
   );
 };
 

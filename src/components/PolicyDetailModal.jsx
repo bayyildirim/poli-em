@@ -532,16 +532,20 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   };
 
   const handleSaveFieldValue = async (key) => {
+    const newData = { ...record.extracted_data, [key]: fieldValues[key] };
+    // Optimistic update: reflect immediately in UI
+    setRecord(prev => ({ ...prev, extracted_data: newData }));
+    setEditingField(null);
     try {
-      const newData = { ...record.extracted_data, [key]: fieldValues[key] };
       if (canPersistTemplateChanges) {
         await entityAPI.update(record.id, { extracted_data: newData });
       }
-      setRecord({ ...record, extracted_data: newData });
-      setEditingField(null);
       toast.success('Veri güncellendi');
       if (onRefresh) onRefresh();
     } catch (e) {
+      // Rollback on failure
+      setRecord(prev => ({ ...prev, extracted_data: { ...prev.extracted_data, [key]: record.extracted_data?.[key] } }));
+      setFieldValues(prev => ({ ...prev, [key]: record.extracted_data?.[key] }));
       const errorMessage = e?.response?.data?.error || e.message;
       toast.error('Hata: ' + errorMessage);
     }
@@ -549,17 +553,21 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   const handleSaveZeyil = async () => {
     setSavingZeyil(true);
+    const newZeyilType = zeyilValue.trim() || null;
+    const newDocumentType = newZeyilType ? 'Zeyil' : 'Poliçe';
+    const newData = { ...record.extracted_data, police_zeyil_adi: newZeyilType || 'Poliçe' };
+    // Optimistic update
+    const prevRecord = { ...record };
+    setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: newZeyilType }));
+    setEditingZeyil(false);
     try {
-      const newZeyilType = zeyilValue.trim() || null;
-      const newDocumentType = newZeyilType ? 'Zeyil' : 'Poliçe';
-      const newData = { ...record.extracted_data, police_zeyil_adi: newZeyilType || 'Poliçe' };
       if (canPersistTemplateChanges) {
         await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newZeyilType });
       }
-      setRecord({ ...record, extracted_data: newData, document_type: newDocumentType, zeyil_type: newZeyilType });
-      setEditingZeyil(false);
       toast.success('Zeyil güncellendi');
     } catch (e) {
+      // Rollback
+      setRecord(prevRecord);
       const errorMessage = e?.response?.data?.error || e.message;
       toast.error('Hata: ' + errorMessage);
     } finally {
@@ -569,13 +577,18 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   const handleSaveAiPrompt = async () => {
     setSavingPrompt(true);
+    const valueToSave = aiPrompt.trim() || null;
+    const prevPrompt = record.ai_prompt;
+    // Optimistic update
+    setRecord(prev => ({ ...prev, ai_prompt: valueToSave }));
     try {
-      const valueToSave = aiPrompt.trim() || null;
       await entityAPI.update(record.id, { ai_prompt: valueToSave });
-      setRecord({ ...record, ai_prompt: valueToSave });
       toast.success('Yapay zeka notu kaydedildi');
       if (onRefresh) onRefresh();
     } catch (e) {
+      // Rollback
+      setRecord(prev => ({ ...prev, ai_prompt: prevPrompt }));
+      setAiPrompt(prevPrompt || '');
       const errorMessage = e?.response?.data?.error || e.message;
       toast.error('Hata: ' + errorMessage);
     } finally {

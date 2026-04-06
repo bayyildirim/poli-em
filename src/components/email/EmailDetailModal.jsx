@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Loader2, Shield, FileText, AlertTriangle, X, Lightbulb, RefreshCw } from 'lucide-react';
+import { Loader2, Shield, FileText, AlertTriangle, X, Lightbulb, RefreshCw, Wand2 } from 'lucide-react';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 
 const skipFields = new Set(['_auto_assigned_document_type', 'police_zeyil_adi', '_suggestions', 'zeyil_no', 'para_birimi', 'kur', 'tanzim_tarihi']);
@@ -67,6 +67,7 @@ export default function EmailDetailModal({ log, open, onClose }) {
   const [extracting, setExtracting] = useState(null); // which group is being extracted
   const [suggestions, setSuggestions] = useState(null);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [runningAll, setRunningAll] = useState(false);
 
   useEffect(() => {
     if (!open || !log?.policy_record_id) {
@@ -155,6 +156,41 @@ JSON formatında döndür.`,
     await fetchSuggestionsForRecord(policyRecord);
     setLoadingSuggestions(false);
   };
+
+  const handleRunAll = async () => {
+    if (!policyRecord?.file_url) return;
+    setRunningAll(true);
+    setLoadingSuggestions(true);
+
+    // Run all 3 special field extractions + suggestions in parallel
+    const extractField = async (fieldType) => {
+      try {
+        const res = await base44.functions.invoke('extractSpecialField', {
+          policy_record_id: policyRecord.id,
+          field_type: fieldType,
+        });
+        if (res.data?.found && res.data?.data) {
+          const fieldKey = fieldType === 'ozel_sartlar' ? 'özel_şartlar' : fieldType;
+          setPolicyRecord(prev => ({
+            ...prev,
+            extracted_data: { ...(prev.extracted_data || {}), [fieldKey]: res.data.data }
+          }));
+        }
+      } catch (err) {
+        console.error(`Extract ${fieldType} error:`, err);
+      }
+    };
+
+    await Promise.all([
+      extractField('teminatlar'),
+      extractField('muafiyet'),
+      extractField('ozel_sartlar'),
+      fetchSuggestionsForRecord(policyRecord),
+    ]);
+
+    setLoadingSuggestions(false);
+    setRunningAll(false);
+  };
   const entries = (() => {
     const shown = new Set();
     return Object.entries(ed).filter(([key, val]) => {
@@ -177,9 +213,23 @@ JSON formatında döndür.`,
           <DialogTitle className="text-base font-bold">
             {log?.company_name || '-'} — {log?.policy_type_name || '-'}
           </DialogTitle>
-          <p className="text-xs text-muted-foreground mt-1">
-            {log?.sigortali || '-'} • {log?.branch_name || '-'}
-          </p>
+          <div className="flex items-center justify-between mt-1">
+            <p className="text-xs text-muted-foreground">
+              {log?.sigortali || '-'} • {log?.branch_name || '-'}
+            </p>
+            {policyRecord?.file_url && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 text-xs border-primary/30 text-primary hover:bg-primary/10 h-7"
+                disabled={runningAll}
+                onClick={handleRunAll}
+              >
+                {runningAll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+                {runningAll ? 'Analiz ediliyor...' : 'Tümünü Analiz Et'}
+              </Button>
+            )}
+          </div>
         </DialogHeader>
 
         {loading ? (

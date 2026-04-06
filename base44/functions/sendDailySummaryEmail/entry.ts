@@ -184,19 +184,6 @@ Kısa ve öz yaz, madde madde listele. Türkçe yaz.`,
       // AI hatası olursa mail yine gönderilsin, sadece bu bölüm atlanır
     }
 
-    // HTML oluştur
-    const policyRows = rows.map((r, i) => `
-      <tr style="background: ${i % 2 === 0 ? '#f8fafc' : '#ffffff'};">
-        <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px;">${i + 1}</td>
-        <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px; font-weight: 600;">${r.company}</td>
-        <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px;">${r.branch}</td>
-        <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px;">${r.type}</td>
-        <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px;">${r.sigortali}</td>
-        <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px;">${r.policeNo}</td>
-        <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px; font-weight: 700; color: #1e40af; text-align: right;">${r.brutPrim} ${r.paraBirimi}</td>
-      </tr>
-    `).join('');
-
     // Detaylı bilgiler (muafiyet, özel şartlar, teminatlar)
     const detailSections = rows.map((r, i) => `
       <div style="margin-bottom: 20px; padding: 16px; background: #f8fafc; border-radius: 8px; border-left: 4px solid #1e40af;">
@@ -234,24 +221,6 @@ Kısa ve öz yaz, madde madde listele. Türkçe yaz.`,
           </div>
 
           ${attentionHtml}
-
-          <h3 style="color: #1e40af; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">Poliçe Listesi</h3>
-          <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px;">
-            <thead>
-              <tr style="background: #1e40af; color: white;">
-                <th style="padding: 10px 12px; text-align: left; font-size: 12px;">#</th>
-                <th style="padding: 10px 12px; text-align: left; font-size: 12px;">Şirket</th>
-                <th style="padding: 10px 12px; text-align: left; font-size: 12px;">Şube</th>
-                <th style="padding: 10px 12px; text-align: left; font-size: 12px;">Tür</th>
-                <th style="padding: 10px 12px; text-align: left; font-size: 12px;">Sigortalı</th>
-                <th style="padding: 10px 12px; text-align: left; font-size: 12px;">Poliçe No</th>
-                <th style="padding: 10px 12px; text-align: right; font-size: 12px;">Brüt Prim</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${policyRows}
-            </tbody>
-          </table>
 
           <h3 style="color: #1e40af; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">Detaylı Bilgiler</h3>
           ${detailSections}

@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Loader2, Shield, FileText, AlertTriangle, X, Lightbulb, RefreshCw, Wand2 } from 'lucide-react';
+import { Loader2, Shield, FileText, AlertTriangle, X, Lightbulb, RefreshCw, Wand2, Percent } from 'lucide-react';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 
 const skipFields = new Set(['_auto_assigned_document_type', 'police_zeyil_adi', '_suggestions', 'zeyil_no', 'para_birimi', 'kur', 'tanzim_tarihi']);
@@ -19,6 +19,7 @@ const duplicateGroups = [
   ['muafiyet', 'muafi̇yet', 'muafiyetler'],
   ['ozel_sartlar', 'özel_şartlar', 'özel_sartlar'],
   ['teminatlar', 'teminat', 'teminat_bilgileri'],
+  ['indirimler'],
 ];
 
 const knownLabels = {
@@ -47,18 +48,20 @@ const knownLabels = {
   teminatlar: 'Teminatlar',
   teminat: 'Teminat',
   teminat_bilgileri: 'Teminat Bilgileri',
+  indirimler: 'İndirimler / Süprimler',
   zeyil_no: 'Zeyil No',
   zeyil_konusu: 'Zeyil Konusu',
   policeno: 'Poliçe No',
   'poli̇çe_no': 'Poliçe No',
 };
 
-const highlightFields = new Set(['muafiyet', 'muafi̇yet', 'muafiyetler', 'ozel_sartlar', 'özel_şartlar', 'özel_sartlar', 'teminatlar', 'teminat', 'teminat_bilgileri']);
+const highlightFields = new Set(['muafiyet', 'muafi̇yet', 'muafiyetler', 'ozel_sartlar', 'özel_şartlar', 'özel_sartlar', 'teminatlar', 'teminat', 'teminat_bilgileri', 'indirimler']);
 
 const specialGroups = [
   { id: 'muafiyet', label: 'Muafiyet', icon: AlertTriangle, keys: new Set(['muafiyet', 'muafi̇yet', 'muafiyetler']), color: 'amber' },
   { id: 'ozel_sartlar', label: 'Özel Şartlar', icon: FileText, keys: new Set(['ozel_sartlar', 'özel_şartlar', 'özel_sartlar']), color: 'blue' },
   { id: 'teminatlar', label: 'Teminatlar', icon: Shield, keys: new Set(['teminatlar', 'teminat', 'teminat_bilgileri']), color: 'emerald' },
+  { id: 'indirimler', label: 'İndirimler / Süprimler', icon: Percent, keys: new Set(['indirimler']), color: 'blue' },
 ];
 
 export default function EmailDetailModal({ log, open, onClose }) {
@@ -185,6 +188,7 @@ JSON formatında döndür.`,
       extractField('teminatlar'),
       extractField('muafiyet'),
       extractField('ozel_sartlar'),
+      extractField('indirimler'),
       fetchSuggestionsForRecord(policyRecord),
     ]);
 
@@ -284,7 +288,7 @@ JSON formatında döndür.`,
             </div>
 
             {/* Special groups in order: Teminatlar, Muafiyet, Özel Şartlar */}
-            {[specialGroups.find(g => g.id === 'teminatlar'), specialGroups.find(g => g.id === 'muafiyet'), specialGroups.find(g => g.id === 'ozel_sartlar')].filter(Boolean).map(group => {
+            {[specialGroups.find(g => g.id === 'teminatlar'), specialGroups.find(g => g.id === 'muafiyet'), specialGroups.find(g => g.id === 'ozel_sartlar'), specialGroups.find(g => g.id === 'indirimler')].filter(Boolean).map(group => {
               const groupEntries = entries.filter(([key]) => group.keys.has(key));
               const Icon = group.icon;
               const isExtracting = extracting === group.id;

@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'policy_record_id ve field_type gerekli' }, { status: 400 });
     }
 
-    const validTypes = ['muafiyet', 'ozel_sartlar', 'teminatlar'];
+    const validTypes = ['muafiyet', 'ozel_sartlar', 'teminatlar', 'indirimler'];
     if (!validTypes.includes(field_type)) {
       return Response.json({ error: 'Geçersiz field_type' }, { status: 400 });
     }
@@ -47,7 +47,13 @@ Türkçe yaz, madde madde listele.`,
       teminatlar: `Bu sigorta poliçesi PDF'inden TEMİNAT (coverage/guarantee) bilgilerini çıkar.
 Teminat kalemleri, limitleri, tutarları ve kapsamları dahil tüm teminat detaylarını eksiksiz yaz.
 Eğer teminat bilgisi yoksa "Bu poliçede teminat bilgisi bulunmamaktadır." yaz.
-Türkçe yaz, tablo veya madde şeklinde listele.`
+Türkçe yaz, tablo veya madde şeklinde listele.`,
+
+      indirimler: `Bu sigorta poliçesi PDF'inden İNDİRİM, SÜRPRİM ve PRİM AYARLAMA bilgilerini çıkar.
+Hasarsızlık indirimi, erken ödeme indirimi, meslek/yaş/cinsiyet indirimi, paket indirimi, kampanya indirimi, süpermarket indirimi, süprim uygulamaları ve benzeri tüm prim ayarlamalarını eksiksiz yaz.
+Her bir indirim/süprim kalemi için oranını (%), tutarını ve koşulunu belirt.
+Eğer indirim veya süprim bilgisi yoksa "Bu poliçede indirim/süprim bilgisi bulunmamaktadır." yaz.
+Türkçe yaz, madde madde listele.`
     };
 
     const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
@@ -67,7 +73,8 @@ Türkçe yaz, tablo veya madde şeklinde listele.`
 
     // Extracted_data'ya kaydet
     if (found && extractedText) {
-      const fieldKey = field_type === 'ozel_sartlar' ? 'özel_şartlar' : field_type;
+      const fieldKeyMap = { ozel_sartlar: 'özel_şartlar' };
+      const fieldKey = fieldKeyMap[field_type] || field_type;
       const updatedData = { ...(record.extracted_data || {}), [fieldKey]: extractedText };
       await base44.asServiceRole.entities.PolicyRecord.update(record.id, { extracted_data: updatedData });
     }

@@ -188,8 +188,27 @@ JSON formatında döndür.`,
           </div>
         ) : (
           <div className="space-y-3 mt-2">
-            {/* All special group panels — shown together */}
-            {specialGroups.map(group => {
+            {/* Regular fields first */}
+            <div className="space-y-1">
+              {entries
+                .filter(([key]) => !highlightFields.has(key))
+                .map(([key, val]) => {
+                  const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                  const displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
+                  return (
+                    <div key={key} className="flex gap-3 py-2 px-3 rounded-md hover:bg-muted/40">
+                      <span className="text-xs min-w-[120px] shrink-0 pt-0.5 text-muted-foreground font-medium">{label}</span>
+                      <span className="text-sm break-all">{displayVal.length > 300 ? displayVal.slice(0, 300) + '...' : displayVal}</span>
+                    </div>
+                  );
+                })}
+              {entries.length === 0 && (
+                <p className="text-sm text-muted-foreground text-center py-4">Çıkarılmış veri yok</p>
+              )}
+            </div>
+
+            {/* Special groups in order: Teminatlar, Muafiyet, Özel Şartlar */}
+            {[specialGroups.find(g => g.id === 'teminatlar'), specialGroups.find(g => g.id === 'muafiyet'), specialGroups.find(g => g.id === 'ozel_sartlar')].filter(Boolean).map(group => {
               const groupEntries = entries.filter(([key]) => group.keys.has(key));
               const Icon = group.icon;
               const isExtracting = extracting === group.id;
@@ -260,7 +279,7 @@ JSON formatında döndür.`,
               );
             })}
 
-            {/* Suggestions panel — always visible */}
+            {/* Suggestions panel — last */}
             <div className="border-2 border-purple-300 bg-purple-50 rounded-lg p-4 space-y-3">
               <div className="flex items-center gap-2 mb-1">
                 <Lightbulb className="w-4 h-4 text-purple-700" />
@@ -305,25 +324,6 @@ JSON formatında döndür.`,
                 </ul>
               ) : (
                 <p className="text-sm text-purple-600 italic py-2">Öneri üretilemedi veya veri yetersiz.</p>
-              )}
-            </div>
-
-            {/* Regular fields (exclude highlighted when a group is expanded) */}
-            <div className="space-y-1">
-              {entries
-                .filter(([key]) => !highlightFields.has(key))
-                .map(([key, val]) => {
-                  const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-                  const displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
-                  return (
-                    <div key={key} className="flex gap-3 py-2 px-3 rounded-md hover:bg-muted/40">
-                      <span className="text-xs min-w-[120px] shrink-0 pt-0.5 text-muted-foreground font-medium">{label}</span>
-                      <span className="text-sm break-all">{displayVal.length > 300 ? displayVal.slice(0, 300) + '...' : displayVal}</span>
-                    </div>
-                  );
-                })}
-              {entries.length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-4">Çıkarılmış veri yok</p>
               )}
             </div>
           </div>

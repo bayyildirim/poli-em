@@ -64,11 +64,17 @@ export default function Branches() {
 
   const save = async () => {
     if (!form.name) return toast.error('Şube adı gerekli');
+    const payload = {
+      name: form.name,
+      code: form.code || '',
+      folder_paths: form.folder_paths || [],
+      is_active: form.is_active !== false,
+    };
     if (editing) {
-      await base44.entities.Branch.update(editing.id, form);
+      await base44.entities.Branch.update(editing.id, payload);
       toast.success('Şube güncellendi');
     } else {
-      await base44.entities.Branch.create(form);
+      await base44.entities.Branch.create(payload);
       toast.success('Şube eklendi');
     }
     setShowModal(false);
@@ -83,8 +89,9 @@ export default function Branches() {
   };
 
   const handleAddFolder = () => {
-    if (newFolderPath.trim() && !form.folder_paths.includes(newFolderPath)) {
-      setForm(f => ({ ...f, folder_paths: [...f.folder_paths, newFolderPath] }));
+    const trimmed = newFolderPath.trim();
+    if (trimmed && !(form.folder_paths || []).includes(trimmed)) {
+      setForm(f => ({ ...f, folder_paths: [...(f.folder_paths || []), trimmed] }));
       setNewFolderPath('');
     }
   };

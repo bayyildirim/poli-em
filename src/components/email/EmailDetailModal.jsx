@@ -14,6 +14,8 @@ const duplicateGroups = [
   ['plaka', 'arac_plaka'],
   ['brüt_prim', 'prim', 'prim_tutarı'],
   ['police_no', 'policeno', 'poli̇çe_no'],
+  ['baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi'],
+  ['bitis_tarihi', 'bitiş_tarihi'],
   ['muafiyet', 'muafi̇yet', 'muafiyetler'],
   ['ozel_sartlar', 'özel_şartlar', 'özel_sartlar'],
   ['teminatlar', 'teminat', 'teminat_bilgileri'],
@@ -25,6 +27,8 @@ const knownLabels = {
   sigortali_adi: 'Sigortalı Adı',
   ad_soyad: 'Ad Soyad',
   baslangic_tarihi: 'Başlangıç Tarihi',
+  bitis_tarihi: 'Bitiş Tarihi',
+  'bitiş_tarihi': 'Bitiş Tarihi',
   tanzim_tarihi: 'Tanzim Tarihi',
   plaka: 'Plaka',
   arac_plaka: 'Araç Plaka',
@@ -204,7 +208,7 @@ JSON formatında döndür.`,
                       {entries
                         .filter(([key]) => !highlightFields.has(key))
                         .sort((a, b) => {
-                          const priority = ['adi_soyadi', 'sigortali_adi', 'ad_soyad'];
+                          const priority = ['adi_soyadi', 'sigortali_adi', 'ad_soyad', 'baslangic_tarihi', 'başlangıç_tarihi', 'bitis_tarihi', 'bitiş_tarihi'];
                           const aIdx = priority.indexOf(a[0]);
                           const bIdx = priority.indexOf(b[0]);
                           if (aIdx !== -1 && bIdx === -1) return -1;

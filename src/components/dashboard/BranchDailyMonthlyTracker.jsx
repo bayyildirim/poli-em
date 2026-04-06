@@ -31,7 +31,13 @@ export default function BranchDailyMonthlyTracker({ branches, records, getPrimTR
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
   const branchData = useMemo(() => {
-    const completed = records.filter(r => r.extraction_status === 'completed');
+    const completed = records.filter(r => {
+      if (r.extraction_status !== 'completed') return false;
+      // İptal/Satış poliçeleri hariç tut
+      const zeyilAdi = String(r.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR');
+      if (zeyilAdi.includes('iptal') || zeyilAdi.includes('satış') || zeyilAdi.includes('satis')) return false;
+      return true;
+    });
 
     return branches.map(b => {
       const branchCompleted = completed.filter(r => r.branch_id === b.id);

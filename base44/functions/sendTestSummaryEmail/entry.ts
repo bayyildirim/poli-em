@@ -152,35 +152,66 @@ SADECE dikkat edilmesi gereken durumları yaz. Her madde için hangi şube ve po
       console.error('AI analysis error:', aiErr.message);
     }
 
-    // Detay bölümleri (extracted_data'dan anlamlı alanlar)
-    const detailSections = rows.map((r, i) => {
-      const policyRecord = policyMap[sentLogs[i]?.policy_record_id];
-      const ed = policyRecord?.extracted_data || {};
-      const detailRows = [];
-      
-      const addRow = (label, value) => {
-        if (value && value !== '-' && value !== 'null' && value !== 'undefined') {
-          detailRows.push(`<tr><td style="color: #64748b; padding: 3px 0; width: 140px; vertical-align: top;">${label}:</td><td style="padding: 3px 0;">${value}</td></tr>`);
-        }
-      };
+    // Şube bazlı gruplama
+    const branchGroups = {};
+    rows.forEach((r, i) => {
+      const branch = r.branch || 'Tanımsız';
+      if (!branchGroups[branch]) branchGroups[branch] = [];
+      branchGroups[branch].push({ row: r, log: sentLogs[i], index: i });
+    });
 
-      addRow('Poliçe No', r.policeNo);
-      addRow('Sigortalı', r.sigortali);
-      addRow('Başlangıç', ed.baslangic_tarihi);
-      addRow('Tanzim Tarihi', ed.tanzim_tarihi);
-      addRow('Plaka', ed.plaka || ed.arac_plaka);
-      addRow('Brüt Prim', `${r.brutPrim} ${r.paraBirimi}`);
-      addRow('Açıklama', ed.description);
-      addRow('Muafiyet', ed.muafiyet || ed['muafi̇yet'] || ed.muafiyetler);
-      addRow('Özel Şartlar', ed.ozel_sartlar || ed['özel_şartlar'] || ed['özel_sartlar']);
-      addRow('Teminatlar', typeof (ed.teminatlar || ed.teminat || ed.teminat_bilgileri) === 'object' ? JSON.stringify(ed.teminatlar || ed.teminat || ed.teminat_bilgileri) : (ed.teminatlar || ed.teminat || ed.teminat_bilgileri));
+    const skipFields = new Set(['police_zeyil_adi', '_auto_assigned_document_type', 'kur', 'para_birimi', 'zeyil_no', 'zeyil_konusu']);
+
+    const knownLabels = {
+      'police_no': 'Poliçe No', 'adi_soyadi': 'Sigortalı', 'sigortali_adi': 'Sigortalı',
+      'baslangic_tarihi': 'Başlangıç', 'tanzim_tarihi': 'Tanzim Tarihi',
+      'plaka': 'Plaka', 'arac_plaka': 'Araç Plaka',
+      'brüt_prim': 'Brüt Prim', 'prim': 'Prim', 'prim_tutarı': 'Prim Tutarı',
+      'description': 'Açıklama', 'ad_soyad': 'Sigortalı',
+      'muafiyet': 'Muafiyet', 'muafi̇yet': 'Muafiyet', 'muafiyetler': 'Muafiyetler',
+      'ozel_sartlar': 'Özel Şartlar', 'özel_şartlar': 'Özel Şartlar', 'özel_sartlar': 'Özel Şartlar',
+      'teminatlar': 'Teminatlar', 'teminat': 'Teminat', 'teminat_bilgileri': 'Teminat Bilgileri',
+      'policeno': 'Poliçe No', 'poli̇çe_no': 'Poliçe No',
+    };
+
+    const detailSections = Object.entries(branchGroups).map(([branch, items]) => {
+      const branchPrim = items.reduce((sum, item) => {
+        return sum + (item.log?.brut_prim || 0);
+      }, 0);
+      const formattedBranchPrim = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(branchPrim);
+
+      const policyCards = items.map((item) => {
+        const policyRecord = policyMap[item.log?.policy_record_id];
+        const ed = policyRecord?.extracted_data || {};
+        const detailRows = [];
+
+        for (const [key, val] of Object.entries(ed)) {
+          if (skipFields.has(key)) continue;
+          if (val === null || val === undefined || val === 'null' || val === 'undefined' || val === '') continue;
+          const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+          const displayVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
+          if (displayVal.trim()) {
+            detailRows.push(`<tr><td style="color: #64748b; padding: 3px 0; width: 140px; vertical-align: top; font-size: 11px;">${label}:</td><td style="padding: 3px 0; font-size: 11px;">${displayVal}</td></tr>`);
+          }
+        }
+
+        return `
+          <div style="margin-bottom: 12px; padding: 12px; background: white; border-radius: 6px; border: 1px solid #e2e8f0;">
+            <h5 style="margin: 0 0 6px 0; color: #334155; font-size: 13px; font-weight: 600;">${item.row.company} — ${item.row.type}</h5>
+            <table style="width: 100%;">${detailRows.join('')}</table>
+          </div>
+        `;
+      }).join('');
 
       return `
-        <div style="margin-bottom: 16px; padding: 14px; background: #f8fafc; border-radius: 8px; border-left: 4px solid #1e40af;">
-          <h4 style="margin: 0 0 8px 0; color: #1e40af; font-size: 14px;">${i + 1}. ${r.company} - ${r.type} - ${r.sigortali}</h4>
-          <table style="width: 100%; font-size: 12px;">
-            ${detailRows.join('')}
-          </table>
+        <div style="margin-bottom: 24px;">
+          <div style="background: #1e40af; color: white; padding: 10px 16px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 15px; font-weight: 700;">📍 ${branch}</span>
+            <span style="font-size: 13px; opacity: 0.9;">${items.length} poliçe · ${formattedBranchPrim} ₺</span>
+          </div>
+          <div style="background: #f1f5f9; padding: 12px; border-radius: 0 0 8px 8px; border: 1px solid #e2e8f0; border-top: none;">
+            ${policyCards}
+          </div>
         </div>
       `;
     }).join('');

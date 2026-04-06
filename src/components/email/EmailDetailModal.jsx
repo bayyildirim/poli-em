@@ -253,16 +253,21 @@ export default function EmailDetailModal({ log, open, onClose }) {
                           .map(l => l.replace(/^\*+\s*/, '').trim())
                           .filter(l => l.length > 0 && !l.match(/^\|/) && !l.match(/^[-:]+$/));
 
+                        const isException = title && /istisna|hariç|dışı|kapsam dışı|teminat dışı/i.test(title);
+                        const sectionTextColor = isException ? 'text-red-700' : colors.text;
+                        const sectionTitleColor = isException ? 'text-red-700' : colors.title;
+                        const sectionBulletColor = isException ? 'bg-red-400' : colors.bullet;
+
                         return (
-                          <div key={si}>
-                            {title && <h4 className={`text-xs font-bold ${colors.title} uppercase tracking-wide mb-2`}>{title.replace(/\*+/g, '')}</h4>}
+                          <div key={si} className={isException ? 'bg-red-50 border border-red-200 rounded-lg p-3' : ''}>
+                            {title && <h4 className={`text-xs font-bold ${sectionTitleColor} uppercase tracking-wide mb-2`}>{title.replace(/\*+/g, '')}</h4>}
                             {sectionHasTable && renderTable(body)}
                             {bulletLines.length > 0 && (
                               <ul className="space-y-1.5 mt-2">
                                 {bulletLines.map((line, i) => (
                                   <li key={i} className="flex items-start gap-2">
-                                    <span className={`w-1.5 h-1.5 rounded-full ${colors.bullet} mt-1.5 shrink-0`} />
-                                    <span className={`text-sm ${colors.text} leading-relaxed`}>{line.replace(/\*+/g, '')}</span>
+                                    <span className={`w-1.5 h-1.5 rounded-full ${sectionBulletColor} mt-1.5 shrink-0`} />
+                                    <span className={`text-sm ${sectionTextColor} leading-relaxed`}>{line.replace(/\*+/g, '')}</span>
                                   </li>
                                 ))}
                               </ul>

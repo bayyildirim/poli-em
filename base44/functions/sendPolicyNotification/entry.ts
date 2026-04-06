@@ -6,6 +6,24 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const { event, data } = body;
 
+    const logSkip = async (reason, recordData) => {
+      try {
+        const ed = recordData?.extracted_data || {};
+        await base44.asServiceRole.entities.EmailLog.create({
+          policy_record_id: recordData?.id || event?.entity_id || '',
+          status: 'skipped',
+          skip_reason: reason,
+          company_name: recordData?.company_name || '',
+          branch_name: recordData?.branch_name || '',
+          policy_type_name: recordData?.policy_type_name || '',
+          sigortali: ed.adi_soyadi || ed.sigortali_adi || '',
+          brut_prim: typeof ed['brüt_prim'] === 'number' ? ed['brüt_prim'] : null,
+          para_birimi: ed.para_birimi || 'TRY',
+          file_name: recordData?.file_name || '',
+        });
+      } catch (e) { console.error('EmailLog skip error:', e.message); }
+    };
+
     if (!data) {
       return Response.json({ skipped: true, reason: 'no data' });
     }
@@ -17,25 +35,30 @@ Deno.serve(async (req) => {
 
     // Zeyil hariç
     if (data.document_type === 'Zeyil') {
+      await logSkip('Zeyil belgesi', data);
       return Response.json({ skipped: true, reason: 'zeyil excluded' });
     }
 
     // Trafik ve DASK hariç
     const typeName = String(data.policy_type_name || '').toLocaleLowerCase('tr-TR');
     if (typeName.includes('trafik') || typeName.includes('karayolları') || typeName.includes('zorunlu mali') || typeName.includes('yeşil kart')) {
+      await logSkip('Trafik poliçesi', data);
       return Response.json({ skipped: true, reason: 'trafik excluded' });
     }
     if (typeName.includes('dask') || typeName.includes('doğal afet')) {
+      await logSkip('DASK poliçesi', data);
       return Response.json({ skipped: true, reason: 'dask excluded' });
     }
 
     // Email adresini ayarlardan oku
     const settings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'policy_notification_email' });
     if (!settings || settings.length === 0 || !settings[0].value) {
+      await logSkip('Email adresi yapılandırılmamış', data);
       return Response.json({ skipped: true, reason: 'no email configured' });
     }
     const toEmail = settings[0].value.trim();
     if (!toEmail) {
+      await logSkip('Email adresi boş', data);
       return Response.json({ skipped: true, reason: 'empty email' });
     }
 
@@ -112,9 +135,37 @@ Deno.serve(async (req) => {
       from_name: 'Poliçe Bildirimi'
     });
 
+    // Başarılı gönderim logu
+    try {
+      await base44.asServiceRole.entities.EmailLog.create({
+        policy_record_id: event?.entity_id || '',
+        to_email: toEmail,
+        subject: subject,
+        status: 'sent',
+        company_name: companyName,
+        branch_name: branchName,
+        policy_type_name: policyTypeName,
+        sigortali: sigortali,
+        brut_prim: typeof brutPrim === 'number' ? brutPrim : null,
+        para_birimi: paraBirimi,
+        file_name: fileName,
+      });
+    } catch (logErr) { console.error('EmailLog sent error:', logErr.message); }
+
     return Response.json({ success: true, sent_to: toEmail });
   } catch (error) {
     console.error('Policy notification error:', error);
+    // Hata logu
+    try {
+      await base44.asServiceRole.entities.EmailLog.create({
+        policy_record_id: body?.event?.entity_id || '',
+        status: 'failed',
+        skip_reason: error.message,
+        company_name: body?.data?.company_name || '',
+        policy_type_name: body?.data?.policy_type_name || '',
+        file_name: body?.data?.file_name || '',
+      });
+    } catch (logErr) { console.error('EmailLog fail error:', logErr.message); }
     return Response.json({ error: error.message }, { status: 500 });
   }
 });

@@ -1,0 +1,63 @@
+{
+  "name": "EmailLog",
+  "type": "object",
+  "properties": {
+    "policy_record_id": {
+      "type": "string",
+      "description": "\u0130lgili poli\u00e7e kayd\u0131 ID"
+    },
+    "to_email": {
+      "type": "string",
+      "description": "G\u00f6nderilen email adresi"
+    },
+    "subject": {
+      "type": "string",
+      "description": "Email konusu"
+    },
+    "company_name": {
+      "type": "string",
+      "description": "\u015eirket ad\u0131"
+    },
+    "branch_name": {
+      "type": "string",
+      "description": "\u015eube ad\u0131"
+    },
+    "policy_type_name": {
+      "type": "string",
+      "description": "Poli\u00e7e t\u00fcr\u00fc"
+    },
+    "sigortali": {
+      "type": "string",
+      "description": "Sigortal\u0131 ad\u0131"
+    },
+    "brut_prim": {
+      "type": "number",
+      "description": "Br\u00fct prim tutar\u0131"
+    },
+    "para_birimi": {
+      "type": "string",
+      "description": "Para birimi"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "sent",
+        "failed",
+        "skipped"
+      ],
+      "default": "sent",
+      "description": "G\u00f6nderim durumu"
+    },
+    "skip_reason": {
+      "type": "string",
+      "description": "Atlanma/hata sebebi"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Dosya ad\u0131"
+    }
+  },
+  "required": [
+    "status"
+  ]
+}

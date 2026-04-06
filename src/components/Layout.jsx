@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   FolderOpen,
   BarChart3,
+  Mail,
   Tags,
   Settings2,
   History,
@@ -34,6 +35,7 @@ const navItems = [
   { to: '/reports', label: 'Raporlar', icon: BarChart3, roles: ['admin', 'operator', 'viewer'] },
   { to: '/changelog', label: 'Değişiklikler', icon: History, roles: ['admin', 'operator'] },
   { to: '/watcher', label: 'Klasör İzleme', icon: FolderOpen, roles: ['admin'] },
+  { to: '/email-analysis', label: 'Analiz Mail', icon: Mail, roles: ['admin', 'operator'] },
 ];
 
 export default function Layout() {

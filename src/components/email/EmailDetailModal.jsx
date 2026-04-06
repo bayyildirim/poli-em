@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Loader2, Shield, FileText, AlertTriangle, X } from 'lucide-react';
+import { Loader2, Shield, FileText, AlertTriangle, X, Lightbulb } from 'lucide-react';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 
 const skipFields = new Set(['_auto_assigned_document_type', 'police_zeyil_adi']);
@@ -62,11 +62,14 @@ export default function EmailDetailModal({ log, open, onClose }) {
   const [loading, setLoading] = useState(false);
   const [expandedGroup, setExpandedGroup] = useState(null);
   const [extracting, setExtracting] = useState(null); // which group is being extracted
+  const [suggestions, setSuggestions] = useState(null);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 
   useEffect(() => {
     if (!open || !log?.policy_record_id) {
       setPolicyRecord(null);
       setExpandedGroup(null);
+      setSuggestions(null);
       return;
     }
     setLoading(true);
@@ -126,7 +129,7 @@ export default function EmailDetailModal({ log, open, onClose }) {
                     size="sm"
                     variant={isActive ? 'default' : 'outline'}
                     className={`gap-1.5 text-xs ${!hasData ? 'opacity-60 border-dashed' : ''}`}
-                    onClick={() => setExpandedGroup(isActive ? null : group.id)}
+                    onClick={() => { setExpandedGroup(isActive ? null : group.id); setSuggestions(null); }}
                   >
                     <Icon className="w-3.5 h-3.5" />
                     {group.label}
@@ -135,6 +138,69 @@ export default function EmailDetailModal({ log, open, onClose }) {
                   </Button>
                 );
               })}
+              <Button
+                size="sm"
+                variant={expandedGroup === 'suggestions' ? 'default' : 'outline'}
+                className="gap-1.5 text-xs border-purple-300 text-purple-700 hover:bg-purple-50"
+                disabled={loadingSuggestions}
+                onClick={async () => {
+                  if (expandedGroup === 'suggestions') {
+                    setExpandedGroup(null);
+                    return;
+                  }
+                  setExpandedGroup('suggestions');
+                  if (suggestions) return; // already loaded
+                  setLoadingSuggestions(true);
+                  try {
+                    const res = await base44.integrations.Core.InvokeLLM({
+                      prompt: `Sen bir sigorta uzmanısın. Aşağıdaki sigorta poliçesi verilerini analiz et ve sigortalı/acente için dikkat edilmesi gereken önemli konuları, riskleri ve önerileri Türkçe olarak listele.
+
+Her öneri için:
+- Başlık (kısa, kalın)
+- Açıklama (neden önemli, ne yapılmalı)
+- Öncelik seviyesi: yüksek / orta / düşük
+
+Özellikle şunlara dikkat et:
+- Teminat kapsamında eksiklikler veya kısıtlamalar
+- Muafiyet koşullarının riskleri
+- Özel şartlardaki dikkat edilecek hükümler
+- Prim/fiyat değerlendirmesi
+- Genel iyileştirme önerileri
+
+Poliçe Verileri:
+${JSON.stringify(ed, null, 2)}
+
+JSON formatında döndür.`,
+                      response_json_schema: {
+                        type: 'object',
+                        properties: {
+                          suggestions: {
+                            type: 'array',
+                            items: {
+                              type: 'object',
+                              properties: {
+                                title: { type: 'string' },
+                                description: { type: 'string' },
+                                priority: { type: 'string', enum: ['yüksek', 'orta', 'düşük'] }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    });
+                    setSuggestions(res?.suggestions || []);
+                  } catch (err) {
+                    console.error('Suggestion error:', err);
+                    setSuggestions([]);
+                  } finally {
+                    setLoadingSuggestions(false);
+                  }
+                }}
+              >
+                {loadingSuggestions ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lightbulb className="w-3.5 h-3.5" />}
+                Öneriler
+                {expandedGroup === 'suggestions' && <X className="w-3 h-3 ml-1" />}
+              </Button>
             </div>
 
             {/* Expanded special group panel */}
@@ -211,6 +277,45 @@ export default function EmailDetailModal({ log, open, onClose }) {
                 </div>
               );
             })()}
+
+            {/* Suggestions panel */}
+            {expandedGroup === 'suggestions' && (
+              <div className="border-2 border-purple-300 bg-purple-50 rounded-lg p-4 space-y-3">
+                <div className="flex items-center gap-2 mb-1">
+                  <Lightbulb className="w-4 h-4 text-purple-700" />
+                  <span className="text-sm font-bold text-purple-800">Öneriler ve Dikkat Edilecek Konular</span>
+                </div>
+                {loadingSuggestions ? (
+                  <div className="flex items-center gap-2 py-4 justify-center">
+                    <Loader2 className="w-4 h-4 animate-spin text-purple-600" />
+                    <span className="text-sm text-purple-600">Poliçe analiz ediliyor...</span>
+                  </div>
+                ) : suggestions && suggestions.length > 0 ? (
+                  <ul className="space-y-2.5">
+                    {suggestions.map((s, i) => {
+                      const priorityStyle = {
+                        'yüksek': 'bg-red-100 text-red-700 border-red-200',
+                        'orta': 'bg-amber-100 text-amber-700 border-amber-200',
+                        'düşük': 'bg-green-100 text-green-700 border-green-200',
+                      }[s.priority] || 'bg-gray-100 text-gray-700 border-gray-200';
+                      return (
+                        <li key={i} className="bg-white/70 rounded-md p-3 border border-purple-200">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="font-semibold text-sm text-purple-900">{s.title}</span>
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${priorityStyle}`}>
+                              {s.priority}
+                            </span>
+                          </div>
+                          <p className="text-xs text-purple-800 leading-relaxed">{s.description}</p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-purple-600 italic py-2">Öneri üretilemedi veya veri yetersiz.</p>
+                )}
+              </div>
+            )}
 
             {/* Regular fields (exclude highlighted when a group is expanded) */}
             <div className="space-y-1">

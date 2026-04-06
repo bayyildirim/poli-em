@@ -476,14 +476,16 @@ export default function ProductionShareTable({
                                   <span className={`text-xs font-medium ${isOver ? 'text-red-700' : 'text-foreground/70'}`}>{company.label.toLocaleUpperCase('tr-TR')}</span>
                                 </div>
                               </td>
-                              <td className="py-2.5 px-4 text-center">
-                                {isTrafikType && quotaVal != null && (
-                                  <QuotaIndicator
-                                    trafikOran={company.share}
-                                    quota={quotaVal}
-                                    companyName={company.label}
-                                  />
-                                )}
+                              <td className="py-2.5 px-4">
+                                <div className="flex justify-end">
+                                  {isTrafikType && quotaVal != null && (
+                                    <QuotaIndicator
+                                      trafikOran={company.share}
+                                      quota={quotaVal}
+                                      companyName={company.label}
+                                    />
+                                  )}
+                                </div>
                               </td>
                               <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{mask(String(company.count))}</td>
                               <td className="py-2.5 px-4 text-right text-xs tabular-nums text-muted-foreground">{mask(formatPrim(company.prim))}</td>

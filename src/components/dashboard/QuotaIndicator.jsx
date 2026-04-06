@@ -27,7 +27,7 @@ export default function QuotaIndicator({ trafikOran, quota, companyName }) {
     <TooltipProvider delayDuration={200}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md cursor-default ${bgTint}`}>
+          <div className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md cursor-default w-[140px] justify-end ${bgTint}`}>
             {isOver ? (
               <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" />
             ) : ratio >= 0.85 ? (

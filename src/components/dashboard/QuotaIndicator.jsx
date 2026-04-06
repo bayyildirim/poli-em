@@ -27,22 +27,23 @@ export default function QuotaIndicator({ trafikOran, quota, companyName }) {
     <TooltipProvider delayDuration={200}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md cursor-default w-[140px] justify-end ${bgTint}`}>
-            {isOver ? (
-              <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" />
-            ) : ratio >= 0.85 ? (
-              <Gauge className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-            ) : (
-              <CheckCircle className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-            )}
-            {/* Mini progress bar */}
-            <div className="w-12 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+          <div className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md cursor-default ${bgTint}`}>
+            <div className="w-4 flex items-center justify-center shrink-0">
+              {isOver ? (
+                <AlertTriangle className="w-3.5 h-3.5 text-red-500" />
+              ) : ratio >= 0.85 ? (
+                <Gauge className="w-3.5 h-3.5 text-amber-500" />
+              ) : (
+                <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
+              )}
+            </div>
+            <div className="w-12 h-1.5 rounded-full bg-slate-200 overflow-hidden shrink-0">
               <div
                 className={`h-full rounded-full ${barColor} transition-all duration-500`}
                 style={{ width: `${pct}%` }}
               />
             </div>
-            <span className={`text-[10px] font-bold tabular-nums ${textColor} whitespace-nowrap`}>
+            <span className={`w-[52px] text-right text-[10px] font-bold tabular-nums ${textColor} whitespace-nowrap shrink-0`}>
               {trafikOran.toFixed(0)}
               <span className="text-[9px] font-normal text-muted-foreground">/{quota}%</span>
             </span>

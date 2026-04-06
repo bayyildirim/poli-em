@@ -18,7 +18,8 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'kur', label: 'Kur', type: 'number', extraction_hint: 'Poliçede yazılı döviz kuru. 1 EUR = 38.50 TL ise 38.50 yaz. TRY ise 1 yaz.', is_required: true },
   { key: 'muafiyet', label: 'Muafiyet', type: 'text', extraction_hint: 'Poliçedeki muafiyet bilgisi. "Muafiyet", "Muafiyetler", "Tenzili Muafiyet" gibi başlıklarda geçen tüm muafiyet bilgilerini aynen al. Yüzde veya tutar olabilir. Birden fazla muafiyet varsa hepsini virgülle ayırarak yaz. Yoksa null döndür.', is_required: false },
   { key: 'ozel_sartlar', label: 'Özel Şartlar', type: 'text', extraction_hint: 'Poliçedeki özel şartlar. "Özel Şartlar", "Ek Şartlar", "Klozlar" gibi başlıklarda geçen maddeleri kısaca özetle. Çok uzunsa en önemli 3-5 maddeyi yaz. Yoksa null döndür.', is_required: false },
-  { key: 'teminatlar', label: 'Teminatlar', type: 'text', extraction_hint: 'Poliçedeki teminat bilgileri. "Teminatlar", "Teminat Tablosu", "Sigorta Bedeli" gibi başlıklarda geçen teminat kalemlerini ve tutarlarını yaz. Örn: "Yangın: 500.000 TL, Deprem: 300.000 TL". Yoksa null döndür.', is_required: false }
+  { key: 'teminatlar', label: 'Teminatlar', type: 'text', extraction_hint: 'Poliçedeki teminat bilgileri. "Teminatlar", "Teminat Tablosu", "Sigorta Bedeli" gibi başlıklarda geçen teminat kalemlerini ve tutarlarını yaz. Örn: "Yangın: 500.000 TL, Deprem: 300.000 TL". Yoksa null döndür.', is_required: false },
+  { key: 'indirimler', label: 'İndirimler / Süprimler', type: 'text', extraction_hint: 'Poliçedeki indirim ve süprim bilgileri. "Hasarsızlık İndirimi", "Erken Ödeme İndirimi", "Süprim", "İndirim", "Kampanya" gibi başlıklarda geçen tüm indirim/süprim kalemlerini oranları ve tutarlarıyla yaz. Örn: "Hasarsızlık İndirimi: %30, Süprim: %15". Yoksa null döndür.', is_required: false }
 ];
 
 const POLICY_NUMBER_KEYS = ['police_no', 'yenileme_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];

@@ -107,6 +107,7 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                       <div className="flex items-center gap-1.5 min-w-0">
                         <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                         <span className="truncate text-xs text-muted-foreground">{r.file_name || 'Adsız'}</span>
+                        {r.branch_name && <span className="text-[10px] font-semibold text-primary shrink-0">({r.branch_name})</span>}
                       </div>
                       <Badge variant="outline" className={`text-[10px] px-2 py-0.5 shrink-0 ${status.className}`}>
                         {status.label}
@@ -159,6 +160,7 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                           <div className="flex items-center gap-1.5">
                             <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                             <span className="truncate text-muted-foreground text-xs" title={r.file_name}>{r.file_name || 'Adsız'}</span>
+                            {r.branch_name && <span className="text-[10px] font-semibold text-primary shrink-0">({r.branch_name})</span>}
                           </div>
                         </td>
                         <td className="py-2.5 px-4 font-medium text-xs">{r.branch_name || '-'}</td>

@@ -109,42 +109,42 @@
     min-width: 44px;
   }
 
-  /* Ensure minimum 16px text on mobile */
+  /* Ensure minimum 20px text on mobile */
   body {
-    font-size: 16px;
+    font-size: 20px;
   }
 
   /* Override very small text classes on mobile */
   .text-\[6px\], .text-\[9px\], .text-\[10px\], .text-\[11px\] {
-    font-size: 14px !important;
+    font-size: 20px !important;
   }
 
   .text-xs {
-    font-size: 15px !important;
+    font-size: 21px !important;
   }
 
   .text-sm {
-    font-size: 16px !important;
+    font-size: 24px !important;
   }
 
   .text-base {
-    font-size: 17px !important;
-  }
-
-  .text-lg {
-    font-size: 19px !important;
-  }
-
-  .text-xl {
-    font-size: 22px !important;
-  }
-
-  .text-2xl {
     font-size: 26px !important;
   }
 
-  .text-3xl {
+  .text-lg {
     font-size: 30px !important;
+  }
+
+  .text-xl {
+    font-size: 34px !important;
+  }
+
+  .text-2xl {
+    font-size: 37px !important;
+  }
+
+  .text-3xl {
+    font-size: 40px !important;
   }
 }
 

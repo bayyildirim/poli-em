@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Loader2, Shield, FileText, AlertTriangle, X } from 'lucide-react';
 
 const skipFields = new Set(['_auto_assigned_document_type', 'police_zeyil_adi']);
 
@@ -38,13 +39,21 @@ const knownLabels = {
 
 const highlightFields = new Set(['muafiyet', 'muafi̇yet', 'muafiyetler', 'ozel_sartlar', 'özel_şartlar', 'özel_sartlar', 'teminatlar', 'teminat', 'teminat_bilgileri']);
 
+const specialGroups = [
+  { id: 'muafiyet', label: 'Muafiyet', icon: AlertTriangle, keys: new Set(['muafiyet', 'muafi̇yet', 'muafiyetler']), color: 'amber' },
+  { id: 'ozel_sartlar', label: 'Özel Şartlar', icon: FileText, keys: new Set(['ozel_sartlar', 'özel_şartlar', 'özel_sartlar']), color: 'blue' },
+  { id: 'teminatlar', label: 'Teminatlar', icon: Shield, keys: new Set(['teminatlar', 'teminat', 'teminat_bilgileri']), color: 'emerald' },
+];
+
 export default function EmailDetailModal({ log, open, onClose }) {
   const [policyRecord, setPolicyRecord] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [expandedGroup, setExpandedGroup] = useState(null);
 
   useEffect(() => {
     if (!open || !log?.policy_record_id) {
       setPolicyRecord(null);
+      setExpandedGroup(null);
       return;
     }
     setLoading(true);
@@ -82,29 +91,74 @@ export default function EmailDetailModal({ log, open, onClose }) {
             {log?.policy_record_id ? 'Poliçe kaydı bulunamadı' : 'Bu kayıtta poliçe referansı yok'}
           </div>
         ) : (
-          <div className="space-y-1 mt-2">
-            {entries.map(([key, val]) => {
-              const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-              const displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
-              const isHighlight = highlightFields.has(key);
+          <div className="space-y-3 mt-2">
+            {/* Special group toggle buttons */}
+            <div className="flex flex-wrap gap-2">
+              {specialGroups.map(group => {
+                const hasData = entries.some(([key]) => group.keys.has(key));
+                if (!hasData) return null;
+                const Icon = group.icon;
+                const isActive = expandedGroup === group.id;
+                return (
+                  <Button
+                    key={group.id}
+                    size="sm"
+                    variant={isActive ? 'default' : 'outline'}
+                    className="gap-1.5 text-xs"
+                    onClick={() => setExpandedGroup(isActive ? null : group.id)}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {group.label}
+                    {isActive && <X className="w-3 h-3 ml-1" />}
+                  </Button>
+                );
+              })}
+            </div>
 
+            {/* Expanded special group panel */}
+            {expandedGroup && (() => {
+              const group = specialGroups.find(g => g.id === expandedGroup);
+              if (!group) return null;
+              const groupEntries = entries.filter(([key]) => group.keys.has(key));
+              if (groupEntries.length === 0) return null;
               return (
-                <div
-                  key={key}
-                  className={`flex gap-3 py-2 px-3 rounded-md ${isHighlight ? 'bg-amber-50 border border-amber-200' : 'hover:bg-muted/40'}`}
-                >
-                  <span className={`text-xs min-w-[120px] shrink-0 pt-0.5 ${isHighlight ? 'font-bold text-amber-700' : 'text-muted-foreground font-medium'}`}>
-                    {label}
-                  </span>
-                  <span className={`text-sm break-all ${isHighlight ? 'text-amber-900 font-medium' : ''}`}>
-                    {displayVal.length > 300 ? displayVal.slice(0, 300) + '...' : displayVal}
-                  </span>
+                <div className="border-2 border-amber-300 bg-amber-50 rounded-lg p-4 space-y-3">
+                  <div className="flex items-center gap-2 mb-1">
+                    <group.icon className="w-4 h-4 text-amber-700" />
+                    <span className="text-sm font-bold text-amber-800">{group.label}</span>
+                  </div>
+                  {groupEntries.map(([key, val]) => {
+                    const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                    const displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
+                    return (
+                      <div key={key}>
+                        <p className="text-[11px] font-semibold text-amber-700 mb-0.5">{label}</p>
+                        <p className="text-sm text-amber-900 whitespace-pre-wrap">{displayVal}</p>
+                      </div>
+                    );
+                  })}
                 </div>
               );
-            })}
-            {entries.length === 0 && (
-              <p className="text-sm text-muted-foreground text-center py-4">Çıkarılmış veri yok</p>
-            )}
+            })()}
+
+            {/* Regular fields (exclude highlighted when a group is expanded) */}
+            <div className="space-y-1">
+              {entries
+                .filter(([key]) => !highlightFields.has(key))
+                .map(([key, val]) => {
+                  const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                  const displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
+                  return (
+                    <div key={key} className="flex gap-3 py-2 px-3 rounded-md hover:bg-muted/40">
+                      <span className="text-xs min-w-[120px] shrink-0 pt-0.5 text-muted-foreground font-medium">{label}</span>
+                      <span className="text-sm break-all">{displayVal.length > 300 ? displayVal.slice(0, 300) + '...' : displayVal}</span>
+                    </div>
+                  );
+                })}
+              {entries.length === 0 && (
+                <p className="text-sm text-muted-foreground text-center py-4">Çıkarılmış veri yok</p>
+              )}
+            </div>
           </div>
         )}
       </DialogContent>

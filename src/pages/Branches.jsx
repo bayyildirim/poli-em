@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Plus, GitBranch, Pencil, Trash2, FolderOpen, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,8 @@ export default function Branches() {
   const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ name: '', code: '', folder_paths: [] });
+  const formRef = React.useRef(form);
+  formRef.current = form;
   const [newFolderPath, setNewFolderPath] = useState('');
 
   const loadData = async (attempt = 0) => {
@@ -63,12 +65,13 @@ export default function Branches() {
   };
 
   const save = async () => {
-    if (!form.name) return toast.error('Şube adı gerekli');
+    const currentForm = formRef.current;
+    if (!currentForm.name) return toast.error('Şube adı gerekli');
     const payload = {
-      name: form.name,
-      code: form.code || '',
-      folder_paths: form.folder_paths || [],
-      is_active: form.is_active !== false,
+      name: currentForm.name,
+      code: currentForm.code || '',
+      folder_paths: currentForm.folder_paths || [],
+      is_active: currentForm.is_active !== false,
     };
     if (editing) {
       await base44.entities.Branch.update(editing.id, payload);
@@ -221,9 +224,9 @@ export default function Branches() {
                     onKeyPress={e => e.key === 'Enter' && handleAddFolder()}
                     placeholder="C:\Policeler\Istanbul" 
                   />
-                  <Button type="button" variant="outline" onClick={handleAddFolder} className="whitespace-nowrap">
-                    Ekle
-                  </Button>
+                  <Button type="button" variant="outline" onMouseDown={(e) => { e.preventDefault(); handleAddFolder(); }} className="whitespace-nowrap">
+                     Ekle
+                   </Button>
                 </div>
                 {form.folder_paths && form.folder_paths.length > 0 && (
                   <div className="space-y-1">

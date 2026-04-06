@@ -83,13 +83,9 @@ export default function EmailDetailModal({ log, open, onClose }) {
       .then(records => {
         const rec = records[0] || null;
         setPolicyRecord(rec);
-        // Load cached suggestions or auto-fetch
+        // Load cached suggestions only — no auto-fetch to save credits
         if (rec?.extracted_data?._suggestions) {
           setSuggestions(rec.extracted_data._suggestions);
-        } else if (rec) {
-          // Auto-fetch suggestions
-          setLoadingSuggestions(true);
-          fetchSuggestionsForRecord(rec).finally(() => setLoadingSuggestions(false));
         }
       })
       .catch(() => setPolicyRecord(null))

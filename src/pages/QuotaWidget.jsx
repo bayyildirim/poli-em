@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
-import { loadQuotas } from '@/components/quota/CompanyTrafficQuota';
+import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
@@ -26,7 +26,11 @@ const getMainPolicyTypeName = (typeName = '') => {
 };
 
 export default function QuotaWidget() {
-  const [quotas] = useState(loadQuotas);
+  const [quotas, setQuotas] = useState({});
+
+  useEffect(() => {
+    loadQuotasFromDB().then(setQuotas);
+  }, []);
 
   const { data: branches = [], isLoading: lb } = useQuery({ queryKey: ['branches-widget'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: lc } = useQuery({ queryKey: ['companies-widget'], queryFn: () => base44.entities.Company.list() });

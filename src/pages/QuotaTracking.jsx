@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
-import CompanyTrafficQuota, { loadQuotas, saveQuotas } from '@/components/quota/CompanyTrafficQuota';
+import CompanyTrafficQuota, { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
@@ -29,11 +29,14 @@ const getMainPolicyTypeName = (typeName = '') => {
 
 export default function QuotaTracking() {
   const [hideNumbers, setHideNumbers] = useState(false);
-  const [quotas, setQuotas] = useState(loadQuotas);
+  const [quotas, setQuotas] = useState({});
+
+  useEffect(() => {
+    loadQuotasFromDB().then(setQuotas);
+  }, []);
 
   const handleQuotasChange = (newQuotas) => {
     setQuotas(newQuotas);
-    saveQuotas(newQuotas);
   };
 
   const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });

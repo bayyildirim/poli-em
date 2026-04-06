@@ -1,19 +1,29 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, CheckCircle, Target, Loader2 } from 'lucide-react';
 
-export const QUOTA_STORAGE_KEY = 'quotaTracking_trafficQuotas';
-
-export const loadQuotas = () => {
-  try {
-    return JSON.parse(localStorage.getItem(QUOTA_STORAGE_KEY) || '{}');
-  } catch { return {}; }
+export const loadQuotasFromDB = async () => {
+  const records = await base44.entities.TrafficQuota.list();
+  const quotas = {};
+  records.forEach(r => { quotas[r.company_id] = r.quota_value || ''; });
+  return quotas;
 };
 
-export const saveQuotas = (quotas) => {
-  localStorage.setItem(QUOTA_STORAGE_KEY, JSON.stringify(quotas));
+export const saveQuotaToDB = async (companyId, value) => {
+  const existing = await base44.entities.TrafficQuota.filter({ company_id: companyId });
+  if (existing.length > 0) {
+    await base44.entities.TrafficQuota.update(existing[0].id, { quota_value: value });
+  } else {
+    await base44.entities.TrafficQuota.create({ company_id: companyId, quota_value: value });
+  }
+};
+
+// Legacy support
+export const loadQuotas = () => {
+  try { return JSON.parse(localStorage.getItem('quotaTracking_trafficQuotas') || '{}'); } catch { return {}; }
 };
 
 export default function CompanyTrafficQuota({ companies, records, getDashboardTypeName, getPrimTRY, loading, formatPrim, hideNumbers, quotas, onQuotasChange, getRecordDate }) {
@@ -78,9 +88,16 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
 
   const overQuotaCount = companyData.filter(c => c.isOverQuota).length;
 
+  const saveTimerRef = React.useRef({});
+
   const handleQuotaChange = (companyId, value) => {
     const cleaned = value.replace(/[^0-9.,]/g, '');
     onQuotasChange({ ...quotas, [companyId]: cleaned });
+    // Debounced save to DB
+    clearTimeout(saveTimerRef.current[companyId]);
+    saveTimerRef.current[companyId] = setTimeout(() => {
+      saveQuotaToDB(companyId, cleaned);
+    }, 800);
   };
 
   if (loading) {

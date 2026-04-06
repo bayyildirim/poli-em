@@ -1,0 +1,17 @@
+{
+  "name": "TrafficQuota",
+  "type": "object",
+  "properties": {
+    "company_id": {
+      "type": "string",
+      "description": "\u015eirket ID"
+    },
+    "quota_value": {
+      "type": "string",
+      "description": "Kota s\u0131n\u0131r\u0131 y\u00fczdesi"
+    }
+  },
+  "required": [
+    "company_id"
+  ]
+}

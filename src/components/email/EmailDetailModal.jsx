@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2, Shield, FileText, AlertTriangle, X, Lightbulb, RefreshCw } from 'lucide-react';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 
-const skipFields = new Set(['_auto_assigned_document_type', 'police_zeyil_adi', '_suggestions']);
+const skipFields = new Set(['_auto_assigned_document_type', 'police_zeyil_adi', '_suggestions', 'zeyil_no', 'para_birimi', 'kur']);
 
 // Duplicate field groups — only the first found key is shown
 const duplicateGroups = [

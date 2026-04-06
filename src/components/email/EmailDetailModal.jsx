@@ -93,7 +93,7 @@ export default function EmailDetailModal({ log, open, onClose }) {
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-5xl max-h-[95vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-base font-bold">
             {log?.company_name || '-'} — {log?.policy_type_name || '-'}
@@ -200,8 +200,8 @@ export default function EmailDetailModal({ log, open, onClose }) {
                 const tableMatch = raw.match(/\|[^\n]+\|/g);
                 const hasTable = tableMatch && tableMatch.length >= 2;
 
-                // Try to detect sections with ### headers
-                const sections = raw.split(/(?=###\s)/).filter(s => s.trim());
+                // Try to detect sections with ### headers or **bold** headers
+                const sections = raw.split(/(?=###\s)|(?=\*\*[^*]+\*\*\s*:?)/).filter(s => s.trim());
                 const hasMarkdownSections = sections.length > 1;
 
                 // Parse table rows
@@ -242,7 +242,7 @@ export default function EmailDetailModal({ log, open, onClose }) {
                   return (
                     <div className="space-y-4">
                       {sections.map((section, si) => {
-                        const headerMatch = section.match(/^###\s*(.+)/);
+                        const headerMatch = section.match(/^###\s*(.+)/) || section.match(/^\*\*([^*]+)\*\*\s*:?\s*/);
                         const title = headerMatch ? headerMatch[1].trim() : null;
                         const body = headerMatch ? section.slice(headerMatch[0].length).trim() : section.trim();
 
@@ -304,9 +304,14 @@ export default function EmailDetailModal({ log, open, onClose }) {
                 }
 
                 // Plain text — split into bullets
-                const lines = raw.split(/\\n|\n|\*\s+|(?:^|\n)\s*[-•]\s*|(?:^|\n)\s*\d+[.)]\s*/g)
+                let lines = raw.split(/\\n|\n|\*\s+|(?:^|\n)\s*[-•]\s*|(?:^|\n)\s*\d+[.)]\s*/g)
                   .map(l => l.trim())
                   .filter(l => l.length > 0);
+                // If still a single long line, try splitting by semicolons or numbered patterns
+                if (lines.length <= 1 && raw.length > 80) {
+                  const semiSplit = raw.split(/;\s*|\s*\d+[.)]\s+/).map(l => l.trim()).filter(l => l.length > 0);
+                  if (semiSplit.length > 1) lines = semiSplit;
+                }
                 if (lines.length <= 1) return <p className={`text-sm ${colors.text} leading-relaxed`}>{raw}</p>;
                 return (
                   <ul className="space-y-1.5">

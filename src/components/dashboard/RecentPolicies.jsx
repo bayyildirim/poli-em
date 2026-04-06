@@ -96,43 +96,51 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
           <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">Henüz poliçe yok</div>
         ) : (
           <>
-            {/* Mobil kart görünümü */}
-            <div className="md:hidden divide-y divide-border/40">
-              {recentRecords.map(r => {
-                const status = statusConfig[r.extraction_status] || statusConfig.pending;
-                const prim = r.extraction_status === 'completed' ? getPrimTRY(r) : 0;
-                return (
-                  <div key={r.id} className="px-4 py-3 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                        <span className="truncate text-sm text-muted-foreground">{r.file_name || 'Adsız'}</span>
-                        {r.branch_name && <span className="text-xs font-semibold text-primary shrink-0">({r.branch_name})</span>}
+            {/* Mobil yatay kayar kart görünümü */}
+            <div className="md:hidden overflow-x-auto pb-3 px-4 scrollbar-none" style={{ WebkitOverflowScrolling: 'touch' }}>
+              <div className="flex gap-3" style={{ minWidth: 'max-content' }}>
+                {recentRecords.map(r => {
+                  const status = statusConfig[r.extraction_status] || statusConfig.pending;
+                  const prim = r.extraction_status === 'completed' ? getPrimTRY(r) : 0;
+                  return (
+                    <div key={r.id} className="w-[260px] shrink-0 rounded-xl border border-border bg-card p-4 space-y-2.5 shadow-sm">
+                      {/* Üst satır: durum + tarih */}
+                      <div className="flex items-center justify-between">
+                        <Badge variant="outline" className={`text-sm px-2.5 py-1 ${status.className}`}>
+                          {status.label}
+                        </Badge>
+                        <span className="text-sm text-muted-foreground">{formatDate(r.created_date)}</span>
                       </div>
-                      <Badge variant="outline" className={`text-xs px-2 py-0.5 shrink-0 ${status.className}`}>
-                        {status.label}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div className="text-sm space-y-0.5">
-                        <span className="font-medium">{r.branch_name || '-'}</span>
-                        <span className="text-muted-foreground"> · {r.company_name || '-'}</span>
+
+                      {/* Dosya adı */}
+                      <div className="flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
+                        <span className="truncate text-base font-semibold text-foreground">{r.file_name || 'Adsız'}</span>
+                      </div>
+
+                      {/* Şube & Şirket */}
+                      <div className="space-y-1">
+                        <p className="text-base font-medium text-foreground">
+                          {r.branch_name || '-'}
+                          <span className="text-muted-foreground font-normal"> · {r.company_name || '-'}</span>
+                        </p>
                         {r.policy_type_name && (
-                          <span className="text-muted-foreground"> · {(getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name}</span>
+                          <p className="text-sm text-muted-foreground">
+                            {(getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name}
+                          </p>
                         )}
                       </div>
-                      <div className="text-right shrink-0 ml-2">
-                        {prim !== 0 && (
-                            <p className={`text-sm font-bold tabular-nums ${prim < 0 ? 'text-red-600' : 'text-primary'}`}>
-                              {mask(formatPrim(prim))}
-                            </p>
-                          )}
-                          <p className="text-xs text-muted-foreground">{formatDate(r.created_date)}</p>
-                      </div>
+
+                      {/* Prim */}
+                      {prim !== 0 && (
+                        <p className={`text-lg font-bold tabular-nums ${prim < 0 ? 'text-red-600' : 'text-primary'}`}>
+                          {mask(formatPrim(prim))}
+                        </p>
+                      )}
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
 
             {/* Desktop tablo görünümü */}

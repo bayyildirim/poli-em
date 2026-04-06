@@ -56,7 +56,7 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
     return unsubscribe;
   }, [cutoff]);
 
-  const recentRecords = records;
+  const recentRecords = records.slice(0, 15);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '-';

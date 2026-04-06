@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Loader2, Shield, FileText, AlertTriangle, X, Lightbulb } from 'lucide-react';
+import { Loader2, Shield, FileText, AlertTriangle, X, Lightbulb, RefreshCw } from 'lucide-react';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 
 const skipFields = new Set(['_auto_assigned_document_type', 'police_zeyil_adi']);
@@ -74,12 +74,76 @@ export default function EmailDetailModal({ log, open, onClose }) {
     }
     setLoading(true);
     base44.entities.PolicyRecord.filter({ id: log.policy_record_id }, null, 1)
-      .then(records => setPolicyRecord(records[0] || null))
+      .then(records => {
+        const rec = records[0] || null;
+        setPolicyRecord(rec);
+        // Load cached suggestions from extracted_data
+        if (rec?.extracted_data?._suggestions) {
+          setSuggestions(rec.extracted_data._suggestions);
+        }
+      })
       .catch(() => setPolicyRecord(null))
       .finally(() => setLoading(false));
   }, [open, log?.policy_record_id]);
 
   const ed = policyRecord?.extracted_data || {};
+
+  const fetchSuggestions = async () => {
+    setLoadingSuggestions(true);
+    try {
+      const res = await base44.integrations.Core.InvokeLLM({
+        prompt: `Sen bir sigorta uzmanısın. Aşağıdaki sigorta poliçesi verilerini analiz et ve sigortalı/acente için dikkat edilmesi gereken önemli konuları, riskleri ve önerileri Türkçe olarak listele.
+
+Her öneri için:
+- Başlık (kısa, kalın)
+- Açıklama (neden önemli, ne yapılmalı)
+- Öncelik seviyesi: yüksek / orta / düşük
+
+Özellikle şunlara dikkat et:
+- Teminat kapsamında eksiklikler veya kısıtlamalar (teminat limitleri, tutarlar, yüzdeler)
+- Muafiyet koşullarının riskleri (muafiyet tutarları, oranları)
+- Özel şartlardaki dikkat edilecek hükümler
+- Genel iyileştirme önerileri
+
+ÖNEMLİ KURALLAR:
+- Prim ve fiyat değerlendirmesi YAPMA. Prim tutarı hakkında yorum veya öneri üretme.
+- Önerilerinde mümkün olduğunca RAKAMSAL VERİ kullan. Poliçedeki tutarları, limitleri, muafiyet yüzdelerini, teminat bedellerini doğrudan belirt. Örneğin "Manevi tazminat limiti 125.000 TL, bu sektör ortalamasının altında kalabilir" gibi somut ifadeler kullan.
+
+Poliçe Verileri:
+${JSON.stringify(ed, null, 2)}
+
+JSON formatında döndür.`,
+        response_json_schema: {
+          type: 'object',
+          properties: {
+            suggestions: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  priority: { type: 'string', enum: ['yüksek', 'orta', 'düşük'] }
+                }
+              }
+            }
+          }
+        }
+      });
+      const newSuggestions = res?.suggestions || [];
+      setSuggestions(newSuggestions);
+      // Save to extracted_data so it persists
+      if (policyRecord?.id && newSuggestions.length > 0) {
+        const updatedData = { ...policyRecord.extracted_data, _suggestions: newSuggestions };
+        base44.entities.PolicyRecord.update(policyRecord.id, { extracted_data: updatedData }).catch(() => {});
+      }
+    } catch (err) {
+      console.error('Suggestion error:', err);
+      setSuggestions([]);
+    } finally {
+      setLoadingSuggestions(false);
+    }
+  };
   const entries = (() => {
     const shown = new Set();
     return Object.entries(ed).filter(([key, val]) => {
@@ -149,55 +213,8 @@ export default function EmailDetailModal({ log, open, onClose }) {
                     return;
                   }
                   setExpandedGroup('suggestions');
-                  if (suggestions) return; // already loaded
-                  setLoadingSuggestions(true);
-                  try {
-                    const res = await base44.integrations.Core.InvokeLLM({
-                      prompt: `Sen bir sigorta uzmanısın. Aşağıdaki sigorta poliçesi verilerini analiz et ve sigortalı/acente için dikkat edilmesi gereken önemli konuları, riskleri ve önerileri Türkçe olarak listele.
-
-Her öneri için:
-- Başlık (kısa, kalın)
-- Açıklama (neden önemli, ne yapılmalı)
-- Öncelik seviyesi: yüksek / orta / düşük
-
-Özellikle şunlara dikkat et:
-- Teminat kapsamında eksiklikler veya kısıtlamalar (teminat limitleri, tutarlar, yüzdeler)
-- Muafiyet koşullarının riskleri (muafiyet tutarları, oranları)
-- Özel şartlardaki dikkat edilecek hükümler
-- Genel iyileştirme önerileri
-
-ÖNEMLİ KURALLAR:
-- Prim ve fiyat değerlendirmesi YAPMA. Prim tutarı hakkında yorum veya öneri üretme.
-- Önerilerinde mümkün olduğunca RAKAMSAL VERİ kullan. Poliçedeki tutarları, limitleri, muafiyet yüzdelerini, teminat bedellerini doğrudan belirt. Örneğin "Manevi tazminat limiti 125.000 TL, bu sektör ortalamasının altında kalabilir" gibi somut ifadeler kullan.
-
-Poliçe Verileri:
-${JSON.stringify(ed, null, 2)}
-
-JSON formatında döndür.`,
-                      response_json_schema: {
-                        type: 'object',
-                        properties: {
-                          suggestions: {
-                            type: 'array',
-                            items: {
-                              type: 'object',
-                              properties: {
-                                title: { type: 'string' },
-                                description: { type: 'string' },
-                                priority: { type: 'string', enum: ['yüksek', 'orta', 'düşük'] }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    });
-                    setSuggestions(res?.suggestions || []);
-                  } catch (err) {
-                    console.error('Suggestion error:', err);
-                    setSuggestions([]);
-                  } finally {
-                    setLoadingSuggestions(false);
-                  }
+                  if (suggestions) return; // already loaded (from cache or previous run)
+                  await fetchSuggestions();
                 }}
               >
                 {loadingSuggestions ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lightbulb className="w-3.5 h-3.5" />}
@@ -287,6 +304,17 @@ JSON formatında döndür.`,
                 <div className="flex items-center gap-2 mb-1">
                   <Lightbulb className="w-4 h-4 text-purple-700" />
                   <span className="text-sm font-bold text-purple-800">Öneriler ve Dikkat Edilecek Konular</span>
+                  {suggestions && suggestions.length > 0 && !loadingSuggestions && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="ml-auto gap-1 text-[11px] text-purple-600 hover:text-purple-800 hover:bg-purple-100 h-6 px-2"
+                      onClick={fetchSuggestions}
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      Yeniden Öner
+                    </Button>
+                  )}
                 </div>
                 {loadingSuggestions ? (
                   <div className="flex items-center gap-2 py-4 justify-center">

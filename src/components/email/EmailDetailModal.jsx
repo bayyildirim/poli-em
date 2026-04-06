@@ -288,7 +288,7 @@ JSON formatında döndür.`,
             </div>
 
             {/* Special groups in order: Teminatlar, Muafiyet, Özel Şartlar */}
-            {[specialGroups.find(g => g.id === 'teminatlar'), specialGroups.find(g => g.id === 'muafiyet'), specialGroups.find(g => g.id === 'ozel_sartlar'), specialGroups.find(g => g.id === 'indirimler')].filter(Boolean).map(group => {
+            {[specialGroups.find(g => g.id === 'indirimler'), specialGroups.find(g => g.id === 'teminatlar'), specialGroups.find(g => g.id === 'muafiyet'), specialGroups.find(g => g.id === 'ozel_sartlar')].filter(Boolean).map(group => {
               const groupEntries = entries.filter(([key]) => group.keys.has(key));
               const Icon = group.icon;
               const isExtracting = extracting === group.id;

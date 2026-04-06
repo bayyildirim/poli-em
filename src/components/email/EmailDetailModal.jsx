@@ -188,21 +188,33 @@ JSON formatında döndür.`,
           </div>
         ) : (
           <div className="space-y-3 mt-2">
-            {/* Regular fields first */}
-            <div className="space-y-1">
-              {entries
-                .filter(([key]) => !highlightFields.has(key))
-                .map(([key, val]) => {
-                  const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-                  const displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
-                  return (
-                    <div key={key} className="flex gap-3 py-2 px-3 rounded-md hover:bg-muted/40">
-                      <span className="text-xs min-w-[120px] shrink-0 pt-0.5 text-muted-foreground font-medium">{label}</span>
-                      <span className="text-sm break-all">{displayVal.length > 300 ? displayVal.slice(0, 300) + '...' : displayVal}</span>
-                    </div>
-                  );
-                })}
-              {entries.length === 0 && (
+            {/* Regular fields first — table style */}
+            <div className="border-2 border-slate-200 bg-slate-50 rounded-lg overflow-hidden">
+              <div className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-200 bg-slate-100">
+                <FileText className="w-4 h-4 text-slate-600" />
+                <span className="text-sm font-bold text-slate-700">Poliçe Bilgileri</span>
+                <Badge variant="secondary" className="text-[10px] ml-auto">
+                  {entries.filter(([key]) => !highlightFields.has(key)).length} alan
+                </Badge>
+              </div>
+              {entries.filter(([key]) => !highlightFields.has(key)).length > 0 ? (
+                <table className="w-full text-sm">
+                  <tbody>
+                    {entries
+                      .filter(([key]) => !highlightFields.has(key))
+                      .map(([key, val], idx) => {
+                        const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                        const displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
+                        return (
+                          <tr key={key} className={idx % 2 === 0 ? 'bg-white/60' : 'bg-slate-50/60'}>
+                            <td className="px-4 py-2 text-xs text-slate-500 font-semibold w-[140px] align-top">{label}</td>
+                            <td className="px-4 py-2 text-sm text-slate-900 font-medium break-all">{displayVal.length > 300 ? displayVal.slice(0, 300) + '...' : displayVal}</td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              ) : (
                 <p className="text-sm text-muted-foreground text-center py-4">Çıkarılmış veri yok</p>
               )}
             </div>

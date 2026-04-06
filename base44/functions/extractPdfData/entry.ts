@@ -15,7 +15,10 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'brüt_prim', label: 'Brüt Prim', type: 'currency', extraction_hint: 'Brüt sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
   { key: 'prim_tutarı', label: 'Prim Tutarı', type: 'currency', extraction_hint: 'Sigorta primi tutarı. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
   { key: 'para_birimi', label: 'Para Birimi', type: 'text', extraction_hint: 'Poliçenin para birimi kodu (TRY, EUR, USD vb.). Eğer belirtilmemişse TRY yaz.', is_required: true },
-  { key: 'kur', label: 'Kur', type: 'number', extraction_hint: 'Poliçede yazılı döviz kuru. 1 EUR = 38.50 TL ise 38.50 yaz. TRY ise 1 yaz.', is_required: true }
+  { key: 'kur', label: 'Kur', type: 'number', extraction_hint: 'Poliçede yazılı döviz kuru. 1 EUR = 38.50 TL ise 38.50 yaz. TRY ise 1 yaz.', is_required: true },
+  { key: 'muafiyet', label: 'Muafiyet', type: 'text', extraction_hint: 'Poliçedeki muafiyet bilgisi. "Muafiyet", "Muafiyetler", "Tenzili Muafiyet" gibi başlıklarda geçen tüm muafiyet bilgilerini aynen al. Yüzde veya tutar olabilir. Birden fazla muafiyet varsa hepsini virgülle ayırarak yaz. Yoksa null döndür.', is_required: false },
+  { key: 'ozel_sartlar', label: 'Özel Şartlar', type: 'text', extraction_hint: 'Poliçedeki özel şartlar. "Özel Şartlar", "Ek Şartlar", "Klozlar" gibi başlıklarda geçen maddeleri kısaca özetle. Çok uzunsa en önemli 3-5 maddeyi yaz. Yoksa null döndür.', is_required: false },
+  { key: 'teminatlar', label: 'Teminatlar', type: 'text', extraction_hint: 'Poliçedeki teminat bilgileri. "Teminatlar", "Teminat Tablosu", "Sigorta Bedeli" gibi başlıklarda geçen teminat kalemlerini ve tutarlarını yaz. Örn: "Yangın: 500.000 TL, Deprem: 300.000 TL". Yoksa null döndür.', is_required: false }
 ];
 
 const POLICY_NUMBER_KEYS = ['police_no', 'yenileme_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];

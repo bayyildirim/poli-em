@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Loader2, Shield, FileText, AlertTriangle, X } from 'lucide-react';
+import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 
 const skipFields = new Set(['_auto_assigned_document_type', 'police_zeyil_adi']);
 
@@ -193,137 +194,7 @@ export default function EmailDetailModal({ log, open, onClose }) {
               };
               const colors = colorMap[group.id] || colorMap.muafiyet;
 
-              const formatContent = (val) => {
-                const raw = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
-
-                // Try to detect markdown-style table (pipes)
-                const tableMatch = raw.match(/\|[^\n]+\|/g);
-                const hasTable = tableMatch && tableMatch.length >= 2;
-
-                // Try to detect sections with ### headers or **bold** headers
-                const sections = raw.split(/(?=###\s)|(?=\*\*[^*]+\*\*\s*:?)/).filter(s => s.trim());
-                const hasMarkdownSections = sections.length > 1;
-
-                // Parse table rows
-                const renderTable = (text) => {
-                  const rows = text.split(/\\n|\n/).filter(r => r.includes('|'));
-                  if (rows.length < 2) return null;
-                  const parseRow = (r) => r.split('|').map(c => c.trim()).filter(c => c && !c.match(/^[-:]+$/));
-                  const header = parseRow(rows[0]);
-                  const isSeparator = (r) => r.replace(/[\s|:-]/g, '').length === 0;
-                  const dataRows = rows.slice(1).filter(r => !isSeparator(r)).map(parseRow);
-                  if (header.length === 0 || dataRows.length === 0) return null;
-                  return (
-                    <div className="overflow-x-auto rounded-lg border border-slate-200">
-                      <table className="w-full text-xs">
-                        <thead>
-                          <tr className="bg-slate-100">
-                            {header.map((h, i) => (
-                              <th key={i} className="px-3 py-2 text-left font-semibold text-slate-700 border-b border-slate-200">{h}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {dataRows.map((row, i) => (
-                            <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                              {header.map((_, j) => (
-                                <td key={j} className="px-3 py-2 text-slate-700 border-b border-slate-100">{row[j] || '-'}</td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  );
-                };
-
-                // Parse into sections
-                if (hasMarkdownSections) {
-                  return (
-                    <div className="space-y-4">
-                      {sections.map((section, si) => {
-                        const headerMatch = section.match(/^###\s*(.+)/) || section.match(/^\*\*([^*]+)\*\*\s*:?\s*/);
-                        const title = headerMatch ? headerMatch[1].trim() : null;
-                        const body = headerMatch ? section.slice(headerMatch[0].length).trim() : section.trim();
-
-                        const tableInSection = body.match(/\|[^\n]+\|/g);
-                        const sectionHasTable = tableInSection && tableInSection.length >= 2;
-
-                        const bulletLines = body.split(/\\n|\n|\*\s+/)
-                          .map(l => l.replace(/^\*+\s*/, '').trim())
-                          .filter(l => l.length > 0 && !l.match(/^\|/) && !l.match(/^[-:]+$/));
-
-                        const isException = title && /istisna|hariç|dışı|kapsam dışı|teminat dışı/i.test(title);
-                        const sectionTextColor = isException ? 'text-red-700' : colors.text;
-                        const sectionTitleColor = isException ? 'text-red-700' : colors.title;
-                        const sectionBulletColor = isException ? 'bg-red-400' : colors.bullet;
-
-                        return (
-                          <div key={si} className={isException ? 'bg-red-50 border border-red-200 rounded-lg p-3' : ''}>
-                            {title && <h4 className={`text-xs font-bold ${sectionTitleColor} uppercase tracking-wide mb-2`}>{title.replace(/\*+/g, '')}</h4>}
-                            {sectionHasTable && renderTable(body)}
-                            {bulletLines.length > 0 && (
-                              <ul className="space-y-1.5 mt-2">
-                                {bulletLines.map((line, i) => (
-                                  <li key={i} className="flex items-start gap-2">
-                                    <span className={`w-1.5 h-1.5 rounded-full ${sectionBulletColor} mt-1.5 shrink-0`} />
-                                    <span className={`text-sm ${sectionTextColor} leading-relaxed`}>{line.replace(/\*+/g, '')}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                }
-
-                // Simple table without sections
-                if (hasTable) {
-                  const tableEl = renderTable(raw);
-                  const nonTableLines = raw.split(/\\n|\n/)
-                    .filter(l => !l.includes('|') && !l.match(/^[-:]+$/) && l.trim())
-                    .map(l => l.replace(/^\*+\s*/, '').trim())
-                    .filter(l => l.length > 0);
-                  return (
-                    <div className="space-y-3">
-                      {tableEl}
-                      {nonTableLines.length > 0 && (
-                        <ul className="space-y-1.5">
-                          {nonTableLines.map((line, i) => (
-                            <li key={i} className="flex items-start gap-2">
-                              <span className={`w-1.5 h-1.5 rounded-full ${colors.bullet} mt-1.5 shrink-0`} />
-                              <span className={`text-sm ${colors.text} leading-relaxed`}>{line.replace(/\*+/g, '')}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  );
-                }
-
-                // Plain text — split into bullets
-                let lines = raw.split(/\\n|\n|\*\s+|(?:^|\n)\s*[-•]\s*|(?:^|\n)\s*\d+[.)]\s*/g)
-                  .map(l => l.trim())
-                  .filter(l => l.length > 0);
-                // If still a single long line, try splitting by semicolons or numbered patterns
-                if (lines.length <= 1 && raw.length > 80) {
-                  const semiSplit = raw.split(/;\s*|\s*\d+[.)]\s+/).map(l => l.trim()).filter(l => l.length > 0);
-                  if (semiSplit.length > 1) lines = semiSplit;
-                }
-                if (lines.length <= 1) return <p className={`text-sm ${colors.text} leading-relaxed`}>{raw}</p>;
-                return (
-                  <ul className="space-y-1.5">
-                    {lines.map((line, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <span className={`w-1.5 h-1.5 rounded-full ${colors.bullet} mt-1.5 shrink-0`} />
-                        <span className={`text-sm ${colors.text} leading-relaxed`}>{line.replace(/\*+/g, '')}</span>
-                      </li>
-                    ))}
-                  </ul>
-                );
-              };
+              const formatContent = (val) => formatSpecialContent(val, group.color);
 
               return (
                 <div className={`border-2 ${colors.border} ${colors.bg} rounded-lg p-4 space-y-3`}>

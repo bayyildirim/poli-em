@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
+import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 
 const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği'];
 
@@ -1154,11 +1155,34 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   if (group.some(k => shownLabels.has(k))) return false;
                 }
                 shownLabels.add(f.key);
-                // Hide highlight fields from regular list (they go in toggle panels)
                 if (HIGHLIGHT_KEYS.has(f.key)) return false;
                 return true;
               }).map(renderField);
             })()}
+
+            {/* Special field panels (Muafiyet, Özel Şartlar, Teminatlar) */}
+            {SPECIAL_GROUPS.map(group => {
+              const groupKeys = [...group.keys];
+              const groupValue = groupKeys.reduce((found, k) => found || record.extracted_data?.[k], null);
+              if (!groupValue) return null;
+              const colorKey = group.id === 'muafiyet' ? 'amber' : group.id === 'ozel_sartlar' ? 'blue' : 'emerald';
+              const colorMap = {
+                amber: { border: 'border-amber-300', bg: 'bg-amber-50', icon: 'text-amber-700', title: 'text-amber-800' },
+                blue: { border: 'border-blue-300', bg: 'bg-blue-50', icon: 'text-blue-700', title: 'text-blue-800' },
+                emerald: { border: 'border-emerald-300', bg: 'bg-emerald-50', icon: 'text-emerald-700', title: 'text-emerald-800' },
+              };
+              const c = colorMap[colorKey];
+              const Icon = group.icon;
+              return (
+                <div key={group.id} className={`border-2 ${c.border} ${c.bg} rounded-lg p-4 space-y-3`}>
+                  <div className="flex items-center gap-2 mb-1">
+                    <Icon className={`w-4 h-4 ${c.icon}`} />
+                    <span className={`text-sm font-bold ${c.title}`}>{group.label}</span>
+                  </div>
+                  {formatSpecialContent(groupValue, colorKey)}
+                </div>
+              );
+            })}
           </div>
 
 

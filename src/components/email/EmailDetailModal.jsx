@@ -186,22 +186,44 @@ export default function EmailDetailModal({ log, open, onClose }) {
                   </div>
                 );
               }
+              const colorMap = {
+                muafiyet: { border: 'border-amber-300', bg: 'bg-amber-50', title: 'text-amber-800', icon: 'text-amber-700', text: 'text-amber-900', bullet: 'bg-amber-400' },
+                ozel_sartlar: { border: 'border-blue-300', bg: 'bg-blue-50', title: 'text-blue-800', icon: 'text-blue-700', text: 'text-blue-900', bullet: 'bg-blue-400' },
+                teminatlar: { border: 'border-emerald-300', bg: 'bg-emerald-50', title: 'text-emerald-800', icon: 'text-emerald-700', text: 'text-emerald-900', bullet: 'bg-emerald-400' },
+              };
+              const colors = colorMap[group.id] || colorMap.muafiyet;
+
+              const formatContent = (val) => {
+                const raw = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
+                // Split into lines/bullets
+                const lines = raw.split(/\n|(?:^|\n)\s*[-•*]\s*|(?:^|\n)\s*\d+[.)]\s*/g)
+                  .map(l => l.trim())
+                  .filter(l => l.length > 0);
+                if (lines.length <= 1) return <p className={`text-sm ${colors.text} leading-relaxed`}>{raw}</p>;
+                return (
+                  <ul className="space-y-1.5">
+                    {lines.map((line, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span className={`w-1.5 h-1.5 rounded-full ${colors.bullet} mt-1.5 shrink-0`} />
+                        <span className={`text-sm ${colors.text} leading-relaxed`}>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                );
+              };
+
               return (
-                <div className="border-2 border-amber-300 bg-amber-50 rounded-lg p-4 space-y-3">
+                <div className={`border-2 ${colors.border} ${colors.bg} rounded-lg p-4 space-y-3`}>
                   <div className="flex items-center gap-2 mb-1">
-                    <Icon className="w-4 h-4 text-amber-700" />
-                    <span className="text-sm font-bold text-amber-800">{group.label}</span>
+                    <Icon className={`w-4 h-4 ${colors.icon}`} />
+                    <span className={`text-sm font-bold ${colors.title}`}>{group.label}</span>
+                    <Badge variant="secondary" className="text-[10px] ml-auto">{groupEntries.length} alan</Badge>
                   </div>
-                  {groupEntries.map(([key, val]) => {
-                    const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-                    const displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
-                    return (
-                      <div key={key}>
-                        <p className="text-[11px] font-semibold text-amber-700 mb-0.5">{label}</p>
-                        <p className="text-sm text-amber-900 whitespace-pre-wrap">{displayVal}</p>
-                      </div>
-                    );
-                  })}
+                  {groupEntries.map(([key, val]) => (
+                    <div key={key}>
+                      {formatContent(val)}
+                    </div>
+                  ))}
                 </div>
               );
             })()}

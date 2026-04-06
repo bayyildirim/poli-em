@@ -60,7 +60,6 @@ const specialGroups = [
 export default function EmailDetailModal({ log, open, onClose }) {
   const [policyRecord, setPolicyRecord] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [expandedGroup, setExpandedGroup] = useState(null);
   const [extracting, setExtracting] = useState(null); // which group is being extracted
   const [suggestions, setSuggestions] = useState(null);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
@@ -68,7 +67,6 @@ export default function EmailDetailModal({ log, open, onClose }) {
   useEffect(() => {
     if (!open || !log?.policy_record_id) {
       setPolicyRecord(null);
-      setExpandedGroup(null);
       setSuggestions(null);
       return;
     }
@@ -77,9 +75,13 @@ export default function EmailDetailModal({ log, open, onClose }) {
       .then(records => {
         const rec = records[0] || null;
         setPolicyRecord(rec);
-        // Load cached suggestions from extracted_data
+        // Load cached suggestions or auto-fetch
         if (rec?.extracted_data?._suggestions) {
           setSuggestions(rec.extracted_data._suggestions);
+        } else if (rec) {
+          // Auto-fetch suggestions
+          setLoadingSuggestions(true);
+          fetchSuggestionsForRecord(rec).finally(() => setLoadingSuggestions(false));
         }
       })
       .catch(() => setPolicyRecord(null))
@@ -88,8 +90,8 @@ export default function EmailDetailModal({ log, open, onClose }) {
 
   const ed = policyRecord?.extracted_data || {};
 
-  const fetchSuggestions = async () => {
-    setLoadingSuggestions(true);
+  const fetchSuggestionsForRecord = async (rec) => {
+    const recEd = rec?.extracted_data || {};
     try {
       const res = await base44.integrations.Core.InvokeLLM({
         prompt: `Sen bir sigorta uzmanısın. Aşağıdaki sigorta poliçesi verilerini analiz et ve sigortalı/acente için dikkat edilmesi gereken önemli konuları, riskleri ve önerileri Türkçe olarak listele.
@@ -110,7 +112,7 @@ Her öneri için:
 - Önerilerinde mümkün olduğunca RAKAMSAL VERİ kullan. Poliçedeki tutarları, limitleri, muafiyet yüzdelerini, teminat bedellerini doğrudan belirt. Örneğin "Manevi tazminat limiti 125.000 TL, bu sektör ortalamasının altında kalabilir" gibi somut ifadeler kullan.
 
 Poliçe Verileri:
-${JSON.stringify(ed, null, 2)}
+${JSON.stringify(recEd, null, 2)}
 
 JSON formatında döndür.`,
         response_json_schema: {
@@ -133,17 +135,21 @@ JSON formatında döndür.`,
       const newSuggestions = res?.suggestions || [];
       setSuggestions(newSuggestions);
       // Save to extracted_data so it persists
-      if (policyRecord?.id && newSuggestions.length > 0) {
-        const updatedData = { ...policyRecord.extracted_data, _suggestions: newSuggestions };
-        await base44.entities.PolicyRecord.update(policyRecord.id, { extracted_data: updatedData });
+      if (rec?.id && newSuggestions.length > 0) {
+        const updatedData = { ...rec.extracted_data, _suggestions: newSuggestions };
+        await base44.entities.PolicyRecord.update(rec.id, { extracted_data: updatedData });
         setPolicyRecord(prev => prev ? { ...prev, extracted_data: updatedData } : prev);
       }
     } catch (err) {
       console.error('Suggestion error:', err);
       setSuggestions([]);
-    } finally {
-      setLoadingSuggestions(false);
     }
+  };
+
+  const fetchSuggestions = async () => {
+    setLoadingSuggestions(true);
+    await fetchSuggestionsForRecord(policyRecord);
+    setLoadingSuggestions(false);
   };
   const entries = (() => {
     const shown = new Set();
@@ -182,62 +188,19 @@ JSON formatında döndür.`,
           </div>
         ) : (
           <div className="space-y-3 mt-2">
-            {/* Special group toggle buttons — always visible */}
-            <div className="flex flex-wrap gap-2">
-              {specialGroups.map(group => {
-                const hasData = entries.some(([key]) => group.keys.has(key));
-                const Icon = group.icon;
-                const isActive = expandedGroup === group.id;
-                return (
-                  <Button
-                    key={group.id}
-                    size="sm"
-                    variant={isActive ? 'default' : 'outline'}
-                    className={`gap-1.5 text-xs ${!hasData ? 'opacity-60 border-dashed' : ''}`}
-                    onClick={() => { setExpandedGroup(isActive ? null : group.id); setSuggestions(null); }}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    {group.label}
-                    {!hasData && <span className="text-[10px] opacity-70">(yok)</span>}
-                    {isActive && <X className="w-3 h-3 ml-1" />}
-                  </Button>
-                );
-              })}
-              <Button
-                size="sm"
-                variant={expandedGroup === 'suggestions' ? 'default' : 'outline'}
-                className="gap-1.5 text-xs border-purple-300 text-purple-700 hover:bg-purple-50"
-                disabled={loadingSuggestions}
-                onClick={async () => {
-                  if (expandedGroup === 'suggestions') {
-                    setExpandedGroup(null);
-                    return;
-                  }
-                  setExpandedGroup('suggestions');
-                  if (suggestions) return; // already loaded (from cache or previous run)
-                  await fetchSuggestions();
-                }}
-              >
-                {loadingSuggestions ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lightbulb className="w-3.5 h-3.5" />}
-                Öneriler
-                {expandedGroup === 'suggestions' && <X className="w-3 h-3 ml-1" />}
-              </Button>
-            </div>
-
-            {/* Expanded special group panel */}
-            {expandedGroup && (() => {
-              const group = specialGroups.find(g => g.id === expandedGroup);
-              if (!group) return null;
+            {/* All special group panels — shown together */}
+            {specialGroups.map(group => {
               const groupEntries = entries.filter(([key]) => group.keys.has(key));
               const Icon = group.icon;
               const isExtracting = extracting === group.id;
 
               if (groupEntries.length === 0) {
                 return (
-                  <div className="border-2 border-red-200 bg-red-50 rounded-lg p-4">
+                  <div key={group.id} className="border-2 border-red-200 bg-red-50 rounded-lg p-4">
                     <div className="flex items-center gap-2">
                       <Icon className="w-4 h-4 text-red-500" />
                       <span className="text-sm font-bold text-red-700">{group.label}</span>
+                      <span className="text-[10px] opacity-70">(yok)</span>
                     </div>
                     <p className="text-sm text-red-600 mt-2 italic">Bu poliçede {group.label.toLowerCase()} verisi bulunamadı.</p>
                     {policyRecord?.file_url && (
@@ -275,16 +238,14 @@ JSON formatında döndür.`,
                 );
               }
               const colorMap = {
-                muafiyet: { border: 'border-amber-300', bg: 'bg-amber-50', title: 'text-amber-800', icon: 'text-amber-700', text: 'text-amber-900', bullet: 'bg-amber-400' },
-                ozel_sartlar: { border: 'border-blue-300', bg: 'bg-blue-50', title: 'text-blue-800', icon: 'text-blue-700', text: 'text-blue-900', bullet: 'bg-blue-400' },
-                teminatlar: { border: 'border-emerald-300', bg: 'bg-emerald-50', title: 'text-emerald-800', icon: 'text-emerald-700', text: 'text-emerald-900', bullet: 'bg-emerald-400' },
+                muafiyet: { border: 'border-amber-300', bg: 'bg-amber-50', title: 'text-amber-800', icon: 'text-amber-700' },
+                ozel_sartlar: { border: 'border-blue-300', bg: 'bg-blue-50', title: 'text-blue-800', icon: 'text-blue-700' },
+                teminatlar: { border: 'border-emerald-300', bg: 'bg-emerald-50', title: 'text-emerald-800', icon: 'text-emerald-700' },
               };
               const colors = colorMap[group.id] || colorMap.muafiyet;
 
-              const formatContent = (val) => formatSpecialContent(val, group.color);
-
               return (
-                <div className={`border-2 ${colors.border} ${colors.bg} rounded-lg p-4 space-y-3`}>
+                <div key={group.id} className={`border-2 ${colors.border} ${colors.bg} rounded-lg p-4 space-y-3`}>
                   <div className="flex items-center gap-2 mb-1">
                     <Icon className={`w-4 h-4 ${colors.icon}`} />
                     <span className={`text-sm font-bold ${colors.title}`}>{group.label}</span>
@@ -292,62 +253,60 @@ JSON formatında döndür.`,
                   </div>
                   {groupEntries.map(([key, val]) => (
                     <div key={key}>
-                      {formatContent(val)}
+                      {formatSpecialContent(val, group.color)}
                     </div>
                   ))}
                 </div>
               );
-            })()}
+            })}
 
-            {/* Suggestions panel */}
-            {expandedGroup === 'suggestions' && (
-              <div className="border-2 border-purple-300 bg-purple-50 rounded-lg p-4 space-y-3">
-                <div className="flex items-center gap-2 mb-1">
-                  <Lightbulb className="w-4 h-4 text-purple-700" />
-                  <span className="text-sm font-bold text-purple-800">Öneriler ve Dikkat Edilecek Konular</span>
-                  {suggestions && suggestions.length > 0 && !loadingSuggestions && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="ml-auto gap-1 text-[11px] text-purple-600 hover:text-purple-800 hover:bg-purple-100 h-6 px-2"
-                      onClick={fetchSuggestions}
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      Yeniden Öner
-                    </Button>
-                  )}
-                </div>
-                {loadingSuggestions ? (
-                  <div className="flex items-center gap-2 py-4 justify-center">
-                    <Loader2 className="w-4 h-4 animate-spin text-purple-600" />
-                    <span className="text-sm text-purple-600">Poliçe analiz ediliyor...</span>
-                  </div>
-                ) : suggestions && suggestions.length > 0 ? (
-                  <ul className="space-y-2.5">
-                    {suggestions.map((s, i) => {
-                      const priorityStyle = {
-                        'yüksek': 'bg-red-100 text-red-700 border-red-200',
-                        'orta': 'bg-amber-100 text-amber-700 border-amber-200',
-                        'düşük': 'bg-green-100 text-green-700 border-green-200',
-                      }[s.priority] || 'bg-gray-100 text-gray-700 border-gray-200';
-                      return (
-                        <li key={i} className="bg-white/70 rounded-md p-3 border border-purple-200">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="font-semibold text-sm text-purple-900">{s.title}</span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${priorityStyle}`}>
-                              {s.priority}
-                            </span>
-                          </div>
-                          <p className="text-xs text-purple-800 leading-relaxed">{s.description}</p>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="text-sm text-purple-600 italic py-2">Öneri üretilemedi veya veri yetersiz.</p>
+            {/* Suggestions panel — always visible */}
+            <div className="border-2 border-purple-300 bg-purple-50 rounded-lg p-4 space-y-3">
+              <div className="flex items-center gap-2 mb-1">
+                <Lightbulb className="w-4 h-4 text-purple-700" />
+                <span className="text-sm font-bold text-purple-800">Öneriler ve Dikkat Edilecek Konular</span>
+                {suggestions && suggestions.length > 0 && !loadingSuggestions && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="ml-auto gap-1 text-[11px] text-purple-600 hover:text-purple-800 hover:bg-purple-100 h-6 px-2"
+                    onClick={fetchSuggestions}
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    Yeniden Öner
+                  </Button>
                 )}
               </div>
-            )}
+              {loadingSuggestions ? (
+                <div className="flex items-center gap-2 py-4 justify-center">
+                  <Loader2 className="w-4 h-4 animate-spin text-purple-600" />
+                  <span className="text-sm text-purple-600">Poliçe analiz ediliyor...</span>
+                </div>
+              ) : suggestions && suggestions.length > 0 ? (
+                <ul className="space-y-2.5">
+                  {suggestions.map((s, i) => {
+                    const priorityStyle = {
+                      'yüksek': 'bg-red-100 text-red-700 border-red-200',
+                      'orta': 'bg-amber-100 text-amber-700 border-amber-200',
+                      'düşük': 'bg-green-100 text-green-700 border-green-200',
+                    }[s.priority] || 'bg-gray-100 text-gray-700 border-gray-200';
+                    return (
+                      <li key={i} className="bg-white/70 rounded-md p-3 border border-purple-200">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-semibold text-sm text-purple-900">{s.title}</span>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${priorityStyle}`}>
+                            {s.priority}
+                          </span>
+                        </div>
+                        <p className="text-xs text-purple-800 leading-relaxed">{s.description}</p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="text-sm text-purple-600 italic py-2">Öneri üretilemedi veya veri yetersiz.</p>
+              )}
+            </div>
 
             {/* Regular fields (exclude highlighted when a group is expanded) */}
             <div className="space-y-1">

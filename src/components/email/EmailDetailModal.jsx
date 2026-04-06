@@ -135,7 +135,8 @@ JSON formatında döndür.`,
       // Save to extracted_data so it persists
       if (policyRecord?.id && newSuggestions.length > 0) {
         const updatedData = { ...policyRecord.extracted_data, _suggestions: newSuggestions };
-        base44.entities.PolicyRecord.update(policyRecord.id, { extracted_data: updatedData }).catch(() => {});
+        await base44.entities.PolicyRecord.update(policyRecord.id, { extracted_data: updatedData });
+        setPolicyRecord(prev => prev ? { ...prev, extracted_data: updatedData } : prev);
       }
     } catch (err) {
       console.error('Suggestion error:', err);

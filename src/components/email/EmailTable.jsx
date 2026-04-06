@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Mail } from 'lucide-react';
+import EmailDetailModal from './EmailDetailModal';
 
 const statusConfig = {
   sent: { label: 'Gönderildi', className: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
@@ -21,6 +22,8 @@ const formatPrim = (val) => {
 };
 
 export default function EmailTable({ logs, loading }) {
+  const [selectedLog, setSelectedLog] = useState(null);
+
   if (loading) {
     return (
       <Card className="border-0 shadow-sm">
@@ -49,7 +52,7 @@ export default function EmailTable({ logs, loading }) {
               {logs.slice(0, 50).map(log => {
                 const sc = statusConfig[log.status] || statusConfig.sent;
                 return (
-                  <div key={log.id} className="p-3 border border-border rounded-lg">
+                  <div key={log.id} className="p-3 border border-border rounded-lg cursor-pointer active:bg-muted/50" onClick={() => setSelectedLog(log)}>
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <p className="text-sm font-semibold truncate flex-1">{log.company_name || '-'}</p>
                       <Badge className={sc.className + ' text-[10px]'}>{sc.label}</Badge>
@@ -84,7 +87,7 @@ export default function EmailTable({ logs, loading }) {
                   {logs.slice(0, 100).map(log => {
                     const sc = statusConfig[log.status] || statusConfig.sent;
                     return (
-                      <tr key={log.id} className="hover:bg-muted/30 transition-colors">
+                      <tr key={log.id} className="hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => setSelectedLog(log)}>
                         <td className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">{formatDate(log.created_date)}</td>
                         <td className="py-3 px-4"><Badge className={sc.className + ' text-[10px]'}>{sc.label}</Badge></td>
                         <td className="py-3 px-4 font-semibold">{log.company_name || '-'}</td>
@@ -102,6 +105,12 @@ export default function EmailTable({ logs, loading }) {
           </>
         )}
       </CardContent>
+
+      <EmailDetailModal
+        log={selectedLog}
+        open={!!selectedLog}
+        onClose={() => setSelectedLog(null)}
+      />
     </Card>
   );
 }

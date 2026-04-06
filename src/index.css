@@ -75,10 +75,56 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Allow text selection in inputs and textareas */
+  input, textarea, [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   body {
     @apply bg-background text-foreground font-inter antialiased;
+    overscroll-behavior: none;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Safe area support for mobile */
+@supports (padding: env(safe-area-inset-top)) {
+  .safe-area-top {
+    padding-top: env(safe-area-inset-top);
+  }
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* Mobile minimum touch targets & text sizes */
+@media (max-width: 767px) {
+  button, a, [role="button"], [type="checkbox"], .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Ensure minimum 14px text on mobile */
+  body {
+    font-size: 14px;
+  }
+
+  /* Override very small text classes on mobile */
+  .text-\[9px\], .text-\[10px\], .text-\[11px\] {
+    font-size: 12px !important;
+  }
+
+  .text-\[6px\] {
+    font-size: 11px !important;
+  }
+
+  .text-xs {
+    font-size: 13px;
   }
 }
 

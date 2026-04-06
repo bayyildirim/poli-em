@@ -15,6 +15,7 @@ import { useToast } from '@/components/ui/use-toast';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import UploadModal from '@/components/UploadModal';
 import { findSuspiciousZeyilRecords } from '@/lib/policyZeyilAudit';
+import PullToRefresh from '@/components/mobile/PullToRefresh';
 
 const STATUS_CONFIG = {
   completed: { label: 'Ok', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
@@ -895,8 +896,13 @@ export default function Policies() {
     incomplete: allFilteredAndSorted.filter(r => r.extraction_status !== 'completed').length,
   };
 
+  const handlePullRefresh = async () => {
+    await loadData();
+  };
+
   return (
-    <div className="p-6 space-y-4 max-w-full">
+    <PullToRefresh onRefresh={handlePullRefresh}>
+    <div className="p-4 md:p-6 space-y-4 max-w-full">
       <div className="flex items-center justify-between">
         <div>
             <h1 className="text-lg md:text-3xl lg:text-4xl font-bold text-foreground">Poliçeler</h1>
@@ -1747,5 +1753,6 @@ export default function Policies() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+    </PullToRefresh>
   );
 }

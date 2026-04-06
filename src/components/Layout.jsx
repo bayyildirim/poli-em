@@ -22,6 +22,8 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import NotificationBell from '@/components/NotificationBell';
+import BottomTabBar from '@/components/mobile/BottomTabBar';
+import GlobalHeader from '@/components/mobile/GlobalHeader';
 
 const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'operator', 'viewer'] },
@@ -65,9 +67,9 @@ export default function Layout() {
         />
       )}
 
-      {/* Sidebar */}
+      {/* Desktop Sidebar — hidden on mobile */}
       <aside className={cn(
-        "fixed inset-y-0 left-0 z-30 flex flex-col w-64 bg-sidebar transition-transform duration-300 lg:relative lg:translate-x-0",
+        "fixed inset-y-0 left-0 z-30 flex-col w-64 bg-sidebar transition-transform duration-300 lg:relative lg:translate-x-0 hidden md:flex",
         sidebarOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         {/* Logo */}
@@ -141,8 +143,11 @@ export default function Layout() {
 
       {/* Main */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Top bar (mobile) */}
-        <header className="flex items-center gap-3 px-4 py-3 bg-card border-b border-border lg:justify-end">
+        {/* Mobile Global Header */}
+        <GlobalHeader />
+
+        {/* Desktop Top bar */}
+        <header className="hidden md:flex items-center gap-3 px-4 py-3 bg-card border-b border-border lg:justify-end">
           <Button
             variant="ghost"
             size="icon"
@@ -155,12 +160,15 @@ export default function Layout() {
           <NotificationBell />
         </header>
 
-        <main className="flex-1 overflow-y-auto">
-          <div className="max-w-[1600px] mx-auto">
+        <main className="flex-1 overflow-y-auto" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+          <div className="max-w-[1600px] mx-auto pb-[72px] md:pb-0">
             <Outlet />
           </div>
         </main>
       </div>
+
+      {/* Mobile Bottom Tab Bar */}
+      <BottomTabBar user={user} allNavItems={allowedNav} onLogout={handleLogout} />
     </div>
   );
 }

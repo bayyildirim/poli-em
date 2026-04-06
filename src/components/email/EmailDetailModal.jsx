@@ -209,6 +209,14 @@ JSON formatında döndür.`,
                     <tbody>
                       {entries
                         .filter(([key]) => !highlightFields.has(key))
+                        .sort((a, b) => {
+                          const priority = ['adi_soyadi', 'sigortali_adi', 'ad_soyad'];
+                          const aIdx = priority.indexOf(a[0]);
+                          const bIdx = priority.indexOf(b[0]);
+                          if (aIdx !== -1 && bIdx === -1) return -1;
+                          if (aIdx === -1 && bIdx !== -1) return 1;
+                          return 0;
+                        })
                         .map(([key, val], idx) => {
                           const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
                           const displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);

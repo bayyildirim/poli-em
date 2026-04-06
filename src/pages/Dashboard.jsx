@@ -867,6 +867,17 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      {/* Son Eklenen Poliçeler - desktop */}
+      <div className="hidden md:block">
+        <RecentPolicies
+          formatPrim={formatPrim}
+          mask={mask}
+          loading={loading}
+          getPrimTRY={getPrimTRY}
+          getDashboardTypeName={getDashboardTypeName}
+        />
+      </div>
+
       {/* Günlük / Aylık / Yıllık Üretim Kartları */}
       <ProductionSummaryCards
         records={records}
@@ -1137,17 +1148,6 @@ export default function Dashboard() {
         mask={mask}
         loading={loading}
       />
-
-      {/* Recent Policies - sadece desktop'ta normal konumda göster */}
-      <div className="hidden md:block">
-        <RecentPolicies
-          formatPrim={formatPrim}
-          mask={mask}
-          loading={loading}
-          getPrimTRY={getPrimTRY}
-          getDashboardTypeName={getDashboardTypeName}
-        />
-      </div>
 
       {/* Branch Summary Table */}
       <Card className="border-0 shadow-sm overflow-hidden">

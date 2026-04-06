@@ -2,10 +2,11 @@ import React from 'react';
 import { AlertTriangle, CheckCircle, Gauge } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
-export default function QuotaIndicator({ trafikOran, quota, companyName }) {
+export default function QuotaIndicator({ trafikOran, quota, companyName, count }) {
   if (quota == null) return null;
 
   const noQuota = quota >= 100;
+  const lowCount = typeof count === 'number' && count < 5;
   const isOver = !noQuota && trafikOran > quota;
   const ratio = noQuota ? 0 : Math.min(trafikOran / quota, 2);
   const pct = noQuota ? Math.min((trafikOran / 100) * 100, 100) : Math.min(ratio * 100, 100);
@@ -14,7 +15,12 @@ export default function QuotaIndicator({ trafikOran, quota, companyName }) {
   let barColor = 'bg-emerald-500';
   let textColor = 'text-emerald-700';
   let bgTint = '';
-  if (!noQuota && ratio >= 1) {
+  if (!noQuota && isOver && lowCount) {
+    // Aşım var ama 5'ten az poliçe — sarı uyarı
+    barColor = 'bg-amber-500';
+    textColor = 'text-amber-600';
+    bgTint = 'bg-amber-50/50';
+  } else if (!noQuota && ratio >= 1) {
     barColor = 'bg-red-500';
     textColor = 'text-red-600';
     bgTint = 'bg-red-50';
@@ -30,9 +36,9 @@ export default function QuotaIndicator({ trafikOran, quota, companyName }) {
         <TooltipTrigger asChild>
           <div className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md cursor-default ${bgTint}`}>
             <div className="w-4 flex items-center justify-center shrink-0">
-              {isOver ? (
+              {isOver && !lowCount ? (
                 <AlertTriangle className="w-3.5 h-3.5 text-red-500" />
-              ) : ratio >= 0.85 ? (
+              ) : (isOver && lowCount) || (!noQuota && ratio >= 0.85) ? (
                 <Gauge className="w-3.5 h-3.5 text-amber-500" />
               ) : (
                 <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />

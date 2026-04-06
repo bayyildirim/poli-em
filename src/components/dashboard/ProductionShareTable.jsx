@@ -483,6 +483,7 @@ export default function ProductionShareTable({
                                       trafikOran={company.share}
                                       quota={quotaVal}
                                       companyName={company.label}
+                                      count={company.count}
                                     />
                                   )}
                                 </div>

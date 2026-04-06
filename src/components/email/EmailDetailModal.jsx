@@ -165,32 +165,25 @@ JSON formatında döndür.`,
     setRunningAll(true);
     setLoadingSuggestions(true);
 
-    // Run all 3 special field extractions + suggestions in parallel
-    const extractField = async (fieldType) => {
-      try {
-        const res = await base44.functions.invoke('extractSpecialField', {
-          policy_record_id: policyRecord.id,
-          field_type: fieldType,
-        });
-        if (res.data?.found && res.data?.data) {
-          const fieldKey = fieldType === 'ozel_sartlar' ? 'özel_şartlar' : fieldType;
-          setPolicyRecord(prev => ({
-            ...prev,
-            extracted_data: { ...(prev.extracted_data || {}), [fieldKey]: res.data.data }
-          }));
-        }
-      } catch (err) {
-        console.error(`Extract ${fieldType} error:`, err);
-      }
-    };
+    try {
+      const res = await base44.functions.invoke('extractAllSpecialFields', {
+        policy_record_id: policyRecord.id,
+      });
 
-    await Promise.all([
-      extractField('teminatlar'),
-      extractField('muafiyet'),
-      extractField('ozel_sartlar'),
-      extractField('indirimler'),
-      fetchSuggestionsForRecord(policyRecord),
-    ]);
+      if (res.data?.success) {
+        const newData = { ...(policyRecord.extracted_data || {}) };
+        if (res.data.teminatlar) newData.teminatlar = res.data.teminatlar;
+        if (res.data.muafiyet) newData.muafiyet = res.data.muafiyet;
+        if (res.data.ozel_sartlar) newData['özel_şartlar'] = res.data.ozel_sartlar;
+        if (res.data.indirimler) newData.indirimler = res.data.indirimler;
+        if (res.data.suggestions) newData._suggestions = res.data.suggestions;
+
+        setPolicyRecord(prev => ({ ...prev, extracted_data: newData }));
+        setSuggestions(res.data.suggestions || []);
+      }
+    } catch (err) {
+      console.error('extractAllSpecialFields error:', err);
+    }
 
     setLoadingSuggestions(false);
     setRunningAll(false);

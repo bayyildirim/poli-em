@@ -147,36 +147,56 @@ class PDFEventHandler(FileSystemEventHandler):
             return
         
         self.processing.add(dest_path)
-        time.sleep(2)
         
         try:
+            # Dosyanın yazılmasını bekle
+            if not wait_for_file_ready(dest_path, max_wait=10):
+                print(f"[WARN] Rename sonrası dosya hazır olmadı: {os.path.basename(dest_path)}")
+                # Dosya hâlâ mevcut mu kontrol et
+                if not os.path.exists(dest_path):
+                    print(f"[WARN] Dosya artık mevcut değil, atlanıyor: {dest_path}")
+                    return
+            
             old_name = os.path.basename(event.src_path)
             new_name = os.path.basename(dest_path)
             
+            # Boş veya geçersiz dosya adı kontrolü
+            name_without_ext = new_name.replace('.pdf', '').replace('.PDF', '').strip()
+            if not name_without_ext:
+                print(f"[WARN] Geçersiz dosya adı algılandı, atlanıyor: '{new_name}'")
+                return
+            
             # Eğer adı Title Case değilse, düzelt
-            title_case_name = to_title_case(new_name.replace('.pdf', '')) + '.pdf'
+            title_case_name = to_title_case(name_without_ext) + '.pdf'
             if title_case_name != new_name:
                 corrected_path = os.path.join(os.path.dirname(dest_path), title_case_name)
                 try:
                     os.rename(dest_path, corrected_path)
                     dest_path = corrected_path
                     new_name = title_case_name
-                except:
-                    pass
+                except Exception as e:
+                    print(f"[WARN] Rename düzeltme başarısız: {e}")
             
             print(f"[RENAME/MOVE] {old_name} → {new_name}")
             
-            # Dosya adı güncelleme dene
+            # Eski adı da normalize et (büyük-küçük harf uyumu için)
+            old_name_upper = to_title_case(old_name.replace('.pdf', '').replace('.PDF', '')) + '.pdf'
+            
+            # Dosya adı güncelleme dene (hem orijinal hem normalize edilmiş eski adla)
             if self.update_file_record(old_name, new_name):
-                # Başarılı ise yapılacak hiçbir şey yok
+                return
+            if old_name_upper != old_name and self.update_file_record(old_name_upper, new_name):
                 return
             
             # Güncellemeler başarısız olursa, eski kaydı sil ve yeni yükle
             print(f"[FALLBACK] Update başarısız, eski kayıt siliniyor ve yeni yükleniyor...")
-            if self.delete_file_record(old_name):
+            deleted = self.delete_file_record(old_name) or self.delete_file_record(old_name_upper)
+            if deleted:
                 self.upload_pdf(dest_path)
             else:
-                print(f"[ERROR] Silme başarısız, fallback iptal")
+                # Eski kayıt yoksa, sadece yeni yükle
+                print(f"[INFO] Eski kayıt bulunamadı, doğrudan yükleniyor...")
+                self.upload_pdf(dest_path)
         finally:
             self.processing.discard(dest_path)
     

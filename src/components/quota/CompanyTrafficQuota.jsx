@@ -43,6 +43,17 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
     try { return localStorage.getItem('quota_min_production_threshold') || ''; } catch { return ''; }
   });
 
+  // Sync from localStorage when changed in other components
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.key === 'quota_min_production_threshold') {
+        setMinProductionThreshold(e.newValue || '');
+      }
+    };
+    window.addEventListener('storage', handler);
+    return () => window.removeEventListener('storage', handler);
+  }, []);
+
   const handleThresholdChange = (value) => {
     const cleaned = value.replace(/[^0-9.,]/g, '');
     setMinProductionThreshold(cleaned);

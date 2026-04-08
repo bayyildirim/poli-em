@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { ChevronDown, ChevronRight, Loader2, TrendingUp } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -76,6 +76,26 @@ export default function ProductionShareTable({
   });
   const [expandedTypes, setExpandedTypes] = useState({});
   const [expandedBranches, setExpandedBranches] = useState({});
+  const [minProdThreshold, setMinProdThreshold] = useState(() => {
+    try { return localStorage.getItem('quota_min_production_threshold') || ''; } catch { return ''; }
+  });
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.key === 'quota_min_production_threshold') {
+        setMinProdThreshold(e.newValue || '');
+      }
+    };
+    window.addEventListener('storage', handler);
+    return () => window.removeEventListener('storage', handler);
+  }, []);
+
+  const handleThresholdChange = (value) => {
+    const cleaned = value.replace(/[^0-9.,]/g, '');
+    setMinProdThreshold(cleaned);
+    try { localStorage.setItem('quota_min_production_threshold', cleaned); } catch {}
+  };
+  const minThresholdNum = parseFloat(minProdThreshold);
+  const hasMinThreshold = !isNaN(minThresholdNum) && minThresholdNum > 0;
 
   const hasFilter = branchFilter !== 'all' || companyFilter !== 'all' || mainTypeFilter !== 'all' || startDate !== '' || endDate !== '';
   const isTypeExpanded = (key) => hasFilter || !!expandedTypes[key];
@@ -284,14 +304,6 @@ export default function ProductionShareTable({
   }, [filteredRecords, records, getDashboardTypeName, getPrimTRY, baseTotalPrim, branchFilter, companyFilter, startDate, endDate, resolveRecordDate]);
 
   // Compute per-company traffic ratio for quota checks
-  // Use the same base filtered records (branch+company+date filters, no type filter) for traffic ratio
-  const minProdThreshold = useMemo(() => {
-    try {
-      const val = parseFloat(localStorage.getItem('quota_min_production_threshold') || '');
-      return !isNaN(val) && val > 0 ? val : null;
-    } catch { return null; }
-  }, []);
-
   const companyTrafficInfo = useMemo(() => {
     if (!trafficQuotas || Object.keys(trafficQuotas).length === 0) return {};
     const baseRecords = records.filter((r) => {
@@ -326,16 +338,17 @@ export default function ProductionShareTable({
       const productionShare = grandTotal !== 0 ? (totalPrim / grandTotal) * 100 : 0;
       const quotaVal = parseFloat(trafficQuotas[c.id]);
       const hasQuota = !isNaN(quotaVal) && quotaVal > 0;
-      const isLowProduction = minProdThreshold != null && productionShare < minProdThreshold;
+      const isLowProduction = hasMinThreshold && productionShare < minThresholdNum;
       info[c.id] = {
         trafikOran,
         quota: hasQuota ? quotaVal : null,
         isOverQuota: hasQuota && trafikOran > quotaVal,
         lowProduction: isLowProduction,
+        productionShare,
       };
     });
     return info;
-  }, [records, companies, trafficQuotas, getPrimTRY, getDashboardTypeName, branchFilter, companyFilter, startDate, endDate, resolveRecordDate, minProdThreshold]);
+  }, [records, companies, trafficQuotas, getPrimTRY, getDashboardTypeName, branchFilter, companyFilter, startDate, endDate, resolveRecordDate, hasMinThreshold, minThresholdNum]);
 
   const toggleType = (key) => setExpandedTypes((prev) => ({ ...prev, [key]: !prev[key] }));
   const toggleBranch = (key) => setExpandedBranches((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -348,7 +361,7 @@ export default function ProductionShareTable({
 
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5 md:w-auto">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6 md:w-auto">
           <Select value={branchFilter} onValueChange={setBranchFilter}>
             <SelectTrigger className="w-full sm:w-[160px]">
               <SelectValue placeholder="Şube seç" />
@@ -398,6 +411,20 @@ export default function ProductionShareTable({
             onChange={(e) => setEndDate(e.target.value)}
             className="w-full sm:w-[160px]"
           />
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground whitespace-nowrap">Min Üretim:</span>
+            <div className="relative">
+              <Input
+                type="text"
+                inputMode="decimal"
+                value={minProdThreshold}
+                onChange={(e) => handleThresholdChange(e.target.value)}
+                placeholder="—"
+                className="w-16 h-9 text-center text-xs font-semibold tabular-nums"
+              />
+              {minProdThreshold !== '' && <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground pointer-events-none">%</span>}
+            </div>
+          </div>
         </div>
       </CardHeader>
 
@@ -476,15 +503,19 @@ export default function ProductionShareTable({
                           {isBranchExpanded(branchKey) && branch.companies.map((company, cIdx) => {
                             const cInfo = companyTrafficInfo[company.id];
                             const isTrafikType = type.label === 'Trafik';
-                            // Use the same share value (company.prim / companyTotalInBranch) for quota check
                             const quotaVal = cInfo?.quota;
-                            const isOver = isTrafikType && quotaVal != null && company.share > quotaVal;
+                            const isOverQuota = isTrafikType && quotaVal != null && company.share > quotaVal;
+                            const isLowProd = cInfo?.lowProduction;
+                            const isHardOver = isOverQuota && !isLowProd;
+                            const isSoftOver = isOverQuota && isLowProd;
+                            const rowBg = isHardOver ? 'bg-red-50/40 hover:bg-red-50/70' : isSoftOver ? 'bg-amber-50/40 hover:bg-amber-50/60' : 'hover:bg-slate-50/60';
+                            const nameColor = isHardOver ? 'font-semibold text-red-700' : isSoftOver ? 'font-semibold text-amber-700' : 'text-foreground/70';
                             return (
-                            <tr key={`${branchKey}__${company.id}`} className={`group transition-colors ${isOver ? 'bg-red-50/40 hover:bg-red-50/70' : 'hover:bg-slate-50/60'}`}>
+                            <tr key={`${branchKey}__${company.id}`} className={`group transition-colors ${rowBg}`}>
                              <td className="py-1.5 px-3 pl-6 border-l-4 border-l-slate-200">
                                <div className="flex items-center gap-1.5 pl-7">
                                  <div className="w-1 h-1 rounded-full bg-slate-300 shrink-0"></div>
-                                 <span className={`text-base ${isOver ? 'font-semibold text-red-700' : 'text-foreground/70'}`}>{company.label.toLocaleUpperCase('tr-TR')}</span>
+                                 <span className={`text-base ${nameColor}`}>{company.label.toLocaleUpperCase('tr-TR')}</span>
                                </div>
                              </td>
                              <td className="py-1.5 px-2">

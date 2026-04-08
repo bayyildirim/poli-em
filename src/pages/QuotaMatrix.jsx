@@ -115,7 +115,7 @@ export default function QuotaMatrix() {
   }, [companies, companyFilter, filteredRecords]);
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-full">
+    <div className="p-4 md:p-6 space-y-4 max-w-full h-full flex flex-col">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           <h1 className="text-xl md:text-3xl font-extrabold text-foreground tracking-tight">Kota Matrisi</h1>
@@ -126,7 +126,7 @@ export default function QuotaMatrix() {
         </Button>
       </div>
 
-      <Card className="border-0 shadow-sm">
+      <Card className="border-0 shadow-sm flex-1 flex flex-col min-h-0 overflow-hidden">
         <CardHeader className="pb-3 sticky top-0 z-10 bg-card border-b border-border">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
@@ -153,7 +153,7 @@ export default function QuotaMatrix() {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="px-0 pb-0">
+        <CardContent className="px-0 pb-0 flex-1 min-h-0 overflow-auto">
           <QuotaMatrixTable
             filteredRecords={filteredRecords}
             displayBranches={displayBranches}

@@ -83,9 +83,14 @@ export default function QuotaIndicator({ trafikOran, quota, companyName, count, 
               <span>0%</span>
               <span>Sınır: %{quota}</span>
             </div>
-            {isOver && (
+            {isOver && !lowCount && !lowProduction && (
               <p className="text-[10px] text-red-600 font-medium mt-0.5">
                 ⚠ Kota %{(trafikOran - quota).toFixed(1)} aşıldı
+              </p>
+            )}
+            {isOver && (lowCount || lowProduction) && (
+              <p className="text-[10px] text-amber-600 font-medium mt-0.5">
+                ⚠ Kota aşıldı — üretim düşük, geçici izinli
               </p>
             )}
           </div>
@@ -96,21 +101,28 @@ export default function QuotaIndicator({ trafikOran, quota, companyName, count, 
 }
 
 export function QuotaSummaryBadge({ companyTrafficInfo }) {
-  const overCount = Object.values(companyTrafficInfo).filter(i => i.isOverQuota).length;
+  const hardOverCount = Object.values(companyTrafficInfo).filter(i => i.isOverQuota && !i.lowProduction).length;
+  const softOverCount = Object.values(companyTrafficInfo).filter(i => i.isOverQuota && i.lowProduction).length;
   const warnCount = Object.values(companyTrafficInfo).filter(i => {
     if (!i.quota) return false;
     const ratio = i.trafikOran / i.quota;
     return ratio >= 0.85 && ratio < 1;
   }).length;
 
-  if (overCount === 0 && warnCount === 0) return null;
+  if (hardOverCount === 0 && softOverCount === 0 && warnCount === 0) return null;
 
   return (
     <div className="inline-flex items-center gap-1.5 ml-2">
-      {overCount > 0 && (
+      {hardOverCount > 0 && (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">
           <AlertTriangle className="w-3 h-3" />
-          {overCount} aşım
+          {hardOverCount} aşım
+        </span>
+      )}
+      {softOverCount > 0 && (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold">
+          <Gauge className="w-3 h-3" />
+          {softOverCount} izinli
         </span>
       )}
       {warnCount > 0 && (

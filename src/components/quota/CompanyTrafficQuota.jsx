@@ -160,7 +160,7 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
             {warnQuotaCount > 0 && (
               <Badge className="bg-amber-100 text-amber-700 border-amber-200 gap-1">
                 <Gauge className="w-3 h-3" />
-                {warnQuotaCount} uyarı
+                {warnQuotaCount} izinli
               </Badge>
             )}
             {overQuotaCount === 0 && warnQuotaCount === 0 && companyData.some(c => c.quota !== '') && (
@@ -273,7 +273,7 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
                       ) : isSoftOver ? (
                         <Badge className="bg-amber-100 text-amber-700 border-amber-200 text-[10px] gap-1">
                           <Gauge className="w-3 h-3" />
-                          OK
+                          İZİNLİ
                         </Badge>
                       ) : (
                         <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 text-[10px] gap-1">

@@ -12,6 +12,7 @@ import QuotaMatrixTable from '@/components/quota/QuotaMatrixTable';
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
 const HIDDEN_COMPANIES = ['axa', 'unico'];
+const ADMIN_ONLY_BRANCHES = ['eğitim', 'merkez'];
 
 const getMainPolicyTypeName = (typeName = '') => {
   const t = String(typeName).trim().toLocaleLowerCase('tr-TR');
@@ -31,6 +32,10 @@ const getMainPolicyTypeName = (typeName = '') => {
 };
 
 export default function QuotaMatrix() {
+  const [user, setUser] = useState(null);
+  useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); }, []);
+  const isAdmin = user?.role === 'admin';
+
   const [hideNumbers, setHideNumbers] = useState(false);
   const [quotas, setQuotas] = useState({});
   const [branchFilter, setBranchFilter] = useState('all');
@@ -105,10 +110,11 @@ export default function QuotaMatrix() {
 
   // Filtered branches/companies for display
   const displayBranches = useMemo(() => {
+    const isHiddenBranch = (name) => !isAdmin && ADMIN_ONLY_BRANCHES.some(h => String(name).toLocaleLowerCase('tr-TR').includes(h));
     if (branchFilter !== 'all') return branches.filter(b => b.id === branchFilter);
     const branchIds = new Set(filteredRecords.map(r => r.branch_id));
-    return branches.filter(b => branchIds.has(b.id));
-  }, [branches, branchFilter, filteredRecords]);
+    return branches.filter(b => branchIds.has(b.id) && !isHiddenBranch(b.name));
+  }, [branches, branchFilter, filteredRecords, isAdmin]);
 
   const displayCompanies = useMemo(() => {
     const isHidden = (name) => HIDDEN_COMPANIES.some(h => String(name).toLocaleLowerCase('tr-TR').includes(h));

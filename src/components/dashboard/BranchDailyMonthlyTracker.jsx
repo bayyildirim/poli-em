@@ -140,21 +140,21 @@ export default function BranchDailyMonthlyTracker({ branches, records, getPrimTR
                 <tr><td colSpan={5} className="py-12 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
               ) : branchData.map(b => (
                 <tr key={b.id} className="hover:bg-muted/30 transition-colors">
-                  <td className="py-3 px-5 font-semibold">{b.name}</td>
-                  <td className="py-3 px-3 text-right tabular-nums font-bold text-blue-600 bg-blue-50/30">{mask(b.dailyCount.toLocaleString('tr-TR'))}</td>
-                  <td className="py-3 px-3 text-right tabular-nums font-semibold text-blue-600 bg-blue-50/30">{mask(formatPrim(b.dailyPrim))}</td>
-                  <td className="py-3 px-3 text-right tabular-nums font-bold text-violet-600 bg-violet-50/30 border-l-2 border-l-violet-100">{mask(b.monthlyCount.toLocaleString('tr-TR'))}</td>
-                  <td className="py-3 px-3 text-right tabular-nums font-semibold text-violet-600 bg-violet-50/30">{mask(formatPrim(b.monthlyPrim))}</td>
+                  <td className="py-3 px-5 font-bold text-base">{b.name}</td>
+                   <td className="py-3 px-3 text-right tabular-nums font-bold text-base text-blue-600 bg-blue-50/30">{mask(b.dailyCount.toLocaleString('tr-TR'))}</td>
+                   <td className="py-3 px-3 text-right tabular-nums font-bold text-base text-blue-600 bg-blue-50/30">{mask(formatPrim(b.dailyPrim))}</td>
+                   <td className="py-3 px-3 text-right tabular-nums font-bold text-base text-violet-600 bg-violet-50/30 border-l-2 border-l-violet-100">{mask(b.monthlyCount.toLocaleString('tr-TR'))}</td>
+                   <td className="py-3 px-3 text-right tabular-nums font-bold text-base text-violet-600 bg-violet-50/30">{mask(formatPrim(b.monthlyPrim))}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-border">
-                <td className="py-3.5 px-5 font-extrabold text-sm bg-muted/30">Toplam</td>
-                <td className="py-3.5 px-3 text-right font-extrabold tabular-nums text-blue-700 bg-blue-100/50">{mask(totals.dailyCount.toLocaleString('tr-TR'))}</td>
-                <td className="py-3.5 px-3 text-right font-extrabold tabular-nums text-blue-700 bg-blue-100/50">{mask(formatPrim(totals.dailyPrim))}</td>
-                <td className="py-3.5 px-3 text-right font-extrabold tabular-nums text-violet-700 bg-violet-100/50 border-l-2 border-l-violet-200">{mask(totals.monthlyCount.toLocaleString('tr-TR'))}</td>
-                <td className="py-3.5 px-3 text-right font-extrabold tabular-nums text-violet-700 bg-violet-100/50">{mask(formatPrim(totals.monthlyPrim))}</td>
+                <td className="py-3.5 px-5 font-extrabold text-base bg-muted/30">Toplam</td>
+                <td className="py-3.5 px-3 text-right font-extrabold text-base tabular-nums text-blue-700 bg-blue-100/50">{mask(totals.dailyCount.toLocaleString('tr-TR'))}</td>
+                <td className="py-3.5 px-3 text-right font-extrabold text-base tabular-nums text-blue-700 bg-blue-100/50">{mask(formatPrim(totals.dailyPrim))}</td>
+                <td className="py-3.5 px-3 text-right font-extrabold text-base tabular-nums text-violet-700 bg-violet-100/50 border-l-2 border-l-violet-200">{mask(totals.monthlyCount.toLocaleString('tr-TR'))}</td>
+                <td className="py-3.5 px-3 text-right font-extrabold text-base tabular-nums text-violet-700 bg-violet-100/50">{mask(formatPrim(totals.monthlyPrim))}</td>
               </tr>
             </tfoot>
           </table>

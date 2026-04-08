@@ -115,58 +115,48 @@ export default function QuotaMatrix() {
   }, [companies, companyFilter, filteredRecords]);
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-full h-full flex flex-col">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div>
-          <h1 className="text-xl md:text-3xl font-extrabold text-foreground tracking-tight">Kota Matrisi</h1>
-          <p className="text-muted-foreground text-[11px] md:text-sm mt-0.5">Şube × Şirket bazlı trafik kota durumu</p>
+    <div className="p-2 md:p-3 flex flex-col h-[calc(100vh-48px)] overflow-hidden">
+      <div className="flex items-center justify-between gap-2 mb-2 shrink-0">
+        <div className="flex items-center gap-2">
+          <Grid3X3 className="w-4 h-4 text-primary" />
+          <h1 className="text-sm font-bold text-foreground">Kota Matrisi</h1>
         </div>
-        <Button variant="outline" size="icon" onClick={() => setHideNumbers(h => !h)}>
-          {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-        </Button>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Select value={branchFilter} onValueChange={setBranchFilter}>
+            <SelectTrigger className="w-[120px] h-7 text-[11px]"><SelectValue placeholder="Şube" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Şubeler</SelectItem>
+              {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={companyFilter} onValueChange={setCompanyFilter}>
+            <SelectTrigger className="w-[120px] h-7 text-[11px]"><SelectValue placeholder="Şirket" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Şirketler</SelectItem>
+              {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[110px] h-7 text-[11px]" />
+          <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[110px] h-7 text-[11px]" />
+          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setHideNumbers(h => !h)}>
+            {hideNumbers ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+          </Button>
+        </div>
       </div>
 
-      <Card className="border-0 shadow-sm flex-1 flex flex-col min-h-0 overflow-hidden">
-        <CardHeader className="pb-3 sticky top-0 z-10 bg-card border-b border-border">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <Grid3X3 className="w-5 h-5 text-primary" />
-              <CardTitle className="text-base font-semibold">Şube × Şirket Kota Durumu</CardTitle>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <Select value={branchFilter} onValueChange={setBranchFilter}>
-                <SelectTrigger className="w-[160px]"><SelectValue placeholder="Şube seç" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tüm Şubeler</SelectItem>
-                  {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={companyFilter} onValueChange={setCompanyFilter}>
-                <SelectTrigger className="w-[180px]"><SelectValue placeholder="Şirket seç" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tüm Şirketler</SelectItem>
-                  {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[150px]" />
-              <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[150px]" />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="px-0 pb-0 flex-1 min-h-0 overflow-auto">
-          <QuotaMatrixTable
-            filteredRecords={filteredRecords}
-            displayBranches={displayBranches}
-            displayCompanies={displayCompanies}
-            quotas={quotas}
-            getDashboardTypeName={getDashboardTypeName}
-            getPrimTRY={getPrimTRY}
-            formatPrim={formatPrim}
-            hideNumbers={hideNumbers}
-            loading={loading}
-          />
-        </CardContent>
-      </Card>
+      <div className="flex-1 min-h-0 overflow-hidden rounded-lg border border-border bg-card">
+        <QuotaMatrixTable
+          filteredRecords={filteredRecords}
+          displayBranches={displayBranches}
+          displayCompanies={displayCompanies}
+          quotas={quotas}
+          getDashboardTypeName={getDashboardTypeName}
+          getPrimTRY={getPrimTRY}
+          formatPrim={formatPrim}
+          hideNumbers={hideNumbers}
+          loading={loading}
+        />
+      </div>
     </div>
   );
 }

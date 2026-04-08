@@ -95,10 +95,11 @@ def wait_for_file_ready(file_path, max_wait=10):
 # ============================================================================
 
 class PDFEventHandler(FileSystemEventHandler):
-    def __init__(self, folder_branch_map, base_folder, branch_id):
+    def __init__(self, folder_branch_map, base_folder, branch_id, branch_name=''):
         self.folder_branch_map = folder_branch_map
         self.base_folder = normalize_path(base_folder)
         self.branch_id = branch_id
+        self.branch_name = branch_name
         self.processing = set()
     
     def on_created(self, event):
@@ -268,13 +269,13 @@ class PDFEventHandler(FileSystemEventHandler):
             return False
     
     def upload_pdf(self, file_path):
-        return upload_pdf_file(file_path, self.branch_id)
+        return upload_pdf_file(file_path, self.branch_id, branch_name=self.branch_name)
 
 # ============================================================================
 # BAŞLANGIÇ TARAMASI
 # ============================================================================
 
-def upload_pdf_file(file_path, branch_id, existing_file_names_set=None):
+def upload_pdf_file(file_path, branch_id, existing_file_names_set=None, branch_name=''):
     try:
         file_size = os.path.getsize(file_path)
         if file_size == 0:
@@ -299,7 +300,8 @@ def upload_pdf_file(file_path, branch_id, existing_file_names_set=None):
                 print(f"[SKIP] {file_name} sistemde zaten mevcut, atlandı")
                 return True
 
-        print(f"[UPLOAD] {file_name} ({file_size / 1024 / 1024:.1f} MB)")
+        branch_label = f" [{branch_name}]" if branch_name else ""
+        print(f"[UPLOAD] {file_name}{branch_label} ({file_size / 1024 / 1024:.1f} MB)")
 
         for attempt in range(4):
             try:
@@ -319,11 +321,11 @@ def upload_pdf_file(file_path, branch_id, existing_file_names_set=None):
                     try:
                         result = response.json()
                         if result.get("skipped"):
-                            print(f"[SKIP] {file_name} sistemde zaten mevcut, atlandı")
+                            print(f"[SKIP] {file_name}{branch_label} sistemde zaten mevcut, atlandı")
                         else:
-                            print(f"[OK] {file_name} başarıyla yüklendi")
+                            print(f"[OK] {file_name}{branch_label} başarıyla yüklendi")
                     except:
-                        print(f"[OK] {file_name} başarıyla yüklendi")
+                        print(f"[OK] {file_name}{branch_label} başarıyla yüklendi")
                     return True
 
                 if response.status_code == 429 or "rate limit" in response.text.lower():
@@ -840,10 +842,10 @@ def main():
                 continue
             
             folder_branch_map[normalize_path(folder_path)] = branch_id
-            event_handler = PDFEventHandler(folder_branch_map, folder_path, branch_id)
+            event_handler = PDFEventHandler(folder_branch_map, folder_path, branch_id, branch_name)
             observer.schedule(event_handler, folder_path, recursive=True)
             watched_folders.append(folder_path)
-            print(f"[WATCH] {folder_path} (rekursif: tüm alt klasörler dahil)")
+            print(f"[WATCH] {folder_path} [{branch_name}] (rekursif: tüm alt klasörler dahil)")
     
     if not watched_folders:
         print("\n[ERROR] İzlenecek klasör bulunamadı.")

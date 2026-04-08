@@ -2,6 +2,19 @@ import React, { useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
+// Adet hesaplama: Poliçeler sayılır, satış zeyilleri düşülür, diğer zeyiller sayılmaz
+const isSatisZeyil = (r) => {
+  if (r.document_type !== 'Zeyil') return false;
+  const zt = String(r.zeyil_type || '').toLocaleLowerCase('tr-TR');
+  return zt.includes('satış') || zt.includes('satis');
+};
+const isPolice = (r) => r.document_type !== 'Zeyil';
+const calcTrafikCount = (trafikRecs) => {
+  const policeCount = trafikRecs.filter(isPolice).length;
+  const satisCount = trafikRecs.filter(isSatisZeyil).length;
+  return policeCount - satisCount;
+};
+
 function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hideNumbers, formatPrim, lowProduction, isLowCount, isLowShare, cellStyle }) {
   const quotaNum = parseFloat(quota);
   const hasQuota = !isNaN(quotaNum) && quotaNum > 0;
@@ -75,7 +88,7 @@ export default function QuotaMatrixTable({
         const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
         const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
         const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
-        const trafikCount = trafikRecs.length;
+        const trafikCount = calcTrafikCount(trafikRecs);
         const trafikOran = totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0;
         const isLowShare = hasMinThreshold && trafikOran < minThresholdNum;
         const isLowCount = hasMinCount && trafikCount < minCountNum;
@@ -93,7 +106,7 @@ export default function QuotaMatrixTable({
       const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
       const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
       const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
-      totals[branch.id] = { trafikOran: totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0, trafikCount: trafikRecs.length };
+      totals[branch.id] = { trafikOran: totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0, trafikCount: calcTrafikCount(trafikRecs) };
     });
     return totals;
   }, [filteredRecords, displayBranches, getPrimTRY, getDashboardTypeName]);
@@ -106,7 +119,7 @@ export default function QuotaMatrixTable({
       const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
       const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
       const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
-      totals[company.id] = { trafikOran: totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0, trafikCount: trafikRecs.length };
+      totals[company.id] = { trafikOran: totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0, trafikCount: calcTrafikCount(trafikRecs) };
     });
     return totals;
   }, [filteredRecords, displayCompanies, getPrimTRY, getDashboardTypeName]);

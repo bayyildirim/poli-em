@@ -111,7 +111,7 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
   }
 
   return (
-    <Card className="border-0 shadow-sm">
+    <Card className="border-0 shadow-sm max-w-5xl">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
@@ -161,15 +161,15 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2">
                         {c.isOverQuota && <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />}
-                        <span className={`font-semibold ${c.isOverQuota ? 'text-red-700' : 'text-foreground'}`}>
+                        <span className={`font-bold text-base ${c.isOverQuota ? 'text-red-700' : 'text-foreground'}`}>
                           {c.name}
                         </span>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-right tabular-nums font-medium">{mask(String(c.policyCount))}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-medium">{mask(formatPrim(c.totalPrim))}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-medium text-blue-600">{mask(String(c.trafikCount))}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-medium text-blue-600">{mask(formatPrim(c.trafikPrim))}</td>
+                    <td className="py-3 px-4 text-right tabular-nums font-bold text-base">{mask(String(c.policyCount))}</td>
+                    <td className="py-3 px-4 text-right tabular-nums font-bold text-base">{mask(formatPrim(c.totalPrim))}</td>
+                    <td className="py-3 px-4 text-right tabular-nums font-bold text-base text-blue-600">{mask(String(c.trafikCount))}</td>
+                    <td className="py-3 px-4 text-right tabular-nums font-bold text-base text-blue-600">{mask(formatPrim(c.trafikPrim))}</td>
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <div className="flex-1 max-w-[80px] h-2 rounded-full bg-muted/60 overflow-hidden">
@@ -178,7 +178,7 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
                             style={{ width: `${Math.min(Math.abs(c.trafikOran), 100)}%` }}
                           />
                         </div>
-                        <span className={`font-bold tabular-nums text-sm ${c.isOverQuota ? 'text-red-600' : c.trafikOran > 0 ? 'text-foreground' : 'text-muted-foreground'}`}>
+                        <span className={`font-bold tabular-nums text-base ${c.isOverQuota ? 'text-red-600' : c.trafikOran > 0 ? 'text-foreground' : 'text-muted-foreground'}`}>
                           {hideNumbers ? '•••••' : `%${c.trafikOran.toFixed(1)}`}
                         </span>
                       </div>

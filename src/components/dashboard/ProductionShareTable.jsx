@@ -425,16 +425,16 @@ export default function ProductionShareTable({
                           <div className="flex items-center justify-center w-5 h-5 rounded bg-blue-50 text-blue-600">
                             {isTypeExpanded(type.label) ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                           </div>
-                          <span className="font-bold text-foreground text-base">{type.label.toLocaleUpperCase('tr-TR')}</span>
+                          <span className="font-bold text-foreground text-sm">{type.label.toLocaleUpperCase('tr-TR')}</span>
                           <span className="text-sm text-muted-foreground">({type.count})</span>
                           {type.label === 'Trafik' && <QuotaSummaryBadge companyTrafficInfo={companyTrafficInfo} />}
                         </div>
                       </td>
                       <td className="py-1.5 px-2"></td>
-                      <td className="py-1.5 px-2 text-right font-semibold tabular-nums text-base">{mask(String(type.count))}</td>
-                      <td className="py-1.5 px-2 text-right font-bold tabular-nums text-base">{mask(formatPrim(type.prim))}</td>
-                      <td className="py-1.5 px-2 text-right font-bold tabular-nums text-base text-muted-foreground">{mask(formatPrim(baseTotalPrim))}</td>
-                      <td className="py-1.5 px-2 text-right text-base">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={type.share} />}</td>
+                      <td className="py-1.5 px-2 text-right font-semibold tabular-nums text-sm">{mask(String(type.count))}</td>
+                      <td className="py-1.5 px-2 text-right font-bold tabular-nums text-sm">{mask(formatPrim(type.prim))}</td>
+                      <td className="py-1.5 px-2 text-right font-bold tabular-nums text-sm text-muted-foreground">{mask(formatPrim(baseTotalPrim))}</td>
+                      <td className="py-1.5 px-2 text-right text-sm">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={type.share} />}</td>
                       <td className="py-1.5 px-2"><ShareBar share={type.share} color="primary" /></td>
                     </tr>
 

@@ -454,9 +454,9 @@ export default function ProductionShareTable({
                              </div>
                            </td>
                            <td className="py-1 px-2"></td>
-                           <td className="py-1 px-2 text-right font-medium tabular-nums text-sm">{mask(String(branch.count))}</td>
-                           <td className="py-1 px-2 text-right font-semibold tabular-nums text-sm">{mask(formatPrim(branch.prim))}</td>
-                           <td className="py-1 px-2 text-right font-semibold tabular-nums text-sm text-muted-foreground">{mask(formatPrim(branch.totalPrim))}</td>
+                           <td className="py-1 px-2 text-right font-bold tabular-nums text-sm">{mask(String(branch.count))}</td>
+                           <td className="py-1 px-2 text-right font-bold tabular-nums text-sm">{mask(formatPrim(branch.prim))}</td>
+                           <td className="py-1 px-2 text-right font-bold tabular-nums text-sm text-muted-foreground">{mask(formatPrim(branch.totalPrim))}</td>
                            <td className="py-1 px-2 text-right text-sm">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={branch.share} />}</td>
                            <td className="py-1 px-2"><ShareBar share={branch.share} color="sky" /></td>
                           </tr>
@@ -488,9 +488,9 @@ export default function ProductionShareTable({
                                  )}
                                </div>
                              </td>
-                             <td className="py-1.5 px-2 text-right text-sm tabular-nums text-muted-foreground">{mask(String(company.count))}</td>
-                             <td className="py-1.5 px-2 text-right text-sm tabular-nums text-muted-foreground">{mask(formatPrim(company.prim))}</td>
-                             <td className="py-1.5 px-2 text-right text-sm tabular-nums font-medium text-muted-foreground">{mask(formatPrim(company.totalPrim))}</td>
+                             <td className="py-1.5 px-2 text-right text-sm tabular-nums font-semibold text-muted-foreground">{mask(String(company.count))}</td>
+                             <td className="py-1.5 px-2 text-right text-sm tabular-nums font-semibold text-muted-foreground">{mask(formatPrim(company.prim))}</td>
+                             <td className="py-1.5 px-2 text-right text-sm tabular-nums font-semibold text-muted-foreground">{mask(formatPrim(company.totalPrim))}</td>
                              <td className="py-1.5 px-2 text-right text-sm">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={company.share} />}</td>
                              <td className="py-1.5 px-2"><ShareBar share={company.share} color="slate" /></td>
                             </tr>

@@ -512,10 +512,8 @@ export default function ProductionShareTable({
                             const quotaVal = cInfo?.quota;
                             // Kota aşımı: şirketin trafik primi / şirketin kendi toplam üretimi (company.share)
                             const isOverQuota = isTrafikType && quotaVal != null && company.share > quotaVal;
-                            // Düşük üretim eşiği: şirketin trafik primi / şubenin toplam üretimi
-                            const branchTotal = branch.totalPrim || 0;
-                            const trafikShareInBranch = branchTotal > 0 ? (company.prim / branchTotal) * 100 : 0;
-                            const isLowProd = isTrafikType && hasMinThreshold && trafikShareInBranch < minThresholdNum;
+                            // Düşük üretim eşiği: şirketin trafik primi / şirketin kendi toplam üretimi (company.share) < min eşik
+                            const isLowProd = isTrafikType && hasMinThreshold && company.share < minThresholdNum;
                             const isHardOver = isOverQuota && !isLowProd;
                             const isSoftOver = isOverQuota && isLowProd;
                             const rowBg = isHardOver ? 'bg-red-50/40 hover:bg-red-50/70' : isSoftOver ? 'bg-amber-50/40 hover:bg-amber-50/60' : 'hover:bg-slate-50/60';

@@ -16,7 +16,7 @@ const ShareBar = ({ share, color = 'primary' }) => {
   };
   const negativeColor = 'from-red-400 to-red-500';
   return (
-    <div className="flex items-center gap-1 min-w-[60px]">
+    <div className="flex items-center gap-1 min-w-[40px]">
       <div className="flex-1 h-1.5 rounded-full bg-muted/60 overflow-hidden">
         <div
           className={`h-full rounded-full bg-gradient-to-r ${isNegative ? negativeColor : colorMap[color]} transition-all duration-500`}
@@ -392,7 +392,7 @@ export default function ProductionShareTable({
 
       <CardContent className="px-0 pb-0">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[800px] text-sm">
+          <table className="w-full min-w-[700px] text-sm">
             <thead>
               <tr className="border-b-2 border-border">
                 <th className="py-2 px-3 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">Tür / Şube / Şirket</th>
@@ -401,7 +401,7 @@ export default function ProductionShareTable({
                 <th className="py-2 px-2 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
                 <th className="py-2 px-2 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Toplam Üretim</th>
                 <th className="py-2 px-2 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-14">Pay</th>
-                <th className="py-2 px-2 w-20"></th>
+                <th className="py-2 px-2 w-14"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/40">
@@ -517,7 +517,7 @@ export default function ProductionShareTable({
                   <td className="py-2 px-2 text-right font-bold text-sm tabular-nums text-primary">{mask(formatPrim(totalPrim))}</td>
                   <td className="py-2 px-2 text-right font-bold text-sm tabular-nums text-muted-foreground">{mask(formatPrim(baseTotalPrim))}</td>
                   <td className="py-2 px-2 text-right font-bold text-sm text-primary">{mask('%100,0')}</td>
-                  <td className="py-2 px-2 w-20"></td>
+                  <td className="py-2 px-2 w-14"></td>
                 </tr>
               </tfoot>
             )}

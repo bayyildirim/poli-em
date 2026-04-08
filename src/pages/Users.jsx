@@ -12,9 +12,12 @@ import { toast } from 'sonner';
 
 const ROLE_CONFIG = {
   admin: { label: 'Admin', icon: ShieldCheck, color: 'bg-purple-100 text-purple-700' },
+  user: { label: 'Kullanıcı', icon: Eye, color: 'bg-green-100 text-green-700' },
   operator: { label: 'Operatör', icon: Wrench, color: 'bg-blue-100 text-blue-700' },
   viewer: { label: 'Okuyucu', icon: Eye, color: 'bg-gray-100 text-gray-600' },
 };
+
+const DEFAULT_ROLE = ROLE_CONFIG.viewer;
 
 export default function Users() {
   const [users, setUsers] = useState([]);
@@ -112,7 +115,7 @@ export default function Users() {
 
       <div className="space-y-2">
         {users.map(u => {
-          const role = ROLE_CONFIG[u.role || 'viewer'];
+          const role = ROLE_CONFIG[u.role] || DEFAULT_ROLE;
           const RoleIcon = role.icon;
           return (
             <Card key={u.id} className="border-0 shadow-sm">

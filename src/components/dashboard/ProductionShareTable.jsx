@@ -491,6 +491,11 @@ export default function ProductionShareTable({
                                </div>
                                <span className="text-base font-semibold text-sky-700">{branch.label.toLocaleUpperCase('tr-TR')}</span>
                                <span className="text-base text-muted-foreground">({branch.count})</span>
+                               {branch.totalPrim > 0 && (
+                                 <span className="ml-1 text-[11px] font-semibold text-sky-500 tabular-nums">
+                                   Trafik: %{(branch.prim / branch.totalPrim * 100).toFixed(1)}
+                                 </span>
+                               )}
                              </div>
                            </td>
                            <td className="py-1 px-2"></td>

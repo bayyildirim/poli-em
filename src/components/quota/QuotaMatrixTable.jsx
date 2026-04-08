@@ -72,6 +72,7 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
 export default function QuotaMatrixTable({
   filteredRecords, displayBranches, displayCompanies, quotas,
   getDashboardTypeName, getPrimTRY, formatPrim, hideNumbers, loading,
+  isFilterMode = false,
 }) {
   const [minProdThreshold] = useState(() => { try { return localStorage.getItem('quota_min_production_threshold') || ''; } catch { return ''; } });
   const [minCountThreshold] = useState(() => { try { return localStorage.getItem('quota_min_count_threshold') || ''; } catch { return ''; } });
@@ -180,13 +181,14 @@ export default function QuotaMatrixTable({
 
             let nameBg = i % 2 === 0 ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.15)';
             let nameTextCls = 'text-foreground';
-            const isQuota100 = hasQuota && quotaNum >= 100;
-            // always black text
-            if (isQuota100) { nameBg = 'rgb(16 185 129)'; }
-            else if (isHardOver) { nameBg = 'rgb(239 68 68)'; }
-            else if (isSoftOver) { nameBg = 'rgb(254 243 199)'; }
-            else if (hasQuota && ratio >= 0.95) { nameBg = 'rgb(254 252 232)'; }
-            else if (hasQuota) { nameBg = 'rgb(16 185 129)'; }
+            if (isFilterMode) {
+              const isQuota100 = hasQuota && quotaNum >= 100;
+              if (isQuota100) { nameBg = 'rgb(16 185 129)'; }
+              else if (isHardOver) { nameBg = 'rgb(239 68 68)'; }
+              else if (isSoftOver) { nameBg = 'rgb(254 243 199)'; }
+              else if (hasQuota && ratio >= 0.95) { nameBg = 'rgb(254 252 232)'; }
+              else if (hasQuota) { nameBg = 'rgb(16 185 129)'; }
+            }
 
             const rowBg = i % 2 === 0 ? '' : 'bg-muted/15';
             return (

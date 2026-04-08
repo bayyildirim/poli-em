@@ -160,6 +160,7 @@ export default function QuotaMatrix() {
           formatPrim={formatPrim}
           hideNumbers={hideNumbers}
           loading={loading}
+          isFilterMode={branchFilter !== 'all' || companyFilter !== 'all'}
         />
       </div>
     </div>

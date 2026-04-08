@@ -153,7 +153,7 @@ export default function QuotaMatrix() {
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 rounded-md border border-border bg-card overflow-hidden">
+      <div className="flex-1 min-h-0 rounded-md border border-border bg-card overflow-auto">
         <QuotaMatrixTable
           filteredRecords={filteredRecords}
           displayBranches={displayBranches}

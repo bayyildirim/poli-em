@@ -17,7 +17,8 @@ import {
   Tags,
   Settings2,
   History,
-  Target
+  Target,
+  TrendingUp
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -33,7 +34,8 @@ const navItems = [
   { to: '/main-categories', label: 'Ana Türler', icon: Settings2, roles: ['admin'] },
   { to: '/zeyil-definitions', label: 'Poliçe/Zeyil', icon: Tags, roles: ['admin'] },
   { to: '/users', label: 'Kullanıcılar', icon: ShieldCheck, roles: ['admin'] },
-  { to: '/quota-tracking', label: 'Kota Takip', icon: Target, roles: ['admin', 'operator', 'viewer'] },
+  { to: '/quota-tracking', label: 'Şirket Kota', icon: Target, roles: ['admin', 'operator', 'viewer'] },
+  { to: '/production-share', label: 'Üretim Payı', icon: TrendingUp, roles: ['admin', 'operator', 'viewer'] },
   { to: '/reports', label: 'Raporlar', icon: BarChart3, roles: ['admin', 'operator', 'viewer'] },
   { to: '/changelog', label: 'Değişiklikler', icon: History, roles: ['admin', 'operator'] },
   { to: '/watcher', label: 'Klasör İzleme', icon: FolderOpen, roles: ['admin'] },

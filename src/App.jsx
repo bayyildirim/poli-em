@@ -20,6 +20,7 @@ import Reports from './pages/Reports';
 import ChangeLog from './pages/ChangeLog';
 import QuotaTracking from './pages/QuotaTracking';
 import QuotaWidget from './pages/QuotaWidget';
+import ProductionShare from './pages/ProductionShare';
 import EmailAnalysis from './pages/EmailAnalysis';
 
 const AuthenticatedApp = () => {
@@ -56,6 +57,7 @@ const AuthenticatedApp = () => {
           <Route path="/reports" element={<Reports />} />
           <Route path="/changelog" element={<ChangeLog />} />
           <Route path="/quota-tracking" element={<QuotaTracking />} />
+          <Route path="/production-share" element={<ProductionShare />} />
           <Route path="/watcher" element={<WatcherSetup />} />
           <Route path="/email-analysis" element={<EmailAnalysis />} />
         </Route>

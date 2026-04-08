@@ -3,7 +3,6 @@ import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
 import CompanyTrafficQuota, { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
@@ -112,8 +111,8 @@ export default function QuotaTracking() {
     <div className="p-4 md:p-6 space-y-4 max-w-full">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl md:text-3xl font-extrabold text-foreground tracking-tight">Kota Takip</h1>
-          <p className="text-muted-foreground text-[11px] md:text-sm mt-0.5">Üretim payı analizi ve kota takibi</p>
+          <h1 className="text-xl md:text-3xl font-extrabold text-foreground tracking-tight">Şirket Kota Takibi</h1>
+          <p className="text-muted-foreground text-[11px] md:text-sm mt-0.5">Şirket bazlı trafik oranı kota takibi</p>
         </div>
         <Button variant="outline" size="icon" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
           {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -131,19 +130,6 @@ export default function QuotaTracking() {
         quotas={quotas}
         onQuotasChange={handleQuotasChange}
         getRecordDate={getRecordDate}
-      />
-
-      <ProductionShareTable
-        records={records}
-        branches={branches}
-        companies={companies}
-        loading={loading}
-        getDashboardTypeName={getDashboardTypeName}
-        getPrimTRY={getPrimTRY}
-        formatPrim={formatPrim}
-        hideNumbers={hideNumbers}
-        getRecordDate={getRecordDate}
-        trafficQuotas={quotas}
       />
     </div>
   );

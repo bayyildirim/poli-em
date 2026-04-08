@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
-function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hideNumbers, formatPrim, lowProduction }) {
+function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hideNumbers, formatPrim, lowProduction, cellStyle }) {
   const quotaNum = parseFloat(quota);
   const hasQuota = !isNaN(quotaNum) && quotaNum > 0;
   const isOver = hasQuota && trafikOran > quotaNum;
@@ -11,7 +11,7 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
   const ratio = hasQuota ? trafikOran / quotaNum : 0;
 
   if (trafikCount === 0 && totalPrim === 0) {
-    return <td className="text-center text-muted-foreground/30 text-[10px]">—</td>;
+    return <td style={cellStyle} className="text-center text-muted-foreground/30 text-[10px]">—</td>;
   }
 
   let bg = '';
@@ -22,7 +22,7 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
   else if (ratio >= 0.85) { textCls = 'text-amber-600'; }
 
   return (
-    <td className={`text-center ${bg}`}>
+    <td style={cellStyle} className={`text-center ${bg}`}>
       <TooltipProvider delayDuration={100}>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -177,6 +177,7 @@ export default function QuotaMatrixTable({
                       hideNumbers={hideNumbers}
                       formatPrim={formatPrim}
                       lowProduction={cell.lowProduction}
+                      cellStyle={cellStyle}
                     />
                   );
                 })}

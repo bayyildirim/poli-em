@@ -430,11 +430,14 @@ class PDFEventHandler(FileSystemEventHandler):
             save_scan_cache(cache)
 
 
-def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_initial=False):
+_periodic_scan_counter = 0
+CACHE_VERIFY_EVERY_N_SCANS = 10
+
+def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_initial=False, verify_cache=False):
     if branch_name_map is None:
         branch_name_map = {}
     print("\\n" + "=" * 60, flush=True)
-    print("TARAMA BAŞLATILIYOR" + (" (İLK BAŞLANGIÇ)" if is_initial else ""), flush=True)
+    print("TARAMA BAŞLATILIYOR" + (" (İLK BAŞLANGIÇ)" if is_initial else "") + (" (CACHE DOĞRULAMA)" if verify_cache else ""), flush=True)
     print("=" * 60, flush=True)
 
     all_pdfs = []
@@ -611,7 +614,8 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
             print(f"[SYNC] Kontrol edilen dosyalar sunucuda mevcut.", flush=True)
 
     # Cache'deki dosyaların sunucu kontrolü (sunucudan silinmiş olabilir)
-    if cached_names:
+    # Sadece ilk başlangıçta veya her N taramada bir çalışır (performans için)
+    if (is_initial or verify_cache) and cached_names:
         print(f"[CACHE-VERIFY] Cache'deki {len(cached_names)} dosyanın sunucu durumu doğrulanıyor...", flush=True)
         cached_on_server = get_existing_file_names(cached_names)
         removed_from_cache = 0
@@ -629,8 +633,6 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
             save_scan_cache(updated_cache)
         else:
             print(f"[CACHE-VERIFY] Tüm cache dosyaları sunucuda mevcut. ✓", flush=True)
-    else:
-        print(f"[SYNC] Cache'de dosya yok, sunucu kontrolü gerekmiyor.", flush=True)
 
     files_to_check = []
     uploaded_count = 0
@@ -712,9 +714,12 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
 
 def run_periodic_scan(watched_folders, folder_branch_map, branch_name_map, stop_event):
+    global _periodic_scan_counter
     while not stop_event.wait(PERIODIC_SCAN_INTERVAL_SECONDS):
-        print("[INFO] Periyodik mini tarama başlatılıyor...", flush=True)
-        scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map)
+        _periodic_scan_counter += 1
+        should_verify = (_periodic_scan_counter % CACHE_VERIFY_EVERY_N_SCANS == 0)
+        print(f"[INFO] Periyodik mini tarama başlatılıyor... (#{_periodic_scan_counter})", flush=True)
+        scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, verify_cache=should_verify)
 
 
 def main():

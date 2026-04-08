@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Loader2, AlertTriangle, CheckCircle, Gauge } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hideNumbers, formatPrim, lowProduction }) {
@@ -63,11 +63,12 @@ export default function QuotaMatrixTable({
   const minCountNum = parseInt(minCountThreshold);
   const hasMinCount = !isNaN(minCountNum) && minCountNum > 0;
 
+  // matrix[company.id][branch.id] — companies are rows, branches are columns
   const matrix = useMemo(() => {
     const data = {};
-    displayBranches.forEach(branch => {
-      data[branch.id] = {};
-      displayCompanies.forEach(company => {
+    displayCompanies.forEach(company => {
+      data[company.id] = {};
+      displayBranches.forEach(branch => {
         const recs = filteredRecords.filter(r => r.branch_id === branch.id && r.company_id === company.id);
         const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
         const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
@@ -76,24 +77,13 @@ export default function QuotaMatrixTable({
         const trafikOran = totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0;
         const isLowShare = hasMinThreshold && trafikOran < minThresholdNum;
         const isLowCount = hasMinCount && trafikCount < minCountNum;
-        data[branch.id][company.id] = { trafikOran, trafikCount, trafikPrim, totalPrim, lowProduction: isLowShare || isLowCount };
+        data[company.id][branch.id] = { trafikOran, trafikCount, trafikPrim, totalPrim, lowProduction: isLowShare || isLowCount };
       });
     });
     return data;
   }, [filteredRecords, displayBranches, displayCompanies, getPrimTRY, getDashboardTypeName, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum]);
 
-  const companyTotals = useMemo(() => {
-    const totals = {};
-    displayCompanies.forEach(company => {
-      const recs = filteredRecords.filter(r => r.company_id === company.id);
-      const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
-      const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
-      const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
-      totals[company.id] = { trafikOran: totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0, trafikCount: trafikRecs.length };
-    });
-    return totals;
-  }, [filteredRecords, displayCompanies, getPrimTRY, getDashboardTypeName]);
-
+  // Branch totals (column totals)
   const branchTotals = useMemo(() => {
     const totals = {};
     displayBranches.forEach(branch => {
@@ -106,6 +96,19 @@ export default function QuotaMatrixTable({
     return totals;
   }, [filteredRecords, displayBranches, getPrimTRY, getDashboardTypeName]);
 
+  // Company totals (row totals)
+  const companyTotals = useMemo(() => {
+    const totals = {};
+    displayCompanies.forEach(company => {
+      const recs = filteredRecords.filter(r => r.company_id === company.id);
+      const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
+      const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
+      const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
+      totals[company.id] = { trafikOran: totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0, trafikCount: trafikRecs.length };
+    });
+    return totals;
+  }, [filteredRecords, displayCompanies, getPrimTRY, getDashboardTypeName]);
+
   if (loading) {
     return <div className="flex items-center justify-center h-full"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>;
   }
@@ -114,13 +117,10 @@ export default function QuotaMatrixTable({
     return <div className="flex items-center justify-center h-full text-xs text-muted-foreground">Gösterilecek veri yok</div>;
   }
 
-  // Abbreviate company names to fit
   const abbrev = (name) => {
     const s = String(name).trim();
-    // Take first word only, max 10 chars
     const parts = s.split(/\s+/);
     if (parts.length === 1) return s.length > 10 ? s.slice(0, 9) + '.' : s;
-    // Take first two words
     const short = parts.slice(0, 2).join(' ');
     return short.length > 14 ? short.slice(0, 13) + '.' : short;
   };
@@ -132,19 +132,18 @@ export default function QuotaMatrixTable({
     <div className="h-full w-full overflow-auto">
       <table className="w-full border-collapse" style={{ tableLayout: 'fixed' }}>
         <colgroup>
-          <col style={{ width: '90px' }} />
-          {displayCompanies.map(c => <col key={c.id} />)}
+          <col style={{ width: '100px' }} />
+          {displayBranches.map(b => <col key={b.id} />)}
           <col style={{ width: '55px' }} />
         </colgroup>
         <thead className="sticky top-0 z-[2] bg-card">
           <tr>
             <th style={{ ...headerCellStyle, position: 'sticky', left: 0, zIndex: 3, background: 'hsl(var(--card))' }} className="text-left text-[8px] font-bold text-muted-foreground uppercase">
-              Şube
+              Şirket
             </th>
-            {displayCompanies.map(c => (
-              <th key={c.id} style={headerCellStyle} className="text-center text-[7px] font-bold text-muted-foreground uppercase leading-tight">
-                <div className="truncate" title={c.name}>{abbrev(c.name)}</div>
-                {quotas[c.id] && <div className="text-[7px] font-normal text-blue-500">%{quotas[c.id]}</div>}
+            {displayBranches.map(b => (
+              <th key={b.id} style={headerCellStyle} className="text-center text-[7px] font-bold text-muted-foreground uppercase leading-tight">
+                <div className="truncate" title={b.name}>{abbrev(b.name)}</div>
               </th>
             ))}
             <th style={{ ...headerCellStyle, background: 'hsl(var(--primary) / 0.05)' }} className="text-center text-[8px] font-bold text-primary uppercase">
@@ -153,19 +152,23 @@ export default function QuotaMatrixTable({
           </tr>
         </thead>
         <tbody>
-          {displayBranches.map((branch, i) => {
-            const bt = branchTotals[branch.id] || {};
+          {displayCompanies.map((company, i) => {
+            const ct = companyTotals[company.id] || {};
             const rowBg = i % 2 === 0 ? '' : 'bg-muted/15';
+            const stickyBg = i % 2 === 0 ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.15)';
             return (
-              <tr key={branch.id} className={`${rowBg} hover:bg-muted/30`}>
-                <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 1, background: i % 2 === 0 ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.15)' }} className="text-[9px] font-bold text-foreground truncate whitespace-nowrap">
-                  {branch.name}
+              <tr key={company.id} className={`${rowBg} hover:bg-muted/30`}>
+                <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 1, background: stickyBg }} className="text-[9px] font-bold text-foreground truncate whitespace-nowrap">
+                  <div className="flex items-center gap-0.5">
+                    <span className="truncate">{company.name}</span>
+                    {quotas[company.id] && <span className="text-[7px] font-normal text-blue-500 shrink-0">%{quotas[company.id]}</span>}
+                  </div>
                 </td>
-                {displayCompanies.map(company => {
-                  const cell = matrix[branch.id]?.[company.id] || { trafikOran: 0, trafikCount: 0, trafikPrim: 0, totalPrim: 0, lowProduction: false };
+                {displayBranches.map(branch => {
+                  const cell = matrix[company.id]?.[branch.id] || { trafikOran: 0, trafikCount: 0, trafikPrim: 0, totalPrim: 0, lowProduction: false };
                   return (
                     <QuotaCell
-                      key={company.id}
+                      key={branch.id}
                       trafikOran={cell.trafikOran}
                       trafikCount={cell.trafikCount}
                       trafikPrim={cell.trafikPrim}
@@ -179,8 +182,8 @@ export default function QuotaMatrixTable({
                 })}
                 <td style={{ ...cellStyle, background: 'hsl(var(--primary) / 0.05)' }} className="text-center">
                   <div className="leading-none py-[2px]">
-                    <span className="text-[9px] font-bold tabular-nums text-primary">{hideNumbers ? '••' : (bt.trafikOran || 0).toFixed(1)}</span>
-                    <span className="text-[7px] text-muted-foreground ml-0.5 tabular-nums">{hideNumbers ? '' : `(${bt.trafikCount || 0})`}</span>
+                    <span className="text-[9px] font-bold tabular-nums text-primary">{hideNumbers ? '••' : (ct.trafikOran || 0).toFixed(1)}</span>
+                    <span className="text-[7px] text-muted-foreground ml-0.5 tabular-nums">{hideNumbers ? '' : `(${ct.trafikCount || 0})`}</span>
                   </div>
                 </td>
               </tr>
@@ -190,13 +193,13 @@ export default function QuotaMatrixTable({
         <tfoot className="sticky bottom-0 z-[2] bg-muted/40">
           <tr className="border-t-2 border-border">
             <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 3, background: 'hsl(var(--muted) / 0.4)' }} className="text-[9px] font-bold text-foreground">TOPLAM</td>
-            {displayCompanies.map(company => {
-              const ct = companyTotals[company.id] || {};
+            {displayBranches.map(branch => {
+              const bt = branchTotals[branch.id] || {};
               return (
-                <td key={company.id} style={cellStyle} className="text-center">
+                <td key={branch.id} style={cellStyle} className="text-center">
                   <div className="leading-none py-[2px]">
-                    <span className="text-[9px] font-bold tabular-nums text-foreground">{hideNumbers ? '••' : (ct.trafikOran || 0).toFixed(1)}</span>
-                    <span className="text-[7px] text-muted-foreground ml-0.5 tabular-nums">{hideNumbers ? '' : `(${ct.trafikCount || 0})`}</span>
+                    <span className="text-[9px] font-bold tabular-nums text-foreground">{hideNumbers ? '••' : (bt.trafikOran || 0).toFixed(1)}</span>
+                    <span className="text-[7px] text-muted-foreground ml-0.5 tabular-nums">{hideNumbers ? '' : `(${bt.trafikCount || 0})`}</span>
                   </div>
                 </td>
               );

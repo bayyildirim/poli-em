@@ -50,7 +50,13 @@ export default function Layout() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    base44.auth.me().then(setUser).catch(() => {});
+    base44.auth.me().then((u) => {
+      setUser(u);
+      // Admin olmayan kullanıcıları ana sayfadan Kota Matrisi'ne yönlendir
+      if (u && u.role !== 'admin' && window.location.pathname === '/') {
+        navigate('/quota-matrix', { replace: true });
+      }
+    }).catch(() => {});
   }, []);
 
   const handleLogout = () => {

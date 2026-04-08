@@ -1,10 +1,10 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, Target, BarChart3, MoreHorizontal } from 'lucide-react';
-import { useState } from 'react';
+import { LayoutDashboard, FileText, Target, BarChart3, Grid3X3, MoreHorizontal } from 'lucide-react';
+import { useState, useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import MobileMoreMenu from './MobileMoreMenu';
 
-const primaryTabs = [
+const adminTabs = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/policies', label: 'Poliçeler', icon: FileText },
   { to: '/quota-tracking', label: 'Kota', icon: Target },
@@ -16,6 +16,8 @@ export default function BottomTabBar({ user, allNavItems, onLogout }) {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const isAdmin = user?.role === 'admin';
+  const primaryTabs = isAdmin ? adminTabs : [{ to: '/quota-matrix', label: 'Kota Matrisi', icon: Grid3X3 }];
   const primaryPaths = primaryTabs.map(t => t.to);
   const moreItems = allNavItems.filter(item => !primaryPaths.includes(item.to));
 

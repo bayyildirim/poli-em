@@ -26,11 +26,11 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
       <TooltipProvider delayDuration={100}>
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className="cursor-default leading-normal py-[3px] flex items-baseline justify-center gap-0.5">
-              <span className={`text-[11px] font-semibold tabular-nums inline-block w-[28px] text-right ${textCls}`}>
+            <div className="cursor-default leading-normal py-[3px] flex items-baseline justify-end pr-1">
+              <span className={`text-[11px] font-semibold tabular-nums ${textCls}`}>
                 {hideNumbers ? '••' : trafikOran.toFixed(1)}
               </span>
-              <span className="text-[8px] text-muted-foreground tabular-nums inline-block w-[20px] text-left">
+              <span className="text-[8px] text-muted-foreground tabular-nums ml-[2px]">
                 {hideNumbers ? '' : `(${trafikCount})`}
               </span>
             </div>
@@ -125,8 +125,8 @@ export default function QuotaMatrixTable({
     return short.length > 14 ? short.slice(0, 13) + '.' : short;
   };
 
-  const cellStyle = { padding: '4px 3px', borderRight: '1px solid hsl(var(--border) / 0.6)', borderBottom: '1px solid hsl(var(--border) / 0.3)' };
-  const headerCellStyle = { ...cellStyle, padding: '6px 3px', borderBottom: '2px solid hsl(var(--border))' };
+  const cellStyle = { padding: '4px 4px', borderRight: '1px solid hsl(var(--border))', borderBottom: '1px solid hsl(var(--border) / 0.5)' };
+  const headerCellStyle = { ...cellStyle, padding: '6px 4px', borderBottom: '2px solid hsl(var(--border))' };
 
   return (
     <div className="h-full w-full overflow-auto">
@@ -182,9 +182,9 @@ export default function QuotaMatrixTable({
                   );
                 })}
                 <td style={{ ...cellStyle, background: 'hsl(var(--primary) / 0.05)' }} className="text-center">
-                  <div className="leading-normal py-[3px] flex items-baseline justify-center gap-0.5">
-                    <span className="text-[11px] font-bold tabular-nums inline-block w-[28px] text-right text-primary">{hideNumbers ? '••' : (ct.trafikOran || 0).toFixed(1)}</span>
-                    <span className="text-[8px] text-muted-foreground tabular-nums inline-block w-[20px] text-left">{hideNumbers ? '' : `(${ct.trafikCount || 0})`}</span>
+                  <div className="leading-normal py-[3px] flex items-baseline justify-end pr-1">
+                    <span className="text-[11px] font-bold tabular-nums text-primary">{hideNumbers ? '••' : (ct.trafikOran || 0).toFixed(1)}</span>
+                    <span className="text-[8px] text-muted-foreground tabular-nums ml-[2px]">{hideNumbers ? '' : `(${ct.trafikCount || 0})`}</span>
                   </div>
                 </td>
               </tr>
@@ -198,9 +198,9 @@ export default function QuotaMatrixTable({
               const bt = branchTotals[branch.id] || {};
               return (
                 <td key={branch.id} style={cellStyle} className="text-center">
-                  <div className="leading-normal py-[3px] flex items-baseline justify-center gap-0.5">
-                    <span className="text-[11px] font-bold tabular-nums inline-block w-[28px] text-right text-foreground">{hideNumbers ? '••' : (bt.trafikOran || 0).toFixed(1)}</span>
-                    <span className="text-[8px] text-muted-foreground tabular-nums inline-block w-[20px] text-left">{hideNumbers ? '' : `(${bt.trafikCount || 0})`}</span>
+                  <div className="leading-normal py-[3px] flex items-baseline justify-end pr-1">
+                    <span className="text-[11px] font-bold tabular-nums text-foreground">{hideNumbers ? '••' : (bt.trafikOran || 0).toFixed(1)}</span>
+                    <span className="text-[8px] text-muted-foreground tabular-nums ml-[2px]">{hideNumbers ? '' : `(${bt.trafikCount || 0})`}</span>
                   </div>
                 </td>
               );

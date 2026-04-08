@@ -467,7 +467,9 @@ def get_existing_file_names(file_names):
      return set()
 
 
-def scan_and_sync(watched_folders, folder_branch_map):
+def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None):
+     if branch_name_map is None:
+         branch_name_map = {}
      print("\n" + "=" * 60)
      print("BAŞLANGIÇ TARAMASI")
      print("=" * 60)
@@ -601,7 +603,8 @@ def scan_and_sync(watched_folders, folder_branch_map):
                  continue  # Sunucuda var, atla
 
              # Dosya sunucuda yoksa queue'ye ekle
-             pending_uploads.append((str(pdf), branch_id, resolved_path, signature))
+             b_name = branch_name_map.get(branch_id, '')
+             pending_uploads.append((str(pdf), branch_id, resolved_path, signature, b_name))
 
          except Exception as e:
              print(f"[ERROR] {pdf.name} işlenirken hata: {e}")
@@ -613,8 +616,8 @@ def scan_and_sync(watched_folders, folder_branch_map):
         BATCH_SIZE = 3
         for i in range(0, len(pending_uploads), BATCH_SIZE):
             batch = pending_uploads[i:i+BATCH_SIZE]
-            for pdf_path, branch_id, resolved_path, signature in batch:
-                if upload_pdf_file(pdf_path, branch_id, existing_file_names_set):
+            for pdf_path, branch_id, resolved_path, signature, b_name in batch:
+                if upload_pdf_file(pdf_path, branch_id, existing_file_names_set, branch_name=b_name):
                     updated_scan_cache["file_paths"][resolved_path] = signature
                     uploaded_files += 1
                 else:
@@ -704,7 +707,7 @@ def scan_and_sync(watched_folders, folder_branch_map):
                                        break
 
                            if branch_id:
-                               result = upload_pdf_file(str(pdf_path), branch_id)
+                               result = upload_pdf_file(str(pdf_path), branch_id, branch_name=branch_name_map.get(branch_id, ''))
                                if result:
                                    updated_scan_cache["file_paths"][str(pdf_path.resolve())] = get_file_signature(str(pdf_path))
                                    print(f"       ✓ {missing_file_name} yüklendi")
@@ -832,10 +835,12 @@ def main():
     observer = Observer()
     watched_folders = []
     folder_branch_map = {}
+    branch_name_map = {}  # branch_id -> branch_name
     
     for branch in config_data.get('branches', []):
         branch_name = branch.get('name', 'Bilinmeyen')
         branch_id = branch.get('id')
+        branch_name_map[branch_id] = branch_name
         for folder_path in branch.get('folder_paths', []):
             if not os.path.exists(folder_path):
                 print(f"[WARN] Klasör bulunamadı: {folder_path} ({branch_name})")
@@ -851,7 +856,7 @@ def main():
         print("\n[ERROR] İzlenecek klasör bulunamadı.")
         sys.exit(1)
     
-    scan_and_sync(watched_folders, folder_branch_map)
+    scan_and_sync(watched_folders, folder_branch_map, branch_name_map)
     
     print(f"\n[OK] {len(watched_folders)} klasör izleniyor...")
     print(f"BİLGİ: '{CACHE_FILE}' dosyası silinirse veya script başka bir PC'ye taşınırsa,")

@@ -338,15 +338,11 @@ export default function ProductionShareTable({
       const productionShare = grandTotal !== 0 ? (totalPrim / grandTotal) * 100 : 0;
       const quotaVal = parseFloat(trafficQuotas[c.id]);
       const hasQuota = !isNaN(quotaVal) && quotaVal > 0;
-      // Şirketin trafik primi / genel toplam üretim < eşik → düşük üretim
-      const trafikShareOfTotal = grandTotal > 0 ? (trafikPrim / grandTotal) * 100 : 0;
-      const isLowProduction = hasMinThreshold && trafikShareOfTotal < minThresholdNum;
       info[c.id] = {
         trafikOran,
         quota: hasQuota ? quotaVal : null,
         isOverQuota: hasQuota && trafikOran > quotaVal,
-        lowProduction: isLowProduction,
-        trafikShareOfTotal,
+        lowProduction: false,
       };
     });
     return info;

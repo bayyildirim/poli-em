@@ -15,11 +15,11 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
   }
 
   let bg = '';
-  let textCls = 'text-emerald-700';
-  if (!hasQuota) { textCls = 'text-foreground'; }
-  else if (isHardOver) { bg = 'bg-red-50'; textCls = 'text-red-700'; }
-  else if (isSoftOver) { bg = 'bg-amber-50/60'; textCls = 'text-amber-700'; }
-  else if (ratio >= 0.95) { textCls = 'text-amber-600'; }
+  let textCls = 'text-foreground';
+  if (isHardOver) { bg = 'bg-red-100'; }
+  else if (isSoftOver) { bg = 'bg-amber-100'; }
+  else if (hasQuota && ratio >= 0.95) { bg = 'bg-yellow-50'; }
+  else if (hasQuota) { bg = 'bg-emerald-50'; }
 
   return (
     <td style={cellStyle} className={`text-center ${bg}`}>

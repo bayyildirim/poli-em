@@ -35,7 +35,7 @@ const navItems = [
   { to: '/zeyil-definitions', label: 'Poliçe/Zeyil', icon: Tags, roles: ['admin'] },
   { to: '/users', label: 'Kullanıcılar', icon: ShieldCheck, roles: ['admin'] },
   { to: '/quota-tracking', label: 'Şirket Kota', icon: Target, roles: ['admin', 'operator', 'viewer'] },
-  { to: '/production-share', label: 'Üretim Payı', icon: TrendingUp, roles: ['admin', 'operator', 'viewer'] },
+  { to: '/production-share', label: 'Trafik Payı', icon: TrendingUp, roles: ['admin', 'operator', 'viewer'] },
   { to: '/reports', label: 'Raporlar', icon: BarChart3, roles: ['admin', 'operator', 'viewer'] },
   { to: '/changelog', label: 'Değişiklikler', icon: History, roles: ['admin', 'operator'] },
   { to: '/watcher', label: 'Klasör İzleme', icon: FolderOpen, roles: ['admin'] },

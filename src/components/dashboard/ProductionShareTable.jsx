@@ -52,6 +52,7 @@ export default function ProductionShareTable({
   hideNumbers,
   getRecordDate,
   trafficQuotas = {},
+  fixedMainType,
 }) {
   const resolveRecordDate = getRecordDate || ((record) => {
     const data = record?.extracted_data || {};
@@ -65,7 +66,7 @@ export default function ProductionShareTable({
   const [basis, setBasis] = useState('type');
   const [branchFilter, setBranchFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
-  const [mainTypeFilter, setMainTypeFilter] = useState('all');
+  const [mainTypeFilter, setMainTypeFilter] = useState(fixedMainType || 'all');
   const [startDate, setStartDate] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-01-01`;
@@ -384,17 +385,19 @@ export default function ProductionShareTable({
             </SelectContent>
           </Select>
 
-          <Select value={mainTypeFilter} onValueChange={setMainTypeFilter}>
-            <SelectTrigger className="w-full sm:w-[180px]">
-              <SelectValue placeholder="Ana tür seç" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">TÜM ANA TÜRLER</SelectItem>
-              {mainTypeOptions.map((t) => (
-                <SelectItem key={t} value={t}>{formatMainTypeLabel(t)}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {!fixedMainType && (
+            <Select value={mainTypeFilter} onValueChange={setMainTypeFilter}>
+              <SelectTrigger className="w-full sm:w-[180px]">
+                <SelectValue placeholder="Ana tür seç" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">TÜM ANA TÜRLER</SelectItem>
+                {mainTypeOptions.map((t) => (
+                  <SelectItem key={t} value={t}>{formatMainTypeLabel(t)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
 
           <Input
             type="date"

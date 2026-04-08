@@ -13,7 +13,7 @@ const PAGE_TITLES = {
   '/zeyil-definitions': 'Poliçe/Zeyil',
   '/users': 'Kullanıcılar',
   '/quota-tracking': 'Şirket Kota',
-  '/production-share': 'Üretim Payı',
+  '/production-share': 'Trafik Payı',
   '/reports': 'Raporlar',
   '/changelog': 'Değişiklikler',
   '/watcher': 'Klasör İzleme',

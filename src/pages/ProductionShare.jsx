@@ -104,8 +104,8 @@ export default function ProductionShare() {
     <div className="p-4 md:p-6 space-y-4 max-w-full">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl md:text-3xl font-extrabold text-foreground tracking-tight">Üretim Payı Tablosu</h1>
-          <p className="text-muted-foreground text-[11px] md:text-sm mt-0.5">Şube bazlı tür / şirket üretim payı analizi</p>
+          <h1 className="text-xl md:text-3xl font-extrabold text-foreground tracking-tight">Trafik Üretim Payı</h1>
+          <p className="text-muted-foreground text-[11px] md:text-sm mt-0.5">Şube bazlı trafik üretim payı ve kota takibi</p>
         </div>
         <Button variant="outline" size="icon" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
           {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -123,6 +123,7 @@ export default function ProductionShare() {
         hideNumbers={hideNumbers}
         getRecordDate={getRecordDate}
         trafficQuotas={quotas}
+        fixedMainType="Trafik"
       />
     </div>
   );

@@ -1,9 +1,11 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { base44 } from '@/api/base44Client';
 import { ChevronDown, ChevronRight, Loader2, TrendingUp } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
 import QuotaIndicator, { QuotaSummaryBadge } from './QuotaIndicator';
 
 const ShareBar = ({ share, color = 'primary' }) => {
@@ -77,30 +79,46 @@ export default function ProductionShareTable({
   });
   const [expandedTypes, setExpandedTypes] = useState({});
   const [expandedBranches, setExpandedBranches] = useState({});
-  const [minProdThreshold, setMinProdThreshold] = useState(() => {
-    try { return localStorage.getItem('quota_min_production_threshold') || ''; } catch { return ''; }
-  });
-  const [minCountThreshold, setMinCountThreshold] = useState(() => {
-    try { return localStorage.getItem('quota_min_count_threshold') || ''; } catch { return ''; }
-  });
+  const [minProdThreshold, setMinProdThreshold] = useState('');
+  const [minCountThreshold, setMinCountThreshold] = useState('');
+  const thresholdTimerRef = useRef(null);
+  const countTimerRef = useRef(null);
+
   useEffect(() => {
-    const handler = (e) => {
-      if (e.key === 'quota_min_production_threshold') setMinProdThreshold(e.newValue || '');
-      if (e.key === 'quota_min_count_threshold') setMinCountThreshold(e.newValue || '');
-    };
-    window.addEventListener('storage', handler);
-    return () => window.removeEventListener('storage', handler);
+    base44.entities.AppSettings.filter({ key: 'quota_min_production_threshold' }).then(res => {
+      if (res.length > 0) setMinProdThreshold(res[0].value || '');
+    }).catch(() => {});
+    base44.entities.AppSettings.filter({ key: 'quota_min_count_threshold' }).then(res => {
+      if (res.length > 0) setMinCountThreshold(res[0].value || '');
+    }).catch(() => {});
   }, []);
+
+  const saveSettingToDB = async (key, value) => {
+    const existing = await base44.entities.AppSettings.filter({ key });
+    if (existing.length > 0) {
+      await base44.entities.AppSettings.update(existing[0].id, { value });
+    } else {
+      await base44.entities.AppSettings.create({ key, value });
+    }
+  };
 
   const handleThresholdChange = (value) => {
     const cleaned = value.replace(/[^0-9.,]/g, '');
     setMinProdThreshold(cleaned);
-    try { localStorage.setItem('quota_min_production_threshold', cleaned); } catch {}
+    clearTimeout(thresholdTimerRef.current);
+    thresholdTimerRef.current = setTimeout(() => {
+      saveSettingToDB('quota_min_production_threshold', cleaned);
+      toast.success(`Min Trafik: %${cleaned || '—'} kaydedildi`);
+    }, 800);
   };
   const handleCountThresholdChange = (value) => {
     const cleaned = value.replace(/[^0-9]/g, '');
     setMinCountThreshold(cleaned);
-    try { localStorage.setItem('quota_min_count_threshold', cleaned); } catch {}
+    clearTimeout(countTimerRef.current);
+    countTimerRef.current = setTimeout(() => {
+      saveSettingToDB('quota_min_count_threshold', cleaned);
+      toast.success(`Min Adet: ${cleaned || '—'} kaydedildi`);
+    }, 800);
   };
   const minThresholdNum = parseFloat(minProdThreshold);
   const hasMinThreshold = !isNaN(minThresholdNum) && minThresholdNum > 0;

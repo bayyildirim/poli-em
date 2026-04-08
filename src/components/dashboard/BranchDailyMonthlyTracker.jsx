@@ -78,7 +78,7 @@ export default function BranchDailyMonthlyTracker({ branches, records, getPrimTR
   }, [branchData]);
 
   return (
-    <Card className="border-0 shadow-sm">
+    <Card className="border-0 shadow-sm max-w-5xl">
       <CardHeader className="pb-3">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <CardTitle className="text-lg font-bold tracking-tight flex items-center gap-2">

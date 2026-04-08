@@ -80,11 +80,13 @@ export default function ProductionShareTable({
   const [minProdThreshold, setMinProdThreshold] = useState(() => {
     try { return localStorage.getItem('quota_min_production_threshold') || ''; } catch { return ''; }
   });
+  const [minCountThreshold, setMinCountThreshold] = useState(() => {
+    try { return localStorage.getItem('quota_min_count_threshold') || ''; } catch { return ''; }
+  });
   useEffect(() => {
     const handler = (e) => {
-      if (e.key === 'quota_min_production_threshold') {
-        setMinProdThreshold(e.newValue || '');
-      }
+      if (e.key === 'quota_min_production_threshold') setMinProdThreshold(e.newValue || '');
+      if (e.key === 'quota_min_count_threshold') setMinCountThreshold(e.newValue || '');
     };
     window.addEventListener('storage', handler);
     return () => window.removeEventListener('storage', handler);
@@ -95,8 +97,15 @@ export default function ProductionShareTable({
     setMinProdThreshold(cleaned);
     try { localStorage.setItem('quota_min_production_threshold', cleaned); } catch {}
   };
+  const handleCountThresholdChange = (value) => {
+    const cleaned = value.replace(/[^0-9]/g, '');
+    setMinCountThreshold(cleaned);
+    try { localStorage.setItem('quota_min_count_threshold', cleaned); } catch {}
+  };
   const minThresholdNum = parseFloat(minProdThreshold);
   const hasMinThreshold = !isNaN(minThresholdNum) && minThresholdNum > 0;
+  const minCountNum = parseInt(minCountThreshold);
+  const hasMinCount = !isNaN(minCountNum) && minCountNum > 0;
 
   const hasFilter = branchFilter !== 'all' || companyFilter !== 'all' || mainTypeFilter !== 'all' || startDate !== '' || endDate !== '';
   const isTypeExpanded = (key) => hasFilter || !!expandedTypes[key];
@@ -426,6 +435,17 @@ export default function ProductionShareTable({
               {minProdThreshold !== '' && <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground pointer-events-none">%</span>}
             </div>
           </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground whitespace-nowrap">Min Adet:</span>
+            <Input
+              type="text"
+              inputMode="numeric"
+              value={minCountThreshold}
+              onChange={(e) => handleCountThresholdChange(e.target.value)}
+              placeholder="—"
+              className="w-16 h-9 text-center text-xs font-semibold tabular-nums"
+            />
+          </div>
         </div>
       </CardHeader>
 
@@ -515,7 +535,9 @@ export default function ProductionShareTable({
                             // Düşük üretim eşiği: şirketin trafik primi / şubenin toplam üretimi < min eşik
                             const branchTotal = branch.totalPrim || 0;
                             const trafikShareInBranch = branchTotal > 0 ? (company.prim / branchTotal) * 100 : 0;
-                            const isLowProd = isTrafikType && hasMinThreshold && trafikShareInBranch < minThresholdNum;
+                            const isLowShare = hasMinThreshold && trafikShareInBranch < minThresholdNum;
+                            const isLowCount = hasMinCount && company.count < minCountNum;
+                            const isLowProd = isTrafikType && (isLowShare || isLowCount);
                             const isHardOver = isOverQuota && !isLowProd;
                             const isSoftOver = isOverQuota && isLowProd;
                             const rowBg = isHardOver ? 'bg-red-50/40 hover:bg-red-50/70' : isSoftOver ? 'bg-amber-50/40 hover:bg-amber-50/60' : 'hover:bg-slate-50/60';

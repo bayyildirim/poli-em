@@ -42,13 +42,15 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
   const [minProductionThreshold, setMinProductionThreshold] = useState(() => {
     try { return localStorage.getItem('quota_min_production_threshold') || ''; } catch { return ''; }
   });
+  const [minCountThreshold, setMinCountThreshold] = useState(() => {
+    try { return localStorage.getItem('quota_min_count_threshold') || ''; } catch { return ''; }
+  });
 
   // Sync from localStorage when changed in other components
   useEffect(() => {
     const handler = (e) => {
-      if (e.key === 'quota_min_production_threshold') {
-        setMinProductionThreshold(e.newValue || '');
-      }
+      if (e.key === 'quota_min_production_threshold') setMinProductionThreshold(e.newValue || '');
+      if (e.key === 'quota_min_count_threshold') setMinCountThreshold(e.newValue || '');
     };
     window.addEventListener('storage', handler);
     return () => window.removeEventListener('storage', handler);
@@ -59,9 +61,16 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
     setMinProductionThreshold(cleaned);
     try { localStorage.setItem('quota_min_production_threshold', cleaned); } catch {}
   };
+  const handleCountThresholdChange = (value) => {
+    const cleaned = value.replace(/[^0-9]/g, '');
+    setMinCountThreshold(cleaned);
+    try { localStorage.setItem('quota_min_count_threshold', cleaned); } catch {}
+  };
 
   const minThresholdNum = parseFloat(minProductionThreshold);
   const hasMinThreshold = !isNaN(minThresholdNum) && minThresholdNum > 0;
+  const minCountNum = parseInt(minCountThreshold);
+  const hasMinCount = !isNaN(minCountNum) && minCountNum > 0;
 
   const companyData = useMemo(() => {
     const completed = records.filter(r => {
@@ -95,8 +104,11 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
       const quota = quotas[c.id] != null ? quotas[c.id] : '';
       const quotaNum = parseFloat(quota);
       const isOverQuota = !isNaN(quotaNum) && quotaNum > 0 && trafikOran > quotaNum;
-      // Şirketin trafik primi / şirketin toplam üretimi < eşik → düşük üretim
-      const isLowProduction = hasMinThreshold && trafikOran < minThresholdNum;
+      // Düşük üretim: trafik oranı < min eşik VEYA trafik poliçe sayısı < min adet
+      const isLowShare = hasMinThreshold && trafikOran < minThresholdNum;
+      const trafikCount = companyRecords.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik').length;
+      const isLowCount = hasMinCount && trafikCount < minCountNum;
+      const isLowProduction = isLowShare || isLowCount;
 
       return {
         id: c.id,
@@ -109,12 +121,12 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
         isOverQuota,
         isLowProduction,
         policyCount: companyRecords.length,
-        trafikCount: companyRecords.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik').length,
+        trafikCount,
       };
     })
     .filter(c => c.policyCount > 0)
     .sort((a, b) => b.trafikOran - a.trafikOran);
-  }, [companies, records, getDashboardTypeName, getPrimTRY, quotas, hasMinThreshold, minThresholdNum]);
+  }, [companies, records, getDashboardTypeName, getPrimTRY, quotas, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum]);
 
   const overQuotaCount = companyData.filter(c => c.isOverQuota && !c.isLowProduction).length;
   const warnQuotaCount = companyData.filter(c => c.isOverQuota && c.isLowProduction).length;
@@ -181,6 +193,17 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
                 />
                 {minProductionThreshold !== '' && <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground pointer-events-none">%</span>}
               </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground whitespace-nowrap">Min Adet:</span>
+              <Input
+                type="text"
+                inputMode="numeric"
+                value={minCountThreshold}
+                onChange={(e) => handleCountThresholdChange(e.target.value)}
+                placeholder="—"
+                className="w-16 h-7 text-center text-xs font-semibold tabular-nums"
+              />
             </div>
           </div>
         </div>

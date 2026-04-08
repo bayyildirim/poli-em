@@ -29,7 +29,9 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
 
   let bg = '';
   let textCls = 'text-foreground';
-  if (isHardOver) { bg = 'bg-red-500'; }
+  const isQuota100 = hasQuota && quotaNum >= 100;
+  if (isQuota100) { bg = 'bg-emerald-500'; }
+  else if (isHardOver) { bg = 'bg-red-500'; }
   else if (isSoftOver) { bg = 'bg-amber-100'; }
   else if (hasQuota && ratio >= 0.95) { bg = 'bg-yellow-50'; }
   else if (hasQuota) { bg = 'bg-emerald-500'; }
@@ -178,8 +180,10 @@ export default function QuotaMatrixTable({
 
             let nameBg = i % 2 === 0 ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.15)';
             let nameTextCls = 'text-foreground';
+            const isQuota100 = hasQuota && quotaNum >= 100;
             // always black text
-            if (isHardOver) { nameBg = 'rgb(239 68 68)'; }
+            if (isQuota100) { nameBg = 'rgb(16 185 129)'; }
+            else if (isHardOver) { nameBg = 'rgb(239 68 68)'; }
             else if (isSoftOver) { nameBg = 'rgb(254 243 199)'; }
             else if (hasQuota && ratio >= 0.95) { nameBg = 'rgb(254 252 232)'; }
             else if (hasQuota) { nameBg = 'rgb(16 185 129)'; }

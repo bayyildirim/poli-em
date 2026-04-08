@@ -470,13 +470,13 @@ export default function ProductionShareTable({
                             const isOver = isTrafikType && quotaVal != null && company.share > quotaVal;
                             return (
                             <tr key={`${branchKey}__${company.id}`} className={`group transition-colors ${isOver ? 'bg-red-50/40 hover:bg-red-50/70' : 'hover:bg-slate-50/60'}`}>
-                             <td className="py-0.5 px-3 pl-6 border-l-4 border-l-slate-200">
+                             <td className="py-1.5 px-3 pl-6 border-l-4 border-l-slate-200">
                                <div className="flex items-center gap-1.5 pl-7">
                                  <div className="w-1 h-1 rounded-full bg-slate-300 shrink-0" />
-                                 <span className={`text-[11px] ${isOver ? 'font-semibold text-red-700' : 'text-foreground/60'}`}>{company.label.toLocaleUpperCase('tr-TR')}</span>
+                                 <span className={`text-xs ${isOver ? 'font-semibold text-red-700' : 'text-foreground/70'}`}>{company.label.toLocaleUpperCase('tr-TR')}</span>
                                </div>
                              </td>
-                             <td className="py-0.5 px-2">
+                             <td className="py-1.5 px-2">
                                <div className="flex justify-end">
                                  {isTrafikType && quotaVal != null && (
                                    <QuotaIndicator
@@ -488,11 +488,11 @@ export default function ProductionShareTable({
                                  )}
                                </div>
                              </td>
-                             <td className="py-0.5 px-2 text-right text-[11px] tabular-nums text-muted-foreground">{mask(String(company.count))}</td>
-                             <td className="py-0.5 px-2 text-right text-[11px] tabular-nums text-muted-foreground">{mask(formatPrim(company.prim))}</td>
-                             <td className="py-0.5 px-2 text-right text-[11px] tabular-nums font-medium text-muted-foreground">{mask(formatPrim(company.totalPrim))}</td>
-                             <td className="py-0.5 px-2 text-right text-[11px]">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={company.share} />}</td>
-                             <td className="py-0.5 px-2"><ShareBar share={company.share} color="slate" /></td>
+                             <td className="py-1.5 px-2 text-right text-xs tabular-nums text-muted-foreground">{mask(String(company.count))}</td>
+                             <td className="py-1.5 px-2 text-right text-xs tabular-nums text-muted-foreground">{mask(formatPrim(company.prim))}</td>
+                             <td className="py-1.5 px-2 text-right text-xs tabular-nums font-medium text-muted-foreground">{mask(formatPrim(company.totalPrim))}</td>
+                             <td className="py-1.5 px-2 text-right text-xs">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={company.share} />}</td>
+                             <td className="py-1.5 px-2"><ShareBar share={company.share} color="slate" /></td>
                             </tr>
                             );
                           })}

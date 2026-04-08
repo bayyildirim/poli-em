@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
-function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hideNumbers, formatPrim, lowProduction, cellStyle }) {
+function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hideNumbers, formatPrim, lowProduction, isLowCount, isLowShare, cellStyle }) {
   const quotaNum = parseFloat(quota);
   const hasQuota = !isNaN(quotaNum) && quotaNum > 0;
   const isOver = hasQuota && trafikOran > quotaNum;
@@ -43,7 +43,9 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
               <div className="flex justify-between gap-3"><span className="text-muted-foreground">Adet:</span><span className="font-bold">{trafikCount}</span></div>
               {hasQuota && <div className="flex justify-between gap-3"><span className="text-muted-foreground">Kota:</span><span className="font-bold">%{quotaNum}</span></div>}
               {isHardOver && <p className="text-red-600 font-medium pt-0.5">⚠ Kota aşıldı</p>}
-              {isSoftOver && <p className="text-amber-600 font-medium pt-0.5">⚠ Kota aşıldı — düşük üretim</p>}
+              {isSoftOver && isLowCount && isLowShare && <p className="text-amber-600 font-medium pt-0.5">⚠ Kota aşıldı — düşük adet & düşük yüzde</p>}
+              {isSoftOver && isLowCount && !isLowShare && <p className="text-amber-600 font-medium pt-0.5">⚠ Kota aşıldı — düşük adet</p>}
+              {isSoftOver && !isLowCount && isLowShare && <p className="text-amber-600 font-medium pt-0.5">⚠ Kota aşıldı — düşük yüzde</p>}
             </div>
           </TooltipContent>
         </Tooltip>
@@ -77,7 +79,7 @@ export default function QuotaMatrixTable({
         const trafikOran = totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0;
         const isLowShare = hasMinThreshold && trafikOran < minThresholdNum;
         const isLowCount = hasMinCount && trafikCount < minCountNum;
-        data[company.id][branch.id] = { trafikOran, trafikCount, trafikPrim, totalPrim, lowProduction: isLowShare || isLowCount };
+        data[company.id][branch.id] = { trafikOran, trafikCount, trafikPrim, totalPrim, lowProduction: isLowShare || isLowCount, isLowShare, isLowCount };
       });
     });
     return data;
@@ -161,7 +163,7 @@ export default function QuotaMatrixTable({
                   </div>
                 </td>
                 {displayBranches.map(branch => {
-                  const cell = matrix[company.id]?.[branch.id] || { trafikOran: 0, trafikCount: 0, trafikPrim: 0, totalPrim: 0, lowProduction: false };
+                  const cell = matrix[company.id]?.[branch.id] || { trafikOran: 0, trafikCount: 0, trafikPrim: 0, totalPrim: 0, lowProduction: false, isLowShare: false, isLowCount: false };
                   return (
                     <QuotaCell
                       key={branch.id}
@@ -173,6 +175,8 @@ export default function QuotaMatrixTable({
                       hideNumbers={hideNumbers}
                       formatPrim={formatPrim}
                       lowProduction={cell.lowProduction}
+                      isLowCount={cell.isLowCount}
+                      isLowShare={cell.isLowShare}
                       cellStyle={cellStyle}
                     />
                   );

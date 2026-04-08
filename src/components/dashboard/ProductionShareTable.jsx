@@ -330,7 +330,7 @@ export default function ProductionShareTable({
   const toggleBranch = (key) => setExpandedBranches((prev) => ({ ...prev, [key]: !prev[key] }));
 
   return (
-    <Card className="border-0 shadow-sm">
+    <Card className="border-0 shadow-sm max-w-5xl">
       <CardHeader className="gap-4 md:flex-row md:items-start md:justify-between">
         <div className="space-y-3">
           <CardTitle className="text-base font-semibold">Toplam Üretim Payı Tablosu</CardTitle>

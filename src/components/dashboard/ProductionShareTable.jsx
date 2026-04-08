@@ -472,7 +472,7 @@ export default function ProductionShareTable({
                             <tr key={`${branchKey}__${company.id}`} className={`group transition-colors ${isOver ? 'bg-red-50/40 hover:bg-red-50/70' : 'hover:bg-slate-50/60'}`}>
                              <td className="py-1.5 px-3 pl-6 border-l-4 border-l-slate-200">
                                <div className="flex items-center gap-1.5 pl-7">
-                                 <div className="w-1 h-1 rounded-full bg-slate-300 shrink-0" />
+                                 <div className="w-1 h-1 rounded-full bg-slate-300 shrink-0"></div>
                                  <span className={`text-xs ${isOver ? 'font-semibold text-red-700' : 'text-foreground/70'}`}>{company.label.toLocaleUpperCase('tr-TR')}</span>
                                </div>
                              </td>

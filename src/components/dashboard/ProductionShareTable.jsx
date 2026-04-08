@@ -363,7 +363,7 @@ export default function ProductionShareTable({
 
   return (
     <Card className="border-0 shadow-sm">
-      <CardHeader className="gap-4 md:flex-row md:items-start md:justify-between">
+      <CardHeader className="gap-4 md:flex-row md:items-start md:justify-between sticky top-0 z-10 bg-card border-b border-border">
         <div className="space-y-3">
           <CardTitle className="text-base font-semibold">Toplam Üretim Payı Tablosu</CardTitle>
 

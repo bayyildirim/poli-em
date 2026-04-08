@@ -134,7 +134,7 @@ export default function QuotaMatrixTable({
         <colgroup>
           <col style={{ width: '100px' }} />
           {displayBranches.map(b => <col key={b.id} />)}
-          <col style={{ width: '55px' }} />
+
         </colgroup>
         <thead className="sticky top-0 z-[2] bg-card">
           <tr>
@@ -146,9 +146,7 @@ export default function QuotaMatrixTable({
                 <div className="truncate" title={b.name}>{abbrev(b.name)}</div>
               </th>
             ))}
-            <th style={{ ...headerCellStyle, background: 'hsl(var(--primary) / 0.05)' }} className="text-center text-[10px] font-bold text-primary uppercase">
-              Top.
-            </th>
+
           </tr>
         </thead>
         <tbody>
@@ -181,33 +179,12 @@ export default function QuotaMatrixTable({
                     />
                   );
                 })}
-                <td style={{ ...cellStyle, background: 'hsl(var(--primary) / 0.05)' }} className="text-center">
-                  <div className="leading-normal py-[3px] flex items-baseline justify-end pr-1">
-                    <span className="text-[11px] font-bold tabular-nums text-primary">{hideNumbers ? '••' : (ct.trafikOran || 0).toFixed(1)}</span>
-                    <span className="text-[8px] text-muted-foreground tabular-nums ml-[2px]">{hideNumbers ? '' : `(${ct.trafikCount || 0})`}</span>
-                  </div>
-                </td>
+
               </tr>
             );
           })}
         </tbody>
-        <tfoot className="sticky bottom-0 z-[2] bg-muted/40">
-          <tr className="border-t-2 border-border">
-            <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 3, background: 'hsl(var(--muted) / 0.4)' }} className="text-[11px] font-bold text-foreground">TOPLAM</td>
-            {displayBranches.map(branch => {
-              const bt = branchTotals[branch.id] || {};
-              return (
-                <td key={branch.id} style={cellStyle} className="text-center">
-                  <div className="leading-normal py-[3px] flex items-baseline justify-end pr-1">
-                    <span className="text-[11px] font-bold tabular-nums text-foreground">{hideNumbers ? '••' : (bt.trafikOran || 0).toFixed(1)}</span>
-                    <span className="text-[8px] text-muted-foreground tabular-nums ml-[2px]">{hideNumbers ? '' : `(${bt.trafikCount || 0})`}</span>
-                  </div>
-                </td>
-              );
-            })}
-            <td style={{ ...cellStyle, background: 'hsl(var(--primary) / 0.05)' }}></td>
-          </tr>
-        </tfoot>
+
       </table>
     </div>
   );

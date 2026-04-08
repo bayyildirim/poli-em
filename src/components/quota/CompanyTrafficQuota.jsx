@@ -95,7 +95,9 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
       const quota = quotas[c.id] != null ? quotas[c.id] : '';
       const quotaNum = parseFloat(quota);
       const isOverQuota = !isNaN(quotaNum) && quotaNum > 0 && trafikOran > quotaNum;
-      const isLowProduction = hasMinThreshold && productionShare < minThresholdNum;
+      // Şirketin trafik primi / genel toplam üretim < eşik → düşük üretim
+      const trafikShareOfTotal = grandTotalPrim > 0 ? (trafikPrim / grandTotalPrim) * 100 : 0;
+      const isLowProduction = hasMinThreshold && trafikShareOfTotal < minThresholdNum;
 
       return {
         id: c.id,
@@ -168,7 +170,7 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
               </Badge>
             )}
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground whitespace-nowrap">Min Üretim Payı:</span>
+              <span className="text-xs text-muted-foreground whitespace-nowrap">Min Trafik:</span>
               <div className="relative">
                 <Input
                   type="text"

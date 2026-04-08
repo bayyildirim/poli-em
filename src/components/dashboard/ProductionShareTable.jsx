@@ -338,13 +338,15 @@ export default function ProductionShareTable({
       const productionShare = grandTotal !== 0 ? (totalPrim / grandTotal) * 100 : 0;
       const quotaVal = parseFloat(trafficQuotas[c.id]);
       const hasQuota = !isNaN(quotaVal) && quotaVal > 0;
-      const isLowProduction = hasMinThreshold && productionShare < minThresholdNum;
+      // Şirketin trafik primi / genel toplam üretim < eşik → düşük üretim
+      const trafikShareOfTotal = grandTotal > 0 ? (trafikPrim / grandTotal) * 100 : 0;
+      const isLowProduction = hasMinThreshold && trafikShareOfTotal < minThresholdNum;
       info[c.id] = {
         trafikOran,
         quota: hasQuota ? quotaVal : null,
         isOverQuota: hasQuota && trafikOran > quotaVal,
         lowProduction: isLowProduction,
-        productionShare,
+        trafikShareOfTotal,
       };
     });
     return info;
@@ -412,7 +414,7 @@ export default function ProductionShareTable({
             className="w-full sm:w-[160px]"
           />
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-muted-foreground whitespace-nowrap">Min Üretim:</span>
+            <span className="text-xs text-muted-foreground whitespace-nowrap">Min Trafik:</span>
             <div className="relative">
               <Input
                 type="text"
@@ -505,7 +507,10 @@ export default function ProductionShareTable({
                             const isTrafikType = type.label === 'Trafik';
                             const quotaVal = cInfo?.quota;
                             const isOverQuota = isTrafikType && quotaVal != null && company.share > quotaVal;
-                            const isLowProd = cInfo?.lowProduction;
+                            // Şubenin toplam üretimi içinde bu şirketin trafik priminin oranı
+                            const branchTotal = branch.totalPrim || 0;
+                            const trafikShareInBranch = branchTotal > 0 ? (company.prim / branchTotal) * 100 : 0;
+                            const isLowProd = isTrafikType && hasMinThreshold && trafikShareInBranch < minThresholdNum;
                             const isHardOver = isOverQuota && !isLowProd;
                             const isSoftOver = isOverQuota && isLowProd;
                             const rowBg = isHardOver ? 'bg-red-50/40 hover:bg-red-50/70' : isSoftOver ? 'bg-amber-50/40 hover:bg-amber-50/60' : 'hover:bg-slate-50/60';
@@ -526,7 +531,7 @@ export default function ProductionShareTable({
                                      quota={quotaVal}
                                      companyName={company.label}
                                      count={company.count}
-                                     lowProduction={cInfo?.lowProduction}
+                                     lowProduction={isLowProd}
                                    />
                                  )}
                                </div>

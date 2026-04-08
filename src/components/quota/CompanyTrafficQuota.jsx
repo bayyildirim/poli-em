@@ -40,43 +40,48 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
 
   const [startDate] = useState(() => `${new Date().getFullYear()}-01-01`);
   const [endDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [minProductionThreshold, setMinProductionThreshold] = useState(() => {
-    try { return localStorage.getItem('quota_min_production_threshold') || ''; } catch { return ''; }
-  });
-  const [minCountThreshold, setMinCountThreshold] = useState(() => {
-    try { return localStorage.getItem('quota_min_count_threshold') || ''; } catch { return ''; }
-  });
+  const [minProductionThreshold, setMinProductionThreshold] = useState('');
+  const [minCountThreshold, setMinCountThreshold] = useState('');
 
-  // Sync from localStorage when changed in other components
+  // Load thresholds from DB on mount
   useEffect(() => {
-    const handler = (e) => {
-      if (e.key === 'quota_min_production_threshold') setMinProductionThreshold(e.newValue || '');
-      if (e.key === 'quota_min_count_threshold') setMinCountThreshold(e.newValue || '');
-    };
-    window.addEventListener('storage', handler);
-    return () => window.removeEventListener('storage', handler);
+    base44.entities.AppSettings.filter({ key: 'quota_min_production_threshold' }).then(res => {
+      if (res.length > 0) setMinProductionThreshold(res[0].value || '');
+    }).catch(() => {});
+    base44.entities.AppSettings.filter({ key: 'quota_min_count_threshold' }).then(res => {
+      if (res.length > 0) setMinCountThreshold(res[0].value || '');
+    }).catch(() => {});
   }, []);
 
   const thresholdTimerRef = React.useRef(null);
   const countTimerRef = React.useRef(null);
 
+  const saveSettingToDB = async (key, value) => {
+    const existing = await base44.entities.AppSettings.filter({ key });
+    if (existing.length > 0) {
+      await base44.entities.AppSettings.update(existing[0].id, { value });
+    } else {
+      await base44.entities.AppSettings.create({ key, value });
+    }
+  };
+
   const handleThresholdChange = (value) => {
     const cleaned = value.replace(/[^0-9.,]/g, '');
     setMinProductionThreshold(cleaned);
-    try { localStorage.setItem('quota_min_production_threshold', cleaned); } catch {}
     clearTimeout(thresholdTimerRef.current);
     thresholdTimerRef.current = setTimeout(() => {
+      saveSettingToDB('quota_min_production_threshold', cleaned);
       toast.success(`Min Trafik: %${cleaned || '—'} kaydedildi`);
-    }, 600);
+    }, 800);
   };
   const handleCountThresholdChange = (value) => {
     const cleaned = value.replace(/[^0-9]/g, '');
     setMinCountThreshold(cleaned);
-    try { localStorage.setItem('quota_min_count_threshold', cleaned); } catch {}
     clearTimeout(countTimerRef.current);
     countTimerRef.current = setTimeout(() => {
+      saveSettingToDB('quota_min_count_threshold', cleaned);
       toast.success(`Min Adet: ${cleaned || '—'} kaydedildi`);
-    }, 600);
+    }, 800);
   };
 
   const minThresholdNum = parseFloat(minProductionThreshold);

@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
 import { Loader2 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -74,16 +75,16 @@ export default function QuotaMatrixTable({
   getDashboardTypeName, getPrimTRY, formatPrim, hideNumbers, loading,
   isFilterMode = false,
 }) {
-  const [minProdThreshold, setMinProdThreshold] = useState(() => { try { return localStorage.getItem('quota_min_production_threshold') || ''; } catch { return ''; } });
-  const [minCountThreshold, setMinCountThreshold] = useState(() => { try { return localStorage.getItem('quota_min_count_threshold') || ''; } catch { return ''; } });
+  const [minProdThreshold, setMinProdThreshold] = useState('');
+  const [minCountThreshold, setMinCountThreshold] = useState('');
 
   useEffect(() => {
-    const handler = (e) => {
-      if (e.key === 'quota_min_production_threshold') setMinProdThreshold(e.newValue || '');
-      if (e.key === 'quota_min_count_threshold') setMinCountThreshold(e.newValue || '');
-    };
-    window.addEventListener('storage', handler);
-    return () => window.removeEventListener('storage', handler);
+    base44.entities.AppSettings.filter({ key: 'quota_min_production_threshold' }).then(res => {
+      if (res.length > 0) setMinProdThreshold(res[0].value || '');
+    }).catch(() => {});
+    base44.entities.AppSettings.filter({ key: 'quota_min_count_threshold' }).then(res => {
+      if (res.length > 0) setMinCountThreshold(res[0].value || '');
+    }).catch(() => {});
   }, []);
   const minThresholdNum = parseFloat(minProdThreshold);
   const hasMinThreshold = !isNaN(minThresholdNum) && minThresholdNum > 0;

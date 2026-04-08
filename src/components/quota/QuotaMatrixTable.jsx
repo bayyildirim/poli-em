@@ -38,22 +38,22 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
   }
 
   if (trafikCount === 0 && totalPrim === 0) {
-    return <td className="py-2 px-1 text-center text-xs text-muted-foreground/40">—</td>;
+    return <td className="py-1 px-0.5 text-center text-[10px] text-muted-foreground/40">—</td>;
   }
 
   return (
-    <td className={`py-2 px-1 ${bg}`}>
+    <td className={`py-1 px-0.5 ${bg}`}>
       <TooltipProvider delayDuration={150}>
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className="flex flex-col items-center cursor-default gap-0.5">
-              <div className="flex items-center gap-1">
-                {Icon && <Icon className={`w-3.5 h-3.5 ${iconCls} shrink-0`} />}
-                <span className={`text-sm font-bold tabular-nums ${textCls}`}>
+            <div className="flex flex-col items-center cursor-default gap-0">
+              <div className="flex items-center gap-0.5">
+                {Icon && <Icon className={`w-2.5 h-2.5 ${iconCls} shrink-0`} />}
+                <span className={`text-[10px] font-bold tabular-nums leading-tight ${textCls}`}>
                   {hideNumbers ? '•••' : `%${trafikOran.toFixed(1)}`}
                 </span>
               </div>
-              <span className="text-xs text-muted-foreground tabular-nums">
+              <span className="text-[9px] text-muted-foreground tabular-nums leading-tight">
                 {hideNumbers ? '•••' : `${trafikCount} adet`}
               </span>
             </div>
@@ -183,19 +183,19 @@ export default function QuotaMatrixTable({
 
   return (
     <div className="overflow-auto h-full">
-      <table className="w-full text-sm border-collapse table-fixed">
+      <table className="w-full text-[10px] border-collapse">
         <thead>
           <tr className="border-b-2 border-border">
-            <th className="py-3 px-3 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider sticky left-0 bg-card z-[5]" style={{ width: '160px', minWidth: '160px' }}>
+            <th className="py-1.5 px-2 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider sticky left-0 bg-card z-[5] whitespace-nowrap" style={{ width: '120px', minWidth: '120px' }}>
               Şube
             </th>
             {displayCompanies.map(c => (
-              <th key={c.id} className="py-3 px-2 text-center text-[11px] font-bold text-muted-foreground uppercase tracking-wider overflow-hidden">
-                <div className="leading-tight truncate">{c.name}</div>
-                {quotas[c.id] && <div className="text-[10px] font-normal text-blue-500 mt-0.5">Kota: %{quotas[c.id]}</div>}
+              <th key={c.id} className="py-1.5 px-0.5 text-center text-[9px] font-bold text-muted-foreground uppercase tracking-wider overflow-hidden whitespace-nowrap">
+                <div className="leading-tight truncate max-w-[60px] mx-auto">{c.name}</div>
+                {quotas[c.id] && <div className="text-[8px] font-normal text-blue-500 mt-0.5">%{quotas[c.id]}</div>}
               </th>
             ))}
-            <th className="py-3 px-2 text-center text-xs font-bold text-primary uppercase tracking-wider bg-primary/5" style={{ width: '100px', minWidth: '100px' }}>
+            <th className="py-1.5 px-1 text-center text-[10px] font-bold text-primary uppercase tracking-wider bg-primary/5 whitespace-nowrap" style={{ width: '70px', minWidth: '70px' }}>
               TOPLAM
             </th>
           </tr>
@@ -205,7 +205,7 @@ export default function QuotaMatrixTable({
             const bt = branchTotals[branch.id] || {};
             return (
               <tr key={branch.id} className="hover:bg-muted/20 transition-colors">
-                <td className="py-2 px-3 font-bold text-sm text-foreground sticky left-0 bg-card z-[5] border-r border-border/40 truncate" style={{ width: '160px', minWidth: '160px' }}>
+                <td className="py-1 px-2 font-bold text-[11px] text-foreground sticky left-0 bg-card z-[5] border-r border-border/40 truncate whitespace-nowrap" style={{ width: '120px', minWidth: '120px' }}>
                   {branch.name}
                 </td>
                 {displayCompanies.map(company => {
@@ -224,12 +224,12 @@ export default function QuotaMatrixTable({
                     />
                   );
                 })}
-                <td className="py-2 px-2 bg-primary/5 text-center" style={{ width: '100px', minWidth: '100px' }}>
-                  <div className="flex flex-col items-center gap-0.5">
-                    <span className="text-sm font-bold tabular-nums text-primary">
+                <td className="py-1 px-1 bg-primary/5 text-center" style={{ width: '70px', minWidth: '70px' }}>
+                  <div className="flex flex-col items-center gap-0">
+                    <span className="text-[10px] font-bold tabular-nums text-primary leading-tight">
                       {hideNumbers ? '•••' : `%${(bt.trafikOran || 0).toFixed(1)}`}
                     </span>
-                    <span className="text-xs text-muted-foreground tabular-nums">
+                    <span className="text-[9px] text-muted-foreground tabular-nums leading-tight">
                       {hideNumbers ? '•••' : `${bt.trafikCount || 0} adet`}
                     </span>
                   </div>
@@ -240,23 +240,23 @@ export default function QuotaMatrixTable({
         </tbody>
         <tfoot>
           <tr className="border-t-2 border-border bg-muted/30">
-            <td className="py-2 px-3 font-bold text-sm text-foreground sticky left-0 bg-muted/30 z-[5]" style={{ width: '160px', minWidth: '160px' }}>TOPLAM</td>
+            <td className="py-1 px-2 font-bold text-[11px] text-foreground sticky left-0 bg-muted/30 z-[5]" style={{ width: '120px', minWidth: '120px' }}>TOPLAM</td>
             {displayCompanies.map(company => {
               const ct = companyTotals[company.id] || {};
               return (
-                <td key={company.id} className="py-2 px-1 text-center">
-                  <div className="flex flex-col items-center gap-0.5">
-                    <span className="text-sm font-bold tabular-nums text-foreground">
+                <td key={company.id} className="py-1 px-0.5 text-center">
+                  <div className="flex flex-col items-center gap-0">
+                    <span className="text-[10px] font-bold tabular-nums text-foreground leading-tight">
                       {hideNumbers ? '•••' : `%${(ct.trafikOran || 0).toFixed(1)}`}
                     </span>
-                    <span className="text-xs text-muted-foreground tabular-nums">
+                    <span className="text-[9px] text-muted-foreground tabular-nums leading-tight">
                       {hideNumbers ? '•••' : `${ct.trafikCount || 0} adet`}
                     </span>
                   </div>
                 </td>
               );
             })}
-            <td className="py-2 px-2 bg-primary/5"></td>
+            <td className="py-1 px-1 bg-primary/5"></td>
           </tr>
         </tfoot>
       </table>

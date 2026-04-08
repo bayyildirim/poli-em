@@ -1,8 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Input } from '@/components/ui/input';
 
 function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hideNumbers, formatPrim, lowProduction, cellStyle }) {
   const quotaNum = parseFloat(quota);
@@ -57,8 +55,6 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
 export default function QuotaMatrixTable({
   filteredRecords, displayBranches, displayCompanies, quotas,
   getDashboardTypeName, getPrimTRY, formatPrim, hideNumbers, loading,
-  branches, companies, branchFilter, setBranchFilter, companyFilter, setCompanyFilter,
-  startDate, setStartDate, endDate, setEndDate,
 }) {
   const [minProdThreshold] = useState(() => { try { return localStorage.getItem('quota_min_production_threshold') || ''; } catch { return ''; } });
   const [minCountThreshold] = useState(() => { try { return localStorage.getItem('quota_min_count_threshold') || ''; } catch { return ''; } });
@@ -134,40 +130,15 @@ export default function QuotaMatrixTable({
 
   return (
     <div className="h-full w-full overflow-auto">
-      <table className="w-full border-collapse" style={{ tableLayout: 'fixed' }}>
+      <table className="border-collapse" style={{ tableLayout: 'auto' }}>
         <colgroup>
           <col style={{ width: '100px' }} />
-          <col style={{ width: '200px' }} />
           {displayBranches.map(b => <col key={b.id} />)}
         </colgroup>
         <thead className="sticky top-0 z-[2] bg-card">
           <tr>
             <th style={{ ...headerCellStyle, position: 'sticky', left: 0, zIndex: 3, background: 'hsl(var(--card))' }} className="text-left text-[10px] font-bold text-muted-foreground uppercase">
               Şirket
-            </th>
-            <th style={{ ...headerCellStyle, position: 'sticky', left: '100px', zIndex: 3, background: 'hsl(var(--card))' }} className="text-left text-[9px] font-bold text-muted-foreground uppercase">
-              <div className="flex flex-col gap-0.5">
-                <div className="flex gap-0.5">
-                  <Select value={branchFilter} onValueChange={setBranchFilter}>
-                    <SelectTrigger className="h-5 text-[9px] px-1 w-[90px]"><SelectValue placeholder="Şube" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Tüm Şubeler</SelectItem>
-                      {branches?.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <Select value={companyFilter} onValueChange={setCompanyFilter}>
-                    <SelectTrigger className="h-5 text-[9px] px-1 w-[90px]"><SelectValue placeholder="Şirket" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Tüm Şirketler</SelectItem>
-                      {companies?.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex gap-0.5">
-                  <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-5 text-[9px] px-1 w-[90px]" />
-                  <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-5 text-[9px] px-1 w-[90px]" />
-                </div>
-              </div>
             </th>
             {displayBranches.map(b => (
               <th key={b.id} style={headerCellStyle} className="text-center text-[9px] font-bold text-muted-foreground uppercase leading-tight">
@@ -189,7 +160,6 @@ export default function QuotaMatrixTable({
                     {quotas[company.id] && <span className="text-[8px] font-normal text-blue-500 shrink-0 tabular-nums">%{quotas[company.id]}</span>}
                   </div>
                 </td>
-                <td style={{ ...cellStyle, position: 'sticky', left: '100px', zIndex: 1, background: stickyBg }}></td>
                 {displayBranches.map(branch => {
                   const cell = matrix[company.id]?.[branch.id] || { trafikOran: 0, trafikCount: 0, trafikPrim: 0, totalPrim: 0, lowProduction: false };
                   return (

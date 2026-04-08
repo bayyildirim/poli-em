@@ -130,7 +130,23 @@ export default function QuotaMatrix() {
           <Grid3X3 className="w-3.5 h-3.5 text-primary" />
           <h1 className="text-xs font-bold text-foreground">Kota Matrisi</h1>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 flex-wrap">
+          <Select value={branchFilter} onValueChange={setBranchFilter}>
+            <SelectTrigger className="w-[110px] h-6 text-[10px]"><SelectValue placeholder="Şube" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Şubeler</SelectItem>
+              {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={companyFilter} onValueChange={setCompanyFilter}>
+            <SelectTrigger className="w-[110px] h-6 text-[10px]"><SelectValue placeholder="Şirket" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Şirketler</SelectItem>
+              {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[100px] h-6 text-[10px] px-1" />
+          <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[100px] h-6 text-[10px] px-1" />
           <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => setHideNumbers(h => !h)}>
             {hideNumbers ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
           </Button>
@@ -148,16 +164,6 @@ export default function QuotaMatrix() {
           formatPrim={formatPrim}
           hideNumbers={hideNumbers}
           loading={loading}
-          branches={branches}
-          companies={companies}
-          branchFilter={branchFilter}
-          setBranchFilter={setBranchFilter}
-          companyFilter={companyFilter}
-          setCompanyFilter={setCompanyFilter}
-          startDate={startDate}
-          setStartDate={setStartDate}
-          endDate={endDate}
-          setEndDate={setEndDate}
         />
       </div>
     </div>

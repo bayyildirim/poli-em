@@ -115,36 +115,36 @@ export default function QuotaMatrix() {
   }, [companies, companyFilter, filteredRecords]);
 
   return (
-    <div className="p-2 md:p-3 flex flex-col h-[calc(100vh-48px)] overflow-hidden">
-      <div className="flex items-center justify-between gap-2 mb-2 shrink-0">
-        <div className="flex items-center gap-2">
-          <Grid3X3 className="w-4 h-4 text-primary" />
-          <h1 className="text-sm font-bold text-foreground">Kota Matrisi</h1>
+    <div className="p-2 md:p-3 flex flex-col h-[calc(100vh-52px)] overflow-hidden">
+      <div className="flex items-center justify-between gap-2 mb-1.5 shrink-0">
+        <div className="flex items-center gap-1.5">
+          <Grid3X3 className="w-3.5 h-3.5 text-primary" />
+          <h1 className="text-xs font-bold text-foreground">Kota Matrisi</h1>
         </div>
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-1 flex-wrap">
           <Select value={branchFilter} onValueChange={setBranchFilter}>
-            <SelectTrigger className="w-[120px] h-7 text-[11px]"><SelectValue placeholder="Şube" /></SelectTrigger>
+            <SelectTrigger className="w-[110px] h-6 text-[10px]"><SelectValue placeholder="Şube" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tüm Şubeler</SelectItem>
               {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={companyFilter} onValueChange={setCompanyFilter}>
-            <SelectTrigger className="w-[120px] h-7 text-[11px]"><SelectValue placeholder="Şirket" /></SelectTrigger>
+            <SelectTrigger className="w-[110px] h-6 text-[10px]"><SelectValue placeholder="Şirket" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tüm Şirketler</SelectItem>
               {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[110px] h-7 text-[11px]" />
-          <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[110px] h-7 text-[11px]" />
-          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setHideNumbers(h => !h)}>
+          <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[100px] h-6 text-[10px] px-1" />
+          <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[100px] h-6 text-[10px] px-1" />
+          <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => setHideNumbers(h => !h)}>
             {hideNumbers ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
           </Button>
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-hidden rounded-lg border border-border bg-card">
+      <div className="flex-1 min-h-0 rounded-md border border-border bg-card overflow-hidden">
         <QuotaMatrixTable
           filteredRecords={filteredRecords}
           displayBranches={displayBranches}

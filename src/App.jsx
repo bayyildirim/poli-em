@@ -22,6 +22,7 @@ import QuotaTracking from './pages/QuotaTracking';
 import QuotaWidget from './pages/QuotaWidget';
 import ProductionShare from './pages/ProductionShare';
 import EmailAnalysis from './pages/EmailAnalysis';
+import QuotaMatrix from './pages/QuotaMatrix';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -60,6 +61,7 @@ const AuthenticatedApp = () => {
           <Route path="/production-share" element={<ProductionShare />} />
           <Route path="/watcher" element={<WatcherSetup />} />
           <Route path="/email-analysis" element={<EmailAnalysis />} />
+          <Route path="/quota-matrix" element={<QuotaMatrix />} />
         </Route>
         <Route path="/quota-widget" element={<QuotaWidget />} />
         <Route path="*" element={<PageNotFound />} />

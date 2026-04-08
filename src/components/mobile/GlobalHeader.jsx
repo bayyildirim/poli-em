@@ -14,6 +14,7 @@ const PAGE_TITLES = {
   '/users': 'Kullanıcılar',
   '/quota-tracking': 'Şirket Kota',
   '/production-share': 'Trafik Payı',
+  '/quota-matrix': 'Kota Matrisi',
   '/reports': 'Raporlar',
   '/changelog': 'Değişiklikler',
   '/watcher': 'Klasör İzleme',

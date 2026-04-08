@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Sparkles, FileText, FolderOpen } from 'lucide-react';
+import { Loader2, Sparkles, FileText } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 
 const CUTOFF_KEY = 'recentPolicies_cutoff';
@@ -126,14 +126,6 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                         <span className="truncate text-base font-semibold text-foreground">{r.file_name || 'Adsız'}</span>
                       </div>
 
-                      {/* Klasör */}
-                      {r.folder_path && (
-                        <div className="flex items-center gap-1.5">
-                          <FolderOpen className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                          <span className="truncate text-xs text-muted-foreground">{r.folder_path}</span>
-                        </div>
-                      )}
-
                       {/* Şube & Şirket */}
                       <div className="space-y-1">
                         <p className="text-base font-medium text-foreground">
@@ -165,7 +157,6 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                 <thead>
                   <tr className="border-b-2 border-border">
                     <th className="text-left py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Dosya</th>
-                    <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Klasör</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şirket</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Tür</th>
@@ -188,7 +179,6 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                             {r.branch_name && <span className="text-[10px] font-semibold text-primary shrink-0">({r.branch_name})</span>}
                           </div>
                         </td>
-                        <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[160px] truncate" title={r.folder_path || ''}>{r.folder_path || '-'}</td>
                         <td className="py-2.5 px-4 font-medium text-xs">{r.branch_name || '-'}</td>
                         <td className="py-2.5 px-4 text-xs text-muted-foreground">{r.company_name || '-'}</td>
                         <td className="py-2.5 px-4 text-xs font-medium">{(getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name || '-'}</td>

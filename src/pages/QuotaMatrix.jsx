@@ -132,7 +132,7 @@ export default function QuotaMatrix() {
           <SelectTrigger className="w-[100px] h-5 text-[9px] px-1.5"><SelectValue placeholder="Şube" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tüm Şubeler</SelectItem>
-            {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+            {branches.filter(b => isAdmin || !ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h))).map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={companyFilter} onValueChange={setCompanyFilter}>

@@ -16,10 +16,10 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
 
   let bg = '';
   let textCls = 'text-foreground';
-  if (isHardOver) { bg = 'bg-red-500'; textCls = 'text-white'; }
+  if (isHardOver) { bg = 'bg-red-500'; }
   else if (isSoftOver) { bg = 'bg-amber-100'; }
   else if (hasQuota && ratio >= 0.95) { bg = 'bg-yellow-50'; }
-  else if (hasQuota) { bg = 'bg-emerald-500'; textCls = 'text-white'; }
+  else if (hasQuota) { bg = 'bg-emerald-500'; }
 
   return (
     <td style={cellStyle} className={`text-center ${bg}`}>
@@ -165,10 +165,11 @@ export default function QuotaMatrixTable({
 
             let nameBg = i % 2 === 0 ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.15)';
             let nameTextCls = 'text-foreground';
-            if (isHardOver) { nameBg = 'rgb(239 68 68)'; nameTextCls = 'text-white'; }
+            // always black text
+            if (isHardOver) { nameBg = 'rgb(239 68 68)'; }
             else if (isSoftOver) { nameBg = 'rgb(254 243 199)'; }
             else if (hasQuota && ratio >= 0.95) { nameBg = 'rgb(254 252 232)'; }
-            else if (hasQuota) { nameBg = 'rgb(16 185 129)'; nameTextCls = 'text-white'; }
+            else if (hasQuota) { nameBg = 'rgb(16 185 129)'; }
 
             const rowBg = i % 2 === 0 ? '' : 'bg-muted/15';
             return (
@@ -176,7 +177,7 @@ export default function QuotaMatrixTable({
                 <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 1, background: nameBg }} className={`text-[11px] font-bold ${nameTextCls} truncate whitespace-nowrap`}>
                   <div className="flex items-center justify-between gap-1">
                     <span className="truncate">{company.name}</span>
-                    {quotas[company.id] && <span className={`text-[8px] font-normal shrink-0 tabular-nums ${nameTextCls === 'text-white' ? 'text-white/80' : 'text-blue-500'}`}>%{quotas[company.id]}</span>}
+                    {quotas[company.id] && <span className="text-[8px] font-normal shrink-0 tabular-nums text-blue-500">%{quotas[company.id]}</span>}
                   </div>
                 </td>
                 {displayBranches.map(branch => {

@@ -533,7 +533,7 @@ export default function ProductionShareTable({
                                <div className="flex justify-end">
                                  {isTrafikType && quotaVal != null && (
                                    <QuotaIndicator
-                                     trafikOran={company.share}
+                                     trafikOran={trafikShareInBranch}
                                      quota={quotaVal}
                                      companyName={company.label}
                                      count={company.count}

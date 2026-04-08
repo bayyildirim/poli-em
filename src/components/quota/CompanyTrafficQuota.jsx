@@ -143,7 +143,7 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
   }
 
   return (
-    <Card className="border-0 shadow-sm max-w-5xl">
+    <Card className="border-0 shadow-sm">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">

@@ -146,9 +146,9 @@ export default function QuotaMatrix() {
           </SelectContent>
         </Select>
         <div className="h-5 w-px bg-border hidden sm:block" />
-        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[120px] h-7 text-xs" />
+        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[140px] h-7 text-xs" />
         <span className="text-xs text-muted-foreground">—</span>
-        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[120px] h-7 text-xs" />
+        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[140px] h-7 text-xs" />
         <Button variant="outline" size="icon" className="h-7 w-7 shrink-0" onClick={() => setHideNumbers(h => !h)}>
           {hideNumbers ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
         </Button>

@@ -16,8 +16,8 @@ const ShareBar = ({ share, color = 'primary' }) => {
   };
   const negativeColor = 'from-red-400 to-red-500';
   return (
-    <div className="flex items-center gap-1.5 min-w-[80px]">
-      <div className="flex-1 h-2 rounded-full bg-muted/60 overflow-hidden">
+    <div className="flex items-center gap-1 min-w-[60px]">
+      <div className="flex-1 h-1.5 rounded-full bg-muted/60 overflow-hidden">
         <div
           className={`h-full rounded-full bg-gradient-to-r ${isNegative ? negativeColor : colorMap[color]} transition-all duration-500`}
           style={{ width: `${absPct}%` }}
@@ -395,13 +395,13 @@ export default function ProductionShareTable({
           <table className="w-full min-w-[800px] text-sm">
             <thead>
               <tr className="border-b-2 border-border">
-                <th className="py-3.5 px-4 text-left text-sm font-bold text-muted-foreground uppercase tracking-wider">Tür / Şube / Şirket</th>
-                <th className="py-3.5 px-4 text-center text-sm font-bold text-muted-foreground uppercase tracking-wider w-40">Kota</th>
-                <th className="py-3.5 px-4 text-right text-sm font-bold text-muted-foreground uppercase tracking-wider w-20">Adet</th>
-                <th className="py-3.5 px-4 text-right text-sm font-bold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
-                <th className="py-3.5 px-4 text-right text-sm font-bold text-muted-foreground uppercase tracking-wider">Toplam Üretim</th>
-                <th className="py-3.5 px-4 text-right text-sm font-bold text-muted-foreground uppercase tracking-wider w-20">Pay</th>
-                <th className="py-3.5 px-4 w-36"></th>
+                <th className="py-2 px-3 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">Tür / Şube / Şirket</th>
+                <th className="py-2 px-2 text-center text-xs font-bold text-muted-foreground uppercase tracking-wider w-28">Kota</th>
+                <th className="py-2 px-2 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-14">Adet</th>
+                <th className="py-2 px-2 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Brüt Prim</th>
+                <th className="py-2 px-2 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Toplam Üretim</th>
+                <th className="py-2 px-2 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-14">Pay</th>
+                <th className="py-2 px-2 w-20"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/40">
@@ -420,22 +420,22 @@ export default function ProductionShareTable({
                   <React.Fragment key={type.label}>
                     {/* Level 1: Type — bold row with left accent */}
                     <tr className="group border-b-2 border-border/60 hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => toggleType(type.label)}>
-                      <td className="py-3 px-4 border-l-4 border-l-blue-500">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex items-center justify-center w-6 h-6 rounded-md bg-blue-50 text-blue-600">
-                            {isTypeExpanded(type.label) ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                      <td className="py-1.5 px-3 border-l-4 border-l-blue-500">
+                        <div className="flex items-center gap-2">
+                          <div className="flex items-center justify-center w-5 h-5 rounded bg-blue-50 text-blue-600">
+                            {isTypeExpanded(type.label) ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                           </div>
-                          <span className="font-bold text-foreground text-base tracking-wide">{type.label.toLocaleUpperCase('tr-TR')}</span>
-                          <span className="text-sm text-muted-foreground ml-1">({type.count})</span>
+                          <span className="font-bold text-foreground text-sm">{type.label.toLocaleUpperCase('tr-TR')}</span>
+                          <span className="text-xs text-muted-foreground">({type.count})</span>
                           {type.label === 'Trafik' && <QuotaSummaryBadge companyTrafficInfo={companyTrafficInfo} />}
                         </div>
                       </td>
-                      <td className="py-3 px-4"></td>
-                      <td className="py-3 px-4 text-right font-semibold tabular-nums text-base">{mask(String(type.count))}</td>
-                      <td className="py-3 px-4 text-right font-bold tabular-nums text-base">{mask(formatPrim(type.prim))}</td>
-                      <td className="py-3 px-4 text-right font-bold tabular-nums text-base text-muted-foreground">{mask(formatPrim(baseTotalPrim))}</td>
-                      <td className="py-3 px-4 text-right text-base">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={type.share} />}</td>
-                      <td className="py-3 px-4"><ShareBar share={type.share} color="primary" /></td>
+                      <td className="py-1.5 px-2"></td>
+                      <td className="py-1.5 px-2 text-right font-semibold tabular-nums text-sm">{mask(String(type.count))}</td>
+                      <td className="py-1.5 px-2 text-right font-bold tabular-nums text-sm">{mask(formatPrim(type.prim))}</td>
+                      <td className="py-1.5 px-2 text-right font-bold tabular-nums text-sm text-muted-foreground">{mask(formatPrim(baseTotalPrim))}</td>
+                      <td className="py-1.5 px-2 text-right text-sm">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={type.share} />}</td>
+                      <td className="py-1.5 px-2"><ShareBar share={type.share} color="primary" /></td>
                     </tr>
 
                     {/* Level 2: Branches under type */}
@@ -444,21 +444,21 @@ export default function ProductionShareTable({
                       return (
                         <React.Fragment key={branchKey}>
                           <tr className="group hover:bg-sky-50/40 transition-colors cursor-pointer" onClick={() => toggleBranch(branchKey)}>
-                           <td className="py-2.5 px-4 pl-8 border-l-4 border-l-sky-400">
-                             <div className="flex items-center gap-2 pl-4">
-                               <div className="flex items-center justify-center w-5 h-5 rounded bg-sky-50 text-sky-600">
-                                 {isBranchExpanded(branchKey) ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                           <td className="py-1 px-3 pl-6 border-l-4 border-l-sky-400">
+                             <div className="flex items-center gap-1.5 pl-3">
+                               <div className="flex items-center justify-center w-4 h-4 rounded bg-sky-50 text-sky-600">
+                                 {isBranchExpanded(branchKey) ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
                                </div>
-                               <span className="text-base font-semibold text-sky-700">{branch.label.toLocaleUpperCase('tr-TR')}</span>
-                               <span className="text-sm text-muted-foreground">({branch.count})</span>
+                               <span className="text-xs font-semibold text-sky-700">{branch.label.toLocaleUpperCase('tr-TR')}</span>
+                               <span className="text-[11px] text-muted-foreground">({branch.count})</span>
                              </div>
                            </td>
-                           <td className="py-2.5 px-4"></td>
-                           <td className="py-2.5 px-4 text-right font-medium tabular-nums text-base">{mask(String(branch.count))}</td>
-                           <td className="py-2.5 px-4 text-right font-semibold tabular-nums text-base">{mask(formatPrim(branch.prim))}</td>
-                           <td className="py-2.5 px-4 text-right font-semibold tabular-nums text-base text-muted-foreground">{mask(formatPrim(branch.totalPrim))}</td>
-                           <td className="py-2.5 px-4 text-right text-base">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={branch.share} />}</td>
-                           <td className="py-2.5 px-4"><ShareBar share={branch.share} color="sky" /></td>
+                           <td className="py-1 px-2"></td>
+                           <td className="py-1 px-2 text-right font-medium tabular-nums text-xs">{mask(String(branch.count))}</td>
+                           <td className="py-1 px-2 text-right font-semibold tabular-nums text-xs">{mask(formatPrim(branch.prim))}</td>
+                           <td className="py-1 px-2 text-right font-semibold tabular-nums text-xs text-muted-foreground">{mask(formatPrim(branch.totalPrim))}</td>
+                           <td className="py-1 px-2 text-right text-xs">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={branch.share} />}</td>
+                           <td className="py-1 px-2"><ShareBar share={branch.share} color="sky" /></td>
                           </tr>
 
                           {/* Level 3: Companies under branch */}
@@ -470,13 +470,13 @@ export default function ProductionShareTable({
                             const isOver = isTrafikType && quotaVal != null && company.share > quotaVal;
                             return (
                             <tr key={`${branchKey}__${company.id}`} className={`group transition-colors ${isOver ? 'bg-red-50/40 hover:bg-red-50/70' : 'hover:bg-slate-50/60'}`}>
-                             <td className="py-2 px-4 pl-8 border-l-4 border-l-slate-200">
-                               <div className="flex items-center gap-2 pl-12">
-                                 <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
-                                 <span className={`text-sm font-medium ${isOver ? 'text-red-700' : 'text-foreground/70'}`}>{company.label.toLocaleUpperCase('tr-TR')}</span>
+                             <td className="py-0.5 px-3 pl-6 border-l-4 border-l-slate-200">
+                               <div className="flex items-center gap-1.5 pl-7">
+                                 <div className="w-1 h-1 rounded-full bg-slate-300 shrink-0" />
+                                 <span className={`text-[11px] ${isOver ? 'font-semibold text-red-700' : 'text-foreground/60'}`}>{company.label.toLocaleUpperCase('tr-TR')}</span>
                                </div>
                              </td>
-                             <td className="py-2 px-4">
+                             <td className="py-0.5 px-2">
                                <div className="flex justify-end">
                                  {isTrafikType && quotaVal != null && (
                                    <QuotaIndicator
@@ -488,11 +488,11 @@ export default function ProductionShareTable({
                                  )}
                                </div>
                              </td>
-                             <td className="py-2 px-4 text-right text-sm tabular-nums text-muted-foreground">{mask(String(company.count))}</td>
-                             <td className="py-2 px-4 text-right text-sm tabular-nums text-muted-foreground">{mask(formatPrim(company.prim))}</td>
-                             <td className="py-2 px-4 text-right text-sm tabular-nums font-semibold">{mask(formatPrim(company.totalPrim))}</td>
-                             <td className="py-2 px-4 text-right text-sm">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={company.share} />}</td>
-                             <td className="py-2 px-4"><ShareBar share={company.share} color="slate" /></td>
+                             <td className="py-0.5 px-2 text-right text-[11px] tabular-nums text-muted-foreground">{mask(String(company.count))}</td>
+                             <td className="py-0.5 px-2 text-right text-[11px] tabular-nums text-muted-foreground">{mask(formatPrim(company.prim))}</td>
+                             <td className="py-0.5 px-2 text-right text-[11px] tabular-nums font-medium text-muted-foreground">{mask(formatPrim(company.totalPrim))}</td>
+                             <td className="py-0.5 px-2 text-right text-[11px]">{hideNumbers ? <span className="font-bold">•••••</span> : <ShareBadge share={company.share} />}</td>
+                             <td className="py-0.5 px-2"><ShareBar share={company.share} color="slate" /></td>
                             </tr>
                             );
                           })}
@@ -506,18 +506,18 @@ export default function ProductionShareTable({
             {!loading && typeRows.rows.length > 0 && (
               <tfoot>
                 <tr className="border-t-2 border-border bg-muted/30">
-                  <td className="py-3 px-4 border-l-4 border-l-transparent">
-                    <div className="flex items-center gap-2">
-                      <TrendingUp className="h-4 w-4 text-primary" />
-                      <span className="font-bold text-base">Genel Toplam</span>
+                  <td className="py-2 px-3 border-l-4 border-l-transparent">
+                    <div className="flex items-center gap-1.5">
+                      <TrendingUp className="h-3.5 w-3.5 text-primary" />
+                      <span className="font-bold text-sm">Genel Toplam</span>
                     </div>
                   </td>
-                  <td className="py-3 px-4"></td>
-                  <td className="py-3 px-4 text-right font-bold text-base tabular-nums">{mask(String(filteredRecords.length))}</td>
-                  <td className="py-3 px-4 text-right font-bold text-base tabular-nums text-primary">{mask(formatPrim(totalPrim))}</td>
-                  <td className="py-3 px-4 text-right font-bold text-base tabular-nums text-muted-foreground">{mask(formatPrim(baseTotalPrim))}</td>
-                  <td className="py-3 px-4 text-right font-bold text-base text-primary">{mask('%100,0')}</td>
-                  <td className="py-3 px-4 w-36"></td>
+                  <td className="py-2 px-2"></td>
+                  <td className="py-2 px-2 text-right font-bold text-sm tabular-nums">{mask(String(filteredRecords.length))}</td>
+                  <td className="py-2 px-2 text-right font-bold text-sm tabular-nums text-primary">{mask(formatPrim(totalPrim))}</td>
+                  <td className="py-2 px-2 text-right font-bold text-sm tabular-nums text-muted-foreground">{mask(formatPrim(baseTotalPrim))}</td>
+                  <td className="py-2 px-2 text-right font-bold text-sm text-primary">{mask('%100,0')}</td>
+                  <td className="py-2 px-2 w-20"></td>
                 </tr>
               </tfoot>
             )}

@@ -11,6 +11,8 @@ import QuotaMatrixTable from '@/components/quota/QuotaMatrixTable';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
+const HIDDEN_COMPANIES = ['axa', 'unico'];
+
 const getMainPolicyTypeName = (typeName = '') => {
   const t = String(typeName).trim().toLocaleLowerCase('tr-TR');
   if (t.includes('trafik') || t.includes('karayolları motorlu araçlar') || t.includes('zorunlu mali sorumluluk') || t.includes('yeşil kart')) return 'Trafik';
@@ -109,9 +111,10 @@ export default function QuotaMatrix() {
   }, [branches, branchFilter, filteredRecords]);
 
   const displayCompanies = useMemo(() => {
+    const isHidden = (name) => HIDDEN_COMPANIES.some(h => String(name).toLocaleLowerCase('tr-TR').includes(h));
     if (companyFilter !== 'all') return companies.filter(c => c.id === companyFilter);
     const companyIds = new Set(filteredRecords.map(r => r.company_id));
-    return companies.filter(c => companyIds.has(c.id));
+    return companies.filter(c => companyIds.has(c.id) && !isHidden(c.name));
   }, [companies, companyFilter, filteredRecords]);
 
   return (

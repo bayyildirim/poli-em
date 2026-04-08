@@ -567,27 +567,33 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         except Exception as err:
             print(f"[WARN] Ters senkronizasyon hatası: {err}", flush=True)
 
-    # Sadece cache'de OLMAYAN dosyaların sunucu durumunu kontrol et
-    # Cache'de olan ve signature'ı değişmeyen dosyalar zaten sunucudadır
+    # Cache'deki ve cache'de olmayan dosyaların sunucu durumunu kontrol et
     uncached_names = []
     uncached_name_to_paths = {}
+    cached_names = []
+    cached_name_to_paths = {}
     cached_count = 0
     for pdf in all_pdfs:
         resolved_path = str(pdf.resolve())
         signature = get_file_signature(str(pdf))
-        # Cache'de varsa ve signature aynıysa sunucu kontrolüne gerek yok
+        upload_name = to_upper_pdf_name(str(pdf))
+        key = normalize_filename(upload_name)
         if updated_cache.get(resolved_path) == signature:
             cached_count += 1
+            # Cache'deki dosyaları da kaydet — sunucu kontrolü için
+            if key not in cached_name_to_paths:
+                cached_name_to_paths[key] = []
+                cached_names.append(upload_name)
+            cached_name_to_paths[key].append(resolved_path)
             continue
-        upload_name = to_upper_pdf_name(str(pdf))
         uncached_names.append(upload_name)
-        key = normalize_filename(upload_name)
         if key not in uncached_name_to_paths:
             uncached_name_to_paths[key] = []
         uncached_name_to_paths[key].append(resolved_path)
 
+    # Cache'de olmayan dosyaların sunucu kontrolü
     if uncached_names:
-        print(f"[SYNC] {cached_count} dosya cache'de mevcut (atlanıyor), {len(uncached_names)} dosyanın sunucu durumu kontrol ediliyor...", flush=True)
+        print(f"[SYNC] {cached_count} dosya cache'de mevcut, {len(uncached_names)} dosyanın sunucu durumu kontrol ediliyor...", flush=True)
         on_server = get_existing_file_names(uncached_names)
         not_on_server_count = 0
         for upload_name in uncached_names:
@@ -603,8 +609,28 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
             save_scan_cache(updated_cache)
         else:
             print(f"[SYNC] Kontrol edilen dosyalar sunucuda mevcut.", flush=True)
+
+    # Cache'deki dosyaların sunucu kontrolü (sunucudan silinmiş olabilir)
+    if cached_names:
+        print(f"[CACHE-VERIFY] Cache'deki {len(cached_names)} dosyanın sunucu durumu doğrulanıyor...", flush=True)
+        cached_on_server = get_existing_file_names(cached_names)
+        removed_from_cache = 0
+        for upload_name in cached_names:
+            key = normalize_filename(upload_name)
+            if key not in cached_on_server:
+                paths = cached_name_to_paths.get(key, [])
+                for path in paths:
+                    if path in updated_cache:
+                        del updated_cache[path]
+                        removed_from_cache += 1
+                        print(f"[CACHE-VERIFY] Sunucuda yok, cache'den çıkarıldı: {upload_name}", flush=True)
+        if removed_from_cache > 0:
+            print(f"[CACHE-VERIFY] {removed_from_cache} dosya sunucuda bulunamadı, tekrar yüklenecek.", flush=True)
+            save_scan_cache(updated_cache)
+        else:
+            print(f"[CACHE-VERIFY] Tüm cache dosyaları sunucuda mevcut. ✓", flush=True)
     else:
-        print(f"[SYNC] Tüm {cached_count} dosya cache'de mevcut, sunucu kontrolü gerekmiyor.", flush=True)
+        print(f"[SYNC] Cache'de dosya yok, sunucu kontrolü gerekmiyor.", flush=True)
 
     files_to_check = []
     uploaded_count = 0

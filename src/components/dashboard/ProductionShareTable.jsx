@@ -526,11 +526,6 @@ export default function ProductionShareTable({
                                <div className="flex items-center gap-1.5 pl-7">
                                  <div className="w-1 h-1 rounded-full bg-slate-300 shrink-0"></div>
                                  <span className={`text-base ${nameColor}`}>{company.label.toLocaleUpperCase('tr-TR')}</span>
-                                 {company.totalPrim > 0 && type.label === 'Trafik' && (
-                                   <span className="ml-1 text-[11px] font-semibold text-slate-400 tabular-nums">
-                                     %{company.share.toFixed(1)}
-                                   </span>
-                                 )}
                                </div>
                              </td>
                              <td className="py-1.5 px-2">

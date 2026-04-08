@@ -28,20 +28,20 @@ import BottomTabBar from '@/components/mobile/BottomTabBar';
 import GlobalHeader from '@/components/mobile/GlobalHeader';
 
 const navItems = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'operator', 'viewer'] },
-  { to: '/policies', label: 'Poliçeler', icon: FileText, roles: ['admin', 'operator', 'viewer'] },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin'] },
+  { to: '/policies', label: 'Poliçeler', icon: FileText, roles: ['admin'] },
   { to: '/branches', label: 'Şubeler', icon: GitBranch, roles: ['admin'] },
   { to: '/companies', label: 'Şirketler', icon: Building2, roles: ['admin'] },
   { to: '/main-categories', label: 'Ana Türler', icon: Settings2, roles: ['admin'] },
   { to: '/zeyil-definitions', label: 'Poliçe/Zeyil', icon: Tags, roles: ['admin'] },
   { to: '/users', label: 'Kullanıcılar', icon: ShieldCheck, roles: ['admin'] },
-  { to: '/quota-tracking', label: 'Şirket Kota', icon: Target, roles: ['admin', 'operator', 'viewer'] },
-  { to: '/production-share', label: 'Trafik Payı', icon: TrendingUp, roles: ['admin', 'operator', 'viewer'] },
-  { to: '/quota-matrix', label: 'Kota Matrisi', icon: Grid3X3, roles: ['admin', 'operator', 'viewer'] },
-  { to: '/reports', label: 'Raporlar', icon: BarChart3, roles: ['admin', 'operator', 'viewer'] },
-  { to: '/changelog', label: 'Değişiklikler', icon: History, roles: ['admin', 'operator'] },
+  { to: '/quota-tracking', label: 'Şirket Kota', icon: Target, roles: ['admin'] },
+  { to: '/production-share', label: 'Trafik Payı', icon: TrendingUp, roles: ['admin'] },
+  { to: '/quota-matrix', label: 'Kota Matrisi', icon: Grid3X3, roles: ['admin', 'user', 'operator', 'viewer'] },
+  { to: '/reports', label: 'Raporlar', icon: BarChart3, roles: ['admin'] },
+  { to: '/changelog', label: 'Değişiklikler', icon: History, roles: ['admin'] },
   { to: '/watcher', label: 'Klasör İzleme', icon: FolderOpen, roles: ['admin'] },
-  { to: '/email-analysis', label: 'Analiz Mail', icon: Mail, roles: ['admin', 'operator'] },
+  { to: '/email-analysis', label: 'Analiz Mail', icon: Mail, roles: ['admin'] },
 ];
 
 export default function Layout() {

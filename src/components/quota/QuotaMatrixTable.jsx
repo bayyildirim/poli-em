@@ -159,7 +159,7 @@ export default function QuotaMatrixTable({
               Şirket
             </th>
             {displayBranches.map(b => (
-              <th key={b.id} style={headerCellStyle} className="text-center text-[9px] font-bold text-muted-foreground uppercase leading-tight">
+              <th key={b.id} style={headerCellStyle} className="text-center text-[11px] font-extrabold text-foreground uppercase leading-tight">
                 <div className="truncate" title={b.name}>{abbrev(b.name)}</div>
               </th>
             ))}

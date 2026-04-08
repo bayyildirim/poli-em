@@ -45,7 +45,23 @@ export default function Users() {
     if (!inviteEmail) return toast.error('E-posta gerekli');
     setInviting(true);
     try {
-      await base44.users.inviteUser(inviteEmail.trim(), inviteRole);
+      // inviteUser only accepts "user" or "admin" — send as matching base role, then update custom role after
+      const baseRole = inviteRole === 'admin' ? 'admin' : 'user';
+      await base44.users.inviteUser(inviteEmail.trim(), baseRole);
+      // If custom role differs from base role, find the user and update their role
+      if (inviteRole !== baseRole) {
+        // Wait briefly for user to be created, then update
+        setTimeout(async () => {
+          try {
+            const allUsers = await base44.entities.User.list();
+            const newUser = allUsers.find(u => u.email === inviteEmail.trim().toLowerCase() || u.email === inviteEmail.trim());
+            if (newUser) {
+              await base44.entities.User.update(newUser.id, { role: inviteRole });
+            }
+          } catch {}
+          loadData();
+        }, 1500);
+      }
       toast.success('Davet gönderildi: ' + inviteEmail.trim());
       setShowInvite(false);
       setInviteEmail('');

@@ -95,9 +95,8 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
       const quota = quotas[c.id] != null ? quotas[c.id] : '';
       const quotaNum = parseFloat(quota);
       const isOverQuota = !isNaN(quotaNum) && quotaNum > 0 && trafikOran > quotaNum;
-      // Şirketin trafik primi / genel toplam üretim < eşik → düşük üretim
-      const trafikShareOfTotal = grandTotalPrim > 0 ? (trafikPrim / grandTotalPrim) * 100 : 0;
-      const isLowProduction = hasMinThreshold && trafikShareOfTotal < minThresholdNum;
+      // Şirketin trafik primi / şirketin toplam üretimi < eşik → düşük üretim
+      const isLowProduction = hasMinThreshold && trafikOran < minThresholdNum;
 
       return {
         id: c.id,

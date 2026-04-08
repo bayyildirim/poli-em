@@ -507,10 +507,11 @@ export default function ProductionShareTable({
                             const cInfo = companyTrafficInfo[company.id];
                             const isTrafikType = type.label === 'Trafik';
                             const quotaVal = cInfo?.quota;
-                            // Şirketin trafik primi / Şubenin toplam üretimi
+                            // Kota aşımı: şirketin trafik primi / şirketin kendi toplam üretimi (company.share)
+                            const isOverQuota = isTrafikType && quotaVal != null && company.share > quotaVal;
+                            // Düşük üretim eşiği: şirketin trafik primi / şubenin toplam üretimi
                             const branchTotal = branch.totalPrim || 0;
                             const trafikShareInBranch = branchTotal > 0 ? (company.prim / branchTotal) * 100 : 0;
-                            const isOverQuota = isTrafikType && quotaVal != null && trafikShareInBranch > quotaVal;
                             const isLowProd = isTrafikType && hasMinThreshold && trafikShareInBranch < minThresholdNum;
                             const isHardOver = isOverQuota && !isLowProd;
                             const isSoftOver = isOverQuota && isLowProd;
@@ -533,7 +534,7 @@ export default function ProductionShareTable({
                                <div className="flex justify-end">
                                  {isTrafikType && quotaVal != null && (
                                    <QuotaIndicator
-                                     trafikOran={trafikShareInBranch}
+                                     trafikOran={company.share}
                                      quota={quotaVal}
                                      companyName={company.label}
                                      count={company.count}

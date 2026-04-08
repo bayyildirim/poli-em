@@ -278,7 +278,7 @@ def log_file_change(event_type, file_name, folder_path=None, branch_id=None, bra
         print(f"[WARN] Log kaydı gönderilemedi: {err}", flush=True)
 
 
-def upload_pdf_file(file_path, branch_id):
+def upload_pdf_file(file_path, branch_id, branch_name=""):
     try:
         if os.path.getsize(file_path) == 0:
             print(f"[SKIP] Boş dosya: {file_path}", flush=True)
@@ -288,7 +288,8 @@ def upload_pdf_file(file_path, branch_id):
         folder = str(Path(file_path).parent)
         current_index, total_count = increment_upload_progress()
         progress_label = f" [{total_count}-{current_index}]" if total_count > 0 else ""
-        print(f"[UPLOAD]{progress_label} {upload_name}", flush=True)
+        branch_label = f" [{branch_name}]" if branch_name else ""
+        print(f"[UPLOAD]{progress_label} {upload_name}{branch_label}", flush=True)
 
         with open(file_path, "rb") as file_handle:
             throttle_upload_request()
@@ -301,7 +302,7 @@ def upload_pdf_file(file_path, branch_id):
             )
 
         if response.status_code == 200:
-            print(f"[OK] {upload_name} başarıyla yüklendi", flush=True)
+            print(f"[OK] {upload_name}{branch_label} başarıyla yüklendi", flush=True)
             clear_failed_file(file_path)
             return True
 
@@ -316,8 +317,9 @@ def upload_pdf_file(file_path, branch_id):
 
 
 class PDFEventHandler(FileSystemEventHandler):
-    def __init__(self, branch_id):
+    def __init__(self, branch_id, branch_name=""):
         self.branch_id = branch_id
+        self.branch_name = branch_name
         self.processing = set()
         self.last_processed_signature = {}
 
@@ -337,7 +339,7 @@ class PDFEventHandler(FileSystemEventHandler):
             if self.last_processed_signature.get(normalized_file_path) == current_signature:
                 return
 
-            if upload_pdf_file(normalized_file_path, self.branch_id):
+            if upload_pdf_file(normalized_file_path, self.branch_id, self.branch_name):
                 self.last_processed_signature[normalized_file_path] = current_signature
         finally:
             self.processing.discard(normalized_file_path)
@@ -428,7 +430,9 @@ class PDFEventHandler(FileSystemEventHandler):
             save_scan_cache(cache)
 
 
-def scan_and_sync(watched_folders, folder_branch_map, is_initial=False):
+def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_initial=False):
+    if branch_name_map is None:
+        branch_name_map = {}
     print("\\n" + "=" * 60, flush=True)
     print("TARAMA BAŞLATILIYOR" + (" (İLK BAŞLANGIÇ)" if is_initial else ""), flush=True)
     print("=" * 60, flush=True)
@@ -658,7 +662,8 @@ def scan_and_sync(watched_folders, folder_branch_map, is_initial=False):
             mark_failed_file(resolved_path, "", "branch_not_found")
             continue
 
-        if upload_pdf_file(str(pdf), branch_id):
+        b_name = branch_name_map.get(branch_id, "")
+        if upload_pdf_file(str(pdf), branch_id, branch_name=b_name):
             updated_cache[resolved_path] = signature
             if is_retry:
                 retry_success_count += 1
@@ -680,10 +685,10 @@ def scan_and_sync(watched_folders, folder_branch_map, is_initial=False):
     save_scan_cache(updated_cache)
 
 
-def run_periodic_scan(watched_folders, folder_branch_map, stop_event):
+def run_periodic_scan(watched_folders, folder_branch_map, branch_name_map, stop_event):
     while not stop_event.wait(PERIODIC_SCAN_INTERVAL_SECONDS):
         print("[INFO] Periyodik mini tarama başlatılıyor...", flush=True)
-        scan_and_sync(watched_folders, folder_branch_map)
+        scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map)
 
 
 def main():
@@ -701,10 +706,12 @@ def main():
     observer = Observer()
     watched_folders = []
     folder_branch_map = {}
+    branch_name_map = {}
 
     for branch in config_data.get("branches", []):
         branch_name = branch.get("name", "Bilinmeyen")
         branch_id = branch.get("id")
+        branch_name_map[branch_id] = branch_name
         for folder_path in branch.get("folder_paths", []):
             if not os.path.exists(folder_path):
                 print(f"[WARN] Klasör bulunamadı: {folder_path} ({branch_name})", flush=True)
@@ -712,22 +719,22 @@ def main():
 
             normalized_folder = normalize_path(folder_path)
             folder_branch_map[normalized_folder] = branch_id
-            observer.schedule(PDFEventHandler(branch_id), folder_path, recursive=True)
+            observer.schedule(PDFEventHandler(branch_id, branch_name), folder_path, recursive=True)
             watched_folders.append(folder_path)
-            print(f"[WATCH] {folder_path}", flush=True)
+            print(f"[WATCH] {folder_path} [{branch_name}]", flush=True)
 
     if not watched_folders:
         print("\\n[ERROR] İzlenecek klasör bulunamadı.", flush=True)
         input("Çıkmak için Enter'a basın...")
         sys.exit(1)
 
-    scan_and_sync(watched_folders, folder_branch_map, is_initial=True)
+    scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=True)
 
     observer.start()
     stop_event = threading.Event()
     periodic_scan_thread = threading.Thread(
         target=run_periodic_scan,
-        args=(watched_folders, folder_branch_map, stop_event),
+        args=(watched_folders, folder_branch_map, branch_name_map, stop_event),
         daemon=True,
     )
     periodic_scan_thread.start()

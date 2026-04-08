@@ -130,10 +130,10 @@ export default function QuotaMatrixTable({
 
   return (
     <div className="h-full w-full overflow-auto">
-      <table className="border-collapse" style={{ tableLayout: 'auto' }}>
+      <table className="border-collapse min-w-full" style={{ tableLayout: 'auto' }}>
         <colgroup>
-          <col style={{ width: '100px' }} />
-          {displayBranches.map(b => <col key={b.id} />)}
+          <col style={{ minWidth: '120px', width: '120px' }} />
+          {displayBranches.map(b => <col key={b.id} style={{ minWidth: '75px' }} />)}
         </colgroup>
         <thead className="sticky top-0 z-[2] bg-card">
           <tr>

@@ -536,33 +536,26 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                         print(f"  ... ve {len(orphan_files) - 30} dosya daha", flush=True)
                     print(f"{'='*60}", flush=True)
 
-                    try:
-                        answer = input("Bu dosyaları sunucudan silmek istiyor musunuz? (E/H): ").strip().upper()
-                    except EOFError:
-                        answer = "H"
-
-                    if answer == "E":
-                        deleted_count = 0
-                        for item in orphan_files:
-                            orphan_name = item["name"]
-                            try:
-                                throttle_upload_request()
-                                del_resp = requests.post(
-                                    DELETE_FILE_URL,
-                                    json={"file_name": orphan_name},
-                                    headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                                    timeout=30,
-                                )
-                                if del_resp.status_code == 200 and del_resp.json().get("deleted"):
-                                    print(f"[OK] Sunucudan silindi: {orphan_name}", flush=True)
-                                    deleted_count += 1
-                                else:
-                                    print(f"[INFO] Silinemedi veya bulunamadı: {orphan_name}", flush=True)
-                            except Exception as err:
-                                print(f"[WARN] Silme hatası: {orphan_name} - {err}", flush=True)
-                        print(f"[REVERSE-SYNC] {deleted_count}/{len(orphan_files)} dosya sunucudan silindi.", flush=True)
-                    else:
-                        print(f"[REVERSE-SYNC] Silme işlemi kullanıcı tarafından iptal edildi.", flush=True)
+                    print("[REVERSE-SYNC] Sunucuda olup diskte olmayan dosyalar otomatik olarak siliniyor...", flush=True)
+                    deleted_count = 0
+                    for item in orphan_files:
+                        orphan_name = item["name"]
+                        try:
+                            throttle_upload_request()
+                            del_resp = requests.post(
+                                DELETE_FILE_URL,
+                                json={"file_name": orphan_name},
+                                headers={"X-Watcher-Token": CONFIG["agent_token"]},
+                                timeout=30,
+                            )
+                            if del_resp.status_code == 200 and del_resp.json().get("deleted"):
+                                print(f"[OK] Sunucudan silindi: {orphan_name}", flush=True)
+                                deleted_count += 1
+                            else:
+                                print(f"[INFO] Silinemedi veya bulunamadı: {orphan_name}", flush=True)
+                        except Exception as err:
+                            print(f"[WARN] Silme hatası: {orphan_name} - {err}", flush=True)
+                    print(f"[REVERSE-SYNC] {deleted_count}/{len(orphan_files)} dosya sunucudan silindi.", flush=True)
                 else:
                     print(f"[REVERSE-SYNC] Tüm sunucu dosyaları diskte mevcut. ✓", flush=True)
             else:

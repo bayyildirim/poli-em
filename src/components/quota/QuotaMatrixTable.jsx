@@ -13,7 +13,7 @@ const isPolice = (r) => r.document_type !== 'Zeyil';
 const calcTrafikCount = (trafikRecs) => {
   const policeCount = trafikRecs.filter(isPolice).length;
   const satisCount = trafikRecs.filter(isSatisZeyil).length;
-  return policeCount - satisCount;
+  return Math.max(0, policeCount - satisCount);
 };
 
 function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hideNumbers, formatPrim, lowProduction, isLowCount, isLowShare, cellStyle }) {

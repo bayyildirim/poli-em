@@ -5,11 +5,11 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'zeyil_konusu', label: 'Zeyil Konusu', type: 'text', extraction_hint: 'Belgede "Zeyil Konusu", "Zeyilname Konusu", "Zeyil Nedeni", "Değişiklik Konusu", "Zeyil Açıklaması", "Ek Açıklama", "Açıklama", "Değişiklik Sebebi", "İşlem Açıklaması" gibi etiketlerde yazanı aynen al. Bu alandaki bilgi zeyilin ne türü olduğunu anlamaya yardımcı olur (ör: "Adres güncelleme", "Plaka değişikliği", "İptal talebi" vb.). Eğer belgede böyle bir alan yoksa null döndür. Bu alan police_zeyil_adi\'ndan farklıdır — burada zeyilin detaylı sebebi/açıklaması yazılır.', is_required: false },
   { key: 'tanzim_tarihi', label: 'Tanzim Tarihi', type: 'date', extraction_hint: 'Poliçenin tanzim/düzenlenme tarihi. DİKKAT: Bu tarih, başlangıç tarihinden FARKLI olabilir! Tanzim tarihi = poliçenin yazıldığı/düzenlendiği gün. Başlangıç tarihi = sigortanın yürürlüğe girdiği gün. Bunları KARISTIRMA. Şu sırayla ara: 1) Belgede "Tanzim Tarihi", "Düzenleme Tarihi" etiketli alan varsa o tarihi al. 2) Yoksa belgede "İşbu Poliçe ... tarihinde ... tanzim edilmiştir" veya "İşbu Poliçe ... tarihinde ... tanzim ve imza edilmiştir" cümlesini bul — genellikle belgenin alt kısmındadır. O cümledeki tarihi al. ÖNEMLİ: Bu cümlede geçen tarih ile "Başlangıç Tarihi" veya "Sigorta Başlangıcı" farklı olabilir — karıştırma, cümledeki tarihi al. 3) Hiçbiri yoksa başlangıç tarihini yaz. Kesinlikle null döndürme.', is_required: true },
   { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Sigorta koruma döneminin başlangıç tarihi. "Başlangıç Tarihi", "Sigorta Başlangıcı", "Yürürlük Tarihi" gibi etiketlerde geçer. DİKKAT: Bu tarih tanzim tarihinden (belgenin düzenlendiği gün) FARKLI olabilir. İkisini karıştırma.', is_required: false },
-  { key: 'adi_soyadi', label: 'Adı Soyadı', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı', is_required: false },
-  { key: 'sigortali_adi', label: 'Sigortalı Adı', type: 'text', extraction_hint: 'Sigortalının adı', is_required: false },
-  { key: 'police_no', label: 'Poliçe No', type: 'text', extraction_hint: 'Poliçe numarası', is_required: false },
-  { key: 'plaka', label: 'Plaka', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
-  { key: 'arac_plaka', label: 'Araç Plakası', type: 'text', extraction_hint: 'Araç plakası', is_required: false },
+  { key: 'adi_soyadi', label: 'Adı Soyadı', type: 'text', extraction_hint: 'Sigortalının adı ve soyadı. Maskeleme/yıldız işareti (*) KULLANMA — PDF\'de tam ad yazıyorsa tam adı döndür. Büyük harfle yaz.', is_required: false },
+  { key: 'sigortali_adi', label: 'Sigortalı Adı', type: 'text', extraction_hint: 'Sigortalının adı. Maskeleme/yıldız işareti (*) KULLANMA — PDF\'de tam ad yazıyorsa tam adı döndür. Büyük harfle yaz.', is_required: false },
+  { key: 'police_no', label: 'Poliçe No', type: 'text', extraction_hint: 'Poliçe numarası. SADECE rakamları döndür, boşluk ve tire ekleme. Örnek: "18837816" (doğru), "18837816 4" (yanlış), "188-378-16" (yanlış).', is_required: false },
+  { key: 'plaka', label: 'Plaka', type: 'text', extraction_hint: 'Araç plakası. Standart Türk plaka formatında döndür: "İL HARF SAYI" şeklinde, örn: "16 CDE 60", "34 ABC 123". Maskeleme yapma, PDF\'de ne yazıyorsa aynen al.', is_required: false },
+  { key: 'arac_plaka', label: 'Araç Plakası', type: 'text', extraction_hint: 'Araç plakası. Standart Türk plaka formatında döndür: "İL HARF SAYI" şeklinde, örn: "16 CDE 60", "34 ABC 123". Maskeleme yapma, PDF\'de ne yazıyorsa aynen al.', is_required: false },
   { key: 'zeyil_no', label: 'Zeyil No', type: 'text', extraction_hint: 'Zeyilname numarası. Belgede "Zeyil No", "Zeyilname No", "Ek No" gibi etiketlerde aranır. Normal ana poliçelerde "0" döndür. ÖNEMLİ: Eğer zeyil_no açıkça "0" yazıyorsa bu belge zeyil değil, ana poliçedir. Zeyil belgelerinde zeyil numarası 1\'den başlar, 0 olamaz. Bulamazsan null döndür.', is_required: false },
   { key: 'prim', label: 'Prim', type: 'currency', extraction_hint: 'Sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
   { key: 'brüt_prim', label: 'Brüt Prim', type: 'currency', extraction_hint: 'Brüt sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
@@ -233,6 +233,42 @@ const getExistingFieldValue = (data = {}, key) => {
   return undefined;
 };
 
+// Post-processing: Poliçe numarasını temizle (boşluk, tire, gereksiz karakterleri kaldır)
+const normalizePoliceNo = (value) => {
+  if (!value) return value;
+  const str = String(value).trim();
+  // Sadece rakamlardan oluşan bir poliçe no bekliyoruz — boşluk ve tire kaldır
+  const cleaned = str.replace(/[\s\-–—]+/g, '');
+  // Eğer temizlenen sonuç hala sayısal değilse orijinali koru
+  return /^\d+$/.test(cleaned) ? cleaned : str;
+};
+
+// Post-processing: Plakayı standart formata getir (XX YYY 00 veya XX YYYY 00)
+const normalizePlaka = (value) => {
+  if (!value) return value;
+  // Tüm boşlukları/tireleri kaldır, büyük harfe çevir
+  const raw = String(value).trim().toLocaleUpperCase('tr-TR').replace(/[\s\-–—]+/g, '');
+  if (!raw) return value;
+  // Türk plaka formatı: 2 rakam + 1-3 harf + 2-4 rakam (ör: 16CDE60)
+  const match = raw.match(/^(\d{1,2})([A-ZÇĞİÖŞÜ]{1,4})(\d{1,4})$/);
+  if (match) {
+    return `${match[1]} ${match[2]} ${match[3]}`;
+  }
+  // Eşleşmezse orijinali büyük harfle döndür
+  return String(value).trim().toLocaleUpperCase('tr-TR');
+};
+
+// Post-processing: Sigortalı adını standart formata getir (yıldız/maskeleme kaldır, büyük harf)
+const normalizeSigortaliAdi = (value) => {
+  if (!value) return value;
+  const str = String(value).trim();
+  // Maskeleme yıldızlarını kaldır (ör: GÜL**NİM → GÜLHANİM kalabilir ama en azından tutarlı format sağlanır)
+  // Eğer * içeriyorsa bu maskelenmiş veri demek — olduğu gibi bırak çünkü doğru veri değil
+  // Ama büyük harfe çevirip fazla boşlukları temizle
+  const cleaned = str.replace(/\s+/g, ' ').trim();
+  return cleaned.toLocaleUpperCase('tr-TR');
+};
+
 const normalizeExistingExtractedData = (data = {}) => {
   const normalized = { ...data };
   const policeNoValue = getExistingFieldValue(normalized, 'police_no');
@@ -246,7 +282,7 @@ const normalizeExistingExtractedData = (data = {}) => {
     if (key !== 'police_no') delete normalized[key];
   });
 
-  if (hasMeaningfulValue(policeNoValue)) normalized.police_no = policeNoValue;
+  if (hasMeaningfulValue(policeNoValue)) normalized.police_no = normalizePoliceNo(policeNoValue);
   // Tanzim tarihi: eşdeğer alanlardan (düzenleme_tarihi vb.) değer varsa tanzim_tarihi'ye kopyala
   // VE eski eşdeğer anahtarları sil ki tekil tanzim_tarihi alanı kullanılsın
   if (hasMeaningfulValue(tanzimTarihiValue)) {
@@ -262,11 +298,15 @@ const normalizeExistingExtractedData = (data = {}) => {
     delete normalized['başlangic_tarihi'];
   }
   if (hasMeaningfulValue(plakaValue)) {
-    normalized.plaka = plakaValue;
-    normalized.arac_plaka = plakaValue;
+    const normalizedPlaka = normalizePlaka(plakaValue);
+    normalized.plaka = normalizedPlaka;
+    normalized.arac_plaka = normalizedPlaka;
   }
-  if (hasMeaningfulValue(adiSoyadiValue)) normalized.adi_soyadi = adiSoyadiValue;
-  if (hasMeaningfulValue(sigortaliValue || adiSoyadiValue)) normalized.sigortali_adi = sigortaliValue || adiSoyadiValue;
+  // Sigortalı adı normalizasyonu
+  const normalizedAdiSoyadi = hasMeaningfulValue(adiSoyadiValue) ? normalizeSigortaliAdi(adiSoyadiValue) : undefined;
+  const normalizedSigortali = hasMeaningfulValue(sigortaliValue) ? normalizeSigortaliAdi(sigortaliValue) : undefined;
+  if (normalizedAdiSoyadi) normalized.adi_soyadi = normalizedAdiSoyadi;
+  if (hasMeaningfulValue(normalizedSigortali || normalizedAdiSoyadi)) normalized.sigortali_adi = normalizedSigortali || normalizedAdiSoyadi;
 
   return normalized;
 };

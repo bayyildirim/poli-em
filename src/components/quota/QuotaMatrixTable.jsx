@@ -152,14 +152,31 @@ export default function QuotaMatrixTable({
         <tbody>
           {displayCompanies.map((company, i) => {
             const ct = companyTotals[company.id] || {};
+            const quotaNum = parseFloat(quotas[company.id]);
+            const hasQuota = !isNaN(quotaNum) && quotaNum > 0;
+            const isOver = hasQuota && ct.trafikOran > quotaNum;
+            // Check if company-level is low production
+            const compIsLowShare = hasMinThreshold && ct.trafikOran < minThresholdNum;
+            const compIsLowCount = hasMinCount && ct.trafikCount < minCountNum;
+            const compLowProd = compIsLowShare || compIsLowCount;
+            const isHardOver = isOver && !compLowProd;
+            const isSoftOver = isOver && compLowProd;
+            const ratio = hasQuota ? ct.trafikOran / quotaNum : 0;
+
+            let nameBg = i % 2 === 0 ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.15)';
+            let nameTextCls = 'text-foreground';
+            if (isHardOver) { nameBg = 'rgb(239 68 68)'; nameTextCls = 'text-white'; }
+            else if (isSoftOver) { nameBg = 'rgb(254 243 199)'; }
+            else if (hasQuota && ratio >= 0.95) { nameBg = 'rgb(254 252 232)'; }
+            else if (hasQuota) { nameBg = 'rgb(16 185 129)'; nameTextCls = 'text-white'; }
+
             const rowBg = i % 2 === 0 ? '' : 'bg-muted/15';
-            const stickyBg = i % 2 === 0 ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.15)';
             return (
               <tr key={company.id} className={`${rowBg} hover:bg-muted/30`}>
-                <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 1, background: stickyBg }} className="text-[11px] font-bold text-foreground truncate whitespace-nowrap">
+                <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 1, background: nameBg }} className={`text-[11px] font-bold ${nameTextCls} truncate whitespace-nowrap`}>
                   <div className="flex items-center justify-between gap-1">
                     <span className="truncate">{company.name}</span>
-                    {quotas[company.id] && <span className="text-[8px] font-normal text-blue-500 shrink-0 tabular-nums">%{quotas[company.id]}</span>}
+                    {quotas[company.id] && <span className={`text-[8px] font-normal shrink-0 tabular-nums ${nameTextCls === 'text-white' ? 'text-white/80' : 'text-blue-500'}`}>%{quotas[company.id]}</span>}
                   </div>
                 </td>
                 {displayBranches.map(branch => {

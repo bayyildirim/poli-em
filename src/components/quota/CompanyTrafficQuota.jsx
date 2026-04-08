@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { AlertTriangle, CheckCircle, Target, Loader2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle, Target, Loader2, Gauge } from 'lucide-react';
 
 export const loadQuotasFromDB = async () => {
   const records = await base44.entities.TrafficQuota.list();
@@ -39,6 +39,18 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
 
   const [startDate] = useState(() => `${new Date().getFullYear()}-01-01`);
   const [endDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [minProductionThreshold, setMinProductionThreshold] = useState(() => {
+    try { return localStorage.getItem('quota_min_production_threshold') || ''; } catch { return ''; }
+  });
+
+  const handleThresholdChange = (value) => {
+    const cleaned = value.replace(/[^0-9.,]/g, '');
+    setMinProductionThreshold(cleaned);
+    try { localStorage.setItem('quota_min_production_threshold', cleaned); } catch {}
+  };
+
+  const minThresholdNum = parseFloat(minProductionThreshold);
+  const hasMinThreshold = !isNaN(minThresholdNum) && minThresholdNum > 0;
 
   const companyData = useMemo(() => {
     const completed = records.filter(r => {
@@ -59,6 +71,8 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
       return true;
     });
 
+    const grandTotalPrim = completed.reduce((sum, r) => sum + getPrimTRY(r), 0);
+
     return companies.map(c => {
       const companyRecords = completed.filter(r => r.company_id === c.id);
       const totalPrim = companyRecords.reduce((sum, r) => sum + getPrimTRY(r), 0);
@@ -66,9 +80,11 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
         .filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik')
         .reduce((sum, r) => sum + getPrimTRY(r), 0);
       const trafikOran = totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0;
+      const productionShare = grandTotalPrim !== 0 ? (totalPrim / grandTotalPrim) * 100 : 0;
       const quota = quotas[c.id] != null ? quotas[c.id] : '';
       const quotaNum = parseFloat(quota);
       const isOverQuota = !isNaN(quotaNum) && quotaNum > 0 && trafikOran > quotaNum;
+      const isLowProduction = hasMinThreshold && productionShare < minThresholdNum;
 
       return {
         id: c.id,
@@ -76,17 +92,20 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
         totalPrim,
         trafikPrim,
         trafikOran,
+        productionShare,
         quota,
         isOverQuota,
+        isLowProduction,
         policyCount: companyRecords.length,
         trafikCount: companyRecords.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik').length,
       };
     })
     .filter(c => c.policyCount > 0)
     .sort((a, b) => b.trafikOran - a.trafikOran);
-  }, [companies, records, getDashboardTypeName, getPrimTRY, quotas]);
+  }, [companies, records, getDashboardTypeName, getPrimTRY, quotas, hasMinThreshold, minThresholdNum]);
 
-  const overQuotaCount = companyData.filter(c => c.isOverQuota).length;
+  const overQuotaCount = companyData.filter(c => c.isOverQuota && !c.isLowProduction).length;
+  const warnQuotaCount = companyData.filter(c => c.isOverQuota && c.isLowProduction).length;
 
   const saveTimerRef = React.useRef({});
 
@@ -118,19 +137,39 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
             <Target className="w-5 h-5 text-primary" />
             <CardTitle className="text-base font-semibold">Şirket Trafik Oranı Kota Takibi</CardTitle>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             {overQuotaCount > 0 && (
               <Badge variant="destructive" className="gap-1">
                 <AlertTriangle className="w-3 h-3" />
-                {overQuotaCount} şirket kota aşımında
+                {overQuotaCount} aşım
               </Badge>
             )}
-            {overQuotaCount === 0 && companyData.some(c => c.quota !== '') && (
+            {warnQuotaCount > 0 && (
+              <Badge className="bg-amber-100 text-amber-700 border-amber-200 gap-1">
+                <Gauge className="w-3 h-3" />
+                {warnQuotaCount} uyarı
+              </Badge>
+            )}
+            {overQuotaCount === 0 && warnQuotaCount === 0 && companyData.some(c => c.quota !== '') && (
               <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 gap-1">
                 <CheckCircle className="w-3 h-3" />
                 Tüm şirketler kota içinde
               </Badge>
             )}
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground whitespace-nowrap">Min Üretim Payı:</span>
+              <div className="relative">
+                <Input
+                  type="text"
+                  inputMode="decimal"
+                  value={minProductionThreshold}
+                  onChange={(e) => handleThresholdChange(e.target.value)}
+                  placeholder="—"
+                  className="w-16 h-7 text-center text-xs font-semibold tabular-nums"
+                />
+                {minProductionThreshold !== '' && <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground pointer-events-none">%</span>}
+              </div>
+            </div>
           </div>
         </div>
       </CardHeader>
@@ -142,6 +181,7 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
                 <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">Şirket</th>
                 <th className="py-3 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-20">Poliçe</th>
                 <th className="py-3 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Toplam Prim</th>
+                <th className="py-3 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-24">Üretim Payı</th>
                 <th className="py-3 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-20">Trafik</th>
                 <th className="py-3 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Trafik Primi</th>
                 <th className="py-3 px-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider w-28">Trafik Oranı</th>
@@ -153,32 +193,43 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
               {companyData.map(c => {
                 const quotaNum = parseFloat(c.quota);
                 const hasQuota = !isNaN(quotaNum) && quotaNum > 0;
+                const isHardOver = c.isOverQuota && !c.isLowProduction;
+                const isSoftOver = c.isOverQuota && c.isLowProduction;
+                const rowBg = isHardOver ? 'bg-red-50/70 hover:bg-red-50' : isSoftOver ? 'bg-amber-50/50 hover:bg-amber-50/70' : 'hover:bg-muted/30';
+                const barColor = isHardOver ? 'bg-gradient-to-r from-red-400 to-red-500' : isSoftOver ? 'bg-gradient-to-r from-amber-400 to-amber-500' : 'bg-gradient-to-r from-blue-400 to-blue-500';
+                const textColor = isHardOver ? 'text-red-600' : isSoftOver ? 'text-amber-600' : c.trafikOran > 0 ? 'text-foreground' : 'text-muted-foreground';
+                const nameColor = isHardOver ? 'text-red-700' : isSoftOver ? 'text-amber-700' : 'text-foreground';
+                const inputCls = isHardOver ? 'border-red-300 bg-red-50 text-red-700 focus-visible:ring-red-400' : isSoftOver ? 'border-amber-300 bg-amber-50 text-amber-700 focus-visible:ring-amber-400' : '';
                 return (
                   <tr
                     key={c.id}
-                    className={`transition-colors ${c.isOverQuota ? 'bg-red-50/70 hover:bg-red-50' : 'hover:bg-muted/30'}`}
+                    className={`transition-colors ${rowBg}`}
                   >
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2">
-                        {c.isOverQuota && <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />}
-                        <span className={`font-bold text-base ${c.isOverQuota ? 'text-red-700' : 'text-foreground'}`}>
+                        {isHardOver && <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />}
+                        {isSoftOver && <Gauge className="w-4 h-4 text-amber-500 shrink-0" />}
+                        <span className={`font-bold text-base ${nameColor}`}>
                           {c.name}
                         </span>
                       </div>
                     </td>
                     <td className="py-3 px-4 text-right tabular-nums font-bold text-base">{mask(String(c.policyCount))}</td>
                     <td className="py-3 px-4 text-right tabular-nums font-bold text-base">{mask(formatPrim(c.totalPrim))}</td>
+                    <td className="py-3 px-4 text-right tabular-nums font-bold text-base text-muted-foreground">
+                      {hideNumbers ? '•••••' : `%${c.productionShare.toFixed(1)}`}
+                    </td>
                     <td className="py-3 px-4 text-right tabular-nums font-bold text-base text-blue-600">{mask(String(c.trafikCount))}</td>
                     <td className="py-3 px-4 text-right tabular-nums font-bold text-base text-blue-600">{mask(formatPrim(c.trafikPrim))}</td>
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <div className="flex-1 max-w-[80px] h-2 rounded-full bg-muted/60 overflow-hidden">
                           <div
-                            className={`h-full rounded-full transition-all duration-500 ${c.isOverQuota ? 'bg-gradient-to-r from-red-400 to-red-500' : 'bg-gradient-to-r from-blue-400 to-blue-500'}`}
+                            className={`h-full rounded-full transition-all duration-500 ${barColor}`}
                             style={{ width: `${Math.min(Math.abs(c.trafikOran), 100)}%` }}
                           />
                         </div>
-                        <span className={`font-bold tabular-nums text-base ${c.isOverQuota ? 'text-red-600' : c.trafikOran > 0 ? 'text-foreground' : 'text-muted-foreground'}`}>
+                        <span className={`font-bold tabular-nums text-base ${textColor}`}>
                           {hideNumbers ? '•••••' : `%${c.trafikOran.toFixed(1)}`}
                         </span>
                       </div>
@@ -192,7 +243,7 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
                             value={c.quota}
                             onChange={(e) => handleQuotaChange(c.id, e.target.value)}
                             placeholder="—"
-                            className={`w-20 h-8 text-center text-sm font-semibold tabular-nums ${c.isOverQuota ? 'border-red-300 bg-red-50 text-red-700 focus-visible:ring-red-400' : ''}`}
+                            className={`w-20 h-8 text-center text-sm font-semibold tabular-nums ${inputCls}`}
                           />
                           {c.quota !== '' && <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">%</span>}
                         </div>
@@ -201,10 +252,15 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
                     <td className="py-3 px-4 text-center">
                       {!hasQuota ? (
                         <span className="text-xs text-muted-foreground">—</span>
-                      ) : c.isOverQuota ? (
+                      ) : isHardOver ? (
                         <Badge variant="destructive" className="text-[10px] gap-1">
                           <AlertTriangle className="w-3 h-3" />
                           AŞIM
+                        </Badge>
+                      ) : isSoftOver ? (
+                        <Badge className="bg-amber-100 text-amber-700 border-amber-200 text-[10px] gap-1">
+                          <Gauge className="w-3 h-3" />
+                          OK
                         </Badge>
                       ) : (
                         <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 text-[10px] gap-1">

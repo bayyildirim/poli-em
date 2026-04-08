@@ -285,6 +285,13 @@ export default function ProductionShareTable({
 
   // Compute per-company traffic ratio for quota checks
   // Use the same base filtered records (branch+company+date filters, no type filter) for traffic ratio
+  const minProdThreshold = useMemo(() => {
+    try {
+      const val = parseFloat(localStorage.getItem('quota_min_production_threshold') || '');
+      return !isNaN(val) && val > 0 ? val : null;
+    } catch { return null; }
+  }, []);
+
   const companyTrafficInfo = useMemo(() => {
     if (!trafficQuotas || Object.keys(trafficQuotas).length === 0) return {};
     const baseRecords = records.filter((r) => {
@@ -307,6 +314,7 @@ export default function ProductionShareTable({
       }
       return true;
     });
+    const grandTotal = baseRecords.reduce((sum, r) => sum + getPrimTRY(r), 0);
     const info = {};
     companies.forEach(c => {
       const companyRecs = baseRecords.filter(r => r.company_id === c.id);
@@ -315,16 +323,19 @@ export default function ProductionShareTable({
         .filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik')
         .reduce((sum, r) => sum + getPrimTRY(r), 0);
       const trafikOran = totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0;
+      const productionShare = grandTotal !== 0 ? (totalPrim / grandTotal) * 100 : 0;
       const quotaVal = parseFloat(trafficQuotas[c.id]);
       const hasQuota = !isNaN(quotaVal) && quotaVal > 0;
+      const isLowProduction = minProdThreshold != null && productionShare < minProdThreshold;
       info[c.id] = {
         trafikOran,
         quota: hasQuota ? quotaVal : null,
         isOverQuota: hasQuota && trafikOran > quotaVal,
+        lowProduction: isLowProduction,
       };
     });
     return info;
-  }, [records, companies, trafficQuotas, getPrimTRY, getDashboardTypeName, branchFilter, companyFilter, startDate, endDate, resolveRecordDate]);
+  }, [records, companies, trafficQuotas, getPrimTRY, getDashboardTypeName, branchFilter, companyFilter, startDate, endDate, resolveRecordDate, minProdThreshold]);
 
   const toggleType = (key) => setExpandedTypes((prev) => ({ ...prev, [key]: !prev[key] }));
   const toggleBranch = (key) => setExpandedBranches((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -484,6 +495,7 @@ export default function ProductionShareTable({
                                      quota={quotaVal}
                                      companyName={company.label}
                                      count={company.count}
+                                     lowProduction={cInfo?.lowProduction}
                                    />
                                  )}
                                </div>

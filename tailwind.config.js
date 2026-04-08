@@ -4,7 +4,8 @@ module.exports = {
     content: ["./index.html", "./src/**/*.{ts,tsx,js,jsx}"],
     safelist: [
       'bg-blue-50', 'text-blue-600', 'bg-emerald-50', 'text-emerald-600',
-      'bg-amber-50', 'text-amber-600', 'bg-red-50', 'text-red-600',
+      'bg-amber-50', 'text-amber-600', 'bg-amber-50/50', 'bg-amber-50/70', 'text-amber-700',
+      'bg-red-50', 'text-red-600', 'bg-red-50/70',
     ],
   theme: {
   	extend: {

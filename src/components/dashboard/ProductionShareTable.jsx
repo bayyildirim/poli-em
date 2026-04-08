@@ -507,10 +507,10 @@ export default function ProductionShareTable({
                             const cInfo = companyTrafficInfo[company.id];
                             const isTrafikType = type.label === 'Trafik';
                             const quotaVal = cInfo?.quota;
-                            const isOverQuota = isTrafikType && quotaVal != null && company.share > quotaVal;
-                            // Şubenin toplam üretimi içinde bu şirketin trafik priminin oranı
+                            // Şirketin trafik primi / Şubenin toplam üretimi
                             const branchTotal = branch.totalPrim || 0;
                             const trafikShareInBranch = branchTotal > 0 ? (company.prim / branchTotal) * 100 : 0;
+                            const isOverQuota = isTrafikType && quotaVal != null && trafikShareInBranch > quotaVal;
                             const isLowProd = isTrafikType && hasMinThreshold && trafikShareInBranch < minThresholdNum;
                             const isHardOver = isOverQuota && !isLowProd;
                             const isSoftOver = isOverQuota && isLowProd;

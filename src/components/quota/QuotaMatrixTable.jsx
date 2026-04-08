@@ -11,7 +11,7 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
   const ratio = hasQuota ? trafikOran / quotaNum : 0;
 
   if (trafikCount === 0 && totalPrim === 0) {
-    return <td className="text-center text-muted-foreground/30 text-[8px]">—</td>;
+    return <td className="text-center text-muted-foreground/30 text-[10px]">—</td>;
   }
 
   let bg = '';
@@ -26,11 +26,11 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
       <TooltipProvider delayDuration={100}>
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className="cursor-default leading-none py-[2px] flex items-baseline justify-center gap-0.5">
-              <span className={`text-[9px] font-semibold tabular-nums inline-block w-[24px] text-right ${textCls}`}>
+            <div className="cursor-default leading-normal py-[3px] flex items-baseline justify-center gap-0.5">
+              <span className={`text-[11px] font-semibold tabular-nums inline-block w-[28px] text-right ${textCls}`}>
                 {hideNumbers ? '••' : trafikOran.toFixed(1)}
               </span>
-              <span className="text-[7px] text-muted-foreground tabular-nums inline-block w-[18px] text-left">
+              <span className="text-[8px] text-muted-foreground tabular-nums inline-block w-[20px] text-left">
                 {hideNumbers ? '' : `(${trafikCount})`}
               </span>
             </div>
@@ -125,8 +125,8 @@ export default function QuotaMatrixTable({
     return short.length > 14 ? short.slice(0, 13) + '.' : short;
   };
 
-  const cellStyle = { padding: '1px 2px', borderRight: '1px solid hsl(var(--border) / 0.6)', borderBottom: '1px solid hsl(var(--border) / 0.3)' };
-  const headerCellStyle = { ...cellStyle, borderBottom: '2px solid hsl(var(--border))' };
+  const cellStyle = { padding: '4px 3px', borderRight: '1px solid hsl(var(--border) / 0.6)', borderBottom: '1px solid hsl(var(--border) / 0.3)' };
+  const headerCellStyle = { ...cellStyle, padding: '6px 3px', borderBottom: '2px solid hsl(var(--border))' };
 
   return (
     <div className="h-full w-full overflow-auto">
@@ -138,15 +138,15 @@ export default function QuotaMatrixTable({
         </colgroup>
         <thead className="sticky top-0 z-[2] bg-card">
           <tr>
-            <th style={{ ...headerCellStyle, position: 'sticky', left: 0, zIndex: 3, background: 'hsl(var(--card))' }} className="text-left text-[8px] font-bold text-muted-foreground uppercase">
+            <th style={{ ...headerCellStyle, position: 'sticky', left: 0, zIndex: 3, background: 'hsl(var(--card))' }} className="text-left text-[10px] font-bold text-muted-foreground uppercase">
               Şirket
             </th>
             {displayBranches.map(b => (
-              <th key={b.id} style={headerCellStyle} className="text-center text-[7px] font-bold text-muted-foreground uppercase leading-tight">
+              <th key={b.id} style={headerCellStyle} className="text-center text-[9px] font-bold text-muted-foreground uppercase leading-tight">
                 <div className="truncate" title={b.name}>{abbrev(b.name)}</div>
               </th>
             ))}
-            <th style={{ ...headerCellStyle, background: 'hsl(var(--primary) / 0.05)' }} className="text-center text-[8px] font-bold text-primary uppercase">
+            <th style={{ ...headerCellStyle, background: 'hsl(var(--primary) / 0.05)' }} className="text-center text-[10px] font-bold text-primary uppercase">
               Top.
             </th>
           </tr>
@@ -158,10 +158,10 @@ export default function QuotaMatrixTable({
             const stickyBg = i % 2 === 0 ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.15)';
             return (
               <tr key={company.id} className={`${rowBg} hover:bg-muted/30`}>
-                <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 1, background: stickyBg }} className="text-[9px] font-bold text-foreground truncate whitespace-nowrap">
+                <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 1, background: stickyBg }} className="text-[11px] font-bold text-foreground truncate whitespace-nowrap">
                   <div className="flex items-center gap-0.5">
                     <span className="truncate">{company.name}</span>
-                    {quotas[company.id] && <span className="text-[7px] font-normal text-blue-500 shrink-0">%{quotas[company.id]}</span>}
+                    {quotas[company.id] && <span className="text-[8px] font-normal text-blue-500 shrink-0">%{quotas[company.id]}</span>}
                   </div>
                 </td>
                 {displayBranches.map(branch => {
@@ -181,9 +181,9 @@ export default function QuotaMatrixTable({
                   );
                 })}
                 <td style={{ ...cellStyle, background: 'hsl(var(--primary) / 0.05)' }} className="text-center">
-                  <div className="leading-none py-[2px] flex items-baseline justify-center gap-0.5">
-                    <span className="text-[9px] font-bold tabular-nums inline-block w-[24px] text-right text-primary">{hideNumbers ? '••' : (ct.trafikOran || 0).toFixed(1)}</span>
-                    <span className="text-[7px] text-muted-foreground tabular-nums inline-block w-[18px] text-left">{hideNumbers ? '' : `(${ct.trafikCount || 0})`}</span>
+                  <div className="leading-normal py-[3px] flex items-baseline justify-center gap-0.5">
+                    <span className="text-[11px] font-bold tabular-nums inline-block w-[28px] text-right text-primary">{hideNumbers ? '••' : (ct.trafikOran || 0).toFixed(1)}</span>
+                    <span className="text-[8px] text-muted-foreground tabular-nums inline-block w-[20px] text-left">{hideNumbers ? '' : `(${ct.trafikCount || 0})`}</span>
                   </div>
                 </td>
               </tr>
@@ -192,14 +192,14 @@ export default function QuotaMatrixTable({
         </tbody>
         <tfoot className="sticky bottom-0 z-[2] bg-muted/40">
           <tr className="border-t-2 border-border">
-            <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 3, background: 'hsl(var(--muted) / 0.4)' }} className="text-[9px] font-bold text-foreground">TOPLAM</td>
+            <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 3, background: 'hsl(var(--muted) / 0.4)' }} className="text-[11px] font-bold text-foreground">TOPLAM</td>
             {displayBranches.map(branch => {
               const bt = branchTotals[branch.id] || {};
               return (
                 <td key={branch.id} style={cellStyle} className="text-center">
-                  <div className="leading-none py-[2px] flex items-baseline justify-center gap-0.5">
-                    <span className="text-[9px] font-bold tabular-nums inline-block w-[24px] text-right text-foreground">{hideNumbers ? '••' : (bt.trafikOran || 0).toFixed(1)}</span>
-                    <span className="text-[7px] text-muted-foreground tabular-nums inline-block w-[18px] text-left">{hideNumbers ? '' : `(${bt.trafikCount || 0})`}</span>
+                  <div className="leading-normal py-[3px] flex items-baseline justify-center gap-0.5">
+                    <span className="text-[11px] font-bold tabular-nums inline-block w-[28px] text-right text-foreground">{hideNumbers ? '••' : (bt.trafikOran || 0).toFixed(1)}</span>
+                    <span className="text-[8px] text-muted-foreground tabular-nums inline-block w-[20px] text-left">{hideNumbers ? '' : `(${bt.trafikCount || 0})`}</span>
                   </div>
                 </td>
               );

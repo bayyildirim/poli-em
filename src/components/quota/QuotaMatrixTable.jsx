@@ -19,7 +19,7 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
   if (!hasQuota) { textCls = 'text-foreground'; }
   else if (isHardOver) { bg = 'bg-red-50'; textCls = 'text-red-700'; }
   else if (isSoftOver) { bg = 'bg-amber-50/60'; textCls = 'text-amber-700'; }
-  else if (ratio >= 0.85) { textCls = 'text-amber-600'; }
+  else if (ratio >= 0.95) { textCls = 'text-amber-600'; }
 
   return (
     <td style={cellStyle} className={`text-center ${bg}`}>

@@ -125,27 +125,32 @@ export default function QuotaMatrix() {
 
   return (
     <div className="p-2 md:p-3 flex flex-col h-[calc(100vh-52px)] overflow-hidden">
-      <div className="flex items-center gap-1 mb-1 shrink-0">
-        <Grid3X3 className="w-3 h-3 text-primary" />
-        <span className="text-[10px] font-bold text-foreground mr-1">Kota Matrisi</span>
+      <div className="flex items-center gap-2 mb-2 shrink-0 flex-wrap bg-card rounded-lg border border-border px-3 py-2">
+        <div className="flex items-center gap-1.5 mr-2">
+          <Grid3X3 className="w-4 h-4 text-primary" />
+          <span className="text-sm font-bold text-foreground">Kota Matrisi</span>
+        </div>
+        <div className="h-5 w-px bg-border hidden sm:block" />
         <Select value={branchFilter} onValueChange={setBranchFilter}>
-          <SelectTrigger className="w-[100px] h-5 text-[9px] px-1.5"><SelectValue placeholder="Şube" /></SelectTrigger>
+          <SelectTrigger className="w-[130px] h-7 text-xs"><SelectValue placeholder="Şube" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tüm Şubeler</SelectItem>
             {branches.filter(b => isAdmin || !ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h))).map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={companyFilter} onValueChange={setCompanyFilter}>
-          <SelectTrigger className="w-[100px] h-5 text-[9px] px-1.5"><SelectValue placeholder="Şirket" /></SelectTrigger>
+          <SelectTrigger className="w-[130px] h-7 text-xs"><SelectValue placeholder="Şirket" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tüm Şirketler</SelectItem>
             {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[90px] h-5 text-[9px] px-1" />
-        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[90px] h-5 text-[9px] px-1" />
-        <Button variant="outline" size="icon" className="h-5 w-5" onClick={() => setHideNumbers(h => !h)}>
-          {hideNumbers ? <EyeOff className="w-2.5 h-2.5" /> : <Eye className="w-2.5 h-2.5" />}
+        <div className="h-5 w-px bg-border hidden sm:block" />
+        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[120px] h-7 text-xs" />
+        <span className="text-xs text-muted-foreground">—</span>
+        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[120px] h-7 text-xs" />
+        <Button variant="outline" size="icon" className="h-7 w-7 shrink-0" onClick={() => setHideNumbers(h => !h)}>
+          {hideNumbers ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
         </Button>
       </div>
 

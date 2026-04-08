@@ -159,9 +159,9 @@ export default function QuotaMatrixTable({
             return (
               <tr key={company.id} className={`${rowBg} hover:bg-muted/30`}>
                 <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 1, background: stickyBg }} className="text-[11px] font-bold text-foreground truncate whitespace-nowrap">
-                  <div className="flex items-center gap-0.5">
+                  <div className="flex items-center justify-between gap-1">
                     <span className="truncate">{company.name}</span>
-                    {quotas[company.id] && <span className="text-[8px] font-normal text-blue-500 shrink-0">%{quotas[company.id]}</span>}
+                    {quotas[company.id] && <span className="text-[8px] font-normal text-blue-500 shrink-0 tabular-nums">%{quotas[company.id]}</span>}
                   </div>
                 </td>
                 {displayBranches.map(branch => {

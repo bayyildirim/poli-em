@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, CheckCircle, Target, Loader2, Gauge } from 'lucide-react';
+import { toast } from 'sonner';
 
 export const loadQuotasFromDB = async () => {
   const records = await base44.entities.TrafficQuota.list();
@@ -56,15 +57,26 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
     return () => window.removeEventListener('storage', handler);
   }, []);
 
+  const thresholdTimerRef = React.useRef(null);
+  const countTimerRef = React.useRef(null);
+
   const handleThresholdChange = (value) => {
     const cleaned = value.replace(/[^0-9.,]/g, '');
     setMinProductionThreshold(cleaned);
     try { localStorage.setItem('quota_min_production_threshold', cleaned); } catch {}
+    clearTimeout(thresholdTimerRef.current);
+    thresholdTimerRef.current = setTimeout(() => {
+      toast.success(`Min Trafik: %${cleaned || '—'} kaydedildi`);
+    }, 600);
   };
   const handleCountThresholdChange = (value) => {
     const cleaned = value.replace(/[^0-9]/g, '');
     setMinCountThreshold(cleaned);
     try { localStorage.setItem('quota_min_count_threshold', cleaned); } catch {}
+    clearTimeout(countTimerRef.current);
+    countTimerRef.current = setTimeout(() => {
+      toast.success(`Min Adet: ${cleaned || '—'} kaydedildi`);
+    }, 600);
   };
 
   const minThresholdNum = parseFloat(minProductionThreshold);

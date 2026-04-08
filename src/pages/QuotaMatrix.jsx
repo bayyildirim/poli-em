@@ -125,11 +125,9 @@ export default function QuotaMatrix() {
 
   return (
     <div className="p-2 md:p-3 flex flex-col h-[calc(100vh-52px)] overflow-hidden">
-      <div className="flex items-center justify-end gap-1 mb-1 shrink-0">
-        <div className="flex items-center gap-1 mr-auto">
-          <Grid3X3 className="w-3 h-3 text-primary" />
-          <span className="text-[10px] font-bold text-foreground">Kota Matrisi</span>
-        </div>
+      <div className="flex items-center gap-1 mb-1 shrink-0">
+        <Grid3X3 className="w-3 h-3 text-primary" />
+        <span className="text-[10px] font-bold text-foreground mr-1">Kota Matrisi</span>
         <Select value={branchFilter} onValueChange={setBranchFilter}>
           <SelectTrigger className="w-[100px] h-5 text-[9px] px-1.5"><SelectValue placeholder="Şube" /></SelectTrigger>
           <SelectContent>

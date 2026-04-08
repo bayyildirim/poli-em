@@ -39,12 +39,24 @@ export default function Users() {
 
   useEffect(() => { loadData(); }, []);
 
+  const [inviting, setInviting] = useState(false);
+
   const handleInvite = async () => {
     if (!inviteEmail) return toast.error('E-posta gerekli');
-    await base44.users.inviteUser(inviteEmail, inviteRole);
-    toast.success('Davet gönderildi');
-    setShowInvite(false);
-    setInviteEmail('');
+    setInviting(true);
+    try {
+      await base44.users.inviteUser(inviteEmail.trim(), inviteRole);
+      toast.success('Davet gönderildi: ' + inviteEmail.trim());
+      setShowInvite(false);
+      setInviteEmail('');
+      setInviteRole('viewer');
+      loadData();
+    } catch (err) {
+      console.error('Davet hatası:', err);
+      toast.error('Davet gönderilemedi: ' + (err?.response?.data?.message || err?.message || 'Bilinmeyen hata'));
+    } finally {
+      setInviting(false);
+    }
   };
 
   const openEdit = (user) => {
@@ -141,7 +153,9 @@ export default function Users() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowInvite(false)}>İptal</Button>
-            <Button onClick={handleInvite}>Davet Gönder</Button>
+            <Button onClick={handleInvite} disabled={inviting}>
+              {inviting ? 'Gönderiliyor...' : 'Davet Gönder'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

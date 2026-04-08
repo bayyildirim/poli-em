@@ -16,7 +16,7 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
 
   let bg = '';
   let textCls = 'text-foreground';
-  if (isHardOver) { bg = 'bg-red-100'; }
+  if (isHardOver) { bg = 'bg-red-500'; textCls = 'text-white'; }
   else if (isSoftOver) { bg = 'bg-amber-100'; }
   else if (hasQuota && ratio >= 0.95) { bg = 'bg-yellow-50'; }
   else if (hasQuota) { bg = 'bg-emerald-50'; }

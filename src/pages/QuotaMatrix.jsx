@@ -37,7 +37,7 @@ export default function QuotaMatrix() {
   const isAdmin = user?.role === 'admin';
 
   const [hideNumbers, setHideNumbers] = useState(false);
-  const [hideCompanyNames, setHideCompanyNames] = useState(false);
+  const [hideCompanyNames, setHideCompanyNames] = useState(!isAdmin);
   const [quotas, setQuotas] = useState({});
   const [branchFilter, setBranchFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
@@ -121,8 +121,13 @@ export default function QuotaMatrix() {
     const isHidden = (name) => HIDDEN_COMPANIES.some(h => String(name).toLocaleLowerCase('tr-TR').includes(h));
     if (companyFilter !== 'all') return companies.filter(c => c.id === companyFilter);
     const companyIds = new Set(filteredRecords.map(r => r.company_id));
-    return companies.filter(c => companyIds.has(c.id) && !isHidden(c.name));
-  }, [companies, companyFilter, filteredRecords]);
+    return companies.filter(c => {
+      if (!companyIds.has(c.id)) return false;
+      if (isHidden(c.name)) return false;
+      if (!isAdmin && c.visible_to_all === false) return false;
+      return true;
+    });
+  }, [companies, companyFilter, filteredRecords, isAdmin]);
 
   return (
     <div className="p-2 md:p-3 flex flex-col h-[calc(100vh-52px)] overflow-hidden">

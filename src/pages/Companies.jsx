@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 
 import { base44 } from '@/api/base44Client';
-import { Plus, Building2, Trash2, Pencil, ChevronDown, ChevronRight, Tag, Settings2, Wand2, Loader2, Sparkles, ArrowRight, AlertCircle, Star } from 'lucide-react';
+import { Plus, Building2, Trash2, Pencil, ChevronDown, ChevronRight, Tag, Settings2, Wand2, Loader2, Sparkles, ArrowRight, AlertCircle, Star, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -619,6 +619,20 @@ export default function Companies() {
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title={c.visible_to_all === false ? 'Kullanıcılara gizli' : 'Kullanıcılara görünür'}
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          const newVal = c.visible_to_all === false ? true : false;
+                          await base44.entities.Company.update(c.id, { visible_to_all: newVal });
+                          toast.success(newVal ? `${c.name} artık görünür` : `${c.name} gizlendi`);
+                          loadData();
+                        }}
+                      >
+                        {c.visible_to_all === false ? <EyeOff className="w-4 h-4 text-muted-foreground" /> : <Eye className="w-4 h-4 text-emerald-500" />}
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"

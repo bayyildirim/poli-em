@@ -43,7 +43,7 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
         <Tooltip>
           <TooltipTrigger asChild>
             <div className="cursor-default leading-normal py-[3px] flex items-baseline justify-end pr-1">
-              <span className={`text-[11px] font-semibold tabular-nums ${textCls}`}>
+              <span className={`text-[13px] font-bold tabular-nums text-foreground`}>
                 {hideNumbers ? '••' : trafikOran.toFixed(1)}
               </span>
               <span className="text-[8px] text-muted-foreground tabular-nums ml-[2px]">

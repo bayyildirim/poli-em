@@ -37,6 +37,7 @@ export default function QuotaMatrix() {
   const isAdmin = user?.role === 'admin';
 
   const [hideNumbers, setHideNumbers] = useState(false);
+  const [hideCompanyNames, setHideCompanyNames] = useState(false);
   const [quotas, setQuotas] = useState({});
   const [branchFilter, setBranchFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
@@ -149,6 +150,12 @@ export default function QuotaMatrix() {
         <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[140px] h-7 text-xs" />
         <span className="text-xs text-muted-foreground">—</span>
         <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[140px] h-7 text-xs" />
+        {!isAdmin && (
+          <Button variant="outline" size="sm" className="h-7 text-xs shrink-0 gap-1" onClick={() => setHideCompanyNames(h => !h)}>
+            {hideCompanyNames ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            Şirketler
+          </Button>
+        )}
         <Button variant="outline" size="icon" className="h-7 w-7 shrink-0" onClick={() => setHideNumbers(h => !h)}>
           {hideNumbers ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
         </Button>
@@ -164,6 +171,7 @@ export default function QuotaMatrix() {
           getPrimTRY={getPrimTRY}
           formatPrim={formatPrim}
           hideNumbers={hideNumbers}
+          hideCompanyNames={hideCompanyNames}
           loading={loading}
           isFilterMode={branchFilter !== 'all' || companyFilter !== 'all'}
         />

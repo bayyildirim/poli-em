@@ -73,7 +73,7 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
 export default function QuotaMatrixTable({
   filteredRecords, displayBranches, displayCompanies, quotas,
   getDashboardTypeName, getPrimTRY, formatPrim, hideNumbers, loading,
-  isFilterMode = false,
+  isFilterMode = false, hideCompanyNames = false,
 }) {
   const [minProdThreshold, setMinProdThreshold] = useState('');
   const [minCountThreshold, setMinCountThreshold] = useState('');
@@ -205,7 +205,7 @@ export default function QuotaMatrixTable({
               <tr key={company.id} className={`${rowBg} hover:bg-muted/30`}>
                 <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 1, background: nameBg }} className={`text-[11px] font-bold ${nameTextCls} truncate whitespace-nowrap`}>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="truncate">{company.name}</span>
+                    <span className="truncate">{hideCompanyNames ? `Şirket ${i + 1}` : company.name}</span>
                     {quotas[company.id] && <span className="text-[8px] font-normal shrink-0 tabular-nums text-blue-500">%{quotas[company.id]}</span>}
                   </div>
                 </td>

@@ -37,7 +37,7 @@ export default function QuotaMatrix() {
   const isAdmin = user?.role === 'admin';
 
   const [hideNumbers, setHideNumbers] = useState(false);
-  const [hideCompanyNames, setHideCompanyNames] = useState(!isAdmin);
+  const [hideCompanyNames, setHideCompanyNames] = useState(false);
   const [quotas, setQuotas] = useState({});
   const [branchFilter, setBranchFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');

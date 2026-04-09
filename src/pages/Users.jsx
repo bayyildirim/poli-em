@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { UserPlus, ShieldCheck, Eye, Wrench, Pencil, Trash2 } from 'lucide-react';
+import { UserPlus, ShieldCheck, Eye, Wrench, Pencil, Trash2, Clock, Check, X } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,6 +32,7 @@ export default function Users() {
   const [editForm, setEditForm] = useState({});
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [invitations, setInvitations] = useState([]);
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -49,12 +50,20 @@ export default function Users() {
   };
 
   const loadData = async () => {
-    const [u, b] = await Promise.all([
+    const [u, b, inv] = await Promise.all([
       base44.entities.User.list(),
       base44.entities.Branch.list(),
+      base44.entities.Invitation.filter({ status: 'pending' }, '-created_date'),
     ]);
+    // Mark invitations as accepted if user exists
+    const emails = new Set(u.map(x => x.email?.toLowerCase()));
+    const toAccept = inv.filter(i => emails.has(i.email?.toLowerCase()));
+    for (const i of toAccept) {
+      await base44.entities.Invitation.update(i.id, { status: 'accepted' });
+    }
     setUsers(u);
     setBranches(b);
+    setInvitations(inv.filter(i => !emails.has(i.email?.toLowerCase())));
     setLoading(false);
   };
 
@@ -83,6 +92,13 @@ export default function Users() {
           loadData();
         }, 1500);
       }
+      // Save invitation record
+      await base44.entities.Invitation.create({
+        email: inviteEmail.trim(),
+        role: inviteRole,
+        status: 'pending',
+        invited_by: (await base44.auth.me())?.email || '',
+      });
       toast.success('Davet gönderildi: ' + inviteEmail.trim());
       setShowInvite(false);
       setInviteEmail('');
@@ -131,6 +147,44 @@ export default function Users() {
         </Button>
       </div>
 
+      {/* Pending Invitations */}
+      {invitations.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold text-muted-foreground flex items-center gap-1.5">
+            <Clock className="w-4 h-4" /> Bekleyen Davetler ({invitations.length})
+          </h2>
+          {invitations.map(inv => {
+            const role = ROLE_CONFIG[inv.role] || DEFAULT_ROLE;
+            const RoleIcon = role.icon;
+            return (
+              <Card key={inv.id} className="border-0 shadow-sm bg-amber-50/50">
+                <CardContent className="p-4 flex items-center gap-4">
+                  <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
+                    <Clock className="w-4 h-4 text-amber-600" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium truncate">{inv.email}</p>
+                    <p className="text-xs text-muted-foreground">Davet: {new Date(inv.created_date).toLocaleDateString('tr-TR')}</p>
+                  </div>
+                  <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm text-xs font-medium ${role.color} shrink-0`}>
+                    <RoleIcon className="w-3 h-3" />
+                    {role.label}
+                  </div>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-destructive hover:text-destructive" onClick={async () => {
+                    await base44.entities.Invitation.delete(inv.id);
+                    toast.success('Davet silindi');
+                    loadData();
+                  }}>
+                    <X className="w-4 h-4" />
+                  </Button>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Users */}
       <div className="space-y-2">
         {users.map(u => {
           const role = ROLE_CONFIG[u.role] || DEFAULT_ROLE;

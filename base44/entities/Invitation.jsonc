@@ -1,0 +1,32 @@
+{
+  "name": "Invitation",
+  "type": "object",
+  "properties": {
+    "email": {
+      "type": "string",
+      "description": "Davet edilen e-posta"
+    },
+    "role": {
+      "type": "string",
+      "description": "Atanan rol"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "accepted",
+        "expired"
+      ],
+      "default": "pending",
+      "description": "Davet durumu"
+    },
+    "invited_by": {
+      "type": "string",
+      "description": "Davet eden kullan\u0131c\u0131"
+    }
+  },
+  "required": [
+    "email",
+    "role"
+  ]
+}

@@ -63,9 +63,9 @@ export default function Layout() {
     base44.auth.logout('/');
   };
 
-  const allowedNav = navItems.filter(item =>
-    !user || item.roles.includes(user.role || 'viewer')
-  );
+  const allowedNav = user
+    ? navItems.filter(item => item.roles.includes(user.role || 'viewer'))
+    : [];
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">

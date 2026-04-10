@@ -55,11 +55,7 @@ Her madde kısa ve öz olsun (1-2 cümle). En az 1 warning ve 1 info olmalı. T�
     }
   };
 
-  useEffect(() => {
-    if (hasData && !insights && !loading) {
-      analyze();
-    }
-  }, [record?.id]);
+  // Otomatik çalışmaz, sadece kullanıcı butona tıklayınca çalışır
 
   if (!hasData) return null;
 

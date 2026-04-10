@@ -17,7 +17,10 @@ export default function BottomTabBar({ user, allNavItems, onLogout }) {
   const navigate = useNavigate();
 
   const isAdmin = user?.role === 'admin';
-  const primaryTabs = isAdmin ? adminTabs : [{ to: '/quota-matrix', label: 'Kota Matrisi', icon: Grid3X3 }];
+  const primaryTabs = isAdmin ? adminTabs : [
+    { to: '/email-analysis', label: 'Poliçe Analiz', icon: BarChart3 },
+    { to: '/quota-matrix', label: 'Kota Matrisi', icon: Grid3X3 },
+  ];
   const primaryPaths = primaryTabs.map(t => t.to);
   const moreItems = allNavItems.filter(item => !primaryPaths.includes(item.to));
 

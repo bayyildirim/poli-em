@@ -1258,8 +1258,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               });
               if (!hasAnySpecial) return null;
               return (
-                <div className="w-[28rem] xl:w-[32rem] shrink-0 overflow-y-auto space-y-4 pr-1">
+                <div className={hideEditableFields ? 'flex-1 overflow-y-auto space-y-4 pr-1' : 'w-[28rem] xl:w-[32rem] shrink-0 overflow-y-auto space-y-4 pr-1'}>
                   <h3 className="font-bold text-sm text-muted-foreground uppercase tracking-wide">Özel Alanlar</h3>
+                  <div className={hideEditableFields ? 'grid grid-cols-1 lg:grid-cols-2 gap-4' : 'space-y-4'}>
                   {SPECIAL_GROUPS.map(group => {
                     const groupKeys = [...group.keys];
                     const groupValue = groupKeys.reduce((found, k) => found || record.extracted_data?.[k], null);
@@ -1282,6 +1283,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       </div>
                     );
                   })}
+                  </div>
                 </div>
               );
             })()}

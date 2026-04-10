@@ -504,30 +504,30 @@ export default function Policies() {
     setFilterEndDate(end);
   };
 
+  const getTodayStr = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+
   const getDateRange = (type) => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    
-    const end = new Date(today);
-    end.setHours(23, 59, 59, 999);
+    const todayStr = getTodayStr();
+    const [y, m, d] = todayStr.split('-').map(Number);
     
     switch(type) {
       case 'today': {
-        return [today.toISOString().split('T')[0], today.toISOString().split('T')[0]];
+        return [todayStr, todayStr];
       }
       case 'week': {
-        const start = new Date(today);
-        start.setDate(start.getDate() - 7);
-        return [start.toISOString().split('T')[0], today.toISOString().split('T')[0]];
+        const start = new Date(y, m - 1, d - 7);
+        const startStr = `${start.getFullYear()}-${String(start.getMonth()+1).padStart(2,'0')}-${String(start.getDate()).padStart(2,'0')}`;
+        return [startStr, todayStr];
       }
       case 'month': {
-        const start = new Date(today.getFullYear(), today.getMonth(), 1);
-        return [start.toISOString().split('T')[0], today.toISOString().split('T')[0]];
+        return [`${y}-${String(m).padStart(2,'0')}-01`, todayStr];
       }
       case 'lastMonth': {
-        const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-        const end = new Date(today.getFullYear(), today.getMonth(), 0);
-        return [start.toISOString().split('T')[0], end.toISOString().split('T')[0]];
+        const prevStart = new Date(y, m - 2, 1);
+        const prevEnd = new Date(y, m - 1, 0);
+        const startStr = `${prevStart.getFullYear()}-${String(prevStart.getMonth()+1).padStart(2,'0')}-${String(prevStart.getDate()).padStart(2,'0')}`;
+        const endStr = `${prevEnd.getFullYear()}-${String(prevEnd.getMonth()+1).padStart(2,'0')}-${String(prevEnd.getDate()).padStart(2,'0')}`;
+        return [startStr, endStr];
       }
       case 'all': {
         return ['', ''];

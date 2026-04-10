@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import QuotaMatrixTable from '@/components/quota/QuotaMatrixTable';
+import QuotaStatusChanges from '@/components/quota/QuotaStatusChanges';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
@@ -44,7 +45,23 @@ export default function QuotaMatrix() {
   const [startDate, setStartDate] = useState(() => `${new Date().getFullYear()}-01-01`);
   const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
 
-  useEffect(() => { loadQuotasFromDB().then(setQuotas); }, []);
+  const [minProdThreshold, setMinProdThreshold] = useState('');
+  const [minCountThreshold, setMinCountThreshold] = useState('');
+
+  useEffect(() => {
+    loadQuotasFromDB().then(setQuotas);
+    base44.entities.AppSettings.filter({ key: 'quota_min_production_threshold' }).then(res => {
+      if (res.length > 0) setMinProdThreshold(res[0].value || '');
+    }).catch(() => {});
+    base44.entities.AppSettings.filter({ key: 'quota_min_count_threshold' }).then(res => {
+      if (res.length > 0) setMinCountThreshold(res[0].value || '');
+    }).catch(() => {});
+  }, []);
+
+  const minThresholdNum = parseFloat(minProdThreshold);
+  const hasMinThreshold = !isNaN(minThresholdNum) && minThresholdNum > 0;
+  const minCountNum = parseInt(minCountThreshold);
+  const hasMinCount = !isNaN(minCountNum) && minCountNum > 0;
 
   const { data: branches = [], isLoading: lb } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: lc } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
@@ -181,6 +198,23 @@ export default function QuotaMatrix() {
           isFilterMode={branchFilter !== 'all' || companyFilter !== 'all'}
         />
       </div>
+
+      {!loading && (
+        <div className="shrink-0 mt-2 rounded-lg border border-border bg-card px-3 py-2 max-h-[200px] overflow-auto">
+          <QuotaStatusChanges
+            filteredRecords={filteredRecords}
+            displayBranches={displayBranches}
+            displayCompanies={displayCompanies}
+            quotas={quotas}
+            getDashboardTypeName={getDashboardTypeName}
+            getPrimTRY={getPrimTRY}
+            minThresholdNum={minThresholdNum}
+            hasMinThreshold={hasMinThreshold}
+            minCountNum={minCountNum}
+            hasMinCount={hasMinCount}
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -50,9 +50,13 @@ export default function EmailAnalysis() {
       if (r.document_type !== 'Poliçe') return false;
       const typeName = (r.policy_type_name || '').toLocaleLowerCase('tr-TR');
       if (typeName.includes('trafik') || typeName.includes('dask')) return false;
-      // Şube bazlı filtreleme: admin tümünü görür, diğerleri sadece kendi şubesini
-      if (currentUser && currentUser.role !== 'admin' && currentUser.branch_id) {
-        if (r.branch_id !== currentUser.branch_id) return false;
+      // Şube bazlı filtreleme: admin ve Merkez tümünü görür, diğerleri sadece kendi şubesini
+      if (currentUser && currentUser.role !== 'admin') {
+        const userBranchId = currentUser.branch_id || currentUser.data?.branch_id;
+        const userBranchName = currentUser.branch_name || currentUser.data?.branch_name;
+        if (userBranchName !== 'MERKEZ' && userBranchId) {
+          if (r.branch_id !== userBranchId) return false;
+        }
       }
       if (statusFilter !== 'all' && r.extraction_status !== statusFilter) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;

@@ -17,9 +17,9 @@ export default function AiInsightsPanel({ record }) {
     setError(null);
     try {
       const dataStr = JSON.stringify(extractedData, null, 2);
-      const prompt = `Sen bir sigorta poliçe analiz uzmanısın. Aşağıdaki poliçe verilerini incele ve önemli bulguları, uyarıları ve dikkat edilmesi gereken noktaları belirle.
+      const prompt = `Sen bir sigorta poliçe analiz uzmanısın. Aşağıdaki poliçe verilerini incele ve TEK SEFERDE tüm bulguları çıkar.
 
-Poliçe Verileri:
+Poliçe Bilgileri:
 - Şirket: ${record.company_name || 'Belirtilmemiş'}
 - Tür: ${record.policy_type_name || 'Belirtilmemiş'}
 - Belge Türü: ${record.document_type || 'Belirtilmemiş'}
@@ -28,33 +28,21 @@ ${record.zeyil_type ? `- Zeyil Türü: ${record.zeyil_type}` : ''}
 Çıkarılan Veriler:
 ${dataStr}
 
-Lütfen şu kategorilerde analiz yap:
-1. "warnings" - Dikkat edilmesi gereken uyarılar (muafiyet, özel şartlar, kısıtlamalar, yüksek/düşük prim, eksik bilgiler)
-2. "info" - Bilgilendirme notları (genel değerlendirme, öne çıkan bilgiler)
-3. "ok" - Olumlu bulgular (tam ve tutarlı veriler)
+Aşağıdaki 3 kategoriyi analiz et:
+1. "warnings" - Uyarılar: muafiyet detayları, özel şartlar, kısıtlamalar, eksik/tutarsız bilgiler, yüksek/düşük prim, dikkat gerektiren maddeler
+2. "info" - Bilgilendirme: genel değerlendirme, öne çıkan bilgiler, poliçe kapsamı özeti
+3. "ok" - Olumlu bulgular: eksiksiz ve tutarlı veriler, iyi kapsam
 
-Her madde kısa ve öz olsun (1-2 cümle). Türkçe yanıt ver.`;
+Her madde kısa ve öz olsun (1-2 cümle). En az 1 warning ve 1 info olmalı. Türkçe yanıt ver.`;
 
       const result = await base44.integrations.Core.InvokeLLM({
         prompt,
         response_json_schema: {
           type: "object",
           properties: {
-            warnings: {
-              type: "array",
-              items: { type: "string" },
-              description: "Uyarılar ve dikkat edilmesi gereken noktalar"
-            },
-            info: {
-              type: "array",
-              items: { type: "string" },
-              description: "Bilgilendirme notları"
-            },
-            ok: {
-              type: "array",
-              items: { type: "string" },
-              description: "Olumlu bulgular"
-            }
+            warnings: { type: "array", items: { type: "string" } },
+            info: { type: "array", items: { type: "string" } },
+            ok: { type: "array", items: { type: "string" } }
           }
         }
       });

@@ -42,6 +42,7 @@ export default function EmailAnalysis() {
 
   const filteredRecords = useMemo(() => {
     return records.filter(r => {
+      if (r.document_type !== 'Poliçe') return false;
       if (statusFilter !== 'all' && r.extraction_status !== statusFilter) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
       if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;

@@ -266,6 +266,7 @@ export default function EmailAnalysis() {
           companies={companies}
           typeGroups={typeGroups}
           globalMainTypes={globalMainTypes}
+          hideEditableFields
           onClose={() => setSelectedRecord(null)}
           onRefresh={() => {}}
         />

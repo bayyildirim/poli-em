@@ -45,7 +45,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'kur', label: 'KUR', type: 'number', extraction_hint: 'Döviz kuru', is_required: true }
 ];
 
-export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], typeGroups = {}, globalMainTypes = [], isTemplateMode = false, onClose, onRefresh }) {
+export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], typeGroups = {}, globalMainTypes = [], isTemplateMode = false, hideEditableFields = false, onClose, onRefresh }) {
   const entityAPI = isTemplateMode ? base44.entities.PolicyTemplate : base44.entities.PolicyRecord;
   const [record, setRecord] = useState(initialRecord);
   const [isUpdatingType, setIsUpdatingType] = useState(false);
@@ -1232,20 +1232,22 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               </div>
             )}
             <div className={showPdf ? 'w-[30rem] xl:w-[34rem] shrink-0 overflow-y-auto space-y-5 pr-1' : 'space-y-5'}>
-              {renderEditableFields()}
-              <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl space-y-3">
-                <div className="flex items-center gap-2 text-purple-800">
-                  <BrainCircuit className="w-4 h-4" />
-                  <h3 className="font-semibold text-sm">Yapay Zekaya Özel Not</h3>
+              {!hideEditableFields && renderEditableFields()}
+              {!hideEditableFields && (
+                <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl space-y-3">
+                  <div className="flex items-center gap-2 text-purple-800">
+                    <BrainCircuit className="w-4 h-4" />
+                    <h3 className="font-semibold text-sm">Yapay Zekaya Özel Not</h3>
+                  </div>
+                  <Textarea value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} placeholder="Yapay zeka için özel talimat..." className="text-xs min-h-[80px] bg-white border-purple-200 resize-y" />
+                  <div className="flex justify-end">
+                    <Button size="sm" variant="outline" onClick={handleSaveAiPrompt} disabled={savingPrompt || aiPrompt === (record.ai_prompt || '')} className="h-7 text-xs bg-purple-600 hover:bg-purple-700 text-white border-transparent">
+                      {savingPrompt ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}
+                      Kaydet
+                    </Button>
+                  </div>
                 </div>
-                <Textarea value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} placeholder="Yapay zeka için özel talimat..." className="text-xs min-h-[80px] bg-white border-purple-200 resize-y" />
-                <div className="flex justify-end">
-                  <Button size="sm" variant="outline" onClick={handleSaveAiPrompt} disabled={savingPrompt || aiPrompt === (record.ai_prompt || '')} className="h-7 text-xs bg-purple-600 hover:bg-purple-700 text-white border-transparent">
-                    {savingPrompt ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}
-                    Kaydet
-                  </Button>
-                </div>
-              </div>
+              )}
             </div>
 
             {/* Right panel: Special Fields (Muafiyet, Özel Şartlar, Teminatlar) */}

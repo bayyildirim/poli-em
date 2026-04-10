@@ -1,75 +1,112 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { Mail, CheckCircle, XCircle, SkipForward, Loader2, Building2, GitBranch, TrendingUp, Search } from 'lucide-react';
-import EmailStatsCards from '@/components/email/EmailStatsCards';
-import EmailTable from '@/components/email/EmailTable';
-import EmailCharts from '@/components/email/EmailCharts';
+import { FileText, CheckCircle, AlertCircle, Clock, Loader2, Search, Eye } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import PolicyDetailModal from '@/components/PolicyDetailModal';
+import PolicyAnalysisStats from '@/components/analysis/PolicyAnalysisStats';
+import PolicyAnalysisCharts from '@/components/analysis/PolicyAnalysisCharts';
 
 export default function EmailAnalysis() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
+  const [branchFilter, setBranchFilter] = useState('all');
   const [dateRange, setDateRange] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [selectedRecord, setSelectedRecord] = useState(null);
+  const [typeGroups, setTypeGroups] = useState({});
+  const [globalMainTypes, setGlobalMainTypes] = useState([]);
 
-  const { data: logs = [], isLoading } = useQuery({
-    queryKey: ['emailLogs'],
-    queryFn: () => base44.entities.EmailLog.list('-created_date', 500),
+  const { data: records = [], isLoading } = useQuery({
+    queryKey: ['policyAnalysisRecords'],
+    queryFn: () => base44.entities.PolicyRecord.list('-created_date'),
   });
 
-  const filteredLogs = useMemo(() => {
-    return logs.filter(log => {
-      if (statusFilter !== 'all' && log.status !== statusFilter) return false;
-      if (companyFilter !== 'all' && log.company_name !== companyFilter) return false;
-      if (typeFilter !== 'all' && log.policy_type_name !== typeFilter) return false;
+  const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
+  const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
+  const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
+
+  useEffect(() => {
+    base44.auth.me().then(u => {
+      if (!u) return;
+      base44.entities.UserSettings.filter({ user_email: u.email, page: 'companies' }).then(settings => {
+        if (settings?.[0]?.type_groups) setTypeGroups(JSON.parse(settings[0].type_groups));
+      }).catch(() => {});
+    }).catch(() => {});
+  }, []);
+
+  const filteredRecords = useMemo(() => {
+    return records.filter(r => {
+      if (statusFilter !== 'all' && r.extraction_status !== statusFilter) return false;
+      if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
+      if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
+      if (typeFilter !== 'all' && r.policy_type_name !== typeFilter) return false;
       if (search) {
         const q = search.toLocaleLowerCase('tr-TR');
-        const searchable = [log.subject, log.company_name, log.sigortali, log.branch_name, log.file_name, log.policy_type_name].map(v => String(v || '').toLocaleLowerCase('tr-TR')).join(' ');
+        const searchable = [r.file_name, r.company_name, r.branch_name, r.policy_type_name, r.extracted_data?.adi_soyadi, r.extracted_data?.sigortali_adi, r.extracted_data?.plaka].map(v => String(v || '').toLocaleLowerCase('tr-TR')).join(' ');
         if (!searchable.includes(q)) return false;
       }
       if (dateRange !== 'all') {
-        const logDate = new Date(log.created_date);
+        const d = new Date(r.created_date);
         const now = new Date();
-        if (dateRange === 'today') {
-          if (logDate.toDateString() !== now.toDateString()) return false;
-        } else if (dateRange === 'week') {
-          const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-          if (logDate < weekAgo) return false;
-        } else if (dateRange === 'month') {
-          if (logDate.getMonth() !== now.getMonth() || logDate.getFullYear() !== now.getFullYear()) return false;
-        }
+        if (dateRange === 'today') { if (d.toDateString() !== now.toDateString()) return false; }
+        else if (dateRange === 'week') { if (d < new Date(now.getTime() - 7 * 86400000)) return false; }
+        else if (dateRange === 'month') { if (d.getMonth() !== now.getMonth() || d.getFullYear() !== now.getFullYear()) return false; }
       }
       return true;
     });
-  }, [logs, statusFilter, companyFilter, typeFilter, search, dateRange]);
+  }, [records, statusFilter, companyFilter, branchFilter, typeFilter, search, dateRange]);
 
-  const companies = useMemo(() => {
+  const uniqueTypes = useMemo(() => {
     const set = new Set();
-    logs.forEach(l => { if (l.company_name) set.add(l.company_name); });
+    records.forEach(r => { if (r.policy_type_name) set.add(r.policy_type_name); });
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'tr'));
-  }, [logs]);
+  }, [records]);
 
-  const policyTypes = useMemo(() => {
-    const set = new Set();
-    logs.forEach(l => { if (l.policy_type_name) set.add(l.policy_type_name); });
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'tr'));
-  }, [logs]);
+  const formatDate = (dateStr) => {
+    if (!dateStr) return '-';
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+
+  const getPrimTRY = (r) => {
+    const data = r.extracted_data || {};
+    let prim = 0;
+    if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
+    else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
+    const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
+    return prim * kur;
+  };
+
+  const formatPrim = (val) => {
+    if (!val) return '-';
+    return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
+  };
+
+  const statusConfig = {
+    completed: { label: 'Ok', className: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+    processing: { label: 'İşleniyor', className: 'bg-blue-100 text-blue-700 border-blue-200' },
+    pending: { label: 'Bekliyor', className: 'bg-amber-100 text-amber-700 border-amber-200' },
+    failed: { label: 'Hatalı', className: 'bg-red-100 text-red-700 border-red-200' },
+    pending_template: { label: 'Şablon', className: 'bg-orange-100 text-orange-700 border-orange-200' },
+    pending_type: { label: 'Tür Bek', className: 'bg-purple-100 text-purple-700 border-purple-200' },
+  };
 
   return (
     <div className="p-4 md:p-6 space-y-4 md:space-y-6 max-w-7xl mx-auto">
       <div>
-        <h1 className="text-xl md:text-3xl font-extrabold text-foreground tracking-tight">Analiz Mail</h1>
-        <p className="text-muted-foreground text-xs md:text-sm mt-0.5">Gönderilen ve atlanan mail bildirimleri analizi</p>
+        <h1 className="text-xl md:text-3xl font-extrabold text-foreground tracking-tight">Poliçe Analiz</h1>
+        <p className="text-muted-foreground text-xs md:text-sm mt-0.5">Tüm poliçe kayıtlarının analizi ve detaylı inceleme</p>
       </div>
 
-      <EmailStatsCards logs={logs} loading={isLoading} />
+      <PolicyAnalysisStats records={records} loading={isLoading} getPrimTRY={getPrimTRY} />
 
-      <EmailCharts logs={logs} loading={isLoading} />
+      <PolicyAnalysisCharts records={records} loading={isLoading} />
 
       {/* Filters */}
       <Card className="border-0 shadow-sm">
@@ -77,50 +114,41 @@ export default function EmailAnalysis() {
           <div className="flex flex-wrap gap-3">
             <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Ara... (şirket, sigortalı, konu)"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                className="pl-9"
-              />
+              <Input placeholder="Ara... (şirket, sigortalı, plaka)" value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-36">
-                <SelectValue />
-              </SelectTrigger>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tüm Durumlar</SelectItem>
-                <SelectItem value="sent">Gönderildi</SelectItem>
-                <SelectItem value="skipped">Atlandı</SelectItem>
-                <SelectItem value="failed">Hata</SelectItem>
+                <SelectItem value="completed">Tamamlanan</SelectItem>
+                <SelectItem value="pending">Bekleyen</SelectItem>
+                <SelectItem value="processing">İşleniyor</SelectItem>
+                <SelectItem value="failed">Hatalı</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={branchFilter} onValueChange={setBranchFilter}>
+              <SelectTrigger className="w-40"><SelectValue placeholder="Şube" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Şubeler</SelectItem>
+                {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={companyFilter} onValueChange={setCompanyFilter}>
-              <SelectTrigger className="w-44">
-                <SelectValue placeholder="Şirket" />
-              </SelectTrigger>
+              <SelectTrigger className="w-44"><SelectValue placeholder="Şirket" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tüm Şirketler</SelectItem>
-                {companies.map(c => (
-                  <SelectItem key={c} value={c}>{c}</SelectItem>
-                ))}
+                {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="w-44">
-                <SelectValue placeholder="Tür" />
-              </SelectTrigger>
+              <SelectTrigger className="w-44"><SelectValue placeholder="Tür" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tüm Türler</SelectItem>
-                {policyTypes.map(t => (
-                  <SelectItem key={t} value={t}>{t}</SelectItem>
-                ))}
+                {uniqueTypes.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={dateRange} onValueChange={setDateRange}>
-              <SelectTrigger className="w-36">
-                <SelectValue />
-              </SelectTrigger>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tüm Zamanlar</SelectItem>
                 <SelectItem value="today">Bugün</SelectItem>
@@ -132,7 +160,100 @@ export default function EmailAnalysis() {
         </CardContent>
       </Card>
 
-      <EmailTable logs={filteredLogs} loading={isLoading} />
+      {/* Table */}
+      <Card className="border-0 shadow-sm">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm md:text-lg font-bold tracking-tight flex items-center gap-2">
+            <FileText className="w-5 h-5 text-primary" />
+            Poliçe Kayıtları ({filteredRecords.length})
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="px-0 pb-0">
+          {isLoading ? (
+            <div className="py-16 flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+          ) : filteredRecords.length === 0 ? (
+            <div className="py-12 text-center text-muted-foreground text-sm">Kayıt bulunamadı</div>
+          ) : (
+            <>
+              {/* Mobile */}
+              <div className="md:hidden space-y-2 px-4 pb-4">
+                {filteredRecords.slice(0, 50).map(r => {
+                  const sc = statusConfig[r.extraction_status] || statusConfig.pending;
+                  return (
+                    <div key={r.id} className="p-3 border border-border rounded-lg cursor-pointer active:bg-muted/50" onClick={() => setSelectedRecord(r)}>
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <p className="text-sm font-semibold truncate flex-1">{r.company_name || '-'}</p>
+                        <Badge className={sc.className + ' text-[10px]'}>{sc.label}</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">{r.extracted_data?.adi_soyadi || r.extracted_data?.sigortali_adi || '-'} • {r.policy_type_name || '-'}</p>
+                      <div className="flex items-center justify-between mt-2">
+                        <span className="text-xs text-muted-foreground">{formatDate(r.created_date)}</span>
+                        <span className="text-xs font-bold text-primary">{formatPrim(getPrimTRY(r))}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b-2 border-border">
+                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Tarih</th>
+                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Durum</th>
+                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Şirket</th>
+                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Şube</th>
+                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Tür</th>
+                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Sigortalı</th>
+                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Plaka</th>
+                      <th className="py-3 px-4 text-right text-xs font-bold text-muted-foreground uppercase">Prim</th>
+                      <th className="py-3 px-4 text-center text-xs font-bold text-muted-foreground uppercase">İncele</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/40">
+                    {filteredRecords.slice(0, 200).map(r => {
+                      const sc = statusConfig[r.extraction_status] || statusConfig.pending;
+                      const data = r.extracted_data || {};
+                      const sigortali = data.adi_soyadi || data.sigortali_adi || data.ad_soyad || '-';
+                      const plaka = data.plaka || data.arac_plaka || '-';
+                      return (
+                        <tr key={r.id} className="hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => setSelectedRecord(r)}>
+                          <td className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">{formatDate(r.created_date)}</td>
+                          <td className="py-3 px-4"><Badge className={sc.className + ' text-[10px]'}>{sc.label}</Badge></td>
+                          <td className="py-3 px-4 font-semibold">{r.company_name || '-'}</td>
+                          <td className="py-3 px-4 text-muted-foreground">{r.branch_name || '-'}</td>
+                          <td className="py-3 px-4">{r.policy_type_name || '-'}</td>
+                          <td className="py-3 px-4">{sigortali}</td>
+                          <td className="py-3 px-4 font-mono text-xs">{plaka}</td>
+                          <td className="py-3 px-4 text-right font-bold tabular-nums text-primary">{formatPrim(getPrimTRY(r))}</td>
+                          <td className="py-3 px-4 text-center">
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setSelectedRecord(r); }}>
+                              <Eye className="w-3.5 h-3.5" />
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {selectedRecord && (
+        <PolicyDetailModal
+          record={selectedRecord}
+          policyTypes={policyTypes}
+          companies={companies}
+          typeGroups={typeGroups}
+          globalMainTypes={globalMainTypes}
+          onClose={() => setSelectedRecord(null)}
+          onRefresh={() => {}}
+        />
+      )}
     </div>
   );
 }

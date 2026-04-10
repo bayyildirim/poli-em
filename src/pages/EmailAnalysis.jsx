@@ -217,7 +217,7 @@ export default function EmailAnalysis() {
                       const sc = statusConfig[r.extraction_status] || statusConfig.pending;
                       const data = r.extracted_data || {};
                       const sigortali = data.adi_soyadi || data.sigortali_adi || data.ad_soyad || '-';
-                      const plaka = data.plaka || data.arac_plaka || '-';
+                      const plaka = (data.plaka || data.arac_plaka || '-').replace(/\s+/g, '');
                       return (
                         <tr key={r.id} className="hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => setSelectedRecord(r)}>
                           <td className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">{formatDate(r.created_date)}</td>

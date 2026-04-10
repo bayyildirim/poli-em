@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
+import AiInsightsPanel from '@/components/AiInsightsPanel';
 
 const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği'];
 
@@ -1231,9 +1232,10 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 <iframe src={browserPdfViewerUrl || pdfUrl} className="w-full h-full rounded-lg border border-border bg-white" title="Poliçe PDF" />
               </div>
             )}
-            {!hideEditableFields && (
+            {!hideEditableFields ? (
               <div className={showPdf ? 'w-[30rem] xl:w-[34rem] shrink-0 overflow-y-auto space-y-5 pr-1' : 'space-y-5'}>
                 {renderEditableFields()}
+                <AiInsightsPanel record={record} />
                 <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl space-y-3">
                   <div className="flex items-center gap-2 text-purple-800">
                     <BrainCircuit className="w-4 h-4" />
@@ -1247,6 +1249,10 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     </Button>
                   </div>
                 </div>
+              </div>
+            ) : (
+              <div className={showPdf ? 'w-[24rem] shrink-0 overflow-y-auto space-y-4 pr-1' : 'space-y-4'}>
+                <AiInsightsPanel record={record} />
               </div>
             )}
 

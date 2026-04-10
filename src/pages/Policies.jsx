@@ -1603,11 +1603,12 @@ export default function Policies() {
                         const isTanzimColumn = group.subColumns.some(sc => sc.includes('tanzim'));
                         const isBaslangicColumn = !isTanzimColumn && group.subColumns.some(sc => sc.includes('baslangic') || sc.includes('başlang'));
                         const isZeyilNoColumn = !isTanzimColumn && !isBaslangicColumn && group.subColumns.some(sc => sc.includes('zeyil_no'));
+                        const isPlakaColumn = group.subColumns.some(sc => sc.includes('plaka'));
                         const isWideColumn = isTanzimColumn || isZeyilNoColumn;
                         return (
                           <td key={group.label} className={`py-1.5 px-1 md:py-2 md:px-2 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'} ${isZeyilNoColumn ? 'max-w-[30px]' : ''} ${isAutoAssigned ? 'bg-yellow-50' : ''}`}>
                             <span
-                              className={`block pr-0.5 break-words line-clamp-2 ${isPrimGroup && displayValue !== '—' ? `font-semibold text-[11px] md:text-xs lg:text-sm md:text-right ${isDovizli ? 'text-blue-600' : 'text-slate-900'}` : 'text-[10px] md:text-[11px] lg:text-xs'} ${isAutoAssigned ? 'text-yellow-700 font-semibold' : !isPrimGroup && values.length === 0 ? "text-slate-400" : !isPrimGroup ? "text-slate-700" : ""}`}
+                              className={`block pr-0.5 break-words line-clamp-2 ${isPlakaColumn ? 'font-mono tracking-wider' : ''} ${isPrimGroup && displayValue !== '—' ? `font-semibold text-[11px] md:text-xs lg:text-sm md:text-right ${isDovizli ? 'text-blue-600' : 'text-slate-900'}` : 'text-[10px] md:text-[11px] lg:text-xs'} ${isAutoAssigned ? 'text-yellow-700 font-semibold' : !isPrimGroup && values.length === 0 ? "text-slate-400" : !isPrimGroup ? "text-slate-700" : ""}`}
                               title={isAutoAssigned ? 'Otomatik atandı — kontrol edin' : values.length > 0 ? String(values[0]) : undefined}
                             >
                               {isAutoAssigned && '⚠️ '}{displayValue}

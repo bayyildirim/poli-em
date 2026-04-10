@@ -121,6 +121,12 @@ export default function Policies() {
   const [filterEndDate, setFilterEndDate] = useState(initialFilters.endDate);
   const [filterFolder, setFilterFolder] = useState(initialFilters.folder || 'all');
   const [filterZeyilNo, setFilterZeyilNo] = useState(initialFilters.zeyilNo || 'all');
+  const [filterDatePreset, setFilterDatePreset] = useState(() => {
+    if (!initialFilters.startDate) return 'all';
+    const todayStr = new Date().toISOString().split('T')[0];
+    if (initialFilters.startDate === todayStr && initialFilters.endDate === todayStr) return 'today';
+    return 'custom';
+  });
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
@@ -1080,21 +1086,23 @@ export default function Policies() {
                {MONTHS_TR.map((m, i) => <SelectItem key={i} value={String(i)}>{m}</SelectItem>)}
              </SelectContent>
             </Select>
-            <Select value={filterStartDate ? 'custom' : 'all'} onValueChange={(val) => {
-              const [start, end] = getDateRange(val);
-              applyDateRange(start, end);
-            }}>
-              <SelectTrigger className="w-40">
-                <SelectValue placeholder="Tarih Aralığı" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tüm Tarihler</SelectItem>
-                <SelectItem value="today">Bugün</SelectItem>
-                <SelectItem value="week">Son 7 Gün</SelectItem>
-                <SelectItem value="month">Bu Ay</SelectItem>
-                <SelectItem value="lastMonth">Geçen Ay</SelectItem>
-              </SelectContent>
-            </Select>
+            <Select value={filterDatePreset} onValueChange={(val) => {
+               setFilterDatePreset(val);
+               const [start, end] = getDateRange(val);
+               applyDateRange(start, end);
+             }}>
+               <SelectTrigger className="w-40">
+                 <SelectValue placeholder="Tarih Aralığı" />
+               </SelectTrigger>
+               <SelectContent>
+                 <SelectItem value="all">Tüm Tarihler</SelectItem>
+                 <SelectItem value="today">Bugün</SelectItem>
+                 <SelectItem value="week">Son 7 Gün</SelectItem>
+                 <SelectItem value="month">Bu Ay</SelectItem>
+                 <SelectItem value="lastMonth">Geçen Ay</SelectItem>
+                 {filterDatePreset === 'custom' && <SelectItem value="custom">Özel Aralık</SelectItem>}
+               </SelectContent>
+             </Select>
             <Select value={filterBranch} onValueChange={setFilterBranch}>
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="Şube" />

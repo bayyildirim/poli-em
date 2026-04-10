@@ -127,6 +127,10 @@ export default function Policies() {
     if (initialFilters.startDate === todayStr && initialFilters.endDate === todayStr) return 'today';
     return 'custom';
   });
+  const [filterDateField, setFilterDateField] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('dateField') || 'created';
+  });
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
@@ -679,10 +683,18 @@ export default function Policies() {
       }
       if (filterAudit === 'suspicious_zeyil' && !suspiciousZeyilIds.has(r.id)) return false;
       if (filterYear !== 'all' || filterMonth !== 'all' || filterStartDate || filterEndDate) {
-        const d = r.created_date ? new Date(r.created_date) : null;
+        let d = null;
+        if (filterDateField === 'tanzim') {
+          const data = r.extracted_data || {};
+          const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || '';
+          if (dateStr) { const parsed = new Date(dateStr); if (!isNaN(parsed.getTime())) d = parsed; }
+        } else {
+          d = r.created_date ? new Date(r.created_date) : null;
+        }
         if (!d) return false;
-        // Convert to Turkey timezone string (YYYY-MM-DD) for correct local date comparison
-        const localDateStr = d.toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+        const localDateStr = filterDateField === 'tanzim'
+          ? d.toISOString().split('T')[0]
+          : d.toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
         const localDate = new Date(localDateStr + 'T00:00:00');
         if (filterYear !== 'all' && localDate.getFullYear() !== Number(filterYear)) return false;
         if (filterMonth !== 'all' && localDate.getMonth() !== Number(filterMonth)) return false;
@@ -743,14 +755,15 @@ export default function Policies() {
     if (filterEndDate) params.set('endDate', filterEndDate);
     if (filterFolder !== 'all') params.set('folder', filterFolder);
     if (filterZeyilNo !== 'all') params.set('zeyilNo', filterZeyilNo);
+    if (filterDateField !== 'created') params.set('dateField', filterDateField);
     const qs = params.toString();
     const newUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
     window.history.replaceState(null, '', newUrl);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder, filterZeyilNo]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate, filterFolder, filterZeyilNo]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField]);
 
   // Sayfa değişince seçimleri temizle
   useEffect(() => {
@@ -1086,6 +1099,15 @@ export default function Policies() {
                {MONTHS_TR.map((m, i) => <SelectItem key={i} value={String(i)}>{m}</SelectItem>)}
              </SelectContent>
             </Select>
+            <Select value={filterDateField} onValueChange={setFilterDateField}>
+               <SelectTrigger className="w-36">
+                 <SelectValue />
+               </SelectTrigger>
+               <SelectContent>
+                 <SelectItem value="created">Eklenme Tarihi</SelectItem>
+                 <SelectItem value="tanzim">Tanzim Tarihi</SelectItem>
+               </SelectContent>
+             </Select>
             <Select value={filterDatePreset} onValueChange={(val) => {
                setFilterDatePreset(val);
                const [start, end] = getDateRange(val);

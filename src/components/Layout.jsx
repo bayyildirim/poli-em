@@ -41,7 +41,7 @@ const navItems = [
   { to: '/reports', label: 'Raporlar', icon: BarChart3, roles: ['admin'] },
   { to: '/changelog', label: 'Değişiklikler', icon: History, roles: ['admin'] },
   { to: '/watcher', label: 'Klasör İzleme', icon: FolderOpen, roles: ['admin'] },
-  { to: '/email-analysis', label: 'Poliçe Analiz', icon: BarChart3, roles: ['admin'] },
+  { to: '/email-analysis', label: 'Poliçe Analiz', icon: BarChart3, roles: ['admin', 'operator', 'user', 'viewer'] },
 ];
 
 export default function Layout() {
@@ -52,9 +52,9 @@ export default function Layout() {
   useEffect(() => {
     base44.auth.me().then((u) => {
       setUser(u);
-      // Admin olmayan kullanıcıları ana sayfadan Kota Matrisi'ne yönlendir
+      // Admin olmayan kullanıcıları ana sayfadan Poliçe Analiz'e yönlendir
       if (u && u.role !== 'admin' && window.location.pathname === '/') {
-        navigate('/quota-matrix', { replace: true });
+        navigate('/email-analysis', { replace: true });
       }
     }).catch(() => {});
   }, []);

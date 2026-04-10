@@ -3,13 +3,23 @@ import { base44 } from '@/api/base44Client';
 import { BrainCircuit, AlertTriangle, Info, CheckCircle, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-export default function AiInsightsPanel({ record }) {
+export default function AiInsightsPanel({ record, onRecordUpdate }) {
   const [insights, setInsights] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   const extractedData = record?.extracted_data || {};
   const hasData = Object.keys(extractedData).some(k => !k.startsWith('_') && extractedData[k] != null && extractedData[k] !== '');
+
+  // Kayıtlı analiz varsa yükle
+  useEffect(() => {
+    const saved = record?.extracted_data?._ai_insights;
+    if (saved) {
+      setInsights(saved);
+    } else {
+      setInsights(null);
+    }
+  }, [record?.id, record?.extracted_data?._ai_insights]);
 
   const analyze = async () => {
     if (!hasData) return;
@@ -48,14 +58,19 @@ Her madde kısa ve öz olsun (1-2 cümle). En az 1 warning ve 1 info olmalı. T�
       });
 
       setInsights(result);
+
+      // Sonucu entity'ye kaydet
+      if (record?.id) {
+        const newData = { ...record.extracted_data, _ai_insights: result };
+        await base44.entities.PolicyRecord.update(record.id, { extracted_data: newData });
+        if (onRecordUpdate) onRecordUpdate({ ...record, extracted_data: newData });
+      }
     } catch (e) {
       setError(e.message || 'Analiz yapılamadı');
     } finally {
       setLoading(false);
     }
   };
-
-  // Otomatik çalışmaz, sadece kullanıcı butona tıklayınca çalışır
 
   if (!hasData) return null;
 
@@ -74,7 +89,7 @@ Her madde kısa ve öz olsun (1-2 cümle). En az 1 warning ve 1 info olmalı. T�
           disabled={loading}
         >
           <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-          Yenile
+          {insights ? 'Yenile' : 'Analiz Et'}
         </Button>
       </div>
 
@@ -87,6 +102,10 @@ Her madde kısa ve öz olsun (1-2 cümle). En az 1 warning ve 1 info olmalı. T�
 
       {error && (
         <p className="text-xs text-red-600 bg-red-50 p-2 rounded">{error}</p>
+      )}
+
+      {!insights && !loading && !error && (
+        <p className="text-xs text-purple-600/70 text-center py-2">Analiz başlatmak için butona tıklayın</p>
       )}
 
       {insights && !loading && (

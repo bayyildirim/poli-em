@@ -1605,6 +1605,16 @@ export default function Policies() {
                         const isZeyilNoColumn = !isTanzimColumn && !isBaslangicColumn && group.subColumns.some(sc => sc.includes('zeyil_no'));
                         const isPlakaColumn = group.subColumns.some(sc => sc.includes('plaka'));
                         const isWideColumn = isTanzimColumn || isZeyilNoColumn;
+
+                        // Normalize plaka: always "XX XXX 000" format
+                        if (isPlakaColumn && displayValue !== '—' && values.length > 0) {
+                          const raw = String(values[0]).replace(/[\s-]+/g, '').toUpperCase();
+                          // Match Turkish plate: 2-digit city + 1-3 letters + 2-4 digits
+                          const m = raw.match(/^(\d{2})([A-ZÇĞİÖŞÜ]{1,3})(\d{2,4})$/);
+                          if (m) {
+                            displayValue = `${m[1]} ${m[2]} ${m[3]}`;
+                          }
+                        }
                         return (
                           <td key={group.label} className={`py-1.5 px-1 md:py-2 md:px-2 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'} ${isZeyilNoColumn ? 'max-w-[30px]' : ''} ${isAutoAssigned ? 'bg-yellow-50' : ''}`}>
                             <span

@@ -226,7 +226,7 @@ export default function EmailAnalysis() {
                           <td className="py-3 px-4 text-muted-foreground">{r.branch_name || '-'}</td>
                           <td className="py-3 px-4">{r.policy_type_name || '-'}</td>
                           <td className="py-3 px-4">{sigortali}</td>
-                          <td className="py-3 px-4 font-mono text-base font-extrabold tracking-wide">{plaka}</td>
+                          <td className="py-3 px-4 font-inter text-base font-extrabold tracking-wide">{plaka}</td>
                           <td className="py-3 px-4 text-right font-bold tabular-nums text-primary">{formatPrim(getPrimTRY(r))}</td>
                           <td className="py-3 px-4 text-center">
                             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setSelectedRecord(r); }}>

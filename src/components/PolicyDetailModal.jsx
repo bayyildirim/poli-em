@@ -1235,7 +1235,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             {!hideEditableFields ? (
               <div className={showPdf ? 'w-[30rem] xl:w-[34rem] shrink-0 overflow-y-auto space-y-5 pr-1' : 'space-y-5'}>
                 {renderEditableFields()}
-                <AiInsightsPanel record={record} />
+                <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} />
                 <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl space-y-3">
                   <div className="flex items-center gap-2 text-purple-800">
                     <BrainCircuit className="w-4 h-4" />
@@ -1252,47 +1252,10 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               </div>
             ) : (
               <div className={showPdf ? 'w-[24rem] shrink-0 overflow-y-auto space-y-4 pr-1' : 'space-y-4'}>
-                <AiInsightsPanel record={record} />
+                <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} />
               </div>
             )}
 
-            {/* Right panel: Special Fields (Muafiyet, Özel Şartlar, Teminatlar) */}
-            {(() => {
-              const hasAnySpecial = SPECIAL_GROUPS.some(group => {
-                const groupKeys = [...group.keys];
-                return groupKeys.some(k => record.extracted_data?.[k]);
-              });
-              if (!hasAnySpecial) return null;
-              return (
-                <div className={hideEditableFields ? 'flex-1 overflow-y-auto space-y-4 pr-1' : 'w-[28rem] xl:w-[32rem] shrink-0 overflow-y-auto space-y-4 pr-1'}>
-                  <h3 className="font-bold text-sm text-muted-foreground uppercase tracking-wide">Özel Alanlar</h3>
-                  <div className={hideEditableFields ? 'grid grid-cols-1 lg:grid-cols-2 gap-4' : 'space-y-4'}>
-                  {SPECIAL_GROUPS.map(group => {
-                    const groupKeys = [...group.keys];
-                    const groupValue = groupKeys.reduce((found, k) => found || record.extracted_data?.[k], null);
-                    if (!groupValue) return null;
-                    const colorKey = group.id === 'muafiyet' ? 'amber' : group.id === 'ozel_sartlar' ? 'blue' : 'emerald';
-                    const colorMap = {
-                      amber: { border: 'border-amber-300', bg: 'bg-amber-50', icon: 'text-amber-700', title: 'text-amber-800' },
-                      blue: { border: 'border-blue-300', bg: 'bg-blue-50', icon: 'text-blue-700', title: 'text-blue-800' },
-                      emerald: { border: 'border-emerald-300', bg: 'bg-emerald-50', icon: 'text-emerald-700', title: 'text-emerald-800' },
-                    };
-                    const c = colorMap[colorKey];
-                    const Icon = group.icon;
-                    return (
-                      <div key={group.id} className={`border-2 ${c.border} ${c.bg} rounded-lg p-4 space-y-3`}>
-                        <div className="flex items-center gap-2 mb-1">
-                          <Icon className={`w-4 h-4 ${c.icon}`} />
-                          <span className={`text-sm font-bold ${c.title}`}>{group.label}</span>
-                        </div>
-                        {formatSpecialContent(groupValue, colorKey)}
-                      </div>
-                    );
-                  })}
-                  </div>
-                </div>
-              );
-            })()}
           </div>
         </DialogContent>
       </Dialog>

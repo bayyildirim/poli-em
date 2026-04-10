@@ -662,7 +662,12 @@ Kurallar:
         combinedResponseProperties.kur = { type: 'number', description: 'Döviz kuru' };
       }
 
-      console.log('[COMBINED] Tek LLM çağrısı: tespit + çıkarım, alan sayısı:', Object.keys(combinedResponseProperties).length);
+      // AI Insights alanlarını ekle — tek seferde uyarılar, bilgi ve olumlu bulgular da çıkar
+      combinedResponseProperties._ai_warnings = { type: 'array', items: { type: 'string' }, description: 'Poliçedeki uyarılar: muafiyet detayları, eksik/tutarsız bilgiler, dikkat gerektiren maddeler. En az 1 madde. Türkçe.' };
+      combinedResponseProperties._ai_info = { type: 'array', items: { type: 'string' }, description: 'Bilgilendirme: genel değerlendirme, öne çıkan bilgiler, poliçe kapsamı özeti. En az 1 madde. Türkçe.' };
+      combinedResponseProperties._ai_ok = { type: 'array', items: { type: 'string' }, description: 'Olumlu bulgular: eksiksiz ve tutarlı veriler, iyi kapsam. Türkçe.' };
+
+      console.log('[COMBINED] Tek LLM çağrısı: tespit + çıkarım + AI insights, alan sayısı:', Object.keys(combinedResponseProperties).length);
 
       const combinedResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
         prompt: combinedPrompt,
@@ -693,6 +698,20 @@ Kurallar:
       delete extractionData.company_name;
       delete extractionData.policy_type_name;
       delete extractionData.document_title;
+
+      // AI Insights'ı ayır ve _ai_insights olarak sakla
+      const aiInsights = {
+        warnings: extractionData._ai_warnings || [],
+        info: extractionData._ai_info || [],
+        ok: extractionData._ai_ok || [],
+        muafiyet: extractionData.muafiyet || '',
+        ozel_sartlar: extractionData.ozel_sartlar || '',
+        teminatlar: extractionData.teminatlar || ''
+      };
+      delete extractionData._ai_warnings;
+      delete extractionData._ai_info;
+      delete extractionData._ai_ok;
+      extractionData._ai_insights = aiInsights;
 
       // Resolve company
       if (detectionResult.company_id) {
@@ -1343,6 +1362,11 @@ Kurallar:
       responseProperties.description = { type: 'string', description: 'Başlık alanında gerçekten yazan metin; başlıkta olmayan hiçbir ek ibare eklenmez' };
     }
 
+    // AI Insights alanlarını standart akışa da ekle
+    responseProperties._ai_warnings = { type: 'array', items: { type: 'string' }, description: 'Poliçedeki uyarılar: muafiyet detayları, eksik/tutarsız bilgiler, dikkat gerektiren maddeler. En az 1 madde. Türkçe.' };
+    responseProperties._ai_info = { type: 'array', items: { type: 'string' }, description: 'Bilgilendirme: genel değerlendirme, öne çıkan bilgiler, poliçe kapsamı özeti. En az 1 madde. Türkçe.' };
+    responseProperties._ai_ok = { type: 'array', items: { type: 'string' }, description: 'Olumlu bulgular: eksiksiz ve tutarlı veriler, iyi kapsam. Türkçe.' };
+
     console.log('[SCHEMA] Extracted fields:', Object.keys(properties).length, 'Properties:', Object.keys(responseProperties).length);
 
     const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
@@ -1361,9 +1385,23 @@ Kurallar:
       throw new Error('LLM veri çıkaramadı - boş yanıt döndü');
     }
 
+    // AI Insights'ı ayır
+    const stdAiInsights = {
+      warnings: result._ai_warnings || [],
+      info: result._ai_info || [],
+      ok: result._ai_ok || [],
+      muafiyet: result.muafiyet || existingData.muafiyet || '',
+      ozel_sartlar: result.ozel_sartlar || existingData.ozel_sartlar || '',
+      teminatlar: result.teminatlar || existingData.teminatlar || ''
+    };
+    delete result._ai_warnings;
+    delete result._ai_info;
+    delete result._ai_ok;
+
     const mergedData = {
       ...existingData,
-      ...result
+      ...result,
+      _ai_insights: stdAiInsights
     };
     
     console.log('[MERGED DATA]', JSON.stringify(mergedData));

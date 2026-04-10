@@ -68,21 +68,27 @@ export default function Policies() {
   const [loading, setLoading] = useState(true);
   const getInitialFilters = () => {
     const params = new URLSearchParams(window.location.search);
+    const hasUrlParams = params.toString().length > 0;
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem('policiesFilters') || '{}'); } catch {}
+    const get = (key, def) => hasUrlParams ? (params.get(key) || def) : (saved[key] || def);
     return {
-      search: params.get('search') || '',
-      branch: params.get('branch') || 'all',
-      company: params.get('company') || 'all',
-      type: params.get('type') || 'all',
-      status: params.get('status') || 'all',
-      year: params.get('year') || 'all',
-      month: params.get('month') || 'all',
-      documentType: params.get('documentType') || 'all',
-      zeyil: params.get('zeyil') || 'all',
-      audit: params.get('audit') || 'all',
-      startDate: params.get('startDate') || '',
-      endDate: params.get('endDate') || '',
-      folder: params.get('folder') || 'all',
-      zeyilNo: params.get('zeyilNo') || 'all',
+      search: get('search', ''),
+      branch: get('branch', 'all'),
+      company: get('company', 'all'),
+      type: get('type', 'all'),
+      status: get('status', 'all'),
+      year: get('year', 'all'),
+      month: get('month', 'all'),
+      documentType: get('documentType', 'all'),
+      zeyil: get('zeyil', 'all'),
+      audit: get('audit', 'all'),
+      startDate: get('startDate', ''),
+      endDate: get('endDate', ''),
+      folder: get('folder', 'all'),
+      zeyilNo: get('zeyilNo', 'all'),
+      dateField: get('dateField', 'created'),
+      datePreset: get('datePreset', 'all'),
     };
   };
   const initialFilters = getInitialFilters();
@@ -122,15 +128,13 @@ export default function Policies() {
   const [filterFolder, setFilterFolder] = useState(initialFilters.folder || 'all');
   const [filterZeyilNo, setFilterZeyilNo] = useState(initialFilters.zeyilNo || 'all');
   const [filterDatePreset, setFilterDatePreset] = useState(() => {
+    if (initialFilters.datePreset && initialFilters.datePreset !== 'all') return initialFilters.datePreset;
     if (!initialFilters.startDate) return 'all';
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
     if (initialFilters.startDate === todayStr && initialFilters.endDate === todayStr) return 'today';
     return 'custom';
   });
-  const [filterDateField, setFilterDateField] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get('dateField') || 'created';
-  });
+  const [filterDateField, setFilterDateField] = useState(initialFilters.dateField || 'created');
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
@@ -738,8 +742,17 @@ export default function Policies() {
   const endIndex = startIndex + pageSize;
   const filteredAndSorted = allFilteredAndSorted.slice(startIndex, endIndex);
 
-  // Filtreler değiştiğinde URL'yi güncelle
+  // Filtreler değiştiğinde URL ve localStorage güncelle
   useEffect(() => {
+    const filterState = {
+      search, branch: filterBranch, company: filterCompany, type: filterType,
+      status: filterStatus, year: filterYear, month: filterMonth,
+      documentType: filterDocumentType, zeyil: filterZeyil, audit: filterAudit,
+      startDate: filterStartDate, endDate: filterEndDate, folder: filterFolder,
+      zeyilNo: filterZeyilNo, dateField: filterDateField, datePreset: filterDatePreset,
+    };
+    try { localStorage.setItem('policiesFilters', JSON.stringify(filterState)); } catch {}
+
     const params = new URLSearchParams();
     if (search) params.set('search', search);
     if (filterBranch !== 'all') params.set('branch', filterBranch);
@@ -759,7 +772,7 @@ export default function Policies() {
     const qs = params.toString();
     const newUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
     window.history.replaceState(null, '', newUrl);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDatePreset]);
 
   useEffect(() => {
     setCurrentPage(1);

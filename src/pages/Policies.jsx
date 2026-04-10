@@ -675,31 +675,17 @@ export default function Policies() {
       if (filterYear !== 'all' || filterMonth !== 'all' || filterStartDate || filterEndDate) {
         const d = r.created_date ? new Date(r.created_date) : null;
         if (!d) return false;
-        if (filterYear !== 'all' && d.getFullYear() !== Number(filterYear)) return false;
-        if (filterMonth !== 'all' && d.getMonth() !== Number(filterMonth)) return false;
+        // Convert to Turkey timezone string (YYYY-MM-DD) for correct local date comparison
+        const localDateStr = d.toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+        const localDate = new Date(localDateStr + 'T00:00:00');
+        if (filterYear !== 'all' && localDate.getFullYear() !== Number(filterYear)) return false;
+        if (filterMonth !== 'all' && localDate.getMonth() !== Number(filterMonth)) return false;
         if (filterStartDate) {
-          const start = new Date(filterStartDate);
-          if (d < start) return false;
+          if (localDateStr < filterStartDate) return false;
         }
         if (filterEndDate) {
-          const end = new Date(filterEndDate);
-          end.setHours(23, 59, 59, 999);
-          if (d > end) return false;
+          if (localDateStr > filterEndDate) return false;
         }
-      }
-      if (search) {
-        const s = search.toLowerCase();
-        const data = r.extracted_data || {};
-        const matchedInData = Object.values(data).some(v =>
-          String(v).toLowerCase().includes(s)
-        );
-        if (
-          !r.file_name?.toLowerCase().includes(s) &&
-          !r.branch_name?.toLowerCase().includes(s) &&
-          !r.company_name?.toLowerCase().includes(s) &&
-          !r.policy_type_name?.toLowerCase().includes(s) &&
-          !matchedInData
-        ) return false;
       }
       return true;
     })

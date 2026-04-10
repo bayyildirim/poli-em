@@ -1606,19 +1606,14 @@ export default function Policies() {
                         const isPlakaColumn = group.subColumns.some(sc => sc.includes('plaka'));
                         const isWideColumn = isTanzimColumn || isZeyilNoColumn;
 
-                        // Normalize plaka: always "XX XXX 000" format
+                        // Normalize plaka: strip all whitespace
                         if (isPlakaColumn && displayValue !== '—' && values.length > 0) {
-                          const raw = String(values[0]).replace(/[\s-]+/g, '').toUpperCase();
-                          // Match Turkish plate: 2-digit city + 1-3 letters + 2-4 digits
-                          const m = raw.match(/^(\d{2})([A-ZÇĞİÖŞÜ]{1,3})(\d{2,4})$/);
-                          if (m) {
-                            displayValue = `${m[1]} ${m[2]} ${m[3]}`;
-                          }
+                          displayValue = String(values[0]).replace(/[\s-]+/g, '').toUpperCase();
                         }
                         return (
                           <td key={group.label} className={`py-1.5 px-1 md:py-2 md:px-2 overflow-hidden ${isPrimGroup ? 'text-left md:text-right' : 'text-left'} ${isZeyilNoColumn ? 'max-w-[30px]' : ''} ${isAutoAssigned ? 'bg-yellow-50' : ''}`}>
                             <span
-                              className={`block pr-0.5 ${isPlakaColumn ? 'font-mono text-base font-extrabold tracking-wide whitespace-nowrap truncate' : 'break-words line-clamp-2'} ${isPrimGroup && displayValue !== '—' ? `font-semibold text-[11px] md:text-xs lg:text-sm md:text-right ${isDovizli ? 'text-blue-600' : 'text-slate-900'}` : 'text-[10px] md:text-[11px] lg:text-xs'} ${isAutoAssigned ? 'text-yellow-700 font-semibold' : !isPrimGroup && values.length === 0 ? "text-slate-400" : !isPrimGroup ? "text-slate-700" : ""}`}
+                              className={`block pr-0.5 ${isPlakaColumn ? 'font-mono text-lg font-extrabold tracking-wider whitespace-nowrap truncate' : 'break-words line-clamp-2'} ${isPrimGroup && displayValue !== '—' ? `font-semibold text-[11px] md:text-xs lg:text-sm md:text-right ${isDovizli ? 'text-blue-600' : 'text-slate-900'}` : 'text-[10px] md:text-[11px] lg:text-xs'} ${isAutoAssigned ? 'text-yellow-700 font-semibold' : !isPrimGroup && values.length === 0 ? "text-slate-400" : !isPrimGroup ? "text-slate-700" : ""}`}
                               title={isAutoAssigned ? 'Otomatik atandı — kontrol edin' : values.length > 0 ? String(values[0]) : undefined}
                             >
                               {isAutoAssigned && '⚠️ '}{displayValue}

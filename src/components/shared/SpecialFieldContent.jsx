@@ -196,7 +196,7 @@ function renderTable(lines, c) {
 
   return (
     <div className="rounded-md border border-current/10">
-      <table className="w-full text-sm table-fixed">
+      <table className="w-full text-base table-fixed">
         <thead>
           <tr className="bg-black/5">
             {headerRow.map((cell, i) => (

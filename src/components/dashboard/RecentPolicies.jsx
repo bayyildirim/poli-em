@@ -4,50 +4,37 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, FileText } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 
-const CUTOFF_KEY = 'recentPolicies_cutoff';
-
 export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, getDashboardTypeName }) {
   const [records, setRecords] = useState([]);
-  const [cutoff, setCutoff] = useState(() => localStorage.getItem(CUTOFF_KEY) || null);
   const [initialLoaded, setInitialLoaded] = useState(false);
 
-  // İlk yüklemede cutoff yoksa mevcut en son kaydın tarihini cutoff yap
+  const getTodayStr = () => {
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  };
+
+  const isCreatedToday = (createdDate) => {
+    if (!createdDate) return false;
+    const d = new Date(createdDate);
+    const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return dStr === getTodayStr();
+  };
+
+  // Bugün oluşturulan kayıtları yükle
   useEffect(() => {
-    const init = async () => {
-      const allRecords = await base44.entities.PolicyRecord.list('-created_date', 1);
-      if (!cutoff && allRecords.length > 0) {
-        const newCutoff = allRecords[0].created_date;
-        localStorage.setItem(CUTOFF_KEY, newCutoff);
-        setCutoff(newCutoff);
-      }
+    const load = async () => {
+      const all = await base44.entities.PolicyRecord.list('-created_date', 200);
+      const filtered = all.filter(r => isCreatedToday(r.created_date));
+      setRecords(filtered);
       setInitialLoaded(true);
     };
-    init();
-  }, []);
-
-  // Cutoff sonrası bugünün kayıtlarını yükle
-  useEffect(() => {
-    if (!initialLoaded || !cutoff) return;
-    const load = async () => {
-      const all = await base44.entities.PolicyRecord.list('-created_date');
-      const today = new Date();
-      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-      const filtered = all.filter(r => {
-        if (!r.created_date) return false;
-        const d = new Date(r.created_date);
-        const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        return dStr === todayStr && r.created_date > cutoff;
-      });
-      setRecords(filtered);
-    };
     load();
-  }, [initialLoaded, cutoff]);
+  }, []);
 
   // Real-time subscription
   useEffect(() => {
-    if (!cutoff) return;
     const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
-      if (event.type === 'create' && event.data.created_date > cutoff) {
+      if (event.type === 'create' && isCreatedToday(event.data.created_date)) {
         setRecords(prev => [event.data, ...prev]);
       } else if (event.type === 'update') {
         setRecords(prev => prev.map(r => r.id === event.id ? { ...r, ...event.data } : r));

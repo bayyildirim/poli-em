@@ -1214,8 +1214,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
           <div className={showPdf ? 'flex gap-4 overflow-hidden flex-1 min-h-0 w-full' : 'space-y-5'}>
             {showPdf && (
-              <div className="flex-1 min-w-0 h-full relative space-y-2">
-                <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              <div className="flex-1 min-w-0 h-full relative flex flex-col overflow-hidden">
+                <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground shrink-0">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <span>Arama ve yazı kopyalama için yerleşik PDF görüntüleyici kullanılıyor.</span>
                     <div className="flex items-center gap-2">
@@ -1229,7 +1229,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   </div>
                   <Input value={pdfSearchText} onChange={(e) => setPdfSearchText(e.target.value)} placeholder="PDF içinde ara..." className="h-9 bg-background text-sm" />
                 </div>
-                <iframe src={browserPdfViewerUrl || pdfUrl} className="w-full h-full rounded-lg border border-border bg-white" title="Poliçe PDF" />
+                <div className="flex-1 min-h-0 mt-2 overflow-hidden">
+                  <iframe src={browserPdfViewerUrl || pdfUrl} className="w-full h-full rounded-lg border border-border bg-white" title="Poliçe PDF" />
+                </div>
               </div>
             )}
             {!hideEditableFields ? (

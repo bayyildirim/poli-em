@@ -41,7 +41,7 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
       }
     });
     return unsubscribe;
-  }, [cutoff]);
+  }, []);
 
   // İptal/Satış (negatif prim) poliçeleri yeni eklenenlerde gösterme
   const recentRecords = records.filter(r => {

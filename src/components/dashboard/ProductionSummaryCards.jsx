@@ -41,10 +41,28 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
     return { daily, monthly, yearly };
   }, [records, todayStr, currentMonth, currentYear]);
 
+  const getTodayStr = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+
+  const getDateParams = (period) => {
+    const todayStr = getTodayStr();
+    const [y, m] = todayStr.split('-').map(Number);
+    if (period === 'daily') {
+      return `?datePreset=today&startDate=${todayStr}&endDate=${todayStr}&dateField=tanzim`;
+    }
+    if (period === 'monthly') {
+      const monthStart = `${y}-${String(m).padStart(2, '0')}-01`;
+      return `?datePreset=custom&startDate=${monthStart}&endDate=${todayStr}&dateField=tanzim`;
+    }
+    if (period === 'yearly') {
+      return `?datePreset=custom&startDate=${y}-01-01&endDate=${todayStr}&dateField=tanzim`;
+    }
+    return '';
+  };
+
   const periods = [
-    { label: 'Günlük Üretim', data: stats.daily },
-    { label: 'Aylık Üretim', data: stats.monthly },
-    { label: 'Yıllık Üretim', data: stats.yearly },
+    { label: 'Günlük Üretim', data: stats.daily, period: 'daily' },
+    { label: 'Aylık Üretim', data: stats.monthly, period: 'monthly' },
+    { label: 'Yıllık Üretim', data: stats.yearly, period: 'yearly' },
   ];
 
   if (loading) {
@@ -57,11 +75,11 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
 
   return (
     <div className="space-y-4">
-      {periods.map(({ label, data }) => (
+      {periods.map(({ label, data, period }) => (
         <div key={label}>
           <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mb-2">{label}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Card className="border-0 shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/policies')}>
+            <Card className="border-0 shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate(`/policies${getDateParams(period)}`)}>
               <CardContent className="p-4 relative">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-blue-600" />
                 <div className="flex items-start justify-between pt-1">
@@ -76,7 +94,7 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
               </CardContent>
             </Card>
 
-            <Card className="border-0 shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/policies')}>
+            <Card className="border-0 shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate(`/policies${getDateParams(period)}`)}>
               <CardContent className="p-4 relative">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-indigo-500" />
                 <div className="flex items-start justify-between pt-1">

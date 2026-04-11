@@ -97,7 +97,7 @@ export default function AiInsightsPanel({ record }) {
                 <Icon className={`w-3.5 h-3.5 ${c.icon}`} />
                 <span className={`text-xs font-bold ${c.title} uppercase tracking-wide`}>{section.label}</span>
               </div>
-              <div className="p-3 max-h-[400px] overflow-y-auto text-xs leading-relaxed">
+              <div className="p-3 text-xs leading-relaxed">
                 {formatSpecialContent(value, section.color)}
               </div>
             </div>

@@ -114,7 +114,7 @@ export default function AiInsightsPanel({ record }) {
       )}
 
       {/* Özel Alanlar: Muafiyet, Özel Şartlar, Teminatlar */}
-      <div className="flex flex-col md:flex-row gap-3 items-start">
+      <div className="flex flex-col gap-3">
         {SPECIAL_SECTIONS.map(section => {
           let value = getSpecialValue(section.id);
           if (section.id === 'ozel_sartlar') value = filterOzelSartlar(value);

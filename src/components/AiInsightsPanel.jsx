@@ -92,12 +92,14 @@ export default function AiInsightsPanel({ record }) {
           const c = colorMap[section.color];
           const Icon = section.icon;
           return (
-            <div key={section.id} className={`border-2 ${c.border} ${c.bg} rounded-lg p-4 space-y-3`}>
-              <div className="flex items-center gap-2 mb-1">
-                <Icon className={`w-4 h-4 ${c.icon}`} />
-                <span className={`text-sm font-bold ${c.title}`}>{section.label}</span>
+            <div key={section.id} className={`border ${c.border} ${c.bg} rounded-lg overflow-hidden`}>
+              <div className={`flex items-center gap-2 px-3 py-2 border-b ${c.border}`}>
+                <Icon className={`w-3.5 h-3.5 ${c.icon}`} />
+                <span className={`text-xs font-bold ${c.title} uppercase tracking-wide`}>{section.label}</span>
               </div>
-              {formatSpecialContent(value, section.color)}
+              <div className="p-3 max-h-[40vh] overflow-y-auto text-xs leading-relaxed">
+                {formatSpecialContent(value, section.color)}
+              </div>
             </div>
           );
         })}

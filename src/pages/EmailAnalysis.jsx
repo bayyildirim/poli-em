@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -22,11 +22,20 @@ export default function EmailAnalysis() {
   const [typeGroups, setTypeGroups] = useState({});
   const [globalMainTypes, setGlobalMainTypes] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
+  const queryClient = useQueryClient();
 
   const { data: records = [], isLoading } = useQuery({
     queryKey: ['policyAnalysisRecords'],
     queryFn: () => base44.entities.PolicyRecord.list('-created_date'),
   });
+
+  // Real-time subscription: silinen/güncellenen kayıtları anında yansıt
+  useEffect(() => {
+    const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
+      queryClient.invalidateQueries({ queryKey: ['policyAnalysisRecords'] });
+    });
+    return unsubscribe;
+  }, [queryClient]);
 
   useEffect(() => {
     base44.auth.me().then(u => setCurrentUser(u)).catch(() => {});

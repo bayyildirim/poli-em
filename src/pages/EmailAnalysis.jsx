@@ -120,9 +120,12 @@ export default function EmailAnalysis() {
         <p className="text-muted-foreground text-xs md:text-sm mt-0.5">Tüm poliçe kayıtlarının analizi ve detaylı inceleme</p>
       </div>
 
-      <PolicyAnalysisStats records={records} loading={isLoading} getPrimTRY={getPrimTRY} />
-
-      <PolicyAnalysisCharts records={records} loading={isLoading} />
+      {!(currentUser && currentUser.role !== 'admin' && (currentUser.branch_name || currentUser.data?.branch_name) === 'MERKEZ') && (
+        <>
+          <PolicyAnalysisStats records={records} loading={isLoading} getPrimTRY={getPrimTRY} />
+          <PolicyAnalysisCharts records={records} loading={isLoading} />
+        </>
+      )}
 
       {/* Filters */}
       <Card className="border-0 shadow-sm">

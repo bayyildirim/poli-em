@@ -85,7 +85,7 @@ export default function AiInsightsPanel({ record }) {
       )}
 
       {/* Özel Alanlar: Muafiyet, Özel Şartlar, Teminatlar */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
         {SPECIAL_SECTIONS.map(section => {
           const value = getSpecialValue(section.id);
           if (!value) return null;

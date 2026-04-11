@@ -2,6 +2,35 @@ import { useState, useEffect } from 'react';
 import { BrainCircuit, AlertTriangle, Info, CheckCircle, Shield, FileText } from 'lucide-react';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 
+const SPECIAL_KEYWORDS = [
+  'özel', 'istisna', 'hariç', 'haricinde', 'kapsam dışı', 'teminat dışı',
+  'teminat harici', 'muaf', 'muafiyet', 'ödenmez', 'karşılanmaz',
+  'kapsamamaktadır', 'sigorta dışı', 'ek teminat', 'ek şart',
+  'limitle', 'limit', 'bedel', 'tutar', 'tl', 'usd', 'eur',
+  '%', 'oran', 'indirim', 'artırım', 'prim',
+];
+
+function filterOzelSartlar(value) {
+  if (!value) return null;
+  let lines = [];
+  if (typeof value === 'string') {
+    lines = value.split(/\\n|\n/).map(l => l.trim()).filter(Boolean);
+  } else if (Array.isArray(value)) {
+    lines = value.map(item => typeof item === 'object' ? JSON.stringify(item) : String(item)).filter(Boolean);
+  } else {
+    return value;
+  }
+  const filtered = lines.filter(line => {
+    const lower = line.toLocaleLowerCase('tr-TR');
+    // Keep headers (### or **...**)
+    if (/^###?\s/.test(line) || /^\*\*.+\*\*/.test(line)) return true;
+    // Keep lines with special keywords
+    return SPECIAL_KEYWORDS.some(kw => lower.includes(kw));
+  });
+  if (filtered.length === 0) return null;
+  return filtered.join('\n');
+}
+
 export default function AiInsightsPanel({ record }) {
   const extractedData = record?.extracted_data || {};
   const insights = extractedData._ai_insights || null;
@@ -87,7 +116,8 @@ export default function AiInsightsPanel({ record }) {
       {/* Özel Alanlar: Muafiyet, Özel Şartlar, Teminatlar */}
       <div className="flex flex-col md:flex-row gap-3 items-start">
         {SPECIAL_SECTIONS.map(section => {
-          const value = getSpecialValue(section.id);
+          let value = getSpecialValue(section.id);
+          if (section.id === 'ozel_sartlar') value = filterOzelSartlar(value);
           if (!value) return null;
           const c = colorMap[section.color];
           const Icon = section.icon;

@@ -156,12 +156,12 @@ function renderKVTable(items, c) {
         </ul>
       )}
       {rows.length > 0 && (
-        <div className="overflow-x-auto rounded-md border border-current/10">
-          <table className="w-full text-xs">
+        <div className="rounded-md border border-current/10">
+          <table className="w-full text-xs table-fixed">
             <thead>
               <tr className="bg-black/5">
-                <th className={`px-2 py-1.5 text-left font-semibold ${c.text}`}>Teminat / Kalem</th>
-                <th className={`px-2 py-1.5 text-left font-semibold ${c.text} whitespace-nowrap`}>Tutar / Limit</th>
+                <th className={`px-2 py-1.5 text-left font-semibold ${c.text} w-[35%]`}>Teminat / Kalem</th>
+                <th className={`px-2 py-1.5 text-left font-semibold ${c.text}`}>Tutar / Limit</th>
               </tr>
             </thead>
             <tbody>
@@ -171,7 +171,7 @@ function renderKVTable(items, c) {
                 return (
                   <tr key={ri} className={exception ? c.exBg : (ri % 2 === 0 ? 'bg-white/50' : 'bg-black/[0.02]')}>
                     <td className={`px-2 py-1 break-words ${exception ? c.exText + ' font-medium' : c.text}`}>{row.label}</td>
-                    <td className={`px-2 py-1 font-medium whitespace-nowrap ${exception ? c.exText : c.text}`}>{row.value}</td>
+                    <td className={`px-2 py-1 font-medium break-words ${exception ? c.exText : c.text}`}>{row.value}</td>
                   </tr>
                 );
               })}
@@ -195,8 +195,8 @@ function renderTable(lines, c) {
   const dataRows = rows.slice(1).filter(row => !isSeparator(row));
 
   return (
-    <div className="overflow-x-auto rounded-md border border-current/10">
-      <table className="w-full text-xs">
+    <div className="rounded-md border border-current/10">
+      <table className="w-full text-xs table-fixed">
         <thead>
           <tr className="bg-black/5">
             {headerRow.map((cell, i) => (
@@ -211,7 +211,7 @@ function renderTable(lines, c) {
             return (
               <tr key={ri} className={exception ? `${c.exBg}` : (ri % 2 === 0 ? 'bg-white/50' : '')}>
                 {row.map((cell, ci) => (
-                  <td key={ci} className={`px-2 py-1.5 ${exception ? c.exText + ' font-medium' : c.text}`}>{cell}</td>
+                  <td key={ci} className={`px-2 py-1.5 break-words ${exception ? c.exText + ' font-medium' : c.text}`}>{cell}</td>
                 ))}
               </tr>
             );

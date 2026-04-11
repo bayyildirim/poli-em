@@ -85,19 +85,19 @@ export default function AiInsightsPanel({ record }) {
       )}
 
       {/* Özel Alanlar: Muafiyet, Özel Şartlar, Teminatlar */}
-      <div className="space-y-3">
+      <div className="flex flex-col md:flex-row gap-3 items-start">
         {SPECIAL_SECTIONS.map(section => {
           const value = getSpecialValue(section.id);
           if (!value) return null;
           const c = colorMap[section.color];
           const Icon = section.icon;
           return (
-            <div key={section.id} className={`border ${c.border} ${c.bg} rounded-lg overflow-hidden`}>
+            <div key={section.id} className={`border ${c.border} ${c.bg} rounded-lg overflow-hidden md:flex-1 md:min-w-0 w-full`}>
               <div className={`flex items-center gap-2 px-3 py-2 border-b ${c.border}`}>
                 <Icon className={`w-3.5 h-3.5 ${c.icon}`} />
                 <span className={`text-xs font-bold ${c.title} uppercase tracking-wide`}>{section.label}</span>
               </div>
-              <div className="p-3 max-h-[300px] overflow-y-auto text-xs leading-relaxed">
+              <div className="p-3 max-h-[400px] overflow-y-auto text-xs leading-relaxed">
                 {formatSpecialContent(value, section.color)}
               </div>
             </div>

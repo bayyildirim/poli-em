@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { BrainCircuit, AlertTriangle, Info, CheckCircle, Shield, FileText } from 'lucide-react';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 
@@ -69,7 +69,19 @@ export default function AiInsightsPanel({ record }) {
 
   const hasAnySpecial = SPECIAL_SECTIONS.some(s => getSpecialValue(s.id));
 
-  if (!hasAnyInsight && !hasAnySpecial) {
+  // Build available tabs
+  const availableTabs = [];
+  if (hasAnyInsight) availableTabs.push({ id: 'ai', label: 'YZ Analizi', icon: BrainCircuit, color: 'purple' });
+  SPECIAL_SECTIONS.forEach(section => {
+    let value = getSpecialValue(section.id);
+    if (section.id === 'ozel_sartlar') value = filterOzelSartlar(value);
+    if (value) availableTabs.push({ ...section, value });
+  });
+
+  const [activeTab, setActiveTab] = useState(availableTabs[0]?.id || 'ai');
+  const currentTab = availableTabs.find(t => t.id === activeTab) || availableTabs[0];
+
+  if (availableTabs.length === 0) {
     return (
       <div className="border border-dashed border-purple-200 bg-purple-50/30 rounded-lg p-4 text-center">
         <div className="flex items-center justify-center gap-2 text-purple-400 mb-1">
@@ -82,15 +94,39 @@ export default function AiInsightsPanel({ record }) {
   }
 
   return (
-    <div className="space-y-4">
-      {/* YZ Analizi Paneli */}
-      {hasAnyInsight && (
-        <div className="border-2 border-purple-200 bg-purple-50/60 rounded-lg p-4 space-y-3">
-          <div className="flex items-center gap-2 text-purple-800">
-            <BrainCircuit className="w-4 h-4" />
-            <span className="text-sm font-bold">Yapay Zeka Analizi</span>
-          </div>
-          <div className="space-y-2">
+    <div className="space-y-0">
+      {/* Tab Buttons */}
+      <div className="flex border-b border-border overflow-x-auto">
+        {availableTabs.map(tab => {
+          const Icon = tab.icon;
+          const isActive = (currentTab?.id || activeTab) === tab.id;
+          const tabColorMap = {
+            purple: 'text-purple-700 border-purple-500',
+            amber: 'text-amber-700 border-amber-500',
+            blue: 'text-blue-700 border-blue-500',
+            emerald: 'text-emerald-700 border-emerald-500',
+          };
+          const activeClass = tabColorMap[tab.color] || 'text-primary border-primary';
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
+                isActive ? activeClass : 'text-muted-foreground border-transparent hover:text-foreground hover:border-border'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab Content */}
+      <div className="pt-3">
+        {/* YZ Analizi Tab */}
+        {currentTab?.id === 'ai' && hasAnyInsight && (
+          <div className="border-2 border-purple-200 bg-purple-50/60 rounded-lg p-4 space-y-2">
             {insights.warnings?.map((w, i) => (
               <div key={`w-${i}`} className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-md p-2">
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-600 mt-0.5 shrink-0" />
@@ -110,23 +146,17 @@ export default function AiInsightsPanel({ record }) {
               </div>
             ))}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Özel Alanlar: Muafiyet, Özel Şartlar, Teminatlar */}
-      <div className="flex flex-col gap-3">
+        {/* Special Section Tabs */}
         {SPECIAL_SECTIONS.map(section => {
+          if (currentTab?.id !== section.id) return null;
           let value = getSpecialValue(section.id);
           if (section.id === 'ozel_sartlar') value = filterOzelSartlar(value);
           if (!value) return null;
           const c = colorMap[section.color];
-          const Icon = section.icon;
           return (
-            <div key={section.id} className={`border ${c.border} ${c.bg} rounded-lg overflow-hidden md:flex-1 md:min-w-0 w-full`}>
-              <div className={`flex items-center gap-2 px-3 py-2 border-b ${c.border}`}>
-                <Icon className={`w-3.5 h-3.5 ${c.icon}`} />
-                <span className={`text-xs font-bold ${c.title} uppercase tracking-wide`}>{section.label}</span>
-              </div>
+            <div key={section.id} className={`border ${c.border} ${c.bg} rounded-lg overflow-hidden`}>
               <div className="p-3 text-xs leading-relaxed">
                 {formatSpecialContent(value, section.color)}
               </div>

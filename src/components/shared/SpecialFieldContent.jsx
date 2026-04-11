@@ -96,7 +96,7 @@ export function formatSpecialContent(value, color = 'amber') {
       {sections.map((section, si) => (
         <div key={si}>
           {section.header && (
-            <div className={`font-bold text-sm mb-1.5 ${isExceptionText(section.header) ? c.exText : c.text}`}>
+            <div className={`font-bold text-base mb-2 ${isExceptionText(section.header) ? c.exText : c.text}`}>
               {section.header}
             </div>
           )}
@@ -108,16 +108,16 @@ export function formatSpecialContent(value, color = 'amber') {
                 const exception = isExceptionText(item);
                 if (exception) {
                   return (
-                    <li key={idx} className={`flex gap-2 items-start ${c.exBg} ${c.exBorder} border rounded-md px-2.5 py-1.5`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${c.exBullet} mt-1.5 shrink-0`} />
-                      <span className={`text-xs leading-relaxed ${c.exText} font-medium`}>{item}</span>
+                    <li key={idx} className={`flex gap-2 items-start ${c.exBg} ${c.exBorder} border rounded-md px-3 py-2`}>
+                      <span className={`w-2 h-2 rounded-full ${c.exBullet} mt-1.5 shrink-0`} />
+                      <span className={`text-sm leading-relaxed ${c.exText} font-medium`}>{item}</span>
                     </li>
                   );
                 }
                 return (
                   <li key={idx} className="flex gap-2 items-start">
-                    <span className={`w-1.5 h-1.5 rounded-full ${c.bullet} mt-1.5 shrink-0`} />
-                    <span className={`text-xs leading-relaxed ${c.text}`}>{item}</span>
+                    <span className={`w-2 h-2 rounded-full ${c.bullet} mt-1.5 shrink-0`} />
+                    <span className={`text-sm leading-relaxed ${c.text}`}>{item}</span>
                   </li>
                 );
               })}
@@ -149,19 +149,19 @@ function renderKVTable(items, c) {
         <ul className="space-y-1">
           {plainItems.map((item, i) => (
             <li key={i} className="flex gap-2 items-start">
-              <span className={`w-1.5 h-1.5 rounded-full ${c.bullet} mt-1.5 shrink-0`} />
-              <span className={`text-xs leading-relaxed ${c.text}`}>{item}</span>
+              <span className={`w-2 h-2 rounded-full ${c.bullet} mt-1.5 shrink-0`} />
+              <span className={`text-sm leading-relaxed ${c.text}`}>{item}</span>
             </li>
           ))}
         </ul>
       )}
       {rows.length > 0 && (
         <div className="rounded-md border border-current/10">
-          <table className="w-full text-xs table-fixed">
+          <table className="w-full text-sm table-fixed">
             <thead>
               <tr className="bg-black/5">
-                <th className={`px-2 py-1.5 text-left font-semibold ${c.text} w-[35%]`}>Teminat / Kalem</th>
-                <th className={`px-2 py-1.5 text-left font-semibold ${c.text}`}>Tutar / Limit</th>
+                <th className={`px-3 py-2 text-left font-semibold ${c.text} w-[35%]`}>Teminat / Kalem</th>
+                <th className={`px-3 py-2 text-left font-semibold ${c.text}`}>Tutar / Limit</th>
               </tr>
             </thead>
             <tbody>
@@ -170,8 +170,8 @@ function renderKVTable(items, c) {
                 const exception = isExceptionText(rowText);
                 return (
                   <tr key={ri} className={exception ? c.exBg : (ri % 2 === 0 ? 'bg-white/50' : 'bg-black/[0.02]')}>
-                    <td className={`px-2 py-1 break-words ${exception ? c.exText + ' font-medium' : c.text}`}>{row.label}</td>
-                    <td className={`px-2 py-1 font-medium break-words ${exception ? c.exText : c.text}`}>{row.value}</td>
+                    <td className={`px-3 py-2 break-words ${exception ? c.exText + ' font-medium' : c.text}`}>{row.label}</td>
+                    <td className={`px-3 py-2 font-medium break-words ${exception ? c.exText : c.text}`}>{row.value}</td>
                   </tr>
                 );
               })}
@@ -196,11 +196,11 @@ function renderTable(lines, c) {
 
   return (
     <div className="rounded-md border border-current/10">
-      <table className="w-full text-xs table-fixed">
+      <table className="w-full text-sm table-fixed">
         <thead>
           <tr className="bg-black/5">
             {headerRow.map((cell, i) => (
-              <th key={i} className={`px-2 py-1.5 text-left font-semibold ${c.text}`}>{cell}</th>
+              <th key={i} className={`px-3 py-2 text-left font-semibold ${c.text}`}>{cell}</th>
             ))}
           </tr>
         </thead>
@@ -211,7 +211,7 @@ function renderTable(lines, c) {
             return (
               <tr key={ri} className={exception ? `${c.exBg}` : (ri % 2 === 0 ? 'bg-white/50' : '')}>
                 {row.map((cell, ci) => (
-                  <td key={ci} className={`px-2 py-1.5 break-words ${exception ? c.exText + ' font-medium' : c.text}`}>{cell}</td>
+                  <td key={ci} className={`px-3 py-2 break-words ${exception ? c.exText + ' font-medium' : c.text}`}>{cell}</td>
                 ))}
               </tr>
             );

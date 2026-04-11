@@ -85,7 +85,7 @@ export default function AiInsightsPanel({ record }) {
       )}
 
       {/* Özel Alanlar: Muafiyet, Özel Şartlar, Teminatlar */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+      <div className="space-y-3">
         {SPECIAL_SECTIONS.map(section => {
           const value = getSpecialValue(section.id);
           if (!value) return null;
@@ -97,7 +97,7 @@ export default function AiInsightsPanel({ record }) {
                 <Icon className={`w-3.5 h-3.5 ${c.icon}`} />
                 <span className={`text-xs font-bold ${c.title} uppercase tracking-wide`}>{section.label}</span>
               </div>
-              <div className="p-3 overflow-y-auto text-xs leading-relaxed">
+              <div className="p-3 max-h-[300px] overflow-y-auto text-xs leading-relaxed">
                 {formatSpecialContent(value, section.color)}
               </div>
             </div>

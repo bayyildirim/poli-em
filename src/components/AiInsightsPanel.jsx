@@ -157,7 +157,7 @@ export default function AiInsightsPanel({ record }) {
           const c = colorMap[section.color];
           return (
             <div key={section.id} className={`border ${c.border} ${c.bg} rounded-lg overflow-hidden`}>
-              <div className="p-3 text-xs leading-relaxed">
+              <div className="p-4 text-sm leading-relaxed">
                 {formatSpecialContent(value, section.color)}
               </div>
             </div>

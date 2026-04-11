@@ -96,7 +96,7 @@ export function formatSpecialContent(value, color = 'amber') {
       {sections.map((section, si) => (
         <div key={si}>
           {section.header && (
-            <div className={`font-bold text-base mb-2 ${isExceptionText(section.header) ? c.exText : c.text}`}>
+            <div className={`font-bold text-lg mb-2 ${isExceptionText(section.header) ? c.exText : c.text}`}>
               {section.header}
             </div>
           )}
@@ -110,14 +110,14 @@ export function formatSpecialContent(value, color = 'amber') {
                   return (
                     <li key={idx} className={`flex gap-2 items-start ${c.exBg} ${c.exBorder} border rounded-md px-3 py-2`}>
                       <span className={`w-2 h-2 rounded-full ${c.exBullet} mt-1.5 shrink-0`} />
-                      <span className={`text-sm leading-relaxed ${c.exText} font-medium`}>{item}</span>
+                      <span className={`text-base leading-relaxed ${c.exText} font-medium`}>{item}</span>
                     </li>
                   );
                 }
                 return (
                   <li key={idx} className="flex gap-2 items-start">
                     <span className={`w-2 h-2 rounded-full ${c.bullet} mt-1.5 shrink-0`} />
-                    <span className={`text-sm leading-relaxed ${c.text}`}>{item}</span>
+                    <span className={`text-base leading-relaxed ${c.text}`}>{item}</span>
                   </li>
                 );
               })}
@@ -150,14 +150,14 @@ function renderKVTable(items, c) {
           {plainItems.map((item, i) => (
             <li key={i} className="flex gap-2 items-start">
               <span className={`w-2 h-2 rounded-full ${c.bullet} mt-1.5 shrink-0`} />
-              <span className={`text-sm leading-relaxed ${c.text}`}>{item}</span>
+              <span className={`text-base leading-relaxed ${c.text}`}>{item}</span>
             </li>
           ))}
         </ul>
       )}
       {rows.length > 0 && (
         <div className="rounded-md border border-current/10">
-          <table className="w-full text-sm table-fixed">
+          <table className="w-full text-base table-fixed">
             <thead>
               <tr className="bg-black/5">
                 <th className={`px-3 py-2 text-left font-semibold ${c.text} w-[35%]`}>Teminat / Kalem</th>

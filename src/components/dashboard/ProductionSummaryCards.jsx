@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { FileText, TrendingUp, Loader2 } from 'lucide-react';
 
 export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim, mask, loading }) {
+  const navigate = useNavigate();
   const today = new Date();
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const currentMonth = today.getMonth();
@@ -59,7 +61,7 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
         <div key={label}>
           <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mb-2">{label}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Card className="border-0 shadow-sm overflow-hidden">
+            <Card className="border-0 shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/policies')}>
               <CardContent className="p-4 relative">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-blue-600" />
                 <div className="flex items-start justify-between pt-1">
@@ -74,7 +76,7 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
               </CardContent>
             </Card>
 
-            <Card className="border-0 shadow-sm overflow-hidden">
+            <Card className="border-0 shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/policies')}>
               <CardContent className="p-4 relative">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-indigo-500" />
                 <div className="flex items-start justify-between pt-1">

@@ -85,21 +85,23 @@ export default function AiInsightsPanel({ record }) {
       )}
 
       {/* Özel Alanlar: Muafiyet, Özel Şartlar, Teminatlar */}
-      {SPECIAL_SECTIONS.map(section => {
-        const value = getSpecialValue(section.id);
-        if (!value) return null;
-        const c = colorMap[section.color];
-        const Icon = section.icon;
-        return (
-          <div key={section.id} className={`border-2 ${c.border} ${c.bg} rounded-lg p-4 space-y-3`}>
-            <div className="flex items-center gap-2 mb-1">
-              <Icon className={`w-4 h-4 ${c.icon}`} />
-              <span className={`text-sm font-bold ${c.title}`}>{section.label}</span>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {SPECIAL_SECTIONS.map(section => {
+          const value = getSpecialValue(section.id);
+          if (!value) return null;
+          const c = colorMap[section.color];
+          const Icon = section.icon;
+          return (
+            <div key={section.id} className={`border-2 ${c.border} ${c.bg} rounded-lg p-4 space-y-3`}>
+              <div className="flex items-center gap-2 mb-1">
+                <Icon className={`w-4 h-4 ${c.icon}`} />
+                <span className={`text-sm font-bold ${c.title}`}>{section.label}</span>
+              </div>
+              {formatSpecialContent(value, section.color)}
             </div>
-            {formatSpecialContent(value, section.color)}
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }

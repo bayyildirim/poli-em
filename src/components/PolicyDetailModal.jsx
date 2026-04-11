@@ -1212,9 +1212,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             </DialogTitle>
           </DialogHeader>
 
-          <div className={showPdf ? 'flex gap-4 overflow-hidden flex-1 min-h-0' : 'space-y-5'}>
+          <div className={showPdf ? 'flex gap-4 overflow-hidden flex-1 min-h-0 w-full' : 'space-y-5'}>
             {showPdf && (
-              <div className="w-[60%] min-w-0 h-full relative space-y-2">
+              <div className="flex-1 min-w-0 h-full relative space-y-2">
                 <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <span>Arama ve yazı kopyalama için yerleşik PDF görüntüleyici kullanılıyor.</span>
@@ -1233,7 +1233,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               </div>
             )}
             {!hideEditableFields ? (
-              <div className={showPdf ? 'w-[40%] shrink-0 overflow-y-auto space-y-5 pr-1' : 'space-y-5'}>
+              <div className={showPdf ? 'w-[380px] shrink-0 overflow-y-auto space-y-5 pr-1' : 'space-y-5'}>
                 {renderEditableFields()}
                 <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} />
                 <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl space-y-3">
@@ -1251,7 +1251,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 </div>
               </div>
             ) : (
-              <div className={showPdf ? 'w-[40%] shrink-0 overflow-y-auto space-y-4 pr-1' : 'space-y-4'}>
+              <div className={showPdf ? 'w-[380px] shrink-0 overflow-y-auto space-y-4 pr-1' : 'space-y-4'}>
                 <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} />
               </div>
             )}

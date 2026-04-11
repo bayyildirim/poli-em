@@ -237,18 +237,18 @@ export default function EmailAnalysis() {
 
               {/* Desktop */}
               <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full text-base">
                   <thead>
                     <tr className="border-b-2 border-border">
-                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Tarih</th>
-                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Durum</th>
-                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Şirket</th>
-                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Şube</th>
-                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Tür</th>
-                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Sigortalı</th>
-                      <th className="py-3 px-4 text-left text-xs font-bold text-muted-foreground uppercase">Plaka</th>
-                      <th className="py-3 px-4 text-right text-xs font-bold text-muted-foreground uppercase">Prim</th>
-                      <th className="py-3 px-4 text-center text-xs font-bold text-muted-foreground uppercase">İncele</th>
+                      <th className="py-3 px-4 text-left text-sm font-bold text-muted-foreground uppercase">Tarih</th>
+                      <th className="py-3 px-4 text-left text-sm font-bold text-muted-foreground uppercase">Durum</th>
+                      <th className="py-3 px-4 text-left text-sm font-bold text-muted-foreground uppercase">Şirket</th>
+                      <th className="py-3 px-4 text-left text-sm font-bold text-muted-foreground uppercase">Şube</th>
+                      <th className="py-3 px-4 text-left text-sm font-bold text-muted-foreground uppercase">Tür</th>
+                      <th className="py-3 px-4 text-left text-sm font-bold text-muted-foreground uppercase">Sigortalı</th>
+                      <th className="py-3 px-4 text-left text-sm font-bold text-muted-foreground uppercase">Plaka</th>
+                      <th className="py-3 px-4 text-right text-sm font-bold text-muted-foreground uppercase">Prim</th>
+                      <th className="py-3 px-4 text-center text-sm font-bold text-muted-foreground uppercase">İncele</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/40">
@@ -259,7 +259,7 @@ export default function EmailAnalysis() {
                       const plaka = (data.plaka || data.arac_plaka || '-').replace(/\s+/g, '');
                       return (
                         <tr key={r.id} className="hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => setSelectedRecord(r)}>
-                          <td className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">{formatDate(r.created_date)}</td>
+                          <td className="py-3 px-4 text-sm text-muted-foreground whitespace-nowrap">{formatDate(r.created_date)}</td>
                           <td className="py-3 px-4"><Badge className={sc.className + ' text-[10px]'}>{sc.label}</Badge></td>
                           <td className="py-3 px-4 font-semibold">{r.company_name || '-'}</td>
                           <td className="py-3 px-4 text-muted-foreground">{r.branch_name || '-'}</td>

@@ -157,11 +157,11 @@ function renderKVTable(items, c) {
       )}
       {rows.length > 0 && (
         <div className="overflow-x-auto rounded-md border border-current/10">
-          <table className="w-full text-xs table-fixed">
+          <table className="w-full text-xs">
             <thead>
               <tr className="bg-black/5">
-                <th className={`px-3 py-2 text-left font-semibold ${c.text} w-[35%]`}>Teminat / Kalem</th>
-                <th className={`px-3 py-2 text-left font-semibold ${c.text}`}>Tutar / Limit</th>
+                <th className={`px-2 py-1.5 text-left font-semibold ${c.text}`}>Teminat / Kalem</th>
+                <th className={`px-2 py-1.5 text-left font-semibold ${c.text} whitespace-nowrap`}>Tutar / Limit</th>
               </tr>
             </thead>
             <tbody>
@@ -170,8 +170,8 @@ function renderKVTable(items, c) {
                 const exception = isExceptionText(rowText);
                 return (
                   <tr key={ri} className={exception ? c.exBg : (ri % 2 === 0 ? 'bg-white/50' : 'bg-black/[0.02]')}>
-                    <td className={`px-3 py-1.5 break-words ${exception ? c.exText + ' font-medium' : c.text}`}>{row.label}</td>
-                    <td className={`px-3 py-1.5 font-medium break-words ${exception ? c.exText : c.text}`}>{row.value}</td>
+                    <td className={`px-2 py-1 break-words ${exception ? c.exText + ' font-medium' : c.text}`}>{row.label}</td>
+                    <td className={`px-2 py-1 font-medium whitespace-nowrap ${exception ? c.exText : c.text}`}>{row.value}</td>
                   </tr>
                 );
               })}

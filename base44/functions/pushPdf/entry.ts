@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const MONTHS_TR = ['OCAK','ŞUBAT','MART','NİSAN','MAYIS','HAZİRAN','TEMMUZ','AĞUSTOS','EYLÜL','EKİM','KASIM','ARALIK'];
 
@@ -113,19 +113,33 @@ Deno.serve(async (req) => {
     }
 
     // Veritabanında normalleştirilmiş ad ile kontrol et, ama orijinal adı sakla
-    const allRecords = await withRateLimitRetry(
-      () => base44.asServiceRole.entities.PolicyRecord.list(null, 5000),
-      'Get all records for duplicate check'
+    // Bellek tasarrufu: tüm kayıtları çekmek yerine dosya adının uppercase halini filtrele
+    const upperFileName = toUpperCaseName(fileName);
+    const existingRecords = await withRateLimitRetry(
+      () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: upperFileName }, null, 1),
+      'Duplicate check by exact name'
     );
     
-    const isDuplicate = allRecords.some(r => 
-      normalizeFilename(r.file_name) === normalizedFileName
-    );
+    // Eğer exact match bulunamazsa, küçük/büyük harf farkı olabilir — geniş arama yap
+    let isDuplicate = existingRecords.length > 0;
+    let duplicateRecord = existingRecords[0] || null;
+    
+    if (!isDuplicate) {
+      // Dosya adının lowercase halini de dene
+      const lowerRecords = await withRateLimitRetry(
+        () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: fileName.trim() }, null, 1),
+        'Duplicate check by original name'
+      );
+      if (lowerRecords.length > 0) {
+        isDuplicate = true;
+        duplicateRecord = lowerRecords[0];
+      }
+    }
 
     if (isDuplicate) {
       // Mevcut kayıtta folder_path boşsa veya tam yolsa güncelle
-      if (folderPath) {
-        const existingRecord = allRecords.find(r => normalizeFilename(r.file_name) === normalizedFileName);
+      if (folderPath && duplicateRecord) {
+        const existingRecord = duplicateRecord;
         const currentFP = existingRecord?.folder_path || '';
         const isAlreadyMonth = MONTHS_TR.includes(currentFP.toLocaleUpperCase('tr-TR'));
         const needsUpdate = existingRecord && !isAlreadyMonth;

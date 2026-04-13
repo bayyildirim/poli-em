@@ -34,6 +34,7 @@ const getMainPolicyTypeName = (typeName = '') => {
 
 export default function QuotaMatrix() {
   const [user, setUser] = useState(null);
+  const [userLoaded, setUserLoaded] = useState(false);
   useEffect(() => {
     base44.auth.me().then(u => {
       setUser(u);
@@ -45,7 +46,8 @@ export default function QuotaMatrix() {
           setBranchFilter(userBranchId);
         }
       }
-    }).catch(() => {});
+      setUserLoaded(true);
+    }).catch(() => { setUserLoaded(true); });
   }, []);
   const isAdmin = user?.role === 'admin';
 
@@ -79,7 +81,7 @@ export default function QuotaMatrix() {
   const { data: companies = [], isLoading: lc } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
   const { data: records = [], isLoading: lr } = useQuery({ queryKey: ['policyRecords'], queryFn: () => base44.entities.PolicyRecord.list('-created_date') });
 
-  const loading = lb || lc || lr;
+  const loading = lb || lc || lr || !userLoaded;
 
   const [typeGroupsStr, setTypeGroupsStr] = useState(() => {
     try { return localStorage.getItem('policiesTypeGroups') || '{}'; } catch { return '{}'; }

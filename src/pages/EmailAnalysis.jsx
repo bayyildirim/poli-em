@@ -130,22 +130,26 @@ export default function EmailAnalysis() {
       </div>
 
       {(() => {
-        if (!currentUser) return (
-          <>
-            <PolicyAnalysisStats records={filteredRecords} loading={isLoading} getPrimTRY={getPrimTRY} />
-            <PolicyAnalysisCharts records={filteredRecords} loading={isLoading} />
-          </>
-        );
+        if (!currentUser) return null;
         const userRole = currentUser.role || currentUser.data?.role;
+        if (userRole === 'admin') {
+          return (
+            <>
+              <PolicyAnalysisStats records={filteredRecords} loading={isLoading} getPrimTRY={getPrimTRY} />
+              <PolicyAnalysisCharts records={filteredRecords} loading={isLoading} />
+            </>
+          );
+        }
         const userBranch = currentUser.branch_name || currentUser.data?.branch_name || '';
-        const isMerkezNonAdmin = userRole !== 'admin' && userBranch === 'MERKEZ';
-        if (isMerkezNonAdmin) return null;
-        return (
-          <>
-            <PolicyAnalysisStats records={filteredRecords} loading={isLoading} getPrimTRY={getPrimTRY} />
-            <PolicyAnalysisCharts records={filteredRecords} loading={isLoading} />
-          </>
-        );
+        if (userBranch === 'MERKEZ') {
+          return (
+            <>
+              <PolicyAnalysisStats records={filteredRecords} loading={isLoading} getPrimTRY={getPrimTRY} />
+              <PolicyAnalysisCharts records={filteredRecords} loading={isLoading} />
+            </>
+          );
+        }
+        return null;
       })()}
 
       {/* Filters */}

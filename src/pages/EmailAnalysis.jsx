@@ -22,6 +22,7 @@ export default function EmailAnalysis() {
   const [typeGroups, setTypeGroups] = useState({});
   const [globalMainTypes, setGlobalMainTypes] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
+  const [userLoaded, setUserLoaded] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: records = [], isLoading } = useQuery({
@@ -38,7 +39,7 @@ export default function EmailAnalysis() {
   }, [queryClient]);
 
   useEffect(() => {
-    base44.auth.me().then(u => setCurrentUser(u)).catch(() => {});
+    base44.auth.me().then(u => { setCurrentUser(u); setUserLoaded(true); }).catch(() => { setUserLoaded(true); });
   }, []);
 
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
@@ -121,6 +122,14 @@ export default function EmailAnalysis() {
     pending_template: { label: 'Şablon', className: 'bg-orange-100 text-orange-700 border-orange-200' },
     pending_type: { label: 'Tür Bek', className: 'bg-purple-100 text-purple-700 border-purple-200' },
   };
+
+  if (!userLoaded || isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 md:p-6 space-y-4 md:space-y-6 max-w-7xl mx-auto">

@@ -150,33 +150,23 @@ function renderKVTable(items, c) {
           {plainItems.map((item, i) => (
             <li key={i} className="flex gap-2 items-start">
               <span className={`w-2 h-2 rounded-full ${c.bullet} mt-1.5 shrink-0`} />
-              <span className={`text-base leading-relaxed ${c.text}`}>{item}</span>
+              <span className={`text-sm leading-relaxed ${c.text}`}>{item}</span>
             </li>
           ))}
         </ul>
       )}
       {rows.length > 0 && (
-        <div className="rounded-md border border-current/10 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-black/5">
-                <th className={`px-2 py-1.5 text-left font-semibold ${c.text} whitespace-nowrap`}>Teminat / Kalem</th>
-                <th className={`px-2 py-1.5 text-left font-semibold ${c.text}`}>Tutar / Limit</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, ri) => {
-                const rowText = `${row.label} ${row.value}`;
-                const exception = isExceptionText(rowText);
-                return (
-                  <tr key={ri} className={exception ? c.exBg : (ri % 2 === 0 ? 'bg-white/50' : 'bg-black/[0.02]')}>
-                    <td className={`px-2 py-1.5 break-words ${exception ? c.exText + ' font-medium' : c.text}`}>{row.label}</td>
-                    <td className={`px-2 py-1.5 font-medium break-words ${exception ? c.exText : c.text}`}>{row.value}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="space-y-1.5">
+          {rows.map((row, ri) => {
+            const rowText = `${row.label} ${row.value}`;
+            const exception = isExceptionText(rowText);
+            return (
+              <div key={ri} className={`rounded-md border px-2.5 py-2 ${exception ? `${c.exBg} ${c.exBorder}` : 'bg-white/60 border-current/10'}`}>
+                <div className={`text-xs font-bold uppercase tracking-wide mb-0.5 ${exception ? c.exText : c.text} opacity-70`}>{row.label}</div>
+                <div className={`text-sm leading-relaxed ${exception ? c.exText + ' font-medium' : c.text}`}>{row.value}</div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

@@ -1,6 +1,6 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.04.04-11';
+const DEFAULT_VERSION = 'watcher-v2026.04.13-2';
 
 function loadWatcherVersion() {
   if (typeof window !== 'undefined') {
@@ -13,16 +13,7 @@ function loadWatcherVersion() {
 export let WATCHER_VERSION = loadWatcherVersion();
 
 export function incrementWatcherVersion() {
-  const now = new Date();
-  const year = String(now.getFullYear());
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-
-  const match = WATCHER_VERSION.match(/watcher-v\d+\.\d+\.\d+-(\d+)/);
-  const currentBuild = match ? parseInt(match[1], 10) : 0;
-  const newBuild = String(currentBuild + 1);
-
-  WATCHER_VERSION = `watcher-v${year}.${month}.${day}-${newBuild}`;
+  // Sürüm watcher.py ile aynı kalır, build artırmıyoruz
   if (typeof window !== 'undefined') {
     localStorage.setItem(STORAGE_KEY, WATCHER_VERSION);
   }

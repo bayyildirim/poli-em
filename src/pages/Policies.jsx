@@ -157,6 +157,14 @@ export default function Policies() {
         base44.entities.PolicyRecord.list('-created_date'),
       ]);
       setUser(u);
+      // Non-admin kullanıcıları kendi şubelerine filtrele
+      if (u && u.role !== 'admin') {
+        const userBranch = u.branch_name || u.data?.branch_name || '';
+        const userBranchId = u.branch_id || u.data?.branch_id;
+        if (userBranch !== 'MERKEZ' && userBranchId && filterBranch === 'all') {
+          setFilterBranch(userBranchId);
+        }
+      }
       setBranches(b);
       setCompanies(c);
       setPolicyTypes(pt);
@@ -1143,8 +1151,12 @@ export default function Policies() {
                 <SelectValue placeholder="Şube" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tüm Şubeler</SelectItem>
-                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
+                {(user?.role === 'admin' || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ') && (
+                  <>
+                    <SelectItem value="all">Tüm Şubeler</SelectItem>
+                    <SelectItem value="__empty__">Boş Olanlar</SelectItem>
+                  </>
+                )}
                 {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
               </SelectContent>
             </Select>

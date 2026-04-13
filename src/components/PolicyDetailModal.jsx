@@ -1235,7 +1235,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               </div>
             )}
             {!hideEditableFields ? (
-              <div className={showPdf ? 'w-[480px] shrink-0 overflow-y-auto space-y-5 pr-1' : 'space-y-5'}>
+              <div className={showPdf ? 'w-[560px] shrink-0 overflow-y-auto space-y-5 pr-1' : 'space-y-5'}>
                 {renderEditableFields()}
                 <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} />
                 <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl space-y-3">
@@ -1253,7 +1253,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 </div>
               </div>
             ) : (
-              <div className={showPdf ? 'w-[480px] shrink-0 overflow-y-auto space-y-4 pr-1' : 'space-y-4'}>
+              <div className={showPdf ? 'w-[560px] shrink-0 overflow-y-auto space-y-4 pr-1' : 'space-y-4'}>
                 <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} />
               </div>
             )}

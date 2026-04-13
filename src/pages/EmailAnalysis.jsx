@@ -15,7 +15,7 @@ export default function EmailAnalysis() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
-  const [branchFilter, setBranchFilter] = useState('all');
+  const [branchFilter, setBranchFilter] = useState('__pending__');
   const [dateRange, setDateRange] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [selectedRecord, setSelectedRecord] = useState(null);
@@ -39,7 +39,21 @@ export default function EmailAnalysis() {
   }, [queryClient]);
 
   useEffect(() => {
-    base44.auth.me().then(u => { setCurrentUser(u); setUserLoaded(true); }).catch(() => { setUserLoaded(true); });
+    base44.auth.me().then(u => {
+      setCurrentUser(u);
+      if (u && u.role !== 'admin') {
+        const userBranchId = u.branch_id || u.data?.branch_id;
+        const userBranchName = u.branch_name || u.data?.branch_name;
+        if (userBranchName !== 'MERKEZ' && userBranchId) {
+          setBranchFilter(userBranchId);
+        } else {
+          setBranchFilter('all');
+        }
+      } else {
+        setBranchFilter('all');
+      }
+      setUserLoaded(true);
+    }).catch(() => { setBranchFilter('all'); setUserLoaded(true); });
   }, []);
 
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
@@ -182,7 +196,9 @@ export default function EmailAnalysis() {
             <Select value={branchFilter} onValueChange={setBranchFilter}>
               <SelectTrigger className="w-40"><SelectValue placeholder="Şube" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tüm Şubeler</SelectItem>
+                {(currentUser?.role === 'admin' || (currentUser?.branch_name || currentUser?.data?.branch_name) === 'MERKEZ') && (
+                  <SelectItem value="all">Tüm Şubeler</SelectItem>
+                )}
                 {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
               </SelectContent>
             </Select>

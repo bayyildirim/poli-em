@@ -85,7 +85,7 @@ export default function EmailAnalysis() {
       }
       return true;
     });
-  }, [records, statusFilter, companyFilter, branchFilter, typeFilter, search, dateRange]);
+  }, [records, statusFilter, companyFilter, branchFilter, typeFilter, search, dateRange, currentUser]);
 
   const uniqueTypes = useMemo(() => {
     const set = new Set();

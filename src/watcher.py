@@ -124,6 +124,11 @@ class PDFEventHandler(FileSystemEventHandler):
         
         # Dosya ismi değişme ihtimaline karşı bekle
         original_name = os.path.basename(file_path)
+        try:
+            size_before = os.path.getsize(file_path)
+        except:
+            size_before = -1
+        
         print(f"[WAIT] {original_name} → {FILE_RENAME_WAIT_SECONDS}sn bekleniyor (isim değişikliği kontrolü)...")
         time.sleep(FILE_RENAME_WAIT_SECONDS)
         
@@ -132,6 +137,26 @@ class PDFEventHandler(FileSystemEventHandler):
             print(f"[SKIP] {original_name} bekleme sırasında taşındı/silindi/yeniden adlandırıldı, atlanıyor")
             self.processing.discard(file_path)
             return
+        
+        # Dosya boyutu değişmiş mi kontrol et
+        try:
+            size_after = os.path.getsize(file_path)
+        except:
+            print(f"[SKIP] {original_name} dosya boyutu okunamıyor, atlanıyor")
+            self.processing.discard(file_path)
+            return
+        
+        if size_after == 0:
+            print(f"[SKIP] {original_name} boş dosya (0 byte), atlanıyor")
+            self.processing.discard(file_path)
+            return
+        
+        if size_before != size_after:
+            print(f"[INFO] {original_name} boyutu değişti ({size_before} → {size_after}), dosya yazılması bekleniyor...")
+            if not wait_for_file_ready(file_path, max_wait=15):
+                print(f"[WARN] {original_name} dosya hala yazılıyor, atlanıyor")
+                self.processing.discard(file_path)
+                return
         
         try:
             # Dosya adını Title Case'e dönüştür

@@ -132,8 +132,8 @@ export default function EmailAnalysis() {
       {(() => {
         if (!currentUser) return (
           <>
-            <PolicyAnalysisStats records={records} loading={isLoading} getPrimTRY={getPrimTRY} />
-            <PolicyAnalysisCharts records={records} loading={isLoading} />
+            <PolicyAnalysisStats records={filteredRecords} loading={isLoading} getPrimTRY={getPrimTRY} />
+            <PolicyAnalysisCharts records={filteredRecords} loading={isLoading} />
           </>
         );
         const userRole = currentUser.role || currentUser.data?.role;
@@ -142,8 +142,8 @@ export default function EmailAnalysis() {
         if (isMerkezNonAdmin) return null;
         return (
           <>
-            <PolicyAnalysisStats records={records} loading={isLoading} getPrimTRY={getPrimTRY} />
-            <PolicyAnalysisCharts records={records} loading={isLoading} />
+            <PolicyAnalysisStats records={filteredRecords} loading={isLoading} getPrimTRY={getPrimTRY} />
+            <PolicyAnalysisCharts records={filteredRecords} loading={isLoading} />
           </>
         );
       })()}

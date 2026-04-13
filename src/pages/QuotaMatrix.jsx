@@ -34,7 +34,19 @@ const getMainPolicyTypeName = (typeName = '') => {
 
 export default function QuotaMatrix() {
   const [user, setUser] = useState(null);
-  useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); }, []);
+  useEffect(() => {
+    base44.auth.me().then(u => {
+      setUser(u);
+      // Non-admin, non-MERKEZ kullanıcıları otomatik olarak kendi şubelerine filtrele
+      if (u && u.role !== 'admin') {
+        const userBranch = u.branch_name || u.data?.branch_name || '';
+        const userBranchId = u.branch_id || u.data?.branch_id;
+        if (userBranch !== 'MERKEZ' && userBranchId) {
+          setBranchFilter(userBranchId);
+        }
+      }
+    }).catch(() => {});
+  }, []);
   const isAdmin = user?.role === 'admin';
 
   const [hideNumbers, setHideNumbers] = useState(false);
@@ -154,13 +166,17 @@ export default function QuotaMatrix() {
           <span className="text-sm font-bold text-foreground">Kota Matrisi</span>
         </div>
         <div className="h-5 w-px bg-border hidden sm:block" />
-        <Select value={branchFilter} onValueChange={setBranchFilter}>
-          <SelectTrigger className="w-[130px] h-7 text-xs"><SelectValue placeholder="Şube" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tüm Şubeler</SelectItem>
-            {branches.filter(b => isAdmin || !ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h))).map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        {(isAdmin || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ') ? (
+          <Select value={branchFilter} onValueChange={setBranchFilter}>
+            <SelectTrigger className="w-[130px] h-7 text-xs"><SelectValue placeholder="Şube" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Şubeler</SelectItem>
+              {branches.filter(b => isAdmin || !ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h))).map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        ) : (
+          <span className="text-xs font-medium text-muted-foreground px-2">{user?.branch_name || user?.data?.branch_name || ''}</span>
+        )}
         <Select value={companyFilter} onValueChange={setCompanyFilter}>
           <SelectTrigger className="w-[130px] h-7 text-xs"><SelectValue placeholder="Şirket" /></SelectTrigger>
           <SelectContent>

@@ -199,7 +199,13 @@ export default function EmailAnalysis() {
                 {(currentUser?.role === 'admin' || (currentUser?.branch_name || currentUser?.data?.branch_name) === 'MERKEZ') && (
                   <SelectItem value="all">Tüm Şubeler</SelectItem>
                 )}
-                {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                {branches
+                  .filter(b => {
+                    if (currentUser?.role === 'admin' || (currentUser?.branch_name || currentUser?.data?.branch_name) === 'MERKEZ') return true;
+                    const userBranchId = currentUser?.branch_id || currentUser?.data?.branch_id;
+                    return userBranchId && b.id === userBranchId;
+                  })
+                  .map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={companyFilter} onValueChange={setCompanyFilter}>

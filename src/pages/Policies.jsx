@@ -1157,15 +1157,21 @@ export default function Policies() {
                     <SelectItem value="__empty__">Boş Olanlar</SelectItem>
                   </>
                 )}
-                {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Select value={filterFolder} onValueChange={setFilterFolder}>
-              <SelectTrigger className="w-44">
-                <SelectValue placeholder="Klasör" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tüm Klasörler</SelectItem>
+                {branches
+                  .filter(b => {
+                    if (user?.role === 'admin' || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ') return true;
+                    const userBranchId = user?.branch_id || user?.data?.branch_id;
+                    return userBranchId && b.id === userBranchId;
+                  })
+                  .map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                </SelectContent>
+                </Select>
+                <Select value={filterFolder} onValueChange={setFilterFolder}>
+                <SelectTrigger className="w-44">
+                 <SelectValue placeholder="Klasör" />
+                </SelectTrigger>
+                <SelectContent>
+                 <SelectItem value="all">Tüm Klasörler</SelectItem>
                 <SelectItem value="__empty__">Boş Olanlar</SelectItem>
                 {availableFolders.map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}
               </SelectContent>

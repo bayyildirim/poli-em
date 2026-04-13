@@ -102,6 +102,7 @@ class PDFEventHandler(FileSystemEventHandler):
         self.branch_id = branch_id
         self.branch_name = branch_name
         self.processing = set()
+        self.cancelled_paths = set()  # on_moved tarafından iptal edilen on_created beklemeleri
     
     def on_created(self, event):
         if event.is_directory:
@@ -130,7 +131,16 @@ class PDFEventHandler(FileSystemEventHandler):
             size_before = -1
         
         print(f"[WAIT] {original_name} → {FILE_RENAME_WAIT_SECONDS}sn bekleniyor (isim değişikliği kontrolü)...")
-        time.sleep(FILE_RENAME_WAIT_SECONDS)
+        
+        # 120sn'yi küçük aralıklarla bekle — on_moved iptal edebilsin
+        wait_start = time.time()
+        while time.time() - wait_start < FILE_RENAME_WAIT_SECONDS:
+            if file_path in self.cancelled_paths:
+                self.cancelled_paths.discard(file_path)
+                print(f"[CANCEL] {original_name} → on_moved tarafından iptal edildi (rename algılandı)")
+                self.processing.discard(file_path)
+                return
+            time.sleep(1)
         
         # Bekleme sonrası dosya hâlâ aynı isimle mevcut mu kontrol et
         if not os.path.exists(file_path):
@@ -181,6 +191,13 @@ class PDFEventHandler(FileSystemEventHandler):
             return
         
         dest_path = event.dest_path
+        src_path = event.src_path
+        
+        # Eğer eski yol on_created'da bekliyorsa, o beklemeyi iptal et
+        if src_path in self.processing:
+            self.cancelled_paths.add(src_path)
+            print(f"[INFO] {os.path.basename(src_path)} → on_created bekleme iptal ediliyor (rename algılandı)")
+        
         if dest_path in self.processing:
             return
         

@@ -51,6 +51,7 @@ Deno.serve(async (req) => {
     );
 
     const config = {
+      latest_version: "watcher-v2026.04.13-2",
       branches: activeBranches.map(b => ({
         id: b.id,
         name: b.name,

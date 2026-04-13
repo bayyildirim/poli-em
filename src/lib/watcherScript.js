@@ -718,6 +718,19 @@ def main():
         input("Çıkmak için Enter'a basın...")
         sys.exit(1)
 
+    # Sürüm kontrolü
+    latest_version = config_data.get("latest_version", "")
+    if latest_version and latest_version != WATCHER_VERSION:
+        print("", flush=True)
+        print("!" * 60, flush=True)
+        print(f"  ⚠️  YENİ SÜRÜM MEVCUT: {latest_version}", flush=True)
+        print(f"  📌  Mevcut sürüm:       {WATCHER_VERSION}", flush=True)
+        print(f"  🔗  Lütfen uygulamadan yeni watcher.py dosyasını indirin.", flush=True)
+        print("!" * 60, flush=True)
+        print("", flush=True)
+    else:
+        print(f"[OK] Sürüm güncel: {WATCHER_VERSION}", flush=True)
+
     observer = Observer()
     watched_folders = []
     folder_branch_map = {}

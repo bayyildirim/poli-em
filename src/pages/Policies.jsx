@@ -1559,7 +1559,7 @@ export default function Policies() {
                      )}
                      {visibleColumns.find(c => c === 'policy_type_name') && (
                        <td className="py-1.5 px-1 md:py-2 md:px-2">
-                         <span className={`text-[10px] md:text-[11px] lg:text-xs font-semibold break-words line-clamp-2 block ${getPolicyTypeTextClass(r.policy_type_name)}`}>
+                         <span className={`text-[10px] md:text-[11px] lg:text-xs font-semibold break-words line-clamp-2 block uppercase ${getPolicyTypeTextClass(r.policy_type_name)}`}>
                            {Object.entries(typeGroups || {}).find(([, types]) => {
                              const rName = String(r.policy_type_name || '').trim().toLocaleLowerCase('tr-TR');
                              if (!rName) return false;

@@ -162,7 +162,7 @@ function renderKVTable(items, c) {
             const exception = isExceptionText(rowText);
             return (
               <div key={ri} className={`rounded-md border px-2.5 py-2 ${exception ? `${c.exBg} ${c.exBorder}` : 'bg-white/60 border-current/10'}`}>
-                <div className={`text-xs font-bold uppercase tracking-wide mb-0.5 ${exception ? c.exText : c.text} opacity-70`}>{row.label}</div>
+                <div className={`text-xs font-bold uppercase tracking-wide mb-0.5 ${exception ? c.exText : 'text-black'}`}>{row.label}</div>
                 <div className={`text-sm leading-relaxed ${exception ? c.exText + ' font-medium' : c.text}`}>{row.value}</div>
               </div>
             );

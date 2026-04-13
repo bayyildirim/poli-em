@@ -29,7 +29,8 @@ SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatab
 SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
 HEARTBEAT_URL = "https://pdf-pulse-track.base44.app/api/functions/watcherHeartbeat"
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
-WATCHER_VERSION = "watcher-v2026.04.08-1"
+WATCHER_VERSION = "watcher-v2026.04.13-1"
+FILE_RENAME_WAIT_SECONDS = 120  # Yeni dosya algılandığında isim değişikliği ihtimaline karşı bekleme süresi
 HEARTBEAT_INTERVAL = 60  # saniye
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
 print(f"[INIT] Cache file path: {CACHE_FILE}")
@@ -118,6 +119,17 @@ class PDFEventHandler(FileSystemEventHandler):
         # Wait for file to be fully written
         if not wait_for_file_ready(file_path):
             print(f"[WARN] Dosya yazılması timeout: {os.path.basename(file_path)}")
+            self.processing.discard(file_path)
+            return
+        
+        # Dosya ismi değişme ihtimaline karşı bekle
+        original_name = os.path.basename(file_path)
+        print(f"[WAIT] {original_name} → {FILE_RENAME_WAIT_SECONDS}sn bekleniyor (isim değişikliği kontrolü)...")
+        time.sleep(FILE_RENAME_WAIT_SECONDS)
+        
+        # Bekleme sonrası dosya hâlâ aynı isimle mevcut mu kontrol et
+        if not os.path.exists(file_path):
+            print(f"[SKIP] {original_name} bekleme sırasında taşındı/silindi/yeniden adlandırıldı, atlanıyor")
             self.processing.discard(file_path)
             return
         

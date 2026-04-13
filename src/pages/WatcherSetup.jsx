@@ -43,7 +43,7 @@ const CodeBlock = ({ code, language = 'bash' }) => {
 };
 
 export default function WatcherSetup() {
-  const [watcherVersion, setWatcherVersion] = useState(SCRIPT_VERSION);
+  const [watcherVersion] = useState(SCRIPT_VERSION);
 
   const getSafeWatcherFileName = () => 'watcher.py';
   const [branches, setBranches] = useState([]);
@@ -51,10 +51,7 @@ export default function WatcherSetup() {
   const [syncLoading, setSyncLoading] = useState(false);
   const [syncResult, setSyncResult] = useState(null);
 
-  useEffect(() => {
-    const stored = localStorage.getItem('watcher_version');
-    if (stored) setWatcherVersion(stored);
-  }, []);
+  // Sürüm artık sabit, localStorage kullanılmıyor
 
   useEffect(() => {
     let mounted = true;
@@ -71,9 +68,7 @@ export default function WatcherSetup() {
   }, []);
 
   const downloadScript = () => {
-    const newVersion = incrementWatcherVersion();
-    const fileName = getSafeWatcherFileName(newVersion);
-    setWatcherVersion(newVersion);
+    const fileName = getSafeWatcherFileName();
     
     let text = getWatcherScriptContent();
     const blob = new Blob([text], { type: 'text/x-python' });

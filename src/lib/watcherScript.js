@@ -1,22 +1,15 @@
 // Watcher.py script content - maintained as a JS string for download
 const STORAGE_KEY = 'watcher_version';
-const DEFAULT_VERSION = 'watcher-v2026.04.13-2';
+const CURRENT_VERSION = 'watcher-v2026.04.13-2';
 
-function loadWatcherVersion() {
-  if (typeof window !== 'undefined') {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return stored || DEFAULT_VERSION;
-  }
-  return DEFAULT_VERSION;
+// Eski localStorage kaydını temizle, her zaman sabit sürümü kullan
+if (typeof window !== 'undefined') {
+  localStorage.removeItem(STORAGE_KEY);
 }
 
-export let WATCHER_VERSION = loadWatcherVersion();
+export let WATCHER_VERSION = CURRENT_VERSION;
 
 export function incrementWatcherVersion() {
-  // Sürüm watcher.py ile aynı kalır, build artırmıyoruz
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(STORAGE_KEY, WATCHER_VERSION);
-  }
   return WATCHER_VERSION;
 }
 

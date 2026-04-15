@@ -110,7 +110,7 @@ export default function QuotaMatrixTable({
         const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
         const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
         const trafikCount = calcTrafikCount(trafikRecs);
-        const trafikOran = totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0;
+        const trafikOran = totalPrim > 0 ? (Math.max(0, trafikPrim) / totalPrim) * 100 : 0;
         const isLowShare = hasMinThreshold && trafikOran < minThresholdNum;
         const isLowCount = hasMinCount && trafikCount < minCountNum;
         data[company.id][branch.id] = { trafikOran, trafikCount, trafikPrim, totalPrim, lowProduction: isLowShare && isLowCount, isLowShare, isLowCount, trafikPay: trafikPrim };
@@ -127,7 +127,7 @@ export default function QuotaMatrixTable({
       const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
       const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
       const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
-      totals[branch.id] = { trafikOran: totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0, trafikCount: calcTrafikCount(trafikRecs), totalPrim };
+      totals[branch.id] = { trafikOran: totalPrim > 0 ? (Math.max(0, trafikPrim) / totalPrim) * 100 : 0, trafikCount: calcTrafikCount(trafikRecs), totalPrim };
     });
     return totals;
   }, [filteredRecords, displayBranches, getPrimTRY, getDashboardTypeName]);
@@ -140,7 +140,7 @@ export default function QuotaMatrixTable({
       const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
       const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
       const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
-      totals[company.id] = { trafikOran: totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0, trafikCount: calcTrafikCount(trafikRecs) };
+      totals[company.id] = { trafikOran: totalPrim > 0 ? (Math.max(0, trafikPrim) / totalPrim) * 100 : 0, trafikCount: calcTrafikCount(trafikRecs) };
     });
     return totals;
   }, [filteredRecords, displayCompanies, getPrimTRY, getDashboardTypeName]);

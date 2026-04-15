@@ -16,7 +16,7 @@ const calcTrafikCount = (trafikRecs) => {
   return Math.max(0, policeCount - satisCount);
 };
 
-function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hideNumbers, formatPrim, lowProduction, isLowCount, isLowShare, cellStyle }) {
+function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hideNumbers, formatPrim, lowProduction, isLowCount, isLowShare, cellStyle, trafikPayOrani }) {
   const quotaNum = parseFloat(quota);
   const hasQuota = !isNaN(quotaNum) && quotaNum > 0;
   const isOver = hasQuota && trafikOran > quotaNum;
@@ -42,13 +42,20 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
       <TooltipProvider delayDuration={100}>
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className="cursor-default leading-normal py-[3px] flex items-baseline justify-end pr-1">
-              <span className={`text-[13px] font-bold tabular-nums text-foreground`}>
-                {hideNumbers ? '••' : trafikOran.toFixed(1)}
-              </span>
-              <span className="text-[8px] text-muted-foreground tabular-nums ml-[2px]">
-                {hideNumbers ? '' : `(${trafikCount})`}
-              </span>
+            <div className="cursor-default leading-normal py-[2px] flex flex-col items-end pr-1">
+              <div className="flex items-baseline">
+                <span className={`text-[13px] font-bold tabular-nums text-foreground`}>
+                  {hideNumbers ? '••' : trafikOran.toFixed(1)}
+                </span>
+                <span className="text-[8px] text-muted-foreground tabular-nums ml-[2px]">
+                  {hideNumbers ? '' : `(${trafikCount})`}
+                </span>
+              </div>
+              {!hideNumbers && trafikPayOrani != null && (
+                <span className="text-[9px] tabular-nums text-foreground/50 font-medium leading-none">
+                  %{trafikPayOrani.toFixed(1)}
+                </span>
+              )}
             </div>
           </TooltipTrigger>
           <TooltipContent side="top" className="max-w-xs text-xs">
@@ -57,6 +64,7 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
               <div className="flex justify-between gap-3"><span className="text-muted-foreground">Trafik Primi:</span><span className="font-bold">{formatPrim(trafikPrim)}</span></div>
               <div className="flex justify-between gap-3"><span className="text-muted-foreground">Toplam Prim:</span><span className="font-bold">{formatPrim(totalPrim)}</span></div>
               <div className="flex justify-between gap-3"><span className="text-muted-foreground">Adet:</span><span className="font-bold">{trafikCount}</span></div>
+              {trafikPayOrani != null && <div className="flex justify-between gap-3"><span className="text-muted-foreground">Trafik Payı:</span><span className="font-bold">%{trafikPayOrani.toFixed(1)}</span></div>}
               {hasQuota && <div className="flex justify-between gap-3"><span className="text-muted-foreground">Kota:</span><span className="font-bold">%{quotaNum}</span></div>}
               {isHardOver && <p className="text-red-600 font-medium pt-0.5">⚠ Kota aşıldı</p>}
               {isSoftOver && isLowCount && isLowShare && <p className="text-amber-600 font-medium pt-0.5">⚠ Kota aşıldı — düşük adet & düşük yüzde</p>}
@@ -105,7 +113,7 @@ export default function QuotaMatrixTable({
         const trafikOran = totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0;
         const isLowShare = hasMinThreshold && trafikOran < minThresholdNum;
         const isLowCount = hasMinCount && trafikCount < minCountNum;
-        data[company.id][branch.id] = { trafikOran, trafikCount, trafikPrim, totalPrim, lowProduction: isLowShare && isLowCount, isLowShare, isLowCount };
+        data[company.id][branch.id] = { trafikOran, trafikCount, trafikPrim, totalPrim, lowProduction: isLowShare && isLowCount, isLowShare, isLowCount, trafikPay: trafikPrim };
       });
     });
     return data;
@@ -119,7 +127,7 @@ export default function QuotaMatrixTable({
       const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
       const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
       const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
-      totals[branch.id] = { trafikOran: totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0, trafikCount: calcTrafikCount(trafikRecs) };
+      totals[branch.id] = { trafikOran: totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0, trafikCount: calcTrafikCount(trafikRecs), totalPrim };
     });
     return totals;
   }, [filteredRecords, displayBranches, getPrimTRY, getDashboardTypeName]);
@@ -210,7 +218,9 @@ export default function QuotaMatrixTable({
                   </div>
                 </td>
                 {displayBranches.map(branch => {
-                  const cell = matrix[company.id]?.[branch.id] || { trafikOran: 0, trafikCount: 0, trafikPrim: 0, totalPrim: 0, lowProduction: false, isLowShare: false, isLowCount: false };
+                  const cell = matrix[company.id]?.[branch.id] || { trafikOran: 0, trafikCount: 0, trafikPrim: 0, totalPrim: 0, lowProduction: false, isLowShare: false, isLowCount: false, trafikPay: 0 };
+                  const branchTotal = branchTotals[branch.id]?.totalPrim || 0;
+                  const trafikPayOrani = branchTotal !== 0 ? (cell.trafikPay / branchTotal) * 100 : 0;
                   return (
                     <QuotaCell
                       key={branch.id}
@@ -225,6 +235,7 @@ export default function QuotaMatrixTable({
                       isLowCount={cell.isLowCount}
                       isLowShare={cell.isLowShare}
                       cellStyle={cellStyle}
+                      trafikPayOrani={cell.trafikCount === 0 && cell.totalPrim === 0 ? null : trafikPayOrani}
                     />
                   );
                 })}

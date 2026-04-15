@@ -3,15 +3,16 @@ import React, { useMemo, useEffect, useState } from 'react';
 const STATUS_TEXT = { green: 'yeşile', yellow: 'sarıya', red: 'kırmızıya' };
 const STATUS_DOT = { green: 'bg-emerald-500', yellow: 'bg-amber-500', red: 'bg-red-500' };
 
-function getStatus(trafikOran, quota, lowProduction) {
+function getStatus(trafikOran, quota, isLowShare, isLowCount) {
   const quotaNum = parseFloat(quota);
   const hasQuota = !isNaN(quotaNum) && quotaNum > 0;
   if (!hasQuota) return null;
   if (quotaNum >= 100) return 'green';
   const isOver = trafikOran > quotaNum;
-  if (isOver && !lowProduction) return 'red';
-  if (isOver && lowProduction) return 'yellow';
-  return 'green';
+  if (!isOver) return 'green';
+  // Sarı: TO > Kota VE TP < eşik VE Adet < eşik
+  if (isLowShare && isLowCount) return 'yellow';
+  return 'red';
 }
 
 const STORAGE_KEY = 'quotaMatrixDailyBaseline';
@@ -73,7 +74,8 @@ export default function QuotaStatusChanges({
         const branchTotal = branchTotals[branch.id] || 0;
         const trafikPayOrani = branchTotal > 0 ? (trafikPrim / branchTotal) * 100 : 0;
         const isLowShare = hasMinThreshold && trafikPayOrani < minThresholdNum;
-        const status = getStatus(trafikOran, quotas[company.id], isLowShare);
+        const isLowCount = hasMinCount && trafikCount < minCountNum;
+        const status = getStatus(trafikOran, quotas[company.id], isLowShare, isLowCount);
         if (status) statuses[`${company.id}__${branch.id}`] = status;
       });
     });

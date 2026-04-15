@@ -16,26 +16,24 @@ const calcTrafikCount = (trafikRecs) => {
   return Math.max(0, policeCount - satisCount);
 };
 
-function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hideNumbers, formatPrim, lowProduction, isLowCount, isLowShare, cellStyle, trafikPayOrani }) {
+function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hideNumbers, formatPrim, isLowCount, isLowShare, cellStyle, trafikPayOrani }) {
   const quotaNum = parseFloat(quota);
   const hasQuota = !isNaN(quotaNum) && quotaNum > 0;
   const isOver = hasQuota && trafikOran > quotaNum;
-  const isHardOver = isOver && !lowProduction;
-  const isSoftOver = isOver && lowProduction;
-  const ratio = hasQuota ? trafikOran / quotaNum : 0;
+  // Sarı: TO > Kota VE TP < eşik VE Adet < eşik
+  const isSoftOver = isOver && isLowShare && isLowCount;
+  const isHardOver = isOver && !isSoftOver;
 
   if (trafikCount === 0 && totalPrim === 0) {
     return <td style={cellStyle} className="text-center text-muted-foreground/30 text-[10px]">—</td>;
   }
 
   let bg = '';
-  let textCls = 'text-foreground';
   const isQuota100 = hasQuota && quotaNum >= 100;
   if (isQuota100) { bg = 'bg-emerald-500'; }
-  else if (isHardOver) { bg = 'bg-red-500'; }
+  else if (!isOver && hasQuota) { bg = 'bg-emerald-500'; }
   else if (isSoftOver) { bg = 'bg-amber-100'; }
-  else if (hasQuota && ratio >= 0.95) { bg = 'bg-yellow-50'; }
-  else if (hasQuota) { bg = 'bg-emerald-500'; }
+  else if (isHardOver) { bg = 'bg-red-500'; }
 
   return (
     <td style={cellStyle} className={`text-center ${bg}`}>
@@ -67,9 +65,7 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
               {trafikPayOrani != null && <div className="flex justify-between gap-3"><span className="text-muted-foreground">Trafik Payı (TP):</span><span className="font-bold">%{trafikPayOrani.toFixed(1)}</span></div>}
               {hasQuota && <div className="flex justify-between gap-3"><span className="text-muted-foreground">Kota:</span><span className="font-bold">%{quotaNum}</span></div>}
               {isHardOver && <p className="text-red-600 font-medium pt-0.5">⚠ Kota aşıldı</p>}
-              {isSoftOver && isLowCount && isLowShare && <p className="text-amber-600 font-medium pt-0.5">⚠ Kota aşıldı — düşük adet & düşük yüzde</p>}
-              {isSoftOver && isLowCount && !isLowShare && <p className="text-amber-600 font-medium pt-0.5">⚠ Kota aşıldı — düşük adet</p>}
-              {isSoftOver && !isLowCount && isLowShare && <p className="text-amber-600 font-medium pt-0.5">⚠ Kota aşıldı — düşük yüzde</p>}
+              {isSoftOver && <p className="text-amber-600 font-medium pt-0.5">⚠ Kota aşıldı — düşük adet & düşük pay</p>}
             </div>
           </TooltipContent>
         </Tooltip>
@@ -129,7 +125,7 @@ export default function QuotaMatrixTable({
         const trafikPayOrani = branchTotal > 0 ? (trafikPrim / branchTotal) * 100 : 0;
         const isLowShare = hasMinThreshold && trafikPayOrani < minThresholdNum;
         const isLowCount = hasMinCount && trafikCount < minCountNum;
-        data[company.id][branch.id] = { trafikOran, trafikCount, trafikPrim, totalPrim, lowProduction: isLowShare, isLowShare, isLowCount, trafikPay: trafikPrim };
+        data[company.id][branch.id] = { trafikOran, trafikCount, trafikPrim, totalPrim, isLowShare, isLowCount, trafikPay: trafikPrim };
       });
     });
     return data;
@@ -192,25 +188,24 @@ export default function QuotaMatrixTable({
             const quotaNum = parseFloat(quotas[company.id]);
             const hasQuota = !isNaN(quotaNum) && quotaNum > 0;
             const isOver = hasQuota && ct.trafikOran > quotaNum;
-            // Check if company-level is low production based on overall trafik pay
+            // Check if company-level is low production based on overall trafik pay and count
             const totalAllPrim = filteredRecords.reduce((s, r) => s + getPrimTRY(r), 0);
             const compTrafikRecs = filteredRecords.filter(r => r.company_id === company.id && getDashboardTypeName(r.policy_type_name) === 'Trafik');
             const compTrafikPrim = compTrafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
             const compTrafikPayOrani = totalAllPrim > 0 ? (compTrafikPrim / totalAllPrim) * 100 : 0;
-            const compLowProd = hasMinThreshold && compTrafikPayOrani < minThresholdNum;
-            const isHardOver = isOver && !compLowProd;
-            const isSoftOver = isOver && compLowProd;
-            const ratio = hasQuota ? ct.trafikOran / quotaNum : 0;
+            const compLowShare = hasMinThreshold && compTrafikPayOrani < minThresholdNum;
+            const compLowCount = hasMinCount && ct.trafikCount < minCountNum;
+            const isSoftOver = isOver && compLowShare && compLowCount;
+            const isHardOver = isOver && !isSoftOver;
 
             let nameBg = i % 2 === 0 ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.15)';
             let nameTextCls = 'text-foreground';
             if (isFilterMode) {
               const isQuota100 = hasQuota && quotaNum >= 100;
               if (isQuota100) { nameBg = 'rgb(16 185 129)'; }
-              else if (isHardOver) { nameBg = 'rgb(239 68 68)'; }
+              else if (!isOver && hasQuota) { nameBg = 'rgb(16 185 129)'; }
               else if (isSoftOver) { nameBg = 'rgb(254 243 199)'; }
-              else if (hasQuota && ratio >= 0.95) { nameBg = 'rgb(254 252 232)'; }
-              else if (hasQuota) { nameBg = 'rgb(16 185 129)'; }
+              else if (isHardOver) { nameBg = 'rgb(239 68 68)'; }
             }
 
             const rowBg = i % 2 === 0 ? '' : 'bg-muted/15';
@@ -223,7 +218,7 @@ export default function QuotaMatrixTable({
                   </div>
                 </td>
                 {displayBranches.map(branch => {
-                  const cell = matrix[company.id]?.[branch.id] || { trafikOran: 0, trafikCount: 0, trafikPrim: 0, totalPrim: 0, lowProduction: false, isLowShare: false, isLowCount: false, trafikPay: 0 };
+                  const cell = matrix[company.id]?.[branch.id] || { trafikOran: 0, trafikCount: 0, trafikPrim: 0, totalPrim: 0, isLowShare: false, isLowCount: false, trafikPay: 0 };
                   const branchTotal = branchTotals[branch.id]?.totalPrim || 0;
                   const trafikPayOrani = branchTotal !== 0 ? (cell.trafikPay / branchTotal) * 100 : 0;
                   return (
@@ -236,7 +231,7 @@ export default function QuotaMatrixTable({
                       quota={quotas[company.id] || ''}
                       hideNumbers={hideNumbers}
                       formatPrim={formatPrim}
-                      lowProduction={cell.lowProduction}
+                      
                       isLowCount={cell.isLowCount}
                       isLowShare={cell.isLowShare}
                       cellStyle={cellStyle}

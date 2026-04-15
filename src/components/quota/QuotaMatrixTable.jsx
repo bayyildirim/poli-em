@@ -45,7 +45,7 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
             <div className="cursor-default leading-normal py-[2px] flex flex-col items-end pr-1">
               <div className="flex items-baseline">
                 <span className={`text-[13px] font-bold tabular-nums text-foreground`}>
-                  {hideNumbers ? '••' : trafikOran.toFixed(1)}
+                  {hideNumbers ? '••' : `${trafikOran.toFixed(1)}`}
                 </span>
                 <span className="text-[8px] text-muted-foreground tabular-nums ml-[2px]">
                   {hideNumbers ? '' : `(${trafikCount})`}
@@ -53,18 +53,18 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
               </div>
               {!hideNumbers && trafikPayOrani != null && (
                 <span className="text-[9px] tabular-nums text-foreground/50 font-medium leading-none">
-                  %{trafikPayOrani.toFixed(1)}
+                  <span className="text-[7px] opacity-60">TP</span> %{trafikPayOrani.toFixed(1)}
                 </span>
               )}
             </div>
           </TooltipTrigger>
           <TooltipContent side="top" className="max-w-xs text-xs">
             <div className="space-y-0.5 py-0.5">
-              <div className="flex justify-between gap-3"><span className="text-muted-foreground">Oran:</span><span className="font-bold">%{trafikOran.toFixed(1)}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-muted-foreground">Trafik Oranı (TO):</span><span className="font-bold">%{trafikOran.toFixed(1)}</span></div>
               <div className="flex justify-between gap-3"><span className="text-muted-foreground">Trafik Primi:</span><span className="font-bold">{formatPrim(trafikPrim)}</span></div>
               <div className="flex justify-between gap-3"><span className="text-muted-foreground">Toplam Prim:</span><span className="font-bold">{formatPrim(totalPrim)}</span></div>
               <div className="flex justify-between gap-3"><span className="text-muted-foreground">Adet:</span><span className="font-bold">{trafikCount}</span></div>
-              {trafikPayOrani != null && <div className="flex justify-between gap-3"><span className="text-muted-foreground">Trafik Payı:</span><span className="font-bold">%{trafikPayOrani.toFixed(1)}</span></div>}
+              {trafikPayOrani != null && <div className="flex justify-between gap-3"><span className="text-muted-foreground">Trafik Payı (TP):</span><span className="font-bold">%{trafikPayOrani.toFixed(1)}</span></div>}
               {hasQuota && <div className="flex justify-between gap-3"><span className="text-muted-foreground">Kota:</span><span className="font-bold">%{quotaNum}</span></div>}
               {isHardOver && <p className="text-red-600 font-medium pt-0.5">⚠ Kota aşıldı</p>}
               {isSoftOver && isLowCount && isLowShare && <p className="text-amber-600 font-medium pt-0.5">⚠ Kota aşıldı — düşük adet & düşük yüzde</p>}

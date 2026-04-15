@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, EyeOff, Grid3X3 } from 'lucide-react';
+import { Eye, EyeOff, Grid3X3, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Checkbox } from '@/components/ui/checkbox';
 import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import QuotaMatrixTable from '@/components/quota/QuotaMatrixTable';
 import QuotaStatusChanges from '@/components/quota/QuotaStatusChanges';
@@ -43,7 +45,7 @@ export default function QuotaMatrix() {
         const userBranch = u.branch_name || u.data?.branch_name || '';
         const userBranchId = u.branch_id || u.data?.branch_id;
         if (userBranch !== 'MERKEZ' && userBranchId) {
-          setBranchFilter(userBranchId);
+          setSelectedBranches([userBranchId]);
         }
       }
       setUserLoaded(true);
@@ -54,7 +56,8 @@ export default function QuotaMatrix() {
   const [hideNumbers, setHideNumbers] = useState(false);
   const [hideCompanyNames, setHideCompanyNames] = useState(false);
   const [quotas, setQuotas] = useState({});
-  const [branchFilter, setBranchFilter] = useState('all');
+  const [selectedBranches, setSelectedBranches] = useState([]);
+  const [branchPopoverOpen, setBranchPopoverOpen] = useState(false);
   const [companyFilter, setCompanyFilter] = useState('all');
   const [startDate, setStartDate] = useState(() => `${new Date().getFullYear()}-01-01`);
   const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -151,22 +154,22 @@ export default function QuotaMatrix() {
   const filteredRecords = useMemo(() => {
     return records.filter(r => {
       if (r.extraction_status !== 'completed') return false;
-      if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
+      if (selectedBranches.length > 0 && !selectedBranches.includes(r.branch_id)) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
       const rd = getRecordDate(r);
       if (startDate) { if (!rd) return false; const s = new Date(startDate); s.setHours(0,0,0,0); if (rd < s) return false; }
       if (endDate) { if (!rd) return false; const e = new Date(endDate); e.setHours(23,59,59,999); if (rd > e) return false; }
       return true;
     });
-  }, [records, branchFilter, companyFilter, startDate, endDate]);
+  }, [records, selectedBranches, companyFilter, startDate, endDate]);
 
   // Filtered branches/companies for display
   const displayBranches = useMemo(() => {
     const isHiddenBranch = (name) => !isAdmin && ADMIN_ONLY_BRANCHES.some(h => String(name).toLocaleLowerCase('tr-TR').includes(h));
-    if (branchFilter !== 'all') return branches.filter(b => b.id === branchFilter);
+    if (selectedBranches.length > 0) return branches.filter(b => selectedBranches.includes(b.id));
     const branchIds = new Set(filteredRecords.map(r => r.branch_id));
     return branches.filter(b => branchIds.has(b.id) && !isHiddenBranch(b.name));
-  }, [branches, branchFilter, filteredRecords, isAdmin]);
+  }, [branches, selectedBranches, filteredRecords, isAdmin]);
 
   const displayCompanies = useMemo(() => {
     const isHidden = (name) => HIDDEN_COMPANIES.some(h => String(name).toLocaleLowerCase('tr-TR').includes(h));
@@ -189,13 +192,39 @@ export default function QuotaMatrix() {
         </div>
         <div className="h-5 w-px bg-border hidden sm:block" />
         {(isAdmin || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ') ? (
-          <Select value={branchFilter} onValueChange={setBranchFilter}>
-            <SelectTrigger className="w-[130px] h-7 text-xs"><SelectValue placeholder="Şube" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tüm Şubeler</SelectItem>
-              {branches.filter(b => isAdmin || !ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h))).map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <Popover open={branchPopoverOpen} onOpenChange={setBranchPopoverOpen}>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="h-7 text-xs min-w-[130px] justify-between gap-1">
+                {selectedBranches.length === 0 ? 'Tüm Şubeler' : selectedBranches.length === 1 ? branches.find(b => b.id === selectedBranches[0])?.name || '1 şube' : `${selectedBranches.length} şube`}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-56 p-2 max-h-72 overflow-auto" align="start">
+              <button
+                type="button"
+                className="w-full text-left px-2 py-1.5 text-xs font-semibold text-primary hover:bg-muted rounded-md mb-1"
+                onClick={() => setSelectedBranches([])}
+              >
+                Tüm Şubeler
+              </button>
+              {branches
+                .filter(b => isAdmin || !ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h)))
+                .map(b => {
+                  const checked = selectedBranches.includes(b.id);
+                  return (
+                    <label key={b.id} className="flex items-center gap-2 px-2 py-1.5 hover:bg-muted rounded-md cursor-pointer">
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={(val) => {
+                          if (val) setSelectedBranches(prev => [...prev, b.id]);
+                          else setSelectedBranches(prev => prev.filter(id => id !== b.id));
+                        }}
+                      />
+                      <span className="text-xs">{b.name}</span>
+                    </label>
+                  );
+                })}
+            </PopoverContent>
+          </Popover>
         ) : (
           <span className="text-xs font-medium text-muted-foreground px-2">{user?.branch_name || user?.data?.branch_name || ''}</span>
         )}
@@ -233,7 +262,7 @@ export default function QuotaMatrix() {
           hideNumbers={hideNumbers}
           hideCompanyNames={hideCompanyNames}
           loading={loading}
-          isFilterMode={branchFilter !== 'all' || companyFilter !== 'all'}
+          isFilterMode={selectedBranches.length > 0 || companyFilter !== 'all'}
         />
       </div>
 

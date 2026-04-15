@@ -62,7 +62,7 @@ export default function QuotaStatusChanges({
         const trafikOran = totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0;
         const isLowShare = hasMinThreshold && trafikOran < minThresholdNum;
         const isLowCount = hasMinCount && trafikCount < minCountNum;
-        const status = getStatus(trafikOran, quotas[company.id], isLowCount);
+        const status = getStatus(trafikOran, quotas[company.id], isLowShare && isLowCount);
         if (status) statuses[`${company.id}__${branch.id}`] = status;
       });
     });

@@ -58,7 +58,7 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
               )}
             </div>
           </TooltipTrigger>
-          <TooltipContent side="top" className="max-w-xs text-xs">
+          <TooltipContent side="top" className="max-w-xs text-xs bg-black text-white border-black">
             <div className="space-y-0.5 py-0.5">
               <div className="flex justify-between gap-3"><span className="text-muted-foreground">Trafik Oranı (TO):</span><span className="font-bold">%{trafikOran.toFixed(1)}</span></div>
               <div className="flex justify-between gap-3"><span className="text-muted-foreground">Trafik Primi:</span><span className="font-bold">{formatPrim(trafikPrim)}</span></div>

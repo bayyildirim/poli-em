@@ -99,27 +99,7 @@ export default function QuotaMatrixTable({
   const minCountNum = parseInt(minCountThreshold);
   const hasMinCount = !isNaN(minCountNum) && minCountNum > 0;
 
-  // matrix[company.id][branch.id] — companies are rows, branches are columns
-  const matrix = useMemo(() => {
-    const data = {};
-    displayCompanies.forEach(company => {
-      data[company.id] = {};
-      displayBranches.forEach(branch => {
-        const recs = filteredRecords.filter(r => r.branch_id === branch.id && r.company_id === company.id);
-        const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
-        const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
-        const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
-        const trafikCount = calcTrafikCount(trafikRecs);
-        const trafikOran = totalPrim > 0 ? (Math.max(0, trafikPrim) / totalPrim) * 100 : 0;
-        const isLowShare = hasMinThreshold && trafikOran < minThresholdNum;
-        const isLowCount = hasMinCount && trafikCount < minCountNum;
-        data[company.id][branch.id] = { trafikOran, trafikCount, trafikPrim, totalPrim, lowProduction: isLowShare && isLowCount, isLowShare, isLowCount, trafikPay: trafikPrim };
-      });
-    });
-    return data;
-  }, [filteredRecords, displayBranches, displayCompanies, getPrimTRY, getDashboardTypeName, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum]);
-
-  // Branch totals (column totals)
+  // Branch totals computed first so matrix can use trafikPayOranı for isLowShare
   const branchTotals = useMemo(() => {
     const totals = {};
     displayBranches.forEach(branch => {
@@ -131,6 +111,29 @@ export default function QuotaMatrixTable({
     });
     return totals;
   }, [filteredRecords, displayBranches, getPrimTRY, getDashboardTypeName]);
+
+  // matrix[company.id][branch.id] — companies are rows, branches are columns
+  // isLowShare is based on trafikPayOranı (company trafik prim / branch total prim)
+  const matrix = useMemo(() => {
+    const data = {};
+    displayCompanies.forEach(company => {
+      data[company.id] = {};
+      displayBranches.forEach(branch => {
+        const recs = filteredRecords.filter(r => r.branch_id === branch.id && r.company_id === company.id);
+        const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
+        const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
+        const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
+        const trafikCount = calcTrafikCount(trafikRecs);
+        const trafikOran = totalPrim > 0 ? (Math.max(0, trafikPrim) / totalPrim) * 100 : 0;
+        const branchTotal = branchTotals[branch.id]?.totalPrim || 0;
+        const trafikPayOrani = branchTotal > 0 ? (trafikPrim / branchTotal) * 100 : 0;
+        const isLowShare = hasMinThreshold && trafikPayOrani < minThresholdNum;
+        const isLowCount = hasMinCount && trafikCount < minCountNum;
+        data[company.id][branch.id] = { trafikOran, trafikCount, trafikPrim, totalPrim, lowProduction: isLowShare, isLowShare, isLowCount, trafikPay: trafikPrim };
+      });
+    });
+    return data;
+  }, [filteredRecords, displayBranches, displayCompanies, getPrimTRY, getDashboardTypeName, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum, branchTotals]);
 
   // Company totals (row totals)
   const companyTotals = useMemo(() => {
@@ -189,10 +192,12 @@ export default function QuotaMatrixTable({
             const quotaNum = parseFloat(quotas[company.id]);
             const hasQuota = !isNaN(quotaNum) && quotaNum > 0;
             const isOver = hasQuota && ct.trafikOran > quotaNum;
-            // Check if company-level is low production
-            const compIsLowShare = hasMinThreshold && ct.trafikOran < minThresholdNum;
-            const compIsLowCount = hasMinCount && ct.trafikCount < minCountNum;
-            const compLowProd = compIsLowShare && compIsLowCount;
+            // Check if company-level is low production based on overall trafik pay
+            const totalAllPrim = filteredRecords.reduce((s, r) => s + getPrimTRY(r), 0);
+            const compTrafikRecs = filteredRecords.filter(r => r.company_id === company.id && getDashboardTypeName(r.policy_type_name) === 'Trafik');
+            const compTrafikPrim = compTrafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
+            const compTrafikPayOrani = totalAllPrim > 0 ? (compTrafikPrim / totalAllPrim) * 100 : 0;
+            const compLowProd = hasMinThreshold && compTrafikPayOrani < minThresholdNum;
             const isHardOver = isOver && !compLowProd;
             const isSoftOver = isOver && compLowProd;
             const ratio = hasQuota ? ct.trafikOran / quotaNum : 0;

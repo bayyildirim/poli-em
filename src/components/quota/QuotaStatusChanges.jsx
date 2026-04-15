@@ -50,6 +50,16 @@ export default function QuotaStatusChanges({
     return Math.max(0, trafikRecs.filter(isPolice).length - trafikRecs.filter(isSatisZeyil).length);
   };
 
+  // Branch totals for trafikPayOranı calculation
+  const branchTotals = useMemo(() => {
+    const totals = {};
+    displayBranches.forEach(branch => {
+      const recs = filteredRecords.filter(r => r.branch_id === branch.id);
+      totals[branch.id] = recs.reduce((s, r) => s + getPrimTRY(r), 0);
+    });
+    return totals;
+  }, [filteredRecords, displayBranches, getPrimTRY]);
+
   const currentStatuses = useMemo(() => {
     const statuses = {};
     displayCompanies.forEach(company => {
@@ -59,15 +69,16 @@ export default function QuotaStatusChanges({
         const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
         const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
         const trafikCount = calcTrafikCount(trafikRecs);
-        const trafikOran = totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0;
-        const isLowShare = hasMinThreshold && trafikOran < minThresholdNum;
-        const isLowCount = hasMinCount && trafikCount < minCountNum;
-        const status = getStatus(trafikOran, quotas[company.id], isLowShare && isLowCount);
+        const trafikOran = totalPrim > 0 ? (Math.max(0, trafikPrim) / totalPrim) * 100 : 0;
+        const branchTotal = branchTotals[branch.id] || 0;
+        const trafikPayOrani = branchTotal > 0 ? (trafikPrim / branchTotal) * 100 : 0;
+        const isLowShare = hasMinThreshold && trafikPayOrani < minThresholdNum;
+        const status = getStatus(trafikOran, quotas[company.id], isLowShare);
         if (status) statuses[`${company.id}__${branch.id}`] = status;
       });
     });
     return statuses;
-  }, [filteredRecords, displayBranches, displayCompanies, quotas, getDashboardTypeName, getPrimTRY, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum]);
+  }, [filteredRecords, displayBranches, displayCompanies, quotas, getDashboardTypeName, getPrimTRY, hasMinThreshold, minThresholdNum, branchTotals]);
 
   // Günün ilk açılışında baseline kaydet
   useEffect(() => {

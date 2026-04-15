@@ -105,7 +105,7 @@ export default function QuotaMatrixTable({
         const trafikOran = totalPrim !== 0 ? (trafikPrim / totalPrim) * 100 : 0;
         const isLowShare = hasMinThreshold && trafikOran < minThresholdNum;
         const isLowCount = hasMinCount && trafikCount < minCountNum;
-        data[company.id][branch.id] = { trafikOran, trafikCount, trafikPrim, totalPrim, lowProduction: isLowShare || isLowCount, isLowShare, isLowCount };
+        data[company.id][branch.id] = { trafikOran, trafikCount, trafikPrim, totalPrim, lowProduction: isLowCount, isLowShare, isLowCount };
       });
     });
     return data;
@@ -184,7 +184,7 @@ export default function QuotaMatrixTable({
             // Check if company-level is low production
             const compIsLowShare = hasMinThreshold && ct.trafikOran < minThresholdNum;
             const compIsLowCount = hasMinCount && ct.trafikCount < minCountNum;
-            const compLowProd = compIsLowShare || compIsLowCount;
+            const compLowProd = compIsLowCount;
             const isHardOver = isOver && !compLowProd;
             const isSoftOver = isOver && compLowProd;
             const ratio = hasQuota ? ct.trafikOran / quotaNum : 0;

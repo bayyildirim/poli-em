@@ -62,7 +62,7 @@ export default function QuotaMatrix() {
   const [minProdThreshold, setMinProdThreshold] = useState('');
   const [minCountThreshold, setMinCountThreshold] = useState('');
 
-  useEffect(() => {
+  const reloadSettings = () => {
     loadQuotasFromDB().then(setQuotas);
     base44.entities.AppSettings.filter({ key: 'quota_min_production_threshold' }).then(res => {
       if (res.length > 0) setMinProdThreshold(res[0].value || '');
@@ -70,6 +70,26 @@ export default function QuotaMatrix() {
     base44.entities.AppSettings.filter({ key: 'quota_min_count_threshold' }).then(res => {
       if (res.length > 0) setMinCountThreshold(res[0].value || '');
     }).catch(() => {});
+  };
+
+  useEffect(() => {
+    reloadSettings();
+  }, []);
+
+  // Real-time: kota veya eşik değiştiğinde matrisi güncelle
+  useEffect(() => {
+    const unsubQuota = base44.entities.TrafficQuota.subscribe(() => {
+      loadQuotasFromDB().then(setQuotas);
+    });
+    const unsubSettings = base44.entities.AppSettings.subscribe(() => {
+      base44.entities.AppSettings.filter({ key: 'quota_min_production_threshold' }).then(res => {
+        if (res.length > 0) setMinProdThreshold(res[0].value || '');
+      }).catch(() => {});
+      base44.entities.AppSettings.filter({ key: 'quota_min_count_threshold' }).then(res => {
+        if (res.length > 0) setMinCountThreshold(res[0].value || '');
+      }).catch(() => {});
+    });
+    return () => { unsubQuota(); unsubSettings(); };
   }, []);
 
   const minThresholdNum = parseFloat(minProdThreshold);

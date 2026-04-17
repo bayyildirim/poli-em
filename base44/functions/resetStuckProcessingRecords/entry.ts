@@ -16,35 +16,21 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
 
-    const [processingRecords, failedRecords, pendingTemplateRecords] = await Promise.all([
-      withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 100)),
-      withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'failed' }, '-updated_date', 100)),
-      withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending_template' }, '-updated_date', 200))
-    ]);
+    // Sadece "processing" durumunda takılı kalan kayıtları çek
+    const processingRecords = await withRetry(() =>
+      base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 100)
+    );
 
     const now = Date.now();
     const thresholdMs = STUCK_THRESHOLD_MINUTES * 60 * 1000;
 
-    const stuckProcessing = processingRecords.filter(record => {
+    // 5+ dakikadır processing'de takılı kalan kayıtları bul
+    const stuckRecords = processingRecords.filter(record => {
       const updatedAt = new Date(record.updated_date).getTime();
       return (now - updatedAt) > thresholdMs;
     });
 
-    const stuckRecords = [...stuckProcessing, ...failedRecords];
-
-    // pending_template kayıtları için şablon var mı kontrol et, varsa pending'e al
-    const templates = await withRetry(() => base44.asServiceRole.entities.PolicyTemplate.list('-created_date', 500)).catch(() => []);
-    
-    const normalizeText = (v = '') => String(v).trim().toLowerCase()
-      .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
-      .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
-      .replace(/[^a-z0-9]/g, '');
-
-    // Tüm pending_template kayıtları yeniden dene — şablon eşleşmesi aranmadan
-    const nowReadyRecords = pendingTemplateRecords;
-
     let resetCount = 0;
-    let retriggeredCount = 0;
 
     for (const record of stuckRecords) {
       await withRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
@@ -55,17 +41,12 @@ Deno.serve(async (req) => {
       resetCount++;
     }
 
-    for (const record of nowReadyRecords) {
-      await withRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
-        extraction_status: 'pending',
-        extraction_error: null
-      }));
-      await wait(300);
-      retriggeredCount++;
-    }
+    // pending_template kayıtlarına DOKUNMA — onlar şablon eklendiğinde
+    // retryOnTemplateAdded otomasyonu ile tetiklenir.
+    // failed kayıtlarına DOKUNMA — sonsuz döngü oluşturur.
 
-    console.log(`[RESET] ${resetCount} takılı kayıt, ${retriggeredCount} pending_template kayıt 'pending' yapıldı.`);
-    return Response.json({ success: true, reset: resetCount, retriggered: retriggeredCount });
+    console.log(`[RESET] ${resetCount} takılı processing kayıt 'pending' yapıldı.`);
+    return Response.json({ success: true, reset: resetCount });
 
   } catch (error) {
     console.error('resetStuckProcessingRecords error:', error.message);

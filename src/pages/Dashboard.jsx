@@ -15,6 +15,7 @@ import ProductionSummaryCards from '@/components/dashboard/ProductionSummaryCard
 import WatcherStatusCard from '@/components/dashboard/WatcherStatusCard';
 import NotificationEmailSetting from '@/components/settings/NotificationEmailSetting';
 import LLMUsageCard from '@/components/dashboard/LLMUsageCard';
+import StatusChangeAnalytics from '@/components/dashboard/StatusChangeAnalytics';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 
 
@@ -1210,6 +1211,9 @@ export default function Dashboard() {
         </CardContent>
       </Card>
 
+
+      {/* İşlem Analizi */}
+      <StatusChangeAnalytics mask={mask} />
 
       {/* LLM Kredi Kullanımı */}
       <LLMUsageCard records={records} loading={loading} mask={mask} />

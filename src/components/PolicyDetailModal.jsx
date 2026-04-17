@@ -80,9 +80,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [zeyilTypes, setZeyilTypes] = useState(ZEYIL_OPTIONS);
 
   const pdfUrl = record?.template_file_url || record?.file_url || '';
-  const browserPdfViewerUrl = pdfUrl
-    ? `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(pdfUrl)}${pdfSearchText ? `#search=${encodeURIComponent(pdfSearchText)}` : ''}`
+  // Google Docs Viewer daha güvenilir çalışıyor (cross-origin sorunlarını aşıyor)
+  const googleViewerUrl = pdfUrl
+    ? `https://docs.google.com/gview?url=${encodeURIComponent(pdfUrl)}&embedded=true`
     : '';
+  const browserPdfViewerUrl = googleViewerUrl;
 
   const currentRecordId = record?.id;
   const currentRecordFileUrl = record?.template_file_url || record?.file_url;

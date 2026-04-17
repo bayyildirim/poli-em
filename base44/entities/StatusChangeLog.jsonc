@@ -1,0 +1,38 @@
+{
+  "name": "StatusChangeLog",
+  "type": "object",
+  "properties": {
+    "record_id": {
+      "type": "string",
+      "description": "PolicyRecord ID"
+    },
+    "old_status": {
+      "type": "string",
+      "description": "\u00d6nceki extraction_status"
+    },
+    "new_status": {
+      "type": "string",
+      "description": "Yeni extraction_status"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Dosya ad\u0131 (kolay tan\u0131ma i\u00e7in)"
+    },
+    "company_name": {
+      "type": "string",
+      "description": "\u015eirket ad\u0131"
+    },
+    "branch_name": {
+      "type": "string",
+      "description": "\u015eube ad\u0131"
+    },
+    "trigger_source": {
+      "type": "string",
+      "description": "De\u011fi\u015fikli\u011fi tetikleyen kaynak (\u00f6r: extractPdfData, resetStuck, manual)"
+    }
+  },
+  "required": [
+    "record_id",
+    "new_status"
+  ]
+}

@@ -72,6 +72,79 @@ Deno.serve(async (req) => {
     }
   });
   
+  // Breakdown by company
+  const byCompany = {};
+  // Check for duplicate file_names
+  const fileNameCounts = {};
+  let duplicatePrim = 0;
+  let duplicateCount = 0;
+  
+  records.forEach(r => {
+    const data = r.extracted_data || {};
+    const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || '';
+    if (!dateStr) return;
+    const match = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return;
+    const year = parseInt(match[1]);
+    const month = parseInt(match[2]) - 1;
+    if (year !== currentYear || month !== currentMonth) return;
+    if (r.extraction_status !== 'completed') return;
+    
+    let prim = 0;
+    if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
+    else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
+    const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
+    const result = prim * kur;
+    
+    const compName = r.company_name || 'Tanımsız';
+    if (!byCompany[compName]) byCompany[compName] = { count: 0, prim: 0, policeCount: 0, policePrim: 0, zeyilCount: 0, zeyilPrim: 0 };
+    byCompany[compName].count++;
+    byCompany[compName].prim += result;
+    if (r.document_type === 'Poliçe') { byCompany[compName].policeCount++; byCompany[compName].policePrim += result; }
+    else if (r.document_type === 'Zeyil') { byCompany[compName].zeyilCount++; byCompany[compName].zeyilPrim += result; }
+    
+    // Track duplicates by file_name
+    const fn = r.file_name || '';
+    if (!fileNameCounts[fn]) fileNameCounts[fn] = [];
+    fileNameCounts[fn].push({ id: r.id, prim: result });
+  });
+  
+  const duplicates = Object.entries(fileNameCounts).filter(([_, arr]) => arr.length > 1);
+  duplicates.forEach(([_, arr]) => {
+    // First one is "original", rest are duplicates
+    for (let i = 1; i < arr.length; i++) {
+      duplicateCount++;
+      duplicatePrim += arr[i].prim;
+    }
+  });
+
+  // Also check: records with tanzim_tarihi in this month but baslangic_tarihi in different month
+  let tanzimOnlyCount = 0;
+  let tanzimOnlyPrim = 0;
+  records.forEach(r => {
+    const data = r.extracted_data || {};
+    const tanzimStr = data['tanzim_tarihi'] || '';
+    const baslangicStr = data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
+    if (!tanzimStr) return;
+    const tMatch = String(tanzimStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!tMatch) return;
+    if (parseInt(tMatch[1]) !== currentYear || parseInt(tMatch[2]) - 1 !== currentMonth) return;
+    if (r.extraction_status !== 'completed') return;
+    
+    // Check if baslangic is in a different month
+    if (baslangicStr) {
+      const bMatch = String(baslangicStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (bMatch && (parseInt(bMatch[1]) !== currentYear || parseInt(bMatch[2]) - 1 !== currentMonth)) {
+        let prim = 0;
+        if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
+        else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
+        const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
+        tanzimOnlyCount++;
+        tanzimOnlyPrim += prim * kur;
+      }
+    }
+  });
+
   // Also calculate WITHOUT iptal override (just raw prim * kur)
   let rawTotal = 0;
   let rawCount = 0;
@@ -144,15 +217,14 @@ Deno.serve(async (req) => {
       zeyil: { count: zeyilOnlyCount, prim: Math.round(zeyilOnlyPrim) },
       unknown: { count: unknownTypeCount, prim: Math.round(unknownTypePrim) }
     },
-    byZeyilAdi: Object.fromEntries(
-      Object.entries(byZeyilAdi)
-        .map(([k, v]) => [k, { count: v.count, prim: Math.round(v.prim) }])
-        .sort((a, b) => b[1].prim - a[1].prim)
-    ),
+    // byZeyilAdi removed for brevity
     iptalCount,
     iadeCount,
     satisCount,
     negativePrimsCount: negativePrims.length,
-    completedInMonth: rawCount
+    completedInMonth: rawCount,
+    // byCompany: see separate call
+    duplicates: { count: duplicateCount, prim: Math.round(duplicatePrim), files: duplicates.length },
+    tanzimVsBaslangicMismatch: { count: tanzimOnlyCount, prim: Math.round(tanzimOnlyPrim) }
   });
 });

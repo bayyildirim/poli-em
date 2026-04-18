@@ -32,6 +32,8 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
     const monthly = { total: 0, prim: 0 };
     const yearly = { total: 0, prim: 0 };
 
+    console.log('[ProductionSummary] todayStr:', todayStr, 'currentMonth:', currentMonth, 'currentYear:', currentYear, 'totalRecords:', records.length);
+
     records.forEach(r => {
       const d = getRecordDateStr(r);
       if (!d) return;
@@ -45,6 +47,8 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
       if (isMonth) { monthly.total++; monthly.prim += prim; }
       if (isYear) { yearly.total++; yearly.prim += prim; }
     });
+
+    console.log('[ProductionSummary] daily:', daily.total, 'monthly:', monthly.total, 'yearly:', yearly.total);
 
     return { daily, monthly, yearly };
   }, [records, todayStr, currentMonth, currentYear]);

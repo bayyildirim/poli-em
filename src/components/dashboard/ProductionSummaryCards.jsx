@@ -5,17 +5,26 @@ import { FileText, TrendingUp, Loader2 } from 'lucide-react';
 
 export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim, mask, loading }) {
   const navigate = useNavigate();
-  const today = new Date();
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  const currentMonth = today.getMonth();
-  const currentYear = today.getFullYear();
+  // İstanbul timezone'una göre bugünün tarihini al
+  const getIstanbulDateParts = (date) => {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+    const [y, m, d] = parts.split('-').map(Number);
+    return { year: y, month: m - 1, day: d, str: parts };
+  };
 
-  const getRecordDate = (r) => {
+  const istanbulToday = getIstanbulDateParts(new Date());
+  const todayStr = istanbulToday.str;
+  const currentMonth = istanbulToday.month;
+  const currentYear = istanbulToday.year;
+
+  const getRecordDateStr = (r) => {
     const data = r.extracted_data || {};
     const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
     if (!dateStr) return null;
-    const d = new Date(dateStr);
-    return isNaN(d.getTime()) ? null : d;
+    // dateStr "YYYY-MM-DD" formatında — doğrudan string olarak karşılaştır
+    const match = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return null;
+    return { year: parseInt(match[1]), month: parseInt(match[2]) - 1, day: parseInt(match[3]), str: `${match[1]}-${match[2]}-${match[3]}` };
   };
 
   const stats = useMemo(() => {
@@ -24,13 +33,12 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
     const yearly = { total: 0, prim: 0 };
 
     records.forEach(r => {
-      const d = getRecordDate(r);
+      const d = getRecordDateStr(r);
       if (!d) return;
 
-      const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      const isToday = dStr === todayStr;
-      const isMonth = d.getFullYear() === currentYear && d.getMonth() === currentMonth;
-      const isYear = d.getFullYear() === currentYear;
+      const isToday = d.str === todayStr;
+      const isMonth = d.year === currentYear && d.month === currentMonth;
+      const isYear = d.year === currentYear;
       const prim = r.extraction_status === 'completed' ? getPrimTRY(r) : 0;
 
       if (isToday) { daily.total++; daily.prim += prim; }

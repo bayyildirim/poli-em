@@ -1,6 +1,6 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-const BATCH_SIZE = 25;
+const BATCH_SIZE = 100;
 
 const normalizeText = (value = '') => String(value).trim().toLowerCase()
   .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
@@ -58,13 +58,37 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
-    const records = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.list('-created_date', 1000));
-    const remainingRecords = records.filter((record) => {
-      const currentValue = record.extracted_data?.police_zeyil_adi;
-      const nextValues = deriveFromValue(currentValue);
-      const currentDocumentType = record.document_type || null;
-      const currentZeyilType = record.zeyil_type || null;
-      return currentDocumentType !== nextValues.document_type || currentZeyilType !== nextValues.zeyil_type;
+    // Fetch all records, then filter to those without document_type
+    const allRecords = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.list('-created_date', 10000));
+    const records = allRecords.filter(r => !r.document_type);
+    
+    const remainingRecords = records.map((record) => {
+      const data = record.extracted_data || {};
+      const policeZeyilAdi = data.police_zeyil_adi;
+      
+      // 1. If police_zeyil_adi exists, use it
+      if (policeZeyilAdi && String(policeZeyilAdi).trim()) {
+        return { record, ...deriveFromValue(policeZeyilAdi) };
+      }
+      
+      // 2. Check zeyil_no field — if > 0, it's a Zeyil
+      const zeyilNo = data.zeyil_no ?? data['zeyil_numarası'] ?? data['zeyil_numarasi'];
+      if (zeyilNo !== undefined && zeyilNo !== null && zeyilNo !== '' && Number(zeyilNo) > 0) {
+        return { record, document_type: 'Zeyil', zeyil_type: null };
+      }
+      
+      // 3. Check file name for clues
+      const fileName = normalizeText(record.file_name || '');
+      if (fileName.includes('zeyil') || fileName.includes('iptal') || fileName.includes('iade')) {
+        const rawName = String(record.file_name || '').trim();
+        let zeyilType = null;
+        if (fileName.includes('iptal')) zeyilType = 'İptal';
+        else if (fileName.includes('iade')) zeyilType = 'İade';
+        return { record, document_type: 'Zeyil', zeyil_type: zeyilType };
+      }
+      
+      // 4. Default: assume Poliçe (no zeyil indicator = standard policy)
+      return { record, document_type: 'Poliçe', zeyil_type: null };
     });
 
     if (remainingRecords.length === 0) {
@@ -79,27 +103,31 @@ Deno.serve(async (req) => {
     const batch = remainingRecords.slice(0, BATCH_SIZE);
     let updated = 0;
 
-    for (const record of batch) {
-      const currentValue = record.extracted_data?.police_zeyil_adi;
-      const nextValues = deriveFromValue(currentValue);
-      await withRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, nextValues));
+    for (const item of batch) {
+      const updateData = { document_type: item.document_type };
+      if (item.zeyil_type !== undefined) updateData.zeyil_type = item.zeyil_type;
+      await withRetry(() => base44.asServiceRole.entities.PolicyRecord.update(item.record.id, updateData));
       updated += 1;
-      await sleep(250);
+      await sleep(100);
     }
 
-    const remaining = Math.max(remainingRecords.length - updated, 0);
+    const remaining = Math.max(records.length - updated, 0);
 
+    // Chain next batch if remaining
     if (remaining > 0) {
-      await withRetry(() => base44.asServiceRole.functions.invoke('backfillPolicyDocumentTypes', {
+      // Fire and forget — don't await, just trigger
+      base44.asServiceRole.functions.invoke('backfillPolicyDocumentTypes', {
         internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
-      }), 2);
+      }).catch(() => {});
     }
 
     return Response.json({
       success: true,
       updated,
       remaining,
-      completed: remaining === 0
+      total_without_type: records.length,
+      completed: remaining === 0,
+      message: remaining > 0 ? `${updated} kayıt güncellendi, ${remaining} kaldı. Devam ediyor...` : `Tamamlandı! ${updated} kayıt güncellendi.`
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

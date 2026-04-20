@@ -106,7 +106,7 @@ export default function QuotaAlerts() {
       if (r.extraction_status !== 'completed') return false;
       if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
-      const rd = getRecordDate(r);
+      const rd = r.created_date ? new Date(r.created_date) : null;
       if (startDate) { if (!rd) return false; const s = new Date(startDate); s.setHours(0,0,0,0); if (rd < s) return false; }
       if (endDate) { if (!rd) return false; const e = new Date(endDate); e.setHours(23,59,59,999); if (rd > e) return false; }
       return true;

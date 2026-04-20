@@ -113,13 +113,19 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
-    // Şube bazlı tüm kayıtları çek, normalize isimle karşılaştır (race condition + büyük/küçük harf farkına karşı)
+    // GLOBAL duplikat kontrol — tüm şubelerde aynı dosya adını ara
     const checkDuplicate = async () => {
-      const allBranchRecords = await withRateLimitRetry(
-        () => base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, null, 5000),
-        'Duplicate check all branch records'
+      const matches = await withRateLimitRetry(
+        () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: upperFileName }, null, 10),
+        'Duplicate check by file_name'
       );
-      return allBranchRecords.find(r => normalizeFilename(r.file_name) === normalizedFileName) || null;
+      if (matches.length > 0) return matches[0];
+      // Case-insensitive fallback: şube bazlı tarama
+      const branchRecords = await withRateLimitRetry(
+        () => base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, null, 5000),
+        'Duplicate check branch records'
+      );
+      return branchRecords.find(r => normalizeFilename(r.file_name) === normalizedFileName) || null;
     };
 
     let duplicateRecord = await checkDuplicate();

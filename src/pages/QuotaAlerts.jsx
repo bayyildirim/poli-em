@@ -1,0 +1,221 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { base44 } from '@/api/base44Client';
+import { useQuery } from '@tanstack/react-query';
+import { AlertTriangle } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
+import QuotaAlertsTable from '@/components/quota/QuotaAlertsTable';
+
+const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
+const HIDDEN_COMPANIES = ['axa', 'unico'];
+const ADMIN_ONLY_BRANCHES = ['eğitim', 'merkez'];
+
+const getMainPolicyTypeName = (typeName = '') => {
+  const t = String(typeName).trim().toLocaleLowerCase('tr-TR');
+  if (t.includes('trafik') || t.includes('karayolları motorlu araçlar') || t.includes('zorunlu mali sorumluluk') || t.includes('yeşil kart')) return 'Trafik';
+  if (t.includes('kasko')) return 'Kasko';
+  if (t.includes('dask') || t.includes('doğal afet')) return 'DASK';
+  if (t.includes('konut')) return 'Konut';
+  if (t.includes('tamamlayıcı') || t.includes('sağlık')) return 'Sağlık';
+  if (t.includes('işyeri')) return 'İşyeri';
+  if (t.includes('imm') || t.includes('ihtiyari mali mesuliyet')) return 'İMM';
+  if (t.includes('ferdi kaza') || t === 'fk') return 'FK';
+  if (t.includes('seyahat')) return 'Seyahat';
+  if (t.includes('hayat')) return 'Hayat';
+  if (t.includes('nakliyat')) return 'Nakliyat';
+  if (t.includes('mali mesuliyet') || t.includes('mesuliyet') || t.includes('işletme sorumluluğu') || t.includes('sorumluluk')) return 'Sorumluluk';
+  return String(typeName).trim() || 'Tanımsız';
+};
+
+export default function QuotaAlerts() {
+  const [user, setUser] = useState(null);
+  const [userLoaded, setUserLoaded] = useState(false);
+  const [quotas, setQuotas] = useState({});
+  const [startDate, setStartDate] = useState(() => `${new Date().getFullYear()}-01-01`);
+  const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [minProdThreshold, setMinProdThreshold] = useState('');
+  const [minCountThreshold, setMinCountThreshold] = useState('');
+
+  useEffect(() => {
+    base44.auth.me().then(u => { setUser(u); setUserLoaded(true); }).catch(() => setUserLoaded(true));
+  }, []);
+  const isAdmin = user?.role === 'admin';
+
+  useEffect(() => {
+    loadQuotasFromDB().then(setQuotas);
+    base44.entities.AppSettings.filter({ key: 'quota_min_production_threshold' }).then(res => {
+      if (res.length > 0) setMinProdThreshold(res[0].value || '');
+    }).catch(() => {});
+    base44.entities.AppSettings.filter({ key: 'quota_min_count_threshold' }).then(res => {
+      if (res.length > 0) setMinCountThreshold(res[0].value || '');
+    }).catch(() => {});
+  }, []);
+
+  const minThresholdNum = parseFloat(minProdThreshold);
+  const hasMinThreshold = !isNaN(minThresholdNum) && minThresholdNum > 0;
+  const minCountNum = parseInt(minCountThreshold);
+  const hasMinCount = !isNaN(minCountNum) && minCountNum > 0;
+
+  const [typeGroupsStr, setTypeGroupsStr] = useState(() => {
+    try { return localStorage.getItem('policiesTypeGroups') || '{}'; } catch { return '{}'; }
+  });
+  const parsedTypeGroups = useMemo(() => { try { return JSON.parse(typeGroupsStr || '{}'); } catch { return {}; } }, [typeGroupsStr]);
+
+  const getDashboardTypeName = (typeName = '') => {
+    const n = String(typeName).trim();
+    const l = n.toLocaleLowerCase('tr-TR');
+    const match = Object.entries(parsedTypeGroups).find(([, names]) =>
+      (names || []).some(name => String(name).trim().toLocaleLowerCase('tr-TR') === l)
+    );
+    if (match) { const g = getMainPolicyTypeName(match[0]); if (CORE_MAIN_TYPES.includes(g)) return g; }
+    const m = getMainPolicyTypeName(n);
+    return CORE_MAIN_TYPES.includes(m) ? m : null;
+  };
+
+  const getPrimTRY = (r) => {
+    const d = r.extracted_data || {};
+    let prim = 0;
+    if (typeof d['brüt_prim'] === 'number') prim = d['brüt_prim'];
+    else if (typeof d['brüt_prim'] === 'string') prim = parseFloat(String(d['brüt_prim']).replace(/,/g, '.')) || 0;
+    const kur = typeof d['kur'] === 'number' && d['kur'] > 0 ? d['kur'] : 1;
+    const result = prim * kur;
+    const zeyil = String(d['police_zeyil_adi'] || '').toLocaleLowerCase('tr-TR');
+    if (zeyil.includes('iptal')) return -Math.abs(result);
+    return result;
+  };
+
+  const getRecordDate = (r) => {
+    const d = r.extracted_data || {};
+    const s = d['tanzim_tarihi'] || d['düzenleme_tarihi'] || d['duzenleme_tarihi'] || d['baslangic_tarihi'] || d['başlangıç_tarihi'] || '';
+    if (!s) return null;
+    const dt = new Date(s);
+    return isNaN(dt.getTime()) ? null : dt;
+  };
+
+  const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
+  const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
+  const { data: records = [], isLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => base44.entities.PolicyRecord.list('-created_date') });
+
+  // Filter completed records by date
+  const filteredRecords = useMemo(() => {
+    return records.filter(r => {
+      if (r.extraction_status !== 'completed') return false;
+      const rd = getRecordDate(r);
+      if (startDate) { if (!rd) return false; const s = new Date(startDate); s.setHours(0,0,0,0); if (rd < s) return false; }
+      if (endDate) { if (!rd) return false; const e = new Date(endDate); e.setHours(23,59,59,999); if (rd > e) return false; }
+      return true;
+    });
+  }, [records, startDate, endDate]);
+
+  // Only trafik records (excluding zeyil and iptal)
+  const alertRecords = useMemo(() => {
+    return filteredRecords.filter(r => {
+      if (getDashboardTypeName(r.policy_type_name) !== 'Trafik') return false;
+      if (r.document_type === 'Zeyil') return false;
+      const zeyil = String(r.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR');
+      if (zeyil.includes('iptal')) return false;
+      return true;
+    });
+  }, [filteredRecords, getDashboardTypeName]);
+
+  // Compute red cells
+  const displayBranches = useMemo(() => {
+    const isHidden = (name) => !isAdmin && ADMIN_ONLY_BRANCHES.some(h => String(name).toLocaleLowerCase('tr-TR').includes(h));
+    const branchIds = new Set(filteredRecords.map(r => r.branch_id));
+    return branches.filter(b => branchIds.has(b.id) && !isHidden(b.name));
+  }, [branches, filteredRecords, isAdmin]);
+
+  const displayCompanies = useMemo(() => {
+    const isHidden = (name) => HIDDEN_COMPANIES.some(h => String(name).toLocaleLowerCase('tr-TR').includes(h));
+    const companyIds = new Set(filteredRecords.map(r => r.company_id));
+    return companies.filter(c => {
+      if (!companyIds.has(c.id)) return false;
+      if (isHidden(c.name)) return false;
+      if (!isAdmin && c.visible_to_all === false) return false;
+      return true;
+    });
+  }, [companies, filteredRecords, isAdmin]);
+
+  const isSatisZeyil = (r) => {
+    if (r.document_type !== 'Zeyil') return false;
+    const zt = String(r.zeyil_type || '').toLocaleLowerCase('tr-TR');
+    return zt.includes('satış') || zt.includes('satis');
+  };
+  const isPolice = (r) => r.document_type !== 'Zeyil';
+
+  const redCells = useMemo(() => {
+    const cells = [];
+    const branchTotals = {};
+    displayBranches.forEach(branch => {
+      branchTotals[branch.id] = filteredRecords.filter(r => r.branch_id === branch.id).reduce((s, r) => s + getPrimTRY(r), 0);
+    });
+
+    displayCompanies.forEach(company => {
+      const quotaNum = parseFloat(quotas[company.id]);
+      if (isNaN(quotaNum) || quotaNum <= 0 || quotaNum >= 100) return;
+
+      displayBranches.forEach(branch => {
+        const recs = filteredRecords.filter(r => r.branch_id === branch.id && r.company_id === company.id);
+        const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
+        const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
+        const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
+        const trafikCount = Math.max(0, trafikRecs.filter(isPolice).length - trafikRecs.filter(isSatisZeyil).length);
+        const trafikOran = totalPrim > 0 ? (Math.max(0, trafikPrim) / totalPrim) * 100 : 0;
+
+        if (trafikOran <= quotaNum) return; // not over quota
+
+        const branchTotal = branchTotals[branch.id] || 0;
+        const trafikPayOrani = branchTotal > 0 ? (trafikPrim / branchTotal) * 100 : 0;
+        const isLowShare = hasMinThreshold && trafikPayOrani < minThresholdNum;
+        const isLowCount = hasMinCount && trafikCount < minCountNum;
+        const isSoftOver = isLowShare && isLowCount;
+
+        if (!isSoftOver) {
+          cells.push({ branchId: branch.id, companyId: company.id });
+        }
+      });
+    });
+    return cells;
+  }, [filteredRecords, displayBranches, displayCompanies, quotas, getDashboardTypeName, getPrimTRY, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum]);
+
+  const branchMap = useMemo(() => {
+    const m = {};
+    branches.forEach(b => { m[b.id] = b.name; });
+    return m;
+  }, [branches]);
+
+  const companyMap = useMemo(() => {
+    const m = {};
+    companies.forEach(c => { m[c.id] = c.name; });
+    return m;
+  }, [companies]);
+
+  return (
+    <div className="p-3 md:p-4 space-y-3">
+      <div className="flex items-center gap-2 flex-wrap">
+        <AlertTriangle className="w-5 h-5 text-red-500" />
+        <h1 className="text-lg font-bold">Kota Uyarıları</h1>
+        <div className="h-5 w-px bg-border hidden sm:block" />
+        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[140px] h-8 text-xs" />
+        <span className="text-xs text-muted-foreground">—</span>
+        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[140px] h-8 text-xs" />
+      </div>
+
+      {isLoading ? (
+        <div className="flex items-center justify-center h-32">
+          <div className="w-6 h-6 border-2 border-slate-200 border-t-slate-600 rounded-full animate-spin" />
+        </div>
+      ) : (
+        <QuotaAlertsTable
+          records={alertRecords}
+          branchMap={branchMap}
+          companyMap={companyMap}
+          quotas={quotas}
+          getRecordDate={getRecordDate}
+          getPrimTRY={getPrimTRY}
+          redCells={redCells}
+        />
+      )}
+    </div>
+  );
+}

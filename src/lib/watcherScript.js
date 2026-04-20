@@ -320,12 +320,53 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
         return False
 
 
+DEBOUNCE_SECONDS = 10  # Dosya oluşturulduktan sonra yükleme öncesi bekleme süresi
+
+
 class PDFEventHandler(FileSystemEventHandler):
     def __init__(self, branch_id, branch_name=""):
         self.branch_id = branch_id
         self.branch_name = branch_name
         self.processing = set()
         self.last_processed_signature = {}
+        self._debounce_timers = {}  # path -> threading.Timer
+        self._debounce_lock = threading.Lock()
+
+    def _cancel_debounce(self, file_path):
+        """Bekleyen debounce timer'ı iptal et."""
+        resolved = str(Path(file_path).resolve())
+        with self._debounce_lock:
+            timer = self._debounce_timers.pop(resolved, None)
+            if timer:
+                timer.cancel()
+                print(f"[DEBOUNCE] İptal edildi: {os.path.basename(file_path)} (isim değişikliği bekleniyor)", flush=True)
+                return True
+        return False
+
+    def _schedule_upload(self, file_path):
+        """Dosya yüklemesini DEBOUNCE_SECONDS sonra planla. İsim değişirse iptal olur."""
+        resolved = str(Path(file_path).resolve())
+        with self._debounce_lock:
+            # Mevcut timer varsa iptal et (tekrar tetiklenmiş olabilir)
+            old_timer = self._debounce_timers.pop(resolved, None)
+            if old_timer:
+                old_timer.cancel()
+
+            def do_upload():
+                with self._debounce_lock:
+                    self._debounce_timers.pop(resolved, None)
+                # Dosya hâlâ aynı yolda mı kontrol et (rename olmadıysa)
+                if os.path.exists(resolved):
+                    print(f"[DEBOUNCE] Bekleme sona erdi, yükleniyor: {os.path.basename(file_path)}", flush=True)
+                    self.process_file(file_path)
+                else:
+                    print(f"[DEBOUNCE] Dosya artık mevcut değil (rename/silme): {os.path.basename(file_path)}", flush=True)
+
+            timer = threading.Timer(DEBOUNCE_SECONDS, do_upload)
+            timer.daemon = True
+            self._debounce_timers[resolved] = timer
+            timer.start()
+            print(f"[DEBOUNCE] {DEBOUNCE_SECONDS}s bekleniyor: {os.path.basename(file_path)} (isim değişikliği olabilir)", flush=True)
 
     def process_file(self, file_path):
         normalized_file_path = str(Path(file_path).resolve())
@@ -352,11 +393,19 @@ class PDFEventHandler(FileSystemEventHandler):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
             return
         log_file_change("created", to_upper_pdf_name(event.src_path), folder_path=str(Path(event.src_path).parent), branch_id=self.branch_id)
-        self.process_file(event.src_path)
+        # Hemen yükleme — debounce ile bekle (isim değişikliği olabilir)
+        self._schedule_upload(event.src_path)
 
     def on_modified(self, event):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
             return
+        # modified olayında debounce yok — dosya içeriği değişti, doğrudan yükle
+        # Ama eğer debounce bekliyor ise onu iptal etme (created'dan gelen timer devam etsin)
+        resolved = str(Path(event.src_path).resolve())
+        with self._debounce_lock:
+            if resolved in self._debounce_timers:
+                # Debounce bekliyor, modified'ı atla (timer zaten yükleyecek)
+                return
         self.process_file(event.src_path)
 
     def on_moved(self, event):
@@ -365,8 +414,13 @@ class PDFEventHandler(FileSystemEventHandler):
         src_is_pdf = event.src_path.lower().endswith(".pdf")
         dest_is_pdf = event.dest_path.lower().endswith(".pdf")
 
-        # Eski PDF kaydını sunucudan sil
+        # Eski yoldaki debounce timer'ı iptal et (dosya yüklenmesin, ismi değişti)
+        was_debounced = False
         if src_is_pdf:
+            was_debounced = self._cancel_debounce(event.src_path)
+
+        # Eski PDF kaydını sunucudan sil (sadece debounce yoksa, yani daha önce yüklenmişse)
+        if src_is_pdf and not was_debounced:
             old_name = to_upper_pdf_name(event.src_path)
             try:
                 print(f"[RENAME] Eski kayıt siliniyor: {old_name}", flush=True)
@@ -387,6 +441,10 @@ class PDFEventHandler(FileSystemEventHandler):
                     print(f"[WARN] Eski kayıt silinemedi: {resp.status_code}", flush=True)
             except Exception as err:
                 print(f"[WARN] Eski kayıt silme hatası: {err}", flush=True)
+        elif was_debounced:
+            print(f"[RENAME] Debounce iptal edildi, sunucuya hiç yüklenmemişti: {to_upper_pdf_name(event.src_path)}", flush=True)
+
+        if src_is_pdf:
             clear_failed_file(event.src_path)
             # Cache'den eski yolu temizle
             resolved_src = str(Path(event.src_path).resolve())
@@ -395,9 +453,10 @@ class PDFEventHandler(FileSystemEventHandler):
                 del cache[resolved_src]
                 save_scan_cache(cache)
 
-        # Yeni PDF'yi yükle
+        # Yeni PDF'yi yükle (debounce yok — isim zaten değişmiş, doğrudan yükle)
         if dest_is_pdf:
-            log_file_change("renamed", to_upper_pdf_name(event.dest_path), folder_path=str(Path(event.dest_path).parent), branch_id=self.branch_id, old_file_name=old_name if src_is_pdf else None)
+            old_name = to_upper_pdf_name(event.src_path) if src_is_pdf else None
+            log_file_change("renamed", to_upper_pdf_name(event.dest_path), folder_path=str(Path(event.dest_path).parent), branch_id=self.branch_id, old_file_name=old_name)
             print(f"[RENAME] Yeni dosya yükleniyor: {to_upper_pdf_name(event.dest_path)}", flush=True)
             self.process_file(event.dest_path)
 

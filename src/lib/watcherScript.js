@@ -611,6 +611,21 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                         del updated_cache[path]
                         removed_from_cache += 1
                         print(f"[CACHE-VERIFY] Sunucuda yok, cache'den çıkarıldı: {upload_name}", flush=True)
+        
+        # ÖZEL KONTROL: Sunucuda olan ama diskte OLMAYAN tüm dosyaları kontrol et
+        # Reverse-sync'in işlemediği orphan'ları yakalaması için
+        if server_files_with_folders and is_initial:
+            print(f"[CACHE-VERIFY] Sunucuda {len(server_files_with_folders)} dosya, diskte {len(disk_file_names)} dosya — eksikler kontrol ediliyor...", flush=True)
+            orphan_check_count = 0
+            for item in server_files_with_folders:
+                server_name = item.get("name", "") if isinstance(item, dict) else item
+                if normalize_filename(server_name) not in disk_file_names:
+                    orphan_check_count += 1
+                    if orphan_check_count <= 30:  # İlk 30'unu yazdır
+                        print(f"[CACHE-VERIFY-ORPHAN] Sunucuda var, diskte yok: {server_name}", flush=True)
+            if orphan_check_count > 30:
+                print(f"[CACHE-VERIFY-ORPHAN] ... ve {orphan_check_count - 30} dosya daha", flush=True)
+        
         if removed_from_cache > 0:
             print(f"[CACHE-VERIFY] {removed_from_cache} dosya sunucuda bulunamadı, tekrar yüklenecek.", flush=True)
             save_scan_cache(updated_cache)

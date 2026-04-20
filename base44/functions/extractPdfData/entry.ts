@@ -670,7 +670,7 @@ Deno.serve(async (req) => {
       // description ve para_birimi/kur alanlarını ekle
       const extraFieldDescs = [];
       if (!hasMeaningfulValue(getExistingFieldValue(existingDataForCombined, 'description'))) {
-        extraFieldDescs.push('- description (key: "description"): Başlık alanında yazan metni aynen al.');
+        extraFieldDescs.push('- description (key: "description"): Poliçe belgesinin başlığı / ürün adı. Örn: "Doğa Konut Paket Sigortası", "Zorunlu Deprem Sigortası", "Trafik Sigortası", "Kasko Sigortası" gibi. Belgenin üst kısmında veya başlık alanında yazan poliçe türü/ürün adını aynen al. KESİNLİKLE boş bırakma.');
       }
       if (!hasMeaningfulValue(getExistingFieldValue(existingDataForCombined, 'para_birimi'))) {
         extraFieldDescs.push('- para_birimi (key: "para_birimi"): Para birimi kodu (TRY, EUR, USD). Belirtilmemişse TRY.');
@@ -1376,7 +1376,7 @@ Kurallar:
     const hasDescriptionField = missingFields.some(f => f.key === 'description');
     const currencyAndDescFields = [];
     if (!hasDescriptionField && !hasMeaningfulValue(getExistingFieldValue(existingData, 'description'))) {
-      currencyAndDescFields.push('- description (key: "description"): Başlık alanında yazan metni aynen al. Başlığın içinde gerçekten geçen ifadeleri koru. Sadece başlıkta olmayan ek açıklama, zeyil sebebi, renkli işaretleme veya sonradan yorumlanmış ibare ekleme.');
+      currencyAndDescFields.push('- description (key: "description"): Poliçe belgesinin başlığı / ürün adı. Örn: "Doğa Konut Paket Sigortası", "Trafik Sigortası", "Kasko Sigortası". Belgenin üst kısmında veya başlık alanında yazan poliçe türü/ürün adını aynen al. KESİNLİKLE boş bırakma.');
     }
 
     const currencyDescriptions = [];

@@ -768,12 +768,22 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
     unsynced_files = []
 
+    debounce_skipped_count = 0
     for pdf, resolved_path, signature, is_retry in files_to_check:
         normalized_name = normalize_filename(pdf.name)
         if normalized_name in existing_file_names and not is_retry:
             updated_cache[resolved_path] = signature
             skipped_count += 1
             continue
+
+        # DEBOUNCE: İlk tarama hariç, dosya son DEBOUNCE_SECONDS saniye içinde değiştirildiyse
+        # yüklemeyi atla — dosya henüz isim değişikliğine uğrayabilir
+        if not is_initial and not is_retry:
+            file_age = now - signature.get("mtime", 0)
+            if file_age < DEBOUNCE_SECONDS:
+                debounce_skipped_count += 1
+                print(f"[SCAN-DEBOUNCE] {os.path.basename(str(pdf))} — {file_age}s önce değişti, {DEBOUNCE_SECONDS}s dolmadı, sonraki taramaya bırakılıyor", flush=True)
+                continue
 
         branch_id = None
         for parent in [pdf.parent, *pdf.parents]:
@@ -815,6 +825,9 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
     if cache_backfill_count > 0:
         print(f"[CACHE-BACKFILL] {cache_backfill_count} dosya sunucuda doğrulanıp cache'e eklendi.", flush=True)
+
+    if debounce_skipped_count > 0:
+        print(f"[SCAN-DEBOUNCE] {debounce_skipped_count} dosya henüz {DEBOUNCE_SECONDS}s dolmadığı için ertelendi.", flush=True)
 
     print(
         f"[INFO] Başlangıç taraması tamamlandı - Yeni yüklenen: {uploaded_count}, Tekrar başarılı: {retry_success_count}, Atlanan: {skipped_count}",

@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import WatcherSyncProgress from '@/components/WatcherSyncProgress';
 
 const Step = ({ number, title, children }) => (
   <div className="flex gap-4">
@@ -291,20 +292,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
             </Button>
           </div>
           
-          {syncResult && (
-            <div className="p-3 bg-white rounded-lg border border-blue-200 space-y-2">
-              <p className="text-sm font-medium">
-                ✓ {syncResult.removed} dosya kaydı silindi
-              </p>
-              {syncResult.details?.length > 0 && (
-                <div className="space-y-1 max-h-48 overflow-y-auto">
-                  {syncResult.details.map((detail, i) => (
-                    <p key={i} className="text-xs text-muted-foreground">{detail}</p>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          <WatcherSyncProgress syncResult={syncResult} isLoading={syncLoading} />
         </CardContent>
       </Card>
 

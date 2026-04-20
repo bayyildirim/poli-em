@@ -464,6 +464,18 @@ class PDFEventHandler(FileSystemEventHandler):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
             return
         deleted_name = to_upper_pdf_name(event.src_path)
+        # Debounce bekleyen yüklemeyi iptal et — dosya silindiyse yüklemeye gerek yok
+        was_debounced = self._cancel_debounce(event.src_path)
+        if was_debounced:
+            print(f"[DELETE] Debounce iptal edildi, sunucuya hiç yüklenmemişti: {deleted_name}", flush=True)
+            clear_failed_file(event.src_path)
+            resolved = str(Path(event.src_path).resolve())
+            cache = load_scan_cache()
+            if resolved in cache:
+                del cache[resolved]
+                save_scan_cache(cache)
+            log_file_change("deleted", deleted_name, folder_path=str(Path(event.src_path).parent), branch_id=self.branch_id)
+            return
         log_file_change("deleted", deleted_name, folder_path=str(Path(event.src_path).parent), branch_id=self.branch_id)
         print(f"[DELETE] Dosya silindi, kayıt kaldırılıyor: {deleted_name}", flush=True)
         try:

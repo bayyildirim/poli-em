@@ -668,7 +668,13 @@ export default function Policies() {
         }
       }
       if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
-      if (filterStatus !== 'all' && filterStatus !== 'incomplete' && r.extraction_status !== filterStatus) return false;
+      if (filterStatus === 'retryable') {
+        if (processingIds.has(r.id)) return false;
+        if (['failed', 'processing'].includes(r.extraction_status)) { /* keep */ }
+        else if (r.extraction_status === 'completed' && hasEmptyColumns(r)) { /* keep */ }
+        else return false;
+      }
+      if (filterStatus !== 'all' && filterStatus !== 'incomplete' && filterStatus !== 'retryable' && r.extraction_status !== filterStatus) return false;
       if (filterDocumentType !== 'all') {
         const documentTypeVal = String(r.document_type || '').trim();
         if (filterDocumentType === '__empty__') {
@@ -1301,6 +1307,7 @@ export default function Policies() {
                <SelectContent>
                  <SelectItem value="all">Tüm Durumlar</SelectItem>
                  <SelectItem value="incomplete">Tamamlanmayanlar</SelectItem>
+                 <SelectItem value="retryable">Yeniden Çalıştırılabilir</SelectItem>
                  <SelectItem value="completed">Ok</SelectItem>
                  <SelectItem value="pending">Bekliyor</SelectItem>
                  <SelectItem value="pending_type">Tür Bek</SelectItem>

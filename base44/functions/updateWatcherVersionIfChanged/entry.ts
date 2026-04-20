@@ -1,0 +1,91 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createHash } from 'node:crypto';
+
+const computeHash = (content) => {
+  return createHash('sha256').update(content).digest('hex').slice(0, 16);
+};
+
+Deno.serve(async (req) => {
+  const base44 = createClientFromRequest(req);
+  
+  try {
+    const body = await req.json().catch(() => ({}));
+    const scriptContent = body.script_content;
+    
+    if (!scriptContent) {
+      return Response.json({ error: 'script_content gerekli' }, { status: 400 });
+    }
+
+    // Mevcut hash'i AppSettings'ten al
+    const settings = await base44.asServiceRole.entities.AppSettings.filter({ 
+      key: 'watcher_script_hash' 
+    });
+    const currentSetting = settings[0];
+    const storedHash = currentSetting?.value || '';
+
+    // Yeni hash'i hesapla
+    const newHash = computeHash(scriptContent);
+
+    // Hash değişmişse version increment et
+    if (newHash !== storedHash) {
+      console.log(`[WATCHER-VERSION] Script hash değişti (eski: ${storedHash.slice(0, 8)}, yeni: ${newHash.slice(0, 8)})`);
+
+      // Mevcut version'u al
+      const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ 
+        key: 'watcher_version' 
+      });
+      const versionSetting = versionSettings[0];
+      const currentVersion = versionSetting?.value || 'watcher-v2026.04.20-1';
+
+      // Version string'ından sayıyı çıkar
+      const match = currentVersion.match(/-(\d+)$/);
+      const currentNum = match ? parseInt(match[1], 10) : 1;
+      const newNum = currentNum + 1;
+      const newVersion = currentVersion.replace(/-\d+$/, `-${newNum}`);
+
+      console.log(`[WATCHER-VERSION] Version güncelleniyor: ${currentVersion} → ${newVersion}`);
+
+      // Version ve hash'i güncelle
+      if (versionSetting) {
+        await base44.asServiceRole.entities.AppSettings.update(versionSetting.id, { 
+          value: newVersion 
+        });
+      } else {
+        await base44.asServiceRole.entities.AppSettings.create({ 
+          key: 'watcher_version',
+          value: newVersion 
+        });
+      }
+
+      if (currentSetting) {
+        await base44.asServiceRole.entities.AppSettings.update(currentSetting.id, { 
+          value: newHash 
+        });
+      } else {
+        await base44.asServiceRole.entities.AppSettings.create({ 
+          key: 'watcher_script_hash',
+          value: newHash 
+        });
+      }
+
+      return Response.json({ 
+        success: true, 
+        version_updated: true,
+        old_version: currentVersion,
+        new_version: newVersion,
+        script_hash: newHash 
+      });
+    }
+
+    return Response.json({ 
+      success: true, 
+      version_updated: false,
+      current_version: currentVersion,
+      script_hash: newHash 
+    });
+
+  } catch (error) {
+    console.error('[WATCHER-VERSION] Hata:', error.message);
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+});

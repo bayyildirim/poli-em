@@ -31,19 +31,19 @@ export async function fetchWatcherVersion(base44) {
     // Hash değişmişse version increment et
     if (currentHash !== storedHash) {
       const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_version' });
-      const currentVersion = versionSettings?.[0]?.value || FALLBACK_VERSION;
+      const currentVersion = versionSettings && versionSettings.length > 0 ? versionSettings[0].value : FALLBACK_VERSION;
       const match = currentVersion.match(/-(\d+)$/);
       const currentNum = match ? parseInt(match[1], 10) : 1;
       const newVersion = currentVersion.replace(/-\d+$/, `-${currentNum + 1}`);
 
       // Version ve hash güncelle
-      if (versionSettings?.[0]) {
+      if (versionSettings && versionSettings.length > 0) {
         await base44.asServiceRole.entities.AppSettings.update(versionSettings[0].id, { value: newVersion });
       } else {
         await base44.asServiceRole.entities.AppSettings.create({ key: 'watcher_version', value: newVersion });
       }
 
-      if (hashSettings?.[0]) {
+      if (hashSettings && hashSettings.length > 0) {
         await base44.asServiceRole.entities.AppSettings.update(hashSettings[0].id, { value: currentHash });
       } else {
         await base44.asServiceRole.entities.AppSettings.create({ key: 'watcher_script_hash', value: currentHash });
@@ -54,7 +54,7 @@ export async function fetchWatcherVersion(base44) {
     }
 
     // Hash eşleşiyorsa mevcut versiyonu kullan
-    if (versionSettings?.[0]?.value) {
+    if (versionSettings && versionSettings.length > 0 && versionSettings[0].value) {
       WATCHER_VERSION = versionSettings[0].value;
     }
   } catch (e) {

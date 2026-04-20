@@ -48,7 +48,7 @@ export default function QuotaAlertsTable({ records, branchMap, companyMap, quota
       <table className="w-full text-xs">
         <thead className="sticky top-0 z-[1] bg-muted/80">
           <tr>
-            <th className="text-left px-3 py-2 font-semibold text-muted-foreground whitespace-nowrap">Tarih</th>
+            <th className="text-left px-3 py-2 font-semibold text-muted-foreground whitespace-nowrap">Tanzim Tarihi</th>
             <th className="text-left px-3 py-2 font-semibold text-muted-foreground whitespace-nowrap">Şube</th>
             <th className="text-left px-3 py-2 font-semibold text-muted-foreground whitespace-nowrap">Şirket</th>
             <th className="text-center px-3 py-2 font-semibold text-muted-foreground whitespace-nowrap">Kota</th>

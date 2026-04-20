@@ -33,8 +33,10 @@ export default function QuotaAlerts() {
   const [user, setUser] = useState(null);
   const [userLoaded, setUserLoaded] = useState(false);
   const [quotas, setQuotas] = useState({});
-  const [startDate, setStartDate] = useState(() => `${new Date().getFullYear()}-01-01`);
-  const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const [startDate, setStartDate] = useState(todayStr);
+  const [endDate, setEndDate] = useState(todayStr);
+  const [quickFilter, setQuickFilter] = useState('today');
   const [branchFilter, setBranchFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
   const [minProdThreshold, setMinProdThreshold] = useState('');
@@ -227,9 +229,45 @@ export default function QuotaAlerts() {
           </SelectContent>
         </Select>
         <div className="h-5 w-px bg-border hidden sm:block" />
-        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[140px] h-7 text-xs" />
-        <span className="text-xs text-muted-foreground">—</span>
-        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[140px] h-7 text-xs" />
+        <div className="flex items-center gap-1">
+          {[
+            { key: 'today', label: 'Bugün' },
+            { key: 'week', label: 'Bu Hafta' },
+            { key: 'month', label: 'Bu Ay' },
+            { key: 'year', label: 'Bu Yıl' },
+            { key: 'custom', label: 'Özel' },
+          ].map(f => (
+            <button
+              key={f.key}
+              onClick={() => {
+                setQuickFilter(f.key);
+                const now = new Date();
+                const t = now.toISOString().slice(0, 10);
+                if (f.key === 'today') { setStartDate(t); setEndDate(t); }
+                else if (f.key === 'week') {
+                  const day = now.getDay();
+                  const diff = day === 0 ? 6 : day - 1;
+                  const mon = new Date(now);
+                  mon.setDate(now.getDate() - diff);
+                  setStartDate(mon.toISOString().slice(0, 10));
+                  setEndDate(t);
+                }
+                else if (f.key === 'month') { setStartDate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`); setEndDate(t); }
+                else if (f.key === 'year') { setStartDate(`${now.getFullYear()}-01-01`); setEndDate(t); }
+              }}
+              className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors ${quickFilter === f.key ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        {quickFilter === 'custom' && (
+          <>
+            <Input type="date" value={startDate} onChange={e => { setStartDate(e.target.value); setQuickFilter('custom'); }} className="w-[130px] h-7 text-xs" />
+            <span className="text-xs text-muted-foreground">—</span>
+            <Input type="date" value={endDate} onChange={e => { setEndDate(e.target.value); setQuickFilter('custom'); }} className="w-[130px] h-7 text-xs" />
+          </>
+        )}
       </div>
 
       {isLoading ? (

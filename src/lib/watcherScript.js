@@ -35,6 +35,7 @@ DELETE_FILE_URL = "https://pdf-pulse-track.base44.app/api/functions/deleteFileRe
 LOG_CHANGE_URL = "https://pdf-pulse-track.base44.app/api/functions/logFileChange"
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
 GET_SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
+REPORT_DISK_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/reportDiskFiles"
 WATCHER_VERSION = "${VERSION_PLACEHOLDER}"
 REVERSE_SYNC_EVERY_N_SCANS = 6  # Her 6 periyodik taramada bir (6x5dk=30dk) reverse-sync çalışır
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
@@ -754,6 +755,43 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
             print(f"       - {file_name}", flush=True)
 
     save_scan_cache(updated_cache)
+
+    # Disk dosya listesini sunucuya raporla (orphan tespiti için)
+    if is_initial:
+        try:
+            disk_report = []
+            for pdf in all_pdfs:
+                branch_id = None
+                for parent in [pdf.parent, *pdf.parents]:
+                    parent_key = normalize_path(str(parent))
+                    if parent_key in folder_branch_map:
+                        branch_id = folder_branch_map[parent_key]
+                        break
+                disk_report.append({
+                    "name": to_upper_pdf_name(str(pdf)),
+                    "folder": str(pdf.parent),
+                    "branch_id": branch_id or "",
+                })
+            print(f"[REPORT-DISK] {len(disk_report)} dosya sunucuya raporlanıyor...", flush=True)
+            resp = requests.post(
+                REPORT_DISK_FILES_URL,
+                json={"disk_files": disk_report},
+                headers={"X-Watcher-Token": CONFIG["agent_token"]},
+                timeout=120,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                orphan_count = data.get("orphan_count", 0)
+                if orphan_count > 0:
+                    print(f"[REPORT-DISK] ⚠️  {orphan_count} orphan kayıt tespit edildi! Uygulamadan temizleyebilirsiniz.", flush=True)
+                    for orphan in data.get("orphans", [])[:20]:
+                        print(f"  🗑️  {orphan.get('file_name', '?')} | Şube: {orphan.get('branch_name', '?')}", flush=True)
+                else:
+                    print(f"[REPORT-DISK] Tüm sunucu kayıtları diskte mevcut. ✓", flush=True)
+            else:
+                print(f"[REPORT-DISK] Raporlama hatası: {resp.status_code}", flush=True)
+        except Exception as err:
+            print(f"[REPORT-DISK] Raporlama başarısız: {err}", flush=True)
 
 
 def run_periodic_scan(watched_folders, folder_branch_map, branch_name_map, stop_event):

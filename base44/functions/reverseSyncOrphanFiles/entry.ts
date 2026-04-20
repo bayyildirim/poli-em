@@ -29,49 +29,48 @@ Deno.serve(async (req) => {
 
     console.log('[REVERSE-SYNC ORPHAN] Başlatılıyor...');
 
-    // Sunucudaki TÜM kayıtları çek
+    // Watcher'ın raporladığı orphan listesini AppSettings'ten oku
+    const orphanSetting = await withRetry(() =>
+      base44.asServiceRole.entities.AppSettings.filter({ key: 'orphan_files' })
+    );
+    
+    let orphanData = [];
+    if (orphanSetting?.[0]?.value) {
+      try {
+        orphanData = JSON.parse(orphanSetting[0].value);
+      } catch (e) {
+        console.warn('[REVERSE-SYNC ORPHAN] Orphan verisi parse edilemedi');
+      }
+    }
+
+    if (orphanData.length === 0) {
+      console.log('[REVERSE-SYNC ORPHAN] Orphan listesi boş. Watcher\'ı çalıştırıp disk raporlamasını bekleyin.');
+      return Response.json({
+        success: true,
+        deleted: 0,
+        orphan_count: 0,
+        server_records: 0,
+        disk_files: 0,
+        details: [],
+        message: 'Orphan listesi boş. Watcher yeni sürümle çalıştırılmalı.'
+      });
+    }
+
+    console.log(`[REVERSE-SYNC ORPHAN] ${orphanData.length} orphan kayıt bulundu`);
+
+    // Orphan kayıtları doğrula — hâlâ DB'de var mı?
     const allRecords = await withRetry(() =>
       base44.asServiceRole.entities.PolicyRecord.list(null, 10000)
     );
+    const existingIds = new Set(allRecords.map(r => r.id));
+    const orphanRecords = orphanData.filter(o => existingIds.has(o.id));
 
-    console.log(`[REVERSE-SYNC ORPHAN] Sunucuda ${allRecords.length} kayıt`);
-
-    // Disk dosyalarını al — watcher'ın gördüğü aktual dosya listesi
-    const diskResp = await withRetry(() =>
-      fetch('https://pdf-pulse-track.base44.app/api/functions/getServerFiles', {
-        headers: { 'X-Watcher-Token': Deno.env.get('AGENT_SECRET_TOKEN') },
-        timeout: 60000
-      }).then(r => r.json())
-    ).catch(e => {
-      console.warn('[REVERSE-SYNC ORPHAN] Disk listesi alınamadı:', e.message);
-      return { files_with_folders: [] };
-    });
-
-    const diskFiles = diskResp.files_with_folders || [];
-    const diskFileNamesNorm = new Set(
-      diskFiles.map(f => String(f.name || '').trim().toLowerCase()).filter(Boolean)
-    );
-
-    console.log(`[REVERSE-SYNC ORPHAN] Diskte ${diskFileNamesNorm.size} dosya`);
-    console.log(`[REVERSE-SYNC ORPHAN] Fark: ${allRecords.length - diskFileNamesNorm.size} dosya`);
-
-    // Orphan kayıtları bul: sunucuda var ama diskte yok
-    const orphanRecords = allRecords.filter(r => {
-      if (!r.file_name) return false;
-      const normalized = String(r.file_name).trim().toLowerCase();
-      return !diskFileNamesNorm.has(normalized);
-    });
-
-    console.log(`[REVERSE-SYNC ORPHAN] ${orphanRecords.length} orphan kayıt bulundu`);
+    console.log(`[REVERSE-SYNC ORPHAN] ${orphanRecords.length} orphan hâlâ DB'de mevcut`);
 
     if (orphanRecords.length > 0) {
-      console.log('[REVERSE-SYNC ORPHAN] Orphan dosyalar:');
       orphanRecords.slice(0, 30).forEach(r => {
-        console.log(`  🗑️  ${r.file_name} | Şube: ${r.branch_name} | Klasör: ${r.folder_path}`);
+        console.log(`  🗑️  ${r.file_name} | Şube: ${r.branch_name}`);
       });
-      if (orphanRecords.length > 30) {
-        console.log(`  ... ve ${orphanRecords.length - 30} dosya daha`);
-      }
     }
 
     // Orphan kayıtları sil
@@ -92,6 +91,14 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Orphan listesini temizle
+    if (deletedCount > 0 && orphanSetting?.[0]) {
+      const remaining = orphanData.filter(o => !details.includes(o.file_name));
+      await base44.asServiceRole.entities.AppSettings.update(orphanSetting[0].id, { 
+        value: JSON.stringify(remaining) 
+      });
+    }
+
     console.log(`[REVERSE-SYNC ORPHAN] Tamamlandı: ${deletedCount}/${orphanRecords.length} silindi`);
 
     return Response.json({
@@ -99,7 +106,7 @@ Deno.serve(async (req) => {
       deleted: deletedCount,
       orphan_count: orphanRecords.length,
       server_records: allRecords.length,
-      disk_files: diskFileNamesNorm.size,
+      disk_files: allRecords.length - orphanRecords.length,
       details
     });
   } catch (error) {

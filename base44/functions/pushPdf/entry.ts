@@ -101,6 +101,7 @@ Deno.serve(async (req) => {
     }
 
     const normalizedFileName = normalizeFilename(fileName);
+    const upperFileName = toUpperCaseName(fileName);
 
     const branches = await withRateLimitRetry(
       () => base44.asServiceRole.entities.Branch.filter({ id: branchId }),
@@ -112,27 +113,17 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
-    // Veritabanında normalleştirilmiş ad ile kontrol et — şube bazlı
-    const upperFileName = toUpperCaseName(fileName);
-    const existingRecords = await withRateLimitRetry(
-      () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: upperFileName, branch_id: branchId }, null, 1),
-      'Duplicate check by exact name + branch'
-    );
-    
-    let isDuplicate = existingRecords.length > 0;
-    let duplicateRecord = existingRecords[0] || null;
-    
-    if (!isDuplicate) {
-      // Küçük/büyük harf farkı olabilir — orijinal adla da dene (şube bazlı)
-      const lowerRecords = await withRateLimitRetry(
-        () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: fileName.trim(), branch_id: branchId }, null, 1),
-        'Duplicate check by original name + branch'
+    // Şube bazlı tüm kayıtları çek, normalize isimle karşılaştır (race condition + büyük/küçük harf farkına karşı)
+    const checkDuplicate = async () => {
+      const allBranchRecords = await withRateLimitRetry(
+        () => base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, null, 5000),
+        'Duplicate check all branch records'
       );
-      if (lowerRecords.length > 0) {
-        isDuplicate = true;
-        duplicateRecord = lowerRecords[0];
-      }
-    }
+      return allBranchRecords.find(r => normalizeFilename(r.file_name) === normalizedFileName) || null;
+    };
+
+    let duplicateRecord = await checkDuplicate();
+    let isDuplicate = !!duplicateRecord;
 
     if (isDuplicate) {
       // Mevcut kayıtta folder_path boşsa veya tam yolsa güncelle
@@ -217,6 +208,13 @@ Deno.serve(async (req) => {
     }
     const monthName = extractMonthName(shortFolderPath);
     if (monthName) shortFolderPath = monthName;
+
+    // Race condition koruması: yükleme öncesi son bir kez daha kontrol et
+    const lastCheck = await checkDuplicate();
+    if (lastCheck) {
+      console.log(`[RACE-GUARD] ${upperFileName} zaten oluşturulmuş, atlanıyor.`);
+      return Response.json({ success: true, skipped: true, message: 'Dosya sistemde zaten mevcut, atlandı.' });
+    }
 
     const record = await withRateLimitRetry(
       () => base44.asServiceRole.entities.PolicyRecord.create({

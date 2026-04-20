@@ -1058,7 +1058,7 @@ Kurallar:
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, combUpdateFinalPayload);
 
       // Duplicate kontrolü: aynı poliçe no + zeyil no + şirket kombinasyonu
-      await removeDuplicateByPolicyNo(base44, record_id, normalizedData, branchId);
+      await removeDuplicateByPolicyNo(base44, record_id, normalizedData, record.branch_id);
 
       await processNextPendingRecord(base44, record_id);
 

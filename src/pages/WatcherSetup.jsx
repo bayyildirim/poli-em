@@ -78,14 +78,32 @@ export default function WatcherSetup() {
     return () => { mounted = false; };
   }, []);
 
-  const downloadScript = () => {
+  const downloadScript = async () => {
     const fileName = getSafeWatcherFileName();
     
+    // 1) Script içeriğini al
     let text = getWatcherScriptContent();
-    // getWatcherScriptContent JS template literal ile WATCHER_VERSION'u gömer
-    // Ama JS modül değişkeni DB'den güncellenmemiş olabilir
-    // Bu yüzden script içindeki tüm versiyon referanslarını DB'den gelen watcherVersion ile değiştir
-    text = text.replace(new RegExp(WATCHER_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), watcherVersion);
+    
+    // 2) Backend'e gönderip hash değişmişse versiyonu otomatik artır
+    try {
+      const res = await base44.functions.invoke('updateWatcherVersionIfChanged', {
+        script_content: text
+      });
+      const result = res.data;
+      if (result.version_updated) {
+        setWatcherVersion(result.new_version);
+        toast.info(`Versiyon otomatik güncellendi: ${result.new_version}`);
+        // Güncel versiyonla script'i yeniden oluştur
+        text = getWatcherScriptContent();
+        text = text.replace(new RegExp(WATCHER_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), result.new_version);
+      } else {
+        // Hash değişmediyse mevcut DB versiyonunu kullan
+        text = text.replace(new RegExp(WATCHER_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), watcherVersion);
+      }
+    } catch (e) {
+      console.warn('Versiyon kontrolü yapılamadı, mevcut versiyon kullanılıyor:', e);
+      text = text.replace(new RegExp(WATCHER_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), watcherVersion);
+    }
     
     const blob = new Blob([text], { type: 'text/x-python' });
     const url = URL.createObjectURL(blob);

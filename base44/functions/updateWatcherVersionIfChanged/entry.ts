@@ -26,16 +26,16 @@ Deno.serve(async (req) => {
     // Yeni hash'i hesapla
     const newHash = computeHash(scriptContent);
 
+    // Mevcut version'u al
+    const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ 
+      key: 'watcher_version' 
+    });
+    const versionSetting = versionSettings[0];
+    const currentVersion = versionSetting?.value || 'watcher-v2026.04.20-1';
+
     // Hash değişmişse version increment et
     if (newHash !== storedHash) {
       console.log(`[WATCHER-VERSION] Script hash değişti (eski: ${storedHash.slice(0, 8)}, yeni: ${newHash.slice(0, 8)})`);
-
-      // Mevcut version'u al
-      const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ 
-        key: 'watcher_version' 
-      });
-      const versionSetting = versionSettings[0];
-      const currentVersion = versionSetting?.value || 'watcher-v2026.04.20-1';
 
       // Version string'ından sayıyı çıkar
       const match = currentVersion.match(/-(\d+)$/);

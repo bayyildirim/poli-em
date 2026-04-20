@@ -64,17 +64,16 @@ Deno.serve(async (req) => {
     // getServerFiles sadece DB kayıtlarını döndürür, disk kontrolü için watcher'a ihtiyaç var.
     // Bu fonksiyon: DB'deki kayıtları watcher'ın son gönderdiği heartbeat + FileChangeLog ile çapraz kontrol eder.
 
-    // Son 30 dakika içinde "deleted" veya "renamed" event olan dosyaları bul
-    const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-    const recentChangeLogs = await withRetry(() =>
-      base44.asServiceRole.entities.FileChangeLog.filter({}, '-created_date', 500)
+    // TÜM "deleted" veya "renamed" event olan dosyaları bul (zaman sınırı yok)
+    const allChangeLogs = await withRetry(() =>
+      base44.asServiceRole.entities.FileChangeLog.filter({}, '-created_date', 10000)
     );
 
-    // Son 30 dakika içindeki silme/rename eventleri
-    const recentDeletes = recentChangeLogs.filter(log => {
+    // Tüm silme/rename eventleri
+    const recentDeletes = allChangeLogs.filter(log => {
       if (!log.created_date) return false;
       if (!['deleted', 'renamed'].includes(log.event_type)) return false;
-      return new Date(log.created_date) >= new Date(thirtyMinutesAgo);
+      return true;
     });
 
     console.log(`[REVERSE-SYNC] Son 30 dakikada ${recentDeletes.length} silme/rename eventi`);

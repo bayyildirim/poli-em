@@ -788,6 +788,24 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         else:
             unsynced_files.append(f"{pdf.name} | Klasör: {pdf.parent}")
 
+    # Sunucuda zaten var olan ama cache'de olmayan dosyaları da cache'e kaydet
+    # Bu sayede bir sonraki taramada gereksiz sunucu kontrolü yapılmaz
+    cache_backfill_count = 0
+    for pdf in all_pdfs:
+        resolved_path = str(pdf.resolve())
+        if resolved_path not in updated_cache:
+            try:
+                signature = get_file_signature(str(pdf))
+                norm_name = normalize_filename(to_upper_pdf_name(str(pdf)))
+                if norm_name in existing_file_names:
+                    updated_cache[resolved_path] = signature
+                    cache_backfill_count += 1
+            except Exception:
+                pass
+
+    if cache_backfill_count > 0:
+        print(f"[CACHE-BACKFILL] {cache_backfill_count} dosya sunucuda doğrulanıp cache'e eklendi.", flush=True)
+
     print(
         f"[INFO] Başlangıç taraması tamamlandı - Yeni yüklenen: {uploaded_count}, Tekrar başarılı: {retry_success_count}, Atlanan: {skipped_count}",
         flush=True,

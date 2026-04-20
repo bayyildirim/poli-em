@@ -650,11 +650,15 @@ export default function Policies() {
       // Arama filtresi
       if (search.trim()) {
         const q = search.trim().toLocaleLowerCase('tr-TR');
+        const ed = r.extracted_data || {};
         const searchFields = [
           r.file_name, r.branch_name, r.company_name, r.policy_type_name,
           r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '',
           r.document_type, r.zeyil_type,
-          ...(r.extracted_data ? Object.values(r.extracted_data).map(v => v != null ? String(v) : '') : [])
+          ed.adi_soyadi, ed.sigortali_adi, ed.ad_soyad,
+          ed.police_no, ed.policeno, ed.yenileme_no,
+          ed.plaka, ed.arac_plaka,
+          ed.description
         ];
         const match = searchFields.some(f => f && String(f).toLocaleLowerCase('tr-TR').includes(q));
         if (!match) return false;

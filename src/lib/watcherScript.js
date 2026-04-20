@@ -2,7 +2,7 @@
 // Versiyon artık veritabanından (AppSettings) okunur
 
 // Varsayılan versiyon (DB'den çekilemezse kullanılır)
-const FALLBACK_VERSION = 'watcher-v2026.04.20-2';
+const FALLBACK_VERSION = 'watcher-v2026.04.20-3';
 
 export let WATCHER_VERSION = FALLBACK_VERSION;
 

@@ -3,6 +3,8 @@ import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import QuotaAlertsTable from '@/components/quota/QuotaAlertsTable';
 
@@ -33,6 +35,8 @@ export default function QuotaAlerts() {
   const [quotas, setQuotas] = useState({});
   const [startDate, setStartDate] = useState(() => `${new Date().getFullYear()}-01-01`);
   const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [branchFilter, setBranchFilter] = useState('all');
+  const [companyFilter, setCompanyFilter] = useState('all');
   const [minProdThreshold, setMinProdThreshold] = useState('');
   const [minCountThreshold, setMinCountThreshold] = useState('');
 
@@ -96,16 +100,18 @@ export default function QuotaAlerts() {
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
   const { data: records = [], isLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => base44.entities.PolicyRecord.list('-created_date') });
 
-  // Filter completed records by date
+  // Filter completed records by date, branch, company
   const filteredRecords = useMemo(() => {
     return records.filter(r => {
       if (r.extraction_status !== 'completed') return false;
+      if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
+      if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
       const rd = getRecordDate(r);
       if (startDate) { if (!rd) return false; const s = new Date(startDate); s.setHours(0,0,0,0); if (rd < s) return false; }
       if (endDate) { if (!rd) return false; const e = new Date(endDate); e.setHours(23,59,59,999); if (rd > e) return false; }
       return true;
     });
-  }, [records, startDate, endDate]);
+  }, [records, startDate, endDate, branchFilter, companyFilter]);
 
   // Only trafik records (excluding zeyil and iptal)
   const alertRecords = useMemo(() => {
@@ -190,15 +196,37 @@ export default function QuotaAlerts() {
     return m;
   }, [companies]);
 
+  // Count visible alert records for header badge
+  const redCellSet = new Set((redCells || []).map(c => `${c.branchId}__${c.companyId}`));
+  const visibleAlertCount = alertRecords.filter(r => redCellSet.has(`${r.branch_id}__${r.company_id}`)).length;
+
   return (
     <div className="p-3 md:p-4 space-y-3">
-      <div className="flex items-center gap-2 flex-wrap">
-        <AlertTriangle className="w-5 h-5 text-red-500" />
-        <h1 className="text-lg font-bold">Kota Uyarıları</h1>
+      <div className="flex items-center gap-2 flex-wrap bg-card rounded-lg border border-border px-3 py-2">
+        <AlertTriangle className="w-4 h-4 text-red-500" />
+        <span className="text-sm font-bold">Kota Uyarıları</span>
+        <Badge variant="destructive" className="text-[10px] px-1.5 py-0">{visibleAlertCount} poliçe</Badge>
         <div className="h-5 w-px bg-border hidden sm:block" />
-        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[140px] h-8 text-xs" />
+        <Select value={branchFilter} onValueChange={setBranchFilter}>
+          <SelectTrigger className="w-[130px] h-7 text-xs"><SelectValue placeholder="Şube" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tüm Şubeler</SelectItem>
+            {branches
+              .filter(b => isAdmin || !ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h)))
+              .map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={companyFilter} onValueChange={setCompanyFilter}>
+          <SelectTrigger className="w-[130px] h-7 text-xs"><SelectValue placeholder="Şirket" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tüm Şirketler</SelectItem>
+            {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <div className="h-5 w-px bg-border hidden sm:block" />
+        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[140px] h-7 text-xs" />
         <span className="text-xs text-muted-foreground">—</span>
-        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[140px] h-8 text-xs" />
+        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[140px] h-7 text-xs" />
       </div>
 
       {isLoading ? (

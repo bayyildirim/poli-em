@@ -100,13 +100,16 @@ export default function QuotaAlerts() {
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
   const { data: records = [], isLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => base44.entities.PolicyRecord.list('-created_date') });
 
-  // Filter completed records by date, branch, company
+  // Filter completed records by date, branch, company (tanzim tarihi — same as QuotaMatrix)
   const filteredRecords = useMemo(() => {
     return records.filter(r => {
       if (r.extraction_status !== 'completed') return false;
       if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
-      const rd = getRecordDate(r);
+      const d = r.extracted_data || {};
+      const ds = d['tanzim_tarihi'] || d['düzenleme_tarihi'] || d['duzenleme_tarihi'] || d['baslangic_tarihi'] || d['başlangıç_tarihi'] || '';
+      const rd = ds ? new Date(ds) : null;
+      if (rd && isNaN(rd.getTime())) return false;
       if (startDate) { if (!rd) return false; const s = new Date(startDate); s.setHours(0,0,0,0); if (rd < s) return false; }
       if (endDate) { if (!rd) return false; const e = new Date(endDate); e.setHours(23,59,59,999); if (rd > e) return false; }
       return true;

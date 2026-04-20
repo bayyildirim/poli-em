@@ -672,18 +672,32 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         print(f"[SYNC] {cached_count} dosya cache'de mevcut, {len(uncached_names)} dosyanın sunucu durumu kontrol ediliyor...", flush=True)
         on_server = get_existing_file_names(uncached_names)
         not_on_server_count = 0
+        backfilled_count = 0
         for upload_name in uncached_names:
             key = normalize_filename(upload_name)
-            if key not in on_server:
-                paths = uncached_name_to_paths.get(key, [])
+            paths = uncached_name_to_paths.get(key, [])
+            if key in on_server:
+                # Sunucuda var ama cache'de yok — cache'e ekle (backfill)
+                for path in paths:
+                    if path not in updated_cache:
+                        try:
+                            sig = get_file_signature(path)
+                            updated_cache[path] = sig
+                            backfilled_count += 1
+                        except Exception:
+                            pass
+            else:
+                # Sunucuda yok — cache'den de çıkar (varsa)
                 for path in paths:
                     if path in updated_cache:
                         del updated_cache[path]
                         not_on_server_count += 1
+        if backfilled_count > 0:
+            print(f"[SYNC] {backfilled_count} dosya sunucuda doğrulanıp cache'e eklendi.", flush=True)
         if not_on_server_count > 0:
             print(f"[SYNC] Sunucuda olmayan {not_on_server_count} dosya cache'den çıkarıldı, tekrar yüklenecek.", flush=True)
-            save_scan_cache(updated_cache)
-        else:
+        save_scan_cache(updated_cache)
+        if not_on_server_count == 0 and backfilled_count == 0:
             print(f"[SYNC] Kontrol edilen dosyalar sunucuda mevcut.", flush=True)
 
     # Cache'deki dosyaların sunucu kontrolü (sunucudan silinmiş olabilir)

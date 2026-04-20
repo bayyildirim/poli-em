@@ -399,14 +399,15 @@ class PDFEventHandler(FileSystemEventHandler):
     def on_modified(self, event):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
             return
-        # modified olayında debounce yok — dosya içeriği değişti, doğrudan yükle
-        # Ama eğer debounce bekliyor ise onu iptal etme (created'dan gelen timer devam etsin)
+        # modified olayında da debounce uygula — bazı programlar dosyayı önce boş oluşturup
+        # sonra yazdığı için on_created yerine on_modified tetiklenebilir
         resolved = str(Path(event.src_path).resolve())
         with self._debounce_lock:
             if resolved in self._debounce_timers:
-                # Debounce bekliyor, modified'ı atla (timer zaten yükleyecek)
+                # Debounce zaten bekliyor (created veya önceki modified'dan), atla
                 return
-        self.process_file(event.src_path)
+        # Henüz debounce yoksa başlat
+        self._schedule_upload(event.src_path)
 
     def on_moved(self, event):
         if event.is_directory:

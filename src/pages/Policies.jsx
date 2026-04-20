@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Zap } from 'lucide-react';
+import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Zap, RotateCcw } from 'lucide-react';
 import CompanyLogo from '@/components/CompanyLogo';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Button } from '@/components/ui/button';
@@ -1267,6 +1267,33 @@ export default function Policies() {
                 {availableZeyilNos.map(n => <SelectItem key={n} value={n}>{n}</SelectItem>)}
               </SelectContent>
             </Select>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearch('');
+                setFilterBranch('all');
+                setFilterCompany('all');
+                setFilterType('all');
+                setFilterStatus('all');
+                setFilterYear('all');
+                setFilterMonth('all');
+                setFilterDocumentType('all');
+                setFilterZeyil('all');
+                setFilterAudit('all');
+                setFilterStartDate('');
+                setFilterEndDate('');
+                setFilterFolder('all');
+                setFilterZeyilNo('all');
+                setFilterDateField('created');
+                setFilterDatePreset('all');
+              }}
+              className="gap-1 text-xs border-slate-300 text-slate-600 hover:bg-slate-100"
+              title="Tüm filtreleri sıfırla"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Sıfırla
+            </Button>
             <Select value={filterStatus} onValueChange={setFilterStatus}>
                <SelectTrigger className="w-40">
                  <SelectValue placeholder="Durum" />

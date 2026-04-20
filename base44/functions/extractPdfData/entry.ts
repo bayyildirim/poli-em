@@ -436,6 +436,9 @@ const removeDuplicateByPolicyNo = async (base44, currentRecordId, extractedData,
       base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, null, 5000)
     );
 
+    const currentRecord = allBranchRecords.find(r => r.id === currentRecordId);
+    const currentCreatedDate = currentRecord?.created_date ? new Date(currentRecord.created_date) : new Date();
+
     const duplicates = allBranchRecords.filter(r => {
       if (r.id === currentRecordId) return false;
       const rPoliceNo = String(r.extracted_data?.police_no || '').trim();
@@ -445,10 +448,20 @@ const removeDuplicateByPolicyNo = async (base44, currentRecordId, extractedData,
     });
 
     for (const dup of duplicates) {
-      console.log(`[DUPLICATE-REMOVE] Aynı poliçe/zeyil no: ${policeNo}/${zeyilNo} — eski kayıt siliniyor: ${dup.id} (${dup.file_name})`);
-      await withRateLimitRetry(() =>
-        base44.asServiceRole.entities.PolicyRecord.delete(dup.id)
-      ).catch(e => console.warn(`[DUPLICATE-REMOVE] Silinemedi: ${dup.id}`, e.message));
+      const dupCreatedDate = dup.created_date ? new Date(dup.created_date) : new Date(0);
+      // Sadece mevcut kayıttan DAHA ESKİ olanları sil
+      if (dupCreatedDate < currentCreatedDate) {
+        console.log(`[DUPLICATE-REMOVE] Aynı poliçe/zeyil no: ${policeNo}/${zeyilNo} — eski kayıt siliniyor: ${dup.id} (${dup.file_name})`);
+        await withRateLimitRetry(() =>
+          base44.asServiceRole.entities.PolicyRecord.delete(dup.id)
+        ).catch(e => console.warn(`[DUPLICATE-REMOVE] Silinemedi: ${dup.id}`, e.message));
+      } else {
+        console.log(`[DUPLICATE-REMOVE] Aynı poliçe/zeyil no: ${policeNo}/${zeyilNo} — mevcut kayıt daha eski, bu kayıt (${dup.id}) korunuyor, mevcut silinecek`);
+        await withRateLimitRetry(() =>
+          base44.asServiceRole.entities.PolicyRecord.delete(currentRecordId)
+        ).catch(e => console.warn(`[DUPLICATE-REMOVE] Mevcut silinemedi: ${currentRecordId}`, e.message));
+        return; // Mevcut silindi, devam etme
+      }
     }
   } catch (e) {
     console.warn('[DUPLICATE-REMOVE] Kontrol sırasında hata:', e.message);

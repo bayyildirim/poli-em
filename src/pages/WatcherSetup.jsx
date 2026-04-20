@@ -152,6 +152,23 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
         </div>
       </div>
 
+      <div className="flex items-center gap-3">
+        <h2 className="text-lg font-semibold">Kurulum Adımları</h2>
+        <Button 
+          onClick={async () => {
+            const version = await fetchWatcherVersion(base44);
+            toast.success(`Watcher versiyonu kontrol edildi: ${version}`);
+            setWatcherVersion(version);
+          }}
+          variant="outline"
+          size="sm"
+          className="gap-2"
+        >
+          <RefreshCw className="w-4 h-4" />
+          Değişiklikleri Kontrol Et
+        </Button>
+      </div>
+
       <Card className="border-0 shadow-sm">
         <CardHeader className="pb-4">
           <CardTitle className="text-base">Kurulum Adımları</CardTitle>

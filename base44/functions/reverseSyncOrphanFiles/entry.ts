@@ -22,113 +22,88 @@ Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
 
   try {
-    // Admin veya internal (scheduled) çağrısı kontrolü
     const user = await base44.auth.me().catch(() => null);
-    const isScheduled = !user; // Scheduled automation'dan gelince user yoktur
-
     if (user && user.role !== 'admin') {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    console.log('[REVERSE-SYNC] Başlatılıyor...');
+    console.log('[REVERSE-SYNC ORPHAN] Başlatılıyor...');
 
-    // Aktif şubeleri ve klasörlerini çek
-    const branches = await withRetry(() =>
-      base44.asServiceRole.entities.Branch.filter({ is_active: true })
-    );
-
-    if (!branches || branches.length === 0) {
-      return Response.json({ success: true, message: 'Aktif şube yok', deleted: 0 });
-    }
-
-    // Sunucudaki tüm kayıtları çek
+    // Sunucudaki TÜM kayıtları çek
     const allRecords = await withRetry(() =>
       base44.asServiceRole.entities.PolicyRecord.list(null, 10000)
     );
 
-    console.log(`[REVERSE-SYNC] Sunucuda ${allRecords.length} kayıt var`);
+    console.log(`[REVERSE-SYNC ORPHAN] Sunucuda ${allRecords.length} kayıt`);
 
-    // Şube klasör yollarını düz liste yap
-    const watchedFolders = [];
-    for (const branch of branches) {
-      for (const folderPath of (branch.folder_paths || [])) {
-        watchedFolders.push({ folderPath, branchId: branch.id, branchName: branch.name });
+    // Disk dosyalarını al — watcher'ın gördüğü aktual dosya listesi
+    const diskResp = await withRetry(() =>
+      fetch('https://pdf-pulse-track.base44.app/api/functions/getServerFiles', {
+        headers: { 'X-Watcher-Token': Deno.env.get('AGENT_SECRET_TOKEN') },
+        timeout: 60000
+      }).then(r => r.json())
+    ).catch(e => {
+      console.warn('[REVERSE-SYNC ORPHAN] Disk listesi alınamadı:', e.message);
+      return { files_with_folders: [] };
+    });
+
+    const diskFiles = diskResp.files_with_folders || [];
+    const diskFileNamesNorm = new Set(
+      diskFiles.map(f => String(f.name || '').trim().toUpperCase()).filter(Boolean)
+    );
+
+    console.log(`[REVERSE-SYNC ORPHAN] Diskte ${diskFileNamesNorm.size} dosya`);
+    console.log(`[REVERSE-SYNC ORPHAN] Fark: ${allRecords.length - diskFileNamesNorm.size} dosya`);
+
+    // Orphan kayıtları bul: sunucuda var ama diskte yok
+    const orphanRecords = allRecords.filter(r => {
+      if (!r.file_name) return false;
+      const normalized = String(r.file_name).trim().toUpperCase();
+      return !diskFileNamesNorm.has(normalized);
+    });
+
+    console.log(`[REVERSE-SYNC ORPHAN] ${orphanRecords.length} orphan kayıt bulundu`);
+
+    if (orphanRecords.length > 0) {
+      console.log('[REVERSE-SYNC ORPHAN] Orphan dosyalar:');
+      orphanRecords.slice(0, 30).forEach(r => {
+        console.log(`  🗑️  ${r.file_name} | Şube: ${r.branch_name} | Klasör: ${r.folder_path}`);
+      });
+      if (orphanRecords.length > 30) {
+        console.log(`  ... ve ${orphanRecords.length - 30} dosya daha`);
       }
     }
 
-    if (watchedFolders.length === 0) {
-      return Response.json({ success: true, message: 'İzlenen klasör yok', deleted: 0 });
-    }
-
-    // Watcher üzerinden diskteki dosya listesini al
-    // getServerFiles sadece DB kayıtlarını döndürür, disk kontrolü için watcher'a ihtiyaç var.
-    // Bu fonksiyon: DB'deki kayıtları watcher'ın son gönderdiği heartbeat + FileChangeLog ile çapraz kontrol eder.
-
-    // TÜM "deleted" veya "renamed" event olan dosyaları bul (zaman sınırı yok)
-    const allChangeLogs = await withRetry(() =>
-      base44.asServiceRole.entities.FileChangeLog.filter({}, '-created_date', 10000)
-    );
-
-    // Tüm silme/rename eventleri
-    const recentDeletes = allChangeLogs.filter(log => {
-      if (!log.created_date) return false;
-      if (!['deleted', 'renamed'].includes(log.event_type)) return false;
-      return true;
-    });
-
-    console.log(`[REVERSE-SYNC] Son 30 dakikada ${recentDeletes.length} silme/rename eventi`);
-
+    // Orphan kayıtları sil
     let deletedCount = 0;
     const details = [];
 
-    for (const logEntry of recentDeletes) {
-      const deletedFileName = (logEntry.file_name || '').trim().toUpperCase();
-      if (!deletedFileName) continue;
-
-      // Bu dosya adına sahip kayıt hala DB'de var mı?
-      const orphanRecord = allRecords.find(r =>
-        r.file_name && r.file_name.trim().toUpperCase() === deletedFileName
-      );
-
-      if (!orphanRecord) continue; // Zaten silinmiş veya hiç yoktu
-
-      // Rename ise: yeni isim de DB'de var mı? Varsa bu eski kayıt duplicate'tir
-      if (logEntry.event_type === 'renamed' && logEntry.old_file_name) {
-        const oldFileName = (logEntry.old_file_name || '').trim().toUpperCase();
-        // old_file_name hala DB'deyse — yeni isim yüklendikten sonra eski silinmemiş demek
-        const oldRecord = allRecords.find(r =>
-          r.file_name && r.file_name.trim().toUpperCase() === oldFileName
+    for (const record of orphanRecords) {
+      try {
+        await withRetry(() =>
+          base44.asServiceRole.entities.PolicyRecord.delete(record.id)
         );
-        if (!oldRecord) continue; // Eski kayıt zaten yok, geç
-        
-        console.log(`[REVERSE-SYNC] Rename artığı: ${oldFileName} → ${deletedFileName}, eski kayıt siliniyor`);
-        await withRetry(() =>
-          base44.asServiceRole.entities.PolicyRecord.delete(oldRecord.id)
-        ).catch(e => console.warn(`Silinemedi: ${oldRecord.id}`, e.message));
+        console.log(`[OK] Silindi: ${record.file_name}`);
         deletedCount++;
-        details.push(`Rename artığı silindi: ${oldFileName}`);
-      } else if (logEntry.event_type === 'deleted') {
-        console.log(`[REVERSE-SYNC] Silinen dosyanın kaydı temizleniyor: ${deletedFileName}`);
-        await withRetry(() =>
-          base44.asServiceRole.entities.PolicyRecord.delete(orphanRecord.id)
-        ).catch(e => console.warn(`Silinemedi: ${orphanRecord.id}`, e.message));
-        deletedCount++;
-        details.push(`Silinen dosya kaydı temizlendi: ${deletedFileName}`);
+        details.push(`${record.file_name}`);
+        await wait(150);
+      } catch (e) {
+        console.warn(`[WARN] Silinemedi: ${record.id}`, e.message);
       }
-
-      await wait(200); // Rate limit koruması
     }
 
-    console.log(`[REVERSE-SYNC] Tamamlandı: ${deletedCount} kayıt temizlendi`);
+    console.log(`[REVERSE-SYNC ORPHAN] Tamamlandı: ${deletedCount}/${orphanRecords.length} silindi`);
 
     return Response.json({
       success: true,
       deleted: deletedCount,
-      details,
-      checked_logs: recentDeletes.length,
+      orphan_count: orphanRecords.length,
+      server_records: allRecords.length,
+      disk_files: diskFileNamesNorm.size,
+      details
     });
   } catch (error) {
-    console.error('[REVERSE-SYNC] Hata:', error.message);
+    console.error('[REVERSE-SYNC ORPHAN] Hata:', error.message);
     return Response.json({ error: error.message }, { status: 500 });
   }
 });

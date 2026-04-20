@@ -311,6 +311,32 @@ const normalizeExistingExtractedData = (data = {}) => {
   return normalized;
 };
 
+// Post-processing: Döviz kuru eksikse (TRY dışı para birimi, kur 1 veya null) güncel kuru internetten çek
+const fetchExchangeRate = async (base44, currency) => {
+  if (!currency || currency.toUpperCase() === 'TRY') return null;
+  try {
+    const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
+      prompt: `Bugün 1 ${currency.toUpperCase()} kaç TRY? Sadece sayısal değeri döndür, başka bir şey yazma. Örn: 38.50`,
+      add_context_from_internet: true,
+      response_json_schema: {
+        type: 'object',
+        properties: {
+          rate: { type: 'number', description: 'Döviz kuru (1 döviz = ? TRY)' }
+        }
+      },
+      model: 'gemini_3_flash'
+    });
+    const rate = result?.rate;
+    if (rate && typeof rate === 'number' && rate > 1) {
+      console.log(`[EXCHANGE RATE] ${currency} → ${rate} TRY`);
+      return rate;
+    }
+  } catch (e) {
+    console.warn(`[EXCHANGE RATE] ${currency} kuru alınamadı:`, e.message);
+  }
+  return null;
+};
+
 const isTemporaryExtractionError = (message = '') => {
   const normalized = String(message).toLowerCase();
   return normalized.includes('rate limit') || normalized.includes('too many requests') || normalized.includes('502') || normalized.includes('bad gateway') || normalized.includes('gateway');
@@ -1020,6 +1046,16 @@ Kurallar:
       const combDerivedDocumentType = combIsPoliceDocument ? 'Poliçe' : (combFinalZeyilValue ? 'Zeyil' : null);
       const combDerivedZeyilType = combDerivedDocumentType === 'Zeyil' ? combFinalZeyilValue : null;
 
+      // Döviz kuru kontrolü: TRY dışı para birimi + kur 1 veya null → güncel kuru çek
+      const combCurrency = String(normalizedData.para_birimi || '').toUpperCase();
+      const combKur = normalizedData.kur;
+      if (combCurrency && combCurrency !== 'TRY' && (!combKur || combKur === 1)) {
+        const fetchedRate = await fetchExchangeRate(base44, combCurrency);
+        if (fetchedRate) {
+          normalizedData.kur = fetchedRate;
+        }
+      }
+
       // Prim sign from template
       const combEffectivePrimSign = matchedTemplate?.prim_sign || null;
       if (combEffectivePrimSign) {
@@ -1681,6 +1717,16 @@ Kurallar:
     const isPoliceDocument = normalizedZeyilValue === 'police' || normalizedZeyilValue === 'policee' || normalizedZeyilValue === 'policepoliçe' || normalizedZeyilValue === 'policepolice' || normalizedZeyilValue === 'poliçe';
     const derivedDocumentType = isPoliceDocument ? 'Poliçe' : (finalZeyilValue ? 'Zeyil' : null);
     const derivedZeyilType = derivedDocumentType === 'Zeyil' ? finalZeyilValue : null;
+
+    // Döviz kuru kontrolü: TRY dışı para birimi + kur 1 veya null → güncel kuru çek
+    const stdCurrency = String(normalizedData.para_birimi || '').toUpperCase();
+    const stdKur = normalizedData.kur;
+    if (stdCurrency && stdCurrency !== 'TRY' && (!stdKur || stdKur === 1)) {
+      const fetchedRate = await fetchExchangeRate(base44, stdCurrency);
+      if (fetchedRate) {
+        normalizedData.kur = fetchedRate;
+      }
+    }
 
     // Şablondan gelen prim_sign bilgisi varsa zorla uygula; tanımlanmamışsa PDF'den gelen değer korunur
     const effectivePrimSign = matchedTemplate?.prim_sign || null;

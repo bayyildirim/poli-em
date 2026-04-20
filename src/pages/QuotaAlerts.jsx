@@ -89,10 +89,8 @@ export default function QuotaAlerts() {
   };
 
   const getRecordDate = (r) => {
-    const d = r.extracted_data || {};
-    const s = d['tanzim_tarihi'] || d['düzenleme_tarihi'] || d['duzenleme_tarihi'] || d['baslangic_tarihi'] || d['başlangıç_tarihi'] || '';
-    if (!s) return null;
-    const dt = new Date(s);
+    if (!r.created_date) return null;
+    const dt = new Date(r.created_date);
     return isNaN(dt.getTime()) ? null : dt;
   };
 

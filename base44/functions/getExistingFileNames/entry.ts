@@ -49,37 +49,25 @@ Deno.serve(async (req) => {
       return Response.json({ existing_file_names: [] });
     }
 
-    // Sunucudaki tüm dosya adlarını BİR KEZ çek ve set olarak tut
+    // Sunucudaki tüm dosya adlarını TEK SEFERDE çek
     const serverFileNames = new Map(); // normalized -> uppercase
-    let skip = 0;
-    const fetchBatchSize = 500;
-    let hasMore = true;
-
-    while (hasMore) {
-      const recordBatch = await withRetry(() => {
-        if (branchId) {
-          return base44.asServiceRole.entities.PolicyRecord.filter(
-            { branch_id: branchId }, null, fetchBatchSize, skip
-          );
-        }
-        return base44.asServiceRole.entities.PolicyRecord.list(null, fetchBatchSize, skip);
-      });
-
-      if (!recordBatch || recordBatch.length === 0) {
-        hasMore = false;
-      } else {
-        recordBatch.forEach(record => {
-          if (record.file_name) {
-            const norm = normalizeFilename(record.file_name);
-            if (!serverFileNames.has(norm)) {
-              serverFileNames.set(norm, toUpperCaseName(record.file_name));
-            }
-          }
-        });
-        skip += fetchBatchSize;
-        if (recordBatch.length < fetchBatchSize) hasMore = false;
+    const allRecords = await withRetry(() => {
+      if (branchId) {
+        return base44.asServiceRole.entities.PolicyRecord.filter(
+          { branch_id: branchId }, null, 10000
+        );
       }
-    }
+      return base44.asServiceRole.entities.PolicyRecord.list(null, 10000);
+    });
+
+    (allRecords || []).forEach(record => {
+      if (record.file_name) {
+        const norm = normalizeFilename(record.file_name);
+        if (!serverFileNames.has(norm)) {
+          serverFileNames.set(norm, toUpperCaseName(record.file_name));
+        }
+      }
+    });
 
     console.log(`[INFO] Sunucuda toplam ${serverFileNames.size} benzersiz dosya yüklendi`);
 

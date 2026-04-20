@@ -108,8 +108,8 @@ export default function QuotaAlerts() {
     });
   }, [records, startDate, endDate]);
 
-  // Hangi şirketler kırmızıda? (tüm şubeler bazında genel hesap)
-  const redCompanyIds = useMemo(() => {
+  // Hangi şube+şirket hücreleri kırmızıda?
+  const redCells = useMemo(() => {
     const isSatisZeyil = (r) => {
       if (r.document_type !== 'Zeyil') return false;
       const zt = String(r.zeyil_type || '').toLocaleLowerCase('tr-TR');
@@ -118,7 +118,7 @@ export default function QuotaAlerts() {
     const isPolice = (r) => r.document_type !== 'Zeyil';
     const calcCount = (trafikRecs) => Math.max(0, trafikRecs.filter(isPolice).length - trafikRecs.filter(isSatisZeyil).length);
 
-    const redSet = new Set();
+    const redMap = {};
 
     // Toplam branch prim (tüm şubeler)
     const branchTotals = {};
@@ -147,13 +147,13 @@ export default function QuotaAlerts() {
         if (isOver) {
           const isSoftOver = isLowShare && isLowCount;
           if (!isSoftOver) {
-            // Kırmızı: şirket+şube
-            redSet.add(`${company.id}__${branch.id}`);
+            const key = `${company.id}__${branch.id}`;
+            redMap[key] = { trafikOran, trafikCount, trafikPrim, totalPrim, trafikPayOrani };
           }
         }
       });
     });
-    return redSet;
+    return redMap;
   }, [dateFilteredRecords, branches, companies, quotas, getDashboardTypeName, getPrimTRY, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum]);
 
   // Kırmızı kotalı şirket+şube'lerdeki sadece trafik POLİÇELERİ (zeyil/iptal hariç)
@@ -165,7 +165,7 @@ export default function QuotaAlerts() {
       if (r.document_type === 'Zeyil') return false;
       // Kırmızı kotalı şirket+şube'de mi?
       const key = `${r.company_id}__${r.branch_id}`;
-      if (!redCompanyIds.has(key)) return false;
+      if (!redCells[key]) return false;
       // Şube filtresi
       if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
       // Şirket filtresi
@@ -177,7 +177,7 @@ export default function QuotaAlerts() {
       if (!da || !db) return 0;
       return db - da;
     });
-  }, [dateFilteredRecords, redCompanyIds, branchFilter, companyFilter, getDashboardTypeName]);
+  }, [dateFilteredRecords, redCells, branchFilter, companyFilter, getDashboardTypeName]);
 
   const branchMap = {};
   branches.forEach(b => { branchMap[b.id] = b.name; });
@@ -231,6 +231,7 @@ export default function QuotaAlerts() {
             quotas={quotas}
             getRecordDate={getRecordDate}
             getPrimTRY={getPrimTRY}
+            redCells={redCells}
           />
         )}
       </div>

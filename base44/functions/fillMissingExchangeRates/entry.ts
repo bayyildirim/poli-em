@@ -1,128 +1,161 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-const TCMB_BASE_URL = 'https://www.tcmb.gov.tr/kurlar';
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-function parseDateParts(value) {
-  if (!value) return null;
-  const str = String(value).trim();
-
-  const isoDate = new Date(str);
-  if (!Number.isNaN(isoDate.getTime())) {
-    return {
-      day: String(isoDate.getDate()).padStart(2, '0'),
-      month: String(isoDate.getMonth() + 1).padStart(2, '0'),
-      year: String(isoDate.getFullYear()),
-    };
+const withRetry = async (operation, maxAttempts = 5) => {
+  let lastError;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      const status = error?.status || error?.response?.status;
+      const isRetryable = status === 429 || status === 500 || status === 502 || status === 503;
+      if (!isRetryable || attempt === maxAttempts - 1) throw error;
+      await wait(2000 * (attempt + 1) + Math.random() * 1000);
+    }
   }
+  throw lastError;
+};
 
-  const parts = str.match(/^(\d{2})[./-](\d{2})[./-](\d{4})$/);
-  if (parts) {
-    return {
-      day: parts[1],
-      month: parts[2],
-      year: parts[3],
-    };
+// Tarihe göre kur çek — LLM'den internetten güncel veri iste
+const fetchExchangeRateForDate = async (base44, currency, date) => {
+  if (!currency || currency.toUpperCase() === 'TRY') return null;
+  try {
+    const result = await withRetry(() => base44.asServiceRole.integrations.Core.InvokeLLM({
+      prompt: `${date} tarihinde 1 ${currency.toUpperCase()} kaç Türk Lirası (TRY) ediyordu? Sadece sayısal değeri döndür. Eğer tam o tarihi bulamazsan en yakın iş gününün kurunu ver. Örn: 38.50`,
+      add_context_from_internet: true,
+      response_json_schema: {
+        type: 'object',
+        properties: {
+          rate: { type: 'number', description: '1 döviz = ? TRY kuru' }
+        }
+      },
+      model: 'gemini_3_flash'
+    }));
+    const rate = result?.rate;
+    if (rate && typeof rate === 'number' && rate > 1) {
+      return rate;
+    }
+    return null;
+  } catch (e) {
+    console.warn(`[EXCHANGE] ${currency} ${date} kuru alınamadı:`, e.message);
+    return null;
   }
-
-  return null;
-}
-
-function getCurrencyCode(record) {
-  const currency = String(record?.extracted_data?.para_birimi || '').trim().toUpperCase();
-  if (!currency || currency === 'TRY' || currency === 'TL') return null;
-  return currency;
-}
-
-function shouldFillRate(record) {
-  const existingRate = record?.extracted_data?.kur;
-  const currencyCode = getCurrencyCode(record);
-  return currencyCode && !(typeof existingRate === 'number' && existingRate > 0);
-}
-
-async function fetchTcmbRate({ day, month, year, currencyCode }) {
-  const fileName = `${month}${year}.xml`;
-  const url = `${TCMB_BASE_URL}/${year}${month}/${fileName}`;
-  const response = await fetch(url);
-
-  if (!response.ok) {
-    throw new Error(`TCMB verisi alınamadı (${response.status})`);
-  }
-
-  const xml = await response.text();
-  const dateNeedle = `Tarih=\"${day}.${month}.${year}\"`;
-  if (!xml.includes(dateNeedle)) {
-    throw new Error('TCMB tarihinde kur bulunamadı');
-  }
-
-  const currencyRegex = new RegExp(`<Currency[^>]*CurrencyCode=\"${currencyCode}\"[\\s\\S]*?<ForexSelling>(.*?)<\\/ForexSelling>`, 'i');
-  const match = xml.match(currencyRegex);
-
-  if (!match?.[1]) {
-    throw new Error(`${currencyCode} için satış kuru bulunamadı`);
-  }
-
-  const rate = parseFloat(match[1].replace(',', '.'));
-  if (!rate || Number.isNaN(rate)) {
-    throw new Error(`${currencyCode} kuru okunamadı`);
-  }
-
-  return rate;
-}
+};
 
 Deno.serve(async (req) => {
-  try {
-    const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+  const base44 = createClientFromRequest(req);
 
-    if (!user) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  try {
+    const user = await base44.auth.me();
+    if (!user || user.role !== 'admin') {
+      return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
-    const records = await base44.entities.PolicyRecord.list('-created_date', 1000);
-    const candidates = records.filter((record) => shouldFillRate(record));
+    let body = {};
+    try { body = await req.json(); } catch (_) {}
+    const dryRun = body.dry_run === true;
+    const limitCount = body.limit || 500;
 
-    let updated = 0;
-    let skipped = 0;
-    const errors = [];
+    console.log(`[FILL-RATES] Başlatılıyor... dryRun=${dryRun}, limit=${limitCount}`);
 
-    for (const record of candidates) {
-      const currencyCode = getCurrencyCode(record);
-      const dateParts = parseDateParts(
-        record?.extracted_data?.baslangic_tarihi || record?.extracted_data?.başlangıç_tarihi
-      );
+    // Tüm poliçeleri çek
+    const allRecords = await withRetry(() =>
+      base44.asServiceRole.entities.PolicyRecord.list('-created_date', limitCount)
+    );
 
-      if (!currencyCode || !dateParts) {
-        skipped += 1;
+    // Dövizli olup kur=1 veya kur=null olan kayıtları bul
+    const needsUpdate = allRecords.filter(r => {
+      const data = r.extracted_data || {};
+      const currency = String(data.para_birimi || '').toUpperCase();
+      const kur = data.kur;
+      if (!currency || currency === 'TRY' || currency === '') return false;
+      // Kur eksik veya 1 (yanlış varsayılan)
+      return !kur || kur === 1 || kur === 0;
+    });
+
+    console.log(`[FILL-RATES] Toplam: ${allRecords.length}, Kur eksik/hatalı: ${needsUpdate.length}`);
+
+    if (dryRun) {
+      const preview = needsUpdate.slice(0, 20).map(r => ({
+        id: r.id,
+        file_name: r.file_name,
+        company: r.company_name,
+        currency: r.extracted_data?.para_birimi,
+        current_kur: r.extracted_data?.kur,
+        tanzim: r.extracted_data?.tanzim_tarihi
+      }));
+      return Response.json({
+        success: true,
+        dry_run: true,
+        total_records: allRecords.length,
+        needs_update: needsUpdate.length,
+        preview
+      });
+    }
+
+    // Tarihe göre kur cache'i — aynı tarih+döviz için tekrar API çağrısı yapma
+    const rateCache = new Map();
+    let updatedCount = 0;
+    let failedCount = 0;
+    const results = [];
+
+    for (const record of needsUpdate) {
+      const data = record.extracted_data || {};
+      const currency = String(data.para_birimi || '').toUpperCase();
+      const tanzimDate = data.tanzim_tarihi || data.baslangic_tarihi || '';
+
+      if (!tanzimDate) {
+        console.log(`[SKIP] ${record.file_name} — tanzim tarihi yok`);
+        failedCount++;
+        results.push({ id: record.id, file_name: record.file_name, status: 'skipped', reason: 'tanzim_tarihi yok' });
         continue;
       }
 
-      try {
-        const rate = await fetchTcmbRate({ ...dateParts, currencyCode });
-        await base44.entities.PolicyRecord.update(record.id, {
-          extracted_data: {
-            ...(record.extracted_data || {}),
-            kur: rate,
-          },
-        });
-        updated += 1;
-      } catch (error) {
-        errors.push({
-          record_id: record.id,
-          file_name: record.file_name,
-          message: error.message,
-        });
+      const cacheKey = `${currency}_${tanzimDate}`;
+      let rate = rateCache.get(cacheKey);
+
+      if (rate === undefined) {
+        rate = await fetchExchangeRateForDate(base44, currency, tanzimDate);
+        rateCache.set(cacheKey, rate);
+        // Rate limit'e takılmamak için bekle
+        await wait(1500);
       }
+
+      if (!rate) {
+        console.log(`[FAIL] ${record.file_name} — ${currency} ${tanzimDate} kuru bulunamadı`);
+        failedCount++;
+        results.push({ id: record.id, file_name: record.file_name, status: 'failed', reason: 'kur bulunamadı' });
+        continue;
+      }
+
+      // Kaydı güncelle
+      const updatedData = { ...data, kur: rate };
+      await withRetry(() =>
+        base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+          extracted_data: updatedData
+        })
+      );
+
+      console.log(`[OK] ${record.file_name} — ${currency} ${tanzimDate} → ${rate} TRY`);
+      updatedCount++;
+      results.push({ id: record.id, file_name: record.file_name, status: 'updated', currency, date: tanzimDate, rate });
     }
+
+    console.log(`[FILL-RATES] Tamamlandı: ${updatedCount} güncellendi, ${failedCount} başarısız`);
 
     return Response.json({
       success: true,
-      scanned: records.length,
-      candidates: candidates.length,
-      updated,
-      skipped,
-      errors,
+      total_records: allRecords.length,
+      needs_update: needsUpdate.length,
+      updated: updatedCount,
+      failed: failedCount,
+      cached_rates: Object.fromEntries(rateCache),
+      results: results.slice(0, 50)
     });
   } catch (error) {
+    console.error('[FILL-RATES] Hata:', error.message);
     return Response.json({ error: error.message }, { status: 500 });
   }
 });

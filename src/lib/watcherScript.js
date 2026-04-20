@@ -1,93 +1,16 @@
 // Watcher.py script content - maintained as a JS string for download
-// Versiyon artık veritabanından (AppSettings) okunur
+// Versiyon DB'den (AppSettings) okunur, script içinde __VERSION__ placeholder kullanılır
+// FALLBACK_VERSION: sadece DB'den çekilemezse kullanılır, güncellemeye gerek YOK
 
-// Varsayılan versiyon (DB'den çekilemezse kullanılır)
-const FALLBACK_VERSION = 'watcher-v2026.04.20-4';
+const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = FALLBACK_VERSION;
-
-const computeScriptHash = (content) => {
-  // Simple hash: content'in ilk 1000 + son 1000 karakterinin checksum'ı
-  const sample = content.slice(0, 1000) + content.slice(-1000);
-  let hash = 0;
-  for (let i = 0; i < sample.length; i++) {
-    const char = sample.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash; // Convert to 32bit integer
-  }
-  return Math.abs(hash).toString(36).slice(0, 8);
-};
-
-export async function fetchWatcherVersion(base44) {
-  try {
-    // Script content'in hashini hesapla
-    const scriptContent = getWatcherScriptContent();
-    const currentHash = computeScriptHash(scriptContent);
-
-    // DB'deki hash'i al
-    const hashSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_script_hash' });
-    const storedHash = hashSettings?.[0]?.value || '';
-
-    // Mevcut version'u al
-    const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_version' });
-
-    // Hash değişmişse version increment et
-    if (currentHash !== storedHash) {
-      const currentVersion = versionSettings && versionSettings.length > 0 ? versionSettings[0].value : FALLBACK_VERSION;
-      const match = currentVersion.match(/-(\d+)$/);
-      const currentNum = match ? parseInt(match[1], 10) : 1;
-      const newVersion = currentVersion.replace(/-\d+$/, `-${currentNum + 1}`);
-
-      // Version ve hash güncelle
-      if (versionSettings && versionSettings.length > 0) {
-        await base44.asServiceRole.entities.AppSettings.update(versionSettings[0].id, { value: newVersion });
-      } else {
-        await base44.asServiceRole.entities.AppSettings.create({ key: 'watcher_version', value: newVersion });
-      }
-
-      if (hashSettings && hashSettings.length > 0) {
-        await base44.asServiceRole.entities.AppSettings.update(hashSettings[0].id, { value: currentHash });
-      } else {
-        await base44.asServiceRole.entities.AppSettings.create({ key: 'watcher_script_hash', value: currentHash });
-      }
-
-      WATCHER_VERSION = newVersion;
-      return newVersion;
-    }
-
-    // Hash eşleşiyorsa mevcut versiyonu kullan
-    if (versionSettings && versionSettings.length > 0 && versionSettings[0].value) {
-      WATCHER_VERSION = versionSettings[0].value;
-    }
-  } catch (e) {
-    console.warn('Watcher versiyonu güncellenirken hata:', e.message);
-  }
-  return WATCHER_VERSION;
-}
-
-const validateScriptVersion = async (base44) => {
-  try {
-    const scriptContent = getWatcherScriptContent();
-    const currentHash = computeScriptHash(scriptContent);
-    
-    const hashSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_script_hash' });
-    const storedHash = hashSettings && hashSettings.length > 0 ? hashSettings[0].value : '';
-    
-    if (currentHash !== storedHash && storedHash) {
-      // Script değişmiş ama hash güncellenmemiş = version güncellemesi yapılmamış
-      throw new Error('❌ Script değişim tespit edildi. Version güncellemesi yapılmadan değişiklik yapılamaz. fetchWatcherVersion() çalıştırın.');
-    }
-  } catch (e) {
-    if (e.message.includes('Script değişim')) throw e;
-    console.warn('[VALIDATION] Hash kontrol hatası:', e.message);
-  }
-};
+export let WATCHER_VERSION = 'watcher-v2026.04.20-4'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
 """
 PoliçeVeri PDF Watcher - Otomatik klasör izleme ve senkronizasyon scripti
-Sürüm: ${WATCHER_VERSION}
+Sürüm: ${VERSION_PLACEHOLDER}
 Bilgisayarınızda arka planda çalışır ve belirlediğiniz klasörleri izler.
 """
 
@@ -112,7 +35,7 @@ DELETE_FILE_URL = "https://pdf-pulse-track.base44.app/api/functions/deleteFileRe
 LOG_CHANGE_URL = "https://pdf-pulse-track.base44.app/api/functions/logFileChange"
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
 GET_SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
-WATCHER_VERSION = "${WATCHER_VERSION}"
+WATCHER_VERSION = "${VERSION_PLACEHOLDER}"
 REVERSE_SYNC_EVERY_N_SCANS = 6  # Her 6 periyodik taramada bir (6x5dk=30dk) reverse-sync çalışır
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
 FAILED_FILE = Path(__file__).with_name("watcher_failed_queue.json")

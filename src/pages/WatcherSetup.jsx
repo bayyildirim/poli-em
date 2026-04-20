@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Download, Copy, Check, Terminal, FolderOpen, Key, Link, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
-import { getWatcherScriptContent, WATCHER_VERSION, fetchWatcherVersion } from '@/lib/watcherScript';
+import { getWatcherScriptContent, WATCHER_VERSION } from '@/lib/watcherScript';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -81,29 +81,27 @@ export default function WatcherSetup() {
   const downloadScript = async () => {
     const fileName = getSafeWatcherFileName();
     
-    // 1) Script içeriğini al
+    // 1) Script içeriğini al (placeholder'lı hali)
     let text = getWatcherScriptContent();
     
     // 2) Backend'e gönderip hash değişmişse versiyonu otomatik artır
+    let version = watcherVersion;
     try {
       const res = await base44.functions.invoke('updateWatcherVersionIfChanged', {
         script_content: text
       });
       const result = res.data;
       if (result.version_updated) {
-        setWatcherVersion(result.new_version);
-        toast.info(`Versiyon otomatik güncellendi: ${result.new_version}`);
-        // Güncel versiyonla script'i yeniden oluştur
-        text = getWatcherScriptContent();
-        text = text.replace(new RegExp(WATCHER_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), result.new_version);
-      } else {
-        // Hash değişmediyse mevcut DB versiyonunu kullan
-        text = text.replace(new RegExp(WATCHER_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), watcherVersion);
+        version = result.new_version;
+        setWatcherVersion(version);
+        toast.info(`Versiyon otomatik güncellendi: ${version}`);
       }
     } catch (e) {
       console.warn('Versiyon kontrolü yapılamadı, mevcut versiyon kullanılıyor:', e);
-      text = text.replace(new RegExp(WATCHER_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), watcherVersion);
     }
+    
+    // 3) Placeholder'ı gerçek versiyonla değiştir
+    text = text.replaceAll('__WATCHER_VERSION__', version);
     
     const blob = new Blob([text], { type: 'text/x-python' });
     const url = URL.createObjectURL(blob);
@@ -114,7 +112,7 @@ export default function WatcherSetup() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast.success(`${fileName} (${watcherVersion}) indirildi`);
+    toast.success(`${fileName} (${version}) indirildi`);
   };
 
   const handleSync = async () => {

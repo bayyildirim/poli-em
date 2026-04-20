@@ -30,12 +30,31 @@ Deno.serve(async (req) => {
     });
     const nullCount = records.filter(r => !r.file_name).length;
 
-    console.log(`[getServerFiles] Total records: ${records.length}, Files: ${files.length}, Null: ${nullCount}`);
+    // Duplikat tespiti
+    const nameCountMap = new Map();
+    files.forEach(f => {
+      const key = f.name.trim().toLowerCase();
+      nameCountMap.set(key, (nameCountMap.get(key) || 0) + 1);
+    });
+    const duplicates = [];
+    nameCountMap.forEach((count, name) => {
+      if (count > 1) duplicates.push({ name, count });
+    });
+    duplicates.sort((a, b) => b.count - a.count);
+
+    const uniqueCount = nameCountMap.size;
+    console.log(`[getServerFiles] Total records: ${records.length}, Files: ${files.length}, Unique: ${uniqueCount}, Null: ${nullCount}, Duplicates: ${duplicates.length}`);
+    if (duplicates.length > 0) {
+      console.log(`[getServerFiles] Top duplicates:`, duplicates.slice(0, 20));
+    }
 
     return Response.json({ 
       files: files.map(f => f.name),
       files_with_folders: files.map(f => ({ name: f.name, folder: f.folder, branch: f.branch_name })),
       count: files.length,
+      unique_count: uniqueCount,
+      duplicates: duplicates.slice(0, 50),
+      duplicate_total: duplicates.length,
       debug: { total_records: records.length, null_file_names: nullCount }
     });
   } catch (error) {

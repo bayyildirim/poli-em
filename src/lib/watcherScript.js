@@ -2,7 +2,7 @@
 // Versiyon artık veritabanından (AppSettings) okunur
 
 // Varsayılan versiyon (DB'den çekilemezse kullanılır)
-const FALLBACK_VERSION = 'watcher-v2026.04.13-3';
+const FALLBACK_VERSION = 'watcher-v2026.04.20-1';
 
 export let WATCHER_VERSION = FALLBACK_VERSION;
 
@@ -48,6 +48,7 @@ LOG_CHANGE_URL = "https://pdf-pulse-track.base44.app/api/functions/logFileChange
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
 GET_SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
 WATCHER_VERSION = "${WATCHER_VERSION}"
+REVERSE_SYNC_EVERY_N_SCANS = 6  # Her 6 periyodik taramada bir (6x5dk=30dk) reverse-sync çalışır
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
 FAILED_FILE = Path(__file__).with_name("watcher_failed_queue.json")
 REQUEST_GAP_SECONDS = 2.5
@@ -700,8 +701,9 @@ def run_periodic_scan(watched_folders, folder_branch_map, branch_name_map, stop_
     while not stop_event.wait(PERIODIC_SCAN_INTERVAL_SECONDS):
         _periodic_scan_counter += 1
         should_verify = (_periodic_scan_counter % CACHE_VERIFY_EVERY_N_SCANS == 0)
-        print(f"[INFO] Periyodik mini tarama başlatılıyor... (#{_periodic_scan_counter})", flush=True)
-        scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, verify_cache=should_verify)
+        should_reverse_sync = (_periodic_scan_counter % REVERSE_SYNC_EVERY_N_SCANS == 0)
+        print(f"[INFO] Periyodik mini tarama başlatılıyor... (#{_periodic_scan_counter}){' [REVERSE-SYNC]' if should_reverse_sync else ''}", flush=True)
+        scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=should_reverse_sync, verify_cache=should_verify)
 
 
 def main():

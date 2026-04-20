@@ -422,6 +422,39 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
   return { status: 'completed', error: null, used_template_number: finalTemplateNumber };
 };
 
+// Extraction sonrası: aynı poliçe no + zeyil no + şirket kombinasyonu olan eski kaydı sil
+const removeDuplicateByPolicyNo = async (base44, currentRecordId, extractedData, branchId) => {
+  try {
+    const policeNo = String(extractedData?.police_no || '').trim();
+    const zeyilNo = String(extractedData?.zeyil_no ?? '').trim();
+    const companyId = extractedData?._company_id;
+
+    if (!policeNo) return; // Poliçe no yoksa kontrol etme
+
+    // Aynı şubedeki tüm kayıtları çek
+    const allBranchRecords = await withRateLimitRetry(() =>
+      base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, null, 5000)
+    );
+
+    const duplicates = allBranchRecords.filter(r => {
+      if (r.id === currentRecordId) return false;
+      const rPoliceNo = String(r.extracted_data?.police_no || '').trim();
+      const rZeyilNo = String(r.extracted_data?.zeyil_no ?? '').trim();
+      if (!rPoliceNo) return false;
+      return rPoliceNo === policeNo && rZeyilNo === zeyilNo;
+    });
+
+    for (const dup of duplicates) {
+      console.log(`[DUPLICATE-REMOVE] Aynı poliçe/zeyil no: ${policeNo}/${zeyilNo} — eski kayıt siliniyor: ${dup.id} (${dup.file_name})`);
+      await withRateLimitRetry(() =>
+        base44.asServiceRole.entities.PolicyRecord.delete(dup.id)
+      ).catch(e => console.warn(`[DUPLICATE-REMOVE] Silinemedi: ${dup.id}`, e.message));
+    }
+  } catch (e) {
+    console.warn('[DUPLICATE-REMOVE] Kontrol sırasında hata:', e.message);
+  }
+};
+
 const processNextPendingRecord = async (base44, currentRecordId) => {
   const processingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 20)).catch(() => []);
   const availableSlots = Math.max(0, MAX_CONCURRENT_EXTRACTIONS - processingRecords.length);
@@ -1010,6 +1043,10 @@ Kurallar:
       if (combStatusInfo.used_template_number) combUpdateFinalPayload.used_template_number = combStatusInfo.used_template_number;
 
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, combUpdateFinalPayload);
+
+      // Duplicate kontrolü: aynı poliçe no + zeyil no + şirket kombinasyonu
+      await removeDuplicateByPolicyNo(base44, record_id, normalizedData, branchId);
+
       await processNextPendingRecord(base44, record_id);
 
       return Response.json({ success: true, extracted_data: normalizedData });
@@ -1667,6 +1704,11 @@ Kurallar:
     if (statusInfo.used_template_number) updateFinalPayload.used_template_number = statusInfo.used_template_number;
 
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, updateFinalPayload);
+
+    // Duplicate kontrolü: aynı poliçe no + zeyil no + şirket kombinasyonu
+    const branchIdForDupCheck = record.branch_id;
+    await removeDuplicateByPolicyNo(base44, record_id, normalizedData, branchIdForDupCheck);
+
     await processNextPendingRecord(base44, record_id);
 
     return Response.json({ success: true, extracted_data: normalizedData });

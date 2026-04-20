@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -50,8 +50,21 @@ Deno.serve(async (req) => {
       base44.asServiceRole.entities.Branch.filter({ is_active: true })
     );
 
+    // Veritabanından güncel watcher versiyonunu çek
+    let latestVersion = "watcher-v2026.04.13-3";
+    try {
+      const settings = await withRetry(() =>
+        base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_version' })
+      );
+      if (settings && settings.length > 0 && settings[0].value) {
+        latestVersion = settings[0].value;
+      }
+    } catch (e) {
+      console.warn('AppSettings watcher_version okunamadı, varsayılan kullanılıyor:', e.message);
+    }
+
     const config = {
-      latest_version: "watcher-v2026.04.13-2",
+      latest_version: latestVersion,
       branches: activeBranches.map(b => ({
         id: b.id,
         name: b.name,

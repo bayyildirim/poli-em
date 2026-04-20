@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Download, Copy, Check, Terminal, FolderOpen, Key, Link, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
-import { getWatcherScriptContent, WATCHER_VERSION as SCRIPT_VERSION, incrementWatcherVersion } from '@/lib/watcherScript';
+import { getWatcherScriptContent, WATCHER_VERSION, fetchWatcherVersion } from '@/lib/watcherScript';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -43,7 +43,8 @@ const CodeBlock = ({ code, language = 'bash' }) => {
 };
 
 export default function WatcherSetup() {
-  const [watcherVersion] = useState(SCRIPT_VERSION);
+  const [watcherVersion, setWatcherVersion] = useState(WATCHER_VERSION);
+  const [versionLoading, setVersionLoading] = useState(true);
 
   const getSafeWatcherFileName = () => 'watcher.py';
   const [branches, setBranches] = useState([]);
@@ -55,14 +56,23 @@ export default function WatcherSetup() {
 
   useEffect(() => {
     let mounted = true;
-    base44.entities.Branch.list().then(b => {
+    // Versiyonu ve şubeleri paralel yükle
+    Promise.all([
+      fetchWatcherVersion(base44),
+      base44.entities.Branch.list()
+    ]).then(([version, b]) => {
       if (mounted) {
+        setWatcherVersion(version);
+        setVersionLoading(false);
         setBranches(b);
         const pelinBranch = b.find(br => br.id === '69c2d57b9bec06e14de5cfc2');
         setSelectedBranch(pelinBranch || b[0]);
       }
     }).catch(() => {
-      if (mounted) setBranches([]);
+      if (mounted) {
+        setVersionLoading(false);
+        setBranches([]);
+      }
     });
     return () => { mounted = false; };
   }, []);

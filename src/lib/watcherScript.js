@@ -1,15 +1,20 @@
 // Watcher.py script content - maintained as a JS string for download
-const STORAGE_KEY = 'watcher_version';
-const CURRENT_VERSION = 'watcher-v2026.04.13-2';
+// Versiyon artık veritabanından (AppSettings) okunur
 
-// Eski localStorage kaydını temizle, her zaman sabit sürümü kullan
-if (typeof window !== 'undefined') {
-  localStorage.removeItem(STORAGE_KEY);
-}
+// Varsayılan versiyon (DB'den çekilemezse kullanılır)
+const FALLBACK_VERSION = 'watcher-v2026.04.13-3';
 
-export let WATCHER_VERSION = CURRENT_VERSION;
+export let WATCHER_VERSION = FALLBACK_VERSION;
 
-export function incrementWatcherVersion() {
+export async function fetchWatcherVersion(base44) {
+  try {
+    const settings = await base44.entities.AppSettings.filter({ key: 'watcher_version' });
+    if (settings && settings.length > 0 && settings[0].value) {
+      WATCHER_VERSION = settings[0].value;
+    }
+  } catch (e) {
+    console.warn('Watcher versiyonu DB\'den alınamadı, varsayılan kullanılıyor');
+  }
   return WATCHER_VERSION;
 }
 

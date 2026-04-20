@@ -74,6 +74,8 @@ export default function EmailAnalysis() {
       if (r.document_type !== 'Poliçe') return false;
       const typeName = (r.policy_type_name || '').toLocaleLowerCase('tr-TR');
       if (typeName.includes('trafik') || typeName.includes('dask')) return false;
+      const companyName = (r.company_name || '').toLocaleLowerCase('tr-TR');
+      if (companyName.includes('quick hayat')) return false;
       // Şube bazlı filtreleme: admin ve Merkez tümünü görür, diğerleri sadece kendi şubesini
       if (currentUser && currentUser.role !== 'admin') {
         const userBranchId = currentUser.branch_id || currentUser.data?.branch_id;

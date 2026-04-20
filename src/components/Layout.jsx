@@ -19,8 +19,7 @@ import {
   History,
   Target,
   TrendingUp,
-  Grid3X3,
-  AlertTriangle
+  Grid3X3
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -39,7 +38,6 @@ const navItems = [
   { to: '/quota-tracking', label: 'Şirket Kota', icon: Target, roles: ['admin'] },
   { to: '/production-share', label: 'Trafik Payı', icon: TrendingUp, roles: ['admin'] },
   { to: '/quota-matrix', label: 'Kota Matrisi', icon: Grid3X3, roles: ['admin', 'user', 'operator', 'viewer'] },
-  { to: '/quota-alerts', label: 'Kota Uyarıları', icon: AlertTriangle, roles: ['admin', 'user', 'operator', 'viewer'] },
   { to: '/reports', label: 'Raporlar', icon: BarChart3, roles: ['admin'] },
   { to: '/changelog', label: 'Değişiklikler', icon: History, roles: ['admin'] },
   { to: '/watcher', label: 'Klasör İzleme', icon: FolderOpen, roles: ['admin'] },

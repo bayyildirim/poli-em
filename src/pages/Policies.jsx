@@ -694,7 +694,20 @@ export default function Policies() {
         } else if (zeyilNoVal !== filterZeyilNo) return false;
       }
       if (filterAudit === 'suspicious_zeyil' && !suspiciousZeyilIds.has(r.id)) return false;
-      if (filterYear !== 'all' || filterMonth !== 'all' || filterStartDate || filterEndDate) {
+      // Yıl/Ay filtreleri HER ZAMAN tanzim tarihine göre çalışır
+      if (filterYear !== 'all' || filterMonth !== 'all') {
+        const data = r.extracted_data || {};
+        const tanzimStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || '';
+        if (!tanzimStr) return false;
+        const tanzimMatch = String(tanzimStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!tanzimMatch) return false;
+        const tYear = parseInt(tanzimMatch[1]);
+        const tMonth = parseInt(tanzimMatch[2]) - 1;
+        if (filterYear !== 'all' && tYear !== Number(filterYear)) return false;
+        if (filterMonth !== 'all' && tMonth !== Number(filterMonth)) return false;
+      }
+      // Tarih aralığı filtresi dateField'e göre çalışır
+      if (filterStartDate || filterEndDate) {
         let d = null;
         if (filterDateField === 'tanzim') {
           const data = r.extracted_data || {};
@@ -707,15 +720,8 @@ export default function Policies() {
         const localDateStr = filterDateField === 'tanzim'
           ? d.toISOString().split('T')[0]
           : d.toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
-        const localDate = new Date(localDateStr + 'T00:00:00');
-        if (filterYear !== 'all' && localDate.getFullYear() !== Number(filterYear)) return false;
-        if (filterMonth !== 'all' && localDate.getMonth() !== Number(filterMonth)) return false;
-        if (filterStartDate) {
-          if (localDateStr < filterStartDate) return false;
-        }
-        if (filterEndDate) {
-          if (localDateStr > filterEndDate) return false;
-        }
+        if (filterStartDate && localDateStr < filterStartDate) return false;
+        if (filterEndDate && localDateStr > filterEndDate) return false;
       }
       return true;
     })

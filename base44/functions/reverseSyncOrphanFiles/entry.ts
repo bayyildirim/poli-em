@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
 
     const diskFiles = diskResp.files_with_folders || [];
     const diskFileNamesNorm = new Set(
-      diskFiles.map(f => String(f.name || '').trim().toUpperCase()).filter(Boolean)
+      diskFiles.map(f => String(f.name || '').trim().toLowerCase()).filter(Boolean)
     );
 
     console.log(`[REVERSE-SYNC ORPHAN] Diskte ${diskFileNamesNorm.size} dosya`);
@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
     // Orphan kayıtları bul: sunucuda var ama diskte yok
     const orphanRecords = allRecords.filter(r => {
       if (!r.file_name) return false;
-      const normalized = String(r.file_name).trim().toUpperCase();
+      const normalized = String(r.file_name).trim().toLowerCase();
       return !diskFileNamesNorm.has(normalized);
     });
 

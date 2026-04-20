@@ -647,6 +647,18 @@ export default function Policies() {
 
   const allFilteredAndSorted = records
     .filter(r => {
+      // Arama filtresi
+      if (search.trim()) {
+        const q = search.trim().toLocaleLowerCase('tr-TR');
+        const searchFields = [
+          r.file_name, r.branch_name, r.company_name, r.policy_type_name,
+          r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '',
+          r.document_type, r.zeyil_type,
+          ...(r.extracted_data ? Object.values(r.extracted_data).map(v => v != null ? String(v) : '') : [])
+        ];
+        const match = searchFields.some(f => f && String(f).toLocaleLowerCase('tr-TR').includes(q));
+        if (!match) return false;
+      }
       if (filterBranch === '__empty__' && r.branch_id) return false;
       if (filterBranch !== 'all' && filterBranch !== '__empty__' && r.branch_id !== filterBranch) return false;
       if (filterCompany === '__empty__' && r.company_id) return false;

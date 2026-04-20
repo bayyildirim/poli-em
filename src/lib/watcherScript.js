@@ -63,6 +63,24 @@ export async function fetchWatcherVersion(base44) {
   return WATCHER_VERSION;
 }
 
+const validateScriptVersion = async (base44) => {
+  try {
+    const scriptContent = getWatcherScriptContent();
+    const currentHash = computeScriptHash(scriptContent);
+    
+    const hashSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_script_hash' });
+    const storedHash = hashSettings && hashSettings.length > 0 ? hashSettings[0].value : '';
+    
+    if (currentHash !== storedHash && storedHash) {
+      // Script değişmiş ama hash güncellenmemiş = version güncellemesi yapılmamış
+      throw new Error('❌ Script değişim tespit edildi. Version güncellemesi yapılmadan değişiklik yapılamaz. fetchWatcherVersion() çalıştırın.');
+    }
+  } catch (e) {
+    if (e.message.includes('Script değişim')) throw e;
+    console.warn('[VALIDATION] Hash kontrol hatası:', e.message);
+  }
+};
+
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
 """

@@ -77,20 +77,25 @@ export default function WatcherSetup() {
     return () => { mounted = false; };
   }, []);
 
-  const downloadScript = () => {
-    const fileName = getSafeWatcherFileName();
-    
-    let text = getWatcherScriptContent();
-    const blob = new Blob([text], { type: 'text/x-python' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    toast.success(`${fileName} indirildi`);
+  const downloadScript = async () => {
+    try {
+      // Version güncellemesi yapılmamışsa indirme yap
+      const fileName = getSafeWatcherFileName();
+      
+      let text = getWatcherScriptContent();
+      const blob = new Blob([text], { type: 'text/x-python' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success(`${fileName} indirildi`);
+    } catch (e) {
+      toast.error(e.message || 'İndirme başarısız');
+    }
   };
 
   const handleSync = async () => {

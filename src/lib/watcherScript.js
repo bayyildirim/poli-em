@@ -2,18 +2,63 @@
 // Versiyon artık veritabanından (AppSettings) okunur
 
 // Varsayılan versiyon (DB'den çekilemezse kullanılır)
-const FALLBACK_VERSION = 'watcher-v2026.04.20-2';
+const FALLBACK_VERSION = 'watcher-v2026.04.20-1';
 
 export let WATCHER_VERSION = FALLBACK_VERSION;
 
+const computeScriptHash = (content) => {
+  // Simple hash: content'in ilk 1000 + son 1000 karakterinin checksum'ı
+  const sample = content.slice(0, 1000) + content.slice(-1000);
+  let hash = 0;
+  for (let i = 0; i < sample.length; i++) {
+    const char = sample.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash; // Convert to 32bit integer
+  }
+  return Math.abs(hash).toString(36).slice(0, 8);
+};
+
 export async function fetchWatcherVersion(base44) {
   try {
-    const settings = await base44.entities.AppSettings.filter({ key: 'watcher_version' });
-    if (settings && settings.length > 0 && settings[0].value) {
-      WATCHER_VERSION = settings[0].value;
+    // Script content'in hashini hesapla
+    const scriptContent = getWatcherScriptContent();
+    const currentHash = computeScriptHash(scriptContent);
+
+    // DB'deki hash'i al
+    const hashSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_script_hash' });
+    const storedHash = hashSettings?.[0]?.value || '';
+
+    // Hash değişmişse version increment et
+    if (currentHash !== storedHash) {
+      const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_version' });
+      const currentVersion = versionSettings?.[0]?.value || FALLBACK_VERSION;
+      const match = currentVersion.match(/-(\d+)$/);
+      const currentNum = match ? parseInt(match[1], 10) : 1;
+      const newVersion = currentVersion.replace(/-\d+$/, `-${currentNum + 1}`);
+
+      // Version ve hash güncelle
+      if (versionSettings?.[0]) {
+        await base44.asServiceRole.entities.AppSettings.update(versionSettings[0].id, { value: newVersion });
+      } else {
+        await base44.asServiceRole.entities.AppSettings.create({ key: 'watcher_version', value: newVersion });
+      }
+
+      if (hashSettings?.[0]) {
+        await base44.asServiceRole.entities.AppSettings.update(hashSettings[0].id, { value: currentHash });
+      } else {
+        await base44.asServiceRole.entities.AppSettings.create({ key: 'watcher_script_hash', value: currentHash });
+      }
+
+      WATCHER_VERSION = newVersion;
+      return newVersion;
+    }
+
+    // Hash eşleşiyorsa mevcut versiyonu kullan
+    if (versionSettings?.[0]?.value) {
+      WATCHER_VERSION = versionSettings[0].value;
     }
   } catch (e) {
-    console.warn('Watcher versiyonu DB\'den alınamadı, varsayılan kullanılıyor');
+    console.warn('Watcher versiyonu güncellenirken hata:', e.message);
   }
   return WATCHER_VERSION;
 }

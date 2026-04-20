@@ -59,7 +59,7 @@ export default function WatcherSetup() {
     let mounted = true;
     // Versiyonu ve şubeleri paralel yükle
     Promise.all([
-      fetchWatcherVersion(base44),
+      base44.entities.AppSettings.filter({ key: 'watcher_version' }).then(s => s?.[0]?.value || WATCHER_VERSION),
       base44.entities.Branch.list()
     ]).then(([version, b]) => {
       if (mounted) {
@@ -167,9 +167,14 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
         <h2 className="text-lg font-semibold">Kurulum Adımları</h2>
         <Button 
           onClick={async () => {
-            const version = await fetchWatcherVersion(base44);
-            toast.success(`Watcher versiyonu kontrol edildi: ${version}`);
-            setWatcherVersion(version);
+            try {
+              const settings = await base44.entities.AppSettings.filter({ key: 'watcher_version' });
+              const dbVersion = settings?.[0]?.value || WATCHER_VERSION;
+              setWatcherVersion(dbVersion);
+              toast.success(`Watcher versiyonu: ${dbVersion}`);
+            } catch (e) {
+              toast.error('Versiyon kontrol hatası');
+            }
           }}
           variant="outline"
           size="sm"

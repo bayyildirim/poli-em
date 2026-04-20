@@ -289,7 +289,7 @@ def get_existing_file_names(file_names):
 
     normalized_names = [normalize_filename(name) for name in file_names]
     existing = set()
-    batch_size = 100
+    batch_size = 50
 
     try:
         for index in range(0, len(normalized_names), batch_size):

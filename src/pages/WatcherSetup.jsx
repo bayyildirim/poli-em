@@ -80,7 +80,17 @@ export default function WatcherSetup() {
   const downloadScript = () => {
     const fileName = getSafeWatcherFileName();
     
-    let text = getWatcherScriptContent();
+    // Şu anki versiyonu alıp script'e gömme
+    let text = getWatcherScriptContent().replace(
+      /Sürüm: \$\{WATCHER_VERSION\}/g,
+      `Sürüm: ${watcherVersion}`
+    );
+    // Script içindeki WATCHER_VERSION stringini de güncelle
+    text = text.replace(
+      /WATCHER_VERSION = "\$\{WATCHER_VERSION\}"/g,
+      `WATCHER_VERSION = "${watcherVersion}"`
+    );
+    
     const blob = new Blob([text], { type: 'text/x-python' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -90,7 +100,7 @@ export default function WatcherSetup() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast.success(`${fileName} indirildi`);
+    toast.success(`${fileName} (${watcherVersion}) indirildi`);
   };
 
   const handleSync = async () => {

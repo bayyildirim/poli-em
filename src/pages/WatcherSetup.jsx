@@ -109,6 +109,22 @@ export default function WatcherSetup() {
     }
   };
 
+  const handleOrphanCleanup = async () => {
+    setSyncLoading(true);
+    setSyncResult(null);
+    try {
+      const res = await base44.functions.invoke('reverseSyncOrphanFiles', {});
+      setSyncResult(res.data);
+      if (res.data.success) {
+        toast.success(`Orphan temizleme: ${res.data.deleted}/${res.data.orphan_count} silindi`);
+      }
+    } catch (e) {
+      toast.error('Orphan temizleme başarısız: ' + e.message);
+    } finally {
+      setSyncLoading(false);
+    }
+  };
+
   const configExample = `CONFIG = {
     "config_url": "https://pdf-pulse-track.base44.app/api/functions/getWatcherConfig",
     "agent_token": "38017203856b478294cd6087b41e3f67",
@@ -210,23 +226,43 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
           <p className="text-sm text-muted-foreground">
             Sistemde olan ama klasörde olmayan dosyaları kontrol edin. Silinmiş dosyaların kayıtlarını otomatik temizleyebilirsiniz.
           </p>
-          <Button 
-            onClick={handleSync} 
-            disabled={syncLoading}
-            className="gap-2"
-          >
-            {syncLoading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Senkronize Ediliyor...
-              </>
-            ) : (
-              <>
-                <RefreshCw className="w-4 h-4" />
-                Senkronizasyonu Başlat
-              </>
-            )}
-          </Button>
+          <div className="flex gap-2">
+            <Button 
+              onClick={handleSync} 
+              disabled={syncLoading}
+              className="gap-2"
+            >
+              {syncLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Senkronize Ediliyor...
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="w-4 h-4" />
+                  Senkronizasyonu Başlat
+                </>
+              )}
+            </Button>
+            <Button 
+              onClick={handleOrphanCleanup} 
+              disabled={syncLoading}
+              variant="outline"
+              className="gap-2"
+            >
+              {syncLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Temizleniyor...
+                </>
+              ) : (
+                <>
+                  <Loader2 className="w-4 h-4" />
+                  Orphan'ları Sil
+                </>
+              )}
+            </Button>
+          </div>
           
           {syncResult && (
             <div className="p-3 bg-white rounded-lg border border-blue-200 space-y-2">

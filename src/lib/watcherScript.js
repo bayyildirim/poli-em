@@ -28,9 +28,11 @@ export async function fetchWatcherVersion(base44) {
     const hashSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_script_hash' });
     const storedHash = hashSettings?.[0]?.value || '';
 
+    // Mevcut version'u al
+    const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_version' });
+
     // Hash değişmişse version increment et
     if (currentHash !== storedHash) {
-      const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_version' });
       const currentVersion = versionSettings && versionSettings.length > 0 ? versionSettings[0].value : FALLBACK_VERSION;
       const match = currentVersion.match(/-(\d+)$/);
       const currentNum = match ? parseInt(match[1], 10) : 1;

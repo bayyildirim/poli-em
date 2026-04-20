@@ -294,19 +294,44 @@ def get_existing_file_names(file_names):
     try:
         for index in range(0, len(normalized_names), batch_size):
             batch = normalized_names[index:index + batch_size]
-            response = requests.post(
-                GET_EXISTING_FILES_URL,
-                json={"file_names": batch},
-                headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                timeout=30,
-            )
+            attempt = 0
+            max_retries = 3
+            batch_success = False
 
-            if response.status_code != 200:
-                print(f"[WARN] Dosya kontrol başarısız: {response.status_code}", flush=True)
-                continue
+            while attempt < max_retries and not batch_success:
+                try:
+                    response = requests.post(
+                        GET_EXISTING_FILES_URL,
+                        json={"file_names": batch},
+                        headers={"X-Watcher-Token": CONFIG["agent_token"]},
+                        timeout=30,
+                    )
 
-            data = response.json()
-            existing.update(normalize_filename(name) for name in data.get("existing_file_names", []))
+                    if response.status_code == 200:
+                        data = response.json()
+                        existing.update(normalize_filename(name) for name in data.get("existing_file_names", []))
+                        batch_success = True
+                    elif response.status_code in [429, 500, 502, 503]:
+                        attempt += 1
+                        if attempt < max_retries:
+                            wait_time = 2 ** attempt
+                            print(f"[RETRY] Batch kontrol hatası ({response.status_code}), {wait_time}s sonra yeniden deneniyor...", flush=True)
+                            time.sleep(wait_time)
+                        else:
+                            print(f"[WARN] Batch kontrol başarısız ({response.status_code}), atlanıyor", flush=True)
+                            batch_success = True
+                    else:
+                        print(f"[WARN] Batch kontrol başarısız: {response.status_code}", flush=True)
+                        batch_success = True
+                except Exception as batch_error:
+                    attempt += 1
+                    if attempt < max_retries:
+                        wait_time = 2 ** attempt
+                        print(f"[WARN] Batch hatası (deneme {attempt}/{max_retries}): {batch_error}, {wait_time}s sonra yeniden deneniyor...", flush=True)
+                        time.sleep(wait_time)
+                    else:
+                        print(f"[WARN] Batch kontrol başarısız, atlanıyor: {batch_error}", flush=True)
+                        batch_success = True
 
         return existing
     except Exception as error:

@@ -321,6 +321,7 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
 
 
 DEBOUNCE_SECONDS = 120  # Dosya oluşturulduktan sonra yükleme öncesi bekleme süresi (2 dakika)
+RENAME_DEBOUNCE_SECONDS = 30  # Rename sonrası bekleme süresi (düzeltme olabilir)
 
 
 class PDFEventHandler(FileSystemEventHandler):
@@ -343,8 +344,9 @@ class PDFEventHandler(FileSystemEventHandler):
                 return True
         return False
 
-    def _schedule_upload(self, file_path):
-        """Dosya yüklemesini DEBOUNCE_SECONDS sonra planla. İsim değişirse iptal olur."""
+    def _schedule_upload(self, file_path, delay=None, reason="isim değişikliği olabilir"):
+        """Dosya yüklemesini belirtilen süre sonra planla. İsim değişirse iptal olur."""
+        wait_seconds = delay if delay is not None else DEBOUNCE_SECONDS
         resolved = str(Path(file_path).resolve())
         with self._debounce_lock:
             # Mevcut timer varsa iptal et (tekrar tetiklenmiş olabilir)
@@ -362,11 +364,11 @@ class PDFEventHandler(FileSystemEventHandler):
                 else:
                     print(f"[DEBOUNCE] Dosya artık mevcut değil (rename/silme): {os.path.basename(file_path)}", flush=True)
 
-            timer = threading.Timer(DEBOUNCE_SECONDS, do_upload)
+            timer = threading.Timer(wait_seconds, do_upload)
             timer.daemon = True
             self._debounce_timers[resolved] = timer
             timer.start()
-            print(f"[DEBOUNCE] {DEBOUNCE_SECONDS}s bekleniyor: {os.path.basename(file_path)} (isim değişikliği olabilir)", flush=True)
+            print(f"[DEBOUNCE] {wait_seconds}s bekleniyor: {os.path.basename(file_path)} ({reason})", flush=True)
 
     def process_file(self, file_path):
         normalized_file_path = str(Path(file_path).resolve())
@@ -454,12 +456,12 @@ class PDFEventHandler(FileSystemEventHandler):
                 del cache[resolved_src]
                 save_scan_cache(cache)
 
-        # Yeni PDF'yi yükle (debounce yok — isim zaten değişmiş, doğrudan yükle)
+        # Yeni PDF'yi yükle — kısa debounce ile (kullanıcı ismi tekrar düzeltebilir)
         if dest_is_pdf:
             old_name = to_upper_pdf_name(event.src_path) if src_is_pdf else None
             log_file_change("renamed", to_upper_pdf_name(event.dest_path), folder_path=str(Path(event.dest_path).parent), branch_id=self.branch_id, old_file_name=old_name)
-            print(f"[RENAME] Yeni dosya yükleniyor: {to_upper_pdf_name(event.dest_path)}", flush=True)
-            self.process_file(event.dest_path)
+            print(f"[RENAME] Yeni dosya {RENAME_DEBOUNCE_SECONDS}s sonra yüklenecek: {to_upper_pdf_name(event.dest_path)}", flush=True)
+            self._schedule_upload(event.dest_path, delay=RENAME_DEBOUNCE_SECONDS, reason="rename sonrası düzeltme olabilir")
 
     def on_deleted(self, event):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):

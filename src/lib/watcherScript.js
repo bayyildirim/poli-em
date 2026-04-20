@@ -320,7 +320,7 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
         return False
 
 
-DEBOUNCE_SECONDS = 10  # Dosya oluşturulduktan sonra yükleme öncesi bekleme süresi
+DEBOUNCE_SECONDS = 120  # Dosya oluşturulduktan sonra yükleme öncesi bekleme süresi (2 dakika)
 
 
 class PDFEventHandler(FileSystemEventHandler):

@@ -20,9 +20,10 @@ Deno.serve(async (req) => {
         const parts = folder.replace(/\\/g, '/').split('/').filter(Boolean);
         folder = parts[parts.length - 1] || folder;
       }
-      // folder_path zaten ay ismi olarak saklanıyor, ek işlem gerekmiyor
+      // Watcher'ın normalize etttiği formata çevir: BÜYÜK HARF + trim
+      const normalizedName = r.file_name.trim().toUpperCase();
       return {
-        name: r.file_name.trim().toUpperCase(),
+        name: normalizedName,
         folder: folder,
         branch_name: r.branch_name || ''
       };

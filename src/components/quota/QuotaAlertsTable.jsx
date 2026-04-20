@@ -17,7 +17,7 @@ export default function QuotaAlertsTable({ records, branchMap, companyMap, quota
       const d = r.extracted_data || {};
       return {
         id: r.id,
-        date: r.created_date ? new Date(r.created_date) : null,
+        date: getRecordDate(r),
         branchName: branchMap[r.branch_id] || '—',
         companyName: companyMap[r.company_id] || '—',
         quota: quotas[r.company_id] || '—',

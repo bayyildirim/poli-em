@@ -28,24 +28,34 @@ Deno.serve(async (req) => {
       details: []
     };
 
+    const branchId = body.branch_id || null;
+
     if (body.folder_files && Array.isArray(body.folder_files)) {
       const folderFileNames = new Set(body.folder_files.map(f => String(f).toLowerCase()));
 
-      for (const record of allRecords) {
+      // Şube bazlı filtrele — branch_id varsa sadece o şubenin kayıtlarını kontrol et
+      const recordsToCheck = branchId
+        ? allRecords.filter(r => r.branch_id === branchId)
+        : allRecords;
+
+      for (const record of recordsToCheck) {
          if (!record.file_name) continue;
-         // Referans şablonları ayrı tutulduğu için bu kontrole gerek yok
          
          const normalizedName = record.file_name.trim().toLowerCase();
          if (!folderFileNames.has(normalizedName)) {
            await base44.asServiceRole.entities.PolicyRecord.delete(record.id);
            results.removed++;
-           results.details.push(`Silindi: ${record.file_name} (Klasörde bulunamadı)`);
+           results.details.push(`Silindi: ${record.file_name} (Klasörde bulunamadı, şube: ${record.branch_name || record.branch_id})`);
          }
        }
     } else {
-      for (const record of allRecords) {
+      const recordsToCheck = branchId
+        ? allRecords.filter(r => r.branch_id === branchId)
+        : allRecords;
+
+      for (const record of recordsToCheck) {
         if (!record.file_url) continue;
-        if (record.is_approved_template) continue; // Referans şablonları ASLA silme
+        if (record.is_approved_template) continue;
         
         try {
           const headResponse = await fetch(record.file_url, { method: 'HEAD', signal: AbortSignal.timeout(5000) });

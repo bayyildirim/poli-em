@@ -112,23 +112,21 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
-    // Veritabanında normalleştirilmiş ad ile kontrol et, ama orijinal adı sakla
-    // Bellek tasarrufu: tüm kayıtları çekmek yerine dosya adının uppercase halini filtrele
+    // Veritabanında normalleştirilmiş ad ile kontrol et — şube bazlı
     const upperFileName = toUpperCaseName(fileName);
     const existingRecords = await withRateLimitRetry(
-      () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: upperFileName }, null, 1),
-      'Duplicate check by exact name'
+      () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: upperFileName, branch_id: branchId }, null, 1),
+      'Duplicate check by exact name + branch'
     );
     
-    // Eğer exact match bulunamazsa, küçük/büyük harf farkı olabilir — geniş arama yap
     let isDuplicate = existingRecords.length > 0;
     let duplicateRecord = existingRecords[0] || null;
     
     if (!isDuplicate) {
-      // Dosya adının lowercase halini de dene
+      // Küçük/büyük harf farkı olabilir — orijinal adla da dene (şube bazlı)
       const lowerRecords = await withRateLimitRetry(
-        () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: fileName.trim() }, null, 1),
-        'Duplicate check by original name'
+        () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: fileName.trim(), branch_id: branchId }, null, 1),
+        'Duplicate check by original name + branch'
       );
       if (lowerRecords.length > 0) {
         isDuplicate = true;

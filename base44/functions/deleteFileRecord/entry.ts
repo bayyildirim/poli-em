@@ -49,15 +49,18 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
     
-    const { file_name } = body;
+    const { file_name, branch_id } = body;
 
     if (!file_name) {
       return Response.json({ error: 'file_name gerekli' }, { status: 400 });
     }
 
-    // Dosya adıyla kaydı bul
+    // Dosya adıyla kaydı bul — şube bazlı (branch_id varsa)
+    const filterQuery = { file_name };
+    if (branch_id) filterQuery.branch_id = branch_id;
+    
     const records = await withRateLimitRetry(
-      () => base44ServiceRole.entities.PolicyRecord.filter({ file_name }),
+      () => base44ServiceRole.entities.PolicyRecord.filter(filterQuery),
       'File lookup'
     );
 

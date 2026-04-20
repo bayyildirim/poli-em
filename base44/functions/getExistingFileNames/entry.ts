@@ -43,6 +43,7 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     const fileNames = body.file_names || [];
+    const branchId = body.branch_id || null;
 
     if (!Array.isArray(fileNames) || fileNames.length === 0) {
       return Response.json({ existing_file_names: [] });
@@ -67,10 +68,15 @@ Deno.serve(async (req) => {
       }
     }
 
-    console.log(`[INFO] Toplam ${allRecords.length} kayıt çekildi`);
+    // Şube bazlı filtrele (branch_id varsa)
+    const filteredRecords = branchId
+      ? allRecords.filter(r => r.branch_id === branchId)
+      : allRecords;
+
+    console.log(`[INFO] Toplam ${allRecords.length} kayıt çekildi, şube filtresi: ${branchId || 'yok'}, filtrelenen: ${filteredRecords.length}`);
 
     const existingMap = new Map(
-      allRecords
+      filteredRecords
         .filter(r => r.file_name)
         .map(r => [normalizeFilename(r.file_name), toUpperCaseName(r.file_name)])
     );

@@ -55,15 +55,18 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
     
-    const { old_file_name, new_file_name } = body;
+    const { old_file_name, new_file_name, branch_id } = body;
 
     if (!old_file_name || !new_file_name) {
       return Response.json({ error: 'old_file_name ve new_file_name gerekli' }, { status: 400 });
     }
 
-    // Eski dosya adıyla kaydı bul
+    // Eski dosya adıyla kaydı bul — şube bazlı (branch_id varsa)
+    const filterQuery = { file_name: old_file_name };
+    if (branch_id) filterQuery.branch_id = branch_id;
+    
     const records = await withRateLimitRetry(
-      () => base44ServiceRole.entities.PolicyRecord.filter({ file_name: old_file_name }),
+      () => base44ServiceRole.entities.PolicyRecord.filter(filterQuery),
       'File lookup'
     );
 

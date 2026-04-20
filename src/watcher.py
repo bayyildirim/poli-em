@@ -271,7 +271,7 @@ class PDFEventHandler(FileSystemEventHandler):
             for attempt in range(4):
                 response = requests.post(
                     "https://pdf-pulse-track.base44.app/api/functions/updateFileRecord",
-                    json={"old_file_name": old_file_name, "new_file_name": new_file_name},
+                    json={"old_file_name": old_file_name, "new_file_name": new_file_name, "branch_id": self.branch_id},
                     headers={"X-Watcher-Token": CONFIG['agent_token']},
                     timeout=30
                 )
@@ -297,7 +297,7 @@ class PDFEventHandler(FileSystemEventHandler):
             for attempt in range(4):
                 response = requests.post(
                     "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord",
-                    json={"file_name": file_name},
+                    json={"file_name": file_name, "branch_id": self.branch_id},
                     headers={"X-Watcher-Token": CONFIG['agent_token']},
                     timeout=30
                 )
@@ -347,8 +347,8 @@ def upload_pdf_file(file_path, branch_id, existing_file_names_set=None, branch_n
                 print(f"[SKIP] {file_name} sistemde zaten mevcut, atlandı")
                 return True
         else:
-            # Fallback: tekil kontrol (eğer toplu kontrol yapılmamışsa)
-            existing = get_existing_file_names([file_name])
+            # Fallback: tekil kontrol — şube bazlı
+            existing = get_existing_file_names([file_name], branch_id=branch_id)
             normalized_name = normalize_filename(file_name)
             if normalized_name in existing:
                 print(f"[SKIP] {file_name} sistemde zaten mevcut, atlandı")
@@ -471,19 +471,21 @@ def save_scan_cache(cache):
         print(traceback.format_exc())
 
 
-def get_existing_file_names(file_names):
-     """Sunucudan toplu olarak mevcut dosyaları kontrol et"""
+def get_existing_file_names(file_names, branch_id=None):
+     """Sunucudan toplu olarak mevcut dosyaları kontrol et (şube bazlı)"""
      if not file_names:
          return set()
 
      for attempt in range(4):
          try:
-             # Normalize edilmiş versiyonları gönder (backend'le uyumlu)
              normalized_file_names = [normalize_filename(f) for f in file_names]
-             print(f"[DEBUG-GEF-REQ] {len(file_names)} dosya için kontrol başlanıyor, attempt={attempt+1}")
+             print(f"[DEBUG-GEF-REQ] {len(file_names)} dosya için kontrol başlanıyor, branch={branch_id}, attempt={attempt+1}")
+             payload = {"file_names": normalized_file_names}
+             if branch_id:
+                 payload["branch_id"] = branch_id
              response = requests.post(
                  GET_EXISTING_FILES_URL,
-                 json={"file_names": normalized_file_names},
+                 json=payload,
                  headers={'X-Watcher-Token': CONFIG['agent_token']},
                  timeout=30
              )
@@ -614,19 +616,34 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None):
      
      print(f"\n[INFO] Cache kontrol edildi: {skipped_files} dosya önbellekte, {len(files_to_check)} kontrol edilecek")
 
-     # Sadece kontrol edilmesi gereken dosyaları sunucuya sor (batch'lere bölerek)
+     # Sadece kontrol edilmesi gereken dosyaları sunucuya sor (batch'lere bölerek, şube bazlı)
      existing_file_names_set = set()
      if files_to_check:
-         check_names = [normalize_filename(pdf.name) for pdf, _, _ in files_to_check]
-         BATCH_CHECK_SIZE = 100  # Her batch'de max 100 dosya kontrol et
-         for i in range(0, len(check_names), BATCH_CHECK_SIZE):
-             batch_names = check_names[i:i+BATCH_CHECK_SIZE]
-             batch_existing = get_existing_file_names(batch_names)
-             existing_file_names_set.update(batch_existing)
-             print(f"[INFO] Batch {i//BATCH_CHECK_SIZE + 1}: {len(batch_existing)} dosya bulundu")
-             # Batch arasında kısa bekle (rate limit yememek için)
-             if i + BATCH_CHECK_SIZE < len(check_names):
-                 time.sleep(0.5)
+         # Dosyaları şubeye göre grupla
+         branch_check_groups = {}
+         for pdf, resolved_path, signature in files_to_check:
+             pdf_folder = normalize_path(str(pdf.parent))
+             bid = folder_branch_map.get(pdf_folder)
+             if not bid:
+                 parent = pdf.parent
+                 for _ in range(5):
+                     parent = parent.parent
+                     parent_normalized = normalize_path(str(parent))
+                     if parent_normalized in folder_branch_map:
+                         bid = folder_branch_map[parent_normalized]
+                         break
+             branch_check_groups.setdefault(bid, []).append(normalize_filename(pdf.name))
+
+         for bid, check_names in branch_check_groups.items():
+             BATCH_CHECK_SIZE = 100
+             for i in range(0, len(check_names), BATCH_CHECK_SIZE):
+                 batch_names = check_names[i:i+BATCH_CHECK_SIZE]
+                 batch_existing = get_existing_file_names(batch_names, branch_id=bid)
+                 existing_file_names_set.update(batch_existing)
+                 b_name = branch_name_map.get(bid, bid or '?')
+                 print(f"[INFO] {b_name} Batch {i//BATCH_CHECK_SIZE + 1}: {len(batch_existing)} dosya bulundu")
+                 if i + BATCH_CHECK_SIZE < len(check_names):
+                     time.sleep(0.5)
          print(f"[INFO] ✓ Toplam {len(existing_file_names_set)} mevcut dosya bulundu")
 
      # Pending uploads'ı files_to_check'den oluştur (cache kontrolü yapıldığı için hızlı)
@@ -695,26 +712,44 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None):
     print(f"\n[INFO] Sunucudan dosya listesi alınıyor...")
     server_files = get_server_files()
     
-    print(f"\n[INFO] Sunucuyla senkronize ediliyor...")
-    folder_file_names = [pdf.name.strip().lower() for pdf in all_pdfs]
-    try:
-        response = requests.post(
-            SYNC_URL,
-            json={"folder_files": folder_file_names},
-            headers={'X-Watcher-Token': CONFIG['agent_token']},
-            timeout=120
-        )
+    # Şube bazlı senkronizasyon: her şube için ayrı ayrı sync yap
+    print(f"\n[INFO] Şube bazlı senkronizasyon başlıyor...")
+    branch_pdfs = {}
+    for pdf in all_pdfs:
+        pdf_folder = normalize_path(str(pdf.parent))
+        bid = folder_branch_map.get(pdf_folder)
+        if not bid:
+            parent = pdf.parent
+            for _ in range(5):
+                parent = parent.parent
+                parent_normalized = normalize_path(str(parent))
+                if parent_normalized in folder_branch_map:
+                    bid = folder_branch_map[parent_normalized]
+                    break
+        if bid:
+            branch_pdfs.setdefault(bid, []).append(pdf)
 
-        if response.status_code == 200:
-            result = response.json()
-            print(f"[OK] Senkronizasyon tamamlandı")
-            if result.get('removed'):
-                print(f"     → {result['removed']} eski kayıt silindi")
-        else:
-            print(f"[ERROR] Senkronizasyon başarısız: {response.status_code}")
+    for bid, pdfs in branch_pdfs.items():
+        b_name = branch_name_map.get(bid, bid)
+        folder_file_names = [pdf.name.strip().lower() for pdf in pdfs]
+        print(f"[SYNC] {b_name}: {len(folder_file_names)} dosya ile senkronize ediliyor...")
+        try:
+            response = requests.post(
+                SYNC_URL,
+                json={"folder_files": folder_file_names, "branch_id": bid},
+                headers={'X-Watcher-Token': CONFIG['agent_token']},
+                timeout=120
+            )
 
-    except Exception as e:
-        print(f"[ERROR] Senkronizasyon hatası: {e}")
+            if response.status_code == 200:
+                result = response.json()
+                print(f"[OK] {b_name} senkronizasyonu tamamlandı")
+                if result.get('removed'):
+                    print(f"     → {result['removed']} eski kayıt silindi")
+            else:
+                print(f"[ERROR] {b_name} senkronizasyonu başarısız: {response.status_code}")
+        except Exception as e:
+            print(f"[ERROR] {b_name} senkronizasyon hatası: {e}")
 
     print(f"\n[INFO] Sistem kayıtları kontrol ediliyor...")
 

@@ -81,16 +81,11 @@ export default function WatcherSetup() {
   const downloadScript = () => {
     const fileName = getSafeWatcherFileName();
     
-    // Şu anki versiyonu alıp script'e gömme
-    let text = getWatcherScriptContent().replace(
-      /Sürüm: \$\{WATCHER_VERSION\}/g,
-      `Sürüm: ${watcherVersion}`
-    );
-    // Script içindeki WATCHER_VERSION stringini de güncelle
-    text = text.replace(
-      /WATCHER_VERSION = "\$\{WATCHER_VERSION\}"/g,
-      `WATCHER_VERSION = "${watcherVersion}"`
-    );
+    let text = getWatcherScriptContent();
+    // getWatcherScriptContent JS template literal ile WATCHER_VERSION'u gömer
+    // Ama JS modül değişkeni DB'den güncellenmemiş olabilir
+    // Bu yüzden script içindeki tüm versiyon referanslarını DB'den gelen watcherVersion ile değiştir
+    text = text.replace(new RegExp(WATCHER_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), watcherVersion);
     
     const blob = new Blob([text], { type: 'text/x-python' });
     const url = URL.createObjectURL(blob);

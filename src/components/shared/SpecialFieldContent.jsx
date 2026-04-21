@@ -44,12 +44,31 @@ export function formatSpecialContent(value, color = 'amber') {
   }
 
   // Pre-process: split inline ### sections and " - " delimited items into real lines
-  const preprocessed = raw
+  // Also split comma-separated "KEY: VALUE" patterns (e.g. teminat lists)
+  let processed = raw
     .replace(/\s*###\s*/g, '\n###')           // ### before becomes newline + header
-    .replace(/\s+-\s+/g, '\n- ')              // " - " separators become newline items
-    .split(/\\n|\n/)
-    .map(l => l.trim())
-    .filter(Boolean);
+    .replace(/\s+-\s+/g, '\n- ');             // " - " separators become newline items
+
+  // Detect comma-separated "KEY: value, KEY: value" pattern on a single line
+  // Split them into separate lines for proper list rendering
+  const lines = processed.split(/\\n|\n/).map(l => l.trim()).filter(Boolean);
+  const expandedLines = [];
+  for (const line of lines) {
+    // Check if line has multiple "KEY: value" pairs separated by commas
+    const kvSegments = line.split(/,\s*/).filter(Boolean);
+    const kvPattern = /^[A-ZÇĞİÖŞÜa-zçğıöşü0-9\s\-_.()\/]+:\s*.+/;
+    const kvCount = kvSegments.filter(s => kvPattern.test(s.trim())).length;
+    if (kvSegments.length >= 3 && kvCount >= kvSegments.length * 0.5) {
+      // This is a comma-separated KV list — expand each segment to its own line
+      for (const seg of kvSegments) {
+        const trimmed = seg.trim();
+        if (trimmed) expandedLines.push(trimmed);
+      }
+    } else {
+      expandedLines.push(line);
+    }
+  }
+  const preprocessed = expandedLines;
 
   if (preprocessed.length === 0) return null;
 

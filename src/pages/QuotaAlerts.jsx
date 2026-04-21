@@ -161,6 +161,16 @@ export default function QuotaAlerts() {
       branchTotals[branch.id] = filteredRecords.filter(r => r.branch_id === branch.id).reduce((s, r) => s + getPrimTRY(r), 0);
     });
 
+    // Compute branch-level trafik ratio (across ALL companies in the branch)
+    const branchTrafikOran = {};
+    displayBranches.forEach(branch => {
+      const branchRecs = filteredRecords.filter(r => r.branch_id === branch.id);
+      const branchTotal = branchRecs.reduce((s, r) => s + getPrimTRY(r), 0);
+      const branchTrafikRecs = branchRecs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
+      const branchTrafikPrim = branchTrafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
+      branchTrafikOran[branch.id] = branchTotal > 0 ? Math.round((Math.max(0, branchTrafikPrim) / branchTotal) * 100) : 0;
+    });
+
     displayCompanies.forEach(company => {
       const quotaNum = parseFloat(quotas[company.id]);
       if (isNaN(quotaNum) || quotaNum <= 0 || quotaNum >= 100) return;
@@ -182,7 +192,7 @@ export default function QuotaAlerts() {
         const isSoftOver = isLowShare && isLowCount;
 
         if (!isSoftOver) {
-          cells.push({ branchId: branch.id, companyId: company.id, trafikOran: Math.round(trafikOran) });
+          cells.push({ branchId: branch.id, companyId: company.id, branchTrafikOran: branchTrafikOran[branch.id] || 0 });
         }
       });
     });

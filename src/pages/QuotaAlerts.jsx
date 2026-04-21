@@ -1,10 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ChevronDown, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Button } from '@/components/ui/button';
 import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import QuotaAlertsTable from '@/components/quota/QuotaAlertsTable';
 
@@ -37,7 +40,7 @@ export default function QuotaAlerts() {
   const [startDate, setStartDate] = useState(todayStr);
   const [endDate, setEndDate] = useState(todayStr);
   const [quickFilter, setQuickFilter] = useState('today');
-  const [branchFilter, setBranchFilter] = useState('all');
+  const [selectedBranches, setSelectedBranches] = useState([]);
   const [companyFilter, setCompanyFilter] = useState('all');
   const [minProdThreshold, setMinProdThreshold] = useState('');
   const [minCountThreshold, setMinCountThreshold] = useState('');
@@ -106,7 +109,7 @@ export default function QuotaAlerts() {
   const filteredRecords = useMemo(() => {
     return records.filter(r => {
       if (r.extraction_status !== 'completed') return false;
-      if (branchFilter !== 'all' && r.branch_id !== branchFilter) return false;
+      if (selectedBranches.length > 0 && !selectedBranches.includes(r.branch_id)) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
       const d = r.extracted_data || {};
       const ds = d['tanzim_tarihi'] || d['düzenleme_tarihi'] || d['duzenleme_tarihi'] || d['baslangic_tarihi'] || d['başlangıç_tarihi'] || '';
@@ -116,7 +119,7 @@ export default function QuotaAlerts() {
       if (endDate) { if (!rd) return false; const e = new Date(endDate); e.setHours(23,59,59,999); if (rd > e) return false; }
       return true;
     });
-  }, [records, startDate, endDate, branchFilter, companyFilter]);
+  }, [records, startDate, endDate, selectedBranches, companyFilter]);
 
   // Only trafik records (excluding zeyil and iptal)
   const alertRecords = useMemo(() => {
@@ -249,15 +252,43 @@ export default function QuotaAlerts() {
         <span className="text-sm font-bold">Kota Uyarıları</span>
         <Badge variant="destructive" className="text-[10px] px-1.5 py-0">{visibleAlertCount} poliçe</Badge>
         <div className="h-5 w-px bg-border hidden sm:block" />
-        <Select value={branchFilter} onValueChange={setBranchFilter}>
-          <SelectTrigger className="w-[130px] h-7 text-xs"><SelectValue placeholder="Şube" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tüm Şubeler</SelectItem>
-            {branches
-              .filter(b => isAdmin || !ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h)))
-              .map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <Popover>
+          <PopoverTrigger asChild>
+            <button className="flex items-center gap-1 h-7 px-2 rounded-md border border-input bg-background text-xs hover:bg-accent transition-colors min-w-[130px]">
+              <span className="truncate">
+                {selectedBranches.length === 0
+                  ? 'Tüm Şubeler'
+                  : selectedBranches.length === 1
+                    ? (branchMap[selectedBranches[0]] || 'Şube')
+                    : `${selectedBranches.length} Şube`}
+              </span>
+              {selectedBranches.length > 0 && (
+                <X className="w-3 h-3 text-muted-foreground hover:text-foreground shrink-0 ml-auto" onClick={(e) => { e.stopPropagation(); setSelectedBranches([]); }} />
+              )}
+              <ChevronDown className="w-3 h-3 opacity-50 shrink-0" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-48 p-2" align="start">
+            <div className="space-y-1 max-h-60 overflow-y-auto">
+              {branches
+                .filter(b => isAdmin || !ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h)))
+                .map(b => (
+                  <label key={b.id} className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer text-xs">
+                    <Checkbox
+                      checked={selectedBranches.includes(b.id)}
+                      onCheckedChange={(checked) => {
+                        setSelectedBranches(prev =>
+                          checked ? [...prev, b.id] : prev.filter(id => id !== b.id)
+                        );
+                      }}
+                      className="h-3.5 w-3.5"
+                    />
+                    {b.name}
+                  </label>
+                ))}
+            </div>
+          </PopoverContent>
+        </Popover>
         <Select value={companyFilter} onValueChange={setCompanyFilter}>
           <SelectTrigger className="w-[130px] h-7 text-xs"><SelectValue placeholder="Şirket" /></SelectTrigger>
           <SelectContent>

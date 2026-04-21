@@ -55,7 +55,8 @@ export function formatSpecialContent(value, color = 'amber') {
   const expandedLines = [];
   for (const line of lines) {
     // Check if line has multiple "KEY: value" pairs separated by commas
-    const kvSegments = line.split(/,\s*/).filter(Boolean);
+    // Split by comma but NOT when comma is between digits (e.g. 1.000,00)
+    const kvSegments = line.split(/,(?!\d)\s*/).filter(Boolean);
     const kvPattern = /^[A-ZÇĞİÖŞÜa-zçğıöşü0-9\s\-_.()\/]+:\s*.+/;
     const kvCount = kvSegments.filter(s => kvPattern.test(s.trim())).length;
     if (kvSegments.length >= 3 && kvCount >= kvSegments.length * 0.5) {

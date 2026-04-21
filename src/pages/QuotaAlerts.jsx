@@ -182,7 +182,7 @@ export default function QuotaAlerts() {
         const isSoftOver = isLowShare && isLowCount;
 
         if (!isSoftOver) {
-          cells.push({ branchId: branch.id, companyId: company.id });
+          cells.push({ branchId: branch.id, companyId: company.id, trafikOran: Math.round(trafikOran) });
         }
       });
     });

@@ -10,6 +10,8 @@ const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigi
 export default function QuotaAlertsTable({ records, branchMap, companyMap, quotas, getRecordDate, getPrimTRY, redCells }) {
   // Build flat rows for red-cell trafik records
   const redCellSet = new Set((redCells || []).map(c => `${c.branchId}__${c.companyId}`));
+  const redCellOranMap = {};
+  (redCells || []).forEach(c => { redCellOranMap[`${c.branchId}__${c.companyId}`] = c.trafikOran; });
 
   const rows = records
     .filter(r => redCellSet.has(`${r.branch_id}__${r.company_id}`))
@@ -21,6 +23,7 @@ export default function QuotaAlertsTable({ records, branchMap, companyMap, quota
         branchName: branchMap[r.branch_id] || '—',
         companyName: companyMap[r.company_id] || '—',
         quota: quotas[r.company_id] || '—',
+        trafikOran: redCellOranMap[`${r.branch_id}__${r.company_id}`] ?? null,
         sigortali: d.sigortali_adi || d.adi_soyadi || '—',
         policeNo: d.police_no || '—',
         plaka: d.plaka || d.arac_plaka || '—',
@@ -67,6 +70,9 @@ export default function QuotaAlertsTable({ records, branchMap, companyMap, quota
               <td className="px-3 py-1.5 whitespace-nowrap">{row.companyName}</td>
               <td className="px-3 py-1.5 text-center">
                 <span className="inline-block bg-red-100 text-red-700 rounded px-1.5 py-0.5 text-[10px] font-bold">%{row.quota}</span>
+                {row.trafikOran != null && (
+                  <span className="inline-block bg-orange-100 text-orange-700 rounded px-1.5 py-0.5 text-[10px] font-bold ml-1">%{row.trafikOran}</span>
+                )}
               </td>
               <td className="px-3 py-1.5 truncate max-w-[200px]">{row.sigortali}</td>
               <td className="px-3 py-1.5 whitespace-nowrap">{row.policeNo}</td>

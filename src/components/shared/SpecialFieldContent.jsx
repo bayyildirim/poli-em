@@ -1,14 +1,22 @@
 import React from 'react';
 import { toast } from 'sonner';
-import { Copy } from 'lucide-react';
+import { Copy, Search } from 'lucide-react';
 
-function copyForSearch(text) {
-  // Take first meaningful chunk for search (up to ~40 chars)
+function getSearchChunk(text) {
   const clean = text.replace(/^[-•●]\s*/, '').trim();
-  const searchText = clean.length > 40 ? clean.slice(0, 40).trim() : clean;
-  navigator.clipboard.writeText(searchText).then(() => {
-    toast.success('Panoya kopyalandı — PDF\'te Ctrl+F ile arayın', { duration: 2500 });
-  }).catch(() => {});
+  // Take a meaningful chunk — first ~40 chars (enough for a unique search)
+  return clean.length > 40 ? clean.slice(0, 40).trim() : clean;
+}
+
+function handleItemClick(text, onSearchInPdf) {
+  const searchText = getSearchChunk(text);
+  if (onSearchInPdf) {
+    onSearchInPdf(searchText);
+  } else {
+    navigator.clipboard.writeText(searchText).then(() => {
+      toast.success('Panoya kopyalandı — PDF\'te Ctrl+F ile arayın', { duration: 2500 });
+    }).catch(() => {});
+  }
 }
 
 const EXCEPTION_KEYWORDS = [
@@ -32,7 +40,7 @@ function isExceptionText(text) {
  * @param {any} value - extracted field value
  * @param {string} color - 'amber' | 'blue' | 'emerald' (base palette for normal text)
  */
-export function formatSpecialContent(value, color = 'amber') {
+export function formatSpecialContent(value, color = 'amber', onSearchInPdf = null) {
   if (value === null || value === undefined) return null;
 
   const colorMap = {
@@ -132,20 +140,23 @@ export function formatSpecialContent(value, color = 'amber') {
             </div>
           )}
           {hasKeyValueStructure ? (
-            renderKVTable(section.items, c)
+            renderKVTable(section.items, c, onSearchInPdf)
           ) : (
             <div className="space-y-1.5">
               {section.items.map((item, idx) => {
                 const exception = isExceptionText(item);
                 return (
-                  <div key={idx} onClick={() => copyForSearch(item)} className={`flex items-start gap-2 rounded-md border p-3 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group ${
+                  <div key={idx} onClick={() => handleItemClick(item, onSearchInPdf)} className={`flex items-start gap-2 rounded-md border p-3 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group ${
                     exception
                       ? `${c.exBg} ${c.exBorder}`
                       : `bg-white/60 border-current/10`
                   }`}>
                     <span className={`w-2 h-2 rounded-full ${exception ? c.exBullet : c.bullet} mt-1.5 shrink-0`} />
                     <p className={`text-sm leading-relaxed flex-1 ${exception ? `${c.exText} font-medium` : c.text}`}>{item}</p>
-                    <Copy className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-60 mt-0.5 shrink-0 transition-opacity" />
+                    {onSearchInPdf
+                      ? <Search className="w-3.5 h-3.5 text-primary opacity-0 group-hover:opacity-80 mt-0.5 shrink-0 transition-opacity" />
+                      : <Copy className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-60 mt-0.5 shrink-0 transition-opacity" />
+                    }
                   </div>
                 );
               })}
@@ -157,7 +168,7 @@ export function formatSpecialContent(value, color = 'amber') {
   );
 }
 
-function renderKVTable(items, c) {
+function renderKVTable(items, c, onSearchInPdf) {
   const kvPattern = /^(.+?):\s*(.+)$/;
   const rows = [];
   const plainItems = [];
@@ -176,10 +187,13 @@ function renderKVTable(items, c) {
       {plainItems.length > 0 && (
         <ul className="space-y-1">
           {plainItems.map((item, i) => (
-            <li key={i} onClick={() => copyForSearch(item)} className="flex gap-2 items-start cursor-pointer hover:opacity-80 transition-opacity group">
+            <li key={i} onClick={() => handleItemClick(item, onSearchInPdf)} className="flex gap-2 items-start cursor-pointer hover:opacity-80 transition-opacity group">
               <span className={`w-2 h-2 rounded-full ${c.bullet} mt-1.5 shrink-0`} />
               <span className={`text-sm leading-relaxed flex-1 ${c.text}`}>{item}</span>
-              <Copy className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-60 mt-0.5 shrink-0 transition-opacity" />
+              {onSearchInPdf
+                ? <Search className="w-3 h-3 text-primary opacity-0 group-hover:opacity-80 mt-0.5 shrink-0 transition-opacity" />
+                : <Copy className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-60 mt-0.5 shrink-0 transition-opacity" />
+              }
             </li>
           ))}
         </ul>
@@ -190,10 +204,13 @@ function renderKVTable(items, c) {
             const rowText = `${row.label} ${row.value}`;
             const exception = isExceptionText(rowText);
             return (
-              <div key={ri} onClick={() => copyForSearch(row.label)} className={`rounded-md border px-2.5 py-2 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group ${exception ? `${c.exBg} ${c.exBorder}` : 'bg-white/60 border-current/10'}`}>
+              <div key={ri} onClick={() => handleItemClick(row.label, onSearchInPdf)} className={`rounded-md border px-2.5 py-2 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group ${exception ? `${c.exBg} ${c.exBorder}` : 'bg-white/60 border-current/10'}`}>
                 <div className="flex items-center justify-between">
                   <div className="text-xs font-bold uppercase tracking-wide mb-0.5 text-black">{row.label}</div>
-                  <Copy className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-60 shrink-0 transition-opacity" />
+                  {onSearchInPdf
+                    ? <Search className="w-3 h-3 text-primary opacity-0 group-hover:opacity-80 shrink-0 transition-opacity" />
+                    : <Copy className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-60 shrink-0 transition-opacity" />
+                  }
                 </div>
                 <div className={`text-sm leading-relaxed ${exception ? c.exText + ' font-medium' : c.text}`}>{row.value}</div>
               </div>

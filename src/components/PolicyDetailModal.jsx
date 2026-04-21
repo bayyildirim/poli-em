@@ -77,14 +77,20 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [companyTemplates, setCompanyTemplates] = useState([]);
   const [openTemplateRecord, setOpenTemplateRecord] = useState(null);
   const [pdfSearchText, setPdfSearchText] = useState('');
+  const [pdfSearchKey, setPdfSearchKey] = useState(0);
   const [zeyilTypes, setZeyilTypes] = useState(ZEYIL_OPTIONS);
 
+  const handleSearchInPdf = (text) => {
+    setPdfSearchText(text);
+    setPdfSearchKey(prev => prev + 1);
+  };
+
   const pdfUrl = record?.template_file_url || record?.file_url || '';
-  // Google Docs Viewer daha güvenilir çalışıyor (cross-origin sorunlarını aşıyor)
   const googleViewerUrl = pdfUrl
     ? `https://docs.google.com/gview?url=${encodeURIComponent(pdfUrl)}&embedded=true`
     : '';
-  const browserPdfViewerUrl = googleViewerUrl;
+  // Doğrudan PDF URL kullanılıyor — tarayıcı yerleşik viewer'ı #search= destekliyor
+  const browserPdfViewerUrl = pdfUrl;
 
   const currentRecordId = record?.id;
   const currentRecordFileUrl = record?.template_file_url || record?.file_url;
@@ -1219,9 +1225,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <div className="flex-1 min-w-0 h-full relative flex flex-col overflow-hidden">
                 <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground shrink-0">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <span>Arama ve yazı kopyalama için yerleşik PDF görüntüleyici kullanılıyor.</span>
+                    <span>Sağdaki maddelere tıklayarak PDF'te arama yapabilirsiniz.</span>
                     <div className="flex items-center gap-2">
-                      <a href={browserPdfViewerUrl || pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                      <a href={googleViewerUrl || pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
                         <ExternalLink className="w-3.5 h-3.5" /> Yeni sekmede aç
                       </a>
                       <Button type="button" variant="outline" size="sm" className="h-8" onClick={onClose}>
@@ -1229,17 +1235,33 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       </Button>
                     </div>
                   </div>
-                  <Input value={pdfSearchText} onChange={(e) => setPdfSearchText(e.target.value)} placeholder="PDF içinde ara..." className="h-9 bg-background text-sm" />
+                  <div className="flex gap-2">
+                    <Input
+                      value={pdfSearchText}
+                      onChange={(e) => setPdfSearchText(e.target.value)}
+                      placeholder="PDF içinde ara..."
+                      className="h-9 bg-background text-sm flex-1"
+                      onKeyDown={(e) => { if (e.key === 'Enter' && pdfSearchText.trim()) setPdfSearchKey(prev => prev + 1); }}
+                    />
+                    <Button type="button" size="sm" className="h-9 px-3 text-xs" onClick={() => { if (pdfSearchText.trim()) setPdfSearchKey(prev => prev + 1); }}>
+                      Ara
+                    </Button>
+                  </div>
                 </div>
                 <div className="flex-1 min-h-0 mt-2 overflow-hidden">
-                  <iframe src={browserPdfViewerUrl || pdfUrl} className="w-full h-full rounded-lg border border-border bg-white" title="Poliçe PDF" />
+                  <iframe
+                    key={`pdf-${pdfSearchKey}`}
+                    src={pdfSearchText.trim() ? `${browserPdfViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}` : browserPdfViewerUrl}
+                    className="w-full h-full rounded-lg border border-border bg-white"
+                    title="Poliçe PDF"
+                  />
                 </div>
               </div>
             )}
             {!hideEditableFields ? (
               <div className={showPdf ? 'w-[560px] shrink-0 overflow-y-auto space-y-5 pr-1' : 'space-y-5'}>
                 {renderEditableFields()}
-                <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} />
+                <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} onSearchInPdf={handleSearchInPdf} />
                 <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl space-y-3">
                   <div className="flex items-center gap-2 text-purple-800">
                     <BrainCircuit className="w-4 h-4" />
@@ -1256,7 +1278,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               </div>
             ) : (
               <div className={showPdf ? 'w-[560px] shrink-0 overflow-y-auto space-y-4 pr-1' : 'space-y-4'}>
-                <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} />
+                <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} onSearchInPdf={handleSearchInPdf} />
               </div>
             )}
 

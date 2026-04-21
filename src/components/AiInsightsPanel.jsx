@@ -31,7 +31,7 @@ function filterOzelSartlar(value) {
   return filtered.join('\n');
 }
 
-export default function AiInsightsPanel({ record }) {
+export default function AiInsightsPanel({ record, onSearchInPdf }) {
   const extractedData = record?.extracted_data || {};
   const insights = extractedData._ai_insights || null;
 
@@ -158,7 +158,7 @@ export default function AiInsightsPanel({ record }) {
           return (
             <div key={section.id} className={`border ${c.border} ${c.bg} rounded-lg overflow-hidden`}>
               <div className="p-2 text-sm leading-relaxed">
-                {formatSpecialContent(value, section.color)}
+                {formatSpecialContent(value, section.color, onSearchInPdf)}
               </div>
             </div>
           );

@@ -4,8 +4,11 @@ import { Copy, Search } from 'lucide-react';
 
 function getSearchChunk(text) {
   const clean = text.replace(/^[-•●]\s*/, '').trim();
-  // Take a meaningful chunk — first ~40 chars (enough for a unique search)
-  return clean.length > 40 ? clean.slice(0, 40).trim() : clean;
+  // Extract first 2-4 meaningful words (phrase-based search works better in PDF.js)
+  const words = clean.split(/\s+/).filter(w => w.length > 1);
+  if (words.length <= 4) return words.join(' ');
+  // Take first 3-4 words for a unique phrase match
+  return words.slice(0, 4).join(' ');
 }
 
 function handleItemClick(text, onSearchInPdf) {

@@ -116,7 +116,7 @@ export function formatSpecialContent(value, color = 'amber') {
       {sections.map((section, si) => (
         <div key={si}>
           {section.header && (
-            <div className={`font-bold text-lg mb-2 ${isExceptionText(section.header) ? c.exText : 'text-black'}`}>
+            <div className={`font-semibold text-sm mb-2 ${isExceptionText(section.header) ? c.exText : 'text-black'}`}>
               {section.header}
             </div>
           )}

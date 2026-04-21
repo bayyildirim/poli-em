@@ -80,12 +80,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [pdfSearchKey, setPdfSearchKey] = useState(0);
   const [zeyilTypes, setZeyilTypes] = useState(ZEYIL_OPTIONS);
 
-  const handleSearchInPdf = (text) => {
-    setPdfSearchText(text);
-    navigator.clipboard.writeText(text).then(() => {
-      toast.success('Panoya kopyalandı — PDF\'te Ctrl+F ile yapıştırarak arayın', { duration: 2500 });
-    }).catch(() => {});
-  };
+  const handleSearchInPdf = null;
 
   const pdfUrl = record?.template_file_url || record?.file_url || '';
   const googleViewerUrl = pdfUrl
@@ -1224,36 +1219,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           <div className={showPdf ? 'flex gap-4 overflow-hidden flex-1 min-h-0 w-full' : 'space-y-5'}>
             {showPdf && (
               <div className="flex-1 min-w-0 h-full relative flex flex-col overflow-hidden">
-                <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground shrink-0">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <span>Sağdaki maddelere tıklayarak metni kopyalayıp PDF'te arayabilirsiniz.</span>
-                    <div className="flex items-center gap-2">
-                      <a href={googleViewerUrl || pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
-                        <ExternalLink className="w-3.5 h-3.5" /> Yeni sekmede aç
-                      </a>
-                      <Button type="button" variant="outline" size="sm" className="h-8" onClick={onClose}>
-                        PDF'yi kapat
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <Input
-                      value={pdfSearchText}
-                      onChange={(e) => setPdfSearchText(e.target.value)}
-                      placeholder="Metin kopyalandı — yeni sekmede Ctrl+F ile arayın"
-                      className="h-9 bg-background text-sm flex-1"
-                      readOnly
-                    />
-                    <Button type="button" size="sm" className="h-9 px-3 text-xs gap-1" onClick={() => {
-                      if (pdfSearchText.trim()) {
-                        navigator.clipboard.writeText(pdfSearchText.trim()).then(() => {
-                          toast.success('Panoya kopyalandı — PDF\'i yeni sekmede açıp Ctrl+F ile yapıştırın', { duration: 3000 });
-                        });
-                      }
-                      window.open(pdfUrl, '_blank');
-                    }}>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      PDF'te Ara
+                <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground shrink-0">
+                  <span>Sağdaki maddelere tıklayarak metni panoya kopyalayın, sonra PDF'te Ctrl+F ile arayın.</span>
+                  <div className="flex items-center gap-2">
+                    <a href={googleViewerUrl || pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline whitespace-nowrap">
+                      <ExternalLink className="w-3.5 h-3.5" /> Yeni sekmede aç
+                    </a>
+                    <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={onClose}>
+                      PDF'yi kapat
                     </Button>
                   </div>
                 </div>

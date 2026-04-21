@@ -123,25 +123,21 @@ export function formatSpecialContent(value, color = 'amber') {
           {hasKeyValueStructure ? (
             renderKVTable(section.items, c)
           ) : (
-            <ul className="space-y-1.5">
+            <div className="space-y-1.5">
               {section.items.map((item, idx) => {
                 const exception = isExceptionText(item);
-                if (exception) {
-                  return (
-                    <li key={idx} className={`flex gap-2 items-start ${c.exBg} ${c.exBorder} border rounded-md px-3 py-2`}>
-                      <span className={`w-2 h-2 rounded-full ${c.exBullet} mt-1.5 shrink-0`} />
-                      <span className={`text-base leading-relaxed ${c.exText} font-medium`}>{item}</span>
-                    </li>
-                  );
-                }
                 return (
-                  <li key={idx} className="flex gap-2 items-start">
-                    <span className={`w-2 h-2 rounded-full ${c.bullet} mt-1.5 shrink-0`} />
-                    <span className={`text-base leading-relaxed ${c.text}`}>{item}</span>
-                  </li>
+                  <div key={idx} className={`flex items-start gap-2 rounded-md border p-3 ${
+                    exception
+                      ? `${c.exBg} ${c.exBorder}`
+                      : `bg-white/60 border-current/10`
+                  }`}>
+                    <span className={`w-2 h-2 rounded-full ${exception ? c.exBullet : c.bullet} mt-1.5 shrink-0`} />
+                    <p className={`text-sm leading-relaxed ${exception ? `${c.exText} font-medium` : c.text}`}>{item}</p>
+                  </div>
                 );
               })}
-            </ul>
+            </div>
           )}
         </div>
       ))}

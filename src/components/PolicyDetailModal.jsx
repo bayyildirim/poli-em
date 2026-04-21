@@ -80,13 +80,18 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [pdfSearchKey, setPdfSearchKey] = useState(0);
   const [zeyilTypes, setZeyilTypes] = useState(ZEYIL_OPTIONS);
 
-  const handleSearchInPdf = null;
+  const handleSearchInPdf = (text) => {
+    setPdfSearchText(text);
+    setPdfSearchKey(prev => prev + 1);
+  };
 
   const pdfUrl = record?.template_file_url || record?.file_url || '';
+  const pdfViewerUrl = pdfUrl
+    ? `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(pdfUrl)}`
+    : '';
   const googleViewerUrl = pdfUrl
     ? `https://docs.google.com/gview?url=${encodeURIComponent(pdfUrl)}&embedded=true`
     : '';
-  // Google Docs viewer kullanılıyor (CORS sorunsuz çalışıyor)
 
   const currentRecordId = record?.id;
   const currentRecordFileUrl = record?.template_file_url || record?.file_url;
@@ -1219,21 +1224,37 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           <div className={showPdf ? 'flex gap-4 overflow-hidden flex-1 min-h-0 w-full' : 'space-y-5'}>
             {showPdf && (
               <div className="flex-1 min-w-0 h-full relative flex flex-col overflow-hidden">
-                <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground shrink-0">
-                  <span>Sağdaki maddelere tıklayarak metni panoya kopyalayın, sonra PDF'te Ctrl+F ile arayın.</span>
-                  <div className="flex items-center gap-2">
-                    <a href={googleViewerUrl || pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline whitespace-nowrap">
-                      <ExternalLink className="w-3.5 h-3.5" /> Yeni sekmede aç
-                    </a>
-                    <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={onClose}>
-                      PDF'yi kapat
+                <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground shrink-0">
+                  <div className="flex items-center justify-between">
+                    <span>Sağdaki maddelere tıklayarak PDF'te arama yapabilirsiniz.</span>
+                    <div className="flex items-center gap-2">
+                      <a href={pdfViewerUrl || googleViewerUrl || pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline whitespace-nowrap">
+                        <ExternalLink className="w-3.5 h-3.5" /> Yeni sekmede aç
+                      </a>
+                      <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={onClose}>
+                        PDF'yi kapat
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Input
+                      value={pdfSearchText}
+                      onChange={(e) => setPdfSearchText(e.target.value)}
+                      placeholder="PDF içinde ara..."
+                      className="h-8 bg-background text-sm flex-1"
+                      onKeyDown={(e) => { if (e.key === 'Enter' && pdfSearchText.trim()) setPdfSearchKey(prev => prev + 1); }}
+                    />
+                    <Button type="button" size="sm" className="h-8 px-4 text-xs" onClick={() => { if (pdfSearchText.trim()) setPdfSearchKey(prev => prev + 1); }}>
+                      Ara
                     </Button>
                   </div>
                 </div>
                 <div className="flex-1 min-h-0 mt-2 overflow-hidden">
                   <iframe
-                    key={`pdf-${currentRecordId}`}
-                    src={googleViewerUrl}
+                    key={`pdf-${currentRecordId}-${pdfSearchKey}`}
+                    src={pdfSearchText.trim() && pdfSearchKey > 0
+                      ? `${pdfViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}`
+                      : pdfViewerUrl || googleViewerUrl}
                     className="w-full h-full rounded-lg border border-border bg-white"
                     title="Poliçe PDF"
                   />

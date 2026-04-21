@@ -82,17 +82,16 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   const handleSearchInPdf = (text) => {
     setPdfSearchText(text);
-    setPdfSearchKey(prev => prev + 1);
+    navigator.clipboard.writeText(text).then(() => {
+      toast.success('Panoya kopyalandı — PDF\'te Ctrl+F ile yapıştırarak arayın', { duration: 2500 });
+    }).catch(() => {});
   };
 
   const pdfUrl = record?.template_file_url || record?.file_url || '';
   const googleViewerUrl = pdfUrl
     ? `https://docs.google.com/gview?url=${encodeURIComponent(pdfUrl)}&embedded=true`
     : '';
-  // Mozilla PDF.js viewer — #search= parametresini güvenilir şekilde destekliyor
-  const pdfJsViewerUrl = pdfUrl
-    ? `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(pdfUrl)}`
-    : '';
+  // Google Docs viewer kullanılıyor (CORS sorunsuz çalışıyor)
 
   const currentRecordId = record?.id;
   const currentRecordFileUrl = record?.template_file_url || record?.file_url;
@@ -1227,7 +1226,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <div className="flex-1 min-w-0 h-full relative flex flex-col overflow-hidden">
                 <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground shrink-0">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <span>Sağdaki maddelere tıklayarak PDF'te arama yapabilirsiniz.</span>
+                    <span>Sağdaki maddelere tıklayarak metni kopyalayıp PDF'te arayabilirsiniz.</span>
                     <div className="flex items-center gap-2">
                       <a href={googleViewerUrl || pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
                         <ExternalLink className="w-3.5 h-3.5" /> Yeni sekmede aç
@@ -1241,19 +1240,27 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     <Input
                       value={pdfSearchText}
                       onChange={(e) => setPdfSearchText(e.target.value)}
-                      placeholder="PDF içinde ara..."
+                      placeholder="Metin kopyalandı — yeni sekmede Ctrl+F ile arayın"
                       className="h-9 bg-background text-sm flex-1"
-                      onKeyDown={(e) => { if (e.key === 'Enter' && pdfSearchText.trim()) setPdfSearchKey(prev => prev + 1); }}
+                      readOnly
                     />
-                    <Button type="button" size="sm" className="h-9 px-3 text-xs" onClick={() => { if (pdfSearchText.trim()) setPdfSearchKey(prev => prev + 1); }}>
-                      Ara
+                    <Button type="button" size="sm" className="h-9 px-3 text-xs gap-1" onClick={() => {
+                      if (pdfSearchText.trim()) {
+                        navigator.clipboard.writeText(pdfSearchText.trim()).then(() => {
+                          toast.success('Panoya kopyalandı — PDF\'i yeni sekmede açıp Ctrl+F ile yapıştırın', { duration: 3000 });
+                        });
+                      }
+                      window.open(pdfUrl, '_blank');
+                    }}>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      PDF'te Ara
                     </Button>
                   </div>
                 </div>
                 <div className="flex-1 min-h-0 mt-2 overflow-hidden">
                   <iframe
-                    key={`pdf-${pdfSearchKey}`}
-                    src={pdfSearchText.trim() ? `${pdfJsViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}` : pdfJsViewerUrl}
+                    key={`pdf-${currentRecordId}`}
+                    src={googleViewerUrl}
                     className="w-full h-full rounded-lg border border-border bg-white"
                     title="Poliçe PDF"
                   />

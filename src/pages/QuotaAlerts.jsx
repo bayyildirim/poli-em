@@ -34,10 +34,9 @@ export default function QuotaAlerts() {
   const [userLoaded, setUserLoaded] = useState(false);
   const [quotas, setQuotas] = useState({});
   const todayStr = new Date().toISOString().slice(0, 10);
-  const yearStart = `${new Date().getFullYear()}-01-01`;
-  const [startDate, setStartDate] = useState(yearStart);
+  const [startDate, setStartDate] = useState(todayStr);
   const [endDate, setEndDate] = useState(todayStr);
-  const [quickFilter, setQuickFilter] = useState('year');
+  const [quickFilter, setQuickFilter] = useState('today');
   const [branchFilter, setBranchFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
   const [minProdThreshold, setMinProdThreshold] = useState('');
@@ -155,6 +154,38 @@ export default function QuotaAlerts() {
   };
   const isPolice = (r) => r.document_type !== 'Zeyil';
 
+  // YTD (year-to-date) records for trafik oran calculation — always Jan 1 to today, independent of filters
+  const ytdRecords = useMemo(() => {
+    const yearStart = new Date(new Date().getFullYear(), 0, 1);
+    const today = new Date(); today.setHours(23, 59, 59, 999);
+    return records.filter(r => {
+      if (r.extraction_status !== 'completed') return false;
+      const d = r.extracted_data || {};
+      const ds = d['tanzim_tarihi'] || d['düzenleme_tarihi'] || d['duzenleme_tarihi'] || d['baslangic_tarihi'] || d['başlangıç_tarihi'] || '';
+      const rd = ds ? new Date(ds) : null;
+      if (!rd || isNaN(rd.getTime())) return false;
+      return rd >= yearStart && rd <= today;
+    });
+  }, [records]);
+
+  // YTD trafik oran per branch-company
+  const ytdTrafikOranMap = useMemo(() => {
+    const map = {};
+    const allBranchIds = new Set(ytdRecords.map(r => r.branch_id));
+    const allCompanyIds = new Set(ytdRecords.map(r => r.company_id));
+    allBranchIds.forEach(branchId => {
+      allCompanyIds.forEach(companyId => {
+        const recs = ytdRecords.filter(r => r.branch_id === branchId && r.company_id === companyId);
+        if (recs.length === 0) return;
+        const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
+        const trafikPrim = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik').reduce((s, r) => s + getPrimTRY(r), 0);
+        const oran = totalPrim > 0 ? (Math.max(0, trafikPrim) / totalPrim) * 100 : 0;
+        map[`${branchId}__${companyId}`] = parseFloat(oran.toFixed(1));
+      });
+    });
+    return map;
+  }, [ytdRecords, getPrimTRY, getDashboardTypeName]);
+
   const redCells = useMemo(() => {
     const cells = [];
     const branchTotals = {};
@@ -183,12 +214,13 @@ export default function QuotaAlerts() {
         const isSoftOver = isLowShare && isLowCount;
 
         if (!isSoftOver) {
-          cells.push({ branchId: branch.id, companyId: company.id, trafikOran: parseFloat(trafikOran.toFixed(1)) });
+          const ytdOran = ytdTrafikOranMap[`${branch.id}__${company.id}`] ?? parseFloat(trafikOran.toFixed(1));
+          cells.push({ branchId: branch.id, companyId: company.id, trafikOran: ytdOran });
         }
       });
     });
     return cells;
-  }, [filteredRecords, displayBranches, displayCompanies, quotas, getDashboardTypeName, getPrimTRY, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum]);
+  }, [filteredRecords, displayBranches, displayCompanies, quotas, getDashboardTypeName, getPrimTRY, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum, ytdTrafikOranMap]);
 
   const branchMap = useMemo(() => {
     const m = {};

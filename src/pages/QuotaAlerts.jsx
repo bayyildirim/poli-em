@@ -186,19 +186,24 @@ export default function QuotaAlerts() {
     return map;
   }, [ytdRecords, getPrimTRY, getDashboardTypeName]);
 
+  // Red cells are determined using YTD data (not the filtered date range)
   const redCells = useMemo(() => {
     const cells = [];
-    const branchTotals = {};
-    displayBranches.forEach(branch => {
-      branchTotals[branch.id] = filteredRecords.filter(r => r.branch_id === branch.id).reduce((s, r) => s + getPrimTRY(r), 0);
+    const allBranches = new Set(ytdRecords.map(r => r.branch_id));
+    const allCompanies = new Set(ytdRecords.map(r => r.company_id));
+
+    const ytdBranchTotals = {};
+    allBranches.forEach(branchId => {
+      ytdBranchTotals[branchId] = ytdRecords.filter(r => r.branch_id === branchId).reduce((s, r) => s + getPrimTRY(r), 0);
     });
 
-    displayCompanies.forEach(company => {
-      const quotaNum = parseFloat(quotas[company.id]);
+    allCompanies.forEach(companyId => {
+      const quotaNum = parseFloat(quotas[companyId]);
       if (isNaN(quotaNum) || quotaNum <= 0 || quotaNum >= 100) return;
 
-      displayBranches.forEach(branch => {
-        const recs = filteredRecords.filter(r => r.branch_id === branch.id && r.company_id === company.id);
+      allBranches.forEach(branchId => {
+        const recs = ytdRecords.filter(r => r.branch_id === branchId && r.company_id === companyId);
+        if (recs.length === 0) return;
         const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
         const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
         const trafikPrim = trafikRecs.reduce((s, r) => s + getPrimTRY(r), 0);
@@ -207,20 +212,19 @@ export default function QuotaAlerts() {
 
         if (trafikOran <= quotaNum) return; // not over quota
 
-        const branchTotal = branchTotals[branch.id] || 0;
+        const branchTotal = ytdBranchTotals[branchId] || 0;
         const trafikPayOrani = branchTotal > 0 ? (trafikPrim / branchTotal) * 100 : 0;
         const isLowShare = hasMinThreshold && trafikPayOrani < minThresholdNum;
         const isLowCount = hasMinCount && trafikCount < minCountNum;
         const isSoftOver = isLowShare && isLowCount;
 
         if (!isSoftOver) {
-          const ytdOran = ytdTrafikOranMap[`${branch.id}__${company.id}`] ?? parseFloat(trafikOran.toFixed(1));
-          cells.push({ branchId: branch.id, companyId: company.id, trafikOran: ytdOran });
+          cells.push({ branchId, companyId, trafikOran: parseFloat(trafikOran.toFixed(1)) });
         }
       });
     });
     return cells;
-  }, [filteredRecords, displayBranches, displayCompanies, quotas, getDashboardTypeName, getPrimTRY, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum, ytdTrafikOranMap]);
+  }, [ytdRecords, quotas, getDashboardTypeName, getPrimTRY, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum]);
 
   const branchMap = useMemo(() => {
     const m = {};

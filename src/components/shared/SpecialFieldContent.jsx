@@ -7,8 +7,9 @@ function getSearchChunk(text) {
   // Extract first 2-4 meaningful words (phrase-based search works better in PDF.js)
   const words = clean.split(/\s+/).filter(w => w.length > 1);
   if (words.length <= 4) return words.join(' ');
-  // Take first 3-4 words for a unique phrase match
-  return words.slice(0, 4).join(' ');
+  // Take first 3-4 words for a unique phrase match (minimum 2 words)
+  const chunk = words.slice(0, 4).join(' ');
+  return words.length >= 2 ? chunk : clean;
 }
 
 function handleItemClick(text, onSearchInPdf) {

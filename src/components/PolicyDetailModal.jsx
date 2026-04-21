@@ -89,8 +89,10 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const googleViewerUrl = pdfUrl
     ? `https://docs.google.com/gview?url=${encodeURIComponent(pdfUrl)}&embedded=true`
     : '';
-  // Doğrudan PDF URL kullanılıyor — tarayıcı yerleşik viewer'ı #search= destekliyor
-  const browserPdfViewerUrl = pdfUrl;
+  // Mozilla PDF.js viewer — #search= parametresini güvenilir şekilde destekliyor
+  const pdfJsViewerUrl = pdfUrl
+    ? `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(pdfUrl)}`
+    : '';
 
   const currentRecordId = record?.id;
   const currentRecordFileUrl = record?.template_file_url || record?.file_url;
@@ -1251,7 +1253,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 <div className="flex-1 min-h-0 mt-2 overflow-hidden">
                   <iframe
                     key={`pdf-${pdfSearchKey}`}
-                    src={pdfSearchText.trim() ? `${browserPdfViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}` : browserPdfViewerUrl}
+                    src={pdfSearchText.trim() ? `${pdfJsViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}` : pdfJsViewerUrl}
                     className="w-full h-full rounded-lg border border-border bg-white"
                     title="Poliçe PDF"
                   />

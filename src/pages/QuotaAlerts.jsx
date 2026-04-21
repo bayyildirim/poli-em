@@ -34,9 +34,10 @@ export default function QuotaAlerts() {
   const [userLoaded, setUserLoaded] = useState(false);
   const [quotas, setQuotas] = useState({});
   const todayStr = new Date().toISOString().slice(0, 10);
-  const [startDate, setStartDate] = useState(todayStr);
+  const yearStart = `${new Date().getFullYear()}-01-01`;
+  const [startDate, setStartDate] = useState(yearStart);
   const [endDate, setEndDate] = useState(todayStr);
-  const [quickFilter, setQuickFilter] = useState('today');
+  const [quickFilter, setQuickFilter] = useState('year');
   const [branchFilter, setBranchFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
   const [minProdThreshold, setMinProdThreshold] = useState('');

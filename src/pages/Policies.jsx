@@ -154,7 +154,7 @@ export default function Policies() {
         base44.entities.Branch.list(),
         base44.entities.Company.list(),
         base44.entities.PolicyType.list(),
-        base44.entities.PolicyRecord.list('-created_date', 5000),
+        base44.entities.PolicyRecord.list('-created_date'),
       ]);
       setUser(u);
       // Non-admin kullanıcıları kendi şubelerine filtrele

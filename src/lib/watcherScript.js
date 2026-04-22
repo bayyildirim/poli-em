@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.04.20-4'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.04.22-1'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -531,6 +531,28 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
             all_pdfs.extend(pdf_files)
         except Exception as error:
             print(f"[ERROR] {folder_path} taranırken hata: {error}", flush=True)
+
+    # Diskte aynı isimli (2+ kez olan) dosyaları raporla
+    if is_initial and all_pdfs:
+        from collections import Counter as _Counter
+        _name_counter = _Counter()
+        _name_paths = {}
+        for _pdf in all_pdfs:
+            _key = normalize_filename(_pdf.name)
+            _name_counter[_key] += 1
+            _name_paths.setdefault(_key, []).append(str(_pdf))
+        _dups = [(k, c) for k, c in _name_counter.items() if c > 1]
+        if _dups:
+            print(f"\\n{'='*60}", flush=True)
+            print(f"[DISK-DUP] Diskte {len(_dups)} farklı isim 2+ kez tekrar ediyor:", flush=True)
+            print(f"{'='*60}", flush=True)
+            for _k, _c in sorted(_dups, key=lambda x: -x[1]):
+                print(f"  📄 {_k} ({_c} kopya)", flush=True)
+                for _p in _name_paths.get(_k, []):
+                    print(f"      → {_p}", flush=True)
+            print(f"{'='*60}\\n", flush=True)
+        else:
+            print("[DISK-DUP] Diskte tekrarlanan dosya yok. ✓", flush=True)
 
     if not all_pdfs:
         print("[INFO] Klasörlerde PDF bulunamadı", flush=True)

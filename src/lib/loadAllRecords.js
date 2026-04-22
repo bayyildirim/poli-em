@@ -21,9 +21,8 @@ export async function loadAllPolicyRecords() {
   for (const r of oldestFirst) {
     if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
   }
-  if (oldestFirst.length < BATCH_SIZE) return allRecords;
 
-  // Step 3: middle range between the two batch boundaries
+  // Step 3: middle range between the two batch boundaries — newest+oldest 5000+5000 olsa bile aradaki kayıtlar boş kalabilir
   const newestBatchOldestDate = newestFirst[newestFirst.length - 1]?.created_date;
   const oldestBatchNewestDate = oldestFirst[oldestFirst.length - 1]?.created_date;
   if (newestBatchOldestDate && oldestBatchNewestDate && oldestBatchNewestDate < newestBatchOldestDate) {

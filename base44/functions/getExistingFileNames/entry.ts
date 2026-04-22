@@ -81,22 +81,21 @@ Deno.serve(async (req) => {
       );
       addRecords(oldestFirst);
 
-      if (oldestFirst.length === BATCH) {
-        const newestBatchOldestDate = newestFirst[newestFirst.length - 1]?.created_date;
-        const oldestBatchNewestDate = oldestFirst[oldestFirst.length - 1]?.created_date;
-        if (newestBatchOldestDate && oldestBatchNewestDate && oldestBatchNewestDate < newestBatchOldestDate) {
-          await wait(1000);
-          try {
-            const middleFilter = { created_date: { $gte: oldestBatchNewestDate, $lte: newestBatchOldestDate } };
-            if (branchId) middleFilter.branch_id = branchId;
-            const middleBatch = await withRetry(() =>
-              base44.asServiceRole.entities.PolicyRecord.filter(middleFilter, '-created_date', BATCH)
-            );
-            addRecords(middleBatch);
-            console.log(`[INFO] Middle-range: ${middleBatch.length}`);
-          } catch (e) {
-            console.warn(`[INFO] Middle range failed: ${e.message}`);
-          }
+      // Middle range: newest+oldest 5000+5000 olsa bile aradaki kayıtlar boş olabilir
+      const newestBatchOldestDate = newestFirst[newestFirst.length - 1]?.created_date;
+      const oldestBatchNewestDate = oldestFirst[oldestFirst.length - 1]?.created_date;
+      if (newestBatchOldestDate && oldestBatchNewestDate && oldestBatchNewestDate < newestBatchOldestDate) {
+        await wait(1000);
+        try {
+          const middleFilter = { created_date: { $gte: oldestBatchNewestDate, $lte: newestBatchOldestDate } };
+          if (branchId) middleFilter.branch_id = branchId;
+          const middleBatch = await withRetry(() =>
+            base44.asServiceRole.entities.PolicyRecord.filter(middleFilter, '-created_date', BATCH)
+          );
+          addRecords(middleBatch);
+          console.log(`[INFO] Middle-range: ${middleBatch.length}`);
+        } catch (e) {
+          console.warn(`[INFO] Middle range failed: ${e.message}`);
         }
       }
     }

@@ -52,28 +52,26 @@ Deno.serve(async (req) => {
       }
       console.log(`[getServerFiles] Oldest-first: ${oldestFirst.length} (${addedOld} new)`);
 
-      // Middle range: aralarındaki kayıtları yakala
-      if (oldestFirst.length === BATCH) {
-        const newestBatchOldestDate = newestFirst[newestFirst.length - 1]?.created_date;
-        const oldestBatchNewestDate = oldestFirst[oldestFirst.length - 1]?.created_date;
-        if (newestBatchOldestDate && oldestBatchNewestDate && oldestBatchNewestDate < newestBatchOldestDate) {
-          await wait(1000);
-          try {
-            const middleBatch = await withRetry(() =>
-              base44.asServiceRole.entities.PolicyRecord.filter(
-                { created_date: { $gte: oldestBatchNewestDate, $lte: newestBatchOldestDate } },
-                '-created_date',
-                BATCH
-              )
-            );
-            let addedMid = 0;
-            for (const r of middleBatch) {
-              if (!seen.has(r.id)) { seen.add(r.id); records.push(r); addedMid++; }
-            }
-            console.log(`[getServerFiles] Middle-range: ${middleBatch.length} (${addedMid} new)`);
-          } catch (e) {
-            console.warn(`[getServerFiles] Middle range failed: ${e.message}`);
+      // Middle range: newest+oldest 5000+5000 olsa bile aradaki kayıtlar boş olabilir
+      const newestBatchOldestDate = newestFirst[newestFirst.length - 1]?.created_date;
+      const oldestBatchNewestDate = oldestFirst[oldestFirst.length - 1]?.created_date;
+      if (newestBatchOldestDate && oldestBatchNewestDate && oldestBatchNewestDate < newestBatchOldestDate) {
+        await wait(1000);
+        try {
+          const middleBatch = await withRetry(() =>
+            base44.asServiceRole.entities.PolicyRecord.filter(
+              { created_date: { $gte: oldestBatchNewestDate, $lte: newestBatchOldestDate } },
+              '-created_date',
+              BATCH
+            )
+          );
+          let addedMid = 0;
+          for (const r of middleBatch) {
+            if (!seen.has(r.id)) { seen.add(r.id); records.push(r); addedMid++; }
           }
+          console.log(`[getServerFiles] Middle-range: ${middleBatch.length} (${addedMid} new)`);
+        } catch (e) {
+          console.warn(`[getServerFiles] Middle range failed: ${e.message}`);
         }
       }
     }

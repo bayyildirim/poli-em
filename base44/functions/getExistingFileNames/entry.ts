@@ -64,61 +64,31 @@ Deno.serve(async (req) => {
       }
     };
 
-    // Batch 1: newest first
-    const newestFirst = await withRetry(() => {
-      if (branchId) {
-        return base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, '-created_date', BATCH);
-      }
-      return base44.asServiceRole.entities.PolicyRecord.list('-created_date', BATCH);
-    });
-    addRecords(newestFirst);
+    // Cursor-based pagination: en eski kayıttan başlayıp ileri doğru ilerle
+    let cursor = null;
+    let iteration = 0;
+    const MAX_ITERATIONS = 20;
 
-    await wait(1000); // Sunucu yükünü azaltmak için bekleme
-
-    // Batch 2: oldest first (to catch records outside batch 1)
-    const oldestFirst = await withRetry(() => {
-      if (branchId) {
-        return base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, 'created_date', BATCH);
-      }
-      return base44.asServiceRole.entities.PolicyRecord.list('created_date', BATCH);
-    });
-    addRecords(oldestFirst);
-
-    // Batch 3+: Her iki batch de full ise, ortada kayıp kayıtlar olabilir.
-    if (newestFirst.length === BATCH && oldestFirst.length === BATCH) {
-      const batch2Dates = oldestFirst.map(r => r.created_date).filter(Boolean).sort();
-      const batch1Dates = newestFirst.map(r => r.created_date).filter(Boolean).sort();
-      const batch2Newest = batch2Dates[batch2Dates.length - 1];
-      const batch1Oldest = batch1Dates[0];
-      console.log(`[INFO] Batch2 newest: ${batch2Newest}, Batch1 oldest: ${batch1Oldest}`);
-
-      let cursor = batch2Newest;
-      const upperBound = batch1Oldest;
-      let iteration = 0;
-      const MAX_ITERATIONS = 10;
-      while (iteration < MAX_ITERATIONS) {
-        await wait(1000);
-        iteration++;
-        const gapBatch = await withRetry(() => {
-          const filter = branchId
-            ? { branch_id: branchId, created_date: { $gte: cursor, $lte: upperBound } }
-            : { created_date: { $gte: cursor, $lte: upperBound } };
-          return base44.asServiceRole.entities.PolicyRecord.filter(filter, 'created_date', BATCH);
-        });
-        if (!gapBatch || gapBatch.length === 0) break;
-        const sizeBefore = serverFileNames.size;
-        addRecords(gapBatch);
-        const added = serverFileNames.size - sizeBefore;
-        console.log(`[INFO] Gap batch ${iteration}: ${gapBatch.length} fetched, ${added} new (cursor: ${cursor})`);
-        if (gapBatch.length < BATCH) break;
-        const lastDate = gapBatch[gapBatch.length - 1]?.created_date;
-        if (!lastDate || lastDate === cursor) break;
-        cursor = lastDate;
-        if (cursor >= upperBound) break;
-      }
+    while (iteration < MAX_ITERATIONS) {
+      iteration++;
+      if (iteration > 1) await wait(1000);
+      const baseFilter = cursor ? { created_date: { $gt: cursor } } : {};
+      if (branchId) baseFilter.branch_id = branchId;
+      const batch = await withRetry(() =>
+        base44.asServiceRole.entities.PolicyRecord.filter(baseFilter, 'created_date', BATCH)
+      );
+      if (!batch || batch.length === 0) break;
+      const sizeBefore = serverFileNames.size;
+      addRecords(batch);
+      const added = serverFileNames.size - sizeBefore;
+      console.log(`[INFO] Batch ${iteration}: ${batch.length} fetched, ${added} new (cursor: ${cursor || 'start'})`);
+      if (batch.length < BATCH) break;
+      const lastDate = batch[batch.length - 1]?.created_date;
+      if (!lastDate || lastDate === cursor) break;
+      cursor = lastDate;
     }
 
-    console.log(`[INFO] Sunucuda toplam ${serverFileNames.size} benzersiz dosya yüklendi (${newestFirst.length} + ${oldestFirst.length} batch)`);
+    console.log(`[INFO] Sunucuda toplam ${serverFileNames.size} benzersiz dosya yüklendi`);
 
     // İstenen dosya adlarını set üzerinden kontrol et
     const existingOriginal = [];

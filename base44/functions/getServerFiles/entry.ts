@@ -30,66 +30,34 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const BATCH = 5000;
 
-    // Batch 1: newest first
-    const newestFirst = await withRetry(() =>
-      base44.asServiceRole.entities.PolicyRecord.list('-created_date', BATCH)
-    );
-
-    await wait(1000);
-
-    // Batch 2: oldest first
-    const oldestFirst = await withRetry(() =>
-      base44.asServiceRole.entities.PolicyRecord.list('created_date', BATCH)
-    );
-
-    // Merge & dedupe by id
+    // Cursor-based pagination: en eski kayıttan başlayıp ileri doğru ilerle
     const seen = new Set();
     const records = [];
-    for (const r of [...newestFirst, ...oldestFirst]) {
-      if (!seen.has(r.id)) {
-        seen.add(r.id);
-        records.push(r);
-      }
-    }
+    let cursor = null;
+    let iteration = 0;
+    const MAX_ITERATIONS = 20;
 
-    // Batch 3+: Her iki batch de full ise, ortada kayıp kayıtlar olabilir.
-    // Batch 2'nin en yeni tarihinden başlayıp ileri doğru sayfa sayfa çek.
-    if (newestFirst.length === BATCH && oldestFirst.length === BATCH) {
-      const batch2Dates = oldestFirst.map(r => r.created_date).filter(Boolean).sort();
-      const batch1Dates = newestFirst.map(r => r.created_date).filter(Boolean).sort();
-      const batch2Newest = batch2Dates[batch2Dates.length - 1];
-      const batch1Oldest = batch1Dates[0];
-      console.log(`[getServerFiles] Batch2 newest: ${batch2Newest}, Batch1 oldest: ${batch1Oldest}`);
-
-      let cursor = batch2Newest;
-      const upperBound = batch1Oldest;
-      let iteration = 0;
-      const MAX_ITERATIONS = 10;
-      while (iteration < MAX_ITERATIONS) {
-        await wait(1000);
-        iteration++;
-        // $gte ile başla, upperBound'a kadar getir; eşit tarihli kayıtları yakalar
-        const gapBatch = await withRetry(() =>
-          base44.asServiceRole.entities.PolicyRecord.filter(
-            { created_date: { $gte: cursor, $lte: upperBound } }, 'created_date', BATCH
-          )
-        );
-        if (!gapBatch || gapBatch.length === 0) break;
-        let addedInThisBatch = 0;
-        for (const r of gapBatch) {
-          if (!seen.has(r.id)) {
-            seen.add(r.id);
-            records.push(r);
-            addedInThisBatch++;
-          }
+    while (iteration < MAX_ITERATIONS) {
+      iteration++;
+      if (iteration > 1) await wait(1000);
+      const filter = cursor ? { created_date: { $gt: cursor } } : {};
+      const batch = await withRetry(() =>
+        base44.asServiceRole.entities.PolicyRecord.filter(filter, 'created_date', BATCH)
+      );
+      if (!batch || batch.length === 0) break;
+      let added = 0;
+      for (const r of batch) {
+        if (!seen.has(r.id)) {
+          seen.add(r.id);
+          records.push(r);
+          added++;
         }
-        console.log(`[getServerFiles] Gap batch ${iteration}: ${gapBatch.length} fetched, ${addedInThisBatch} new (cursor: ${cursor})`);
-        if (gapBatch.length < BATCH) break;
-        const lastDate = gapBatch[gapBatch.length - 1]?.created_date;
-        if (!lastDate || lastDate === cursor) break;
-        cursor = lastDate;
-        if (cursor >= upperBound) break;
       }
+      console.log(`[getServerFiles] Batch ${iteration}: ${batch.length} fetched, ${added} new (cursor: ${cursor || 'start'})`);
+      if (batch.length < BATCH) break;
+      const lastDate = batch[batch.length - 1]?.created_date;
+      if (!lastDate || lastDate === cursor) break;
+      cursor = lastDate;
     }
 
     console.log(`[getServerFiles] Batched fetch: ${newestFirst.length} + ${oldestFirst.length} → ${records.length} unique`);

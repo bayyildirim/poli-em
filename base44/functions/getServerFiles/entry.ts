@@ -30,37 +30,55 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const BATCH = 5000;
 
-    // Cursor-based pagination: en eski kayıttan başlayıp ileri doğru ilerle
+    // Strategy proven in loadAllPolicyRecords: newest-first + oldest-first + middle-range
+    const newestFirst = await withRetry(() =>
+      base44.asServiceRole.entities.PolicyRecord.list('-created_date', BATCH)
+    );
     const seen = new Set();
     const records = [];
-    let cursor = null;
-    let iteration = 0;
-    const MAX_ITERATIONS = 20;
+    for (const r of newestFirst) {
+      if (!seen.has(r.id)) { seen.add(r.id); records.push(r); }
+    }
+    console.log(`[getServerFiles] Newest-first: ${newestFirst.length}`);
 
-    while (iteration < MAX_ITERATIONS) {
-      iteration++;
-      if (iteration > 1) await wait(1000);
-      const filter = cursor ? { created_date: { $gt: cursor } } : {};
-      const batch = await withRetry(() =>
-        base44.asServiceRole.entities.PolicyRecord.filter(filter, 'created_date', BATCH)
+    if (newestFirst.length === BATCH) {
+      await wait(1000);
+      const oldestFirst = await withRetry(() =>
+        base44.asServiceRole.entities.PolicyRecord.list('created_date', BATCH)
       );
-      if (!batch || batch.length === 0) break;
-      let added = 0;
-      for (const r of batch) {
-        if (!seen.has(r.id)) {
-          seen.add(r.id);
-          records.push(r);
-          added++;
+      let addedOld = 0;
+      for (const r of oldestFirst) {
+        if (!seen.has(r.id)) { seen.add(r.id); records.push(r); addedOld++; }
+      }
+      console.log(`[getServerFiles] Oldest-first: ${oldestFirst.length} (${addedOld} new)`);
+
+      // Middle range: aralarındaki kayıtları yakala
+      if (oldestFirst.length === BATCH) {
+        const newestBatchOldestDate = newestFirst[newestFirst.length - 1]?.created_date;
+        const oldestBatchNewestDate = oldestFirst[oldestFirst.length - 1]?.created_date;
+        if (newestBatchOldestDate && oldestBatchNewestDate && oldestBatchNewestDate < newestBatchOldestDate) {
+          await wait(1000);
+          try {
+            const middleBatch = await withRetry(() =>
+              base44.asServiceRole.entities.PolicyRecord.filter(
+                { created_date: { $gte: oldestBatchNewestDate, $lte: newestBatchOldestDate } },
+                '-created_date',
+                BATCH
+              )
+            );
+            let addedMid = 0;
+            for (const r of middleBatch) {
+              if (!seen.has(r.id)) { seen.add(r.id); records.push(r); addedMid++; }
+            }
+            console.log(`[getServerFiles] Middle-range: ${middleBatch.length} (${addedMid} new)`);
+          } catch (e) {
+            console.warn(`[getServerFiles] Middle range failed: ${e.message}`);
+          }
         }
       }
-      console.log(`[getServerFiles] Batch ${iteration}: ${batch.length} fetched, ${added} new (cursor: ${cursor || 'start'})`);
-      if (batch.length < BATCH) break;
-      const lastDate = batch[batch.length - 1]?.created_date;
-      if (!lastDate || lastDate === cursor) break;
-      cursor = lastDate;
     }
 
-    console.log(`[getServerFiles] Cursor pagination complete: ${iteration} iterations → ${records.length} unique`);
+    console.log(`[getServerFiles] Total unique: ${records.length}`);
     const files = records.filter(r => r.file_name).map(r => {
       let folder = r.folder_path || '';
       // Tam yoldan son klasör adını çıkar

@@ -84,36 +84,37 @@ Deno.serve(async (req) => {
     });
     addRecords(oldestFirst);
 
-    // Batch 3+: iteratively fill gaps between batch 1 (newest) and batch 2 (oldest)
+    // Batch 3+: Her iki batch de full ise, ortada kayıp kayıtlar olabilir.
     if (newestFirst.length === BATCH && oldestFirst.length === BATCH) {
-      // Find the actual gap: oldest record in batch1 → newest record in batch2
-      const batch1Dates = newestFirst.map(r => r.created_date).filter(Boolean).sort();
       const batch2Dates = oldestFirst.map(r => r.created_date).filter(Boolean).sort();
-      const gapStart = batch2Dates[batch2Dates.length - 1]; // newest in oldest-first batch
-      const gapEnd = batch1Dates[0]; // oldest in newest-first batch
+      const batch1Dates = newestFirst.map(r => r.created_date).filter(Boolean).sort();
+      const batch2Newest = batch2Dates[batch2Dates.length - 1];
+      const batch1Oldest = batch1Dates[0];
+      console.log(`[INFO] Batch2 newest: ${batch2Newest}, Batch1 oldest: ${batch1Oldest}`);
 
-      if (gapStart && gapEnd && gapStart < gapEnd) {
-        let cursor = gapStart;
-        let iteration = 0;
-        const MAX_ITERATIONS = 5;
-        while (cursor < gapEnd && iteration < MAX_ITERATIONS) {
-          await wait(1000);
-          iteration++;
-          const gapBatch = await withRetry(() => {
-            const filter = branchId
-              ? { branch_id: branchId, created_date: { $gt: cursor, $lt: gapEnd } }
-              : { created_date: { $gt: cursor, $lt: gapEnd } };
-            return base44.asServiceRole.entities.PolicyRecord.filter(filter, 'created_date', BATCH);
-          });
-          if (!gapBatch || gapBatch.length === 0) break;
-          addRecords(gapBatch);
-          console.log(`[INFO] Gap batch ${iteration}: ${gapBatch.length} kayıt (cursor: ${cursor})`);
-          if (gapBatch.length < BATCH) break; // no more in the gap
-          // Move cursor forward
-          const lastDate = gapBatch[gapBatch.length - 1]?.created_date;
-          if (!lastDate || lastDate <= cursor) break;
-          cursor = lastDate;
-        }
+      let cursor = batch2Newest;
+      const upperBound = batch1Oldest;
+      let iteration = 0;
+      const MAX_ITERATIONS = 10;
+      while (iteration < MAX_ITERATIONS) {
+        await wait(1000);
+        iteration++;
+        const gapBatch = await withRetry(() => {
+          const filter = branchId
+            ? { branch_id: branchId, created_date: { $gte: cursor, $lte: upperBound } }
+            : { created_date: { $gte: cursor, $lte: upperBound } };
+          return base44.asServiceRole.entities.PolicyRecord.filter(filter, 'created_date', BATCH);
+        });
+        if (!gapBatch || gapBatch.length === 0) break;
+        const sizeBefore = serverFileNames.size;
+        addRecords(gapBatch);
+        const added = serverFileNames.size - sizeBefore;
+        console.log(`[INFO] Gap batch ${iteration}: ${gapBatch.length} fetched, ${added} new (cursor: ${cursor})`);
+        if (gapBatch.length < BATCH) break;
+        const lastDate = gapBatch[gapBatch.length - 1]?.created_date;
+        if (!lastDate || lastDate === cursor) break;
+        cursor = lastDate;
+        if (cursor >= upperBound) break;
       }
     }
 

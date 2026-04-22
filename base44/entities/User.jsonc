@@ -1,0 +1,32 @@
+{
+  "name": "User",
+  "type": "object",
+  "properties": {
+    "role": {
+      "type": "string",
+      "enum": [
+        "admin",
+        "operator",
+        "viewer"
+      ],
+      "default": "viewer",
+      "description": "Kullan\u0131c\u0131 rol\u00fc"
+    },
+    "branch_id": {
+      "type": "string",
+      "description": "Atand\u0131\u011f\u0131 \u015fube (operat\u00f6rler i\u00e7in)"
+    },
+    "branch_name": {
+      "type": "string",
+      "description": "\u015eube ad\u0131 (denormalize)"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Kullan\u0131c\u0131 hakk\u0131nda not"
+    }
+  },
+  "required": [
+    "branch_id",
+    "branch_name"
+  ]
+}

@@ -114,7 +114,7 @@ export default function Users() {
 
   const openEdit = (user) => {
     setEditingUser(user);
-    setEditForm({ role: user.role || 'viewer', branch_id: user.branch_id || '', branch_name: user.branch_name || '' });
+    setEditForm({ role: user.role || 'viewer', branch_id: user.branch_id || '', branch_name: user.branch_name || '', notes: user.notes || '' });
     setShowEdit(true);
   };
 
@@ -123,6 +123,7 @@ export default function Users() {
     await base44.entities.User.update(editingUser.id, {
       ...editForm,
       branch_name: selectedBranch?.name || '',
+      notes: editForm.notes || '',
     });
     toast.success('Kullanıcı güncellendi');
     setShowEdit(false);
@@ -200,6 +201,7 @@ export default function Users() {
                 <div className="flex-1 min-w-0">
                   <p className="font-medium truncate">{u.full_name || 'İsimsiz'}</p>
                   <p className="text-sm text-muted-foreground truncate">{u.email}</p>
+                  {u.notes && <p className="text-xs text-muted-foreground/70 truncate mt-0.5 italic">{u.notes}</p>}
                 </div>
                 {u.branch_name && (
                   <Badge variant="outline" className="text-xs shrink-0">{u.branch_name}</Badge>
@@ -303,6 +305,10 @@ export default function Users() {
                   {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
                 </SelectContent>
               </Select>
+            </div>
+            <div>
+              <Label>Not</Label>
+              <Input className="mt-1" value={editForm.notes || ''} onChange={e => setEditForm(f => ({ ...f, notes: e.target.value }))} placeholder="Kullanıcı hakkında not..." />
             </div>
           </div>
           <DialogFooter>

@@ -234,6 +234,56 @@ const getExistingFieldValue = (data = {}, key) => {
 };
 
 // Post-processing: Poliçe numarasını temizle (boşluk, tire, gereksiz karakterleri kaldır)
+// Post-processing: Bozuk Türkçe karakterleri düzelt (PDF encoding sorunları)
+const fixTurkishEncoding = (value) => {
+  if (!value || typeof value !== 'string') return value;
+  // Common mojibake patterns for Turkish characters in PDF extraction
+  const replacements = [
+    // Ş → various broken forms
+    [/Åž/g, 'Ş'], [/Å\u009f/g, 'ş'], [/Å\u0178/g, 'Ş'],
+    [/ÅŸ/g, 'ş'], [/Å\u0178/g, 'Ş'],
+    // Ğ → various broken forms  
+    [/Äž/g, 'Ğ'], [/ÄŸ/g, 'ğ'], [/Ä\u009e/g, 'Ğ'], [/Ä\u009f/g, 'ğ'],
+    // Ü → various broken forms
+    [/Ãœ/g, 'Ü'], [/Ã¼/g, 'ü'], [/Ã\u009c/g, 'Ü'],
+    // Ö → various broken forms
+    [/Ã–/g, 'Ö'], [/Ã¶/g, 'ö'], [/Ã\u0096/g, 'Ö'],
+    // İ → various broken forms
+    [/Ä°/g, 'İ'], [/Ä\u00b0/g, 'İ'],
+    // ı → various broken forms
+    [/Ä±/g, 'ı'], [/Ä\u00b1/g, 'ı'],
+    // Ç → various broken forms
+    [/Ã‡/g, 'Ç'], [/Ã§/g, 'ç'], [/Ã\u0087/g, 'Ç'],
+    // Additional common double-encoding patterns
+    [/Ã¶/g, 'ö'], [/Ã¼/g, 'ü'], [/Ã§/g, 'ç'],
+    // Ö as single replacement char
+    [/Ã–/g, 'Ö'],
+    // Fallback: Ö sometimes shows as single char replacements
+    [/\u0130/g, 'İ'], // already correct but ensure
+  ];
+  let result = value;
+  for (const [pattern, replacement] of replacements) {
+    result = result.replace(pattern, replacement);
+  }
+  return result;
+};
+
+// Recursively fix Turkish encoding in all string values of an object
+const fixTurkishEncodingDeep = (obj) => {
+  if (!obj || typeof obj !== 'object') return obj;
+  const result = Array.isArray(obj) ? [...obj] : { ...obj };
+  for (const key of Object.keys(result)) {
+    if (typeof result[key] === 'string') {
+      result[key] = fixTurkishEncoding(result[key]);
+    } else if (Array.isArray(result[key])) {
+      result[key] = result[key].map(item => typeof item === 'string' ? fixTurkishEncoding(item) : item);
+    } else if (typeof result[key] === 'object' && result[key] !== null) {
+      result[key] = fixTurkishEncodingDeep(result[key]);
+    }
+  }
+  return result;
+};
+
 const normalizePoliceNo = (value) => {
   if (!value) return value;
   const str = String(value).trim();
@@ -705,7 +755,8 @@ Kurallar:
 - Bulamazsan null döndür.
 - Tutarlarda sadece sayısal değer ver. Tarihler YYYY-MM-DD olsun.
 - Yorum ekleme, sadece JSON dön.
-- KRİTİK: Kişisel verileri (isim, plaka, TC no vb.) KESİNLİKLE maskeleme veya sansürleme. Yıldız (*) işareti kullanma. PDF'de ne yazıyorsa AYNEN ve TAM olarak döndür.`;
+- KRİTİK: Kişisel verileri (isim, plaka, TC no vb.) KESİNLİKLE maskeleme veya sansürleme. Yıldız (*) işareti kullanma. PDF'de ne yazıyorsa AYNEN ve TAM olarak döndür.
+- KRİTİK: Türkçe karakterleri (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) DOĞRU kullan. PDF'de encoding sorunu varsa doğru Türkçe harflerle düzelt. Örn: "GENİŞLETİLMİŞ" doğru, "GENİÖLETİLMİÖ" yanlış.`;
 
       // Response schema: tespit + çıkarım alanları birlikte
       const combinedResponseProperties = {
@@ -754,18 +805,20 @@ Kurallar:
         throw new Error('PDF içinden veri çıkarılamadı — boş yanıt');
       }
 
-      console.log('[COMBINED RESULT]', JSON.stringify(combinedResult));
+      // Fix Turkish encoding issues from PDF extraction
+      const fixedCombinedResult = fixTurkishEncodingDeep(combinedResult);
+      console.log('[COMBINED RESULT]', JSON.stringify(fixedCombinedResult));
 
       // === Tespit verilerini ayır ===
       detectionResult = {
-        company_id: combinedResult.company_id,
-        company_name: combinedResult.company_name,
-        policy_type_name: combinedResult.policy_type_name,
-        document_title: combinedResult.document_title
+        company_id: fixedCombinedResult.company_id,
+        company_name: fixedCombinedResult.company_name,
+        policy_type_name: fixedCombinedResult.policy_type_name,
+        document_title: fixedCombinedResult.document_title
       };
 
       // === Çıkarım verilerini ayır (tespit alanlarını çıkar) ===
-      const extractionData = { ...combinedResult };
+      const extractionData = { ...fixedCombinedResult };
       delete extractionData.company_id;
       delete extractionData.company_name;
       delete extractionData.policy_type_name;
@@ -1426,7 +1479,8 @@ Kurallar:
     const customNote = finalAiPrompt ? `\n\n⚠️ BU POLİÇE İÇİN ÖZEL TALİMAT (öncelikli uygula):\n${finalAiPrompt}` : '';
 
     const prompt = `Sigorta poliçesi PDF'inden sadece eksik alanları çıkar:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\n\nKurallar:\n- Sadece listelenen alanları döndür\n- Tutarlarda sadece sayısal değer ver\n- Tarihler YYYY-MM-DD olsun\n- Bulamazsan null döndür\n- Yorum ekleme, sadece JSON dön\n- ⚠️ KRİTİK: Sigortalı adı, poliçe numarası, plaka, prim tutarları ve tarihler gibi kişisel/poliçeye özel veriler KESİNLİKLE referans şablondan kopyalanmamalı. Bu değerler SADECE işlediğin PDF belgesinden çıkarılmalıdır.
-- ⚠️ KRİTİK: Kişisel verileri (isim, soyisim, plaka, TC kimlik no vb.) KESİNLİKLE maskeleme, sansürleme veya yıldız (*) ile gizleme. PDF'de ne yazıyorsa AYNEN ve TAM olarak döndür. Örn: "GÜLHANIM KARABEY" doğru, "GÜL**NİM KAR*BEY" yanlış.`;
+- ⚠️ KRİTİK: Kişisel verileri (isim, soyisim, plaka, TC kimlik no vb.) KESİNLİKLE maskeleme, sansürleme veya yıldız (*) ile gizleme. PDF'de ne yazıyorsa AYNEN ve TAM olarak döndür. Örn: "GÜLHANIM KARABEY" doğru, "GÜL**NİM KAR*BEY" yanlış.
+- ⚠️ KRİTİK: Türkçe karakterleri (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) DOĞRU kullan. PDF'de encoding sorunu varsa doğru Türkçe harflerle düzelt. Örn: "GENİŞLETİLMİŞ" doğru, "GENİÖLETİLMİÖ" yanlış. "POLİÇE" doğru, "POLİÇE" veya "POLİCE" bozuk.`;
 
     const responseProperties = { ...properties };
     const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği', 'Satış'];
@@ -1464,29 +1518,31 @@ Kurallar:
       }
     });
 
-    console.log('[LLM RESULT]', JSON.stringify(result));
+    // Fix Turkish encoding issues from PDF extraction
+    const fixedResult = fixTurkishEncodingDeep(result);
+    console.log('[LLM RESULT]', JSON.stringify(fixedResult));
     
-    if (!result || Object.keys(result).length === 0) {
+    if (!fixedResult || Object.keys(fixedResult).length === 0) {
       console.error('[LLM ERROR] Yanıt boş veya undefined:', result);
       throw new Error('LLM veri çıkaramadı - boş yanıt döndü');
     }
 
     // AI Insights'ı ayır
     const stdAiInsights = {
-      warnings: result._ai_warnings || [],
-      info: result._ai_info || [],
-      ok: result._ai_ok || [],
-      muafiyet: result.muafiyet || existingData.muafiyet || '',
-      ozel_sartlar: result.ozel_sartlar || existingData.ozel_sartlar || '',
-      teminatlar: result.teminatlar || existingData.teminatlar || ''
+      warnings: fixedResult._ai_warnings || [],
+      info: fixedResult._ai_info || [],
+      ok: fixedResult._ai_ok || [],
+      muafiyet: fixedResult.muafiyet || existingData.muafiyet || '',
+      ozel_sartlar: fixedResult.ozel_sartlar || existingData.ozel_sartlar || '',
+      teminatlar: fixedResult.teminatlar || existingData.teminatlar || ''
     };
-    delete result._ai_warnings;
-    delete result._ai_info;
-    delete result._ai_ok;
+    delete fixedResult._ai_warnings;
+    delete fixedResult._ai_info;
+    delete fixedResult._ai_ok;
 
     const mergedData = {
       ...existingData,
-      ...result,
+      ...fixedResult,
       _ai_insights: stdAiInsights
     };
     

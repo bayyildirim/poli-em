@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
       cursor = lastDate;
     }
 
-    console.log(`[getServerFiles] Batched fetch: ${newestFirst.length} + ${oldestFirst.length} → ${records.length} unique`);
+    console.log(`[getServerFiles] Cursor pagination complete: ${iteration} iterations → ${records.length} unique`);
     const files = records.filter(r => r.file_name).map(r => {
       let folder = r.folder_path || '';
       // Tam yoldan son klasör adını çıkar

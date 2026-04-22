@@ -49,27 +49,58 @@ Deno.serve(async (req) => {
       return Response.json({ existing_file_names: [] });
     }
 
-    // Sunucudaki tüm dosya adlarını TEK SEFERDE çek
+    // Sunucudaki tüm dosya adlarını BATCH halinde çek (SDK 5000 limiti aşımı için)
     const serverFileNames = new Map(); // normalized -> uppercase
-    const allRecords = await withRetry(() => {
-      if (branchId) {
-        return base44.asServiceRole.entities.PolicyRecord.filter(
-          { branch_id: branchId }, null, 10000
-        );
-      }
-      return base44.asServiceRole.entities.PolicyRecord.list(null, 10000);
-    });
+    const BATCH = 5000;
 
-    (allRecords || []).forEach(record => {
-      if (record.file_name) {
-        const norm = normalizeFilename(record.file_name);
-        if (!serverFileNames.has(norm)) {
-          serverFileNames.set(norm, toUpperCaseName(record.file_name));
+    const addRecords = (records) => {
+      for (const record of (records || [])) {
+        if (record.file_name) {
+          const norm = normalizeFilename(record.file_name);
+          if (!serverFileNames.has(norm)) {
+            serverFileNames.set(norm, toUpperCaseName(record.file_name));
+          }
         }
       }
-    });
+    };
 
-    console.log(`[INFO] Sunucuda toplam ${serverFileNames.size} benzersiz dosya yüklendi`);
+    // Batch 1: newest first
+    const newestFirst = await withRetry(() => {
+      if (branchId) {
+        return base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, '-created_date', BATCH);
+      }
+      return base44.asServiceRole.entities.PolicyRecord.list('-created_date', BATCH);
+    });
+    addRecords(newestFirst);
+
+    // Batch 2: oldest first (to catch records outside batch 1)
+    const oldestFirst = await withRetry(() => {
+      if (branchId) {
+        return base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, 'created_date', BATCH);
+      }
+      return base44.asServiceRole.entities.PolicyRecord.list('created_date', BATCH);
+    });
+    addRecords(oldestFirst);
+
+    // Batch 3: if there's a gap, try to fill middle range
+    if (newestFirst.length === BATCH && oldestFirst.length === BATCH) {
+      const allDates = [...newestFirst, ...oldestFirst]
+        .map(r => r.created_date)
+        .filter(Boolean)
+        .sort();
+      if (allDates.length >= 2) {
+        const midDate = allDates[Math.floor(allDates.length / 2)];
+        const midBatch = await withRetry(() => {
+          const filter = branchId
+            ? { branch_id: branchId, created_date: { $gte: midDate } }
+            : { created_date: { $gte: midDate } };
+          return base44.asServiceRole.entities.PolicyRecord.filter(filter, 'created_date', BATCH);
+        });
+        addRecords(midBatch);
+      }
+    }
+
+    console.log(`[INFO] Sunucuda toplam ${serverFileNames.size} benzersiz dosya yüklendi (${newestFirst.length} + ${oldestFirst.length} batch)`);
 
     // İstenen dosya adlarını set üzerinden kontrol et
     const existingOriginal = [];

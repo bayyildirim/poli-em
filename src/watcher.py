@@ -29,7 +29,7 @@ SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatab
 SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
 HEARTBEAT_URL = "https://pdf-pulse-track.base44.app/api/functions/watcherHeartbeat"
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
-WATCHER_VERSION = "watcher-v2026.04.13-3"
+WATCHER_VERSION = "watcher-v2026.04.22-1"
 FILE_RENAME_WAIT_SECONDS = 120  # Yeni dosya algılandığında isim değişikliği ihtimaline karşı bekleme süresi
 HEARTBEAT_INTERVAL = 60  # saniye
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
@@ -755,10 +755,24 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None):
 
     local_counter = Counter()
     local_display_names = {}
+    local_paths_by_name = {}
     for pdf in all_pdfs:
         normalized_name = normalize_filename(pdf.name)
         local_counter[normalized_name] += 1
         local_display_names.setdefault(normalized_name, pdf.name)
+        local_paths_by_name.setdefault(normalized_name, []).append(str(pdf))
+
+    # Diskte 2+ kez geçen dosyaları raporla
+    disk_duplicates = [(name, count) for name, count in local_counter.items() if count > 1]
+    if disk_duplicates:
+        print(f"\n[DISK-DUP] Diskte {len(disk_duplicates)} farklı isim 2+ kez tekrar ediyor:")
+        for name, count in sorted(disk_duplicates, key=lambda x: -x[1]):
+            display = local_display_names.get(name, name)
+            print(f"  📄 {display} ({count} kopya)")
+            for path in local_paths_by_name.get(name, []):
+                print(f"      → {path}")
+    else:
+        print("\n[DISK-DUP] Diskte tekrarlanan dosya yok")
 
     server_counter = Counter()
     for file_name in server_files:

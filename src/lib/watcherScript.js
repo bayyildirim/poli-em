@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.04.22-1'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.04.22-2'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -290,10 +290,12 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
 
         upload_name = to_upper_pdf_name(file_path)
         folder = str(Path(file_path).parent)
+        folder_display = os.path.basename(folder) or folder
         current_index, total_count = increment_upload_progress()
         progress_label = f" [{total_count}-{current_index}]" if total_count > 0 else ""
         branch_label = f" [{branch_name}]" if branch_name else ""
-        print(f"[UPLOAD]{progress_label} {upload_name}{branch_label}", flush=True)
+        folder_label = f" 📁 {folder_display}"
+        print(f"[UPLOAD]{progress_label} {upload_name}{branch_label}{folder_label}", flush=True)
 
         with open(file_path, "rb") as file_handle:
             throttle_upload_request()
@@ -306,7 +308,7 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
             )
 
         if response.status_code == 200:
-            print(f"[OK] {upload_name}{branch_label} başarıyla yüklendi", flush=True)
+            print(f"[OK] {upload_name}{branch_label}{folder_label} başarıyla yüklendi", flush=True)
             clear_failed_file(file_path)
             return True
 

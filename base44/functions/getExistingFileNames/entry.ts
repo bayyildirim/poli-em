@@ -73,6 +73,8 @@ Deno.serve(async (req) => {
     });
     addRecords(newestFirst);
 
+    await wait(1000); // Sunucu yükünü azaltmak için bekleme
+
     // Batch 2: oldest first (to catch records outside batch 1)
     const oldestFirst = await withRetry(() => {
       if (branchId) {
@@ -83,7 +85,8 @@ Deno.serve(async (req) => {
     addRecords(oldestFirst);
 
     // Batch 3: if there's a gap, try to fill middle range
-    if (newestFirst.length === BATCH && oldestFirst.length === BATCH) {
+    if (newestFirst.length === BATCH && oldestFirst.length === BATCH && serverFileNames.size < newestFirst.length + oldestFirst.length - 100) {
+      await wait(1000);
       const allDates = [...newestFirst, ...oldestFirst]
         .map(r => r.created_date)
         .filter(Boolean)

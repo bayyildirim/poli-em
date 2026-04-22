@@ -35,6 +35,8 @@ Deno.serve(async (req) => {
       base44.asServiceRole.entities.PolicyRecord.list('-created_date', BATCH)
     );
 
+    await wait(1000);
+
     // Batch 2: oldest first
     const oldestFirst = await withRetry(() =>
       base44.asServiceRole.entities.PolicyRecord.list('created_date', BATCH)
@@ -51,7 +53,8 @@ Deno.serve(async (req) => {
     }
 
     // Batch 3: fill middle gap if both batches were full
-    if (newestFirst.length === BATCH && oldestFirst.length === BATCH && records.length < newestFirst.length + oldestFirst.length + 500) {
+    if (newestFirst.length === BATCH && oldestFirst.length === BATCH && seen.size < newestFirst.length + oldestFirst.length - 100) {
+      await wait(1000);
       const allDates = records.map(r => r.created_date).filter(Boolean).sort();
       if (allDates.length >= 2) {
         const midDate = allDates[Math.floor(allDates.length / 2)];

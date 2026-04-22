@@ -4,54 +4,41 @@ const BATCH_SIZE = 5000;
 
 /**
  * Loads ALL PolicyRecord records regardless of total count.
- * Strategy: newest-first + oldest-first + iterative middle-range fill.
+ * Strategy (proven in backend getServerFiles): newest-first + oldest-first + middle-range.
  */
 export async function loadAllPolicyRecords() {
   // Step 1: newest first
-  const firstBatch = await base44.entities.PolicyRecord.list('-created_date', BATCH_SIZE);
-  if (firstBatch.length < BATCH_SIZE) return firstBatch;
-
-  const seenIds = new Set(firstBatch.map(r => r.id));
-  const allRecords = [...firstBatch];
+  const newestFirst = await base44.entities.PolicyRecord.list('-created_date', BATCH_SIZE);
+  const seenIds = new Set();
+  const allRecords = [];
+  for (const r of newestFirst) {
+    if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+  }
+  if (newestFirst.length < BATCH_SIZE) return allRecords;
 
   // Step 2: oldest first
-  const oldestBatch = await base44.entities.PolicyRecord.list('created_date', BATCH_SIZE);
-  for (const r of oldestBatch) {
-    if (!seenIds.has(r.id)) { allRecords.push(r); seenIds.add(r.id); }
+  const oldestFirst = await base44.entities.PolicyRecord.list('created_date', BATCH_SIZE);
+  for (const r of oldestFirst) {
+    if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
   }
-  if (oldestBatch.length < BATCH_SIZE) return allRecords;
+  if (oldestFirst.length < BATCH_SIZE) return allRecords;
 
-  // Step 3: iteratively fill the middle gap
-  // Upper bound shrinks from newest-batch oldest date as we pull middle records
-  let upperBound = firstBatch[firstBatch.length - 1]?.created_date;
-  const lowerBound = oldestBatch[oldestBatch.length - 1]?.created_date;
-  if (!upperBound || !lowerBound || upperBound <= lowerBound) return allRecords;
-
-  for (let iter = 0; iter < 10; iter++) {
-    let middleBatch;
+  // Step 3: middle range between the two batch boundaries
+  const newestBatchOldestDate = newestFirst[newestFirst.length - 1]?.created_date;
+  const oldestBatchNewestDate = oldestFirst[oldestFirst.length - 1]?.created_date;
+  if (newestBatchOldestDate && oldestBatchNewestDate && oldestBatchNewestDate < newestBatchOldestDate) {
     try {
-      middleBatch = await base44.entities.PolicyRecord.filter(
-        { created_date: { $gte: lowerBound, $lt: upperBound } },
+      const middleBatch = await base44.entities.PolicyRecord.filter(
+        { created_date: { $gte: oldestBatchNewestDate, $lte: newestBatchOldestDate } },
         '-created_date',
         BATCH_SIZE
       );
-    } catch {
-      break;
+      for (const r of middleBatch) {
+        if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+      }
+    } catch (e) {
+      console.warn('[loadAllPolicyRecords] Middle range failed:', e.message);
     }
-    if (!middleBatch || middleBatch.length === 0) break;
-
-    let addedAny = false;
-    for (const r of middleBatch) {
-      if (!seenIds.has(r.id)) { allRecords.push(r); seenIds.add(r.id); addedAny = true; }
-    }
-
-    // Stop when we get a partial batch (no more records in range) or nothing new
-    if (middleBatch.length < BATCH_SIZE || !addedAny) break;
-
-    // Shrink upper bound to the oldest date in this middle batch
-    const nextUpper = middleBatch[middleBatch.length - 1]?.created_date;
-    if (!nextUpper || nextUpper === upperBound || nextUpper <= lowerBound) break;
-    upperBound = nextUpper;
   }
 
   return allRecords;

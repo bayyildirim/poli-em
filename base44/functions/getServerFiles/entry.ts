@@ -1,4 +1,22 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+const withRetry = async (operation, maxAttempts = 4) => {
+  let lastError;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      const status = error?.status || error?.response?.status;
+      const isRetryable = status === 429 || status === 500 || status === 502 || status === 503;
+      if (!isRetryable || attempt === maxAttempts - 1) throw error;
+      await wait(1500 * (attempt + 1));
+    }
+  }
+  throw lastError;
+};
 
 Deno.serve(async (req) => {
   const agentToken = Deno.env.get('AGENT_SECRET_TOKEN');
@@ -10,9 +28,46 @@ Deno.serve(async (req) => {
 
   try {
     const base44 = createClientFromRequest(req);
+    const BATCH = 5000;
 
-    // Sunucuda kayıtlı tüm dosyaları getir
-    const records = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 10000);
+    // Batch 1: newest first
+    const newestFirst = await withRetry(() =>
+      base44.asServiceRole.entities.PolicyRecord.list('-created_date', BATCH)
+    );
+
+    // Batch 2: oldest first
+    const oldestFirst = await withRetry(() =>
+      base44.asServiceRole.entities.PolicyRecord.list('created_date', BATCH)
+    );
+
+    // Merge & dedupe by id
+    const seen = new Set();
+    const records = [];
+    for (const r of [...newestFirst, ...oldestFirst]) {
+      if (!seen.has(r.id)) {
+        seen.add(r.id);
+        records.push(r);
+      }
+    }
+
+    // Batch 3: fill middle gap if both batches were full
+    if (newestFirst.length === BATCH && oldestFirst.length === BATCH && records.length < newestFirst.length + oldestFirst.length + 500) {
+      const allDates = records.map(r => r.created_date).filter(Boolean).sort();
+      if (allDates.length >= 2) {
+        const midDate = allDates[Math.floor(allDates.length / 2)];
+        const midBatch = await withRetry(() =>
+          base44.asServiceRole.entities.PolicyRecord.filter({ created_date: { $gte: midDate } }, 'created_date', BATCH)
+        );
+        for (const r of midBatch) {
+          if (!seen.has(r.id)) {
+            seen.add(r.id);
+            records.push(r);
+          }
+        }
+      }
+    }
+
+    console.log(`[getServerFiles] Batched fetch: ${newestFirst.length} + ${oldestFirst.length} → ${records.length} unique`);
     const files = records.filter(r => r.file_name).map(r => {
       let folder = r.folder_path || '';
       // Tam yoldan son klasör adını çıkar

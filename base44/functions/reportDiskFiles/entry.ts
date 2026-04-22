@@ -35,9 +35,22 @@ Deno.serve(async (req) => {
       return !diskNorm.has(String(r.file_name).trim().toLowerCase());
     });
 
-    console.log(`[REPORT-DISK] ${orphans.length} orphan kayıt bulundu`);
+    console.log(`[REPORT-DISK] ${orphans.length} orphan kayıt bulundu (sunucuda var, diskte yok)`);
     orphans.slice(0, 30).forEach(r => {
       console.log(`  🗑️  ${r.file_name} | Şube: ${r.branch_name} | Klasör: ${r.folder_path}`);
+    });
+
+    // Tersi: diskte olup sunucuda olmayanlar (gerçek eksikler)
+    const serverNorm = new Set(
+      allRecords.filter(r => r.file_name).map(r => String(r.file_name).trim().toLowerCase())
+    );
+    const missingOnServer = diskFiles.filter(f => {
+      const n = String(f.name || '').trim().toLowerCase();
+      return n && !serverNorm.has(n);
+    });
+    console.log(`[REPORT-DISK] ${missingOnServer.length} dosya diskte var ama sunucuda YOK (gerçek eksikler)`);
+    missingOnServer.slice(0, 50).forEach(f => {
+      console.log(`  ⚠️  ${f.name} | Şube: ${f.branch_id} | Klasör: ${f.folder}`);
     });
 
     // AppSettings'e orphan listesini kaydet (UI'dan görülebilsin)

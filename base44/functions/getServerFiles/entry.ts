@@ -52,20 +52,37 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Batch 3: fill middle gap if both batches were full
-    if (newestFirst.length === BATCH && oldestFirst.length === BATCH && seen.size < newestFirst.length + oldestFirst.length - 100) {
-      await wait(1000);
-      const allDates = records.map(r => r.created_date).filter(Boolean).sort();
-      if (allDates.length >= 2) {
-        const midDate = allDates[Math.floor(allDates.length / 2)];
-        const midBatch = await withRetry(() =>
-          base44.asServiceRole.entities.PolicyRecord.filter({ created_date: { $gte: midDate } }, 'created_date', BATCH)
-        );
-        for (const r of midBatch) {
-          if (!seen.has(r.id)) {
-            seen.add(r.id);
-            records.push(r);
+    // Batch 3+: iteratively fill gaps between batch 1 (newest) and batch 2 (oldest)
+    if (newestFirst.length === BATCH && oldestFirst.length === BATCH) {
+      const batch1Dates = newestFirst.map(r => r.created_date).filter(Boolean).sort();
+      const batch2Dates = oldestFirst.map(r => r.created_date).filter(Boolean).sort();
+      const gapStart = batch2Dates[batch2Dates.length - 1];
+      const gapEnd = batch1Dates[0];
+
+      if (gapStart && gapEnd && gapStart < gapEnd) {
+        let cursor = gapStart;
+        let iteration = 0;
+        const MAX_ITERATIONS = 5;
+        while (cursor < gapEnd && iteration < MAX_ITERATIONS) {
+          await wait(1000);
+          iteration++;
+          const gapBatch = await withRetry(() =>
+            base44.asServiceRole.entities.PolicyRecord.filter(
+              { created_date: { $gt: cursor, $lt: gapEnd } }, 'created_date', BATCH
+            )
+          );
+          if (!gapBatch || gapBatch.length === 0) break;
+          for (const r of gapBatch) {
+            if (!seen.has(r.id)) {
+              seen.add(r.id);
+              records.push(r);
+            }
           }
+          console.log(`[getServerFiles] Gap batch ${iteration}: ${gapBatch.length} records (cursor: ${cursor})`);
+          if (gapBatch.length < BATCH) break;
+          const lastDate = gapBatch[gapBatch.length - 1]?.created_date;
+          if (!lastDate || lastDate <= cursor) break;
+          cursor = lastDate;
         }
       }
     }

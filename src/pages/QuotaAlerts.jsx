@@ -10,6 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import QuotaAlertsTable from '@/components/quota/QuotaAlertsTable';
+import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 const HIDDEN_COMPANIES = ['axa', 'unico'];
@@ -103,7 +104,7 @@ export default function QuotaAlerts() {
 
   const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
-  const { data: records = [], isLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => base44.entities.PolicyRecord.list('-created_date') });
+  const { data: records = [], isLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
 
   // Filter completed records by date, branch, company (tanzim tarihi — same as QuotaMatrix)
   // Build set of hidden branch IDs for non-admin users

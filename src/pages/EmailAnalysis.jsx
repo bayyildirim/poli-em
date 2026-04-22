@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import PolicyAnalysisStats from '@/components/analysis/PolicyAnalysisStats';
 import PolicyAnalysisCharts from '@/components/analysis/PolicyAnalysisCharts';
+import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 
 export default function EmailAnalysis() {
   const [search, setSearch] = useState('');
@@ -27,7 +28,7 @@ export default function EmailAnalysis() {
 
   const { data: records = [], isLoading } = useQuery({
     queryKey: ['policyAnalysisRecords'],
-    queryFn: () => base44.entities.PolicyRecord.list('-created_date'),
+    queryFn: () => loadAllPolicyRecords(),
   });
 
   // Real-time subscription: silinen/güncellenen kayıtları anında yansıt

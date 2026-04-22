@@ -17,6 +17,7 @@ import NotificationEmailSetting from '@/components/settings/NotificationEmailSet
 import LLMUsageCard from '@/components/dashboard/LLMUsageCard';
 import StatusChangeAnalytics from '@/components/dashboard/StatusChangeAnalytics';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
+import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 
 
 
@@ -206,7 +207,7 @@ export default function Dashboard() {
   const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: loadingCompanies } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
-  const { data: records = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => base44.entities.PolicyRecord.list('-created_date', 10000) });
+  const { data: records = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
 
   const loading = loadingBranches || loadingCompanies || loadingRecords;
 

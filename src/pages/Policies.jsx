@@ -16,6 +16,7 @@ import PolicyDetailModal from '@/components/PolicyDetailModal';
 import UploadModal from '@/components/UploadModal';
 import { findSuspiciousZeyilRecords } from '@/lib/policyZeyilAudit';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
+import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 
 const STATUS_CONFIG = {
   completed: { label: 'Ok', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
@@ -154,7 +155,7 @@ export default function Policies() {
         base44.entities.Branch.list(),
         base44.entities.Company.list(),
         base44.entities.PolicyType.list(),
-        base44.entities.PolicyRecord.list('-created_date', 10000),
+        loadAllPolicyRecords(),
       ]);
       setUser(u);
       // Non-admin kullanıcıları kendi şubelerine filtrele

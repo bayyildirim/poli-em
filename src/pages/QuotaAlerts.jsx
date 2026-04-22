@@ -106,9 +106,16 @@ export default function QuotaAlerts() {
   const { data: records = [], isLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => base44.entities.PolicyRecord.list('-created_date') });
 
   // Filter completed records by date, branch, company (tanzim tarihi — same as QuotaMatrix)
+  // Build set of hidden branch IDs for non-admin users
+  const hiddenBranchIds = useMemo(() => {
+    if (isAdmin) return new Set();
+    return new Set(branches.filter(b => ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h))).map(b => b.id));
+  }, [branches, isAdmin]);
+
   const filteredRecords = useMemo(() => {
     return records.filter(r => {
       if (r.extraction_status !== 'completed') return false;
+      if (hiddenBranchIds.has(r.branch_id)) return false;
       if (selectedBranches.length > 0 && !selectedBranches.includes(r.branch_id)) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
       const d = r.extracted_data || {};
@@ -119,7 +126,7 @@ export default function QuotaAlerts() {
       if (endDate) { if (!rd) return false; const e = new Date(endDate); e.setHours(23,59,59,999); if (rd > e) return false; }
       return true;
     });
-  }, [records, startDate, endDate, selectedBranches, companyFilter]);
+  }, [records, startDate, endDate, selectedBranches, companyFilter, hiddenBranchIds]);
 
   // Only trafik records (excluding zeyil and iptal)
   const alertRecords = useMemo(() => {
@@ -163,13 +170,14 @@ export default function QuotaAlerts() {
     const today = new Date(); today.setHours(23, 59, 59, 999);
     return records.filter(r => {
       if (r.extraction_status !== 'completed') return false;
+      if (hiddenBranchIds.has(r.branch_id)) return false;
       const d = r.extracted_data || {};
       const ds = d['tanzim_tarihi'] || d['düzenleme_tarihi'] || d['duzenleme_tarihi'] || d['baslangic_tarihi'] || d['başlangıç_tarihi'] || '';
       const rd = ds ? new Date(ds) : null;
       if (!rd || isNaN(rd.getTime())) return false;
       return rd >= yearStart && rd <= today;
     });
-  }, [records]);
+  }, [records, hiddenBranchIds]);
 
   // YTD trafik oran per branch-company
   const ytdTrafikOranMap = useMemo(() => {

@@ -150,10 +150,17 @@ export default function QuotaMatrix() {
 
   const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
 
+  // Build set of hidden branch IDs for non-admin users
+  const hiddenBranchIds = useMemo(() => {
+    if (isAdmin) return new Set();
+    return new Set(branches.filter(b => ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h))).map(b => b.id));
+  }, [branches, isAdmin]);
+
   // Filter records by date, branch, company
   const filteredRecords = useMemo(() => {
     return records.filter(r => {
       if (r.extraction_status !== 'completed') return false;
+      if (hiddenBranchIds.has(r.branch_id)) return false;
       if (selectedBranches.length > 0 && !selectedBranches.includes(r.branch_id)) return false;
       if (companyFilter !== 'all' && r.company_id !== companyFilter) return false;
       const rd = getRecordDate(r);
@@ -161,7 +168,7 @@ export default function QuotaMatrix() {
       if (endDate) { if (!rd) return false; const e = new Date(endDate); e.setHours(23,59,59,999); if (rd > e) return false; }
       return true;
     });
-  }, [records, selectedBranches, companyFilter, startDate, endDate]);
+  }, [records, selectedBranches, companyFilter, startDate, endDate, hiddenBranchIds]);
 
   // Filtered branches/companies for display
   const displayBranches = useMemo(() => {

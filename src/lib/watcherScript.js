@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.04.22-2'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.04.26-1'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -660,6 +660,44 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                     print(f"[REVERSE-SYNC] {deleted_count}/{len(orphan_files)} dosya sunucudan silindi.", flush=True)
                 else:
                     print(f"[REVERSE-SYNC] Tüm sunucu dosyaları diskte mevcut. ✓", flush=True)
+
+                # YENİ: Diskte var ama sunucuda olmayan dosyaları da listele ve cache'den çıkar
+                # Böylece bir sonraki tarama bunları tekrar yüklemeyi deneyecek
+                server_norm_set = set()
+                for item in server_files_with_folders:
+                    server_name = item.get("name", "") if isinstance(item, dict) else item
+                    server_norm_set.add(normalize_filename(server_name))
+
+                missing_on_server = []
+                for pdf in all_pdfs:
+                    norm = normalize_filename(to_upper_pdf_name(str(pdf)))
+                    if norm not in server_norm_set:
+                        missing_on_server.append(pdf)
+
+                if missing_on_server:
+                    print(f"", flush=True)
+                    print(f"{'='*60}", flush=True)
+                    print(f"[REVERSE-SYNC] {len(missing_on_server)} dosya DİSKTE var ama SUNUCUDA YOK!", flush=True)
+                    print(f"{'='*60}", flush=True)
+                    for pdf in missing_on_server[:30]:
+                        folder_display = os.path.basename(str(pdf.parent)) or str(pdf.parent)
+                        print(f"  ⚠️  {to_upper_pdf_name(str(pdf))}", flush=True)
+                        print(f"      📁 {folder_display}", flush=True)
+                    if len(missing_on_server) > 30:
+                        print(f"  ... ve {len(missing_on_server) - 30} dosya daha", flush=True)
+                    print(f"{'='*60}", flush=True)
+
+                    # Cache'den çıkar — sonraki adım bunları tekrar yükleyecek
+                    removed_count = 0
+                    for pdf in missing_on_server:
+                        rp = str(pdf.resolve())
+                        if rp in updated_cache:
+                            del updated_cache[rp]
+                            removed_count += 1
+                        clear_failed_file(rp)
+                    if removed_count > 0:
+                        print(f"[REVERSE-SYNC] {removed_count} dosya cache'den çıkarıldı, bu taramada yüklenmeyi deneyecek.", flush=True)
+                        save_scan_cache(updated_cache)
             else:
                 print(f"[WARN] Sunucu dosya listesi alınamadı: {resp.status_code}", flush=True)
         except Exception as err:

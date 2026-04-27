@@ -21,6 +21,10 @@
       "type": "boolean",
       "default": true,
       "description": "\u015eube aktif mi (Watcher sadece aktif \u015fubeleri tarar)"
+    },
+    "extra_quota_percent": {
+      "type": "number",
+      "description": "Bu \u015fubenin t\u00fcm \u015firket kotalar\u0131na eklenecek ek y\u00fczde (\u00f6rn: 5 \u2192 kota +%5 olur)"
     }
   },
   "required": [

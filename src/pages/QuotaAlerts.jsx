@@ -198,6 +198,15 @@ export default function QuotaAlerts() {
     return map;
   }, [ytdRecords, getPrimTRY, getDashboardTypeName]);
 
+  // Map of branch_id -> extra_quota_percent
+  const branchExtraQuotaMap = useMemo(() => {
+    const map = {};
+    branches.forEach(b => {
+      if (typeof b.extra_quota_percent === 'number') map[b.id] = b.extra_quota_percent;
+    });
+    return map;
+  }, [branches]);
+
   // Red cells are determined using YTD data (not the filtered date range)
   const redCells = useMemo(() => {
     const cells = [];
@@ -214,6 +223,10 @@ export default function QuotaAlerts() {
       if (isNaN(quotaNum) || quotaNum <= 0 || quotaNum >= 100) return;
 
       allBranches.forEach(branchId => {
+        const extraQuota = branchExtraQuotaMap[branchId] || 0;
+        const effectiveQuota = quotaNum + extraQuota;
+        if (effectiveQuota >= 100) return; // ek kota ile %100'ü aşıyorsa anlamsız
+
         const recs = ytdRecords.filter(r => r.branch_id === branchId && r.company_id === companyId);
         if (recs.length === 0) return;
         const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
@@ -222,7 +235,7 @@ export default function QuotaAlerts() {
         const trafikCount = Math.max(0, trafikRecs.filter(isPolice).length - trafikRecs.filter(isSatisZeyil).length);
         const trafikOran = totalPrim > 0 ? (Math.max(0, trafikPrim) / totalPrim) * 100 : 0;
 
-        if (trafikOran <= quotaNum) return; // not over quota
+        if (trafikOran <= effectiveQuota) return; // not over quota
 
         const branchTotal = ytdBranchTotals[branchId] || 0;
         const trafikPayOrani = branchTotal > 0 ? (trafikPrim / branchTotal) * 100 : 0;
@@ -236,7 +249,7 @@ export default function QuotaAlerts() {
       });
     });
     return cells;
-  }, [ytdRecords, quotas, getDashboardTypeName, getPrimTRY, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum]);
+  }, [ytdRecords, quotas, getDashboardTypeName, getPrimTRY, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum, branchExtraQuotaMap]);
 
   const branchMap = useMemo(() => {
     const m = {};

@@ -221,6 +221,12 @@ export default function QuotaMatrixTable({
                   const cell = matrix[company.id]?.[branch.id] || { trafikOran: 0, trafikCount: 0, trafikPrim: 0, totalPrim: 0, isLowShare: false, isLowCount: false, trafikPay: 0 };
                   const branchTotal = branchTotals[branch.id]?.totalPrim || 0;
                   const trafikPayOrani = branchTotal !== 0 ? (cell.trafikPay / branchTotal) * 100 : 0;
+                  // Şubenin ek kotasını şirket kotasına ekle
+                  const baseQuotaNum = parseFloat(quotas[company.id]);
+                  const extraQuota = typeof branch.extra_quota_percent === 'number' ? branch.extra_quota_percent : 0;
+                  const effectiveQuota = !isNaN(baseQuotaNum) && baseQuotaNum > 0
+                    ? String(baseQuotaNum + extraQuota)
+                    : (quotas[company.id] || '');
                   return (
                     <QuotaCell
                       key={branch.id}
@@ -228,7 +234,7 @@ export default function QuotaMatrixTable({
                       trafikCount={cell.trafikCount}
                       trafikPrim={cell.trafikPrim}
                       totalPrim={cell.totalPrim}
-                      quota={quotas[company.id] || ''}
+                      quota={effectiveQuota}
                       hideNumbers={hideNumbers}
                       formatPrim={formatPrim}
                       

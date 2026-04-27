@@ -49,7 +49,7 @@ export default function Branches() {
 
   const openModal = (branch = null) => {
     setEditing(branch);
-    setForm(branch ? { name: branch.name, code: branch.code || '', folder_paths: branch.folder_paths || [], is_active: branch.is_active !== false } : { name: '', code: '', folder_paths: [], is_active: true });
+    setForm(branch ? { name: branch.name, code: branch.code || '', folder_paths: branch.folder_paths || [], is_active: branch.is_active !== false, extra_quota_percent: branch.extra_quota_percent ?? '' } : { name: '', code: '', folder_paths: [], is_active: true, extra_quota_percent: '' });
     setNewFolderPath('');
     setShowModal(true);
   };
@@ -67,11 +67,14 @@ export default function Branches() {
   const save = async () => {
     const currentForm = formRef.current;
     if (!currentForm.name) return toast.error('Şube adı gerekli');
+    const extraQuotaRaw = String(currentForm.extra_quota_percent ?? '').replace(',', '.').trim();
+    const extraQuotaParsed = extraQuotaRaw === '' ? null : parseFloat(extraQuotaRaw);
     const payload = {
       name: currentForm.name,
       code: currentForm.code || '',
       folder_paths: currentForm.folder_paths || [],
       is_active: currentForm.is_active !== false,
+      extra_quota_percent: (extraQuotaParsed != null && !isNaN(extraQuotaParsed)) ? extraQuotaParsed : null,
     };
     if (editing) {
       await base44.entities.Branch.update(editing.id, payload);
@@ -143,7 +146,14 @@ export default function Branches() {
                       </div>
                       <div>
                         <p className={`font-semibold ${b.is_active === false ? 'text-muted-foreground line-through' : ''}`}>{b.name}</p>
-                        {b.code && <p className="text-xs text-muted-foreground">{b.code}</p>}
+                        <div className="flex items-center gap-2 mt-0.5">
+                          {b.code && <p className="text-xs text-muted-foreground">{b.code}</p>}
+                          {typeof b.extra_quota_percent === 'number' && b.extra_quota_percent !== 0 && (
+                            <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-[10px] px-1.5 py-0 h-4">
+                              Ek Kota +%{b.extra_quota_percent}
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
@@ -212,6 +222,18 @@ export default function Branches() {
             <div>
               <Label>Kısa Kod</Label>
               <Input className="mt-1" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} placeholder="IST" />
+            </div>
+            <div>
+              <Label>Ek Kota (%)</Label>
+              <p className="text-xs text-muted-foreground mt-0.5 mb-1">Bu şubedeki tüm şirket kotalarına eklenir. Örn: <span className="font-mono bg-muted px-1 rounded">5</span> yazarsanız, bir şirketin %30 kotası bu şubede %35 olur.</p>
+              <Input
+                className="mt-1 max-w-[160px]"
+                type="text"
+                inputMode="decimal"
+                value={form.extra_quota_percent ?? ''}
+                onChange={e => setForm(f => ({ ...f, extra_quota_percent: e.target.value.replace(/[^0-9.,]/g, '') }))}
+                placeholder="0"
+              />
             </div>
             <div>
               <Label>Klasör Yolları</Label>

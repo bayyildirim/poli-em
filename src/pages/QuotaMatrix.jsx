@@ -53,6 +53,8 @@ export default function QuotaMatrix() {
     }).catch(() => { setUserLoaded(true); });
   }, []);
   const isAdmin = user?.role === 'admin';
+  const userBranchName = user?.branch_name || user?.data?.branch_name || '';
+  const canSeeAdminBranches = isAdmin || userBranchName === 'MERKEZ';
 
   const [hideNumbers, setHideNumbers] = useState(false);
   const [hideCompanyNames, setHideCompanyNames] = useState(false);
@@ -151,11 +153,11 @@ export default function QuotaMatrix() {
 
   const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
 
-  // Build set of hidden branch IDs for non-admin users
+  // Build set of hidden branch IDs (admin ve MERKEZ kullanıcıları MERKEZ + EĞİTİM şubelerini de görebilir)
   const hiddenBranchIds = useMemo(() => {
-    if (isAdmin) return new Set();
+    if (canSeeAdminBranches) return new Set();
     return new Set(branches.filter(b => ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h))).map(b => b.id));
-  }, [branches, isAdmin]);
+  }, [branches, canSeeAdminBranches]);
 
   // Filter records by date, branch, company
   const filteredRecords = useMemo(() => {
@@ -173,11 +175,11 @@ export default function QuotaMatrix() {
 
   // Filtered branches/companies for display
   const displayBranches = useMemo(() => {
-    const isHiddenBranch = (name) => !isAdmin && ADMIN_ONLY_BRANCHES.some(h => String(name).toLocaleLowerCase('tr-TR').includes(h));
+    const isHiddenBranch = (name) => !canSeeAdminBranches && ADMIN_ONLY_BRANCHES.some(h => String(name).toLocaleLowerCase('tr-TR').includes(h));
     if (selectedBranches.length > 0) return branches.filter(b => selectedBranches.includes(b.id));
     const branchIds = new Set(filteredRecords.map(r => r.branch_id));
     return branches.filter(b => branchIds.has(b.id) && !isHiddenBranch(b.name));
-  }, [branches, selectedBranches, filteredRecords, isAdmin]);
+  }, [branches, selectedBranches, filteredRecords, canSeeAdminBranches]);
 
   const displayCompanies = useMemo(() => {
     const isHidden = (name) => HIDDEN_COMPANIES.some(h => String(name).toLocaleLowerCase('tr-TR').includes(h));
@@ -215,7 +217,7 @@ export default function QuotaMatrix() {
                 Tüm Şubeler
               </button>
               {branches
-                .filter(b => isAdmin || !ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h)))
+                .filter(b => canSeeAdminBranches || !ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h)))
                 .map(b => {
                   const checked = selectedBranches.includes(b.id);
                   return (

@@ -127,11 +127,11 @@ export default function MainCategories() {
   }
 
   return (
-    <div className="p-6 max-w-[1200px] mx-auto space-y-6">
+    <div className="p-3 md:p-6 max-w-[1200px] mx-auto space-y-4 md:space-y-6">
       <MainCategoriesHeader />
       <MainCategoriesStats count={Object.keys(mainCategories || {}).length} />
       <Card className="border-primary/20 bg-primary/5">
-        <CardContent className="p-6">
+        <CardContent className="p-3 md:p-6">
           <MainCategoryManager
             mainCategories={mainCategories}
             allPolicyTypes={policyTypes}

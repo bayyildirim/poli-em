@@ -180,14 +180,14 @@ export default function EmailAnalysis() {
 
       {/* Filters */}
       <Card className="border-0 shadow-sm">
-        <CardContent className="p-4">
-          <div className="flex flex-wrap gap-3">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input placeholder="Ara... (şirket, sigortalı, plaka)" value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+        <CardContent className="p-2 md:p-4">
+          <div className="flex flex-wrap gap-1.5 md:gap-3">
+            <div className="relative flex-1 min-w-[140px] md:min-w-[200px]">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 md:w-4 md:h-4 text-muted-foreground" />
+              <Input placeholder="Ara..." value={search} onChange={e => setSearch(e.target.value)} className="pl-8 md:pl-9 h-8 md:h-9 text-xs md:text-sm" />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[100px] md:w-36 h-8 md:h-9 text-xs md:text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tüm Durumlar</SelectItem>
                 <SelectItem value="completed">Tamamlanan</SelectItem>
@@ -197,7 +197,7 @@ export default function EmailAnalysis() {
               </SelectContent>
             </Select>
             <Select value={branchFilter} onValueChange={setBranchFilter}>
-              <SelectTrigger className="w-40"><SelectValue placeholder="Şube" /></SelectTrigger>
+              <SelectTrigger className="w-[110px] md:w-40 h-8 md:h-9 text-xs md:text-sm"><SelectValue placeholder="Şube" /></SelectTrigger>
               <SelectContent>
                 {(currentUser?.role === 'admin' || (currentUser?.branch_name || currentUser?.data?.branch_name) === 'MERKEZ') && (
                   <SelectItem value="all">Tüm Şubeler</SelectItem>
@@ -212,21 +212,21 @@ export default function EmailAnalysis() {
               </SelectContent>
             </Select>
             <Select value={companyFilter} onValueChange={setCompanyFilter}>
-              <SelectTrigger className="w-44"><SelectValue placeholder="Şirket" /></SelectTrigger>
+              <SelectTrigger className="w-[120px] md:w-44 h-8 md:h-9 text-xs md:text-sm"><SelectValue placeholder="Şirket" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tüm Şirketler</SelectItem>
                 {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="w-44"><SelectValue placeholder="Tür" /></SelectTrigger>
+              <SelectTrigger className="w-[120px] md:w-44 h-8 md:h-9 text-xs md:text-sm"><SelectValue placeholder="Tür" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tüm Türler</SelectItem>
                 {uniqueTypes.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={dateRange} onValueChange={setDateRange}>
-              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[100px] md:w-36 h-8 md:h-9 text-xs md:text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tüm Zamanlar</SelectItem>
                 <SelectItem value="today">Bugün</SelectItem>

@@ -570,20 +570,20 @@ export default function Companies() {
   );
 
   return (
-    <div className="p-6 space-y-6 max-w-[1600px] mx-auto">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Şirketler & Poliçe Türleri</h1>
-          <p className="text-muted-foreground text-sm mt-1">Şirket, poliçe türü ve ana tür yapılandırması</p>
+    <div className="p-3 md:p-6 space-y-4 md:space-y-6 max-w-[1600px] mx-auto">
+      <div className="flex items-start justify-between gap-2 flex-wrap">
+        <div className="min-w-0">
+          <h1 className="text-lg md:text-2xl font-bold">Şirketler & Poliçe Türleri</h1>
+          <p className="text-muted-foreground text-xs md:text-sm mt-0.5 md:mt-1">Şirket, poliçe türü ve ana tür yapılandırması</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           {duplicates.length > 0 && (
-            <Button variant="outline" onClick={() => setShowDuplicatesModal(true)} className="border-amber-200 text-amber-700 hover:bg-amber-50">
-              ⚠️ {duplicates.length} çift kayıt tespit edildi
+            <Button variant="outline" size="sm" onClick={() => setShowDuplicatesModal(true)} className="border-amber-200 text-amber-700 hover:bg-amber-50 text-xs">
+              ⚠️ {duplicates.length} çift
             </Button>
           )}
-          <Button onClick={() => openCompanyModal()}>
-            <Plus className="w-4 h-4 mr-2" /> Şirket Ekle
+          <Button size="sm" onClick={() => openCompanyModal()}>
+            <Plus className="w-4 h-4 mr-1 md:mr-2" /> <span className="hidden sm:inline">Şirket Ekle</span><span className="sm:hidden">Ekle</span>
           </Button>
         </div>
       </div>
@@ -602,23 +602,23 @@ export default function Companies() {
               return (
                 <Card key={c.id} className="border-0 shadow-sm overflow-hidden">
                   <div
-                    className="flex items-center justify-between p-5 cursor-pointer hover:bg-muted/20 transition-colors"
+                    className="flex items-center justify-between p-3 md:p-5 cursor-pointer hover:bg-muted/20 transition-colors gap-2"
                     onClick={() => setExpandedCompany(isExpanded ? null : c.id)}
                   >
-                    <div className="flex items-center gap-4 min-w-0">
-                      <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden shrink-0">
-                        <CompanyLogo name={c.name} className="w-8 h-8" />
+                    <div className="flex items-center gap-2 md:gap-4 min-w-0 flex-1">
+                      <div className="w-9 h-9 md:w-12 md:h-12 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden shrink-0">
+                        <CompanyLogo name={c.name} className="w-6 h-6 md:w-8 md:h-8" />
                       </div>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="font-semibold text-lg truncate">{c.name}</h3>
-                          {c.code && <Badge variant="secondary">{c.code}</Badge>}
+                          <h3 className="font-semibold text-sm md:text-lg truncate">{c.name}</h3>
+                          {c.code && <Badge variant="secondary" className="text-[10px] md:text-xs">{c.code}</Badge>}
                         </div>
-                        <p className="text-sm text-muted-foreground mt-1">{templateCount} şablon türü</p>
+                        <p className="text-[11px] md:text-sm text-muted-foreground mt-0.5 md:mt-1">{templateCount} şablon</p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-0.5 md:gap-2 shrink-0">
                       <Button
                         variant="ghost"
                         size="icon"
@@ -773,23 +773,23 @@ export default function Companies() {
                         return (
                           <div className="space-y-4">
                             {policeTemplates.length > 0 && (
-                              <div className="mt-4 pt-4 border-t border-border">
-                                <h4 className="font-medium text-sm mb-3 flex items-center gap-2">
+                              <div className="mt-3 md:mt-4 pt-3 md:pt-4 border-t border-border">
+                                <h4 className="font-medium text-xs md:text-sm mb-2 md:mb-3 flex items-center gap-2">
                                   <Star className="w-4 h-4 text-green-500" /> Poliçe Şablonları
                                   <Badge variant="secondary" className="text-[10px]">{policeTemplates.length}</Badge>
                                 </h4>
-                                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                                <div className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                   {policeTemplates.map(renderTemplateCard)}
                                 </div>
                               </div>
                             )}
                             {zeyilTemplates.length > 0 && (
-                              <div className="mt-4 pt-4 border-t border-border">
-                                <h4 className="font-medium text-sm mb-3 flex items-center gap-2">
+                              <div className="mt-3 md:mt-4 pt-3 md:pt-4 border-t border-border">
+                                <h4 className="font-medium text-xs md:text-sm mb-2 md:mb-3 flex items-center gap-2">
                                   <Star className="w-4 h-4 text-amber-500" /> Zeyil Şablonları
                                   <Badge variant="secondary" className="text-[10px]">{zeyilTemplates.length}</Badge>
                                 </h4>
-                                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                                <div className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                                   {zeyilTemplates.map(renderTemplateCard)}
                                 </div>
                               </div>

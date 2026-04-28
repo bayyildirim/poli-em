@@ -534,41 +534,38 @@ export default function Dashboard() {
          <div className="flex items-center gap-2 flex-wrap">
            <WatcherStatusCard />
 
-           <Button variant="outline" size="sm" onClick={handleResetAllExtractions} className="text-xs border-red-200 text-red-700 hover:bg-red-50">
-             <Trash2 className="w-4 h-4 mr-1" />
-             <span className="hidden sm:inline">Tümünü Sıfırla</span>
-             <span className="sm:hidden">Sıfırla</span>
-           </Button>
-           <Button variant="outline" size="sm" onClick={handleCheckDescriptions} disabled={checkingDescriptions} className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
-             {checkingDescriptions ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <FileText className="w-4 h-4 mr-1" />}
-             <span className="hidden sm:inline">Açıklamaları Kontrol Et</span>
-             <span className="sm:hidden">Açıklamalar</span>
-           </Button>
-           <Button variant="outline" size="sm" onClick={handleFillMissingRates} className="text-xs border-emerald-200 text-emerald-700 hover:bg-emerald-50">
-             <BadgeEuro className="w-4 h-4 mr-1" />
-             <span className="hidden sm:inline">Eksik Kurları Çek</span>
-             <span className="sm:hidden">Kur Çek</span>
-           </Button>
-           <Button variant="outline" size="sm" onClick={handleOpenAiCleanup} className="text-xs border-purple-200 text-purple-700 hover:bg-purple-50">
-             <Sparkles className="w-4 h-4 mr-1" />
-             <span className="hidden sm:inline">Türleri Temizle</span>
-             <span className="sm:hidden">Temizle</span>
-           </Button>
-           <Button variant="outline" size="sm" onClick={handleBackfillDocumentTypes} className="text-xs border-cyan-200 text-cyan-700 hover:bg-cyan-50">
-             <FileText className="w-4 h-4 mr-1" />
-             <span className="hidden sm:inline">Belge Türlerini Düzelt</span>
-             <span className="sm:hidden">Tür Düzelt</span>
-           </Button>
-           <Button variant="outline" size="sm" onClick={handleFindDuplicates} className="text-xs">
-             <AlertCircle className="w-4 h-4 mr-1" />
-             <span className="hidden sm:inline">Çift Kayıtları Bul</span>
-             <span className="sm:hidden">Çiftler</span>
-           </Button>
-           <Button variant="outline" size="icon" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
+           {/* Yönetim butonları sadece masaüstünde görünür, mobilde gizlenir */}
+           <div className="hidden md:flex items-center gap-2 flex-wrap">
+             <Button variant="outline" size="sm" onClick={handleResetAllExtractions} className="text-xs border-red-200 text-red-700 hover:bg-red-50">
+               <Trash2 className="w-4 h-4 mr-1" />
+               Tümünü Sıfırla
+             </Button>
+             <Button variant="outline" size="sm" onClick={handleCheckDescriptions} disabled={checkingDescriptions} className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
+               {checkingDescriptions ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <FileText className="w-4 h-4 mr-1" />}
+               Açıklamaları Kontrol Et
+             </Button>
+             <Button variant="outline" size="sm" onClick={handleFillMissingRates} className="text-xs border-emerald-200 text-emerald-700 hover:bg-emerald-50">
+               <BadgeEuro className="w-4 h-4 mr-1" />
+               Eksik Kurları Çek
+             </Button>
+             <Button variant="outline" size="sm" onClick={handleOpenAiCleanup} className="text-xs border-purple-200 text-purple-700 hover:bg-purple-50">
+               <Sparkles className="w-4 h-4 mr-1" />
+               Türleri Temizle
+             </Button>
+             <Button variant="outline" size="sm" onClick={handleBackfillDocumentTypes} className="text-xs border-cyan-200 text-cyan-700 hover:bg-cyan-50">
+               <FileText className="w-4 h-4 mr-1" />
+               Belge Türlerini Düzelt
+             </Button>
+             <Button variant="outline" size="sm" onClick={handleFindDuplicates} className="text-xs">
+               <AlertCircle className="w-4 h-4 mr-1" />
+               Çift Kayıtları Bul
+             </Button>
+           </div>
+           <Button variant="outline" size="icon" className="h-8 w-8 md:h-9 md:w-9" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
              {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
            </Button>
            <Select value={selectedBranch} onValueChange={setSelectedBranch}>
-             <SelectTrigger className="w-40 sm:w-52 font-medium text-sm">
+             <SelectTrigger className="w-32 md:w-52 h-8 md:h-9 font-medium text-xs md:text-sm">
                <SelectValue placeholder="Şube seç" />
              </SelectTrigger>
              <SelectContent>

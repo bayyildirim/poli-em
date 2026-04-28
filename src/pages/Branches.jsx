@@ -113,14 +113,14 @@ export default function Branches() {
   );
 
   return (
-    <div className="p-6 space-y-6 max-w-4xl mx-auto">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Şubeler</h1>
-          <p className="text-muted-foreground text-sm mt-1">Şube yönetimi ve klasör yapılandırması</p>
+    <div className="p-3 md:p-6 space-y-4 md:space-y-6 max-w-4xl mx-auto">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="text-lg md:text-2xl font-bold">Şubeler</h1>
+          <p className="text-muted-foreground text-xs md:text-sm mt-0.5 md:mt-1">Şube yönetimi ve klasör yapılandırması</p>
         </div>
-        <Button onClick={() => openModal()}>
-          <Plus className="w-4 h-4 mr-2" /> Şube Ekle
+        <Button size="sm" onClick={() => openModal()}>
+          <Plus className="w-4 h-4 mr-1 md:mr-2" /> <span className="hidden sm:inline">Şube Ekle</span><span className="sm:hidden">Ekle</span>
         </Button>
       </div>
 
@@ -138,32 +138,29 @@ export default function Branches() {
             const failed = branchRecords.filter(r => r.extraction_status === 'failed').length;
             return (
               <Card key={b.id} className="border-0 shadow-sm">
-                <CardContent className="p-5">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${b.is_active !== false ? 'bg-primary/10' : 'bg-muted/50'}`}>
-                        <GitBranch className={`w-5 h-5 ${b.is_active !== false ? 'text-primary' : 'text-muted-foreground'}`} />
+                <CardContent className="p-3 md:p-5">
+                  <div className="flex items-start justify-between mb-3 md:mb-4 gap-2">
+                    <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1">
+                      <div className={`w-9 h-9 md:w-10 md:h-10 rounded-xl flex items-center justify-center shrink-0 ${b.is_active !== false ? 'bg-primary/10' : 'bg-muted/50'}`}>
+                        <GitBranch className={`w-4 h-4 md:w-5 md:h-5 ${b.is_active !== false ? 'text-primary' : 'text-muted-foreground'}`} />
                       </div>
-                      <div>
-                        <p className={`font-semibold ${b.is_active === false ? 'text-muted-foreground line-through' : ''}`}>{b.name}</p>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          {b.code && <p className="text-xs text-muted-foreground">{b.code}</p>}
+                      <div className="min-w-0">
+                        <p className={`font-semibold text-sm md:text-base truncate ${b.is_active === false ? 'text-muted-foreground line-through' : ''}`}>{b.name}</p>
+                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                          {b.code && <p className="text-[10px] md:text-xs text-muted-foreground">{b.code}</p>}
                           {typeof b.extra_quota_percent === 'number' && b.extra_quota_percent !== 0 && (
-                            <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-[10px] px-1.5 py-0 h-4">
-                              Ek Kota +%{b.extra_quota_percent}
+                            <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-[9px] md:text-[10px] px-1 md:px-1.5 py-0 h-4">
+                              +%{b.extra_quota_percent}
                             </Badge>
                           )}
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-2 px-3 py-2 bg-muted/30 rounded-lg">
-                        <span className="text-xs font-medium text-muted-foreground">{b.is_active !== false ? 'Aktif' : 'Pasif'}</span>
-                        <Switch 
-                          checked={b.is_active !== false} 
-                          onCheckedChange={() => toggleActive(b)}
-                        />
-                      </div>
+                    <div className="flex items-center gap-1 md:gap-3 shrink-0">
+                      <Switch 
+                        checked={b.is_active !== false} 
+                        onCheckedChange={() => toggleActive(b)}
+                      />
                       <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openModal(b)}>
                         <Pencil className="w-4 h-4" />
                       </Button>

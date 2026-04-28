@@ -155,13 +155,13 @@ export default function WatcherSetup() {
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
 
   return (
-    <div className="p-6 max-w-3xl mx-auto space-y-6">
+    <div className="p-3 md:p-6 max-w-3xl mx-auto space-y-4 md:space-y-6">
       <div>
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold">Otomatik Klasör İzleme</h1>
-          <Badge variant="secondary">Son sürüm: {watcherVersion}</Badge>
+        <div className="flex items-center gap-2 md:gap-3 flex-wrap">
+          <h1 className="text-lg md:text-2xl font-bold">Otomatik Klasör İzleme</h1>
+          <Badge variant="secondary" className="text-[10px] md:text-xs">Son sürüm: {watcherVersion}</Badge>
         </div>
-        <p className="text-muted-foreground text-sm mt-1">
+        <p className="text-muted-foreground text-xs md:text-sm mt-0.5 md:mt-1">
           Bilgisayarınızdaki klasörleri izleyip yeni PDF'leri otomatik sisteme gönderen scripti kurun
         </p>
       </div>

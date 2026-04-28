@@ -194,11 +194,11 @@ export default function QuotaMatrix() {
   }, [companies, companyFilter, filteredRecords, isAdmin]);
 
   return (
-    <div className="p-2 md:p-3 flex flex-col h-[calc(100vh-52px)] overflow-hidden">
-      <div className="flex items-center gap-2 mb-2 shrink-0 flex-wrap bg-card rounded-lg border border-border px-3 py-2">
-        <div className="flex items-center gap-1.5 mr-2">
+    <div className="p-2 md:p-3 flex flex-col h-[calc(100vh-160px)] md:h-[calc(100vh-52px)] overflow-hidden">
+      <div className="flex items-center gap-1.5 md:gap-2 mb-2 shrink-0 flex-wrap bg-card rounded-lg border border-border px-2 md:px-3 py-1.5 md:py-2">
+        <div className="flex items-center gap-1.5 mr-1 md:mr-2">
           <Grid3X3 className="w-4 h-4 text-primary" />
-          <span className="text-sm font-bold text-foreground">Kota Matrisi</span>
+          <span className="text-xs md:text-sm font-bold text-foreground">Kota Matrisi</span>
         </div>
         <div className="h-5 w-px bg-border hidden sm:block" />
         {(isAdmin || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ') ? (
@@ -246,9 +246,9 @@ export default function QuotaMatrix() {
           </SelectContent>
         </Select>
         <div className="h-5 w-px bg-border hidden sm:block" />
-        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[140px] h-7 text-xs" />
-        <span className="text-xs text-muted-foreground">—</span>
-        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[140px] h-7 text-xs" />
+        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[120px] md:w-[140px] h-7 text-xs" />
+        <span className="text-xs text-muted-foreground hidden sm:inline">—</span>
+        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[120px] md:w-[140px] h-7 text-xs" />
         {!isAdmin && (
           <Button variant="outline" size="sm" className="h-7 text-xs shrink-0 gap-1" onClick={() => setHideCompanyNames(h => !h)}>
             {hideCompanyNames ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}

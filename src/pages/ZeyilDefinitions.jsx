@@ -190,16 +190,16 @@ export default function ZeyilDefinitions() {
   }
 
   return (
-    <div className="p-6 max-w-[1600px] mx-auto">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
+    <div className="p-3 md:p-6 max-w-[1600px] mx-auto">
+      <div className="grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
         <Card className="border-primary/20 bg-primary/5">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-xl">
-              <Tags className="w-5 h-5" />
+          <CardHeader className="p-4 md:p-6">
+            <CardTitle className="flex items-center gap-2 text-base md:text-xl">
+              <Tags className="w-4 h-4 md:w-5 md:h-5" />
               Poliçe/Zeyil Tanımları
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 md:p-6 pt-0 md:pt-0">
             <ZeyilTypeManager zeyilTypes={zeyilTypes} onTypesChange={saveZeyilTypes} />
           </CardContent>
         </Card>

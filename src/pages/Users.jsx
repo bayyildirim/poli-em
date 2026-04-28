@@ -137,14 +137,14 @@ export default function Users() {
   );
 
   return (
-    <div className="p-6 space-y-6 max-w-4xl mx-auto">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Kullanıcılar</h1>
-          <p className="text-muted-foreground text-sm mt-1">Kullanıcı ve yetki yönetimi</p>
+    <div className="p-3 md:p-6 space-y-4 md:space-y-6 max-w-4xl mx-auto">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="text-lg md:text-2xl font-bold">Kullanıcılar</h1>
+          <p className="text-muted-foreground text-xs md:text-sm mt-0.5 md:mt-1">Kullanıcı ve yetki yönetimi</p>
         </div>
-        <Button onClick={() => setShowInvite(true)}>
-          <UserPlus className="w-4 h-4 mr-2" /> Kullanıcı Davet Et
+        <Button size="sm" onClick={() => setShowInvite(true)}>
+          <UserPlus className="w-4 h-4 mr-1 md:mr-2" /> <span className="hidden sm:inline">Kullanıcı Davet Et</span><span className="sm:hidden">Davet</span>
         </Button>
       </div>
 
@@ -192,23 +192,25 @@ export default function Users() {
           const RoleIcon = role.icon;
           return (
             <Card key={u.id} className="border-0 shadow-sm">
-              <CardContent className="p-4 flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+              <CardContent className="p-3 md:p-4 flex items-center gap-2 md:gap-4">
+                <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                   <span className="font-semibold text-primary text-sm">
                     {u.full_name?.[0]?.toUpperCase() || u.email?.[0]?.toUpperCase() || '?'}
                   </span>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium truncate">{u.full_name || 'İsimsiz'}</p>
-                  <p className="text-sm text-muted-foreground truncate">{u.email}</p>
-                  {u.notes && <p className="text-xs text-muted-foreground/70 truncate mt-0.5 italic">{u.notes}</p>}
-                </div>
-                {u.branch_name && (
-                  <Badge variant="outline" className="text-xs shrink-0">{u.branch_name}</Badge>
-                )}
-                <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm text-xs font-medium ${role.color} shrink-0`}>
-                  <RoleIcon className="w-3 h-3" />
-                  {role.label}
+                  <p className="font-medium text-sm md:text-base truncate">{u.full_name || 'İsimsiz'}</p>
+                  <p className="text-xs md:text-sm text-muted-foreground truncate">{u.email}</p>
+                  <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                    {u.branch_name && (
+                      <Badge variant="outline" className="text-[10px] md:text-xs">{u.branch_name}</Badge>
+                    )}
+                    <div className={`inline-flex items-center gap-1 px-1.5 md:px-2.5 py-0.5 md:py-1 rounded-sm text-[10px] md:text-xs font-medium ${role.color}`}>
+                      <RoleIcon className="w-3 h-3" />
+                      {role.label}
+                    </div>
+                  </div>
+                  {u.notes && <p className="text-[10px] md:text-xs text-muted-foreground/70 truncate mt-0.5 italic">{u.notes}</p>}
                 </div>
                 <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => openEdit(u)}>
                   <Pencil className="w-4 h-4" />

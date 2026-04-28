@@ -17,6 +17,7 @@ import UploadModal from '@/components/UploadModal';
 import { findSuspiciousZeyilRecords } from '@/lib/policyZeyilAudit';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
+import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
 
 const STATUS_CONFIG = {
   completed: { label: 'Ok', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
@@ -1475,7 +1476,48 @@ export default function Policies() {
           </div>
         )}
 
-        <div className="overflow-x-auto rounded-md border border-slate-200">
+        {/* Mobile card view */}
+        <div className="md:hidden p-2 space-y-2">
+          {loading ? (
+            <div className="py-16 text-center text-muted-foreground">
+              <Loader2 className="w-8 h-8 animate-spin mx-auto mb-3 text-primary" />
+              <p className="text-sm">Veriler yükleniyor...</p>
+            </div>
+          ) : filteredAndSorted.length === 0 ? (
+            <div className="py-16 text-center text-muted-foreground">
+              <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
+              <p className="text-sm">Kayıt bulunamadı</p>
+            </div>
+          ) : (
+            filteredAndSorted.map(r => (
+              <MobilePolicyCard
+                key={r.id}
+                record={r}
+                isSelected={selectedIds.has(r.id)}
+                isSuspicious={suspiciousZeyilIds.has(r.id)}
+                onToggleSelect={(id) => {
+                  setSelectedIds(prev => {
+                    const next = new Set(prev);
+                    if (next.has(id)) next.delete(id); else next.add(id);
+                    return next;
+                  });
+                }}
+                onView={setSelectedRecord}
+                onRetry={handleRetry}
+                onDelete={setRecordToDelete}
+                getPrimTRY={getPrimTRY}
+                formatWholeNumber={formatWholeNumber}
+                user={user}
+                processingIds={processingIds}
+                typeGroups={typeGroups}
+                getPolicyTypeTextClass={getPolicyTypeTextClass}
+              />
+            ))
+          )}
+        </div>
+
+        {/* Desktop table view */}
+        <div className="hidden md:block overflow-x-auto rounded-md border border-slate-200">
           <table className="w-full text-[10px] md:text-[11px] lg:text-xs policies-table" style={{ tableLayout: 'fixed' }}>
             <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
               <tr>

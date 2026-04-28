@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.04.26-1'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.04.28-1'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -586,11 +586,15 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
             clear_failed_file(cached_path)
         save_scan_cache(updated_cache)
 
+    # Reverse-sync ve cache-verify orphan kontrolü için kullanılan değişkenleri önceden tanımla
+    # (is_initial False olduğunda da aşağıda referans verildiği için UnboundLocalError'u önler)
+    server_files_with_folders = []
+    disk_file_names = set()
+
     # TERS SENKRONIZASYON: Sunucudaki dosyaları çek, diskte olmayanları tespit et
     # Bu adım watcher kapalıyken silinen dosyaları yakalar
     # Sadece ilk başlangıç taramasında çalışır (periyodik taramada çalışmaz)
     if is_initial:
-        disk_file_names = set()
         for pdf in all_pdfs:
             disk_file_names.add(normalize_filename(to_upper_pdf_name(str(pdf))))
 

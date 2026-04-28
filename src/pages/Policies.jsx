@@ -991,7 +991,7 @@ export default function Policies() {
             </Button>
           )}
           <Select value={String(pageSize)} onValueChange={(val) => setPageSize(Number(val))}>
-            <SelectTrigger className="w-32">
+            <SelectTrigger className="w-24 md:w-32 h-8 md:h-9 text-xs md:text-sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1002,11 +1002,11 @@ export default function Policies() {
               <SelectItem value="1000">1000 kayıt</SelectItem>
             </SelectContent>
           </Select>
-          <Button variant="outline" size="sm" onClick={handleCleanupDuplicates} disabled={cleanupDupLoading} className="text-xs border-orange-200 text-orange-700 hover:bg-orange-50">
+          <Button variant="outline" size="sm" onClick={handleCleanupDuplicates} disabled={cleanupDupLoading} className="hidden md:inline-flex text-xs border-orange-200 text-orange-700 hover:bg-orange-50">
             {cleanupDupLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Zap className="w-4 h-4 mr-1" />}
             Duplicates Temizle
           </Button>
-          <div className="flex items-center gap-2">
+          <div className="hidden md:flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => handleBackfillFolders('reset')} disabled={backfillLoading} className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
               {backfillLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-1" />}
               Klasörleri Sıfırla
@@ -1121,19 +1121,19 @@ export default function Policies() {
 
       {/* Filters & Column Manager */}
       <Card className="border-0 shadow-sm">
-        <CardContent className="p-4">
-          <div className="flex flex-wrap gap-3 items-end">
-            <div className="relative flex-1 min-w-48">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <CardContent className="p-2 md:p-4">
+          <div className="flex flex-wrap gap-1.5 md:gap-3 items-end">
+            <div className="relative flex-1 min-w-[140px] md:min-w-48">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 md:w-4 md:h-4 text-muted-foreground" />
               <Input
                 placeholder="Ara..."
-                className="pl-9"
+                className="pl-8 md:pl-9 h-8 md:h-9 text-xs md:text-sm"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
               />
             </div>
             <Select value={filterYear} onValueChange={setFilterYear}>
-             <SelectTrigger className="w-28">
+             <SelectTrigger className="w-[88px] md:w-28 h-8 md:h-9 text-xs md:text-sm">
                <SelectValue placeholder="Yıl" />
              </SelectTrigger>
              <SelectContent>
@@ -1142,7 +1142,7 @@ export default function Policies() {
              </SelectContent>
             </Select>
             <Select value={filterMonth} onValueChange={setFilterMonth}>
-             <SelectTrigger className="w-32">
+             <SelectTrigger className="w-[100px] md:w-32 h-8 md:h-9 text-xs md:text-sm">
                <SelectValue placeholder="Ay" />
              </SelectTrigger>
              <SelectContent>
@@ -1151,7 +1151,7 @@ export default function Policies() {
              </SelectContent>
             </Select>
             <Select value={filterDateField} onValueChange={setFilterDateField}>
-               <SelectTrigger className="w-36">
+               <SelectTrigger className="w-[120px] md:w-36 h-8 md:h-9 text-xs md:text-sm">
                  <SelectValue />
                </SelectTrigger>
                <SelectContent>
@@ -1164,7 +1164,7 @@ export default function Policies() {
                const [start, end] = getDateRange(val);
                applyDateRange(start, end);
              }}>
-               <SelectTrigger className="w-40">
+               <SelectTrigger className="w-[120px] md:w-40 h-8 md:h-9 text-xs md:text-sm">
                  <SelectValue placeholder="Tarih Aralığı" />
                </SelectTrigger>
                <SelectContent>
@@ -1177,7 +1177,7 @@ export default function Policies() {
                </SelectContent>
              </Select>
             <Select value={filterBranch} onValueChange={setFilterBranch}>
-              <SelectTrigger className="w-40">
+              <SelectTrigger className="w-[110px] md:w-40 h-8 md:h-9 text-xs md:text-sm">
                 <SelectValue placeholder="Şube" />
               </SelectTrigger>
               <SelectContent>
@@ -1197,7 +1197,7 @@ export default function Policies() {
                 </SelectContent>
                 </Select>
                 <Select value={filterFolder} onValueChange={setFilterFolder}>
-                <SelectTrigger className="w-44">
+                <SelectTrigger className="w-[120px] md:w-44 h-8 md:h-9 text-xs md:text-sm">
                  <SelectValue placeholder="Klasör" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1207,7 +1207,7 @@ export default function Policies() {
               </SelectContent>
             </Select>
             <Select value={filterCompany} onValueChange={setFilterCompany}>
-              <SelectTrigger className="w-44">
+              <SelectTrigger className="w-[120px] md:w-44 h-8 md:h-9 text-xs md:text-sm">
                 <SelectValue placeholder="Şirket" />
               </SelectTrigger>
               <SelectContent>
@@ -1226,7 +1226,7 @@ export default function Policies() {
               </SelectContent>
             </Select>
             <Select value={filterType} onValueChange={setFilterType}>
-              <SelectTrigger className="w-44">
+              <SelectTrigger className="w-[120px] md:w-44 h-8 md:h-9 text-xs md:text-sm">
                 <SelectValue placeholder="Ana Tür" />
               </SelectTrigger>
               <SelectContent className="max-h-[28rem]">
@@ -1257,7 +1257,7 @@ export default function Policies() {
               </SelectContent>
             </Select>
             <Select value={filterDocumentType} onValueChange={setFilterDocumentType}>
-              <SelectTrigger className="w-36">
+              <SelectTrigger className="w-[100px] md:w-36 h-8 md:h-9 text-xs md:text-sm">
                 <SelectValue placeholder="Poliçe" />
               </SelectTrigger>
               <SelectContent>
@@ -1268,7 +1268,7 @@ export default function Policies() {
               </SelectContent>
             </Select>
             <Select value={filterZeyil} onValueChange={setFilterZeyil}>
-              <SelectTrigger className="w-44">
+              <SelectTrigger className="w-[110px] md:w-44 h-8 md:h-9 text-xs md:text-sm">
                 <SelectValue placeholder="Zeyil" />
               </SelectTrigger>
               <SelectContent>
@@ -1282,7 +1282,7 @@ export default function Policies() {
               </SelectContent>
             </Select>
             <Select value={filterZeyilNo} onValueChange={setFilterZeyilNo}>
-              <SelectTrigger className="w-32">
+              <SelectTrigger className="w-[90px] md:w-32 h-8 md:h-9 text-xs md:text-sm">
                 <SelectValue placeholder="Z.No" />
               </SelectTrigger>
               <SelectContent>
@@ -1312,14 +1312,14 @@ export default function Policies() {
                 setFilterDateField('created');
                 setFilterDatePreset('all');
               }}
-              className="gap-1 text-xs border-slate-300 text-slate-600 hover:bg-slate-100"
+              className="gap-1 text-xs h-8 md:h-9 border-slate-300 text-slate-600 hover:bg-slate-100"
               title="Tüm filtreleri sıfırla"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Sıfırla
             </Button>
             <Select value={filterStatus} onValueChange={setFilterStatus}>
-               <SelectTrigger className="w-40">
+               <SelectTrigger className="w-[110px] md:w-40 h-8 md:h-9 text-xs md:text-sm">
                  <SelectValue placeholder="Durum" />
                </SelectTrigger>
                <SelectContent>

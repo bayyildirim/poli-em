@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.04.28-1'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.04.29-1'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -388,8 +388,20 @@ class PDFEventHandler(FileSystemEventHandler):
             if self.last_processed_signature.get(normalized_file_path) == current_signature:
                 return
 
+            # CACHE KONTROLÜ: Dosya zaten cache'de aynı imza ile varsa yüklemeye gerek yok
+            # Bu, watcher başlangıcında modified event'lerinin gereksiz yüklemeye yol açmasını önler
+            scan_cache = load_scan_cache()
+            if scan_cache.get(normalized_file_path) == current_signature:
+                print(f"[SKIP] Cache'de mevcut, yükleme atlandı: {os.path.basename(normalized_file_path)}", flush=True)
+                self.last_processed_signature[normalized_file_path] = current_signature
+                return
+
             if upload_pdf_file(normalized_file_path, self.branch_id, self.branch_name):
                 self.last_processed_signature[normalized_file_path] = current_signature
+                # Yükleme başarılı, cache'e ekle
+                scan_cache = load_scan_cache()
+                scan_cache[normalized_file_path] = current_signature
+                save_scan_cache(scan_cache)
         finally:
             self.processing.discard(normalized_file_path)
 

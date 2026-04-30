@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import WatcherSyncProgress from '@/components/WatcherSyncProgress';
+import DiskDuplicatesPanel from '@/components/watcher/DiskDuplicatesPanel';
 
 const Step = ({ number, title, children }) => (
   <div className="flex gap-4">
@@ -311,6 +312,8 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
           <WatcherSyncProgress syncResult={syncResult} isLoading={syncLoading} />
         </CardContent>
       </Card>
+
+      <DiskDuplicatesPanel />
 
     </div>
   );

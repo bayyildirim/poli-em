@@ -65,8 +65,18 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Aynı poliçe_no + zeyil_no + company_id sahip ama farklı file_name'li grupları bul
-    const groups = new Map(); // key: "policeNo|zeyilNo|companyId" -> [records]
+    // Yardımcı fonksiyon: kayıt -> file dto
+    const toFileDto = (r) => ({
+      id: r.id,
+      file_name: r.file_name,
+      branch_name: r.branch_name || '',
+      folder_path: r.folder_path || '',
+      created_date: r.created_date,
+      extraction_status: r.extraction_status,
+    });
+
+    // 1) ÇİFT KAYIT: Aynı şirket + poliçe_no + zeyil_no
+    const policyGroups = new Map();
     for (const r of records) {
       const policeNo = String(r.extracted_data?.police_no || '').trim();
       const zeyilNo = String(r.extracted_data?.zeyil_no ?? '').trim();
@@ -74,37 +84,49 @@ Deno.serve(async (req) => {
       if (!policeNo || !companyId) continue;
 
       const key = `${policeNo}|${zeyilNo}|${companyId}`;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(r);
+      if (!policyGroups.has(key)) policyGroups.set(key, []);
+      policyGroups.get(key).push(r);
     }
 
-    // Sadece 2+ kaydı olan ve farklı file_name'li grupları al
-    const duplicateGroups = [];
-    for (const [key, recs] of groups.entries()) {
+    const duplicateRecordGroups = [];
+    for (const [key, recs] of policyGroups.entries()) {
       if (recs.length < 2) continue;
-      const fileNames = new Set(recs.map(r => (r.file_name || '').trim().toUpperCase()));
-      if (fileNames.size < 2) continue; // Aynı isimli dosyalar — gerçek duplikat değil
-
       const [policeNo, zeyilNo, companyId] = key.split('|');
-      duplicateGroups.push({
+      duplicateRecordGroups.push({
         police_no: policeNo,
         zeyil_no: zeyilNo,
         company_id: companyId,
         company_name: recs[0].company_name || '',
         sigortali: recs[0].extracted_data?.adi_soyadi || recs[0].extracted_data?.sigortali_adi || '',
-        files: recs.map(r => ({
-          id: r.id,
-          file_name: r.file_name,
-          branch_name: r.branch_name || '',
-          folder_path: r.folder_path || '',
-          created_date: r.created_date,
-          extraction_status: r.extraction_status,
-        })).sort((a, b) => new Date(b.created_date) - new Date(a.created_date)),
+        files: recs.map(toFileDto).sort((a, b) => new Date(b.created_date) - new Date(a.created_date)),
       });
     }
+    duplicateRecordGroups.sort((a, b) => {
+      const aMax = Math.max(...a.files.map(f => new Date(f.created_date).getTime()));
+      const bMax = Math.max(...b.files.map(f => new Date(f.created_date).getTime()));
+      return bMax - aMax;
+    });
 
-    // En yeni grupları üste
-    duplicateGroups.sort((a, b) => {
+    // 2) AYNI DOSYA İSMİ: Aynı file_name birden çok kayıtta (sistem sorunu)
+    const fileNameGroups = new Map();
+    for (const r of records) {
+      const fileName = String(r.file_name || '').trim().toUpperCase();
+      if (!fileName) continue;
+      if (!fileNameGroups.has(fileName)) fileNameGroups.set(fileName, []);
+      fileNameGroups.get(fileName).push(r);
+    }
+
+    const sameFileNameGroups = [];
+    for (const [fileName, recs] of fileNameGroups.entries()) {
+      if (recs.length < 2) continue;
+      sameFileNameGroups.push({
+        file_name: fileName,
+        company_name: recs[0].company_name || '',
+        sigortali: recs[0].extracted_data?.adi_soyadi || recs[0].extracted_data?.sigortali_adi || '',
+        files: recs.map(toFileDto).sort((a, b) => new Date(b.created_date) - new Date(a.created_date)),
+      });
+    }
+    sameFileNameGroups.sort((a, b) => {
       const aMax = Math.max(...a.files.map(f => new Date(f.created_date).getTime()));
       const bMax = Math.max(...b.files.map(f => new Date(f.created_date).getTime()));
       return bMax - aMax;
@@ -113,9 +135,14 @@ Deno.serve(async (req) => {
     return Response.json({
       success: true,
       total_records: records.length,
-      duplicate_group_count: duplicateGroups.length,
-      total_duplicate_files: duplicateGroups.reduce((sum, g) => sum + g.files.length, 0),
-      groups: duplicateGroups,
+      // Çift kayıt (gerçek duplikat)
+      duplicate_record_count: duplicateRecordGroups.length,
+      duplicate_record_files: duplicateRecordGroups.reduce((sum, g) => sum + g.files.length, 0),
+      duplicate_records: duplicateRecordGroups,
+      // Aynı dosya ismi (sistem sorunu)
+      same_filename_count: sameFileNameGroups.length,
+      same_filename_files: sameFileNameGroups.reduce((sum, g) => sum + g.files.length, 0),
+      same_filename_groups: sameFileNameGroups,
     });
   } catch (error) {
     console.error('findDiskDuplicatesByPolicyNo error:', error.message);

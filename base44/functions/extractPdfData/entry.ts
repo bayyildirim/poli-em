@@ -10,7 +10,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'police_no', label: 'Poliçe No', type: 'text', extraction_hint: 'Poliçe numarası. SADECE rakamları döndür, boşluk ve tire ekleme. Örnek: "18837816" (doğru), "18837816 4" (yanlış), "188-378-16" (yanlış).', is_required: false },
   { key: 'plaka', label: 'Plaka', type: 'text', extraction_hint: 'Araç plakası. Standart Türk plaka formatında döndür: "İL HARF SAYI" şeklinde, örn: "16 CDE 60", "34 ABC 123". Maskeleme yapma, PDF\'de ne yazıyorsa aynen al.', is_required: false },
   { key: 'arac_plaka', label: 'Araç Plakası', type: 'text', extraction_hint: 'Araç plakası. Standart Türk plaka formatında döndür: "İL HARF SAYI" şeklinde, örn: "16 CDE 60", "34 ABC 123". Maskeleme yapma, PDF\'de ne yazıyorsa aynen al.', is_required: false },
-  { key: 'zeyil_no', label: 'Zeyil No', type: 'text', extraction_hint: 'Zeyilname numarası. Belgede "Zeyil No", "Zeyilname No", "Ek No" gibi etiketlerde aranır. Normal ana poliçelerde "0" döndür. ÖNEMLİ: Eğer zeyil_no açıkça "0" yazıyorsa bu belge zeyil değil, ana poliçedir. Zeyil belgelerinde zeyil numarası 1\'den başlar, 0 olamaz. Bulamazsan null döndür.', is_required: false },
+  { key: 'zeyil_no', label: 'Zeyil No', type: 'text', extraction_hint: 'Zeyilname numarası. Belgede "Zeyil No", "Zeyilname No", "Ek No" gibi etiketlerde aranır. KRİTİK KURAL: Eğer belge bir POLİÇE değilse (yani iptal, zeyil, tecdit, plaka değişikliği, satış, daini mürtein vb. ise) zeyil_no KESİNLİKLE 0 olamaz, en az 1 olmalıdır. Belgede zeyil/iptal/değişiklik kelimesi geçiyorsa ve zeyil numarası bulamıyorsan null döndür — KESİNLİKLE 0 yazma. Sadece ana poliçelerde "0" yazılabilir veya boş bırakılır.', is_required: false },
   { key: 'prim', label: 'Prim', type: 'currency', extraction_hint: 'Sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
   { key: 'brüt_prim', label: 'Brüt Prim', type: 'currency', extraction_hint: 'Brüt sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
   { key: 'prim_tutarı', label: 'Prim Tutarı', type: 'currency', extraction_hint: 'Sigorta primi tutarı. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al.', is_required: false },
@@ -60,10 +60,13 @@ const hasMeaningfulValue = (value, key = null) => {
   if (typeof value === 'string') {
     const trimmed = value.trim();
     if (trimmed === '') return false;
-    // zeyil_no için "-", boşluk gibi değerleri anlamsız say, ama "0" geçerli
+    // zeyil_no için "-", boşluk gibi değerleri anlamsız say
+    // ÖNEMLİ: "0" da geçersiz — çünkü ana poliçede zeyil_no boş olur, zeyil belgelerde 1+ olur
     if (key === 'zeyil_no') {
       const normalized = trimmed.replace(/[\s\-–—_.\/\\]+/g, '');
-      return normalized.length > 0;
+      if (normalized.length === 0) return false;
+      if (normalized === '0') return false;
+      return true;
     }
     return true;
   }
@@ -1077,12 +1080,15 @@ Kurallar:
         normalizedData['tanzim_tarihi'] = combBaslangicValue;
       }
 
-      // Zeyil_no "0" → Poliçe
+      // Zeyil_no "0" + belge zeyil işaretli → zeyil_no'yu temizle (REQUIRED kontrolü yakalasın, failed olsun)
+      // ESKİ MANTIK YANLIŞTI: zeyil_no=0 görünce belgeyi otomatik Poliçe yapıyorduk — ama bu AI extraction hatasını gizliyordu.
+      // YENİ: belge zeyil görünüyorsa zeyil_no=0 ASLA olamaz, geçersiz say ki failed olsun ve manuel düzeltilebilsin.
       const combZeyilNoVal = String(normalizedData.zeyil_no || '').trim();
       const combCurrentPoliceZeyilNorm = normalizeText(normalizedData.police_zeyil_adi);
       const combIsMarkedAsZeyil = normalizedData.police_zeyil_adi && !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(combCurrentPoliceZeyilNorm);
-      if (combIsMarkedAsZeyil && combZeyilNoVal === '0') {
-        normalizedData.police_zeyil_adi = 'Poliçe';
+      if (combIsMarkedAsZeyil && (combZeyilNoVal === '0' || combZeyilNoVal === '')) {
+        delete normalizedData.zeyil_no;
+        console.log('[ZEYIL VALIDATION] Belge zeyil ama zeyil_no=0/boş → zeyil_no silindi, failed olarak işaretlenecek');
       }
 
       // police_zeyil_adi null fallback
@@ -1754,10 +1760,11 @@ Kurallar:
     const isCurrentlyMarkedAsZeyil = normalizedData.police_zeyil_adi && 
       !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(currentPoliceZeyilNorm);
     
-    if (isCurrentlyMarkedAsZeyil && zeyilNoVal === '0') {
-      // PDF'de zeyil_no açıkça 0 yazıyorsa bu ana poliçedir
-      normalizedData.police_zeyil_adi = 'Poliçe';
-      console.log('[ZEYIL_NO→POLİÇE] Zeyil_no açıkça 0, belge ana poliçe olarak düzeltildi');
+    if (isCurrentlyMarkedAsZeyil && (zeyilNoVal === '0' || zeyilNoVal === '')) {
+      // ESKİ MANTIK: zeyil_no=0 görünce belge Poliçe sayılıyordu — yanlış, AI hatasını gizliyordu.
+      // YENİ: belge zeyil işaretli ve zeyil_no=0/boş ise zeyil_no'yu sil, REQUIRED kontrolü yakalayıp failed yapsın.
+      delete normalizedData.zeyil_no;
+      console.log('[ZEYIL VALIDATION] Belge zeyil ama zeyil_no=0/boş → zeyil_no silindi, failed olacak');
     }
 
     // police_zeyil_adi hâlâ null ise fallback: "Poliçe" ata (belge türünün boş kalmasını engelle)

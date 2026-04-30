@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const STANDARD_EXTRACTION_FIELDS = [
-  { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil Adı', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi? Eğer normal poliçe ise "Poliçe" yaz. Belgede "Ek Açıklama", "Zeyil Konusu", "Zeyil Açıklaması", "Değişiklik Konusu" gibi alanlarda ne zeyili olduğu hakkında ipuçları olabilir — bunlara mutlaka bak. Eğer belgede "Sigortalının Değişmesi Nedeniyle İptal", "Devirden Dolayı Fesih" veya araç satışı kaynaklı iptal geçiyorsa kesinlikle "Satış" yaz. Sadece standart bir iptal ise "İptal" yaz. Eğer plaka değişikliği ise "Plaka Değişikliği" yaz. Adres değişikliği/güncelleme ise "Adres Değişikliği", bedel artışı/değişikliği ise "Bedel Değişikliği", bilgi değişikliği/güncelleme ise "Bilgi Değişikliği" yaz. Diğer türler için ne olduğunu kısaca yaz.', is_required: false },
+  { key: 'police_zeyil_adi', label: 'Poliçe/Zeyil Adı', type: 'text', extraction_hint: 'Bu belge normal bir poliçe mi, yoksa zeyilname/ek belge mi? KRİTİK: Belgede "Yenileme No" alanı dolu ise (boş veya 0 değilse) bu belge bir YENİLENMİŞ ANA POLİÇEDİR — kesinlikle "Poliçe" yaz, asla zeyil olarak işaretleme. Eğer normal poliçe ise "Poliçe" yaz. Belgede "Ek Açıklama", "Zeyil Konusu", "Zeyil Açıklaması", "Değişiklik Konusu" gibi alanlarda ne zeyili olduğu hakkında ipuçları olabilir — bunlara mutlaka bak. Eğer belgede "Sigortalının Değişmesi Nedeniyle İptal", "Devirden Dolayı Fesih" veya araç satışı kaynaklı iptal geçiyorsa kesinlikle "Satış" yaz. Sadece standart bir iptal ise "İptal" yaz. Eğer plaka değişikliği ise "Plaka Değişikliği" yaz. Adres değişikliği/güncelleme ise "Adres Değişikliği", bedel artışı/değişikliği ise "Bedel Değişikliği", bilgi değişikliği/güncelleme ise "Bilgi Değişikliği" yaz. Diğer türler için ne olduğunu kısaca yaz.', is_required: false },
   { key: 'zeyil_konusu', label: 'Zeyil Konusu', type: 'text', extraction_hint: 'Belgede "Zeyil Konusu", "Zeyilname Konusu", "Zeyil Nedeni", "Değişiklik Konusu", "Zeyil Açıklaması", "Ek Açıklama", "Açıklama", "Değişiklik Sebebi", "İşlem Açıklaması" gibi etiketlerde yazanı aynen al. Bu alandaki bilgi zeyilin ne türü olduğunu anlamaya yardımcı olur (ör: "Adres güncelleme", "Plaka değişikliği", "İptal talebi" vb.). Eğer belgede böyle bir alan yoksa null döndür. Bu alan police_zeyil_adi\'ndan farklıdır — burada zeyilin detaylı sebebi/açıklaması yazılır.', is_required: false },
   { key: 'tanzim_tarihi', label: 'Tanzim Tarihi', type: 'date', extraction_hint: 'Poliçenin tanzim/düzenlenme tarihi. DİKKAT: Bu tarih, başlangıç tarihinden FARKLI olabilir! Tanzim tarihi = poliçenin yazıldığı/düzenlendiği gün. Başlangıç tarihi = sigortanın yürürlüğe girdiği gün. Bunları KARISTIRMA. Şu sırayla ara: 1) Belgede "Tanzim Tarihi", "Düzenleme Tarihi" etiketli alan varsa o tarihi al. 2) Yoksa belgede "İşbu Poliçe ... tarihinde ... tanzim edilmiştir" veya "İşbu Poliçe ... tarihinde ... tanzim ve imza edilmiştir" cümlesini bul — genellikle belgenin alt kısmındadır. O cümledeki tarihi al. ÖNEMLİ: Bu cümlede geçen tarih ile "Başlangıç Tarihi" veya "Sigorta Başlangıcı" farklı olabilir — karıştırma, cümledeki tarihi al. 3) Hiçbiri yoksa başlangıç tarihini yaz. Kesinlikle null döndürme.', is_required: true },
   { key: 'baslangic_tarihi', label: 'Başlangıç Tarihi', type: 'date', extraction_hint: 'Sigorta koruma döneminin başlangıç tarihi. "Başlangıç Tarihi", "Sigorta Başlangıcı", "Yürürlük Tarihi" gibi etiketlerde geçer. DİKKAT: Bu tarih tanzim tarihinden (belgenin düzenlendiği gün) FARKLI olabilir. İkisini karıştırma.', is_required: false },
@@ -331,9 +331,14 @@ const normalizeExistingExtractedData = (data = {}) => {
   const sigortaliValue = getExistingFieldValue(normalized, 'sigortali_adi');
   const adiSoyadiValue = getExistingFieldValue(normalized, 'adi_soyadi');
 
+  // Yenileme No varlığı kontrolü — varsa belge ana poliçedir (yenilenmiş), zeyil değil
+  const hadYenilemeNo = ['yenileme_no', 'yenileme', 'yenilemeno'].some(k => hasMeaningfulValue(normalized[k]));
+
   POLICY_NUMBER_KEYS.forEach((key) => {
     if (key !== 'police_no') delete normalized[key];
   });
+
+  if (hadYenilemeNo) normalized._had_yenileme_no = true;
 
   if (hasMeaningfulValue(policeNoValue)) normalized.police_no = normalizePoliceNo(policeNoValue);
   // Tanzim tarihi: eşdeğer alanlardan (düzenleme_tarihi vb.) değer varsa tanzim_tarihi'ye kopyala
@@ -1080,6 +1085,14 @@ Kurallar:
         normalizedData['tanzim_tarihi'] = combBaslangicValue;
       }
 
+      // Yenileme No varsa belge ana poliçedir (yenilenmiş poliçe), zeyil değil
+      if (normalizedData._had_yenileme_no) {
+        normalizedData.police_zeyil_adi = 'Poliçe';
+        delete normalizedData.zeyil_no;
+        console.log('[YENILEME] Yenileme No mevcut → belge "Poliçe" olarak işaretlendi');
+      }
+      delete normalizedData._had_yenileme_no;
+
       // Zeyil_no "0" + belge zeyil işaretli → zeyil_no'yu temizle (REQUIRED kontrolü yakalasın, failed olsun)
       // ESKİ MANTIK YANLIŞTI: zeyil_no=0 görünce belgeyi otomatik Poliçe yapıyorduk — ama bu AI extraction hatasını gizliyordu.
       // YENİ: belge zeyil görünüyorsa zeyil_no=0 ASLA olamaz, geçersiz say ki failed olsun ve manuel düzeltilebilsin.
@@ -1753,6 +1766,14 @@ Kurallar:
       }
     }
     const latestRecordBeforeComplete = record;
+
+    // Yenileme No varsa belge ana poliçedir (yenilenmiş poliçe), zeyil değil
+    if (normalizedData._had_yenileme_no) {
+      normalizedData.police_zeyil_adi = 'Poliçe';
+      delete normalizedData.zeyil_no;
+      console.log('[YENILEME] Yenileme No mevcut → belge "Poliçe" olarak işaretlendi');
+    }
+    delete normalizedData._had_yenileme_no;
 
     // Zeyil_no açıkça "0" ise bu ana poliçedir, zeyil değildir → Poliçe olarak işaretle
     const zeyilNoVal = String(normalizedData.zeyil_no || '').trim();

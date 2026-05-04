@@ -134,14 +134,12 @@ export default function TemplateConsistency() {
                             setMergeResult(null);
                             
                             toast.info('Şablonlar birleştiriliyor...');
-                            base44.functions.invoke('consolidateTemplatesByDescription', {}).then(res => {
+                            base44.functions.invoke('mergeTemplatesForIssue', {
+                              company_id: issue.company_id,
+                              description: issue.description
+                            }).then(res => {
                               setMergeProgress(100);
-                              setMergeResult({
-                                success: true,
-                                merged: res.data?.templates_consolidated || 0,
-                                updated_records: res.data?.templates_consolidated || 0,
-                                keep_template: 'Birleştirilen'
-                              });
+                              setMergeResult(res.data);
                               setTimeout(() => {
                                 setMergeProgress(null);
                                 loadValidation();

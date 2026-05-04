@@ -942,8 +942,17 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 if (record.company_id) {
                   try {
                     const allTemplates = await base44.entities.PolicyTemplate.filter({ company_id: record.company_id });
-                    
-                    const uniqueTemplates = Array.from(new Map((allTemplates || []).map(t => [t.template_number || t.id, t])).values());
+                    const policyTypeName = record.policy_type_name || policyTypes.find(p => p.id === record.policy_type_id)?.name;
+                    const normTypeName = policyTypeName ? String(policyTypeName).trim().toLocaleLowerCase('tr-TR') : null;
+
+                    const filtered = normTypeName
+                      ? (allTemplates || []).filter(t => {
+                          const tTypeName = t.policy_type_name ? String(t.policy_type_name).trim().toLocaleLowerCase('tr-TR') : null;
+                          return tTypeName === normTypeName || t.policy_type_id === record.policy_type_id || t.template_number === record.used_template_number;
+                        })
+                      : (allTemplates || []);
+
+                    const uniqueTemplates = Array.from(new Map(filtered.map(t => [t.template_number || t.id, t])).values());
                     setCompanyTemplates(uniqueTemplates.sort((a, b) => {
                       if (record.used_template_number) {
                         if (a.template_number === record.used_template_number) return -1;

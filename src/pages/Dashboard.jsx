@@ -802,7 +802,7 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm overflow-hidden col-span-2 lg:col-span-1">
+        <Card className="border-0 shadow-sm overflow-hidden">
           <CardContent className="p-3 md:p-5 relative">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-indigo-500" />
             <div className="flex items-start justify-between pt-1">

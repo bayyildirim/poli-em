@@ -71,7 +71,10 @@ Deno.serve(async (req) => {
     for (const record of allRecords) {
       const data = record.extracted_data || {};
       const policeNo = normalizePoliceNo(data.police_no || data.policeno || data.yenileme_no || data.ürün_no);
-      const zeyilNo = normalizePoliceNo(data.zeyil_no);
+      let zeyilNo = normalizePoliceNo(data.zeyil_no);
+      if (!zeyilNo || zeyilNo === '0' || zeyilNo === '00' || zeyilNo === 'no-zeyil') {
+        zeyilNo = '0';
+      }
       const prim = normalizePrim(data['brüt_prim'] || data['brut_prim']);
       const companyId = (record.company_id || '').trim();
 

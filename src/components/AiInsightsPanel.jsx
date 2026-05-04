@@ -3,16 +3,32 @@ import { BrainCircuit, AlertTriangle, Info, CheckCircle, Shield, FileText, Searc
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 import { toast } from 'sonner';
 
+// AI yorumlarından PDF'te aranabilir anahtar bir ifade çıkar
 function getSearchChunk(text) {
   const clean = String(text || '').replace(/^[-•●]\s*/, '').trim();
-  if (clean.length <= 80) return clean;
-  const words = clean.split(/\s+/);
-  let result = '';
-  for (const w of words) {
-    if (result.length + w.length + 1 > 80) break;
-    result += (result ? ' ' : '') + w;
+
+  // 1) Tırnak içindeki ifadeleri tercih et (genellikle PDF'ten alıntı)
+  const quoted = clean.match(/[""''"']([^""''"']{4,80})[""''"']/);
+  if (quoted) return quoted[1].trim();
+
+  // 2) Yüzde / tutar gibi sayısal ifadeleri çevreleyen kelimelerle al
+  const pctMatch = clean.match(/([%‰]\s*\d+([.,]\d+)?|\d+([.,]\d+)?\s*[%‰])/);
+  if (pctMatch) {
+    const idx = clean.indexOf(pctMatch[0]);
+    // Sayının etrafındaki ~50 karakteri al
+    const start = Math.max(0, idx - 25);
+    const end = Math.min(clean.length, idx + pctMatch[0].length + 25);
+    return clean.slice(start, end).trim();
   }
-  return result || clean.slice(0, 80);
+
+  // 3) "Klozu", "Teminatı", "Muafiyet" gibi anahtar terimlerin etrafını al
+  const keywordMatch = clean.match(/([A-ZÇĞİÖŞÜ][a-zçğıöşü]+\s+(Klozu|Teminat[ıi]|Muafiyet[i]?|Şart[ıı]?|İndirim[i]?))/);
+  if (keywordMatch) return keywordMatch[1].trim();
+
+  // 4) Çok uzunsa ilk anlamlı 6-8 kelimeyi al (yorumun başı genelde konuyu içerir)
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length <= 8) return clean.slice(0, 80);
+  return words.slice(0, 6).join(' ');
 }
 
 function handleInsightClick(text, onSearchInPdf) {
@@ -21,7 +37,7 @@ function handleInsightClick(text, onSearchInPdf) {
     onSearchInPdf(searchText);
   } else {
     navigator.clipboard.writeText(searchText).then(() => {
-      toast.success('Panoya kopyalandı', { duration: 2000 });
+      toast.success('Panoya kopyalandı: "' + searchText + '"', { duration: 2500 });
     }).catch(() => {});
   }
 }

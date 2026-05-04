@@ -937,9 +937,14 @@ export default function Companies() {
                                     <div className="flex items-center justify-between gap-2 flex-wrap">
                                       <p className={`font-medium text-sm break-words ${isComplete ? 'text-green-900' : 'text-red-900'}`}>{template.policy_type_name}</p>
                                       {template.template_number && (
-                                        <span className={`inline-flex items-center rounded-sm border px-2.5 py-0.5 text-xs font-semibold ${isComplete ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
-                                          {template.template_number}
-                                        </span>
+                                        <div className="flex items-center gap-1 flex-wrap justify-end">
+                                          <span className={`inline-flex items-center rounded-sm border px-2.5 py-0.5 text-xs font-semibold ${isComplete ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
+                                            {template.template_number}
+                                          </span>
+                                          <span className="inline-flex items-center rounded-sm border border-slate-300 bg-white/70 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                            {policyRecords.filter(record => record.used_template_number === template.template_number).length} poliçe
+                                          </span>
+                                        </div>
                                       )}
                                     </div>
                                     <div className="mt-2 flex flex-wrap gap-2">

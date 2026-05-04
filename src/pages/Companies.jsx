@@ -165,13 +165,22 @@ export default function Companies() {
   };
 
   const loadData = async () => {
-    const [c, pt, pr, tmpls, userSettings] = await Promise.all([
+    const [c, pt, pr, userSettings] = await Promise.all([
       base44.entities.Company.list(),
       base44.entities.PolicyType.list(),
       base44.entities.PolicyRecord.list('', 10000),
-      base44.entities.PolicyTemplate.list(),
       loadMainCategoriesAndZeyils(),
     ]);
+    
+    // PolicyTemplate'leri şirket bazında yükle
+    let tmpls = [];
+    let skip = 0;
+    let batch = [];
+    do {
+      batch = await base44.entities.PolicyTemplate.list('-created_date', 1000, skip);
+      tmpls.push(...batch);
+      skip += 1000;
+    } while (batch.length === 1000);
 
     let finalTemplates = tmpls;
     const oldTemplates = pr.filter(r => r.is_approved_template);

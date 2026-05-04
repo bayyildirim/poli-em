@@ -1,0 +1,90 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+
+Deno.serve(async (req) => {
+  const base44 = createClientFromRequest(req);
+
+  try {
+    const user = await base44.auth.me();
+    if (!user) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Tüm kayıtları çek
+    const allRecords = await base44.asServiceRole.entities.PolicyRecord.list(null, 10000);
+    console.log(`[DISK-DUP-ADV] Toplam ${allRecords.length} kayıt inceleniyor...`);
+
+    // Grup anahtarı: company_id + police_no + (zeyil_no veya yenileme_no)
+    const groupMap = new Map();
+
+    for (const record of allRecords) {
+      if (!record.company_id || !record.extracted_data?.police_no) {
+        continue; // Eksik kriterler, skip
+      }
+
+      const policeNo = String(record.extracted_data.police_no).trim().toLocaleLowerCase('tr-TR');
+      const zeyilNo = String(record.extracted_data?.zeyil_no || '').trim().toLocaleLowerCase('tr-TR');
+      const yenilemNo = String(record.extracted_data?.yenileme_no || '').trim().toLocaleLowerCase('tr-TR');
+
+      // Zeyil no veya yenileme no (tercih sırası: zeyil_no varsa o, yoksa yenileme_no)
+      const refNo = zeyilNo || yenilemNo || 'NONE';
+
+      // Grup anahtarı
+      const groupKey = `${record.company_id}|${policeNo}|${refNo}`;
+
+      if (!groupMap.has(groupKey)) {
+        groupMap.set(groupKey, []);
+      }
+      groupMap.get(groupKey).push(record);
+    }
+
+    // Duplicateları filtrele (2+ olan gruplar)
+    const duplicateGroups = Array.from(groupMap.entries())
+      .filter(([, records]) => records.length >= 2)
+      .map(([key, records]) => {
+        const [companyId, policeNo, refNo] = key.split('|');
+        return {
+          company_id: companyId,
+          police_no: policeNo,
+          ref_no: refNo === 'NONE' ? null : refNo,
+          count: records.length,
+          records: records.map(r => ({
+            id: r.id,
+            file_name: r.file_name,
+            company_name: r.company_name,
+            branch_name: r.branch_name,
+            folder_path: r.folder_path,
+            extraction_status: r.extraction_status,
+            created_date: r.created_date,
+            document_type: r.document_type,
+            zeyil_type: r.zeyil_type
+          }))
+        };
+      })
+      .sort((a, b) => b.count - a.count);
+
+    console.log(`[DISK-DUP-ADV] ${duplicateGroups.length} duplicate grup bulundu`);
+    
+    // İlk 30'unu log'la
+    duplicateGroups.slice(0, 30).forEach((group, idx) => {
+      console.log(`\n[DUP-${idx + 1}] Şirket: ${group.records[0].company_name}`);
+      console.log(`    Poliçe No: ${group.police_no}, Ref No: ${group.ref_no || 'N/A'}`);
+      console.log(`    ${group.count} kayıt:`);
+      group.records.forEach((r, i) => {
+        console.log(`      ${i + 1}. ${r.file_name} (${r.branch_name}, ${r.extraction_status})`);
+      });
+    });
+
+    const totalDuplicateRecords = duplicateGroups.reduce((sum, g) => sum + g.count, 0);
+
+    return Response.json({
+      success: true,
+      total_records: allRecords.length,
+      duplicate_group_count: duplicateGroups.length,
+      total_duplicate_records: totalDuplicateRecords,
+      duplicates: duplicateGroups.slice(0, 100) // Frontend'de görüntülemek için ilk 100
+    });
+  } catch (error) {
+    console.error('[DISK-DUP-ADV] Hata:', error.message);
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+});

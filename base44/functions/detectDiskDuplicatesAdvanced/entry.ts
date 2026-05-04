@@ -34,12 +34,17 @@ Deno.serve(async (req) => {
 
       const policeNo = String(record.extracted_data.police_no).trim().toLocaleLowerCase('tr-TR');
       const referenceNo = String(record.used_template_number || 'no-ref').trim().toLocaleLowerCase('tr-TR');
-      const zeyilNo = String(record.extracted_data.zeyil_no || 'no-zeyil').trim().toLocaleLowerCase('tr-TR');
+      
+      let zeyilNo = String(record.extracted_data.zeyil_no || '').trim().toLocaleLowerCase('tr-TR');
+      if (!zeyilNo || zeyilNo === '0' || zeyilNo === '00' || zeyilNo === 'no-zeyil' || zeyilNo === 'null' || zeyilNo === 'undefined') {
+        zeyilNo = '0';
+      }
+
       // Normalize description by removing excess whitespace and standardizing turkish chars to avoid false splits
-      const description = String(record.extracted_data.description || 'no-desc')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .toLocaleLowerCase('tr-TR');
+      let description = String(record.extracted_data.description || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr-TR');
+      if (!description || description === 'no-desc' || description === 'null' || description === 'undefined') {
+        description = 'no-desc';
+      }
 
       // Grup anahtarı: şirket + poliçe no + zeyil no + açıklama
       const groupKey = `${record.company_id}_#_${policeNo}_#_${zeyilNo}_#_${description}`;

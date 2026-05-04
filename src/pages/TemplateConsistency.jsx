@@ -55,18 +55,28 @@ export default function TemplateConsistency() {
     let totalUpdated = 0;
     let keepTemplate = null;
     let hasMore = true;
-    let step = 0;
+    let retryCount = 0;
 
     while (hasMore) {
-      const res = await base44.functions.invoke(functionName, { ...payload, max_updates: 10 });
-      const data = res.data || {};
-      totalMerged += data.merged || data.templates_consolidated || 0;
-      totalUpdated += data.updated_records || 0;
-      keepTemplate = data.keep_template || keepTemplate;
-      hasMore = Boolean(data.has_more);
-      step += 1;
-      setMergeMessage(`${totalUpdated} kayıt güncellendi${data.remaining_records ? `, bu grupta ${data.remaining_records} kayıt kaldı` : ''}.`);
-      if (hasMore) await wait(2500);
+      try {
+        const res = await base44.functions.invoke(functionName, { ...payload, max_updates: 3 });
+        const data = res.data || {};
+        totalMerged += data.merged || data.templates_consolidated || 0;
+        totalUpdated += data.updated_records || 0;
+        keepTemplate = data.keep_template || keepTemplate;
+        hasMore = Boolean(data.has_more);
+        retryCount = 0;
+        setMergeMessage(`${totalUpdated} kayıt güncellendi${data.remaining_records ? `, bu grupta ${data.remaining_records} kayıt kaldı` : ''}.`);
+        if (hasMore) await wait(8000);
+      } catch (e) {
+        const message = e?.response?.data?.error || e?.message || '';
+        const isRateLimit = message.toLowerCase().includes('rate limit') || e?.response?.status === 429;
+        if (!isRateLimit || retryCount >= 8) throw e;
+        retryCount += 1;
+        const waitSeconds = 20 + retryCount * 10;
+        setMergeMessage(`Sistem yoğunluğu nedeniyle ${waitSeconds} saniye bekleniyor, sonra otomatik devam edecek...`);
+        await wait(waitSeconds * 1000);
+      }
     }
 
     const finalResult = {
@@ -93,7 +103,7 @@ export default function TemplateConsistency() {
           <p className="text-muted-foreground text-sm mt-1">Aynı açıklama farklı şablonlar kullanıyorsa gösterilir</p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={() => {
+          <Button disabled={mergeProgress !== null} onClick={() => {
             runChunkedMerge('consolidateTemplatesByDescription').catch(e => {
               setMergeProgress(null);
               setMergeMessage('');
@@ -161,6 +171,7 @@ export default function TemplateConsistency() {
                         </div>
                         <Button
                           size="sm"
+                          disabled={mergeProgress !== null}
                           className="gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs h-7"
                           onClick={() => {
                             if (!window.confirm('Bu açıklamanın tüm varyasyonlarındaki şablonları birleştirecek. Devam?')) return;

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.04-1'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.04-3'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -213,7 +213,9 @@ def get_existing_file_names(file_names):
 
     normalized_names = [normalize_filename(name) for name in file_names]
     existing = set()
-    batch_size = 100  # 502'leri azaltmak için küçük batch
+    # Sunucu zaten tüm DB'yi tek seferde yüklüyor, batch'i büyük tutabiliriz
+    # ama timeout'a girmemek için 1500'e bölüyoruz
+    batch_size = 1500
 
     try:
         for index in range(0, len(normalized_names), batch_size):

@@ -25,6 +25,7 @@ Deno.serve(async (req) => {
     };
 
     const normalizedDesc = normalizeDesc(description);
+    console.log(`[MERGE-ISSUE] Hedef: company=${company_id}, desc="${description}" (normalized: "${normalizedDesc}")`);
 
     // Tüm record'ları çek
     const allRecords = [];
@@ -38,17 +39,24 @@ Deno.serve(async (req) => {
       recSkip += limit;
     } while (recBatch.length === limit);
 
+    console.log(`[MERGE-ISSUE] Toplam ${allRecords.length} record çekildi`);
+
     // Bu issue ile ilgili record'ları bul
     const affectedRecords = allRecords.filter(r => {
-      if (r.company_id !== company_id || !r.extracted_data?.description) {
+      if (!r.company_id || !r.extracted_data?.description) {
         return false;
       }
-      const recordDesc = normalizeDesc(r.extracted_data.description);
-      return recordDesc === normalizedDesc;
+      const match = r.company_id === company_id && normalizeDesc(r.extracted_data.description) === normalizedDesc;
+      if (match) {
+        console.log(`[MERGE-ISSUE] Eşleşen record: ${r.file_name} (template: ${r.used_template_number})`);
+      }
+      return match;
     });
 
+    console.log(`[MERGE-ISSUE] Toplam ${affectedRecords.length} etkilenen record bulundu`);
+
     if (affectedRecords.length === 0) {
-      return Response.json({ error: 'Bu issue için kayıt bulunamadı' }, { status: 404 });
+      return Response.json({ error: 'Bu issue için kayıt bulunamadı', debugCompanyId: company_id, debugDesc: normalizedDesc }, { status: 404 });
     }
 
     // Kullanılan template'leri topla

@@ -267,14 +267,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const matchingTemplates = existingTemplates.filter(t => normalizeText(t.extracted_data?.description) === normalizeText(desc));
 
       if (matchingTemplates.length > 0) {
-        const confirmed = window.confirm('Bu şirket ve poliçe başlığı için zaten onaylı bir şablon var. Eski şablonun üzerine yazılsın mı?');
-        if (!confirmed) {
-          setIsTogglingTemplate(false);
-          return;
-        }
-        for (const old of matchingTemplates) {
-          await base44.entities.PolicyTemplate.delete(old.id);
-        }
+        toast.error(`Bu şirket ve açıklama için zaten onaylı bir referans şablon mevcut (${matchingTemplates[0].template_number}). Lütfen mevcut olanı kullanın.`);
+        setIsTogglingTemplate(false);
+        return;
       }
 
       const allTemplates = await base44.entities.PolicyTemplate.list();

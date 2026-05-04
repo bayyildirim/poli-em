@@ -891,6 +891,7 @@ export default function Dashboard() {
                                <p className="text-muted-foreground text-[11px]">
                                  {rec.branch_name} • {rec.extraction_status} • {new Date(rec.created_date).toLocaleDateString('tr-TR')}
                                  <span className="ml-1 font-semibold text-slate-600">• Şablon: {rec.used_template_number || '(boş)'}</span>
+                                 <span className="ml-1 font-semibold text-slate-600">• Zeyil: {rec.zeyil_no || '(boş)'}</span>
                                </p>
                              </div>
                              {rec.id && (

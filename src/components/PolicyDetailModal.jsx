@@ -1144,6 +1144,23 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType }));
                     setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
                     toast.success('Belge türü güncellendi');
+                    
+                    if (isTemplateMode && record.template_number) {
+                       const isCurrentlyZeyilRef = record.template_number.includes('-ZEYIL-');
+                       const shouldBeZeyil = newDocumentType === 'Zeyil';
+                       if (isCurrentlyZeyilRef !== shouldBeZeyil) {
+                          try {
+                              const res = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id });
+                              if (res.data && !res.data.error && res.data.new_number !== record.template_number) {
+                                  setRecord(prev => ({ ...prev, template_number: res.data.new_number }));
+                                  toast.success(`Şablon numarası tür değişikliğine göre ${res.data.new_number} olarak güncellendi.`);
+                              }
+                          } catch(err) {
+                              console.error('Şablon numarası güncellenemedi', err);
+                          }
+                       }
+                    }
+
                     if (onRefresh) onRefresh();
                   } catch (e) {
                     const errorMessage = e?.response?.data?.error || e.message;
@@ -1184,6 +1201,23 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue }));
                       setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
                       toast.success('Zeyil türü güncellendi');
+
+                      if (isTemplateMode && record.template_number) {
+                         const isCurrentlyZeyilRef = record.template_number.includes('-ZEYIL-');
+                         const shouldBeZeyil = newDocumentType === 'Zeyil';
+                         if (isCurrentlyZeyilRef !== shouldBeZeyil) {
+                            try {
+                                const res = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id });
+                                if (res.data && !res.data.error && res.data.new_number !== record.template_number) {
+                                    setRecord(prev => ({ ...prev, template_number: res.data.new_number }));
+                                    toast.success(`Şablon numarası tür değişikliğine göre ${res.data.new_number} olarak güncellendi.`);
+                                }
+                            } catch(err) {
+                                console.error('Şablon numarası güncellenemedi', err);
+                            }
+                         }
+                      }
+
                       if (onRefresh) onRefresh();
                     } catch (e) {
                       const errorMessage = e?.response?.data?.error || e.message;

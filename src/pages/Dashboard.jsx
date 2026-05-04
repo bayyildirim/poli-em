@@ -768,8 +768,8 @@ export default function Dashboard() {
                            <p className="font-semibold text-sm">{dup.records[0]?.company_name}</p>
                            <p className="text-xs text-muted-foreground mt-0.5">
                              Poliçe: <span className="font-mono">{dup.police_no}</span> | 
-                             Zeyil: <span className="font-mono">{dup.zeyil_no || '-'}</span> |
-                             Yenileme: <span className="font-mono">{dup.yenileme_no || '-'}</span>
+                             Zeyil: <span className="font-mono">{dup.zeyil_no || '(boş)'}</span> |
+                             Yenileme: <span className="font-mono">{dup.yenileme_no || '(boş)'}</span>
                            </p>
                          </div>
                          <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded font-semibold">{dup.count} kayıt</span>
@@ -781,6 +781,18 @@ export default function Dashboard() {
                              <p className="text-muted-foreground text-[11px]">
                                {rec.branch_name} • {rec.extraction_status} • {new Date(rec.created_date).toLocaleDateString('tr-TR')}
                              </p>
+                             {rec.id && (
+                               <details className="mt-1.5 cursor-pointer">
+                                 <summary className="text-[10px] text-primary hover:underline">Raw veriler</summary>
+                                 <pre className="mt-1 bg-slate-100 p-1.5 rounded text-[9px] overflow-auto max-h-32 border border-slate-200">
+                                   {JSON.stringify({
+                                     zeyil_no: rec.extracted_data?.zeyil_no,
+                                     yenileme_no: rec.extracted_data?.yenileme_no,
+                                     police_no: rec.extracted_data?.police_no
+                                   }, null, 2)}
+                                 </pre>
+                               </details>
+                             )}
                            </div>
                          ))}
                        </div>

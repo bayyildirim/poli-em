@@ -75,15 +75,15 @@ Deno.serve(async (req) => {
       extraction_status: r.extraction_status,
     });
 
-    // 1) ÇİFT KAYIT: Aynı şirket + poliçe_no + zeyil_no
+    // 1) ÇİFT KAYIT: Aynı şirket + poliçe_no + şablon no
     const policyGroups = new Map();
     for (const r of records) {
       const policeNo = String(r.extracted_data?.police_no || '').trim();
-      const zeyilNo = String(r.extracted_data?.zeyil_no ?? '').trim();
+      const templateNo = String(r.used_template_number || 'no-template').trim();
       const companyId = String(r.company_id || '').trim();
       if (!policeNo || !companyId) continue;
 
-      const key = `${policeNo}|${zeyilNo}|${companyId}`;
+      const key = `${policeNo}|${templateNo}|${companyId}`;
       if (!policyGroups.has(key)) policyGroups.set(key, []);
       policyGroups.get(key).push(r);
     }
@@ -91,10 +91,10 @@ Deno.serve(async (req) => {
     const duplicateRecordGroups = [];
     for (const [key, recs] of policyGroups.entries()) {
       if (recs.length < 2) continue;
-      const [policeNo, zeyilNo, companyId] = key.split('|');
+      const [policeNo, templateNo, companyId] = key.split('|');
       duplicateRecordGroups.push({
         police_no: policeNo,
-        zeyil_no: zeyilNo,
+        template_no: templateNo === 'no-template' ? '' : templateNo,
         company_id: companyId,
         company_name: recs[0].company_name || '',
         sigortali: recs[0].extracted_data?.adi_soyadi || recs[0].extracted_data?.sigortali_adi || '',

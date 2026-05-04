@@ -79,7 +79,7 @@ export default function DiskDuplicatesPanel() {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground mt-1">
-          İki tür duplikat aranır: <strong>(1) Çift kayıt</strong> — aynı şirket + poliçe no + zeyil no ile birden çok kayıt.
+          İki tür duplikat aranır: <strong>(1) Çift kayıt</strong> — aynı şirket + poliçe no + şablon no ile birden çok kayıt.
           <strong> (2) Aynı dosya ismi</strong> — aynı isim farklı kayıtlarda görünüyor (sistem sorunu).
         </p>
       </CardHeader>
@@ -124,7 +124,7 @@ export default function DiskDuplicatesPanel() {
 
               <TabsContent value="records" className="space-y-2 mt-3">
                 <p className="text-xs text-muted-foreground">
-                  Aynı şirket + poliçe no + zeyil no'ya sahip birden çok kayıt — büyük olasılıkla gerçek çift kayıt.
+                  Aynı şirket + poliçe no + şablon no'ya sahip birden çok kayıt — büyük olasılıkla gerçek çift kayıt.
                 </p>
                 <div className="bg-white rounded-lg border border-amber-200 max-h-[600px] overflow-y-auto">
                   {data.duplicate_records.length === 0 ? (
@@ -137,8 +137,8 @@ export default function DiskDuplicatesPanel() {
                             <p className="text-sm font-semibold text-foreground">{group.sigortali || '(isim yok)'}</p>
                             <div className="flex items-center gap-2 mt-1 flex-wrap">
                               <Badge variant="secondary" className="text-[10px] font-mono">Poliçe: {group.police_no}</Badge>
-                              {group.zeyil_no && group.zeyil_no !== '0' && (
-                                <Badge variant="secondary" className="text-[10px] font-mono">Zeyil: {group.zeyil_no}</Badge>
+                              {group.template_no && (
+                                <Badge variant="secondary" className="text-[10px] font-mono">Şablon: {group.template_no}</Badge>
                               )}
                               <span className="text-[11px] text-muted-foreground">{group.company_name}</span>
                             </div>

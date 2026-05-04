@@ -94,8 +94,12 @@ Deno.serve(async (req) => {
     if (remainingRecords === 0) {
       const templatesToDelete = allTemplates.filter(template => removeTemplateNumbers.includes(template.template_number));
       for (const template of templatesToDelete) {
-        await base44.asServiceRole.entities.PolicyTemplate.delete(template.id);
-        deletedTemplates++;
+        try {
+          await base44.asServiceRole.entities.PolicyTemplate.delete(template.id);
+          deletedTemplates++;
+        } catch (err) {
+          console.warn('Şablon silinirken atlandı:', err.message);
+        }
       }
     }
 

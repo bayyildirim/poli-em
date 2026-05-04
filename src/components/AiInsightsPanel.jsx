@@ -96,7 +96,7 @@ export default function AiInsightsPanel({ record, onSearchInPdf }) {
   return (
     <div className="space-y-0">
       {/* Tab Buttons */}
-      <div className="flex border-b border-border overflow-x-auto">
+      <div className="flex border-b border-border overflow-x-auto -mx-1 px-1 scrollbar-thin">
         {availableTabs.map(tab => {
           const Icon = tab.icon;
           const isActive = (currentTab?.id || activeTab) === tab.id;
@@ -111,11 +111,11 @@ export default function AiInsightsPanel({ record, onSearchInPdf }) {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
+              className={`flex items-center gap-1 px-2 py-2 text-[11px] md:text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                 isActive ? activeClass : 'text-muted-foreground border-transparent hover:text-foreground hover:border-border'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-3.5 h-3.5 shrink-0" />
               {tab.label}
             </button>
           );
@@ -123,7 +123,7 @@ export default function AiInsightsPanel({ record, onSearchInPdf }) {
       </div>
 
       {/* Tab Content */}
-      <div className="pt-3">
+      <div className="pt-3 min-w-0">
         {/* YZ Analizi Tab */}
         {currentTab?.id === 'ai' && hasAnyInsight && (
           <div className="border-2 border-purple-200 bg-purple-50/60 rounded-lg p-4 space-y-2">
@@ -156,8 +156,8 @@ export default function AiInsightsPanel({ record, onSearchInPdf }) {
           if (!value) return null;
           const c = colorMap[section.color];
           return (
-            <div key={section.id} className={`border ${c.border} ${c.bg} rounded-lg overflow-hidden`}>
-              <div className="p-2 text-sm leading-relaxed">
+            <div key={section.id} className={`border ${c.border} ${c.bg} rounded-lg overflow-hidden min-w-0`}>
+              <div className="p-2 text-xs md:text-sm leading-relaxed break-words">
                 {formatSpecialContent(value, section.color, onSearchInPdf)}
               </div>
             </div>

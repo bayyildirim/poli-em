@@ -140,9 +140,9 @@ export function formatSpecialContent(value, color = 'amber', onSearchInPdf = nul
 
   // Render sections
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 min-w-0">
       {sections.map((section, si) => (
-        <div key={si}>
+        <div key={si} className="min-w-0">
           {section.header && (
             <div className={`font-semibold text-sm mb-2 ${isExceptionText(section.header) ? c.exText : 'text-black'}`}>
               {section.header}
@@ -155,13 +155,13 @@ export function formatSpecialContent(value, color = 'amber', onSearchInPdf = nul
               {section.items.map((item, idx) => {
                 const exception = isExceptionText(item);
                 return (
-                  <div key={idx} onClick={() => handleItemClick(item, onSearchInPdf)} className={`flex items-start gap-2 rounded-md border p-3 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group ${
+                  <div key={idx} onClick={() => handleItemClick(item, onSearchInPdf)} className={`flex items-start gap-2 rounded-md border p-2 md:p-3 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group min-w-0 ${
                     exception
                       ? `${c.exBg} ${c.exBorder}`
                       : `bg-white/60 border-current/10`
                   }`}>
                     <span className={`w-2 h-2 rounded-full ${exception ? c.exBullet : c.bullet} mt-1.5 shrink-0`} />
-                    <p className={`text-sm leading-relaxed flex-1 ${exception ? `${c.exText} font-medium` : c.text}`}>{item}</p>
+                    <p className={`text-xs md:text-sm leading-relaxed flex-1 min-w-0 break-words ${exception ? `${c.exText} font-medium` : c.text}`}>{item}</p>
                     {onSearchInPdf
                       ? <Search className="w-3.5 h-3.5 text-primary opacity-0 group-hover:opacity-80 mt-0.5 shrink-0 transition-opacity" />
                       : <Copy className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-60 mt-0.5 shrink-0 transition-opacity" />
@@ -196,9 +196,9 @@ function renderKVTable(items, c, onSearchInPdf) {
       {plainItems.length > 0 && (
         <ul className="space-y-1">
           {plainItems.map((item, i) => (
-            <li key={i} onClick={() => handleItemClick(item, onSearchInPdf)} className="flex gap-2 items-start cursor-pointer hover:opacity-80 transition-opacity group">
+            <li key={i} onClick={() => handleItemClick(item, onSearchInPdf)} className="flex gap-2 items-start cursor-pointer hover:opacity-80 transition-opacity group min-w-0">
               <span className={`w-2 h-2 rounded-full ${c.bullet} mt-1.5 shrink-0`} />
-              <span className={`text-sm leading-relaxed flex-1 ${c.text}`}>{item}</span>
+              <span className={`text-xs md:text-sm leading-relaxed flex-1 min-w-0 break-words ${c.text}`}>{item}</span>
               {onSearchInPdf
                 ? <Search className="w-3 h-3 text-primary opacity-0 group-hover:opacity-80 mt-0.5 shrink-0 transition-opacity" />
                 : <Copy className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-60 mt-0.5 shrink-0 transition-opacity" />
@@ -213,15 +213,15 @@ function renderKVTable(items, c, onSearchInPdf) {
             const rowText = `${row.label} ${row.value}`;
             const exception = isExceptionText(rowText);
             return (
-              <div key={ri} onClick={() => handleItemClick(row.label, onSearchInPdf)} className={`rounded-md border px-2.5 py-2 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group ${exception ? `${c.exBg} ${c.exBorder}` : 'bg-white/60 border-current/10'}`}>
-                <div className="flex items-center justify-between">
-                  <div className="text-xs font-bold uppercase tracking-wide mb-0.5 text-black">{row.label}</div>
+              <div key={ri} onClick={() => handleItemClick(row.label, onSearchInPdf)} className={`rounded-md border px-2.5 py-2 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group min-w-0 ${exception ? `${c.exBg} ${c.exBorder}` : 'bg-white/60 border-current/10'}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[10px] md:text-xs font-bold uppercase tracking-wide mb-0.5 text-black break-words min-w-0 flex-1">{row.label}</div>
                   {onSearchInPdf
                     ? <Search className="w-3 h-3 text-primary opacity-0 group-hover:opacity-80 shrink-0 transition-opacity" />
                     : <Copy className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-60 shrink-0 transition-opacity" />
                   }
                 </div>
-                <div className={`text-sm leading-relaxed ${exception ? c.exText + ' font-medium' : c.text}`}>{row.value}</div>
+                <div className={`text-xs md:text-sm leading-relaxed break-words ${exception ? c.exText + ' font-medium' : c.text}`}>{row.value}</div>
               </div>
             );
           })}

@@ -95,10 +95,20 @@ export default function QuotaMatrixTable({
   const minCountNum = parseInt(minCountThreshold);
   const hasMinCount = !isNaN(minCountNum) && minCountNum > 0;
 
+  // Alfabetik sıralama (Türkçe locale)
+  const sortedBranches = useMemo(
+    () => [...displayBranches].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'tr')),
+    [displayBranches]
+  );
+  const sortedCompanies = useMemo(
+    () => [...displayCompanies].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'tr')),
+    [displayCompanies]
+  );
+
   // Branch totals computed first so matrix can use trafikPayOranı for isLowShare
   const branchTotals = useMemo(() => {
     const totals = {};
-    displayBranches.forEach(branch => {
+    sortedBranches.forEach(branch => {
       const recs = filteredRecords.filter(r => r.branch_id === branch.id);
       const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
       const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
@@ -106,15 +116,15 @@ export default function QuotaMatrixTable({
       totals[branch.id] = { trafikOran: totalPrim > 0 ? (Math.max(0, trafikPrim) / totalPrim) * 100 : 0, trafikCount: calcTrafikCount(trafikRecs), totalPrim };
     });
     return totals;
-  }, [filteredRecords, displayBranches, getPrimTRY, getDashboardTypeName]);
+  }, [filteredRecords, sortedBranches, getPrimTRY, getDashboardTypeName]);
 
   // matrix[company.id][branch.id] — companies are rows, branches are columns
   // isLowShare is based on trafikPayOranı (company trafik prim / branch total prim)
   const matrix = useMemo(() => {
     const data = {};
-    displayCompanies.forEach(company => {
+    sortedCompanies.forEach(company => {
       data[company.id] = {};
-      displayBranches.forEach(branch => {
+      sortedBranches.forEach(branch => {
         const recs = filteredRecords.filter(r => r.branch_id === branch.id && r.company_id === company.id);
         const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
         const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
@@ -129,12 +139,12 @@ export default function QuotaMatrixTable({
       });
     });
     return data;
-  }, [filteredRecords, displayBranches, displayCompanies, getPrimTRY, getDashboardTypeName, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum, branchTotals]);
+  }, [filteredRecords, sortedBranches, sortedCompanies, getPrimTRY, getDashboardTypeName, hasMinThreshold, minThresholdNum, hasMinCount, minCountNum, branchTotals]);
 
   // Company totals (row totals)
   const companyTotals = useMemo(() => {
     const totals = {};
-    displayCompanies.forEach(company => {
+    sortedCompanies.forEach(company => {
       const recs = filteredRecords.filter(r => r.company_id === company.id);
       const totalPrim = recs.reduce((s, r) => s + getPrimTRY(r), 0);
       const trafikRecs = recs.filter(r => getDashboardTypeName(r.policy_type_name) === 'Trafik');
@@ -142,13 +152,13 @@ export default function QuotaMatrixTable({
       totals[company.id] = { trafikOran: totalPrim > 0 ? (Math.max(0, trafikPrim) / totalPrim) * 100 : 0, trafikCount: calcTrafikCount(trafikRecs) };
     });
     return totals;
-  }, [filteredRecords, displayCompanies, getPrimTRY, getDashboardTypeName]);
+  }, [filteredRecords, sortedCompanies, getPrimTRY, getDashboardTypeName]);
 
   if (loading) {
     return <div className="flex items-center justify-center h-full"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>;
   }
 
-  if (displayBranches.length === 0 || displayCompanies.length === 0) {
+  if (sortedBranches.length === 0 || sortedCompanies.length === 0) {
     return <div className="flex items-center justify-center h-full text-xs text-muted-foreground">Gösterilecek veri yok</div>;
   }
 
@@ -168,14 +178,14 @@ export default function QuotaMatrixTable({
       <table className="border-collapse" style={{ tableLayout: 'auto' }}>
         <colgroup>
           <col style={{ minWidth: '120px', width: '120px' }} />
-          {displayBranches.map(b => <col key={b.id} style={{ minWidth: '75px' }} />)}
+          {sortedBranches.map(b => <col key={b.id} style={{ minWidth: '75px' }} />)}
         </colgroup>
         <thead className="sticky top-0 z-[2] bg-card">
           <tr>
             <th style={{ ...headerCellStyle, position: 'sticky', left: 0, zIndex: 3, background: 'hsl(var(--card))' }} className="text-left text-[10px] font-bold text-muted-foreground uppercase">
               Şirket
             </th>
-            {displayBranches.map(b => (
+            {sortedBranches.map(b => (
               <th key={b.id} style={headerCellStyle} className="text-center text-[11px] font-extrabold text-foreground uppercase leading-tight">
                 <div className="truncate" title={b.name}>{abbrev(b.name)}</div>
               </th>
@@ -183,7 +193,7 @@ export default function QuotaMatrixTable({
           </tr>
         </thead>
         <tbody>
-          {displayCompanies.map((company, i) => {
+          {sortedCompanies.map((company, i) => {
             const ct = companyTotals[company.id] || {};
             const quotaNum = parseFloat(quotas[company.id]);
             const hasQuota = !isNaN(quotaNum) && quotaNum > 0;
@@ -217,7 +227,7 @@ export default function QuotaMatrixTable({
                     {quotas[company.id] && <span className="text-[13px] font-bold shrink-0 tabular-nums text-foreground">%{quotas[company.id]}</span>}
                   </div>
                 </td>
-                {displayBranches.map(branch => {
+                {sortedBranches.map(branch => {
                   const cell = matrix[company.id]?.[branch.id] || { trafikOran: 0, trafikCount: 0, trafikPrim: 0, totalPrim: 0, isLowShare: false, isLowCount: false, trafikPay: 0 };
                   const branchTotal = branchTotals[branch.id]?.totalPrim || 0;
                   const trafikPayOrani = branchTotal !== 0 ? (cell.trafikPay / branchTotal) * 100 : 0;

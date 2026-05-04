@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.04-5'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.04-7'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -435,10 +435,25 @@ class PDFEventHandler(FileSystemEventHandler):
         finally:
             self.processing.discard(normalized_file_path)
 
+    def _is_already_synced(self, file_path):
+        """Dosya cache'de aynı imzayla varsa True döner — sahte/duplicate event'leri filtrelemek için."""
+        try:
+            resolved = str(Path(file_path).resolve())
+            if not os.path.exists(resolved):
+                return False
+            current_sig = get_file_signature(resolved)
+            cache = load_scan_cache()
+            return cache.get(resolved) == current_sig
+        except Exception:
+            return False
+
     def on_created(self, event):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
             return
         if not self._is_ready():
+            return
+        if self._is_already_synced(event.src_path):
+            # Yandex.Disk gibi cloud sync araçları başlangıçta tüm dosyaları "yeni" olarak gösterir
             return
         log_file_change("created", to_upper_pdf_name(event.src_path), folder_path=str(Path(event.src_path).parent), branch_id=self.branch_id)
         # Hemen yükleme — debounce ile bekle (isim değişikliği olabilir)
@@ -448,6 +463,9 @@ class PDFEventHandler(FileSystemEventHandler):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
             return
         if not self._is_ready():
+            return
+        if self._is_already_synced(event.src_path):
+            # Cache'de aynı imzayla mevcut — sahte modify event'i (cloud sync, antivirus tarama vb.)
             return
         # modified olayında da debounce uygula — bazı programlar dosyayı önce boş oluşturup
         # sonra yazdığı için on_created yerine on_modified tetiklenebilir

@@ -12,7 +12,12 @@ const getPrimTRY = (r) => {
   if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
   else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
   const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
-  return prim * kur;
+  let value = prim * kur;
+  const zeyilStatus = String(data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR');
+  if (zeyilStatus.includes('iptal') || zeyilStatus.includes('iade')) {
+    value = -Math.abs(value);
+  }
+  return value;
 };
 
 const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val || 0) + ' ₺';

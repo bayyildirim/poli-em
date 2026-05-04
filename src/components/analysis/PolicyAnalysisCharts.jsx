@@ -6,13 +6,37 @@ import { Loader2 } from 'lucide-react';
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
 const STATUS_COLORS = { completed: '#10b981', pending: '#f59e0b', failed: '#ef4444', processing: '#3b82f6' };
 
+const getPrimTRY = (r) => {
+  const data = r.extracted_data || {};
+  let prim = 0;
+  if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
+  else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
+  const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
+  return prim * kur;
+};
+
+const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val || 0) + ' ₺';
+
+const CountPrimTooltip = ({ active, payload }) => {
+  if (!active || !payload || !payload.length) return null;
+  const item = payload[0].payload;
+  return (
+    <div className="bg-white border border-border rounded-md shadow-md px-3 py-2 text-xs">
+      <div className="font-semibold mb-1">{item.name}</div>
+      <div className="text-muted-foreground">Adet: <span className="font-bold text-foreground">{item.count}</span></div>
+      <div className="text-muted-foreground">Toplam Prim: <span className="font-bold text-primary">{formatPrim(item.totalPrim)}</span></div>
+    </div>
+  );
+};
+
 export default function PolicyAnalysisCharts({ records, loading }) {
   const companyData = useMemo(() => {
     const map = {};
     records.filter(r => r.extraction_status === 'completed').forEach(r => {
       const name = r.company_name || 'Tanımsız';
-      if (!map[name]) map[name] = { name, count: 0 };
+      if (!map[name]) map[name] = { name, count: 0, totalPrim: 0 };
       map[name].count += 1;
+      map[name].totalPrim += getPrimTRY(r);
     });
     return Object.values(map).sort((a, b) => b.count - a.count).slice(0, 10);
   }, [records]);
@@ -44,8 +68,9 @@ export default function PolicyAnalysisCharts({ records, loading }) {
     const map = {};
     records.filter(r => r.policy_type_name).forEach(r => {
       const name = r.policy_type_name;
-      if (!map[name]) map[name] = { name, count: 0 };
+      if (!map[name]) map[name] = { name, count: 0, totalPrim: 0 };
       map[name].count += 1;
+      map[name].totalPrim += getPrimTRY(r);
     });
     return Object.values(map).sort((a, b) => b.count - a.count).slice(0, 8);
   }, [records]);
@@ -100,7 +125,7 @@ export default function PolicyAnalysisCharts({ records, loading }) {
               <BarChart data={companyData} layout="vertical" barCategoryGap={6} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                 <XAxis type="number" tick={{ fontSize: 11 }} allowDecimals={false} />
                 <YAxis dataKey="name" type="category" tick={{ fontSize: 10 }} width={140} interval={0} />
-                <Tooltip />
+                <Tooltip content={<CountPrimTooltip />} cursor={{ fill: 'rgba(0,0,0,0.04)' }} />
                 <Bar dataKey="count" name="Kayıt" radius={[0, 4, 4, 0]} barSize={22}>
                   {companyData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                 </Bar>
@@ -118,7 +143,7 @@ export default function PolicyAnalysisCharts({ records, loading }) {
               <BarChart data={typeData} layout="vertical" barCategoryGap={6} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                 <XAxis type="number" tick={{ fontSize: 11 }} allowDecimals={false} />
                 <YAxis dataKey="name" type="category" tick={{ fontSize: 10 }} width={140} interval={0} />
-                <Tooltip />
+                <Tooltip content={<CountPrimTooltip />} cursor={{ fill: 'rgba(0,0,0,0.04)' }} />
                 <Bar dataKey="count" name="Kayıt" radius={[0, 4, 4, 0]} barSize={22}>
                   {typeData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                 </Bar>

@@ -842,7 +842,7 @@ export default function Dashboard() {
            <DialogHeader>
              <DialogTitle className="flex items-center gap-2">
                <Copy className="w-5 h-5 text-red-600" />
-               Disk Tekrarları (Şirket + Poliçe No + Zeyil No + Yenileme No)
+               Disk Tekrarları (Şirket + Poliçe No + Şablon No)
              </DialogTitle>
            </DialogHeader>
            {loadingDiskDuplicates ? (
@@ -878,8 +878,7 @@ export default function Dashboard() {
                            <p className="font-semibold text-sm">{dup.records[0]?.company_name}</p>
                            <p className="text-xs text-muted-foreground mt-0.5">
                              Poliçe: <span className="font-mono">{dup.police_no}</span> | 
-                             Zeyil: <span className="font-mono">{dup.zeyil_no || '(boş)'}</span> |
-                             Yenileme: <span className="font-mono">{dup.yenileme_no || '(boş)'}</span>
+                             Şablon: <span className="font-mono">{dup.reference_no || '(boş)'}</span>
                            </p>
                          </div>
                          <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded font-semibold">{dup.count} kayıt</span>

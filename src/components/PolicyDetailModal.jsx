@@ -1150,10 +1150,33 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                        const shouldBeZeyil = newDocumentType === 'Zeyil';
                        if (isCurrentlyZeyilRef !== shouldBeZeyil) {
                           try {
-                              const res = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id });
-                              if (res.data && !res.data.error && res.data.new_number !== record.template_number) {
-                                  setRecord(prev => ({ ...prev, template_number: res.data.new_number }));
-                                  toast.success(`Şablon numarası tür değişikliğine göre ${res.data.new_number} olarak güncellendi.`);
+                              const res = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id, check_only: true });
+                              if (res.data && !res.data.error) {
+                                  if (res.data.action === 'merge') {
+                                      if (window.confirm(`Bu özelliklere sahip mevcut bir şablon (${res.data.matching_template_number}) bulundu. Poliçeler bu şablona aktarılıp şu anki şablon birleştirilsin mi?`)) {
+                                          const mergeRes = await base44.functions.invoke('renameTemplateNumber', {
+                                              template_id: record.id,
+                                              old_number: record.template_number,
+                                              new_number: res.data.matching_template_number,
+                                              merge_if_exists: true
+                                          });
+                                          if (!mergeRes.data?.error) {
+                                              toast.success(`Şablonlar birleştirildi. Yeni numara: ${res.data.matching_template_number}`);
+                                              setRecord(prev => ({ ...prev, template_number: res.data.matching_template_number }));
+                                              if (onRefresh) onRefresh();
+                                              onClose();
+                                          }
+                                      }
+                                  } else if (res.data.action === 'suggest_new') {
+                                      if (window.confirm(`Bu türde mevcut bir şablon bulunamadı. Yeni bir şablon numarası (${res.data.new_number_suggestion}) oluşturulsun mu?`)) {
+                                          const updateRes = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id, execute: true });
+                                          if (!updateRes.data?.error) {
+                                              toast.success(`Şablon numarası ${res.data.new_number_suggestion} olarak güncellendi.`);
+                                              setRecord(prev => ({ ...prev, template_number: res.data.new_number_suggestion }));
+                                              if (onRefresh) onRefresh();
+                                          }
+                                      }
+                                  }
                               }
                           } catch(err) {
                               console.error('Şablon numarası güncellenemedi', err);
@@ -1207,10 +1230,33 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                          const shouldBeZeyil = newDocumentType === 'Zeyil';
                          if (isCurrentlyZeyilRef !== shouldBeZeyil) {
                             try {
-                                const res = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id });
-                                if (res.data && !res.data.error && res.data.new_number !== record.template_number) {
-                                    setRecord(prev => ({ ...prev, template_number: res.data.new_number }));
-                                    toast.success(`Şablon numarası tür değişikliğine göre ${res.data.new_number} olarak güncellendi.`);
+                                const res = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id, check_only: true });
+                                if (res.data && !res.data.error) {
+                                    if (res.data.action === 'merge') {
+                                        if (window.confirm(`Bu özelliklere sahip mevcut bir şablon (${res.data.matching_template_number}) bulundu. Poliçeler bu şablona aktarılıp şu anki şablon birleştirilsin mi?`)) {
+                                            const mergeRes = await base44.functions.invoke('renameTemplateNumber', {
+                                                template_id: record.id,
+                                                old_number: record.template_number,
+                                                new_number: res.data.matching_template_number,
+                                                merge_if_exists: true
+                                            });
+                                            if (!mergeRes.data?.error) {
+                                                toast.success(`Şablonlar birleştirildi. Yeni numara: ${res.data.matching_template_number}`);
+                                                setRecord(prev => ({ ...prev, template_number: res.data.matching_template_number }));
+                                                if (onRefresh) onRefresh();
+                                                onClose();
+                                            }
+                                        }
+                                    } else if (res.data.action === 'suggest_new') {
+                                        if (window.confirm(`Bu türde mevcut bir şablon bulunamadı. Yeni bir şablon numarası (${res.data.new_number_suggestion}) oluşturulsun mu?`)) {
+                                            const updateRes = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id, execute: true });
+                                            if (!updateRes.data?.error) {
+                                                toast.success(`Şablon numarası ${res.data.new_number_suggestion} olarak güncellendi.`);
+                                                setRecord(prev => ({ ...prev, template_number: res.data.new_number_suggestion }));
+                                                if (onRefresh) onRefresh();
+                                            }
+                                        }
+                                    }
                                 }
                             } catch(err) {
                                 console.error('Şablon numarası güncellenemedi', err);
@@ -1394,17 +1440,44 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     size="icon" 
                     className="h-6 w-6 text-amber-700 hover:text-amber-800 hover:bg-amber-100/50 -ml-1"
                     onClick={async () => {
-                      if(window.confirm('Şablon numarası mevcut bilgilere (Poliçe/Zeyil durumu, Şirket) göre otomatik olarak yeniden belirlenecek. Onaylıyor musunuz?')) {
-                        const loadingToast = toast.loading('Şablon numarası yeniden belirleniyor...');
-                        try {
-                           const res = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id });
-                           if (res.data?.error) throw new Error(res.data.error);
-                           toast.success(res.data.message || `Şablon no ${res.data.new_number} olarak güncellendi. ${res.data.updated_records || 0} poliçe aktarıldı.`, { id: loadingToast });
-                           setRecord(prev => ({ ...prev, template_number: res.data.new_number }));
-                           if (onRefresh) onRefresh();
-                        } catch (e) {
-                           toast.error(`Hata: ${e?.response?.data?.error || e.message}`, { id: loadingToast });
-                        }
+                      const loadingToast = toast.loading('Şablon numarası kontrol ediliyor...');
+                      try {
+                          const res = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id, check_only: true });
+                          if (res.data?.error) throw new Error(res.data.error);
+                          
+                          if (res.data.action === 'merge') {
+                              toast.dismiss(loadingToast);
+                              if (window.confirm(`Bu özelliklere sahip mevcut bir şablon (${res.data.matching_template_number}) bulundu. Poliçeler bu şablona aktarılıp şu anki şablon birleştirilsin mi?`)) {
+                                  const mergeRes = await base44.functions.invoke('renameTemplateNumber', {
+                                      template_id: record.id,
+                                      old_number: record.template_number,
+                                      new_number: res.data.matching_template_number,
+                                      merge_if_exists: true
+                                  });
+                                  if (!mergeRes.data?.error) {
+                                      toast.success(`Şablonlar birleştirildi. Yeni numara: ${res.data.matching_template_number}`);
+                                      setRecord(prev => ({ ...prev, template_number: res.data.matching_template_number }));
+                                      if (onRefresh) onRefresh();
+                                      onClose();
+                                  }
+                              }
+                          } else if (res.data.action === 'suggest_new') {
+                              toast.dismiss(loadingToast);
+                              if (res.data.new_number_suggestion === record.template_number) {
+                                  toast.info('Şablon numarası zaten güncel.');
+                                  return;
+                              }
+                              if (window.confirm(`Mevcutta bu türde bir şablon bulunamadı. Yeni bir şablon numarası (${res.data.new_number_suggestion}) oluşturulsun mu?`)) {
+                                  const updateRes = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id, execute: true });
+                                  if (!updateRes.data?.error) {
+                                      toast.success(`Şablon no ${res.data.new_number_suggestion} olarak güncellendi.`);
+                                      setRecord(prev => ({ ...prev, template_number: res.data.new_number_suggestion }));
+                                      if (onRefresh) onRefresh();
+                                  }
+                              }
+                          }
+                      } catch (e) {
+                          toast.error(`Hata: ${e?.response?.data?.error || e.message}`, { id: loadingToast });
                       }
                     }}
                     title="Şablon Numarasını Otomatik Yeniden Belirle"

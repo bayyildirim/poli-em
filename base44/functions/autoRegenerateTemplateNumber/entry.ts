@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
         body = await req.json();
     } catch(e) {}
     
-    const { template_id } = body;
+    const { template_id, check_only, execute } = body;
 
     if (!template_id) {
       return Response.json({ error: 'Eksik parametre' }, { status: 400 });
@@ -42,6 +42,25 @@ Deno.serve(async (req) => {
 
     const existingTemplates = await base44.asServiceRole.entities.PolicyTemplate.filter({ company_id: template.company_id });
     
+    const normalizeText = (value = '') => String(value).trim().toLowerCase()
+      .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
+      .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
+      .replace(/[^a-z0-9]/g, '');
+
+    const targetDescNorm = normalizeText(template.extracted_data?.description);
+
+    let matchingTemplate = null;
+    for(const tmpl of existingTemplates) {
+        if(tmpl.id === template.id) continue;
+        const tmplDocType = tmpl.document_type || (String(tmpl.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : 'Zeyil');
+        const tmplDescNorm = normalizeText(tmpl.extracted_data?.description);
+        
+        if (tmplDocType === docType && tmplDescNorm === targetDescNorm) {
+            matchingTemplate = tmpl;
+            break;
+        }
+    }
+
     const existingNumbers = existingTemplates
       .map(temp => temp.template_number)
       .filter(n => n && new RegExp(`^${prefix}-\\d+$`).test(n))
@@ -49,6 +68,14 @@ Deno.serve(async (req) => {
       
     const maxNum = existingNumbers.length > 0 ? Math.max(...existingNumbers) : 0;
     const newNumber = `${prefix}-${String(maxNum + 1).padStart(3, '0')}`;
+
+    if (check_only) {
+        if (matchingTemplate) {
+            return Response.json({ success: true, action: 'merge', matching_template_number: matchingTemplate.template_number, matching_template_id: matchingTemplate.id });
+        } else {
+            return Response.json({ success: true, action: 'suggest_new', new_number_suggestion: newNumber });
+        }
+    }
 
     if (actualOldNumber === newNumber) {
         return Response.json({ success: true, message: 'Şablon numarası mevcut verilerle zaten uyumlu.', new_number: actualOldNumber, updated_records: 0 });

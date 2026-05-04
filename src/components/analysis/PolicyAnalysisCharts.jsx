@@ -114,21 +114,16 @@ export default function PolicyAnalysisCharts({ records, loading }) {
         <CardHeader className="pb-2"><CardTitle className="text-sm font-bold">Poliçe Türleri (Top 8)</CardTitle></CardHeader>
         <CardContent>
           {typeData.length === 0 ? <p className="text-center text-muted-foreground text-sm py-8">Veri yok</p> : (
-            <div className="space-y-2">
-              {typeData.map((item, i) => (
-                <div key={i} className="flex items-center gap-3">
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-medium truncate max-w-[200px]">{item.name}</span>
-                      <span className="text-xs font-bold tabular-nums">{item.count}</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-muted/60 overflow-hidden">
-                      <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(item.count / typeData[0].count) * 100}%` }} />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <ResponsiveContainer width="100%" height={Math.max(280, typeData.length * 36)}>
+              <BarChart data={typeData} layout="vertical" barCategoryGap={6} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+                <XAxis type="number" tick={{ fontSize: 11 }} allowDecimals={false} />
+                <YAxis dataKey="name" type="category" tick={{ fontSize: 10 }} width={140} interval={0} />
+                <Tooltip />
+                <Bar dataKey="count" name="Kayıt" radius={[0, 4, 4, 0]} barSize={22}>
+                  {typeData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
           )}
         </CardContent>
       </Card>

@@ -72,10 +72,11 @@ Deno.serve(async (req) => {
       let tempSkip = 0;
       let tempBatch = [];
       do {
-        tempBatch = await base44.asServiceRole.entities.PolicyRecord.filter({ company_id, used_template_number: tn }, null, 50, tempSkip);
+        tempBatch = await base44.asServiceRole.entities.PolicyRecord.filter({ company_id, used_template_number: tn }, null, 500, tempSkip);
         recordsToUpdate.push(...tempBatch);
-        tempSkip += 50;
-      } while (tempBatch.length === 50);
+        tempSkip += 500;
+        if (tempBatch.length === 500) await new Promise(r => setTimeout(r, 200));
+      } while (tempBatch.length === 500);
     }
     
     // Çift kontrol: gerçekten açıklamaları uyuşuyor mu?
@@ -89,6 +90,7 @@ Deno.serve(async (req) => {
         used_template_number: keepTemplate.template_number
       });
       updatedCount++;
+      await new Promise(r => setTimeout(r, 100)); // Rate limit'i engellemek için küçük bir gecikme
     }
 
     const remainingRecords = verifiedRecords.length - updatedCount;

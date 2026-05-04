@@ -25,34 +25,32 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const safeMaxUpdates = Math.max(1, Math.min(Number(body.max_updates) || 10, 500));
 
-    const allRecords = [];
+    const groupMap = new Map();
     let skip = 0;
     let batch = [];
     do {
-      batch = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 1000, skip);
-      allRecords.push(...batch);
-      skip += 1000;
-    } while (batch.length === 1000);
+      batch = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 500, skip);
+      for (const record of batch) {
+        if (!record.company_id || !record.extracted_data?.description || !record.used_template_number) continue;
 
-    const groupMap = new Map();
-    for (const record of allRecords) {
-      if (!record.company_id || !record.extracted_data?.description || !record.used_template_number) continue;
+        const groupKey = `${record.company_id}|${normalize(record.extracted_data.description)}`;
+        if (!groupMap.has(groupKey)) {
+          groupMap.set(groupKey, {
+            company_id: record.company_id,
+            company_name: record.company_name,
+            description: record.extracted_data.description,
+            records: [],
+            templates: new Set()
+          });
+        }
 
-      const groupKey = `${record.company_id}|${normalize(record.extracted_data.description)}`;
-      if (!groupMap.has(groupKey)) {
-        groupMap.set(groupKey, {
-          company_id: record.company_id,
-          company_name: record.company_name,
-          description: record.extracted_data.description,
-          records: [],
-          templates: new Set()
-        });
+        const group = groupMap.get(groupKey);
+        // Bellek şişmesini engellemek için tam kaydı değil sadece ID'yi tutuyoruz
+        group.records.push({ id: record.id, used_template_number: record.used_template_number });
+        group.templates.add(record.used_template_number);
       }
-
-      const group = groupMap.get(groupKey);
-      group.records.push(record);
-      group.templates.add(record.used_template_number);
-    }
+      skip += 500;
+    } while (batch.length === 500);
 
     const issueGroups = [...groupMap.values()].filter(group => group.templates.size > 1);
     if (issueGroups.length === 0) {

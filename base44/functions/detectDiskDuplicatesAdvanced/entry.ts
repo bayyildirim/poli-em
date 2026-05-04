@@ -40,14 +40,8 @@ Deno.serve(async (req) => {
         zeyilNo = '0';
       }
 
-      // Normalize description by removing excess whitespace and standardizing turkish chars to avoid false splits
-      let description = String(record.extracted_data.description || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr-TR');
-      if (!description || description === 'no-desc' || description === 'null' || description === 'undefined') {
-        description = 'no-desc';
-      }
-
-      // Grup anahtarı: şirket + poliçe no + zeyil no + açıklama
-      const groupKey = `${record.company_id}_#_${policeNo}_#_${zeyilNo}_#_${description}`;
+      // Grup anahtarı: şirket + poliçe no + zeyil no (açıklamayı çıkardık çünkü hatalı kayıtlarda açıklama olmayabilir)
+      const groupKey = `${record.company_id}_#_${policeNo}_#_${zeyilNo}`;
 
       if (!groupMap.has(groupKey)) {
         groupMap.set(groupKey, []);
@@ -59,13 +53,15 @@ Deno.serve(async (req) => {
     const duplicateGroups = Array.from(groupMap.entries())
       .filter(([, records]) => records.length >= 2)
       .map(([key, records]) => {
-        const [companyId, policeNo, zeyilNo, description] = key.split('_#_');
+        const [companyId, policeNo, zeyilNo] = key.split('_#_');
+        // description alanını başarılı olan (veya ilk bulduğu) kayıttan al
+        const description = records.find(r => r.extracted_data?.description)?.extracted_data.description || null;
         return {
           company_id: companyId,
           police_no: policeNo,
           reference_no: records[0].used_template_number || null,
           zeyil_no: zeyilNo === 'no-zeyil' ? null : zeyilNo,
-          description: description === 'no-desc' ? null : description,
+          description: description,
           count: records.length,
           records: records.map(r => ({
             id: r.id,

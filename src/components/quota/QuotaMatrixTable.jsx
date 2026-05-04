@@ -30,10 +30,10 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
 
   let bg = '';
   const isQuota100 = hasQuota && quotaNum >= 100;
-  if (isQuota100) { bg = 'bg-emerald-500'; }
-  else if (!isOver && hasQuota) { bg = 'bg-emerald-500'; }
-  else if (isSoftOver) { bg = 'bg-amber-100'; }
-  else if (isHardOver) { bg = 'bg-red-500'; }
+  if (isQuota100) { bg = 'bg-emerald-200/70'; }
+  else if (!isOver && hasQuota) { bg = 'bg-emerald-200/70'; }
+  else if (isSoftOver) { bg = 'bg-amber-100/80'; }
+  else if (isHardOver) { bg = 'bg-rose-200/80'; }
 
   return (
     <td style={cellStyle} className={`text-center ${bg}`}>
@@ -202,10 +202,10 @@ export default function QuotaMatrixTable({
             let nameTextCls = 'text-foreground';
             if (isFilterMode) {
               const isQuota100 = hasQuota && quotaNum >= 100;
-              if (isQuota100) { nameBg = 'rgb(16 185 129)'; }
-              else if (!isOver && hasQuota) { nameBg = 'rgb(16 185 129)'; }
-              else if (isSoftOver) { nameBg = 'rgb(254 243 199)'; }
-              else if (isHardOver) { nameBg = 'rgb(239 68 68)'; }
+              if (isQuota100) { nameBg = 'rgb(167 243 208 / 0.7)'; }
+              else if (!isOver && hasQuota) { nameBg = 'rgb(167 243 208 / 0.7)'; }
+              else if (isSoftOver) { nameBg = 'rgb(254 243 199 / 0.8)'; }
+              else if (isHardOver) { nameBg = 'rgb(254 205 211 / 0.8)'; }
             }
 
             const rowBg = i % 2 === 0 ? '' : 'bg-muted/15';

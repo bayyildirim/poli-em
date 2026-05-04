@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
-import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight, LayoutTemplate, BadgeEuro, Copy } from 'lucide-react';
+import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight, LayoutTemplate, BadgeEuro, Copy, Download } from 'lucide-react';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -214,6 +214,41 @@ export default function Dashboard() {
     } finally {
       setLoadingTemplateValidation(false);
     }
+  };
+
+  const handleExportDiskDuplicates = () => {
+    if (!diskDuplicates || !diskDuplicates.duplicates) return;
+    
+    const rows = [
+      ['Sirket', 'Police No', 'Zeyil No', 'Aciklama', 'Sablon No', 'Dosya Adi', 'Klasor', 'Sube', 'Durum', 'Tarih']
+    ];
+
+    diskDuplicates.duplicates.forEach(dup => {
+      dup.records.forEach(rec => {
+        rows.push([
+          rec.company_name || dup.records[0]?.company_name || '',
+          dup.police_no || '',
+          rec.zeyil_no || '',
+          rec.description || '',
+          rec.used_template_number || dup.reference_no || '',
+          rec.file_name || '',
+          rec.folder_path || '',
+          rec.branch_name || '',
+          rec.extraction_status || '',
+          new Date(rec.created_date).toLocaleDateString('tr-TR')
+        ].map(val => `"${String(val).replace(/"/g, '""')}"`));
+      });
+    });
+
+    const csvContent = "\uFEFF" + rows.map(e => e.join(";")).join("\n");
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `disk_tekrarlari_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const handleDeleteDuplicate = async (recordId) => {
@@ -842,9 +877,16 @@ export default function Dashboard() {
        <Dialog open={showDiskDuplicates} onOpenChange={setShowDiskDuplicates}>
          <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
            <DialogHeader>
-             <DialogTitle className="flex items-center gap-2">
-               <Copy className="w-5 h-5 text-red-600" />
-               Disk Tekrarları (Şirket + Poliçe No + Zeyil No + Açıklama)
+             <DialogTitle className="flex items-center justify-between pr-8">
+               <div className="flex items-center gap-2 text-base md:text-lg">
+                 <Copy className="w-5 h-5 text-red-600 shrink-0" />
+                 Disk Tekrarları
+               </div>
+               {diskDuplicates?.duplicates?.length > 0 && (
+                 <Button onClick={handleExportDiskDuplicates} variant="outline" size="sm" className="h-8 text-xs border-red-200 text-red-700 hover:bg-red-50">
+                   <Download className="w-3.5 h-3.5 mr-1" /> Excel İndir
+                 </Button>
+               )}
              </DialogTitle>
            </DialogHeader>
            {loadingDiskDuplicates ? (

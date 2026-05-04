@@ -368,7 +368,14 @@ export default function Companies() {
     return result.sort((a, b) => a.display_name.localeCompare(b.display_name, 'tr'));
   };
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => { 
+    loadData(); 
+    // Her 10 saniyede şablonları yenile (birleştirme sonrası gösterilmesi için)
+    const timer = setInterval(() => {
+      base44.entities.PolicyTemplate.list().then(tmpls => setPolicyTemplates(tmpls));
+    }, 10000);
+    return () => clearInterval(timer);
+  }, []);
 
   const openCompanyModal = (company = null) => {
     setEditingCompany(company);

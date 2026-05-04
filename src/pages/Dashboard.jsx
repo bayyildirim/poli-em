@@ -17,6 +17,7 @@ import NotificationEmailSetting from '@/components/settings/NotificationEmailSet
 import LLMUsageCard from '@/components/dashboard/LLMUsageCard';
 import StatusChangeAnalytics from '@/components/dashboard/StatusChangeAnalytics';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
+import PolicyDetailModal from '@/components/PolicyDetailModal';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 
 
@@ -73,6 +74,8 @@ export default function Dashboard() {
   const [showDiskDuplicates, setShowDiskDuplicates] = useState(false);
   const [diskDuplicates, setDiskDuplicates] = useState(null);
   const [loadingDiskDuplicates, setLoadingDiskDuplicates] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState(null);
+  const [showPolicyModal, setShowPolicyModal] = useState(false);
 
   const mask = (val) => hideNumbers ? '•••••' : val;
 
@@ -776,22 +779,25 @@ export default function Dashboard() {
                        </div>
                        <div className="space-y-1.5">
                          {dup.records.map((rec, recIdx) => (
-                           <div key={recIdx} className="p-2 bg-white rounded text-xs border border-red-100">
-                             <p className="font-medium">{rec.file_name}</p>
-                             <p className="text-muted-foreground text-[11px]">
-                               {rec.branch_name} • {rec.extraction_status} • {new Date(rec.created_date).toLocaleDateString('tr-TR')}
-                             </p>
+                           <div key={recIdx} className="p-2 bg-white rounded text-xs border border-red-100 flex items-start justify-between gap-2">
+                             <div className="flex-1">
+                               <p className="font-medium">{rec.file_name}</p>
+                               <p className="text-muted-foreground text-[11px]">
+                                 {rec.branch_name} • {rec.extraction_status} • {new Date(rec.created_date).toLocaleDateString('tr-TR')}
+                               </p>
+                             </div>
                              {rec.id && (
-                               <details className="mt-1.5 cursor-pointer">
-                                 <summary className="text-[10px] text-primary hover:underline">Raw veriler</summary>
-                                 <pre className="mt-1 bg-slate-100 p-1.5 rounded text-[9px] overflow-auto max-h-32 border border-slate-200">
-                                   {JSON.stringify({
-                                     zeyil_no: rec.extracted_data?.zeyil_no,
-                                     yenileme_no: rec.extracted_data?.yenileme_no,
-                                     police_no: rec.extracted_data?.police_no
-                                   }, null, 2)}
-                                 </pre>
-                               </details>
+                               <Button
+                                 size="sm"
+                                 variant="ghost"
+                                 className="text-[10px] h-6 px-2 text-primary hover:bg-primary/10 shrink-0"
+                                 onClick={() => {
+                                   setSelectedRecord(rec);
+                                   setShowPolicyModal(true);
+                                 }}
+                               >
+                                 Aç
+                               </Button>
                              )}
                            </div>
                          ))}
@@ -1317,6 +1323,17 @@ export default function Dashboard() {
 
       {/* Email Bildirim Ayarı */}
       <NotificationEmailSetting />
+
+      {/* Poliçe Detay Modal */}
+      {showPolicyModal && selectedRecord && (
+        <PolicyDetailModal
+          record={selectedRecord}
+          onClose={() => {
+            setShowPolicyModal(false);
+            setSelectedRecord(null);
+          }}
+        />
+      )}
 
     </div>
     </PullToRefresh>

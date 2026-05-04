@@ -51,8 +51,14 @@ export default function TemplateConsistency() {
           <Button onClick={() => {
             toast.info('Şablon birleştirme işlemi başlatıldı...');
             base44.functions.invoke('consolidateTemplatesByDescription', {}).then(res => {
-              toast.success(`${res.data?.templates_consolidated || 0} şablon birleştirildi`);
-              loadValidation();
+              const consolidated = res.data?.templates_consolidated || 0;
+              const groups = res.data?.groups_merged || 0;
+              if (consolidated > 0) {
+                toast.success(`${consolidated} şablon ${groups} grupta birleştirildi`);
+              } else {
+                toast.info('Birleştirilecek şablon bulunamadı');
+              }
+              setTimeout(() => loadValidation(), 500);
             }).catch(e => {
               toast.error('Birleştirme hatası: ' + (e?.message || 'Bilinmeyen hata'));
             });

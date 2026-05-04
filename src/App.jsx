@@ -24,6 +24,7 @@ import ProductionShare from './pages/ProductionShare';
 import EmailAnalysis from './pages/EmailAnalysis';
 import QuotaMatrix from './pages/QuotaMatrix';
 import QuotaAlerts from './pages/QuotaAlerts';
+import TemplateConsistency from './pages/TemplateConsistency';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -64,6 +65,7 @@ const AuthenticatedApp = () => {
           <Route path="/email-analysis" element={<EmailAnalysis />} />
           <Route path="/quota-matrix" element={<QuotaMatrix />} />
           <Route path="/quota-alerts" element={<QuotaAlerts />} />
+          <Route path="/template-consistency" element={<TemplateConsistency />} />
         </Route>
         <Route path="/quota-widget" element={<QuotaWidget />} />
         <Route path="*" element={<PageNotFound />} />

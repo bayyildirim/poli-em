@@ -133,79 +133,19 @@ export default function TemplateConsistency() {
                             setMergeProgress(0);
                             setMergeResult(null);
                             
-                            const normalizeDesc = (desc) => String(desc).trim().toLowerCase().replace(/\s+/g, ' ').replace(/[^a-z0-9\s]/g, '');
-                            const normalizedDesc = normalizeDesc(issue.description);
-                            
-                            // Yalnızca bu açıklama ile eşleşen record'ları bulup birleştir
-                            (async () => {
-                              try {
-                                const allRecords = await base44.entities.PolicyRecord.list('-created_date', 1000);
-                                const affectedRecords = allRecords.filter(r => 
-                                  r.extracted_data?.description && 
-                                  normalizeDesc(r.extracted_data.description) === normalizedDesc
-                                );
-
-                                if (affectedRecords.length === 0) {
-                                  toast.error('Kayıt bulunamadı');
-                                  return;
-                                }
-
-                                const templates = new Set();
-                                affectedRecords.forEach(r => {
-                                  if (r.used_template_number) templates.add(r.used_template_number);
-                                });
-
-                                if (templates.size <= 1) {
-                                  toast.info('Birleştirilecek birden fazla şablon yok');
-                                  return;
-                                }
-
-                                const allTemplates = await base44.entities.PolicyTemplate.list('-created_date', 1000);
-                                const templateObjects = Array.from(templates)
-                                  .map(tn => allTemplates.find(t => t.template_number === tn))
-                                  .filter(t => t)
-                                  .sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
-
-                                if (templateObjects.length <= 1) {
-                                  toast.info('Birleştirilecek şablon yok');
-                                  return;
-                                }
-
-                                const keepTemplate = templateObjects[0];
-                                const removeTemplates = templateObjects.slice(1);
-
-                                setMergeProgress(50);
-
-                                // Kayıtları güncelle
-                                let updatedCount = 0;
-                                for (const removeTemplate of removeTemplates) {
-                                  const toUpdate = affectedRecords.filter(r => r.used_template_number === removeTemplate.template_number);
-                                  for (const record of toUpdate) {
-                                    await base44.entities.PolicyRecord.update(record.id, {
-                                      used_template_number: keepTemplate.template_number
-                                    });
-                                    updatedCount++;
-                                  }
-                                  await base44.entities.PolicyTemplate.delete(removeTemplate.id);
-                                }
-
-                                setMergeProgress(100);
-                                setMergeResult({
-                                  success: true,
-                                  merged: removeTemplates.length,
-                                  updated_records: updatedCount,
-                                  keep_template: keepTemplate.template_number
-                                });
-
-                                setTimeout(() => {
-                                  setMergeProgress(null);
-                                  loadValidation();
-                                }, 2000);
-                              } catch (e) {
+                            base44.functions.invoke('mergeTemplatesForIssue', {
+                              description: issue.description
+                            }).then(res => {
+                              setMergeProgress(100);
+                              setMergeResult(res.data);
+                              setTimeout(() => {
                                 setMergeProgress(null);
-                                toast.error('Hata: ' + (e?.message || 'Bilinmeyen'));
-                              }
-                            })();
+                                loadValidation();
+                              }, 2000);
+                            }).catch(e => {
+                              setMergeProgress(null);
+                              toast.error('Birleştirme hatası: ' + (e?.message || 'Bilinmeyen hata'));
+                            });
                           }}
                         >
                           <Sparkles className="w-3.5 h-3.5" />

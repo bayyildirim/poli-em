@@ -561,7 +561,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       if (onRefresh) onRefresh();
     } catch (e) {
       // Rollback on failure
-      setRecord(prev => ({ ...prev, extracted_data: { ...prev.extracted_data, [key]: record.extracted_data?.[key] } }));
+      setRecord(prev => ({ ...prev, extracted_data: { ...(prev.extracted_data || {}), [key]: record.extracted_data?.[key] } }));
       setFieldValues(prev => ({ ...prev, [key]: record.extracted_data?.[key] }));
       const errorMessage = e?.response?.data?.error || e.message;
       toast.error('Hata: ' + errorMessage);

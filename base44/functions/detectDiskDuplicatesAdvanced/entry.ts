@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
 
     console.log(`[DISK-DUP-ADV] Toplam ${allRecords.length} kayıt inceleniyor...`);
 
-    // Grup anahtarı: company_id + police_no + (zeyil_no veya yenileme_no)
+    // Grup anahtarı: company_id + police_no + used_template_number (Referans Poliçe No)
     const groupMap = new Map();
 
     for (const record of allRecords) {
@@ -33,11 +33,10 @@ Deno.serve(async (req) => {
       }
 
       const policeNo = String(record.extracted_data.police_no).trim().toLocaleLowerCase('tr-TR');
-      const zeyilNo = String(record.extracted_data?.zeyil_no || '').trim().toLocaleLowerCase('tr-TR');
-      const yenilemNo = String(record.extracted_data?.yenileme_no || '').trim().toLocaleLowerCase('tr-TR');
+      const referenceNo = String(record.used_template_number || 'no-ref').trim().toLocaleLowerCase('tr-TR');
 
-      // Grup anahtarı: şirket + poliçe no + zeyil no + yenileme no (tümü aynı olmalı)
-      const groupKey = `${record.company_id}|${policeNo}|${zeyilNo}|${yenilemNo}`;
+      // Grup anahtarı: şirket + poliçe no + referans poliçe no
+      const groupKey = `${record.company_id}|${policeNo}|${referenceNo}`;
 
       if (!groupMap.has(groupKey)) {
         groupMap.set(groupKey, []);
@@ -49,12 +48,11 @@ Deno.serve(async (req) => {
     const duplicateGroups = Array.from(groupMap.entries())
       .filter(([, records]) => records.length >= 2)
       .map(([key, records]) => {
-        const [companyId, policeNo, zeyilNo, yenilemNo] = key.split('|');
+        const [companyId, policeNo, referenceNo] = key.split('|');
         return {
           company_id: companyId,
           police_no: policeNo,
-          zeyil_no: zeyilNo || null,
-          yenileme_no: yenilemNo || null,
+          reference_no: referenceNo === 'no-ref' ? null : referenceNo,
           count: records.length,
           records: records.map(r => ({
             id: r.id,
@@ -65,7 +63,8 @@ Deno.serve(async (req) => {
             extraction_status: r.extraction_status,
             created_date: r.created_date,
             document_type: r.document_type,
-            zeyil_type: r.zeyil_type
+            zeyil_type: r.zeyil_type,
+            used_template_number: r.used_template_number
           }))
         };
       })
@@ -76,7 +75,7 @@ Deno.serve(async (req) => {
     // İlk 30'unu log'la
     duplicateGroups.slice(0, 30).forEach((group, idx) => {
       console.log(`\n[DUP-${idx + 1}] Şirket: ${group.records[0].company_name}`);
-      console.log(`    Poliçe No: ${group.police_no}, Ref No: ${group.ref_no || 'N/A'}`);
+      console.log(`    Poliçe No: ${group.police_no}, Referans No: ${group.reference_no || 'Yok'}`);
       console.log(`    ${group.count} kayıt:`);
       group.records.forEach((r, i) => {
         console.log(`      ${i + 1}. ${r.file_name} (${r.branch_name}, ${r.extraction_status})`);

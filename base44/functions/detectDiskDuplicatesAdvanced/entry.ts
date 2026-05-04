@@ -65,7 +65,8 @@ Deno.serve(async (req) => {
             document_type: r.document_type,
             zeyil_type: r.zeyil_type,
             used_template_number: r.used_template_number,
-            zeyil_no: r.extracted_data?.zeyil_no
+            zeyil_no: r.extracted_data?.zeyil_no,
+            description: r.extracted_data?.description
           }))
         };
       })

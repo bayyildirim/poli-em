@@ -970,6 +970,7 @@ export default function Dashboard() {
                                  {new Date(rec.created_date).toLocaleDateString('tr-TR')}
                                  {rec.used_template_number && <span className="ml-1 font-semibold text-slate-600">• Şablon: {rec.used_template_number}</span>}
                                  {rec.zeyil_no && <span className="ml-1 font-semibold text-slate-600">• Zeyil: {rec.zeyil_no}</span>}
+                                 {rec.description && <span className="ml-1 text-slate-500 line-clamp-1 block mt-1">• Açıklama: {rec.description}</span>}
                                </p>
                              </div>
                              <Button

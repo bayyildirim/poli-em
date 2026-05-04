@@ -17,33 +17,38 @@ function getSearchChunk(text) {
   return result || clean.slice(0, 80);
 }
 
-// Başlık niteliğinde mi (tamamı büyük harf, kısa, sadece kelime)? Bu durumda PDF'te
-// farklı yerlerde de geçebileceğinden, tek başına aramak yanlış konuma götürebilir.
-function isShortHeader(text) {
+// Aynı maddeye kaç kez tıklandığını izle — sırayla farklı eşleşmelere git
+const clickCounts = new Map();
+
+function getNthSearchChunk(text, n) {
   const clean = String(text || '').replace(/^[-•●]\s*/, '').trim();
-  if (!clean) return false;
-  const wordCount = clean.split(/\s+/).filter(Boolean).length;
-  if (wordCount > 5) return false;
-  // Çoğunluk harfse ve büyük/küçük oran yüksekse başlık say
-  const letters = clean.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, '');
-  if (letters.length < 3) return false;
-  const upper = letters.replace(/[a-zçğıöşü]/g, '');
-  return upper.length / letters.length >= 0.7;
+  if (!clean) return '';
+  const words = clean.split(/\s+/).filter(Boolean);
+  // n=0: tam metin (ilk eşleşme)
+  // n=1,2,3...: metnin daha sonraki bir parçasından başla → farklı eşleşme bulur
+  if (n === 0) return getSearchChunk(clean);
+  // Her tıklamada ~3 kelime kaydır
+  const skipWords = Math.min(n * 3, Math.max(0, words.length - 3));
+  const sliced = words.slice(skipWords).join(' ');
+  return getSearchChunk(sliced || clean);
 }
 
-function handleItemClick(text, onSearchInPdf, contextNext) {
-  let searchText = getSearchChunk(text);
-  // Eğer kısa bir başlık ise ve devamındaki paragrafın başlangıcı varsa,
-  // ilk birkaç kelimeyi de ekleyerek ifadeyi ayırt edici yap.
-  if (contextNext && isShortHeader(text)) {
-    const nextWords = String(contextNext).replace(/^[-•●]\s*/, '').trim().split(/\s+/).slice(0, 4).join(' ');
-    if (nextWords) {
-      const combined = `${searchText} ${nextWords}`.trim();
-      if (combined.length <= 90) searchText = combined;
-    }
-  }
+function handleItemClick(text, onSearchInPdf) {
+  const key = String(text || '');
+  const prev = clickCounts.get(key) || 0;
+  // Diğer maddelere tıklanmışsa bu maddenin sayacı sıfırlanmaz; ama aynı sayfada
+  // birden fazla madde var — sadece bu maddenin sayacını artır.
+  const next = prev + 1;
+  clickCounts.set(key, next);
+  // Bir başka maddeye tıklanırsa sayaç bu madde için kalır; yeni maddenin kendi sayacı 1'den başlar
+  const matchIndex = next - 1; // 0,1,2,...
+  const searchText = getNthSearchChunk(text, matchIndex);
+
   if (onSearchInPdf) {
     onSearchInPdf(searchText);
+    if (matchIndex > 0) {
+      toast.info(`${matchIndex + 1}. eşleşme aranıyor`, { duration: 1500 });
+    }
   } else {
     navigator.clipboard.writeText(searchText).then(() => {
       toast.success('Panoya kopyalandı — PDF\'te Ctrl+F ile arayın', { duration: 2500 });
@@ -177,9 +182,8 @@ export function formatSpecialContent(value, color = 'amber', onSearchInPdf = nul
             <div className="space-y-1.5">
               {section.items.map((item, idx) => {
                 const exception = isExceptionText(item);
-                const nextItem = section.items[idx + 1];
                 return (
-                  <div key={idx} onClick={() => handleItemClick(item, onSearchInPdf, nextItem)} className={`flex items-start gap-2 rounded-md border p-2 md:p-3 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group min-w-0 ${
+                  <div key={idx} onClick={() => handleItemClick(item, onSearchInPdf)} className={`flex items-start gap-2 rounded-md border p-2 md:p-3 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group min-w-0 ${
                     exception
                       ? `${c.exBg} ${c.exBorder}`
                       : `bg-white/60 border-current/10`

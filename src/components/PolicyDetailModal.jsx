@@ -1355,6 +1355,28 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   >
                     <Pencil className="w-3 h-3" />
                   </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-6 w-6 text-amber-700 hover:text-amber-800 hover:bg-amber-100/50 -ml-1"
+                    onClick={async () => {
+                      if(window.confirm('Şablon numarası mevcut bilgilere (Poliçe/Zeyil durumu, Şirket) göre otomatik olarak yeniden belirlenecek. Onaylıyor musunuz?')) {
+                        const loadingToast = toast.loading('Şablon numarası yeniden belirleniyor...');
+                        try {
+                           const res = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id });
+                           if (res.data?.error) throw new Error(res.data.error);
+                           toast.success(res.data.message || `Şablon no ${res.data.new_number} olarak güncellendi. ${res.data.updated_records || 0} poliçe aktarıldı.`, { id: loadingToast });
+                           setRecord(prev => ({ ...prev, template_number: res.data.new_number }));
+                           if (onRefresh) onRefresh();
+                        } catch (e) {
+                           toast.error(`Hata: ${e?.response?.data?.error || e.message}`, { id: loadingToast });
+                        }
+                      }
+                    }}
+                    title="Şablon Numarasını Otomatik Yeniden Belirle"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                  </Button>
                 </div>
               )}
             </DialogTitle>

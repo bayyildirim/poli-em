@@ -888,13 +888,18 @@ export default function Dashboard() {
                        <div className="space-y-1.5">
                          {dup.records.map((rec, recIdx) => (
                            <div key={recIdx} className="p-2 bg-white rounded text-xs border border-red-100 flex items-start justify-between gap-2">
-                             <div className="flex-1">
-                               <p className="font-medium">{rec.file_name}</p>
-                               <p className="text-muted-foreground text-[11px]">
+                             <div className="flex-1 min-w-0">
+                               <p className="font-medium truncate" title={rec.file_name}>{rec.file_name}</p>
+                               <div className="text-muted-foreground text-[11px] mt-0.5">
                                  {rec.branch_name} • {rec.extraction_status} • {new Date(rec.created_date).toLocaleDateString('tr-TR')}
                                  {rec.used_template_number && <span className="ml-1 font-semibold text-slate-600">• Şablon: {rec.used_template_number}</span>}
                                  {rec.zeyil_no && <span className="ml-1 font-semibold text-slate-600">• Zeyil: {rec.zeyil_no}</span>}
-                               </p>
+                               </div>
+                               {rec.description && (
+                                 <p className="text-slate-600 text-[11px] mt-1 line-clamp-2" title={rec.description}>
+                                   <span className="font-semibold text-slate-500">Açıklama:</span> {rec.description}
+                                 </p>
+                               )}
                              </div>
                              {rec.id && (
                                <Button
@@ -963,15 +968,18 @@ export default function Dashboard() {
                        <div className="space-y-2">
                          {dup.records.map((rec, idx) => (
                            <div key={rec.id} className="flex items-center justify-between p-2 bg-muted/50 rounded text-xs">
-                             <div className="flex-1">
-                               <p className="font-medium">{rec.company_name} - {rec.policy_type_name}</p>
-                               <p className="text-muted-foreground">{rec.branch_name} • {rec.extraction_status}</p>
-                               <p className="text-muted-foreground text-[11px]">
-                                 {new Date(rec.created_date).toLocaleDateString('tr-TR')}
+                             <div className="flex-1 min-w-0">
+                               <p className="font-medium truncate" title={rec.company_name + ' - ' + rec.policy_type_name}>{rec.company_name} - {rec.policy_type_name}</p>
+                               <div className="text-muted-foreground text-[11px] mt-0.5">
+                                 {rec.branch_name} • {rec.extraction_status} • {new Date(rec.created_date).toLocaleDateString('tr-TR')}
                                  {rec.used_template_number && <span className="ml-1 font-semibold text-slate-600">• Şablon: {rec.used_template_number}</span>}
                                  {rec.zeyil_no && <span className="ml-1 font-semibold text-slate-600">• Zeyil: {rec.zeyil_no}</span>}
-                                 {rec.description && <span className="ml-1 text-slate-500 line-clamp-1 block mt-1">• Açıklama: {rec.description}</span>}
-                               </p>
+                               </div>
+                               {rec.description && (
+                                 <p className="text-slate-600 text-[11px] mt-1 line-clamp-2" title={rec.description}>
+                                   <span className="font-semibold text-slate-500">Açıklama:</span> {rec.description}
+                                 </p>
+                               )}
                              </div>
                              <Button
                                variant="ghost"

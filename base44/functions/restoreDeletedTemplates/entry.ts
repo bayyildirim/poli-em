@@ -49,8 +49,15 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Eksik şablonları policy record'lardan çıkar ve yeniden oluştur
+    const normalizeText = (value = '') => String(value).trim().toLowerCase()
+      .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
+      .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
+      .replace(/[^a-z0-9]/g, '');
+
+    // Eksik şablonları policy record'lardan çıkar ve yeniden oluştur veya mevcut olana bağla
     let restoredCount = 0;
+    let mergedCount = 0;
+    
     for (const missing of missingTemplates) {
       const sample = missing.sample_record;
       
@@ -58,21 +65,45 @@ Deno.serve(async (req) => {
       const sourceRecord = records.find(r => r.used_template_number === missing.template_number && r.extracted_data);
       if (!sourceRecord) continue;
 
-      // Yeni şablon oluştur
-      await base44.asServiceRole.entities.PolicyTemplate.create({
-        company_id: sample.company_id,
-        company_name: sample.company_name,
-        policy_type_id: sample.policy_type_id || null,
-        policy_type_name: sample.policy_type_name || null,
-        template_number: missing.template_number,
-        file_url: sourceRecord.file_url || sourceRecord.template_file_url || null,
-        extracted_data: sourceRecord.extracted_data || {},
-        document_type: sample.document_type || null,
-        zeyil_type: sample.zeyil_type || null,
-        ai_prompt: sourceRecord.ai_prompt || null,
-        prim_sign: null
-      });
-      restoredCount++;
+      const descNorm = normalizeText(sourceRecord.extracted_data?.description);
+      const existingForDesc = allTpl.find(t => 
+        t.company_id === sample.company_id && 
+        normalizeText(t.extracted_data?.description) === descNorm
+      );
+
+      if (existingForDesc) {
+        // Mevcut bir şablon varsa, kayıp şablonu oluşturmak yerine kayıtları mevcut şablona yönlendir
+        await base44.asServiceRole.functions.invoke('mergeTemplatesForIssue', {
+          company_id: sample.company_id,
+          description: sourceRecord.extracted_data?.description,
+          templates: [existingForDesc.template_number, missing.template_number]
+        }).catch(() => {});
+        mergedCount++;
+      } else {
+        // Yeni şablon oluştur
+        await base44.asServiceRole.entities.PolicyTemplate.create({
+          company_id: sample.company_id,
+          company_name: sample.company_name,
+          policy_type_id: sample.policy_type_id || null,
+          policy_type_name: sample.policy_type_name || null,
+          template_number: missing.template_number,
+          file_url: sourceRecord.file_url || sourceRecord.template_file_url || null,
+          extracted_data: sourceRecord.extracted_data || {},
+          document_type: sample.document_type || null,
+          zeyil_type: sample.zeyil_type || null,
+          ai_prompt: sourceRecord.ai_prompt || null,
+          prim_sign: null
+        });
+        
+        // allTpl listesine de ekleyelim ki sonraki eksik şablonlarda bunu da dikkate alsın
+        allTpl.push({
+          company_id: sample.company_id,
+          template_number: missing.template_number,
+          extracted_data: sourceRecord.extracted_data || {}
+        });
+        
+        restoredCount++;
+      }
     }
 
     return Response.json({ 

@@ -201,18 +201,32 @@ export default function Companies() {
     let finalTemplates = tmpls;
     const oldTemplates = pr.filter(r => r.is_approved_template);
     if (oldTemplates.length > 0) {
+      const normalizeText = (value = '') => String(value).trim().toLowerCase()
+        .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
+        .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
+        .replace(/[^a-z0-9]/g, '');
+
       for (const old of oldTemplates) {
         if (!tmpls.find(t => t.template_number === old.template_number)) {
-          await base44.entities.PolicyTemplate.create({
-            company_id: old.company_id,
-            company_name: old.company_name,
-            policy_type_id: old.policy_type_id,
-            policy_type_name: old.policy_type_name,
-            template_number: old.template_number,
-            file_url: old.template_file_url || old.file_url,
-            extracted_data: old.extracted_data,
-            ai_prompt: old.ai_prompt
-          });
+          const oldDescNorm = normalizeText(old.extracted_data?.description);
+          const existingForDesc = tmpls.find(t => 
+            t.company_id === old.company_id && 
+            normalizeText(t.extracted_data?.description) === oldDescNorm
+          );
+
+          if (!existingForDesc) {
+            const newTmpl = await base44.entities.PolicyTemplate.create({
+              company_id: old.company_id,
+              company_name: old.company_name,
+              policy_type_id: old.policy_type_id,
+              policy_type_name: old.policy_type_name,
+              template_number: old.template_number,
+              file_url: old.template_file_url || old.file_url,
+              extracted_data: old.extracted_data,
+              ai_prompt: old.ai_prompt
+            });
+            tmpls.push(newTmpl);
+          }
         }
         await base44.entities.PolicyRecord.update(old.id, { is_approved_template: false });
       }
@@ -635,23 +649,51 @@ export default function Companies() {
             const usedTemplates = new Set(policyRecords.map(r => r.used_template_number).filter(Boolean));
             const existingTemplates = new Set(policyTemplates.map(t => t.template_number));
             const missing = Array.from(usedTemplates).filter(tn => !existingTemplates.has(tn));
+            
+            const normalizeText = (value = '') => String(value).trim().toLowerCase()
+              .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
+              .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
+              .replace(/[^a-z0-9]/g, '');
+
+            let createdCount = 0;
+            let mergedCount = 0;
+
             for (const tn of missing) {
               const sample = policyRecords.find(r => r.used_template_number === tn);
               if (sample) {
-                await base44.entities.PolicyTemplate.create({
-                  company_id: sample.company_id,
-                  company_name: sample.company_name,
-                  policy_type_id: sample.policy_type_id || null,
-                  policy_type_name: sample.policy_type_name || null,
-                  template_number: tn,
-                  file_url: sample.file_url || null,
-                  extracted_data: sample.extracted_data || {},
-                  document_type: sample.document_type || null,
-                  zeyil_type: sample.zeyil_type || null
-                });
+                const sampleDescNorm = normalizeText(sample.extracted_data?.description);
+                // Şirket ve açıklamaya göre zaten var olan şablonları bul
+                const existingForDesc = policyTemplates.find(t => 
+                  t.company_id === sample.company_id && 
+                  normalizeText(t.extracted_data?.description) === sampleDescNorm
+                );
+
+                if (existingForDesc) {
+                  // Aynı açıklamaya sahip bir şablon zaten var! Yeni şablon oluşturmak yerine, bu kaydı mevcut şablona geçir.
+                  await base44.functions.invoke('mergeTemplatesForIssue', {
+                    company_id: sample.company_id,
+                    description: sample.extracted_data?.description,
+                    templates: [existingForDesc.template_number, tn] // tn eksik olan şablon, existing olan korunacak
+                  }).catch(() => {});
+                  mergedCount++;
+                } else {
+                  // Aynı açıklamada şablon yok, güvenle oluşturabiliriz
+                  await base44.entities.PolicyTemplate.create({
+                    company_id: sample.company_id,
+                    company_name: sample.company_name,
+                    policy_type_id: sample.policy_type_id || null,
+                    policy_type_name: sample.policy_type_name || null,
+                    template_number: tn,
+                    file_url: sample.file_url || null,
+                    extracted_data: sample.extracted_data || {},
+                    document_type: sample.document_type || null,
+                    zeyil_type: sample.zeyil_type || null
+                  });
+                  createdCount++;
+                }
               }
             }
-            toast.success(`${missing.length} eksik şablon oluşturuldu`);
+            toast.success(`${createdCount} eksik şablon oluşturuldu, ${mergedCount} tanesi mevcut şablonlara bağlandı.`);
             loadData();
           }} className="text-xs">
             🔧 Eksik Şablonları Kurtarüstür

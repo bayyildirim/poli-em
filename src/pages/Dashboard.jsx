@@ -894,6 +894,7 @@ export default function Dashboard() {
                                  {rec.branch_name} • {rec.extraction_status} • {new Date(rec.created_date).toLocaleDateString('tr-TR')}
                                  {rec.used_template_number && <span className="ml-1 font-semibold text-slate-600">• Şablon: {rec.used_template_number}</span>}
                                  {rec.zeyil_no && <span className="ml-1 font-semibold text-slate-600">• Zeyil: {rec.zeyil_no}</span>}
+                                 {rec.folder_path && <span className="ml-1 font-mono text-slate-400">• Klasör: {rec.folder_path}</span>}
                                </div>
                                {rec.description && (
                                  <p className="text-slate-600 text-[11px] mt-1 line-clamp-2" title={rec.description}>
@@ -974,6 +975,7 @@ export default function Dashboard() {
                                  {rec.branch_name} • {rec.extraction_status} • {new Date(rec.created_date).toLocaleDateString('tr-TR')}
                                  {rec.used_template_number && <span className="ml-1 font-semibold text-slate-600">• Şablon: {rec.used_template_number}</span>}
                                  {rec.zeyil_no && <span className="ml-1 font-semibold text-slate-600">• Zeyil: {rec.zeyil_no}</span>}
+                                 {rec.folder_path && <span className="ml-1 font-mono text-slate-400">• Klasör: {rec.folder_path}</span>}
                                </div>
                                {rec.description && (
                                  <p className="text-slate-600 text-[11px] mt-1 line-clamp-2" title={rec.description}>

@@ -129,22 +129,83 @@ export default function TemplateConsistency() {
                           size="sm"
                           className="gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs h-7"
                           onClick={() => {
+                            if (!window.confirm('Bu açıklamanın tüm varyasyonlarındaki şablonları birleştirecek. Devam?')) return;
                             setMergeProgress(0);
                             setMergeResult(null);
-                            base44.functions.invoke('mergeTemplatesForIssue', {
-                              company_id: issue.company_id || issue.company_name,
-                              description: issue.description
-                            }).then(res => {
-                              setMergeProgress(100);
-                              setMergeResult(res.data);
-                              setTimeout(() => {
+                            
+                            const normalizeDesc = (desc) => String(desc).trim().toLowerCase().replace(/\s+/g, ' ').replace(/[^a-z0-9\s]/g, '');
+                            const normalizedDesc = normalizeDesc(issue.description);
+                            
+                            // Yalnızca bu açıklama ile eşleşen record'ları bulup birleştir
+                            (async () => {
+                              try {
+                                const allRecords = await base44.entities.PolicyRecord.list('-created_date', 1000);
+                                const affectedRecords = allRecords.filter(r => 
+                                  r.extracted_data?.description && 
+                                  normalizeDesc(r.extracted_data.description) === normalizedDesc
+                                );
+
+                                if (affectedRecords.length === 0) {
+                                  toast.error('Kayıt bulunamadı');
+                                  return;
+                                }
+
+                                const templates = new Set();
+                                affectedRecords.forEach(r => {
+                                  if (r.used_template_number) templates.add(r.used_template_number);
+                                });
+
+                                if (templates.size <= 1) {
+                                  toast.info('Birleştirilecek birden fazla şablon yok');
+                                  return;
+                                }
+
+                                const allTemplates = await base44.entities.PolicyTemplate.list('-created_date', 1000);
+                                const templateObjects = Array.from(templates)
+                                  .map(tn => allTemplates.find(t => t.template_number === tn))
+                                  .filter(t => t)
+                                  .sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
+
+                                if (templateObjects.length <= 1) {
+                                  toast.info('Birleştirilecek şablon yok');
+                                  return;
+                                }
+
+                                const keepTemplate = templateObjects[0];
+                                const removeTemplates = templateObjects.slice(1);
+
+                                setMergeProgress(50);
+
+                                // Kayıtları güncelle
+                                let updatedCount = 0;
+                                for (const removeTemplate of removeTemplates) {
+                                  const toUpdate = affectedRecords.filter(r => r.used_template_number === removeTemplate.template_number);
+                                  for (const record of toUpdate) {
+                                    await base44.entities.PolicyRecord.update(record.id, {
+                                      used_template_number: keepTemplate.template_number
+                                    });
+                                    updatedCount++;
+                                  }
+                                  await base44.entities.PolicyTemplate.delete(removeTemplate.id);
+                                }
+
+                                setMergeProgress(100);
+                                setMergeResult({
+                                  success: true,
+                                  merged: removeTemplates.length,
+                                  updated_records: updatedCount,
+                                  keep_template: keepTemplate.template_number
+                                });
+
+                                setTimeout(() => {
+                                  setMergeProgress(null);
+                                  loadValidation();
+                                }, 2000);
+                              } catch (e) {
                                 setMergeProgress(null);
-                                loadValidation();
-                              }, 2000);
-                            }).catch(e => {
-                              setMergeProgress(null);
-                              toast.error('Birleştirme hatası: ' + (e?.message || 'Bilinmeyen hata'));
-                            });
+                                toast.error('Hata: ' + (e?.message || 'Bilinmeyen'));
+                              }
+                            })();
                           }}
                         >
                           <Sparkles className="w-3.5 h-3.5" />
@@ -220,32 +281,25 @@ export default function TemplateConsistency() {
           
           {mergeProgress === 100 && mergeResult ? (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 bg-emerald-50 rounded-lg">
-                  <p className="text-xs text-muted-foreground mb-1">Birleştirilen Şablonlar</p>
-                  <p className="text-2xl font-bold text-emerald-600">{mergeResult.templates_consolidated}</p>
-                </div>
-                <div className="p-3 bg-blue-50 rounded-lg">
-                  <p className="text-xs text-muted-foreground mb-1">İşlenen Gruplar</p>
-                  <p className="text-2xl font-bold text-blue-600">{mergeResult.groups_merged}</p>
-                </div>
-              </div>
-
-              {mergeResult.merges && mergeResult.merges.length > 0 && (
-                <div className="space-y-2 max-h-64 overflow-y-auto">
-                  <p className="text-xs font-semibold text-muted-foreground">Detaylar:</p>
-                  {mergeResult.merges.map((merge, idx) => (
-                    <div key={idx} className="p-2 bg-slate-50 rounded text-xs border border-slate-200">
-                      <p className="font-medium text-foreground">{merge.keep.company_name}</p>
-                      <p className="text-muted-foreground">Korunan: <span className="font-mono font-semibold text-emerald-600">{merge.keep.template_number}</span></p>
-                      {merge.removed.length > 0 && (
-                        <p className="text-muted-foreground">Silinen: {merge.removed.map(r => r.template_number).join(', ')}</p>
-                      )}
-                      {merge.affected_records > 0 && (
-                        <p className="text-muted-foreground text-[11px]">{merge.affected_records} kayıt güncellendi</p>
-                      )}
+              {mergeResult.success ? (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="p-3 bg-emerald-50 rounded-lg">
+                      <p className="text-xs text-muted-foreground mb-1">Birleştirilen Şablonlar</p>
+                      <p className="text-2xl font-bold text-emerald-600">{mergeResult.merged || 0}</p>
                     </div>
-                  ))}
+                    <div className="p-3 bg-blue-50 rounded-lg">
+                      <p className="text-xs text-muted-foreground mb-1">Güncellenen Kayıtlar</p>
+                      <p className="text-2xl font-bold text-blue-600">{mergeResult.updated_records || 0}</p>
+                    </div>
+                  </div>
+                  <div className="p-3 bg-emerald-50 rounded border border-emerald-200">
+                    <p className="text-xs text-emerald-700 font-semibold">Korunan Şablon: {mergeResult.keep_template}</p>
+                  </div>
+                </>
+              ) : (
+                <div className="p-3 bg-red-50 rounded border border-red-200">
+                  <p className="text-sm text-red-700">{mergeResult.error || 'Hata oluştu'}</p>
                 </div>
               )}
             </div>

@@ -9,117 +9,80 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { company_id, description } = await req.json();
-
-    if (!company_id || !description) {
-      return Response.json({ error: 'company_id ve description gerekli' }, { status: 400 });
+    const { description } = await req.json();
+    if (!description) {
+      return Response.json({ error: 'description gerekli' }, { status: 400 });
     }
 
-    // Normalize description
     const normalizeDesc = (desc) => {
-      return String(desc)
-        .trim()
-        .toLowerCase()
-        .replace(/\s+/g, ' ')
-        .replace(/[^a-z0-9\s]/g, '');
+      return String(desc).trim().toLowerCase().replace(/\s+/g, ' ').replace(/[^a-z0-9\s]/g, '');
     };
 
     const normalizedDesc = normalizeDesc(description);
-    console.log(`[MERGE-ISSUE] Hedef: company=${company_id}, desc="${description}" (normalized: "${normalizedDesc}")`);
 
     // Tüm record'ları çek
     const allRecords = [];
-    let recSkip = 0;
-    const limit = 1000;
-    let recBatch = [];
+    let skip = 0;
+    let batch = [];
 
     do {
-      recBatch = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', limit, recSkip);
-      allRecords.push(...recBatch);
-      recSkip += limit;
-    } while (recBatch.length === limit);
+      batch = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 1000, skip);
+      allRecords.push(...batch);
+      skip += 1000;
+    } while (batch.length === 1000);
 
-    console.log(`[MERGE-ISSUE] Toplam ${allRecords.length} record çekildi`);
-
-    // Bu issue ile ilgili record'ları bul
-    const affectedRecords = allRecords.filter(r => {
-      if (!r.company_id || !r.extracted_data?.description) {
-        return false;
-      }
-      const match = r.company_id === company_id && normalizeDesc(r.extracted_data.description) === normalizedDesc;
-      if (match) {
-        console.log(`[MERGE-ISSUE] Eşleşen record: ${r.file_name} (template: ${r.used_template_number})`);
-      }
-      return match;
-    });
-
-    console.log(`[MERGE-ISSUE] Toplam ${affectedRecords.length} etkilenen record bulundu`);
+    // Bu description ile eşleşen record'ları bul
+    const affectedRecords = allRecords.filter(r => 
+      r.extracted_data?.description && 
+      normalizeDesc(r.extracted_data.description) === normalizedDesc
+    );
 
     if (affectedRecords.length === 0) {
-      return Response.json({ error: 'Bu issue için kayıt bulunamadı', debugCompanyId: company_id, debugDesc: normalizedDesc }, { status: 404 });
+      return Response.json({ success: true, merged: 0, message: 'Kayıt bulunamadı' });
     }
 
-    // Kullanılan template'leri topla
+    // Şablonları topla
     const templates = new Set();
     affectedRecords.forEach(r => {
       if (r.used_template_number) templates.add(r.used_template_number);
     });
 
     if (templates.size <= 1) {
-      return Response.json({ 
-        success: true,
-        merged: 0,
-        message: 'Birleştirilecek birden fazla şablon yok'
-      });
+      return Response.json({ success: true, merged: 0, message: 'Birleştirilecek şablon yok' });
     }
 
-    // Tüm template'leri çek
+    // Template'leri çek
     const allTemplates = [];
-    let skip = 0;
-    let batch = [];
-
+    skip = 0;
     do {
-      batch = await base44.asServiceRole.entities.PolicyTemplate.list('-created_date', limit, skip);
+      batch = await base44.asServiceRole.entities.PolicyTemplate.list('-created_date', 1000, skip);
       allTemplates.push(...batch);
-      skip += limit;
-    } while (batch.length === limit);
+      skip += 1000;
+    } while (batch.length === 1000);
 
     const templateMap = new Map(allTemplates.map(t => [t.template_number, t]));
-    const templateObjects = Array.from(templates).map(tn => templateMap.get(tn)).filter(t => t);
+    const templateObjects = Array.from(templates)
+      .map(tn => templateMap.get(tn))
+      .filter(t => t)
+      .sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
 
     if (templateObjects.length <= 1) {
-      return Response.json({ 
-        success: true,
-        merged: 0,
-        message: 'Birleştirilecek şablon yok'
-      });
+      return Response.json({ success: true, merged: 0, message: 'Birleştirilecek şablon yok' });
     }
 
-    // En eski template'i koru
-    const sortedByDate = templateObjects.sort((a, b) => 
-      new Date(a.created_date) - new Date(b.created_date)
-    );
+    const keepTemplate = templateObjects[0];
+    const removeTemplates = templateObjects.slice(1);
 
-    const keepTemplate = sortedByDate[0];
-    const removeTemplates = sortedByDate.slice(1);
-
-    console.log(`[MERGE-ISSUE] ${company_id} | ${description}`);
-    console.log(`[MERGE-ISSUE] Korunan: ${keepTemplate.template_number}`);
-    console.log(`[MERGE-ISSUE] Silinecek: ${removeTemplates.map(t => t.template_number).join(', ')}`);
-
-    // Kayıtları güncelle
+    // Kayıtları güncelle ve şablonları sil
     let updatedCount = 0;
     for (const removeTemplate of removeTemplates) {
-      const recordsToUpdate = affectedRecords.filter(r => r.used_template_number === removeTemplate.template_number);
-      
-      for (const record of recordsToUpdate) {
+      const toUpdate = affectedRecords.filter(r => r.used_template_number === removeTemplate.template_number);
+      for (const record of toUpdate) {
         await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
           used_template_number: keepTemplate.template_number
         });
         updatedCount++;
       }
-
-      // Şablonu sil
       await base44.asServiceRole.entities.PolicyTemplate.delete(removeTemplate.id);
     }
 

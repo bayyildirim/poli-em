@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
         body = await req.json();
     } catch(e) {}
     
-    const { old_number, new_number, template_id } = body;
+    const { old_number, new_number, template_id, merge_if_exists } = body;
 
     if (!new_number || (!old_number && !template_id)) {
       return Response.json({ error: 'Eksik parametre' }, { status: 400 });
@@ -19,7 +19,9 @@ Deno.serve(async (req) => {
 
     // Check if new number already exists
     const existing = await base44.asServiceRole.entities.PolicyTemplate.filter({ template_number: new_number });
-    if (existing && existing.length > 0) {
+    const exists = existing && existing.length > 0;
+    
+    if (exists && !merge_if_exists) {
       return Response.json({ error: 'Bu şablon numarası zaten kullanımda' }, { status: 400 });
     }
 
@@ -39,8 +41,12 @@ Deno.serve(async (req) => {
     
     const actualOldNumber = template.template_number;
 
-    // Update template
-    await base44.asServiceRole.entities.PolicyTemplate.update(template.id, { template_number: new_number });
+    // Update template or Delete if merging
+    if (exists && merge_if_exists) {
+      await base44.asServiceRole.entities.PolicyTemplate.delete(template.id);
+    } else {
+      await base44.asServiceRole.entities.PolicyTemplate.update(template.id, { template_number: new_number });
+    }
 
     // Update all records using this template
     let updatedRecords = 0;
@@ -60,7 +66,7 @@ Deno.serve(async (req) => {
         }
     }
 
-    return Response.json({ success: true, updated_records: updatedRecords, new_number });
+    return Response.json({ success: true, updated_records: updatedRecords, new_number, merged: exists && merge_if_exists });
 
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

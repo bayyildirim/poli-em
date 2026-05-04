@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Star, BrainCircuit, Shield, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -80,6 +81,51 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [pdfSearchKey, setPdfSearchKey] = useState(0);
   const [zeyilTypes, setZeyilTypes] = useState(ZEYIL_OPTIONS);
   const pdfPaneRef = useRef(null);
+
+  const [showRenameDialog, setShowRenameDialog] = useState(false);
+  const [newTemplateNumber, setNewTemplateNumber] = useState('');
+  const [availableTemplates, setAvailableTemplates] = useState([]);
+  const [isRenaming, setIsRenaming] = useState(false);
+
+  const openRenameDialog = async () => {
+    setNewTemplateNumber(record.template_number || '');
+    setShowRenameDialog(true);
+    try {
+      const templates = await base44.entities.PolicyTemplate.filter({ company_id: record.company_id }, null, 500);
+      setAvailableTemplates(templates.filter(t => t.id !== record.id));
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const executeRename = async () => {
+    if (!newTemplateNumber || newTemplateNumber.trim() === record.template_number) {
+      setShowRenameDialog(false);
+      return;
+    }
+    setIsRenaming(true);
+    try {
+      const res = await base44.functions.invoke('renameTemplateNumber', { 
+        template_id: record.id, 
+        old_number: record.template_number, 
+        new_number: newTemplateNumber.trim(),
+        merge_if_exists: true
+      });
+      if (res.data?.error) throw new Error(res.data.error);
+      
+      toast.success(`Şablon güncellendi ve ${res.data.updated_records || 0} poliçe buna aktarıldı`);
+      setRecord(prev => ({ ...prev, template_number: res.data.new_number }));
+      if (onRefresh) onRefresh();
+      setShowRenameDialog(false);
+      if (res.data.merged) {
+        onClose();
+      }
+    } catch (e) {
+      toast.error(`Hata: ${e?.response?.data?.error || e.message}`);
+    } finally {
+      setIsRenaming(false);
+    }
+  };
 
   const handleSearchInPdf = (text) => {
     setPdfSearchText(text);
@@ -1236,6 +1282,59 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           onRefresh={onRefresh}
         />
       )}
+      {isTemplateMode && (
+        <Dialog open={showRenameDialog} onOpenChange={setShowRenameDialog}>
+          <DialogContent className="sm:max-w-md" style={{ zIndex: 200 }}>
+            <DialogHeader>
+              <DialogTitle>Şablon Numarasını Değiştir</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="space-y-2">
+                <Label>Yeni Şablon Numarası Yazın</Label>
+                <Input 
+                  value={newTemplateNumber} 
+                  onChange={e => setNewTemplateNumber(e.target.value)} 
+                  placeholder="Örn: AXA-001"
+                />
+              </div>
+              
+              {availableTemplates.length > 0 && (
+                <div className="space-y-2">
+                  <Label className="text-muted-foreground flex items-center gap-2">
+                    <span className="flex-1 h-px bg-border"></span>
+                    <span className="text-[10px] uppercase">Veya Mevcut Şablonlardan Seçin</span>
+                    <span className="flex-1 h-px bg-border"></span>
+                  </Label>
+                  <Select value={availableTemplates.some(t => t.template_number === newTemplateNumber) ? newTemplateNumber : ''} onValueChange={setNewTemplateNumber}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Mevcut şablonlardan seç..." />
+                    </SelectTrigger>
+                    <SelectContent style={{ zIndex: 210 }}>
+                      {availableTemplates.map(t => (
+                        <SelectItem key={t.id} value={t.template_number}>
+                          {t.template_number} - {t.extracted_data?.description || t.policy_type_name || 'İsimsiz Şablon'}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {availableTemplates.some(t => t.template_number === newTemplateNumber) && (
+                    <p className="text-[11px] text-muted-foreground bg-amber-50 p-2 rounded border border-amber-100 mt-2">
+                      ⚠️ Mevcut bir şablon seçtiniz. Bu işlem mevcut şablonu koruyacak ve elinizdeki bu şablon <strong>silinip</strong> poliçeleri ona aktarılacaktır (Birleştirme İşlemi).
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowRenameDialog(false)} disabled={isRenaming}>İptal</Button>
+              <Button onClick={executeRename} disabled={isRenaming}>
+                {isRenaming ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                Kaydet
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
       <Dialog open onOpenChange={onClose}>
         <DialogContent className={showPdf ? 'max-w-[98vw] w-[98vw] max-h-[98vh] h-[98vh] flex flex-col overflow-hidden p-3 md:p-4' : 'max-w-[98vw] md:max-w-5xl max-h-[95vh] overflow-y-auto'}>
           <DialogHeader className="pr-8">
@@ -1251,28 +1350,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     variant="ghost" 
                     size="icon" 
                     className="h-6 w-6 text-amber-700 hover:text-amber-800 hover:bg-amber-100/50 -ml-1"
-                    onClick={() => {
-                      const newNum = window.prompt('Yeni şablon numarasını girin:', record.template_number || '');
-                      if (newNum && newNum.trim() && newNum.trim() !== record.template_number) {
-                        toast.promise(
-                          base44.functions.invoke('renameTemplateNumber', { 
-                            template_id: record.id, 
-                            old_number: record.template_number, 
-                            new_number: newNum.trim() 
-                          }),
-                          {
-                            loading: 'Şablon numarası değiştiriliyor...',
-                            success: (res) => {
-                              if (res.data?.error) throw new Error(res.data.error);
-                              setRecord(prev => ({ ...prev, template_number: res.data.new_number }));
-                              if (onRefresh) onRefresh();
-                              return `Şablon no güncellendi ve ${res.data.updated_records || 0} poliçe buna aktarıldı`;
-                            },
-                            error: (err) => `Hata: ${err?.response?.data?.error || err.message}`
-                          }
-                        );
-                      }
-                    }}
+                    onClick={openRenameDialog}
                     title="Şablon Numarasını Değiştir"
                   >
                     <Pencil className="w-3 h-3" />

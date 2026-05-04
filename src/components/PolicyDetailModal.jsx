@@ -1260,7 +1260,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   <iframe
                     key={`pdf-${currentRecordId}-${pdfSearchKey}`}
                     src={pdfSearchText.trim() && pdfSearchKey > 0
-                      ? `${pdfViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}&phrase=false&highlightAll=true`
+                      ? `${pdfViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}&phrase=true&highlightAll=true`
                       : pdfViewerUrl || googleViewerUrl}
                     className="w-full h-full rounded-lg border border-border bg-white"
                     title="Poliçe PDF"

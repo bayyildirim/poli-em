@@ -803,10 +803,21 @@ export default function Dashboard() {
                        <div className="space-y-1 pt-2 border-t border-indigo-100">
                          <p className="text-xs text-muted-foreground font-semibold">Etkilenen Kayıtlar (Farklı Şablonlar):</p>
                          {issue.records.map((rec, recIdx) => (
-                           <div key={recIdx} className="text-xs p-2 bg-white rounded border border-indigo-50">
+                           <button
+                             key={recIdx}
+                             type="button"
+                             onClick={async () => {
+                               const fullRecord = await base44.entities.PolicyRecord.filter({ id: rec.id }, null, 1);
+                               if (fullRecord?.length > 0) {
+                                 setSelectedRecord(fullRecord[0]);
+                                 setShowPolicyModal(true);
+                               }
+                             }}
+                             className="w-full text-left text-xs p-2 bg-white hover:bg-indigo-50 rounded border border-indigo-50 hover:border-indigo-200 transition-colors cursor-pointer"
+                           >
                              <p className="font-medium text-foreground">{rec.file_name}</p>
                              <p className="text-muted-foreground">{rec.branch_name} • <span className="font-mono font-semibold">{rec.used_template_number}</span></p>
-                           </div>
+                           </button>
                          ))}
                        </div>
                      </div>

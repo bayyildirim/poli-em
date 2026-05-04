@@ -560,6 +560,15 @@ export default function Companies() {
       .filter(Boolean)
   );
 
+  const getUniqueTemplatesByNumber = (templates) => {
+    const uniqueMap = new Map();
+    for (const template of templates) {
+      const key = template.template_number || template.id;
+      if (!uniqueMap.has(key)) uniqueMap.set(key, template);
+    }
+    return Array.from(uniqueMap.values());
+  };
+
   const detectedTypes = Array.from(
     policyRecords.reduce((acc, record) => {
       const candidateValue = record.zeyil_type || record.extracted_data?.police_zeyil_adi || '';
@@ -662,7 +671,7 @@ export default function Companies() {
             )}
             {[...companies].sort((a, b) => a.name.localeCompare(b.name, 'tr')).map(c => {
               const types = getPolicyTypesForCompany(c.id);
-              const templateCount = policyTemplates.filter(t => t.company_id === c.id).length;
+              const templateCount = getUniqueTemplatesByNumber(policyTemplates.filter(t => t.company_id === c.id)).length;
               const isExpanded = expandedCompany === c.id;
               return (
                 <Card key={c.id} className="border-0 shadow-sm overflow-hidden">
@@ -726,7 +735,7 @@ export default function Companies() {
                   {isExpanded && (
                     <div className="border-t border-border bg-muted/10 p-4">
                       {policyTemplates.filter(t => t.company_id === c.id).length > 0 && (() => {
-                        const companyTemplates = policyTemplates.filter(t => t.company_id === c.id);
+                        const companyTemplates = getUniqueTemplatesByNumber(policyTemplates.filter(t => t.company_id === c.id));
                         const policeTemplates = companyTemplates.filter(t => {
                           const dt = t.document_type || (() => {
                             const raw = String(t.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
@@ -983,7 +992,7 @@ export default function Companies() {
                                         <Badge variant="secondary" className="text-[10px]">{policeTemplates.length}</Badge>
                                       </h4>
                                       <div className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                                        {sortTemplatesByDescription(policeTemplates).map(renderTemplateCardWithColor)}
+                                        {sortTemplatesByDescription(getUniqueTemplatesByNumber(policeTemplates)).map(renderTemplateCardWithColor)}
                                       </div>
                                     </div>
                                   )}
@@ -994,7 +1003,7 @@ export default function Companies() {
                                         <Badge variant="secondary" className="text-[10px]">{zeyilTemplates.length}</Badge>
                                       </h4>
                                       <div className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                                        {sortTemplatesByDescription(zeyilTemplates).map(renderTemplateCardWithColor)}
+                                        {sortTemplatesByDescription(getUniqueTemplatesByNumber(zeyilTemplates)).map(renderTemplateCardWithColor)}
                                       </div>
                                     </div>
                                   )}

@@ -791,9 +791,12 @@ export default function Dashboard() {
                                  size="sm"
                                  variant="ghost"
                                  className="text-[10px] h-6 px-2 text-primary hover:bg-primary/10 shrink-0"
-                                 onClick={() => {
-                                   setSelectedRecord(rec);
-                                   setShowPolicyModal(true);
+                                 onClick={async () => {
+                                   const fullRecord = await base44.entities.PolicyRecord.filter({ id: rec.id }, null, 1);
+                                   if (fullRecord?.length > 0) {
+                                     setSelectedRecord(fullRecord[0]);
+                                     setShowPolicyModal(true);
+                                   }
                                  }}
                                >
                                  Aç

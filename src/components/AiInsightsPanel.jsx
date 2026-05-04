@@ -144,12 +144,12 @@ export default function AiInsightsPanel({ record, onSearchInPdf }) {
 
   // Build available tabs
   const availableTabs = [];
-  if (hasAnyInsight) availableTabs.push({ id: 'ai', label: 'YZ Analizi', icon: BrainCircuit, color: 'purple' });
   SPECIAL_SECTIONS.forEach(section => {
     let value = getSpecialValue(section.id);
     if (section.id === 'ozel_sartlar') value = filterOzelSartlar(value);
     if (value) availableTabs.push({ ...section, value });
   });
+  if (hasAnyInsight) availableTabs.push({ id: 'ai', label: 'YZ Analizi', icon: BrainCircuit, color: 'purple' });
 
   const [activeTab, setActiveTab] = useState(availableTabs[0]?.id || 'ai');
   const currentTab = availableTabs.find(t => t.id === activeTab) || availableTabs[0];

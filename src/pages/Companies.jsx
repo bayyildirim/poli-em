@@ -847,28 +847,148 @@ export default function Companies() {
                         };
                         return (
                           <div className="space-y-4">
-                            {policeTemplates.length > 0 && (
-                              <div className="mt-3 md:mt-4 pt-3 md:pt-4 border-t border-border">
-                                <h4 className="font-medium text-xs md:text-sm mb-2 md:mb-3 flex items-center gap-2">
-                                  <Star className="w-4 h-4 text-green-500" /> Poliçe Şablonları
-                                  <Badge variant="secondary" className="text-[10px]">{policeTemplates.length}</Badge>
-                                </h4>
-                                <div className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                                  {policeTemplates.map(renderTemplateCard)}
-                                </div>
-                              </div>
-                            )}
-                            {zeyilTemplates.length > 0 && (
-                              <div className="mt-3 md:mt-4 pt-3 md:pt-4 border-t border-border">
-                                <h4 className="font-medium text-xs md:text-sm mb-2 md:mb-3 flex items-center gap-2">
-                                  <Star className="w-4 h-4 text-amber-500" /> Zeyil Şablonları
-                                  <Badge variant="secondary" className="text-[10px]">{zeyilTemplates.length}</Badge>
-                                </h4>
-                                <div className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                                  {zeyilTemplates.map(renderTemplateCard)}
-                                </div>
-                              </div>
-                            )}
+                            {(() => {
+                              const colorPalette = [
+                                { border: 'border-blue-500', bg: 'bg-blue-100', hover: 'hover:bg-blue-200' },
+                                { border: 'border-purple-500', bg: 'bg-purple-100', hover: 'hover:bg-purple-200' },
+                                { border: 'border-amber-500', bg: 'bg-amber-100', hover: 'hover:bg-amber-200' },
+                                { border: 'border-cyan-500', bg: 'bg-cyan-100', hover: 'hover:bg-cyan-200' },
+                                { border: 'border-orange-500', bg: 'bg-orange-100', hover: 'hover:bg-orange-200' },
+                                { border: 'border-rose-500', bg: 'bg-rose-100', hover: 'hover:bg-rose-200' },
+                                { border: 'border-green-500', bg: 'bg-green-100', hover: 'hover:bg-green-200' },
+                                { border: 'border-indigo-500', bg: 'bg-indigo-100', hover: 'hover:bg-indigo-200' },
+                                { border: 'border-pink-500', bg: 'bg-pink-100', hover: 'hover:bg-pink-200' },
+                                { border: 'border-teal-500', bg: 'bg-teal-100', hover: 'hover:bg-teal-200' },
+                              ];
+                              
+                              const descriptionColorMap = {};
+                              const allCompanyTemplates = policyTemplates.filter(t => t.company_id === c.id);
+                              const uniqueDescriptions = [...new Set(allCompanyTemplates.map(t => t.extracted_data?.description || ''))].filter(Boolean);
+                              uniqueDescriptions.forEach((desc, idx) => {
+                                descriptionColorMap[desc] = colorPalette[idx % colorPalette.length];
+                              });
+                              
+                              const renderTemplateCardWithColor = (template) => {
+                                const color = descriptionColorMap[template.extracted_data?.description || ''] || colorPalette[0];
+                                const matchedPolicyRecord = policyRecords.find(record => {
+                                   if (record.company_id !== template.company_id) return false;
+                                   if (template.template_number && record.used_template_number === template.template_number) return true;
+                                   if (template.policy_type_id && record.policy_type_id === template.policy_type_id) {
+                                     const templateDescription = String(template.extracted_data?.description || '').trim();
+                                     const recordDescription = String(record.extracted_data?.description || '').trim();
+                                     if (templateDescription && recordDescription && templateDescription === recordDescription) return true;
+                                     const templateFileUrl = String(template.file_url || '').trim();
+                                     const templateSourceUrl = String(record.template_file_url || '').trim();
+                                     if (templateFileUrl && templateSourceUrl && templateFileUrl === templateSourceUrl) return true;
+                                   }
+                                   return false;
+                                 });
+                                const effectiveDocumentType = template.document_type || matchedPolicyRecord?.document_type || null;
+                                const effectiveZeyilType = template.zeyil_type || matchedPolicyRecord?.zeyil_type || null;
+                                const inferredDocumentType = effectiveDocumentType || (() => {
+                                  const rawValue = String(template.extracted_data?.police_zeyil_adi || matchedPolicyRecord?.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
+                                  if (!rawValue) return null;
+                                  return rawValue === 'poliçe' ? 'Poliçe' : 'Zeyil';
+                                })();
+                                const inferredZeyilType = effectiveZeyilType || (inferredDocumentType === 'Zeyil'
+                                  ? (template.extracted_data?.police_zeyil_adi || matchedPolicyRecord?.extracted_data?.police_zeyil_adi || null)
+                                  : null);
+                                const hasPolicyType = Boolean(template.policy_type_id);
+                                const hasDocumentType = Boolean(inferredDocumentType);
+                                const hasZeyilType = inferredDocumentType === 'Zeyil' ? Boolean(inferredZeyilType) : true;
+                                const isComplete = hasPolicyType && hasDocumentType && hasZeyilType;
+                                const templateRecordToOpen = matchedPolicyRecord
+                                  ? {
+                                      ...matchedPolicyRecord,
+                                      id: template.id,
+                                      linked_policy_record_id: matchedPolicyRecord.id,
+                                      file_url: template.file_url || matchedPolicyRecord.file_url,
+                                      template_file_url: matchedPolicyRecord.template_file_url || template.file_url,
+                                      extracted_data: Object.keys(template.extracted_data || {}).length > 0
+                                        ? template.extracted_data
+                                        : (matchedPolicyRecord.extracted_data || {}),
+                                      ai_prompt: template.ai_prompt || matchedPolicyRecord.ai_prompt,
+                                      document_type: template.document_type || matchedPolicyRecord.document_type,
+                                      zeyil_type: template.zeyil_type || matchedPolicyRecord.zeyil_type,
+                                      prim_sign: template.prim_sign || null,
+                                      policy_type_id: template.policy_type_id || matchedPolicyRecord.policy_type_id,
+                                      policy_type_name: template.policy_type_name || matchedPolicyRecord.policy_type_name,
+                                      template_number: template.template_number,
+                                      company_id: template.company_id || matchedPolicyRecord.company_id,
+                                      company_name: template.company_name || matchedPolicyRecord.company_name
+                                    }
+                                  : {
+                                      ...template,
+                                      policy_type_id: template.policy_type_id || matchedPolicyRecord?.policy_type_id,
+                                      policy_type_name: template.policy_type_name || matchedPolicyRecord?.policy_type_name,
+                                      document_type: template.document_type || matchedPolicyRecord?.document_type,
+                                      zeyil_type: template.zeyil_type || matchedPolicyRecord?.zeyil_type,
+                                      prim_sign: template.prim_sign || null,
+                                      ai_prompt: template.ai_prompt || matchedPolicyRecord?.ai_prompt
+                                    };
+
+                                return (
+                                  <button
+                                    key={template.id}
+                                    type="button"
+                                    onClick={() => setSelectedTemplateRecord(templateRecordToOpen)}
+                                    className={`text-left rounded-xl border-2 p-4 shadow-sm transition-colors border-2 ${color.border} ${color.bg} ${color.hover} ${!isComplete && 'opacity-50'}`}
+                                  >
+                                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                                      <p className={`font-medium text-sm break-words ${isComplete ? 'text-green-900' : 'text-red-900'}`}>{template.policy_type_name}</p>
+                                      {template.template_number && (
+                                        <span className={`inline-flex items-center rounded-sm border px-2.5 py-0.5 text-xs font-semibold ${isComplete ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
+                                          {template.template_number}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap gap-2">
+                                      <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${hasPolicyType ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
+                                        Ana Tür: {(hasPolicyType ? (template.policy_type_name || 'Tanımsız') : 'Eksik')}
+                                      </span>
+                                      <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${hasDocumentType ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
+                                        Belge Türü: {inferredDocumentType || 'Eksik'}
+                                      </span>
+                                      {inferredDocumentType === 'Zeyil' && (
+                                        <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-medium ${inferredZeyilType ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
+                                          Zeyil Türü: {inferredZeyilType || 'Eksik'}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {template.extracted_data?.description && (
+                                      <p className={`text-xs mt-2 break-words ${isComplete ? 'text-green-800' : 'text-red-800'}`}>{template.extracted_data.description}</p>
+                                    )}
+                                  </button>
+                                );
+                              };
+                              
+                              return (
+                                <>
+                                  {policeTemplates.length > 0 && (
+                                    <div className="mt-3 md:mt-4 pt-3 md:pt-4 border-t border-border">
+                                      <h4 className="font-medium text-xs md:text-sm mb-2 md:mb-3 flex items-center gap-2">
+                                        <Star className="w-4 h-4 text-green-500" /> Poliçe Şablonları
+                                        <Badge variant="secondary" className="text-[10px]">{policeTemplates.length}</Badge>
+                                      </h4>
+                                      <div className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+                                        {policeTemplates.map(renderTemplateCardWithColor)}
+                                      </div>
+                                    </div>
+                                  )}
+                                  {zeyilTemplates.length > 0 && (
+                                    <div className="mt-3 md:mt-4 pt-3 md:pt-4 border-t border-border">
+                                      <h4 className="font-medium text-xs md:text-sm mb-2 md:mb-3 flex items-center gap-2">
+                                        <Star className="w-4 h-4 text-amber-500" /> Zeyil Şablonları
+                                        <Badge variant="secondary" className="text-[10px]">{zeyilTemplates.length}</Badge>
+                                      </h4>
+                                      <div className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+                                        {zeyilTemplates.map(renderTemplateCardWithColor)}
+                                      </div>
+                                    </div>
+                                  )}
+                                </>
+                              );
+                            })()}
                           </div>
                         );
                       })()}

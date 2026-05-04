@@ -375,7 +375,7 @@ const normalizeExistingExtractedData = (data = {}) => {
   return normalized;
 };
 
-// Post-processing: Döviz kuru eksikse (TRY dışı para birimi, kur 1 veya null) güncel kuru internetten çek
+// Post-processing: Döviz kuru eksikse (TRY dışı para birimi, kur 1 veya null) güncel kuru internetten çek.
 const fetchExchangeRate = async (base44, currency) => {
   if (!currency || currency.toUpperCase() === 'TRY') return null;
   try {

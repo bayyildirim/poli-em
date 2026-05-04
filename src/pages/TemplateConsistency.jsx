@@ -178,7 +178,8 @@ export default function TemplateConsistency() {
                             toast.info('Şablonlar güvenli şekilde parça parça birleştiriliyor...');
                             runChunkedMerge('mergeTemplatesForIssue', {
                               company_id: issue.company_id,
-                              description: issue.description
+                              description: issue.description,
+                              templates: issue.templates
                             }).catch(e => {
                               setMergeProgress(null);
                               setMergeMessage('');

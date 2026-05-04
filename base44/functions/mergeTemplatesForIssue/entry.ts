@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { company_id, description, max_updates = 10 } = await req.json();
+    const { company_id, description, templates, max_updates = 10 } = await req.json();
     if (!company_id || !description) {
       return Response.json({ error: 'company_id ve description gerekli' }, { status: 400 });
     }
@@ -30,27 +30,29 @@ Deno.serve(async (req) => {
     const targetNorm = normalize(description);
     const safeMaxUpdates = Math.max(1, Math.min(Number(max_updates) || 10, 25));
 
-    const records = [];
-    let skip = 0;
-    let batch = [];
-    do {
-      batch = await base44.asServiceRole.entities.PolicyRecord.filter({ company_id }, '-created_date', 1000, skip);
-      records.push(...batch);
-      skip += 1000;
-    } while (batch.length === 1000);
+    let templateNumbers = templates || [];
+    
+    if (templateNumbers.length === 0) {
+      const records = [];
+      let skip = 0;
+      let batch = [];
+      do {
+        batch = await base44.asServiceRole.entities.PolicyRecord.filter({ company_id }, '-created_date', 1000, skip);
+        records.push(...batch);
+        skip += 1000;
+      } while (batch.length === 1000);
 
-    const affected = records.filter(record => normalize(record.extracted_data?.description) === targetNorm);
-    if (affected.length === 0) {
-      return Response.json({ success: true, merged: 0, updated_records: 0, remaining_records: 0, has_more: false, message: 'Kayıt yok' });
+      const affected = records.filter(record => normalize(record.extracted_data?.description) === targetNorm);
+      templateNumbers = [...new Set(affected.map(record => record.used_template_number).filter(Boolean))];
     }
 
-    const templateNumbers = [...new Set(affected.map(record => record.used_template_number).filter(Boolean))];
     if (templateNumbers.length <= 1) {
       return Response.json({ success: true, merged: 0, updated_records: 0, remaining_records: 0, has_more: false, message: 'Birleştirilecek şablon yok' });
     }
 
     const allTemplates = [];
-    skip = 0;
+    let skip = 0;
+    let batch = [];
     do {
       batch = await base44.asServiceRole.entities.PolicyTemplate.list('-created_date', 1000, skip);
       allTemplates.push(...batch);
@@ -64,8 +66,22 @@ Deno.serve(async (req) => {
 
     const keepTemplate = templateObjects[0] || { template_number: templateNumbers[0] };
     const removeTemplateNumbers = templateNumbers.filter(templateNumber => templateNumber !== keepTemplate.template_number);
-    const recordsToUpdate = affected.filter(record => removeTemplateNumbers.includes(record.used_template_number));
-    const currentBatch = recordsToUpdate.slice(0, safeMaxUpdates);
+    
+    const recordsToUpdate = [];
+    for (const tn of removeTemplateNumbers) {
+      let tempSkip = 0;
+      let tempBatch = [];
+      do {
+        tempBatch = await base44.asServiceRole.entities.PolicyRecord.filter({ company_id, used_template_number: tn }, null, 50, tempSkip);
+        recordsToUpdate.push(...tempBatch);
+        tempSkip += 50;
+      } while (tempBatch.length === 50);
+    }
+    
+    // Çift kontrol: gerçekten açıklamaları uyuşuyor mu?
+    const verifiedRecords = recordsToUpdate.filter(record => normalize(record.extracted_data?.description) === targetNorm);
+
+    const currentBatch = verifiedRecords.slice(0, safeMaxUpdates);
 
     let updatedCount = 0;
     for (const record of currentBatch) {
@@ -75,7 +91,7 @@ Deno.serve(async (req) => {
       updatedCount++;
     }
 
-    const remainingRecords = recordsToUpdate.length - updatedCount;
+    const remainingRecords = verifiedRecords.length - updatedCount;
     let deletedTemplates = 0;
 
     if (remainingRecords === 0) {

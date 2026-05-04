@@ -272,13 +272,24 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         return;
       }
 
-      const allTemplates = await base44.entities.PolicyTemplate.list();
-      const existingNumbers = allTemplates
+      const normalizePrefix = (name) => {
+        if (!name) return 'SBL';
+        let str = String(name).toLocaleUpperCase('tr-TR');
+        str = str.replace(/SİGORTA/g, '').replace(/ANONİM/g, '').replace(/ŞİRKETİ/g, '').replace(/A\.Ş\./g, '').replace(/ AŞ/g, '').trim();
+        str = str.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
+        const firstWord = str.split(' ')[0].replace(/[^A-Z0-9]/g, '');
+        return firstWord.substring(0, 10) || 'SBL';
+      };
+
+      const prefix = normalizePrefix(record.company_name);
+
+      const existingNumbers = existingTemplates
         .map(t => t.template_number)
-        .filter(n => n && /^SBL-\d+$/.test(n))
-        .map(n => parseInt(n.replace('SBL-', ''), 10));
+        .filter(n => n && new RegExp(`^${prefix}-\\d+$`).test(n))
+        .map(n => parseInt(n.replace(`${prefix}-`, ''), 10));
+        
       const maxNum = existingNumbers.length > 0 ? Math.max(...existingNumbers) : 0;
-      const newNumber = `SBL-${String(maxNum + 1).padStart(3, '0')}`;
+      const newNumber = `${prefix}-${String(maxNum + 1).padStart(3, '0')}`;
 
       let finalFileUrl = record.template_file_url;
       if (!finalFileUrl) {

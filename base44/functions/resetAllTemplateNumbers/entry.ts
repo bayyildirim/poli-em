@@ -42,10 +42,27 @@ Deno.serve(async (req) => {
     const oldToNewMap = new Map();
     const updateTemplatePromises = [];
 
+    const normalizePrefix = (name) => {
+      if (!name) return 'SBL';
+      let str = name.toLocaleUpperCase('tr-TR');
+      str = str.replace(/SİGORTA/g, '').replace(/ANONİM/g, '').replace(/ŞİRKETİ/g, '').replace(/A\.Ş\./g, '').replace(/ AŞ/g, '').trim();
+      str = str.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
+      const firstWord = str.split(' ')[0].replace(/[^A-Z0-9]/g, '');
+      return firstWord.substring(0, 10) || 'SBL';
+    };
+
+    const companyCounters = new Map();
+
     // Şablonlara yeni numara ata
     for (let i = 0; i < templates.length; i++) {
       const t = templates[i];
-      const newNum = `SBL-${String(i + 1).padStart(3, '0')}`;
+      const prefix = normalizePrefix(t.company_name);
+      
+      const currentCount = companyCounters.get(prefix) || 0;
+      companyCounters.set(prefix, currentCount + 1);
+      
+      const newNum = `${prefix}-${String(currentCount + 1).padStart(3, '0')}`;
+      
       if (t.template_number !== newNum) {
         if (t.template_number) {
           oldToNewMap.set(t.template_number, newNum);
@@ -63,9 +80,16 @@ Deno.serve(async (req) => {
 
     // Phase 2: Final numaralara çek
     const finalizePromises = [];
+    const finalizeCounters = new Map();
     for (let i = 0; i < templates.length; i++) {
       const t = templates[i];
-      const newNum = `SBL-${String(i + 1).padStart(3, '0')}`;
+      const prefix = normalizePrefix(t.company_name);
+      
+      const currentCount = finalizeCounters.get(prefix) || 0;
+      finalizeCounters.set(prefix, currentCount + 1);
+      
+      const newNum = `${prefix}-${String(currentCount + 1).padStart(3, '0')}`;
+      
       if (t.template_number !== newNum) {
         finalizePromises.push(async () => {
           await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.update(t.id, { template_number: newNum }));

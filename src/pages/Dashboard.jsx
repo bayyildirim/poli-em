@@ -806,11 +806,17 @@ export default function Dashboard() {
                            <button
                              key={recIdx}
                              type="button"
-                             onClick={async () => {
-                               const fullRecord = await base44.entities.PolicyRecord.filter({ id: rec.id }, null, 1);
-                               if (fullRecord?.length > 0) {
-                                 setSelectedRecord(fullRecord[0]);
-                                 setShowPolicyModal(true);
+                             onClick={async (e) => {
+                               e.preventDefault();
+                               try {
+                                 const fullRecord = await base44.entities.PolicyRecord.filter({ id: rec.id }, null, 1);
+                                 if (fullRecord?.length > 0) {
+                                   setSelectedRecord(fullRecord[0]);
+                                   setShowPolicyModal(true);
+                                 }
+                               } catch (error) {
+                                 console.error('Kayıt açılamadı:', error);
+                                 toast.error('Kayıt açılamadı');
                                }
                              }}
                              className="w-full text-left text-xs p-2 bg-white hover:bg-indigo-50 rounded border border-indigo-50 hover:border-indigo-200 transition-colors cursor-pointer"

@@ -1113,7 +1113,7 @@ Kurallar:
       // YENİ: belge zeyil görünüyorsa zeyil_no=0 ASLA olamaz, geçersiz say ki failed olsun ve manuel düzeltilebilsin.
       const combZeyilNoVal = String(normalizedData.zeyil_no || '').trim();
       const combCurrentPoliceZeyilNorm = normalizeText(normalizedData.police_zeyil_adi);
-      const combIsMarkedAsZeyil = normalizedData.police_zeyil_adi && !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(combCurrentPoliceZeyilNorm);
+      const combIsMarkedAsZeyil = normalizedData.police_zeyil_adi && !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(combCurrentPoliceZeyilNorm) && !combCurrentPoliceZeyilNorm.includes('yenileme');
       if (combIsMarkedAsZeyil && (combZeyilNoVal === '0' || combZeyilNoVal === '')) {
         delete normalizedData.zeyil_no;
         console.log('[ZEYIL VALIDATION] Belge zeyil ama zeyil_no=0/boş → zeyil_no silindi, failed olarak işaretlenecek');
@@ -1802,7 +1802,7 @@ Kurallar:
     const zeyilNoVal = String(normalizedData.zeyil_no || '').trim();
     const currentPoliceZeyilNorm = normalizeText(normalizedData.police_zeyil_adi);
     const isCurrentlyMarkedAsZeyil = normalizedData.police_zeyil_adi && 
-      !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(currentPoliceZeyilNorm);
+      !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(currentPoliceZeyilNorm) && !currentPoliceZeyilNorm.includes('yenileme');
     
     if (isCurrentlyMarkedAsZeyil && (zeyilNoVal === '0' || zeyilNoVal === '')) {
       // ESKİ MANTIK: zeyil_no=0 görünce belge Poliçe sayılıyordu — yanlış, AI hatasını gizliyordu.

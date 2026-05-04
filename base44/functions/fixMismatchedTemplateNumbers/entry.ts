@@ -84,10 +84,13 @@ Deno.serve(async (req) => {
 
         const usedTemplate = templateMap.get(record.used_template_number);
         
-        // Eğer şablon yoksa veya şablonun şirketi ile poliçenin şirketi uyuşmuyorsa
-        if (!usedTemplate || usedTemplate.company_id !== record.company_id) {
+        const recordDescNorm = normalizeText(record.extracted_data?.description || '');
+        const templateDescNorm = usedTemplate ? normalizeText(usedTemplate.extracted_data?.description || '') : '';
+        const simToCurrent = usedTemplate ? computeTitleSimilarity(recordDescNorm, templateDescNorm) : 0;
+        
+        // Eğer şablon yoksa, şirketi uyuşmuyorsa VEYA açıklaması uyuşmuyorsa
+        if (!usedTemplate || usedTemplate.company_id !== record.company_id || simToCurrent < 0.80) {
           
-          const recordDescNorm = normalizeText(record.extracted_data?.description || '');
           let newTemplateNum = null;
           
           // Bu şirket için uygun şablonu ara
@@ -107,7 +110,7 @@ Deno.serve(async (req) => {
           if (newTemplateNum) {
             // Doğru şablon bulundu, düzelt
             updatePromises.push(
-              withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+              () => withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
                 used_template_number: newTemplateNum,
                 extraction_status: 'completed',
                 extraction_error: null
@@ -118,7 +121,7 @@ Deno.serve(async (req) => {
           } else {
             // Doğru şablon bulunamadı, pending_template'e çek
             updatePromises.push(
-              withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+              () => withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
                 used_template_number: null,
                 extraction_status: 'pending_template',
                 extraction_error: `Şablon (${record.used_template_number}) başka bir şirkete ait. Bu şirket için uygun şablon bulunamadı.`
@@ -133,7 +136,8 @@ Deno.serve(async (req) => {
       if (updatePromises.length > 0) {
         // En fazla 5'erli paralel çalıştır
         for (let i = 0; i < updatePromises.length; i += 5) {
-          await Promise.all(updatePromises.slice(i, i + 5));
+          await Promise.all(updatePromises.slice(i, i + 5).map(f => f()));
+          await wait(500); // Rate limit koruması
         }
       }
       

@@ -1,0 +1,113 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const withRateLimitRetry = async (operation, maxAttempts = 8) => {
+  let lastError;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      const message = String(error?.message || '').toLowerCase();
+      const isRateLimitError = error?.status === 429 || message.includes('rate limit') || message.includes('too many requests');
+      if (!isRateLimitError || attempt === maxAttempts - 1) {
+        throw error;
+      }
+      await wait(2000 * (attempt + 1) + Math.random() * 1000);
+    }
+  }
+  throw lastError;
+};
+
+Deno.serve(async (req) => {
+  const base44 = createClientFromRequest(req);
+  try {
+    const user = await base44.auth.me();
+    if (user?.role !== 'admin') {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const templates = [];
+    let skip = 0;
+    while (true) {
+      const batch = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.list(null, 1000, skip));
+      if (batch.length === 0) break;
+      templates.push(...batch);
+      skip += 1000;
+    }
+
+    // Oluşturulma tarihine göre sırala
+    templates.sort((a, b) => new Date(a.created_date || 0) - new Date(b.created_date || 0));
+
+    const oldToNewMap = new Map();
+    const updateTemplatePromises = [];
+
+    // Şablonlara yeni numara ata
+    for (let i = 0; i < templates.length; i++) {
+      const t = templates[i];
+      const newNum = `SBL-${String(i + 1).padStart(3, '0')}`;
+      if (t.template_number !== newNum) {
+        if (t.template_number) {
+          oldToNewMap.set(t.template_number, newNum);
+        }
+        updateTemplatePromises.push(async () => {
+          await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.update(t.id, { template_number: `TEMP-${newNum}` }));
+        });
+      }
+    }
+
+    // Phase 1: Temp numaralara çek
+    for (let i = 0; i < updateTemplatePromises.length; i += 5) {
+      await Promise.all(updateTemplatePromises.slice(i, i + 5).map(f => f()));
+    }
+
+    // Phase 2: Final numaralara çek
+    const finalizePromises = [];
+    for (let i = 0; i < templates.length; i++) {
+      const t = templates[i];
+      const newNum = `SBL-${String(i + 1).padStart(3, '0')}`;
+      if (t.template_number !== newNum) {
+        finalizePromises.push(async () => {
+          await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyTemplate.update(t.id, { template_number: newNum }));
+        });
+      }
+    }
+
+    for (let i = 0; i < finalizePromises.length; i += 5) {
+      await Promise.all(finalizePromises.slice(i, i + 5).map(f => f()));
+    }
+
+    let updatedRecords = 0;
+    let skipR = 0;
+
+    // Tüm poliçeleri kontrol edip güncelle
+    while (true) {
+      const batch = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.list(null, 1000, skipR));
+      if (batch.length === 0) break;
+      
+      const recordUpdates = [];
+      for (const r of batch) {
+        if (r.used_template_number && oldToNewMap.has(r.used_template_number)) {
+          recordUpdates.push(
+            withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(r.id, {
+              used_template_number: oldToNewMap.get(r.used_template_number)
+            }))
+          );
+          updatedRecords++;
+        }
+      }
+
+      for (let i = 0; i < recordUpdates.length; i += 10) {
+        await Promise.all(recordUpdates.slice(i, i + 10));
+      }
+
+      skipR += 1000;
+    }
+
+    return Response.json({ success: true, updated_templates: updateTemplatePromises.length, updated_records: updatedRecords });
+
+  } catch (error) {
+    console.error(error);
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+});

@@ -912,22 +912,22 @@ export default function Companies() {
                                 { border: 'border-teal-500', bg: 'bg-teal-100', hover: 'hover:bg-teal-200' },
                               ];
                               
-                              const descriptionColorMap = {};
-                              const allCompanyTemplates = policyTemplates.filter(t => t.company_id === c.id);
-                              const uniqueDescriptions = [...new Set(allCompanyTemplates.map(t => t.extracted_data?.description || ''))].filter(Boolean);
-                              uniqueDescriptions.forEach((desc, idx) => {
-                                descriptionColorMap[desc] = colorPalette[idx % colorPalette.length];
+                              const typeColorMap = {};
+                              const uniqueTypes = [...new Set(policyTypes.map(t => t.name))].filter(Boolean).sort();
+                              uniqueTypes.forEach((type, idx) => {
+                                typeColorMap[type] = colorPalette[idx % colorPalette.length];
                               });
 
                               const normalizeTemplateDescription = (value = '') => String(value).trim().toLocaleLowerCase('tr-TR');
                               const sortTemplatesByDescription = (templates) => [...templates].sort((a, b) => {
+                                const typeCompare = String(a.policy_type_name || '').localeCompare(String(b.policy_type_name || ''), 'tr');
+                                if (typeCompare !== 0) return typeCompare;
                                 const descCompare = normalizeTemplateDescription(a.extracted_data?.description).localeCompare(normalizeTemplateDescription(b.extracted_data?.description), 'tr');
                                 if (descCompare !== 0) return descCompare;
                                 return String(a.template_number || '').localeCompare(String(b.template_number || ''), 'tr');
                               });
                               
                               const renderTemplateCardWithColor = (template) => {
-                                const color = descriptionColorMap[template.extracted_data?.description || ''] || colorPalette[0];
                                 const matchedPolicyRecord = policyRecords.find(record => {
                                    if (record.company_id !== template.company_id) return false;
                                    if (template.template_number && record.used_template_number === template.template_number) return true;
@@ -941,6 +941,8 @@ export default function Companies() {
                                    }
                                    return false;
                                  });
+                                const effectivePolicyTypeName = template.policy_type_name || matchedPolicyRecord?.policy_type_name || null;
+                                const color = typeColorMap[effectivePolicyTypeName] || colorPalette[0];
                                 const effectiveDocumentType = template.document_type || matchedPolicyRecord?.document_type || null;
                                 const effectiveZeyilType = template.zeyil_type || matchedPolicyRecord?.zeyil_type || null;
                                 const inferredDocumentType = effectiveDocumentType || (() => {

@@ -1,6 +1,30 @@
 import { useState } from 'react';
-import { BrainCircuit, AlertTriangle, Info, CheckCircle, Shield, FileText } from 'lucide-react';
+import { BrainCircuit, AlertTriangle, Info, CheckCircle, Shield, FileText, Search } from 'lucide-react';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
+import { toast } from 'sonner';
+
+function getSearchChunk(text) {
+  const clean = String(text || '').replace(/^[-•●]\s*/, '').trim();
+  if (clean.length <= 80) return clean;
+  const words = clean.split(/\s+/);
+  let result = '';
+  for (const w of words) {
+    if (result.length + w.length + 1 > 80) break;
+    result += (result ? ' ' : '') + w;
+  }
+  return result || clean.slice(0, 80);
+}
+
+function handleInsightClick(text, onSearchInPdf) {
+  const searchText = getSearchChunk(text);
+  if (onSearchInPdf) {
+    onSearchInPdf(searchText);
+  } else {
+    navigator.clipboard.writeText(searchText).then(() => {
+      toast.success('Panoya kopyalandı', { duration: 2000 });
+    }).catch(() => {});
+  }
+}
 
 const SPECIAL_KEYWORDS = [
   'özel', 'istisna', 'hariç', 'haricinde', 'kapsam dışı', 'teminat dışı',
@@ -128,21 +152,24 @@ export default function AiInsightsPanel({ record, onSearchInPdf }) {
         {currentTab?.id === 'ai' && hasAnyInsight && (
           <div className="border-2 border-purple-200 bg-purple-50/60 rounded-lg p-4 space-y-2">
             {insights.warnings?.map((w, i) => (
-              <div key={`w-${i}`} className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-md p-3">
+              <div key={`w-${i}`} onClick={() => handleInsightClick(w, onSearchInPdf)} className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-md p-3 cursor-pointer hover:bg-amber-100 active:scale-[0.99] transition-all group">
                 <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
-                <p className="text-sm text-amber-900">{w}</p>
+                <p className="text-sm text-amber-900 flex-1">{w}</p>
+                <Search className="w-3.5 h-3.5 text-amber-600 opacity-0 group-hover:opacity-80 mt-0.5 shrink-0 transition-opacity" />
               </div>
             ))}
             {insights.info?.map((item, i) => (
-              <div key={`i-${i}`} className="flex items-start gap-2 bg-blue-50 border border-blue-200 rounded-md p-3">
+              <div key={`i-${i}`} onClick={() => handleInsightClick(item, onSearchInPdf)} className="flex items-start gap-2 bg-blue-50 border border-blue-200 rounded-md p-3 cursor-pointer hover:bg-blue-100 active:scale-[0.99] transition-all group">
                 <Info className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
-                <p className="text-sm text-blue-900">{item}</p>
+                <p className="text-sm text-blue-900 flex-1">{item}</p>
+                <Search className="w-3.5 h-3.5 text-blue-600 opacity-0 group-hover:opacity-80 mt-0.5 shrink-0 transition-opacity" />
               </div>
             ))}
             {insights.ok?.map((item, i) => (
-              <div key={`o-${i}`} className="flex items-start gap-2 bg-green-50 border border-green-200 rounded-md p-3">
+              <div key={`o-${i}`} onClick={() => handleInsightClick(item, onSearchInPdf)} className="flex items-start gap-2 bg-green-50 border border-green-200 rounded-md p-3 cursor-pointer hover:bg-green-100 active:scale-[0.99] transition-all group">
                 <CheckCircle className="w-4 h-4 text-green-600 mt-0.5 shrink-0" />
-                <p className="text-sm text-green-900">{item}</p>
+                <p className="text-sm text-green-900 flex-1">{item}</p>
+                <Search className="w-3.5 h-3.5 text-green-600 opacity-0 group-hover:opacity-80 mt-0.5 shrink-0 transition-opacity" />
               </div>
             ))}
           </div>

@@ -622,6 +622,31 @@ export default function Companies() {
               ⚠️ {duplicates.length} çift
             </Button>
           )}
+          <Button size="sm" variant="outline" onClick={async () => {
+            const usedTemplates = new Set(policyRecords.map(r => r.used_template_number).filter(Boolean));
+            const existingTemplates = new Set(policyTemplates.map(t => t.template_number));
+            const missing = Array.from(usedTemplates).filter(tn => !existingTemplates.has(tn));
+            for (const tn of missing) {
+              const sample = policyRecords.find(r => r.used_template_number === tn);
+              if (sample) {
+                await base44.entities.PolicyTemplate.create({
+                  company_id: sample.company_id,
+                  company_name: sample.company_name,
+                  policy_type_id: sample.policy_type_id || null,
+                  policy_type_name: sample.policy_type_name || null,
+                  template_number: tn,
+                  file_url: sample.file_url || null,
+                  extracted_data: sample.extracted_data || {},
+                  document_type: sample.document_type || null,
+                  zeyil_type: sample.zeyil_type || null
+                });
+              }
+            }
+            toast.success(`${missing.length} eksik şablon oluşturuldu`);
+            loadData();
+          }} className="text-xs">
+            🔧 Eksik Şablonları Kurtarüstür
+          </Button>
           <Button size="sm" onClick={() => openCompanyModal()}>
             <Plus className="w-4 h-4 mr-1 md:mr-2" /> <span className="hidden sm:inline">Şirket Ekle</span><span className="sm:hidden">Ekle</span>
           </Button>

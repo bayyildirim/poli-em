@@ -9,8 +9,19 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Tüm kayıtları çek
-    const allRecords = await base44.asServiceRole.entities.PolicyRecord.list(null, 10000);
+    // Tüm kayıtları batch halinde çek
+    const allRecords = [];
+    let skip = 0;
+    const limit = 1000;
+    let batch = [];
+
+    do {
+      batch = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', limit, skip);
+      allRecords.push(...batch);
+      skip += limit;
+      console.log(`[DISK-DUP-ADV] ${skip} kayıt çekildi...`);
+    } while (batch.length === limit);
+
     console.log(`[DISK-DUP-ADV] Toplam ${allRecords.length} kayıt inceleniyor...`);
 
     // Grup anahtarı: company_id + police_no + (zeyil_no veya yenileme_no)

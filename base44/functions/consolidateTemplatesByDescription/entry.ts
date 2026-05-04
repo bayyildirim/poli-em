@@ -23,7 +23,15 @@ Deno.serve(async (req) => {
 
     console.log(`[CONSOLIDATE-TEMPLATES] Toplam ${allRecords.length} record inceleniyor...`);
 
-    // Record'ları company_id + description'a göre grupla
+    // Record'ları company_id + normalized description'a göre grupla
+    const normalizeDesc = (desc) => {
+      return String(desc)
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .replace(/[^a-z0-9\s]/g, '');
+    };
+
     const groupMap = new Map();
 
     for (const record of allRecords) {
@@ -31,7 +39,7 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      const description = String(record.extracted_data.description).trim().toLowerCase();
+      const description = normalizeDesc(record.extracted_data.description);
       const groupKey = `${record.company_id}|${description}`;
 
       if (!groupMap.has(groupKey)) {

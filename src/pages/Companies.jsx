@@ -743,7 +743,17 @@ export default function Companies() {
                           })();
                           return dt === 'Zeyil';
                         });
+                        const colorMap = {
+                          'DASK': { border: 'border-blue-500', bg: 'bg-blue-100', hover: 'hover:bg-blue-200', text: 'text-blue-900' },
+                          'TRAFİK': { border: 'border-purple-500', bg: 'bg-purple-100', hover: 'hover:bg-purple-200', text: 'text-purple-900' },
+                          'KONUT': { border: 'border-amber-500', bg: 'bg-amber-100', hover: 'hover:bg-amber-200', text: 'text-amber-900' },
+                          'S.SAĞLIK': { border: 'border-cyan-500', bg: 'bg-cyan-100', hover: 'hover:bg-cyan-200', text: 'text-cyan-900' },
+                          'FK': { border: 'border-orange-500', bg: 'bg-orange-100', hover: 'hover:bg-orange-200', text: 'text-orange-900' },
+                          'İŞYERİ': { border: 'border-rose-500', bg: 'bg-rose-100', hover: 'hover:bg-rose-200', text: 'text-rose-900' },
+                        };
+                        
                         const renderTemplateCard = (template) => {
+                          const typeColor = colorMap[template.policy_type_name] || { border: 'border-slate-400', bg: 'bg-slate-100', hover: 'hover:bg-slate-200', text: 'text-slate-900' };
                               const matchedPolicyRecord = policyRecords.find(record => {
                                  if (record.company_id !== template.company_id) return false;
                                  if (template.template_number && record.used_template_number === template.template_number) return true;
@@ -806,7 +816,7 @@ export default function Companies() {
                                   key={template.id}
                                   type="button"
                                   onClick={() => setSelectedTemplateRecord(templateRecordToOpen)}
-                                  className={`text-left rounded-xl border-2 p-4 shadow-sm transition-colors ${isComplete ? 'border-green-500 bg-green-100 hover:bg-green-200' : 'border-red-500 bg-red-100 hover:bg-red-200'}`}
+                                  className={`text-left rounded-xl border-2 p-4 shadow-sm transition-colors border-2 ${typeColor.border} ${typeColor.bg} ${typeColor.hover} ${!isComplete && 'opacity-50'}`}
                                 >
                                   <div className="flex items-center justify-between gap-2 flex-wrap">
                                     <p className={`font-medium text-sm break-words ${isComplete ? 'text-green-900' : 'text-red-900'}`}>{template.policy_type_name}</p>

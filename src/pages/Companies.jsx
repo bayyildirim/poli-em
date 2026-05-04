@@ -867,6 +867,13 @@ export default function Companies() {
                               uniqueDescriptions.forEach((desc, idx) => {
                                 descriptionColorMap[desc] = colorPalette[idx % colorPalette.length];
                               });
+
+                              const normalizeTemplateDescription = (value = '') => String(value).trim().toLocaleLowerCase('tr-TR');
+                              const sortTemplatesByDescription = (templates) => [...templates].sort((a, b) => {
+                                const descCompare = normalizeTemplateDescription(a.extracted_data?.description).localeCompare(normalizeTemplateDescription(b.extracted_data?.description), 'tr');
+                                if (descCompare !== 0) return descCompare;
+                                return String(a.template_number || '').localeCompare(String(b.template_number || ''), 'tr');
+                              });
                               
                               const renderTemplateCardWithColor = (template) => {
                                 const color = descriptionColorMap[template.extracted_data?.description || ''] || colorPalette[0];
@@ -976,7 +983,7 @@ export default function Companies() {
                                         <Badge variant="secondary" className="text-[10px]">{policeTemplates.length}</Badge>
                                       </h4>
                                       <div className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                                        {policeTemplates.map(renderTemplateCardWithColor)}
+                                        {sortTemplatesByDescription(policeTemplates).map(renderTemplateCardWithColor)}
                                       </div>
                                     </div>
                                   )}
@@ -987,7 +994,7 @@ export default function Companies() {
                                         <Badge variant="secondary" className="text-[10px]">{zeyilTemplates.length}</Badge>
                                       </h4>
                                       <div className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                                        {zeyilTemplates.map(renderTemplateCardWithColor)}
+                                        {sortTemplatesByDescription(zeyilTemplates).map(renderTemplateCardWithColor)}
                                       </div>
                                     </div>
                                   )}

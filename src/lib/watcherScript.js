@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.04-4'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.04-5'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -350,6 +350,8 @@ DEBOUNCE_SECONDS = 120  # Dosya oluşturulduktan sonra yükleme öncesi bekleme 
 RENAME_DEBOUNCE_SECONDS = 30  # Rename sonrası bekleme süresi (düzeltme olabilir)
 
 
+_watcher_ready_at = None  # Initial scan tamamlandıktan sonra event handler'lar aktif olur
+
 class PDFEventHandler(FileSystemEventHandler):
     def __init__(self, branch_id, branch_name=""):
         self.branch_id = branch_id
@@ -358,6 +360,10 @@ class PDFEventHandler(FileSystemEventHandler):
         self.last_processed_signature = {}
         self._debounce_timers = {}  # path -> threading.Timer
         self._debounce_lock = threading.Lock()
+
+    def _is_ready(self):
+        """Initial scan bitmeden gelen event'leri yok say."""
+        return _watcher_ready_at is not None and time.time() >= _watcher_ready_at
 
     def _cancel_debounce(self, file_path):
         """Bekleyen debounce timer'ı iptal et."""
@@ -432,12 +438,16 @@ class PDFEventHandler(FileSystemEventHandler):
     def on_created(self, event):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
             return
+        if not self._is_ready():
+            return
         log_file_change("created", to_upper_pdf_name(event.src_path), folder_path=str(Path(event.src_path).parent), branch_id=self.branch_id)
         # Hemen yükleme — debounce ile bekle (isim değişikliği olabilir)
         self._schedule_upload(event.src_path)
 
     def on_modified(self, event):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
+            return
+        if not self._is_ready():
             return
         # modified olayında da debounce uygula — bazı programlar dosyayı önce boş oluşturup
         # sonra yazdığı için on_created yerine on_modified tetiklenebilir
@@ -451,6 +461,8 @@ class PDFEventHandler(FileSystemEventHandler):
 
     def on_moved(self, event):
         if event.is_directory:
+            return
+        if not self._is_ready():
             return
         src_is_pdf = event.src_path.lower().endswith(".pdf")
         dest_is_pdf = event.dest_path.lower().endswith(".pdf")
@@ -503,6 +515,8 @@ class PDFEventHandler(FileSystemEventHandler):
 
     def on_deleted(self, event):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
+            return
+        if not self._is_ready():
             return
         deleted_name = to_upper_pdf_name(event.src_path)
         # Debounce bekleyen yüklemeyi iptal et — dosya silindiyse yüklemeye gerek yok
@@ -1044,6 +1058,12 @@ def main():
         sys.exit(1)
 
     scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=True)
+
+    # Initial scan tamamlandı — event handler'ları aktif et
+    # 5 saniye gecikme: filesystem'in henüz tetiklediği geç event'leri de yok say
+    global _watcher_ready_at
+    _watcher_ready_at = time.time() + 5
+    print(f"[INFO] Event handler'lar 5 saniye sonra aktif olacak (geç gelen başlangıç event'leri yok sayılıyor)", flush=True)
 
     observer.start()
     stop_event = threading.Event()

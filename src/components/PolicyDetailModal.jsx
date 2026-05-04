@@ -272,16 +272,19 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         return;
       }
 
-      const normalizePrefix = (name) => {
-        if (!name) return 'SBL';
+      const normalizePrefix = (name, isZeyil) => {
+        if (!name) return isZeyil ? 'SBL-ZEYIL' : 'SBL';
         let str = String(name).toLocaleUpperCase('tr-TR');
         str = str.replace(/SİGORTA/g, '').replace(/ANONİM/g, '').replace(/ŞİRKETİ/g, '').replace(/A\.Ş\./g, '').replace(/ AŞ/g, '').trim();
         str = str.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
         const firstWord = str.split(' ')[0].replace(/[^A-Z0-9]/g, '');
-        return firstWord.substring(0, 10) || 'SBL';
+        const basePrefix = firstWord.substring(0, 10) || 'SBL';
+        return isZeyil ? `${basePrefix}-ZEYIL` : basePrefix;
       };
 
-      const prefix = normalizePrefix(record.company_name);
+      const docType = record.document_type || (String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : 'Zeyil');
+      const isZeyil = docType === 'Zeyil';
+      const prefix = normalizePrefix(record.company_name, isZeyil);
 
       const existingNumbers = existingTemplates
         .map(t => t.template_number)

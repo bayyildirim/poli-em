@@ -50,10 +50,12 @@ Deno.serve(async (req) => {
           const batch = await base44.asServiceRole.entities.PolicyRecord.filter({ used_template_number: actualOldNumber }, null, 1000, skip);
           if (batch.length === 0) break;
           
+          const promises = [];
           for (const record of batch) {
-            await base44.asServiceRole.entities.PolicyRecord.update(record.id, { used_template_number: new_number });
+            promises.push(base44.asServiceRole.entities.PolicyRecord.update(record.id, { used_template_number: new_number }));
             updatedRecords++;
           }
+          await Promise.all(promises);
           skip += 1000;
         }
     }

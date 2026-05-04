@@ -42,13 +42,14 @@ Deno.serve(async (req) => {
     const oldToNewMap = new Map();
     const updateTemplatePromises = [];
 
-    const normalizePrefix = (name) => {
-      if (!name) return 'SBL';
+    const normalizePrefix = (name, isZeyil) => {
+      if (!name) return isZeyil ? 'SBL-ZEYIL' : 'SBL';
       let str = name.toLocaleUpperCase('tr-TR');
       str = str.replace(/SİGORTA/g, '').replace(/ANONİM/g, '').replace(/ŞİRKETİ/g, '').replace(/A\.Ş\./g, '').replace(/ AŞ/g, '').trim();
       str = str.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
       const firstWord = str.split(' ')[0].replace(/[^A-Z0-9]/g, '');
-      return firstWord.substring(0, 10) || 'SBL';
+      const basePrefix = firstWord.substring(0, 10) || 'SBL';
+      return isZeyil ? `${basePrefix}-ZEYIL` : basePrefix;
     };
 
     const companyCounters = new Map();
@@ -56,7 +57,8 @@ Deno.serve(async (req) => {
     // Şablonlara yeni numara ata
     for (let i = 0; i < templates.length; i++) {
       const t = templates[i];
-      const prefix = normalizePrefix(t.company_name);
+      const isZeyil = t.document_type === 'Zeyil' || (String(t.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') !== 'poliçe' && t.document_type !== 'Poliçe');
+      const prefix = normalizePrefix(t.company_name, isZeyil);
       
       const currentCount = companyCounters.get(prefix) || 0;
       companyCounters.set(prefix, currentCount + 1);
@@ -83,7 +85,8 @@ Deno.serve(async (req) => {
     const finalizeCounters = new Map();
     for (let i = 0; i < templates.length; i++) {
       const t = templates[i];
-      const prefix = normalizePrefix(t.company_name);
+      const isZeyil = t.document_type === 'Zeyil' || (String(t.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') !== 'poliçe' && t.document_type !== 'Poliçe');
+      const prefix = normalizePrefix(t.company_name, isZeyil);
       
       const currentCount = finalizeCounters.get(prefix) || 0;
       finalizeCounters.set(prefix, currentCount + 1);

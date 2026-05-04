@@ -1,131 +1,117 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
+const normalize = (value) => String(value || '')
+  .trim()
+  .toLocaleLowerCase('tr-TR')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/ı/g, 'i')
+  .replace(/ğ/g, 'g')
+  .replace(/ü/g, 'u')
+  .replace(/ş/g, 's')
+  .replace(/ö/g, 'o')
+  .replace(/ç/g, 'c')
+  .replace(/\s+/g, ' ')
+  .replace(/[^a-z0-9\s]/g, '')
+  .trim();
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
 
   try {
     const user = await base44.auth.me();
-    if (!user) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    // Tüm record'ları çek
+    const body = await req.json().catch(() => ({}));
+    const safeMaxUpdates = Math.max(1, Math.min(Number(body.max_updates) || 10, 25));
+
     const allRecords = [];
-    let recSkip = 0;
-    const limit = 1000;
-    let recBatch = [];
-
-    do {
-      recBatch = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', limit, recSkip);
-      allRecords.push(...recBatch);
-      recSkip += limit;
-    } while (recBatch.length === limit);
-
-    console.log(`[CONSOLIDATE-TEMPLATES] Toplam ${allRecords.length} record inceleniyor...`);
-
-    // Record'ları company_id + normalized description'a göre grupla
-    const normalizeDesc = (desc) => {
-      return String(desc)
-        .trim()
-        .toLowerCase()
-        .replace(/\s+/g, ' ')
-        .replace(/[^a-z0-9\s]/g, '');
-    };
-
-    const groupMap = new Map();
-
-    for (const record of allRecords) {
-      if (!record.company_id || !record.extracted_data?.description) {
-        continue;
-      }
-
-      const description = normalizeDesc(record.extracted_data.description);
-      const groupKey = `${record.company_id}|${description}`;
-
-      if (!groupMap.has(groupKey)) {
-        groupMap.set(groupKey, { records: [], templates: new Set() });
-      }
-
-      groupMap.get(groupKey).records.push(record);
-      if (record.used_template_number) {
-        groupMap.get(groupKey).templates.add(record.used_template_number);
-      }
-    }
-
-    // Tüm şablonları çek (silinecekleri belirlemek için)
-    const allTemplates = [];
     let skip = 0;
     let batch = [];
-
     do {
-      batch = await base44.asServiceRole.entities.PolicyTemplate.list('-created_date', limit, skip);
-      allTemplates.push(...batch);
-      skip += limit;
-    } while (batch.length === limit);
+      batch = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 1000, skip);
+      allRecords.push(...batch);
+      skip += 1000;
+    } while (batch.length === 1000);
 
-    const templateMap = new Map(allTemplates.map(t => [t.template_number, t]));
+    const groupMap = new Map();
+    for (const record of allRecords) {
+      if (!record.company_id || !record.extracted_data?.description || !record.used_template_number) continue;
 
-    // Bunları birleştirme işlemi
-    const merges = [];
-    let totalMerged = 0;
-
-    for (const [groupKey, { records, templates }] of groupMap.entries()) {
-      const templateList = Array.from(templates);
-      if (templateList.length <= 1) continue;
-
-      // En eski template'i koru
-      const templateObjects = templateList.map(tn => templateMap.get(tn)).filter(t => t);
-      if (templateObjects.length <= 1) continue;
-
-      const sortedByDate = templateObjects.sort((a, b) => 
-        new Date(a.created_date) - new Date(b.created_date)
-      );
-
-      const keepTemplate = sortedByDate[0];
-      const removeTemplates = sortedByDate.slice(1);
-
-      console.log(`\n[MERGE] Şablon ${keepTemplate.template_number} korunacak`);
-      console.log(`        Silinecek: ${removeTemplates.map(t => t.template_number).join(', ')}`);
-
-      // Bu removal şablonlarını kullanan record'ları güncelle
-      let updatedCount = 0;
-      for (const removeTemplate of removeTemplates) {
-        const affectedRecords = records.filter(r => r.used_template_number === removeTemplate.template_number);
-        
-        for (const record of affectedRecords) {
-          await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
-            used_template_number: keepTemplate.template_number
-          });
-          updatedCount++;
-        }
-
-        // Removal şablonunu sil
-        await base44.asServiceRole.entities.PolicyTemplate.delete(removeTemplate.id);
+      const groupKey = `${record.company_id}|${normalize(record.extracted_data.description)}`;
+      if (!groupMap.has(groupKey)) {
+        groupMap.set(groupKey, {
+          company_id: record.company_id,
+          company_name: record.company_name,
+          description: record.extracted_data.description,
+          records: [],
+          templates: new Set()
+        });
       }
 
-      merges.push({
-        keep: {
-          template_number: keepTemplate.template_number,
-          company_name: keepTemplate.company_name,
-          description: keepTemplate.extracted_data.description
-        },
-        removed: removeTemplates.map(t => ({
-          template_number: t.template_number,
-          company_name: t.company_name
-        })),
-        affected_records: updatedCount
-      });
-
-      totalMerged += removeTemplates.length;
+      const group = groupMap.get(groupKey);
+      group.records.push(record);
+      group.templates.add(record.used_template_number);
     }
 
-    console.log(`\n[CONSOLIDATE-TEMPLATES] ${totalMerged} şablon birleştirildi`);
+    const issueGroups = [...groupMap.values()].filter(group => group.templates.size > 1);
+    if (issueGroups.length === 0) {
+      return Response.json({ success: true, merged: 0, updated_records: 0, remaining_records: 0, has_more: false, message: 'Birleştirilecek şablon yok' });
+    }
+
+    const group = issueGroups[0];
+
+    const allTemplates = [];
+    skip = 0;
+    do {
+      batch = await base44.asServiceRole.entities.PolicyTemplate.list('-created_date', 1000, skip);
+      allTemplates.push(...batch);
+      skip += 1000;
+    } while (batch.length === 1000);
+
+    const templateNumbers = [...group.templates];
+    const templateObjects = templateNumbers
+      .map(templateNumber => allTemplates.find(template => template.template_number === templateNumber))
+      .filter(Boolean)
+      .sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
+
+    const keepTemplate = templateObjects[0] || { template_number: templateNumbers[0] };
+    const removeTemplateNumbers = templateNumbers.filter(templateNumber => templateNumber !== keepTemplate.template_number);
+    const recordsToUpdate = group.records.filter(record => removeTemplateNumbers.includes(record.used_template_number));
+    const currentBatch = recordsToUpdate.slice(0, safeMaxUpdates);
+
+    let updatedCount = 0;
+    for (const record of currentBatch) {
+      await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+        used_template_number: keepTemplate.template_number
+      });
+      updatedCount++;
+    }
+
+    const remainingRecords = recordsToUpdate.length - updatedCount;
+    let deletedTemplates = 0;
+
+    if (remainingRecords === 0) {
+      const templatesToDelete = allTemplates.filter(template => removeTemplateNumbers.includes(template.template_number));
+      for (const template of templatesToDelete) {
+        await base44.asServiceRole.entities.PolicyTemplate.delete(template.id);
+        deletedTemplates++;
+      }
+    }
 
     return Response.json({
       success: true,
-      templates_consolidated: totalMerged,
-      groups_merged: merges.length,
-      merges: merges
+      merged: deletedTemplates,
+      templates_consolidated: deletedTemplates,
+      groups_merged: remainingRecords === 0 ? 1 : 0,
+      updated_records: updatedCount,
+      remaining_records: Math.max(remainingRecords, 0),
+      has_more: remainingRecords > 0 || issueGroups.length > 1,
+      keep_template: keepTemplate.template_number,
+      current_group: {
+        company_name: group.company_name,
+        description: group.description
+      }
     });
   } catch (error) {
     console.error('[CONSOLIDATE-TEMPLATES] Hata:', error.message);

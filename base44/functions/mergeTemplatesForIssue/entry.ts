@@ -1,18 +1,35 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
+const normalize = (value) => String(value || '')
+  .trim()
+  .toLocaleLowerCase('tr-TR')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/ı/g, 'i')
+  .replace(/ğ/g, 'g')
+  .replace(/ü/g, 'u')
+  .replace(/ş/g, 's')
+  .replace(/ö/g, 'o')
+  .replace(/ç/g, 'c')
+  .replace(/\s+/g, ' ')
+  .replace(/[^a-z0-9\s]/g, '')
+  .trim();
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
+
   try {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { company_id, description } = await req.json();
-    if (!company_id || !description) return Response.json({ error: 'company_id ve description gerekli' }, { status: 400 });
+    const { company_id, description, max_updates = 10 } = await req.json();
+    if (!company_id || !description) {
+      return Response.json({ error: 'company_id ve description gerekli' }, { status: 400 });
+    }
 
-    const normalize = (s) => String(s).trim().toLowerCase().replace(/\s+/g, ' ').replace(/[^a-z0-9\s]/g, '');
     const targetNorm = normalize(description);
+    const safeMaxUpdates = Math.max(1, Math.min(Number(max_updates) || 10, 25));
 
-    // Şirket ve açıklama eşleşen kayıtları çek
     const records = [];
     let skip = 0;
     let batch = [];
@@ -22,46 +39,63 @@ Deno.serve(async (req) => {
       skip += 1000;
     } while (batch.length === 1000);
 
-    const affected = records.filter(r => normalize(r.extracted_data?.description) === targetNorm);
-    if (affected.length === 0) return Response.json({ success: true, merged: 0, message: 'Kayıt yok' });
+    const affected = records.filter(record => normalize(record.extracted_data?.description) === targetNorm);
+    if (affected.length === 0) {
+      return Response.json({ success: true, merged: 0, updated_records: 0, remaining_records: 0, has_more: false, message: 'Kayıt yok' });
+    }
 
-    // Şablonları topla
-    const templates = new Set(affected.map(r => r.used_template_number).filter(Boolean));
-    if (templates.size <= 1) return Response.json({ success: true, merged: 0, message: 'Birleştir yok' });
+    const templateNumbers = [...new Set(affected.map(record => record.used_template_number).filter(Boolean))];
+    if (templateNumbers.length <= 1) {
+      return Response.json({ success: true, merged: 0, updated_records: 0, remaining_records: 0, has_more: false, message: 'Birleştirilecek şablon yok' });
+    }
 
-    // Şablon nesnelerini çek ve sırala
-    const allTpl = [];
+    const allTemplates = [];
     skip = 0;
     do {
       batch = await base44.asServiceRole.entities.PolicyTemplate.list('-created_date', 1000, skip);
-      allTpl.push(...batch);
+      allTemplates.push(...batch);
       skip += 1000;
     } while (batch.length === 1000);
 
-    const tplObjs = Array.from(templates)
-      .map(tn => allTpl.find(t => t.template_number === tn))
+    const templateObjects = templateNumbers
+      .map(templateNumber => allTemplates.find(template => template.template_number === templateNumber))
       .filter(Boolean)
       .sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
 
-    if (tplObjs.length <= 1) return Response.json({ success: true, merged: 0, message: 'Birleştir yok' });
+    const keepTemplate = templateObjects[0] || { template_number: templateNumbers[0] };
+    const removeTemplateNumbers = templateNumbers.filter(templateNumber => templateNumber !== keepTemplate.template_number);
+    const recordsToUpdate = affected.filter(record => removeTemplateNumbers.includes(record.used_template_number));
+    const currentBatch = recordsToUpdate.slice(0, safeMaxUpdates);
 
-    const keep = tplObjs[0];
-    const remove = tplObjs.slice(1);
-
-    // Kayıtları güncelle
-    let cnt = 0;
-    for (const t of remove) {
-      const upd = affected.filter(r => r.used_template_number === t.template_number);
-      for (const r of upd) {
-        await base44.asServiceRole.entities.PolicyRecord.update(r.id, { used_template_number: keep.template_number });
-        cnt++;
-      }
-      await base44.asServiceRole.entities.PolicyTemplate.delete(t.id);
+    let updatedCount = 0;
+    for (const record of currentBatch) {
+      await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+        used_template_number: keepTemplate.template_number
+      });
+      updatedCount++;
     }
 
-    return Response.json({ success: true, merged: remove.length, updated_records: cnt, keep_template: keep.template_number });
-  } catch (e) {
-    console.error(e.message);
-    return Response.json({ error: e.message }, { status: 500 });
+    const remainingRecords = recordsToUpdate.length - updatedCount;
+    let deletedTemplates = 0;
+
+    if (remainingRecords === 0) {
+      const templatesToDelete = allTemplates.filter(template => removeTemplateNumbers.includes(template.template_number));
+      for (const template of templatesToDelete) {
+        await base44.asServiceRole.entities.PolicyTemplate.delete(template.id);
+        deletedTemplates++;
+      }
+    }
+
+    return Response.json({
+      success: true,
+      merged: deletedTemplates,
+      updated_records: updatedCount,
+      remaining_records: Math.max(remainingRecords, 0),
+      has_more: remainingRecords > 0,
+      keep_template: keepTemplate.template_number
+    });
+  } catch (error) {
+    console.error('[MERGE-ISSUE] Hata:', error.message);
+    return Response.json({ error: error.message }, { status: 500 });
   }
 });

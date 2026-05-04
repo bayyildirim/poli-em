@@ -15,6 +15,7 @@ export default function TemplateConsistency() {
   const [showPolicyModal, setShowPolicyModal] = useState(false);
   const [mergeProgress, setMergeProgress] = useState(null);
   const [mergeResult, setMergeResult] = useState(null);
+  const [mergeMessage, setMergeMessage] = useState('');
 
   const { data: policyTypes = [] } = useQuery({
     queryKey: ['policyTypes'],
@@ -43,6 +44,47 @@ export default function TemplateConsistency() {
     loadValidation();
   }, []);
 
+  const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+  const runChunkedMerge = async (functionName, payload = {}) => {
+    setMergeProgress(0);
+    setMergeResult(null);
+    setMergeMessage('Birleştirme güvenli parçalar halinde başlatıldı...');
+
+    let totalMerged = 0;
+    let totalUpdated = 0;
+    let keepTemplate = null;
+    let hasMore = true;
+    let step = 0;
+
+    while (hasMore) {
+      const res = await base44.functions.invoke(functionName, { ...payload, max_updates: 10 });
+      const data = res.data || {};
+      totalMerged += data.merged || data.templates_consolidated || 0;
+      totalUpdated += data.updated_records || 0;
+      keepTemplate = data.keep_template || keepTemplate;
+      hasMore = Boolean(data.has_more);
+      step += 1;
+      setMergeMessage(`${totalUpdated} kayıt güncellendi${data.remaining_records ? `, bu grupta ${data.remaining_records} kayıt kaldı` : ''}.`);
+      if (hasMore) await wait(2500);
+    }
+
+    const finalResult = {
+      success: true,
+      merged: totalMerged,
+      updated_records: totalUpdated,
+      keep_template: keepTemplate
+    };
+
+    setMergeProgress(100);
+    setMergeResult(finalResult);
+    setMergeMessage('Birleştirme tamamlandı. Kontrol yenileniyor...');
+    await wait(1500);
+    setMergeProgress(null);
+    setMergeMessage('');
+    await loadValidation();
+  };
+
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto">
       <div className="flex items-center justify-between">
@@ -52,18 +94,10 @@ export default function TemplateConsistency() {
         </div>
         <div className="flex gap-2">
           <Button onClick={() => {
-            setMergeProgress(0);
-            setMergeResult(null);
-            base44.functions.invoke('consolidateTemplatesByDescription', {}).then(res => {
-              setMergeProgress(100);
-              setMergeResult(res.data);
-              setTimeout(() => {
-                setMergeProgress(null);
-                loadValidation();
-              }, 2000);
-            }).catch(e => {
+            runChunkedMerge('consolidateTemplatesByDescription').catch(e => {
               setMergeProgress(null);
-              toast.error('Birleştirme hatası: ' + (e?.message || 'Bilinmeyen hata'));
+              setMergeMessage('');
+              toast.error('Birleştirme hatası: ' + (e?.response?.data?.error || e?.message || 'Bilinmeyen hata'));
             });
           }} className="gap-2 border-teal-200 text-teal-700 hover:bg-teal-50">
             <Sparkles className="w-4 h-4" />
@@ -130,23 +164,14 @@ export default function TemplateConsistency() {
                           className="gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs h-7"
                           onClick={() => {
                             if (!window.confirm('Bu açıklamanın tüm varyasyonlarındaki şablonları birleştirecek. Devam?')) return;
-                            setMergeProgress(0);
-                            setMergeResult(null);
-                            
-                            toast.info('Şablonlar birleştiriliyor...');
-                            base44.functions.invoke('mergeTemplatesForIssue', {
+                            toast.info('Şablonlar güvenli şekilde parça parça birleştiriliyor...');
+                            runChunkedMerge('mergeTemplatesForIssue', {
                               company_id: issue.company_id,
                               description: issue.description
-                            }).then(res => {
-                              setMergeProgress(100);
-                              setMergeResult(res.data);
-                              setTimeout(() => {
-                                setMergeProgress(null);
-                                loadValidation();
-                              }, 2000);
                             }).catch(e => {
                               setMergeProgress(null);
-                              toast.error('Birleştirme hatası: ' + (e?.message || 'Bilinmeyen hata'));
+                              setMergeMessage('');
+                              toast.error('Birleştirme hatası: ' + (e?.response?.data?.error || e?.message || 'Bilinmeyen hata'));
                             });
                           }}
                         >
@@ -248,7 +273,7 @@ export default function TemplateConsistency() {
           ) : (
             <div className="py-8 text-center space-y-3">
               <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto" />
-              <p className="text-sm text-muted-foreground">Şablonlar inceleniyor ve birleştiriliyor...</p>
+              <p className="text-sm text-muted-foreground">{mergeMessage || 'Şablonlar inceleniyor ve birleştiriliyor...'}</p>
             </div>
           )}
         </DialogContent>

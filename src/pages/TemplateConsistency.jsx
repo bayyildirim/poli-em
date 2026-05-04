@@ -114,15 +114,42 @@ export default function TemplateConsistency() {
               {templateValidation.issues?.map((issue, idx) => (
                 <Card key={idx} className="border-indigo-200 shadow-sm overflow-hidden">
                   <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="flex-1">
                         <CardTitle className="text-base">{issue.company_name}</CardTitle>
                         <p className="text-xs text-muted-foreground mt-1">{issue.record_count} kayıt etkilenmiş</p>
                       </div>
-                      <div className="flex flex-wrap gap-1 justify-end">
-                        {issue.templates.map(t => (
-                          <span key={t} className="px-2 py-0.5 bg-red-100 text-red-700 rounded font-mono text-[11px] font-semibold">{t}</span>
-                        ))}
+                      <div className="flex flex-col gap-2 items-end">
+                        <div className="flex flex-wrap gap-1 justify-end">
+                          {issue.templates.map(t => (
+                            <span key={t} className="px-2 py-0.5 bg-red-100 text-red-700 rounded font-mono text-[11px] font-semibold">{t}</span>
+                          ))}
+                        </div>
+                        <Button
+                          size="sm"
+                          className="gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs h-7"
+                          onClick={() => {
+                            setMergeProgress(0);
+                            setMergeResult(null);
+                            base44.functions.invoke('mergeTemplatesForIssue', {
+                              company_id: issue.company_id || issue.company_name,
+                              description: issue.description
+                            }).then(res => {
+                              setMergeProgress(100);
+                              setMergeResult(res.data);
+                              setTimeout(() => {
+                                setMergeProgress(null);
+                                loadValidation();
+                              }, 2000);
+                            }).catch(e => {
+                              setMergeProgress(null);
+                              toast.error('Birleştirme hatası: ' + (e?.message || 'Bilinmeyen hata'));
+                            });
+                          }}
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          Birleştir
+                        </Button>
                       </div>
                     </div>
                   </CardHeader>

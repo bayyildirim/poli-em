@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
-import { toast } from 'sonner';
+import { AlertCircle, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 
 export default function TemplateConsistency() {
@@ -47,10 +47,24 @@ export default function TemplateConsistency() {
           <h1 className="text-3xl font-extrabold text-foreground tracking-tight">Şablon Tutarlılığı Kontrolü</h1>
           <p className="text-muted-foreground text-sm mt-1">Aynı açıklama farklı şablonlar kullanıyorsa gösterilir</p>
         </div>
-        <Button onClick={loadValidation} disabled={loadingValidation} className="gap-2">
-          {loadingValidation ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-          Kontrol Et
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={() => {
+            toast.info('Şablon birleştirme işlemi başlatıldı...');
+            base44.functions.invoke('consolidateTemplatesByDescription', {}).then(res => {
+              toast.success(`${res.data?.templates_consolidated || 0} şablon birleştirildi`);
+              loadValidation();
+            }).catch(e => {
+              toast.error('Birleştirme hatası: ' + (e?.message || 'Bilinmeyen hata'));
+            });
+          }} className="gap-2 border-teal-200 text-teal-700 hover:bg-teal-50">
+            <Sparkles className="w-4 h-4" />
+            Şablonları Birleştir
+          </Button>
+          <Button onClick={loadValidation} disabled={loadingValidation} className="gap-2">
+            {loadingValidation ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+            Kontrol Et
+          </Button>
+        </div>
       </div>
 
       {loadingValidation && !templateValidation ? (

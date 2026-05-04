@@ -603,29 +603,7 @@ export default function Dashboard() {
                {loadingTemplateValidation ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <AlertCircle className="w-4 h-4 mr-1" />}
                Şablon Tutarlılığını Kontrol Et
              </Button>
-             <Button variant="outline" size="sm" onClick={() => {
-               toast.info('Şablon birleştirme işlemi başlatıldı...');
-               base44.functions.invoke('consolidateTemplatesByDescription', {}).then(res => {
-                 toast.success(`${res.data?.templates_consolidated || 0} şablon birleştirildi`);
-               }).catch(e => {
-                 toast.error('Birleştirme hatası: ' + (e?.message || 'Bilinmeyen hata'));
-               });
-             }} className="text-xs border-teal-200 text-teal-700 hover:bg-teal-50">
-               <Sparkles className="w-4 h-4 mr-1" />
-               Şablonları Birleştir
-             </Button>
-             <Button variant="outline" size="sm" onClick={() => {
-               if (!window.confirm('Hiçbir poliçe tarafından kullanılmayan şablonları sileceksek. Devam etmek istediğinize emin misiniz?')) return;
-               toast.info('Boşta kalan şablonlar siliniyor...');
-               base44.functions.invoke('deleteUnusedTemplates', {}).then(res => {
-                 toast.success(`${res.data?.templates_deleted || 0} boşta şablon silindi`);
-               }).catch(e => {
-                 toast.error('Silme hatası: ' + (e?.message || 'Bilinmeyen hata'));
-               });
-             }} className="text-xs border-red-200 text-red-700 hover:bg-red-50">
-               <Trash2 className="w-4 h-4 mr-1" />
-               Boşta Şablonları Sil
-             </Button>
+
            </div>
            <Button variant="outline" size="icon" className="h-8 w-8 md:h-9 md:w-9" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
              {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

@@ -34,9 +34,15 @@ Deno.serve(async (req) => {
 
       const policeNo = String(record.extracted_data.police_no).trim().toLocaleLowerCase('tr-TR');
       const referenceNo = String(record.used_template_number || 'no-ref').trim().toLocaleLowerCase('tr-TR');
+      const zeyilNo = String(record.extracted_data.zeyil_no || 'no-zeyil').trim().toLocaleLowerCase('tr-TR');
+      // Normalize description by removing excess whitespace and standardizing turkish chars to avoid false splits
+      const description = String(record.extracted_data.description || 'no-desc')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLocaleLowerCase('tr-TR');
 
-      // Grup anahtarı: şirket + poliçe no + referans poliçe no
-      const groupKey = `${record.company_id}|${policeNo}|${referenceNo}`;
+      // Grup anahtarı: şirket + poliçe no + zeyil no + açıklama
+      const groupKey = `${record.company_id}_#_${policeNo}_#_${zeyilNo}_#_${description}`;
 
       if (!groupMap.has(groupKey)) {
         groupMap.set(groupKey, []);
@@ -48,11 +54,13 @@ Deno.serve(async (req) => {
     const duplicateGroups = Array.from(groupMap.entries())
       .filter(([, records]) => records.length >= 2)
       .map(([key, records]) => {
-        const [companyId, policeNo, referenceNo] = key.split('|');
+        const [companyId, policeNo, zeyilNo, description] = key.split('_#_');
         return {
           company_id: companyId,
           police_no: policeNo,
-          reference_no: referenceNo === 'no-ref' ? null : referenceNo,
+          reference_no: records[0].used_template_number || null,
+          zeyil_no: zeyilNo === 'no-zeyil' ? null : zeyilNo,
+          description: description === 'no-desc' ? null : description,
           count: records.length,
           records: records.map(r => ({
             id: r.id,

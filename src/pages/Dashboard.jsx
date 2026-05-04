@@ -844,7 +844,7 @@ export default function Dashboard() {
            <DialogHeader>
              <DialogTitle className="flex items-center gap-2">
                <Copy className="w-5 h-5 text-red-600" />
-               Disk Tekrarları (Şirket + Poliçe No + Şablon No)
+               Disk Tekrarları (Şirket + Poliçe No + Zeyil No + Açıklama)
              </DialogTitle>
            </DialogHeader>
            {loadingDiskDuplicates ? (

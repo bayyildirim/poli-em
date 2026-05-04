@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AlertCircle, Loader2, RefreshCw, Sparkles } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AlertCircle, Loader2, RefreshCw, Sparkles, CheckCircle } from 'lucide-react';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 
 export default function TemplateConsistency() {
@@ -12,6 +13,8 @@ export default function TemplateConsistency() {
   const [loadingValidation, setLoadingValidation] = useState(true);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
+  const [mergeProgress, setMergeProgress] = useState(null);
+  const [mergeResult, setMergeResult] = useState(null);
 
   const { data: policyTypes = [] } = useQuery({
     queryKey: ['policyTypes'],
@@ -49,17 +52,17 @@ export default function TemplateConsistency() {
         </div>
         <div className="flex gap-2">
           <Button onClick={() => {
-            toast.info('Şablon birleştirme işlemi başlatıldı...');
+            setMergeProgress(0);
+            setMergeResult(null);
             base44.functions.invoke('consolidateTemplatesByDescription', {}).then(res => {
-              const consolidated = res.data?.templates_consolidated || 0;
-              const groups = res.data?.groups_merged || 0;
-              if (consolidated > 0) {
-                toast.success(`${consolidated} şablon ${groups} grupta birleştirildi`);
-              } else {
-                toast.info('Birleştirilecek şablon bulunamadı');
-              }
-              setTimeout(() => loadValidation(), 500);
+              setMergeProgress(100);
+              setMergeResult(res.data);
+              setTimeout(() => {
+                setMergeProgress(null);
+                loadValidation();
+              }, 2000);
             }).catch(e => {
+              setMergeProgress(null);
               toast.error('Birleştirme hatası: ' + (e?.message || 'Bilinmeyen hata'));
             });
           }} className="gap-2 border-teal-200 text-teal-700 hover:bg-teal-50">
@@ -177,6 +180,56 @@ export default function TemplateConsistency() {
           onRefresh={() => loadValidation()}
         />
       )}
+
+      {/* Merge Progress Modal */}
+      <Dialog open={mergeProgress !== null} onOpenChange={() => {}}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {mergeProgress === 100 ? <CheckCircle className="w-5 h-5 text-green-600" /> : <Loader2 className="w-5 h-5 animate-spin text-primary" />}
+              {mergeProgress === 100 ? 'Birleştirme Tamamlandı' : 'Şablonlar Birleştiriliyor'}
+            </DialogTitle>
+          </DialogHeader>
+          
+          {mergeProgress === 100 && mergeResult ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3 bg-emerald-50 rounded-lg">
+                  <p className="text-xs text-muted-foreground mb-1">Birleştirilen Şablonlar</p>
+                  <p className="text-2xl font-bold text-emerald-600">{mergeResult.templates_consolidated}</p>
+                </div>
+                <div className="p-3 bg-blue-50 rounded-lg">
+                  <p className="text-xs text-muted-foreground mb-1">İşlenen Gruplar</p>
+                  <p className="text-2xl font-bold text-blue-600">{mergeResult.groups_merged}</p>
+                </div>
+              </div>
+
+              {mergeResult.merges && mergeResult.merges.length > 0 && (
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  <p className="text-xs font-semibold text-muted-foreground">Detaylar:</p>
+                  {mergeResult.merges.map((merge, idx) => (
+                    <div key={idx} className="p-2 bg-slate-50 rounded text-xs border border-slate-200">
+                      <p className="font-medium text-foreground">{merge.keep.company_name}</p>
+                      <p className="text-muted-foreground">Korunan: <span className="font-mono font-semibold text-emerald-600">{merge.keep.template_number}</span></p>
+                      {merge.removed.length > 0 && (
+                        <p className="text-muted-foreground">Silinen: {merge.removed.map(r => r.template_number).join(', ')}</p>
+                      )}
+                      {merge.affected_records > 0 && (
+                        <p className="text-muted-foreground text-[11px]">{merge.affected_records} kayıt güncellendi</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="py-8 text-center space-y-3">
+              <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto" />
+              <p className="text-sm text-muted-foreground">Şablonlar inceleniyor ve birleştiriliyor...</p>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

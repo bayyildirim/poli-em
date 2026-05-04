@@ -781,31 +781,35 @@ export default function Dashboard() {
                ) : (
                  <div className="space-y-3 max-h-96 overflow-y-auto">
                    {templateValidation.issues?.map((issue, idx) => (
-                     <div key={idx} className="border border-indigo-100 rounded-lg p-3 bg-indigo-50/30">
-                       <div className="flex items-start justify-between mb-2">
-                         <div className="flex-1">
+                     <div key={idx} className="border border-indigo-100 rounded-lg p-4 bg-indigo-50/30 space-y-3">
+                       <div className="flex items-start justify-between">
+                         <div>
                            <p className="font-semibold text-sm">{issue.company_name}</p>
-                           <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{issue.description}</p>
+                           <p className="text-xs text-muted-foreground mt-1">{issue.record_count} kayıt</p>
                          </div>
-                         <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded font-semibold shrink-0">{issue.record_count} kayıt</span>
-                       </div>
-                       <div className="mb-2 p-2 bg-white rounded border border-indigo-100 text-xs">
-                         <p className="text-muted-foreground mb-1">Kullanılan şablonlar:</p>
-                         <div className="flex flex-wrap gap-2">
-                           {issue.templates.map(t => (
-                             <span key={t} className="px-2 py-1 bg-indigo-100 text-indigo-700 rounded font-mono text-[11px]">{t}</span>
-                           ))}
+                         <div className="text-right">
+                           <p className="text-xs text-muted-foreground mb-1">Kullanılan şablonlar:</p>
+                           <div className="flex flex-wrap gap-1.5 justify-end">
+                             {issue.templates.map(t => (
+                               <span key={t} className="px-2 py-0.5 bg-red-100 text-red-700 rounded font-mono text-[11px] font-semibold">{t}</span>
+                             ))}
+                           </div>
                          </div>
                        </div>
-                       <div className="space-y-1">
+                       <div className="p-3 bg-white rounded border border-indigo-100">
+                         <p className="text-xs text-muted-foreground mb-2 font-semibold">AÇIKLAMA / TANIMLANAN BÖLGE:</p>
+                         <p className="text-sm font-medium text-foreground break-words">{issue.description}</p>
+                       </div>
+                       <div className="space-y-1 pt-2 border-t border-indigo-100">
+                         <p className="text-xs text-muted-foreground font-semibold">Etkilenen Kayıtlar:</p>
                          {issue.records.slice(0, 3).map((rec, recIdx) => (
-                           <div key={recIdx} className="text-xs text-muted-foreground p-1.5 bg-white rounded border border-indigo-50">
+                           <div key={recIdx} className="text-xs p-2 bg-white rounded border border-indigo-50">
                              <p className="font-medium text-foreground">{rec.file_name}</p>
-                             <p>{rec.branch_name} • {rec.used_template_number}</p>
+                             <p className="text-muted-foreground">{rec.branch_name} • {rec.used_template_number}</p>
                            </div>
                          ))}
                          {issue.records.length > 3 && (
-                           <p className="text-xs text-muted-foreground italic p-1.5">+{issue.records.length - 3} daha</p>
+                           <p className="text-xs text-muted-foreground italic p-2">+{issue.records.length - 3} daha</p>
                          )}
                        </div>
                      </div>

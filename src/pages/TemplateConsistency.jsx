@@ -149,6 +149,7 @@ export default function TemplateConsistency() {
           record={selectedRecord}
           policyTypes={policyTypes}
           companies={companies}
+          typeGroups={{}}
           onClose={() => {
             setShowPolicyModal(false);
             setSelectedRecord(null);

@@ -11,6 +11,7 @@ export default function TemplateConsistency() {
   const [templateValidation, setTemplateValidation] = useState(null);
   const [loadingValidation, setLoadingValidation] = useState(true);
   const [selectedRecord, setSelectedRecord] = useState(null);
+  const [selectedGroupRecords, setSelectedGroupRecords] = useState([]);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
 
   const { data: policyTypes = [] } = useQuery({
@@ -112,28 +113,31 @@ export default function TemplateConsistency() {
                       <p className="text-xs font-semibold text-muted-foreground">Etkilenen Kayıtlar:</p>
                       <div className="grid gap-2">
                         {issue.records.map((rec, recIdx) => (
-                          <button
-                            key={recIdx}
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                const fullRecord = await base44.entities.PolicyRecord.filter({ id: rec.id }, null, 1);
-                                if (fullRecord?.length > 0) {
-                                  setSelectedRecord(fullRecord[0]);
-                                  setShowPolicyModal(true);
-                                }
-                              } catch (error) {
-                                toast.error('Kayıt açılamadı');
-                              }
-                            }}
-                            className="text-left p-2.5 bg-white hover:bg-indigo-50 rounded border border-slate-200 hover:border-indigo-300 transition-colors cursor-pointer"
-                          >
-                            <p className="text-sm font-medium text-foreground">{rec.file_name}</p>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                              {rec.branch_name} • <span className="font-mono font-semibold text-red-600">{rec.used_template_number}</span>
-                            </p>
-                          </button>
-                        ))}
+                           <button
+                             key={recIdx}
+                             type="button"
+                             onClick={async () => {
+                               try {
+                                 const fullRecords = await Promise.all(
+                                   issue.records.map(r => base44.entities.PolicyRecord.filter({ id: r.id }, null, 1))
+                                 );
+                                 const records = fullRecords.filter(r => r?.length > 0).map(r => r[0]);
+                                 if (records.length > 0) {
+                                   setSelectedGroupRecords(records);
+                                   setShowPolicyModal(true);
+                                 }
+                               } catch (error) {
+                                 toast.error('Kayıtlar açılamadı');
+                               }
+                             }}
+                             className="text-left p-2.5 bg-white hover:bg-indigo-50 rounded border border-slate-200 hover:border-indigo-300 transition-colors cursor-pointer"
+                           >
+                             <p className="text-sm font-medium text-foreground">{rec.file_name}</p>
+                             <p className="text-xs text-muted-foreground mt-0.5">
+                               {rec.branch_name} • <span className="font-mono font-semibold text-red-600">{rec.used_template_number}</span>
+                             </p>
+                           </button>
+                         ))}
                       </div>
                     </div>
                   </CardContent>
@@ -144,18 +148,37 @@ export default function TemplateConsistency() {
         </div>
       ) : null}
 
-      {showPolicyModal && selectedRecord && (
-        <PolicyDetailModal
-          record={selectedRecord}
-          policyTypes={policyTypes}
-          companies={companies}
-          typeGroups={{}}
-          onClose={() => {
-            setShowPolicyModal(false);
-            setSelectedRecord(null);
-          }}
-          onRefresh={() => loadValidation()}
-        />
+      {showPolicyModal && selectedGroupRecords.length > 0 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 overflow-y-auto">
+          <div className="my-4 w-full max-w-6xl">
+            <div className="space-y-4 p-4">
+              <div className="flex items-center justify-between bg-white rounded-t-lg p-6 border-b">
+                <h2 className="text-lg font-semibold">Aynı Şablon Grubu Kayıtları ({selectedGroupRecords.length})</h2>
+                <button onClick={() => {
+                  setShowPolicyModal(false);
+                  setSelectedGroupRecords([]);
+                }} className="text-muted-foreground hover:text-foreground">✕</button>
+              </div>
+              <div className="max-h-[calc(100vh-200px)] overflow-y-auto">
+                <div className="space-y-4 px-4">
+                  {selectedGroupRecords.map((record, idx) => (
+                    <PolicyDetailModal
+                      key={record.id}
+                      record={record}
+                      policyTypes={policyTypes}
+                      companies={companies}
+                      typeGroups={{}}
+                      onClose={() => {
+                        setSelectedGroupRecords(prev => prev.filter(r => r.id !== record.id));
+                      }}
+                      onRefresh={() => loadValidation()}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

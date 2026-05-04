@@ -20,6 +20,8 @@ export default function EmailAnalysis() {
   const [dateRange, setDateRange] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [selectedRecord, setSelectedRecord] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 20;
   const [typeGroups, setTypeGroups] = useState({});
   const [globalMainTypes, setGlobalMainTypes] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
@@ -104,6 +106,16 @@ export default function EmailAnalysis() {
       return true;
     });
   }, [records, statusFilter, companyFilter, branchFilter, typeFilter, search, dateRange, currentUser]);
+
+  // Filtreler değiştiğinde ilk sayfaya dön
+  useEffect(() => { setCurrentPage(1); }, [statusFilter, companyFilter, branchFilter, typeFilter, search, dateRange]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pagedRecords = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredRecords.slice(start, start + PAGE_SIZE);
+  }, [filteredRecords, safePage]);
 
   const uniqueTypes = useMemo(() => {
     const set = new Set();
@@ -255,7 +267,7 @@ export default function EmailAnalysis() {
             <>
               {/* Mobile */}
               <div className="md:hidden space-y-2 px-4 pb-4">
-                {filteredRecords.slice(0, 50).map(r => {
+                {pagedRecords.map(r => {
                   const sc = statusConfig[r.extraction_status] || statusConfig.pending;
                   return (
                     <div key={r.id} className="p-3 border border-border rounded-lg cursor-pointer active:bg-muted/50" onClick={() => setSelectedRecord(r)}>
@@ -290,7 +302,7 @@ export default function EmailAnalysis() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/40">
-                    {filteredRecords.slice(0, 200).map(r => {
+                    {pagedRecords.map(r => {
                       const sc = statusConfig[r.extraction_status] || statusConfig.pending;
                       const data = r.extracted_data || {};
                       const sigortali = data.adi_soyadi || data.sigortali_adi || data.ad_soyad || '-';
@@ -315,6 +327,20 @@ export default function EmailAnalysis() {
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Pagination */}
+              <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-border flex-wrap">
+                <p className="text-xs text-muted-foreground">
+                  {((safePage - 1) * PAGE_SIZE) + 1}-{Math.min(safePage * PAGE_SIZE, filteredRecords.length)} / {filteredRecords.length}
+                </p>
+                <div className="flex items-center gap-1">
+                  <Button variant="outline" size="sm" className="h-8 px-2 text-xs" onClick={() => setCurrentPage(1)} disabled={safePage <= 1}>İlk</Button>
+                  <Button variant="outline" size="sm" className="h-8 px-2 text-xs" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={safePage <= 1}>Önceki</Button>
+                  <span className="text-xs text-muted-foreground px-2">Sayfa {safePage} / {totalPages}</span>
+                  <Button variant="outline" size="sm" className="h-8 px-2 text-xs" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={safePage >= totalPages}>Sonraki</Button>
+                  <Button variant="outline" size="sm" className="h-8 px-2 text-xs" onClick={() => setCurrentPage(totalPages)} disabled={safePage >= totalPages}>Son</Button>
+                </div>
               </div>
             </>
           )}

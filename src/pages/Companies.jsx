@@ -183,6 +183,21 @@ export default function Companies() {
       skip += 1000;
     } while (batch.length === 1000);
 
+    // company_id boş şablonları düzelt
+    for (const tmpl of tmpls) {
+      if (!tmpl.company_id && tmpl.template_number) {
+        const usingRecord = pr.find(r => r.used_template_number === tmpl.template_number);
+        if (usingRecord) {
+          await base44.entities.PolicyTemplate.update(tmpl.id, {
+            company_id: usingRecord.company_id,
+            company_name: usingRecord.company_name
+          });
+          tmpl.company_id = usingRecord.company_id;
+          tmpl.company_name = usingRecord.company_name;
+        }
+      }
+    }
+
     let finalTemplates = tmpls;
     const oldTemplates = pr.filter(r => r.is_approved_template);
     if (oldTemplates.length > 0) {

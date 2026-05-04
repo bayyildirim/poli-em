@@ -74,6 +74,9 @@ export default function Dashboard() {
   const [showDiskDuplicates, setShowDiskDuplicates] = useState(false);
   const [diskDuplicates, setDiskDuplicates] = useState(null);
   const [loadingDiskDuplicates, setLoadingDiskDuplicates] = useState(false);
+  const [showTemplateValidation, setShowTemplateValidation] = useState(false);
+  const [templateValidation, setTemplateValidation] = useState(null);
+  const [loadingTemplateValidation, setLoadingTemplateValidation] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
 
@@ -195,6 +198,19 @@ export default function Dashboard() {
       toast.error('Disk tekrarı tespiti başarısız: ' + (e?.message || 'Bilinmeyen hata'));
     } finally {
       setLoadingDiskDuplicates(false);
+    }
+  };
+
+  const handleValidateTemplateUsage = async () => {
+    setLoadingTemplateValidation(true);
+    try {
+      const res = await base44.functions.invoke('validateTemplateUsageByDescription', {});
+      setTemplateValidation(res.data);
+      setShowTemplateValidation(true);
+    } catch (e) {
+      toast.error('Şablon tutarlılığı kontrolü başarısız: ' + (e?.message || 'Bilinmeyen hata'));
+    } finally {
+      setLoadingTemplateValidation(false);
     }
   };
 
@@ -583,6 +599,10 @@ export default function Dashboard() {
                {loadingDiskDuplicates ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Copy className="w-4 h-4 mr-1" />}
                Disk Tekrarlarını Bul
              </Button>
+             <Button variant="outline" size="sm" onClick={handleValidateTemplateUsage} disabled={loadingTemplateValidation} className="text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50">
+               {loadingTemplateValidation ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <AlertCircle className="w-4 h-4 mr-1" />}
+               Şablon Tutarlılığını Kontrol Et
+             </Button>
            </div>
            <Button variant="outline" size="icon" className="h-8 w-8 md:h-9 md:w-9" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
              {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -726,6 +746,74 @@ export default function Dashboard() {
                </Button>
              )}
            </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+       {/* Şablon Tutarlılığı Modali */}
+       <Dialog open={showTemplateValidation} onOpenChange={setShowTemplateValidation}>
+         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+           <DialogHeader>
+             <DialogTitle className="flex items-center gap-2">
+               <AlertCircle className="w-5 h-5 text-indigo-600" />
+               Şablon Tutarlılığı Kontrolü
+             </DialogTitle>
+           </DialogHeader>
+           {loadingTemplateValidation ? (
+             <div className="flex flex-col items-center justify-center py-12 gap-3">
+               <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
+               <p className="text-sm text-muted-foreground">Şablon tutarlılığı kontrol ediliyor...</p>
+             </div>
+           ) : templateValidation ? (
+             <div className="space-y-4">
+               <div className="grid grid-cols-2 gap-4 p-3 bg-muted rounded-lg">
+                 <div>
+                   <p className="text-xs text-muted-foreground">Toplam Kayıt</p>
+                   <p className="text-2xl font-bold">{templateValidation.total_records}</p>
+                 </div>
+                 <div>
+                   <p className="text-xs text-muted-foreground">Sorunlu Grup</p>
+                   <p className="text-2xl font-bold text-red-600">{templateValidation.issue_count}</p>
+                 </div>
+               </div>
+
+               {templateValidation.issue_count === 0 ? (
+                 <p className="text-center text-green-600 font-medium py-8">✓ Tüm şablonlar tutarlı görünüyor</p>
+               ) : (
+                 <div className="space-y-3 max-h-96 overflow-y-auto">
+                   {templateValidation.issues?.map((issue, idx) => (
+                     <div key={idx} className="border border-indigo-100 rounded-lg p-3 bg-indigo-50/30">
+                       <div className="flex items-start justify-between mb-2">
+                         <div className="flex-1">
+                           <p className="font-semibold text-sm">{issue.company_name}</p>
+                           <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{issue.description}</p>
+                         </div>
+                         <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded font-semibold shrink-0">{issue.record_count} kayıt</span>
+                       </div>
+                       <div className="mb-2 p-2 bg-white rounded border border-indigo-100 text-xs">
+                         <p className="text-muted-foreground mb-1">Kullanılan şablonlar:</p>
+                         <div className="flex flex-wrap gap-2">
+                           {issue.templates.map(t => (
+                             <span key={t} className="px-2 py-1 bg-indigo-100 text-indigo-700 rounded font-mono text-[11px]">{t}</span>
+                           ))}
+                         </div>
+                       </div>
+                       <div className="space-y-1">
+                         {issue.records.slice(0, 3).map((rec, recIdx) => (
+                           <div key={recIdx} className="text-xs text-muted-foreground p-1.5 bg-white rounded border border-indigo-50">
+                             <p className="font-medium text-foreground">{rec.file_name}</p>
+                             <p>{rec.branch_name} • {rec.used_template_number}</p>
+                           </div>
+                         ))}
+                         {issue.records.length > 3 && (
+                           <p className="text-xs text-muted-foreground italic p-1.5">+{issue.records.length - 3} daha</p>
+                         )}
+                       </div>
+                     </div>
+                   ))}
+                 </div>
+               )}
+             </div>
+           ) : null}
          </DialogContent>
        </Dialog>
 

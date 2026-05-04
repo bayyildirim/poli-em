@@ -470,7 +470,8 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
   // Zorunlu alanlar eksikse completed olamaz
   const missingRequired = checkRequiredFields(dataToSave);
   // Zeyil belgeler için zeyil_no da zorunlu
-  const isZeyilDoc = dataToSave.police_zeyil_adi && !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(normalizeText(dataToSave.police_zeyil_adi));
+  const zeyilNorm = normalizeText(dataToSave.police_zeyil_adi);
+  const isZeyilDoc = dataToSave.police_zeyil_adi && !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(zeyilNorm) && !zeyilNorm.includes('yenileme');
   if (isZeyilDoc) {
     for (const key of REQUIRED_FIELDS_FOR_ZEYIL) {
       const value = getExistingFieldValue(dataToSave, key);

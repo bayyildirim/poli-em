@@ -96,12 +96,12 @@ export default function PolicyAnalysisCharts({ records, loading }) {
         <CardHeader className="pb-2"><CardTitle className="text-sm font-bold">Şirket Bazlı (Top 10)</CardTitle></CardHeader>
         <CardContent>
           {companyData.length === 0 ? <p className="text-center text-muted-foreground text-sm py-8">Veri yok</p> : (
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={companyData} layout="vertical">
+            <ResponsiveContainer width="100%" height={Math.max(280, companyData.length * 36)}>
+              <BarChart data={companyData} layout="vertical" barCategoryGap={6} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                 <XAxis type="number" tick={{ fontSize: 11 }} allowDecimals={false} />
-                <YAxis dataKey="name" type="category" tick={{ fontSize: 10 }} width={120} />
+                <YAxis dataKey="name" type="category" tick={{ fontSize: 10 }} width={140} interval={0} />
                 <Tooltip />
-                <Bar dataKey="count" name="Kayıt" radius={[0, 4, 4, 0]}>
+                <Bar dataKey="count" name="Kayıt" radius={[0, 4, 4, 0]} barSize={22}>
                   {companyData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                 </Bar>
               </BarChart>

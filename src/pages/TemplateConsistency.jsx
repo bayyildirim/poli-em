@@ -133,11 +133,15 @@ export default function TemplateConsistency() {
                             setMergeProgress(0);
                             setMergeResult(null);
                             
-                            base44.functions.invoke('mergeTemplatesForIssue', {
-                              description: issue.description
-                            }).then(res => {
+                            toast.info('Şablonlar birleştiriliyor...');
+                            base44.functions.invoke('consolidateTemplatesByDescription', {}).then(res => {
                               setMergeProgress(100);
-                              setMergeResult(res.data);
+                              setMergeResult({
+                                success: true,
+                                merged: res.data?.templates_consolidated || 0,
+                                updated_records: res.data?.templates_consolidated || 0,
+                                keep_template: 'Birleştirilen'
+                              });
                               setTimeout(() => {
                                 setMergeProgress(null);
                                 loadValidation();

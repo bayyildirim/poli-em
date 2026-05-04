@@ -31,8 +31,21 @@ function getSearchChunk(text) {
   return words.slice(0, 6).join(' ');
 }
 
-function handleInsightClick(text, onSearchInPdf) {
-  const searchText = getSearchChunk(text);
+// Insight bir string olabilir (eski format) veya {text, quote} olabilir (yeni format)
+function getInsightText(item) {
+  if (typeof item === 'string') return item;
+  return item?.text || '';
+}
+function getInsightQuote(item) {
+  if (typeof item === 'object' && item?.quote && String(item.quote).trim().length > 0) {
+    return String(item.quote).trim();
+  }
+  return null;
+}
+
+function handleInsightClick(item, onSearchInPdf) {
+  const quote = getInsightQuote(item);
+  const searchText = quote || getSearchChunk(getInsightText(item));
   if (onSearchInPdf) {
     onSearchInPdf(searchText);
   } else {
@@ -170,21 +183,21 @@ export default function AiInsightsPanel({ record, onSearchInPdf }) {
             {insights.warnings?.map((w, i) => (
               <div key={`w-${i}`} onClick={() => handleInsightClick(w, onSearchInPdf)} className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-md p-3 cursor-pointer hover:bg-amber-100 active:scale-[0.99] transition-all group">
                 <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
-                <p className="text-sm text-amber-900 flex-1">{w}</p>
+                <p className="text-sm text-amber-900 flex-1">{getInsightText(w)}</p>
                 <Search className="w-3.5 h-3.5 text-amber-600 opacity-0 group-hover:opacity-80 mt-0.5 shrink-0 transition-opacity" />
               </div>
             ))}
             {insights.info?.map((item, i) => (
               <div key={`i-${i}`} onClick={() => handleInsightClick(item, onSearchInPdf)} className="flex items-start gap-2 bg-blue-50 border border-blue-200 rounded-md p-3 cursor-pointer hover:bg-blue-100 active:scale-[0.99] transition-all group">
                 <Info className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
-                <p className="text-sm text-blue-900 flex-1">{item}</p>
+                <p className="text-sm text-blue-900 flex-1">{getInsightText(item)}</p>
                 <Search className="w-3.5 h-3.5 text-blue-600 opacity-0 group-hover:opacity-80 mt-0.5 shrink-0 transition-opacity" />
               </div>
             ))}
             {insights.ok?.map((item, i) => (
               <div key={`o-${i}`} onClick={() => handleInsightClick(item, onSearchInPdf)} className="flex items-start gap-2 bg-green-50 border border-green-200 rounded-md p-3 cursor-pointer hover:bg-green-100 active:scale-[0.99] transition-all group">
                 <CheckCircle className="w-4 h-4 text-green-600 mt-0.5 shrink-0" />
-                <p className="text-sm text-green-900 flex-1">{item}</p>
+                <p className="text-sm text-green-900 flex-1">{getInsightText(item)}</p>
                 <Search className="w-3.5 h-3.5 text-green-600 opacity-0 group-hover:opacity-80 mt-0.5 shrink-0 transition-opacity" />
               </div>
             ))}

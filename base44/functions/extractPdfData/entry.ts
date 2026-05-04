@@ -799,10 +799,18 @@ Kurallar:
         combinedResponseProperties.kur = { type: 'number', description: 'Döviz kuru' };
       }
 
-      // AI Insights alanlarını ekle — tek seferde uyarılar, bilgi ve olumlu bulgular da çıkar
-      combinedResponseProperties._ai_warnings = { type: 'array', items: { type: 'string' }, description: 'Poliçedeki uyarılar: muafiyet detayları, eksik/tutarsız bilgiler, dikkat gerektiren maddeler. En az 1 madde. Türkçe.' };
-      combinedResponseProperties._ai_info = { type: 'array', items: { type: 'string' }, description: 'Bilgilendirme: genel değerlendirme, öne çıkan bilgiler, poliçe kapsamı özeti. En az 1 madde. Türkçe.' };
-      combinedResponseProperties._ai_ok = { type: 'array', items: { type: 'string' }, description: 'Olumlu bulgular: eksiksiz ve tutarlı veriler, iyi kapsam. Türkçe.' };
+      // AI Insights alanlarını ekle — her madde için { text, quote } yapısı: text=özet, quote=PDF'ten BİREBİR alıntı (arama için)
+      const insightItemSchema = {
+        type: 'object',
+        properties: {
+          text: { type: 'string', description: 'Türkçe özet/yorum (kullanıcıya gösterilecek metin)' },
+          quote: { type: 'string', description: 'PDF\'te BİREBİR geçen 3-15 kelimelik kısa bir cümle veya ifade. Bu metni PDF\'te Ctrl+F ile aratınca BULUNABİLİR olmalı. Kelime kelime PDF\'ten kopyala — özetleme yapma. Eğer maddenin PDF\'te birebir karşılığı yoksa boş string döndür.' }
+        },
+        required: ['text']
+      };
+      combinedResponseProperties._ai_warnings = { type: 'array', items: insightItemSchema, description: 'Poliçedeki uyarılar: muafiyet detayları, eksik/tutarsız bilgiler, dikkat gerektiren maddeler. Her madde için PDF\'ten birebir kısa bir alıntı (quote) ekle.' };
+      combinedResponseProperties._ai_info = { type: 'array', items: insightItemSchema, description: 'Bilgilendirme: genel değerlendirme, öne çıkan bilgiler, poliçe kapsamı özeti. Her madde için PDF\'ten birebir kısa bir alıntı (quote) ekle.' };
+      combinedResponseProperties._ai_ok = { type: 'array', items: insightItemSchema, description: 'Olumlu bulgular: eksiksiz ve tutarlı veriler, iyi kapsam. Her madde için PDF\'ten birebir kısa bir alıntı (quote) ekle.' };
 
       console.log('[COMBINED] Tek LLM çağrısı: tespit + çıkarım + AI insights, alan sayısı:', Object.keys(combinedResponseProperties).length);
 
@@ -1527,10 +1535,18 @@ Kurallar:
       responseProperties.description = { type: 'string', description: 'Başlık alanında gerçekten yazan metin; başlıkta olmayan hiçbir ek ibare eklenmez' };
     }
 
-    // AI Insights alanlarını standart akışa da ekle
-    responseProperties._ai_warnings = { type: 'array', items: { type: 'string' }, description: 'Poliçedeki uyarılar: muafiyet detayları, eksik/tutarsız bilgiler, dikkat gerektiren maddeler. En az 1 madde. Türkçe.' };
-    responseProperties._ai_info = { type: 'array', items: { type: 'string' }, description: 'Bilgilendirme: genel değerlendirme, öne çıkan bilgiler, poliçe kapsamı özeti. En az 1 madde. Türkçe.' };
-    responseProperties._ai_ok = { type: 'array', items: { type: 'string' }, description: 'Olumlu bulgular: eksiksiz ve tutarlı veriler, iyi kapsam. Türkçe.' };
+    // AI Insights alanlarını standart akışa da ekle — her madde için { text, quote } yapısı
+    const stdInsightItemSchema = {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'Türkçe özet/yorum (kullanıcıya gösterilecek metin)' },
+        quote: { type: 'string', description: 'PDF\'te BİREBİR geçen 3-15 kelimelik kısa bir cümle veya ifade. Bu metni PDF\'te Ctrl+F ile aratınca BULUNABİLİR olmalı. Kelime kelime PDF\'ten kopyala — özetleme yapma. Eğer maddenin PDF\'te birebir karşılığı yoksa boş string döndür.' }
+      },
+      required: ['text']
+    };
+    responseProperties._ai_warnings = { type: 'array', items: stdInsightItemSchema, description: 'Poliçedeki uyarılar. Her madde için PDF\'ten birebir kısa bir alıntı (quote) ekle.' };
+    responseProperties._ai_info = { type: 'array', items: stdInsightItemSchema, description: 'Bilgilendirme. Her madde için PDF\'ten birebir kısa bir alıntı (quote) ekle.' };
+    responseProperties._ai_ok = { type: 'array', items: stdInsightItemSchema, description: 'Olumlu bulgular. Her madde için PDF\'ten birebir kısa bir alıntı (quote) ekle.' };
 
     console.log('[SCHEMA] Extracted fields:', Object.keys(properties).length, 'Properties:', Object.keys(responseProperties).length);
 

@@ -946,7 +946,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     const filtered = policyTypeName
                       ? (allTemplates || []).filter(t => t.policy_type_name === policyTypeName || t.policy_type_id === record.policy_type_id)
                       : (allTemplates || []);
-                    setCompanyTemplates(filtered.sort((a, b) => (a.extracted_data?.description || '').localeCompare(b.extracted_data?.description || '', 'tr')));
+                    
+                    const uniqueTemplates = Array.from(new Map(filtered.map(t => [t.template_number || t.id, t])).values());
+                    setCompanyTemplates(uniqueTemplates.sort((a, b) => (a.extracted_data?.description || '').localeCompare(b.extracted_data?.description || '', 'tr')));
                     setShowCompanyTemplates(!showCompanyTemplates);
                   } catch (e) {
                     toast.error('Şablonlar yüklenemedi: ' + e.message);

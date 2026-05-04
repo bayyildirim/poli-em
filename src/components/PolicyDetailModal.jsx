@@ -1130,7 +1130,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">(Boş)</SelectItem>
-                    {zeyilTypes.map(zt => (
+                    {zeyilTypes && zeyilTypes.map(zt => (
                       <SelectItem key={zt} value={zt}>{zt}</SelectItem>
                     ))}
                   </SelectContent>

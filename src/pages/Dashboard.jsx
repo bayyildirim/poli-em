@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
-import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight, LayoutTemplate, BadgeEuro } from 'lucide-react';
+import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight, LayoutTemplate, BadgeEuro, Copy } from 'lucide-react';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -70,6 +70,9 @@ export default function Dashboard() {
   const [checkingDescriptions, setCheckingDescriptions] = useState(false);
   const [fillingRates, setFillingRates] = useState(false);
   const [backfillLoading, setBackfillLoading] = useState(false);
+  const [showDiskDuplicates, setShowDiskDuplicates] = useState(false);
+  const [diskDuplicates, setDiskDuplicates] = useState(null);
+  const [loadingDiskDuplicates, setLoadingDiskDuplicates] = useState(false);
 
   const mask = (val) => hideNumbers ? '•••••' : val;
 
@@ -177,6 +180,19 @@ export default function Dashboard() {
     }).catch(e => {
       toast.error('Belge türü güncelleme hatası: ' + (e?.message || 'Bilinmeyen hata'));
     });
+  };
+
+  const handleFindDiskDuplicates = async () => {
+    setLoadingDiskDuplicates(true);
+    try {
+      const res = await base44.functions.invoke('detectDiskDuplicatesAdvanced', {});
+      setDiskDuplicates(res.data);
+      setShowDiskDuplicates(true);
+    } catch (e) {
+      toast.error('Disk tekrarı tespiti başarısız: ' + (e?.message || 'Bilinmeyen hata'));
+    } finally {
+      setLoadingDiskDuplicates(false);
+    }
   };
 
   const handleDeleteDuplicate = async (recordId) => {
@@ -560,6 +576,10 @@ export default function Dashboard() {
                <AlertCircle className="w-4 h-4 mr-1" />
                Çift Kayıtları Bul
              </Button>
+             <Button variant="outline" size="sm" onClick={handleFindDiskDuplicates} disabled={loadingDiskDuplicates} className="text-xs border-red-200 text-red-700 hover:bg-red-50">
+               {loadingDiskDuplicates ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Copy className="w-4 h-4 mr-1" />}
+               Disk Tekrarlarını Bul
+             </Button>
            </div>
            <Button variant="outline" size="icon" className="h-8 w-8 md:h-9 md:w-9" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
              {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -703,6 +723,73 @@ export default function Dashboard() {
                </Button>
              )}
            </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+       {/* Disk Tekrarları Modali */}
+       <Dialog open={showDiskDuplicates} onOpenChange={setShowDiskDuplicates}>
+         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+           <DialogHeader>
+             <DialogTitle className="flex items-center gap-2">
+               <Copy className="w-5 h-5 text-red-600" />
+               Disk Tekrarları (Şirket + Poliçe No + Zeyil No + Yenileme No)
+             </DialogTitle>
+           </DialogHeader>
+           {loadingDiskDuplicates ? (
+             <div className="flex flex-col items-center justify-center py-12 gap-3">
+               <Loader2 className="w-8 h-8 animate-spin text-red-500" />
+               <p className="text-sm text-muted-foreground">Disk tekrarları taranıyor...</p>
+             </div>
+           ) : diskDuplicates ? (
+             <div className="space-y-4">
+               <div className="grid grid-cols-3 gap-4 p-3 bg-muted rounded-lg">
+                 <div>
+                   <p className="text-xs text-muted-foreground">Toplam Kayıt</p>
+                   <p className="text-2xl font-bold">{diskDuplicates.total_records}</p>
+                 </div>
+                 <div>
+                   <p className="text-xs text-muted-foreground">Tekrarlı Grup</p>
+                   <p className="text-2xl font-bold text-orange-600">{diskDuplicates.duplicate_group_count}</p>
+                 </div>
+                 <div>
+                   <p className="text-xs text-muted-foreground">Toplam Tekrarlı Kayıt</p>
+                   <p className="text-2xl font-bold text-red-600">{diskDuplicates.total_duplicate_records}</p>
+                 </div>
+               </div>
+
+               {diskDuplicates.duplicates && diskDuplicates.duplicates.length === 0 ? (
+                 <p className="text-center text-muted-foreground py-8">✓ Disk tekrarı bulunamadı</p>
+               ) : (
+                 <div className="space-y-3 max-h-96 overflow-y-auto">
+                   {diskDuplicates.duplicates?.map((dup, idx) => (
+                     <div key={idx} className="border border-border rounded-lg p-3 bg-red-50/30">
+                       <div className="flex items-start justify-between mb-2">
+                         <div className="flex-1">
+                           <p className="font-semibold text-sm">{dup.records[0]?.company_name}</p>
+                           <p className="text-xs text-muted-foreground mt-0.5">
+                             Poliçe: <span className="font-mono">{dup.police_no}</span> | 
+                             Zeyil: <span className="font-mono">{dup.zeyil_no || '-'}</span> |
+                             Yenileme: <span className="font-mono">{dup.yenileme_no || '-'}</span>
+                           </p>
+                         </div>
+                         <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded font-semibold">{dup.count} kayıt</span>
+                       </div>
+                       <div className="space-y-1.5">
+                         {dup.records.map((rec, recIdx) => (
+                           <div key={recIdx} className="p-2 bg-white rounded text-xs border border-red-100">
+                             <p className="font-medium">{rec.file_name}</p>
+                             <p className="text-muted-foreground text-[11px]">
+                               {rec.branch_name} • {rec.extraction_status} • {new Date(rec.created_date).toLocaleDateString('tr-TR')}
+                             </p>
+                           </div>
+                         ))}
+                       </div>
+                     </div>
+                   ))}
+                 </div>
+               )}
+             </div>
+           ) : null}
          </DialogContent>
        </Dialog>
 

@@ -1208,9 +1208,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         />
       )}
       <Dialog open onOpenChange={onClose}>
-        <DialogContent className={showPdf ? 'max-w-[98vw] w-[98vw] max-h-[98vh] h-[98vh] flex flex-col overflow-hidden p-4' : 'max-w-5xl max-h-[95vh] overflow-y-auto'}>
+        <DialogContent className={showPdf ? 'max-w-[98vw] w-[98vw] max-h-[98vh] h-[98vh] flex flex-col overflow-hidden p-3 md:p-4' : 'max-w-[98vw] md:max-w-5xl max-h-[95vh] overflow-y-auto'}>
           <DialogHeader className="pr-8">
-            <DialogTitle className="flex items-center gap-2 flex-wrap">
+            <DialogTitle className="flex items-center gap-2 flex-wrap text-base md:text-lg">
               <FileText className="w-5 h-5 text-primary shrink-0" />
               <span>{isTemplateMode ? 'Şablon Detayı' : 'Poliçe Detayı'}</span>
               {isTemplateMode && (
@@ -1221,9 +1221,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             </DialogTitle>
           </DialogHeader>
 
-          <div className={showPdf ? 'flex gap-4 overflow-hidden flex-1 min-h-0 w-full' : 'space-y-5'}>
+          <div className={showPdf ? 'flex flex-col md:flex-row gap-3 md:gap-4 overflow-hidden flex-1 min-h-0 w-full' : 'space-y-5'}>
             {showPdf && (
-              <div className="flex-1 min-w-0 h-full relative flex flex-col overflow-hidden">
+              <div className="flex-1 min-w-0 h-[40vh] md:h-full relative flex flex-col overflow-hidden">
                 <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground shrink-0">
                   <div className="flex items-center justify-between">
                     <span>Sağdaki maddelere tıklayarak PDF'te arama yapabilirsiniz.</span>
@@ -1262,7 +1262,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               </div>
             )}
             {!hideEditableFields ? (
-              <div className={showPdf ? 'w-[560px] shrink-0 overflow-y-auto space-y-5 pr-1' : 'space-y-5'}>
+              <div className={showPdf ? 'w-full md:w-[560px] md:shrink-0 overflow-y-auto space-y-5 md:pr-1 flex-1 min-h-0' : 'space-y-5'}>
                 {renderEditableFields()}
                 <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} onSearchInPdf={handleSearchInPdf} />
                 <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl space-y-3">
@@ -1280,7 +1280,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 </div>
               </div>
             ) : (
-              <div className={showPdf ? 'w-[560px] shrink-0 overflow-y-auto space-y-4 pr-1' : 'space-y-4'}>
+              <div className={showPdf ? 'w-full md:w-[560px] md:shrink-0 overflow-y-auto space-y-4 md:pr-1 flex-1 min-h-0' : 'space-y-4'}>
                 <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} onSearchInPdf={handleSearchInPdf} />
               </div>
             )}

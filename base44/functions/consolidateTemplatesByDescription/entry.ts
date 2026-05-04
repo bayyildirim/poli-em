@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json().catch(() => ({}));
-    const safeMaxUpdates = Math.max(1, Math.min(Number(body.max_updates) || 10, 25));
+    const safeMaxUpdates = Math.max(1, Math.min(Number(body.max_updates) || 10, 500));
 
     const allRecords = [];
     let skip = 0;

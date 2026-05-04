@@ -17,8 +17,31 @@ function getSearchChunk(text) {
   return result || clean.slice(0, 80);
 }
 
-function handleItemClick(text, onSearchInPdf) {
-  const searchText = getSearchChunk(text);
+// Başlık niteliğinde mi (tamamı büyük harf, kısa, sadece kelime)? Bu durumda PDF'te
+// farklı yerlerde de geçebileceğinden, tek başına aramak yanlış konuma götürebilir.
+function isShortHeader(text) {
+  const clean = String(text || '').replace(/^[-•●]\s*/, '').trim();
+  if (!clean) return false;
+  const wordCount = clean.split(/\s+/).filter(Boolean).length;
+  if (wordCount > 5) return false;
+  // Çoğunluk harfse ve büyük/küçük oran yüksekse başlık say
+  const letters = clean.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, '');
+  if (letters.length < 3) return false;
+  const upper = letters.replace(/[a-zçğıöşü]/g, '');
+  return upper.length / letters.length >= 0.7;
+}
+
+function handleItemClick(text, onSearchInPdf, contextNext) {
+  let searchText = getSearchChunk(text);
+  // Eğer kısa bir başlık ise ve devamındaki paragrafın başlangıcı varsa,
+  // ilk birkaç kelimeyi de ekleyerek ifadeyi ayırt edici yap.
+  if (contextNext && isShortHeader(text)) {
+    const nextWords = String(contextNext).replace(/^[-•●]\s*/, '').trim().split(/\s+/).slice(0, 4).join(' ');
+    if (nextWords) {
+      const combined = `${searchText} ${nextWords}`.trim();
+      if (combined.length <= 90) searchText = combined;
+    }
+  }
   if (onSearchInPdf) {
     onSearchInPdf(searchText);
   } else {
@@ -154,8 +177,9 @@ export function formatSpecialContent(value, color = 'amber', onSearchInPdf = nul
             <div className="space-y-1.5">
               {section.items.map((item, idx) => {
                 const exception = isExceptionText(item);
+                const nextItem = section.items[idx + 1];
                 return (
-                  <div key={idx} onClick={() => handleItemClick(item, onSearchInPdf)} className={`flex items-start gap-2 rounded-md border p-2 md:p-3 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group min-w-0 ${
+                  <div key={idx} onClick={() => handleItemClick(item, onSearchInPdf, nextItem)} className={`flex items-start gap-2 rounded-md border p-2 md:p-3 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group min-w-0 ${
                     exception
                       ? `${c.exBg} ${c.exBorder}`
                       : `bg-white/60 border-current/10`

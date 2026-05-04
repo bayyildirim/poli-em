@@ -801,16 +801,13 @@ export default function Dashboard() {
                          <p className="text-sm font-medium text-foreground break-words">{issue.description}</p>
                        </div>
                        <div className="space-y-1 pt-2 border-t border-indigo-100">
-                         <p className="text-xs text-muted-foreground font-semibold">Etkilenen Kayıtlar:</p>
-                         {issue.records.slice(0, 3).map((rec, recIdx) => (
+                         <p className="text-xs text-muted-foreground font-semibold">Etkilenen Kayıtlar (Farklı Şablonlar):</p>
+                         {issue.records.map((rec, recIdx) => (
                            <div key={recIdx} className="text-xs p-2 bg-white rounded border border-indigo-50">
                              <p className="font-medium text-foreground">{rec.file_name}</p>
-                             <p className="text-muted-foreground">{rec.branch_name} • {rec.used_template_number}</p>
+                             <p className="text-muted-foreground">{rec.branch_name} • <span className="font-mono font-semibold">{rec.used_template_number}</span></p>
                            </div>
                          ))}
-                         {issue.records.length > 3 && (
-                           <p className="text-xs text-muted-foreground italic p-2">+{issue.records.length - 3} daha</p>
-                         )}
                        </div>
                      </div>
                    ))}

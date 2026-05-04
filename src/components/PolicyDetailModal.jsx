@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 import AiInsightsPanel from '@/components/AiInsightsPanel';
 
-const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği'];
+const ZEYIL_OPTIONS = ['İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği', 'Satış'];
 
 const HIGHLIGHT_KEYS = new Set(['muafiyet', 'muafi̇yet', 'muafiyetler', 'ozel_sartlar', 'özel_şartlar', 'özel_sartlar', 'teminatlar', 'teminat', 'teminat_bilgileri']);
 

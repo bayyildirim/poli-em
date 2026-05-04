@@ -770,7 +770,7 @@ Kurallar:
 - Tutarlarda sadece sayısal değer ver. Tarihler YYYY-MM-DD olsun.
 - Yorum ekleme, sadece JSON dön.
 - KRİTİK: Kişisel verileri (isim, plaka, TC no vb.) KESİNLİKLE maskeleme veya sansürleme. Yıldız (*) işareti kullanma. PDF'de ne yazıyorsa AYNEN ve TAM olarak döndür.
-- KRİTİK: Türkçe karakterleri (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) DOĞRU kullan. PDF'de encoding sorunu varsa doğru Türkçe harflerle düzelt. Örn: "GENİŞLETİLMİŞ" doğru, "GENİÖLETİLMİÖ" yanlış.`;
+- KRİTİK: PDF'den okunan metinlerdeki bozuk karakterleri (, ?, Ä, Ã, Ö yerine Z gelmesi vb.) bağlama göre doğru Türkçe harflerle (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) KESİNLİKLE DÜZELT. Örn: "SEVİM ZDEMİR" veya "SEVİM ZDEMİR" gibi eksik kelimeleri "SEVİM ÖZDEMİR" olarak; "GENİLETİLMİŞ" metnini "GENİŞLETİLMİŞ" olarak mantıksal bağlama göre tamir et.`;
 
       // Response schema: tespit + çıkarım alanları birlikte
       const combinedResponseProperties = {
@@ -1128,7 +1128,7 @@ Kurallar:
       const combFinalMappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
       const combFinalZeyilValue = combFinalMappedZeyilType || normalizedData.police_zeyil_adi;
       const combNormalizedZeyilValue = normalizeText(combFinalZeyilValue);
-      const combIsPoliceDocument = ['police', 'policee', 'policepoliçe', 'policepolice', 'poliçe'].includes(combNormalizedZeyilValue);
+      const combIsPoliceDocument = ['police', 'policee', 'policepoliçe', 'policepolice', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(combNormalizedZeyilValue) || combNormalizedZeyilValue.includes('yenileme');
       const combDerivedDocumentType = combIsPoliceDocument ? 'Poliçe' : (combFinalZeyilValue ? 'Zeyil' : null);
       const combDerivedZeyilType = combDerivedDocumentType === 'Zeyil' ? combFinalZeyilValue : null;
 
@@ -1337,7 +1337,7 @@ Kurallar:
       // Derive document_type and zeyil_type from existing police_zeyil_adi even when skipping
       const skipZeyilRaw = existingData.police_zeyil_adi || '';
       const skipZeyilNorm = normalizeText(skipZeyilRaw);
-      const skipIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(skipZeyilNorm);
+      const skipIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(skipZeyilNorm) || skipZeyilNorm.includes('yenileme');
       let skipDocumentType = skipIsPolice ? 'Poliçe' : (skipZeyilRaw ? 'Zeyil' : null);
       let skipZeyilType = skipDocumentType === 'Zeyil' ? resolveMappedZeyilType(skipZeyilRaw, zeyilTypeGroups) : null;
       // resolveMappedZeyilType null döndüyse skipZeyilRaw'ı KULLANMA — genel "Zeyil" gibi belirsiz değerler kalmasın
@@ -1384,7 +1384,7 @@ Kurallar:
         }
         if (skipInferred) {
           const skipInferredNorm = normalizeText(skipInferred);
-          const skipInferredIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe'].includes(skipInferredNorm);
+          const skipInferredIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(skipInferredNorm) || skipInferredNorm.includes('yenileme');
           if (!skipInferredIsPolice) {
             skipDocumentType = 'Zeyil';
             skipZeyilType = skipInferred;
@@ -1513,7 +1513,7 @@ Kurallar:
 
     const prompt = `Sigorta poliçesi PDF'inden sadece eksik alanları çıkar:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\n\nKurallar:\n- Sadece listelenen alanları döndür\n- Tutarlarda sadece sayısal değer ver\n- Tarihler YYYY-MM-DD olsun\n- Bulamazsan null döndür\n- Yorum ekleme, sadece JSON dön\n- ⚠️ KRİTİK: Sigortalı adı, poliçe numarası, plaka, prim tutarları ve tarihler gibi kişisel/poliçeye özel veriler KESİNLİKLE referans şablondan kopyalanmamalı. Bu değerler SADECE işlediğin PDF belgesinden çıkarılmalıdır.
 - ⚠️ KRİTİK: Kişisel verileri (isim, soyisim, plaka, TC kimlik no vb.) KESİNLİKLE maskeleme, sansürleme veya yıldız (*) ile gizleme. PDF'de ne yazıyorsa AYNEN ve TAM olarak döndür. Örn: "GÜLHANIM KARABEY" doğru, "GÜL**NİM KAR*BEY" yanlış.
-- ⚠️ KRİTİK: Türkçe karakterleri (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) DOĞRU kullan. PDF'de encoding sorunu varsa doğru Türkçe harflerle düzelt. Örn: "GENİŞLETİLMİŞ" doğru, "GENİÖLETİLMİÖ" yanlış. "POLİÇE" doğru, "POLİÇE" veya "POLİCE" bozuk.`;
+- ⚠️ KRİTİK: PDF'den okunan metinlerdeki bozuk karakterleri (, ?, Ä, Ã, Ö yerine Z gelmesi vb.) bağlama göre doğru Türkçe harflerle (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) KESİNLİKLE DÜZELT. Örn: "SEVİM ZDEMİR" veya "SEVİM ZDEMİR" gibi eksik kelimeleri "SEVİM ÖZDEMİR" olarak; "GENİLETİLMİŞ" metnini "GENİŞLETİLMİŞ" olarak mantıksal bağlama göre tamir et.`;
 
     const responseProperties = { ...properties };
     const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği', 'Satış'];
@@ -1820,7 +1820,7 @@ Kurallar:
     const finalMappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
     const finalZeyilValue = finalMappedZeyilType || normalizedData.police_zeyil_adi;
     const normalizedZeyilValue = normalizeText(finalZeyilValue);
-    const isPoliceDocument = normalizedZeyilValue === 'police' || normalizedZeyilValue === 'policee' || normalizedZeyilValue === 'policepoliçe' || normalizedZeyilValue === 'policepolice' || normalizedZeyilValue === 'poliçe';
+    const isPoliceDocument = ['police', 'policee', 'policepoliçe', 'policepolice', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(normalizedZeyilValue) || normalizedZeyilValue.includes('yenileme');
     const derivedDocumentType = isPoliceDocument ? 'Poliçe' : (finalZeyilValue ? 'Zeyil' : null);
     const derivedZeyilType = derivedDocumentType === 'Zeyil' ? finalZeyilValue : null;
 

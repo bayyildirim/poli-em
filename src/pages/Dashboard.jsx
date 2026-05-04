@@ -747,16 +747,16 @@ export default function Dashboard() {
              <div className="space-y-4">
                <div className="grid grid-cols-3 gap-4 p-3 bg-muted rounded-lg">
                  <div>
-                   <p className="text-xs text-muted-foreground">Toplam Kayıt</p>
-                   <p className="text-2xl font-bold">{diskDuplicates.total_records}</p>
+                   <p className="text-xs text-muted-foreground">Toplam Tekrarlı Kayıt</p>
+                   <p className="text-2xl font-bold text-red-600">{diskDuplicates.total_duplicate_records}</p>
                  </div>
                  <div>
                    <p className="text-xs text-muted-foreground">Tekrarlı Grup</p>
                    <p className="text-2xl font-bold text-orange-600">{diskDuplicates.duplicate_group_count}</p>
                  </div>
                  <div>
-                   <p className="text-xs text-muted-foreground">Toplam Tekrarlı Kayıt</p>
-                   <p className="text-2xl font-bold text-red-600">{diskDuplicates.total_duplicate_records}</p>
+                   <p className="text-xs text-muted-foreground">Veritabanındaki Toplam</p>
+                   <p className="text-2xl font-bold text-slate-600">{diskDuplicates.total_records}</p>
                  </div>
                </div>
 

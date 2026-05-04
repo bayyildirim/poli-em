@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Star, BrainCircuit, Shield, AlertTriangle } from 'lucide-react';
@@ -79,10 +79,17 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [pdfSearchText, setPdfSearchText] = useState('');
   const [pdfSearchKey, setPdfSearchKey] = useState(0);
   const [zeyilTypes, setZeyilTypes] = useState(ZEYIL_OPTIONS);
+  const pdfPaneRef = useRef(null);
 
   const handleSearchInPdf = (text) => {
     setPdfSearchText(text);
     setPdfSearchKey(prev => prev + 1);
+    // Mobilde PDF paneli üstte yer alır; tıklayınca PDF'e otomatik kaydır
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
+      setTimeout(() => {
+        pdfPaneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 50);
+    }
   };
 
   const pdfUrl = record?.template_file_url || record?.file_url || '';
@@ -1223,7 +1230,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
           <div className={showPdf ? 'flex flex-col md:flex-row gap-3 md:gap-4 overflow-hidden flex-1 min-h-0 w-full' : 'space-y-5'}>
             {showPdf && (
-              <div className="flex-1 min-w-0 h-[40vh] md:h-full relative flex flex-col overflow-hidden">
+              <div ref={pdfPaneRef} className="flex-1 min-w-0 h-[60vh] md:h-full relative flex flex-col overflow-hidden">
                 <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground shrink-0">
                   <div className="flex items-center justify-between">
                     <span>Sağdaki maddelere tıklayarak PDF'te arama yapabilirsiniz.</span>

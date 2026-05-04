@@ -696,7 +696,20 @@ export default function Companies() {
             toast.success(`${createdCount} eksik şablon oluşturuldu, ${mergedCount} tanesi mevcut şablonlara bağlandı.`);
             loadData();
           }} className="text-xs">
-            🔧 Eksik Şablonları Kurtarüstür
+            🔧 Eksik Şablonları Kurtar
+          </Button>
+          <Button size="sm" variant="outline" onClick={async () => {
+            if (!window.confirm("Kullanılmayan (0 poliçeli) tüm şablonları silmek istediğinize emin misiniz?")) return;
+            const loadingId = toast.loading("Kullanılmayan şablonlar siliniyor...");
+            try {
+              const res = await base44.functions.invoke('deleteUnusedTemplates', {});
+              toast.success(`${res.data?.templates_deleted || 0} adet kullanılmayan şablon başarıyla silindi.`, { id: loadingId });
+              loadData();
+            } catch (e) {
+              toast.error("Hata: " + e.message, { id: loadingId });
+            }
+          }} className="text-xs text-red-600 border-red-200 hover:bg-red-50">
+            <Trash2 className="w-4 h-4 mr-1" /> Boş Şablonları Temizle
           </Button>
           <Button size="sm" onClick={() => openCompanyModal()}>
             <Plus className="w-4 h-4 mr-1 md:mr-2" /> <span className="hidden sm:inline">Şirket Ekle</span><span className="sm:hidden">Ekle</span>

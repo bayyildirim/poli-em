@@ -636,7 +636,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     }
   };
 
-  const policyType = policyTypes.find(p => p.id === record.policy_type_id);
+  const policyType = policyTypes && policyTypes.length > 0 ? policyTypes.find(p => p.id === record.policy_type_id) : null;
   const fields = policyType?.extraction_fields || [];
   const policeNoVariants = ['yenileme_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
 

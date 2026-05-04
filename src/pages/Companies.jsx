@@ -121,6 +121,7 @@ export default function Companies() {
   const [form, setForm] = useState({});
   const [loading, setLoading] = useState(true);
   const [duplicates, setDuplicates] = useState([]);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [showDuplicatesModal, setShowDuplicatesModal] = useState(false);
   const [mergeFromCompany, setMergeFromCompany] = useState(null);
   const [mergeToCompany, setMergeToCompany] = useState(null);

@@ -3,32 +3,51 @@ import { BrainCircuit, AlertTriangle, Info, CheckCircle, Shield, FileText, Searc
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 import { toast } from 'sonner';
 
-// AI yorumlarından PDF'te aranabilir anahtar bir ifade çıkar
+// PDF.js metni satır bazlı eşleştirir — satır kırmasına takılmamak için
+// arama metnini 2-4 kelimelik kısa, ayırt edici bir ifadeye indirgiyoruz.
+const STOP_WORDS = new Set([
+  've', 'veya', 'ile', 'için', 'bir', 'bu', 'şu', 'o', 'da', 'de', 'ki', 'mi',
+  'her', 'bazı', 'gibi', 'kadar', 'göre', 'üzere', 'olarak', 'ise', 'ancak',
+  'fakat', 'çünkü', 'ya', 'hem', 'yani', 'ama', 'olan', 'olup', 'olduğu'
+]);
+
+function shortenForPdfSearch(text) {
+  const clean = String(text || '').replace(/^[-•●]\s*/, '').trim();
+  if (!clean) return '';
+  const words = clean.split(/\s+/).filter(Boolean);
+  // Stop word olmayan ardışık 2-4 kelimelik bir grup bul
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i].replace(/[.,;:!?()'""]/g, '');
+    if (w.length < 4) continue;
+    if (STOP_WORDS.has(w.toLocaleLowerCase('tr-TR'))) continue;
+    // Bu kelimeden başlayarak 2-3 anlamlı kelime al
+    const chunk = words.slice(i, i + 3).join(' ');
+    if (chunk.length >= 6 && chunk.length <= 50) return chunk;
+  }
+  // Fallback: ilk 3 kelime
+  return words.slice(0, 3).join(' ');
+}
+
 function getSearchChunk(text) {
   const clean = String(text || '').replace(/^[-•●]\s*/, '').trim();
 
-  // 1) Tırnak içindeki ifadeleri tercih et (genellikle PDF'ten alıntı)
-  const quoted = clean.match(/[""''"']([^""''"']{4,80})[""''"']/);
-  if (quoted) return quoted[1].trim();
+  // 1) Tırnak içindeki ifadeleri tercih et — onu da kısalt
+  const quoted = clean.match(/[""''"']([^""''"']{4,200})[""''"']/);
+  if (quoted) return shortenForPdfSearch(quoted[1]);
 
-  // 2) Yüzde / tutar gibi sayısal ifadeleri çevreleyen kelimelerle al
+  // 2) Yüzde / tutar gibi sayısal ifadeleri çevreleyen 2-3 kelimeyle al
   const pctMatch = clean.match(/([%‰]\s*\d+([.,]\d+)?|\d+([.,]\d+)?\s*[%‰])/);
   if (pctMatch) {
     const idx = clean.indexOf(pctMatch[0]);
-    // Sayının etrafındaki ~50 karakteri al
-    const start = Math.max(0, idx - 25);
-    const end = Math.min(clean.length, idx + pctMatch[0].length + 25);
-    return clean.slice(start, end).trim();
+    const before = clean.slice(0, idx).split(/\s+/).slice(-2).join(' ');
+    const after = clean.slice(idx + pctMatch[0].length).split(/\s+/).filter(Boolean).slice(0, 1).join(' ');
+    const result = `${before} ${pctMatch[0]} ${after}`.replace(/\s+/g, ' ').trim();
+    if (result.length >= 4 && result.length <= 50) return result;
+    return pctMatch[0];
   }
 
-  // 3) "Klozu", "Teminatı", "Muafiyet" gibi anahtar terimlerin etrafını al
-  const keywordMatch = clean.match(/([A-ZÇĞİÖŞÜ][a-zçğıöşü]+\s+(Klozu|Teminat[ıi]|Muafiyet[i]?|Şart[ıı]?|İndirim[i]?))/);
-  if (keywordMatch) return keywordMatch[1].trim();
-
-  // 4) Çok uzunsa ilk anlamlı 6-8 kelimeyi al (yorumun başı genelde konuyu içerir)
-  const words = clean.split(/\s+/).filter(Boolean);
-  if (words.length <= 8) return clean.slice(0, 80);
-  return words.slice(0, 6).join(' ');
+  // 3) Genel: 2-4 kelimelik kısa anahtar ifade
+  return shortenForPdfSearch(clean);
 }
 
 // Insight bir string olabilir (eski format) veya {text, quote} olabilir (yeni format)
@@ -45,7 +64,8 @@ function getInsightQuote(item) {
 
 function handleInsightClick(item, onSearchInPdf) {
   const quote = getInsightQuote(item);
-  const searchText = quote || getSearchChunk(getInsightText(item));
+  // quote varsa onu da kısalt (uzun alıntı PDF satır kırmasına takılır)
+  const searchText = quote ? shortenForPdfSearch(quote) : getSearchChunk(getInsightText(item));
   if (onSearchInPdf) {
     onSearchInPdf(searchText);
   } else {

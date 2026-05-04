@@ -1331,9 +1331,20 @@ export default function Dashboard() {
       {showPolicyModal && selectedRecord && (
         <PolicyDetailModal
           record={selectedRecord}
+          policyTypes={policyTypes}
+          companies={companies}
+          typeGroups={parsedTypeGroups}
           onClose={() => {
             setShowPolicyModal(false);
             setSelectedRecord(null);
+          }}
+          onRefresh={() => {
+            // Refresh policy records on update
+            base44.entities.PolicyRecord.filter({ id: selectedRecord.id }, null, 1).then(records => {
+              if (records?.length > 0) {
+                setSelectedRecord(records[0]);
+              }
+            });
           }}
         />
       )}

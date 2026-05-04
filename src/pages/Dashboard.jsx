@@ -113,7 +113,9 @@ export default function Dashboard() {
           extraction_status: r.extraction_status,
           company_name: r.company_name,
           branch_name: r.branch_name,
-          policy_type_name: r.policy_type_name
+          policy_type_name: r.policy_type_name,
+          used_template_number: r.used_template_number,
+          zeyil_no: r.extracted_data?.zeyil_no
         }))
       }))
       .sort((a, b) => b.count - a.count);
@@ -890,8 +892,8 @@ export default function Dashboard() {
                                <p className="font-medium">{rec.file_name}</p>
                                <p className="text-muted-foreground text-[11px]">
                                  {rec.branch_name} • {rec.extraction_status} • {new Date(rec.created_date).toLocaleDateString('tr-TR')}
-                                 <span className="ml-1 font-semibold text-slate-600">• Şablon: {rec.used_template_number || '(boş)'}</span>
-                                 <span className="ml-1 font-semibold text-slate-600">• Zeyil: {rec.zeyil_no || '(boş)'}</span>
+                                 {rec.used_template_number && <span className="ml-1 font-semibold text-slate-600">• Şablon: {rec.used_template_number}</span>}
+                                 {rec.zeyil_no && <span className="ml-1 font-semibold text-slate-600">• Zeyil: {rec.zeyil_no}</span>}
                                </p>
                              </div>
                              {rec.id && (
@@ -964,7 +966,11 @@ export default function Dashboard() {
                              <div className="flex-1">
                                <p className="font-medium">{rec.company_name} - {rec.policy_type_name}</p>
                                <p className="text-muted-foreground">{rec.branch_name} • {rec.extraction_status}</p>
-                               <p className="text-muted-foreground text-[11px]">{new Date(rec.created_date).toLocaleDateString('tr-TR')}</p>
+                               <p className="text-muted-foreground text-[11px]">
+                                 {new Date(rec.created_date).toLocaleDateString('tr-TR')}
+                                 {rec.used_template_number && <span className="ml-1 font-semibold text-slate-600">• Şablon: {rec.used_template_number}</span>}
+                                 {rec.zeyil_no && <span className="ml-1 font-semibold text-slate-600">• Zeyil: {rec.zeyil_no}</span>}
+                               </p>
                              </div>
                              <Button
                                variant="ghost"

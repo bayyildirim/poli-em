@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.04.29-1'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.04-1'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -213,14 +213,15 @@ def get_existing_file_names(file_names):
 
     normalized_names = [normalize_filename(name) for name in file_names]
     existing = set()
-    batch_size = 200
+    batch_size = 100  # 502'leri azaltmak için küçük batch
 
     try:
         for index in range(0, len(normalized_names), batch_size):
             batch = normalized_names[index:index + batch_size]
             attempt = 0
-            max_retries = 3
+            max_retries = 6  # 502/503 için daha fazla deneme
             batch_success = False
+            current_batch_size = len(batch)
 
             while attempt < max_retries and not batch_success:
                 try:
@@ -228,30 +229,51 @@ def get_existing_file_names(file_names):
                         GET_EXISTING_FILES_URL,
                         json={"file_names": batch},
                         headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                        timeout=30,
+                        timeout=60,
                     )
 
                     if response.status_code == 200:
                         data = response.json()
                         existing.update(normalize_filename(name) for name in data.get("existing_file_names", []))
                         batch_success = True
-                    elif response.status_code in [429, 500, 502, 503]:
+                    elif response.status_code in [429, 500, 502, 503, 504]:
                         attempt += 1
+                        # 502/503/504 (gateway hataları) için: batch'i ikiye böl ve daha uzun bekle
+                        if response.status_code in [502, 503, 504] and current_batch_size > 25 and attempt >= 2:
+                            half = current_batch_size // 2
+                            print(f"[RETRY] {response.status_code} ısrar ediyor, batch ikiye bölünüyor ({current_batch_size} → {half})...", flush=True)
+                            sub_a = batch[:half]
+                            sub_b = batch[half:]
+                            # Recursive: küçük batch'lerle tekrar dene
+                            existing.update(get_existing_file_names(sub_a))
+                            existing.update(get_existing_file_names(sub_b))
+                            batch_success = True
+                            continue
                         if attempt < max_retries:
-                            wait_time = 2 ** attempt
-                            print(f"[RETRY] Batch kontrol hatası ({response.status_code}), {wait_time}s sonra yeniden deneniyor...", flush=True)
+                            # Exponential backoff with jitter, max 30s
+                            wait_time = min(2 ** attempt + (attempt * 0.5), 30)
+                            print(f"[RETRY] Batch kontrol hatası ({response.status_code}), {wait_time:.0f}s sonra yeniden deneniyor... ({attempt}/{max_retries})", flush=True)
                             time.sleep(wait_time)
                         else:
-                            print(f"[WARN] Batch kontrol başarısız ({response.status_code}), atlanıyor", flush=True)
+                            print(f"[WARN] Batch kontrol başarısız ({response.status_code}) {max_retries} denemeden sonra, atlanıyor", flush=True)
                             batch_success = True
                     else:
                         print(f"[WARN] Batch kontrol başarısız: {response.status_code}", flush=True)
                         batch_success = True
+                except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as net_error:
+                    attempt += 1
+                    if attempt < max_retries:
+                        wait_time = min(2 ** attempt + (attempt * 0.5), 30)
+                        print(f"[WARN] Ağ hatası (deneme {attempt}/{max_retries}): {net_error}, {wait_time:.0f}s sonra yeniden deneniyor...", flush=True)
+                        time.sleep(wait_time)
+                    else:
+                        print(f"[WARN] Batch kontrol ağ hatası, atlanıyor: {net_error}", flush=True)
+                        batch_success = True
                 except Exception as batch_error:
                     attempt += 1
                     if attempt < max_retries:
-                        wait_time = 2 ** attempt
-                        print(f"[WARN] Batch hatası (deneme {attempt}/{max_retries}): {batch_error}, {wait_time}s sonra yeniden deneniyor...", flush=True)
+                        wait_time = min(2 ** attempt, 30)
+                        print(f"[WARN] Batch hatası (deneme {attempt}/{max_retries}): {batch_error}, {wait_time:.0f}s sonra yeniden deneniyor...", flush=True)
                         time.sleep(wait_time)
                     else:
                         print(f"[WARN] Batch kontrol başarısız, atlanıyor: {batch_error}", flush=True)

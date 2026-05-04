@@ -25,11 +25,8 @@ Deno.serve(async (req) => {
       const zeyilNo = String(record.extracted_data?.zeyil_no || '').trim().toLocaleLowerCase('tr-TR');
       const yenilemNo = String(record.extracted_data?.yenileme_no || '').trim().toLocaleLowerCase('tr-TR');
 
-      // Zeyil no veya yenileme no (tercih sırası: zeyil_no varsa o, yoksa yenileme_no)
-      const refNo = zeyilNo || yenilemNo || 'NONE';
-
-      // Grup anahtarı
-      const groupKey = `${record.company_id}|${policeNo}|${refNo}`;
+      // Grup anahtarı: şirket + poliçe no + zeyil no + yenileme no (tümü aynı olmalı)
+      const groupKey = `${record.company_id}|${policeNo}|${zeyilNo}|${yenilemNo}`;
 
       if (!groupMap.has(groupKey)) {
         groupMap.set(groupKey, []);
@@ -41,11 +38,12 @@ Deno.serve(async (req) => {
     const duplicateGroups = Array.from(groupMap.entries())
       .filter(([, records]) => records.length >= 2)
       .map(([key, records]) => {
-        const [companyId, policeNo, refNo] = key.split('|');
+        const [companyId, policeNo, zeyilNo, yenilemNo] = key.split('|');
         return {
           company_id: companyId,
           police_no: policeNo,
-          ref_no: refNo === 'NONE' ? null : refNo,
+          zeyil_no: zeyilNo || null,
+          yenileme_no: yenilemNo || null,
           count: records.length,
           records: records.map(r => ({
             id: r.id,

@@ -380,10 +380,18 @@ export default function Companies() {
 
   useEffect(() => { 
     loadData(); 
-    // Her 10 saniyede şablonları yenile (birleştirme sonrası gösterilmesi için)
-    const timer = setInterval(() => {
-      base44.entities.PolicyTemplate.list().then(tmpls => setPolicyTemplates(tmpls));
-    }, 10000);
+    // Her 5 saniyede şablonları tamamını yenile (birleştirme sonrası gösterilmesi için)
+    const timer = setInterval(async () => {
+      let tmpls = [];
+      let skip = 0;
+      let batch = [];
+      do {
+        batch = await base44.entities.PolicyTemplate.list('-created_date', 1000, skip);
+        tmpls.push(...batch);
+        skip += 1000;
+      } while (batch.length === 1000);
+      setPolicyTemplates(tmpls);
+    }, 5000);
     return () => clearInterval(timer);
   }, []);
 

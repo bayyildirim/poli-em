@@ -1229,9 +1229,41 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <FileText className="w-5 h-5 text-primary shrink-0" />
               <span>{isTemplateMode ? 'Şablon Detayı' : 'Poliçe Detayı'}</span>
               {isTemplateMode && (
-                <Badge variant="secondary" className="bg-amber-100 text-amber-700 gap-1 border-amber-200">
-                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> Referans Şablon {record.template_number ? `(${record.template_number})` : ''}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  <Badge variant="secondary" className="bg-amber-100 text-amber-700 gap-1 border-amber-200">
+                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> Referans Şablon {record.template_number ? `(${record.template_number})` : ''}
+                  </Badge>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-6 w-6 text-amber-700 hover:text-amber-800 hover:bg-amber-100/50 -ml-1"
+                    onClick={() => {
+                      const newNum = window.prompt('Yeni şablon numarasını girin:', record.template_number || '');
+                      if (newNum && newNum.trim() && newNum.trim() !== record.template_number) {
+                        toast.promise(
+                          base44.functions.invoke('renameTemplateNumber', { 
+                            template_id: record.id, 
+                            old_number: record.template_number, 
+                            new_number: newNum.trim() 
+                          }),
+                          {
+                            loading: 'Şablon numarası değiştiriliyor...',
+                            success: (res) => {
+                              if (res.data?.error) throw new Error(res.data.error);
+                              setRecord(prev => ({ ...prev, template_number: res.data.new_number }));
+                              if (onRefresh) onRefresh();
+                              return `Şablon no güncellendi ve ${res.data.updated_records || 0} poliçe buna aktarıldı`;
+                            },
+                            error: (err) => `Hata: ${err?.response?.data?.error || err.message}`
+                          }
+                        );
+                      }
+                    }}
+                    title="Şablon Numarasını Değiştir"
+                  >
+                    <Pencil className="w-3 h-3" />
+                  </Button>
+                </div>
               )}
             </DialogTitle>
           </DialogHeader>

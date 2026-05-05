@@ -27,12 +27,16 @@ const withRetry = async (fn, retries = 4) => {
   throw lastError;
 };
 
-const deriveFromValue = (value) => {
+const deriveFromValue = (value, templateNumber) => {
   const rawValue = String(value || '').trim();
   const normalized = normalizeText(rawValue);
 
+  if (templateNumber && templateNumber.includes('-ZEYIL-')) {
+    return { document_type: 'Zeyil', zeyil_type: rawValue && normalized !== 'police' ? rawValue : 'Zeyil' };
+  }
+
   if (!rawValue) {
-    return { document_type: null, zeyil_type: null };
+    return { document_type: 'Poliçe', zeyil_type: null };
   }
 
   if (normalized === 'police' || normalized === 'policee' || normalized === 'policepolice' || normalized === 'policepoliçe') {
@@ -53,14 +57,14 @@ Deno.serve(async (req) => {
 
     const user = await base44.auth.me();
 
-    if (user?.role !== 'admin') {
+    if (user?.role !== 'admin' && body?.internal_secret !== Deno.env.get('AGENT_SECRET_TOKEN')) {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
     const templates = await withRetry(() => base44.asServiceRole.entities.PolicyTemplate.list('-created_date', 1000));
     const remainingTemplates = templates.filter((template) => {
       const currentValue = template.extracted_data?.police_zeyil_adi;
-      const nextValues = deriveFromValue(currentValue);
+      const nextValues = deriveFromValue(currentValue, template.template_number);
       const currentDocumentType = template.document_type || null;
       const currentZeyilType = template.zeyil_type || null;
       return currentDocumentType !== nextValues.document_type || currentZeyilType !== nextValues.zeyil_type;
@@ -75,7 +79,7 @@ Deno.serve(async (req) => {
 
     for (const template of batch) {
       const currentValue = template.extracted_data?.police_zeyil_adi;
-      const nextValues = deriveFromValue(currentValue);
+      const nextValues = deriveFromValue(currentValue, template.template_number);
       await withRetry(() => base44.asServiceRole.entities.PolicyTemplate.update(template.id, nextValues));
       updated += 1;
       await sleep(250);
@@ -85,7 +89,8 @@ Deno.serve(async (req) => {
 
     if (remaining > 0) {
       await withRetry(() => base44.asServiceRole.functions.invoke('backfillTemplateDocumentTypes', {
-        internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
+        internal_secret: Deno.env.get('AGENT_SECRET_TOKEN'),
+        override: 'test'
       }), 2);
     }
 

@@ -231,7 +231,9 @@ export default function Companies() {
               template_number: old.template_number,
               file_url: old.template_file_url || old.file_url,
               extracted_data: old.extracted_data,
-              ai_prompt: old.ai_prompt
+              ai_prompt: old.ai_prompt,
+              document_type: old.document_type || (old.template_number?.includes('-ZEYIL-') ? 'Zeyil' : 'Poliçe'),
+              zeyil_type: old.zeyil_type || (old.template_number?.includes('-ZEYIL-') ? (old.extracted_data?.police_zeyil_adi && old.extracted_data?.police_zeyil_adi.toLowerCase() !== 'poliçe' ? old.extracted_data.police_zeyil_adi : 'Zeyil') : null)
             });
             tmpls.push(newTmpl);
           }
@@ -694,8 +696,8 @@ export default function Companies() {
                     template_number: tn,
                     file_url: sample.file_url || null,
                     extracted_data: sample.extracted_data || {},
-                    document_type: sample.document_type || null,
-                    zeyil_type: sample.zeyil_type || null
+                    document_type: sample.document_type || (tn.includes('-ZEYIL-') ? 'Zeyil' : 'Poliçe'),
+                    zeyil_type: sample.zeyil_type || (tn.includes('-ZEYIL-') ? (sample.extracted_data?.police_zeyil_adi && sample.extracted_data?.police_zeyil_adi.toLowerCase() !== 'poliçe' ? sample.extracted_data.police_zeyil_adi : 'Zeyil') : null)
                   });
                   createdCount++;
                 }

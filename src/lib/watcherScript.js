@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.04-9'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.05-2'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -74,12 +74,17 @@ def normalize_path(path):
 
 
 def normalize_filename(name):
-    return str(name).strip().lower()
+    s = str(name).strip()
+    # Türkçe harf uyuşmazlıkları için basit bir normalizasyon
+    s = s.replace('İ', 'i').replace('I', 'i').replace('ı', 'i')
+    return s.lower()
 
 
 def to_upper_pdf_name(file_path):
     file_name = os.path.basename(file_path)
     stem, _ = os.path.splitext(file_name)
+    # Python upper() Türkçe i/ı dönüşümlerinde JS ile tam uymayabilir, o yüzden JS'in yaptığına benzer bir upper alıyoruz
+    stem = stem.replace('i', 'I').replace('ı', 'I')
     return stem.strip().upper() + ".pdf"
 
 
@@ -755,11 +760,13 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                 for item in server_files_with_folders:
                     server_name = item.get("name", "") if isinstance(item, dict) else item
                     server_norm_set.add(normalize_filename(server_name))
+                    server_norm_set.add(normalize_filename(to_upper_pdf_name(server_name)))
 
                 missing_on_server = []
                 for pdf in all_pdfs:
-                    norm = normalize_filename(to_upper_pdf_name(str(pdf)))
-                    if norm not in server_norm_set:
+                    norm_upper = normalize_filename(to_upper_pdf_name(str(pdf)))
+                    norm_orig = normalize_filename(str(pdf.name))
+                    if norm_upper not in server_norm_set and norm_orig not in server_norm_set:
                         missing_on_server.append(pdf)
 
                 if missing_on_server:

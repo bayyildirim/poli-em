@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.05-2'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.05-3'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -476,7 +476,7 @@ class PDFEventHandler(FileSystemEventHandler):
         if self._is_already_synced(event.src_path):
             # Yandex.Disk gibi cloud sync araçları başlangıçta tüm dosyaları "yeni" olarak gösterir
             return
-        log_file_change("created", to_upper_pdf_name(event.src_path), folder_path=str(Path(event.src_path).parent), branch_id=self.branch_id)
+        log_file_change("created", to_upper_pdf_name(event.src_path), folder_path=str(Path(event.src_path).parent), branch_id=self.branch_id, branch_name=self.branch_name)
         # Hemen yükleme — debounce ile bekle (isim değişikliği olabilir)
         self._schedule_upload(event.src_path)
 
@@ -548,7 +548,7 @@ class PDFEventHandler(FileSystemEventHandler):
         # Yeni PDF'yi yükle — kısa debounce ile (kullanıcı ismi tekrar düzeltebilir)
         if dest_is_pdf:
             old_name = to_upper_pdf_name(event.src_path) if src_is_pdf else None
-            log_file_change("renamed", to_upper_pdf_name(event.dest_path), folder_path=str(Path(event.dest_path).parent), branch_id=self.branch_id, old_file_name=old_name)
+            log_file_change("renamed", to_upper_pdf_name(event.dest_path), folder_path=str(Path(event.dest_path).parent), branch_id=self.branch_id, branch_name=self.branch_name, old_file_name=old_name)
             print(f"[RENAME] Yeni dosya {RENAME_DEBOUNCE_SECONDS}s sonra yüklenecek: {to_upper_pdf_name(event.dest_path)}", flush=True)
             self._schedule_upload(event.dest_path, delay=RENAME_DEBOUNCE_SECONDS, reason="rename sonrası düzeltme olabilir")
 
@@ -568,9 +568,9 @@ class PDFEventHandler(FileSystemEventHandler):
             if resolved in cache:
                 del cache[resolved]
                 save_scan_cache(cache)
-            log_file_change("deleted", deleted_name, folder_path=str(Path(event.src_path).parent), branch_id=self.branch_id)
+            log_file_change("deleted", deleted_name, folder_path=str(Path(event.src_path).parent), branch_id=self.branch_id, branch_name=self.branch_name)
             return
-        log_file_change("deleted", deleted_name, folder_path=str(Path(event.src_path).parent), branch_id=self.branch_id)
+        log_file_change("deleted", deleted_name, folder_path=str(Path(event.src_path).parent), branch_id=self.branch_id, branch_name=self.branch_name)
         print(f"[DELETE] Dosya silindi, kayıt kaldırılıyor: {deleted_name}", flush=True)
         try:
             throttle_upload_request()

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
@@ -23,6 +23,15 @@ export default function ChangeLog() {
     queryKey: ['fileChangeLogs'],
     queryFn: () => base44.entities.FileChangeLog.list('-created_date', 500),
   });
+
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const unsubscribe = base44.entities.FileChangeLog.subscribe(() => {
+      queryClient.invalidateQueries({ queryKey: ['fileChangeLogs'] });
+    });
+    return () => unsubscribe();
+  }, [queryClient]);
 
   const filtered = logs.filter(log => {
     if (filterType !== 'all' && log.event_type !== filterType) return false;

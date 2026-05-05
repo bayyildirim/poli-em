@@ -42,14 +42,37 @@ Deno.serve(async (req) => {
     const oldToNewMap = new Map();
     const updateTemplatePromises = [];
 
-    const normalizePrefix = (name, isZeyil) => {
-      if (!name) return isZeyil ? 'SBL-ZEYIL' : 'SBL';
-      let str = name.toLocaleUpperCase('tr-TR');
-      str = str.replace(/SİGORTA/g, '').replace(/ANONİM/g, '').replace(/ŞİRKETİ/g, '').replace(/A\.Ş\./g, '').replace(/ AŞ/g, '').trim();
-      str = str.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
-      const firstWord = str.split(' ')[0].replace(/[^A-Z0-9]/g, '');
-      const basePrefix = firstWord.substring(0, 10) || 'SBL';
-      return isZeyil ? `${basePrefix}-ZEYIL` : basePrefix;
+    const companiesBatch = await withRateLimitRetry(() => base44.asServiceRole.entities.Company.list(null, 1000));
+    const companyMap = new Map();
+    companiesBatch.forEach(c => companyMap.set(c.id, c.code));
+
+    const normalizePrefix = (companyId, companyName, isZeyil, policyTypeName) => {
+      let basePrefix = 'SBL';
+      const companyCode = companyMap.get(companyId);
+      
+      if (companyCode) {
+        basePrefix = companyCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      } else if (companyName) {
+        let str = String(companyName).toLocaleUpperCase('tr-TR');
+        str = str.replace(/SİGORTA/g, '').replace(/ANONİM/g, '').replace(/ŞİRKETİ/g, '').replace(/A\.Ş\./g, '').replace(/ AŞ/g, '').trim();
+        str = str.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
+        const firstWord = str.split(' ')[0].replace(/[^A-Z0-9]/g, '');
+        basePrefix = firstWord.substring(0, 10) || 'SBL';
+      }
+
+      let typePrefix = '';
+      if (policyTypeName) {
+        let typeStr = String(policyTypeName).toLocaleUpperCase('tr-TR');
+        typeStr = typeStr.replace(/ SİGORTASI/g, '').replace(/ POLİÇESİ/g, '').trim();
+        typeStr = typeStr.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
+        typePrefix = typeStr.split(' ')[0].replace(/[^A-Z0-9]/g, '').substring(0, 10);
+      }
+
+      const parts = [basePrefix];
+      if (isZeyil) parts.push('ZEYIL');
+      if (typePrefix) parts.push(typePrefix);
+      
+      return parts.join('-');
     };
 
     const companyCounters = new Map();
@@ -58,7 +81,7 @@ Deno.serve(async (req) => {
     for (let i = 0; i < templates.length; i++) {
       const t = templates[i];
       const isZeyil = t.document_type === 'Zeyil' || (String(t.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') !== 'poliçe' && t.document_type !== 'Poliçe');
-      const prefix = normalizePrefix(t.company_name, isZeyil);
+      const prefix = normalizePrefix(t.company_id, t.company_name, isZeyil, t.policy_type_name);
       
       const currentCount = companyCounters.get(prefix) || 0;
       companyCounters.set(prefix, currentCount + 1);
@@ -86,7 +109,7 @@ Deno.serve(async (req) => {
     for (let i = 0; i < templates.length; i++) {
       const t = templates[i];
       const isZeyil = t.document_type === 'Zeyil' || (String(t.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') !== 'poliçe' && t.document_type !== 'Poliçe');
-      const prefix = normalizePrefix(t.company_name, isZeyil);
+      const prefix = normalizePrefix(t.company_id, t.company_name, isZeyil, t.policy_type_name);
       
       const currentCount = finalizeCounters.get(prefix) || 0;
       finalizeCounters.set(prefix, currentCount + 1);

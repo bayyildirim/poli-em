@@ -318,19 +318,38 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         return;
       }
 
-      const normalizePrefix = (name, isZeyil) => {
-        if (!name) return isZeyil ? 'SBL-ZEYIL' : 'SBL';
-        let str = String(name).toLocaleUpperCase('tr-TR');
-        str = str.replace(/SİGORTA/g, '').replace(/ANONİM/g, '').replace(/ŞİRKETİ/g, '').replace(/A\.Ş\./g, '').replace(/ AŞ/g, '').trim();
-        str = str.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
-        const firstWord = str.split(' ')[0].replace(/[^A-Z0-9]/g, '');
-        const basePrefix = firstWord.substring(0, 10) || 'SBL';
-        return isZeyil ? `${basePrefix}-ZEYIL` : basePrefix;
+      const normalizePrefix = (companyId, companyName, isZeyil, policyTypeName) => {
+        let basePrefix = 'SBL';
+        const companyObj = companies.find(c => c.id === companyId);
+        
+        if (companyObj?.code) {
+          basePrefix = companyObj.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        } else if (companyName) {
+          let str = String(companyName).toLocaleUpperCase('tr-TR');
+          str = str.replace(/SİGORTA/g, '').replace(/ANONİM/g, '').replace(/ŞİRKETİ/g, '').replace(/A\.Ş\./g, '').replace(/ AŞ/g, '').trim();
+          str = str.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
+          const firstWord = str.split(' ')[0].replace(/[^A-Z0-9]/g, '');
+          basePrefix = firstWord.substring(0, 10) || 'SBL';
+        }
+
+        let typePrefix = '';
+        if (policyTypeName) {
+          let typeStr = String(policyTypeName).toLocaleUpperCase('tr-TR');
+          typeStr = typeStr.replace(/ SİGORTASI/g, '').replace(/ POLİÇESİ/g, '').trim();
+          typeStr = typeStr.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
+          typePrefix = typeStr.split(' ')[0].replace(/[^A-Z0-9]/g, '').substring(0, 10);
+        }
+
+        const parts = [basePrefix];
+        if (isZeyil) parts.push('ZEYIL');
+        if (typePrefix) parts.push(typePrefix);
+        
+        return parts.join('-');
       };
 
       const docType = record.document_type || (String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : 'Zeyil');
       const isZeyil = docType === 'Zeyil';
-      const prefix = normalizePrefix(record.company_name, isZeyil);
+      const prefix = normalizePrefix(record.company_id, record.company_name, isZeyil, record.policy_type_name);
 
       const existingNumbers = existingTemplates
         .map(t => t.template_number)

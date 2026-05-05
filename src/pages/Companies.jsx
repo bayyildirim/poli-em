@@ -176,7 +176,7 @@ export default function Companies() {
     let prSkip = 0;
     let prBatch = [];
     do {
-      prBatch = await base44.entities.PolicyRecord.list('-created_date', 1000, prSkip);
+      prBatch = await base44.entities.PolicyRecord.filter({}, '-created_date', 1000, prSkip);
       pr.push(...prBatch);
       prSkip += 1000;
     } while (prBatch.length === 1000);
@@ -186,7 +186,7 @@ export default function Companies() {
     let skip = 0;
     let batch = [];
     do {
-      batch = await base44.entities.PolicyTemplate.list('-created_date', 1000, skip);
+      batch = await base44.entities.PolicyTemplate.filter({}, '-created_date', 1000, skip);
       tmpls.push(...batch);
       skip += 1000;
     } while (batch.length === 1000);
@@ -423,7 +423,7 @@ export default function Companies() {
       let skip = 0;
       let batch = [];
       do {
-        batch = await base44.entities.PolicyTemplate.list('-created_date', 1000, skip);
+        batch = await base44.entities.PolicyTemplate.filter({}, '-created_date', 1000, skip);
         tmpls.push(...batch);
         skip += 1000;
       } while (batch.length === 1000);

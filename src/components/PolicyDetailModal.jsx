@@ -139,11 +139,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   };
 
   const pdfUrl = record?.template_file_url || record?.file_url || '';
+  const isMobile = typeof window !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  
+  // Masaüstünde tarayıcının kendi native PDF okuyucusunu kullan (çok daha yüksek kalite ve performans)
+  // Mobilde ise Apple/iOS kısıtlamalarından dolayı tüm sayfaları görebilmek için PDF.js kullan
   const pdfViewerUrl = pdfUrl
-    ? `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(pdfUrl)}`
-    : '';
-  const googleViewerUrl = pdfUrl
-    ? `https://docs.google.com/gview?url=${encodeURIComponent(pdfUrl)}&embedded=true`
+    ? (isMobile 
+        ? `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(pdfUrl)}`
+        : pdfUrl)
     : '';
 
   const currentRecordId = record?.id;
@@ -1596,7 +1599,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   <div className="flex items-center justify-between">
                     <span>Sağdaki maddelere tıklayarak PDF'te arama yapabilirsiniz.</span>
                     <div className="flex items-center gap-2">
-                      <a href={pdfViewerUrl || googleViewerUrl || pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline whitespace-nowrap">
+                      <a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline whitespace-nowrap">
                         <ExternalLink className="w-3.5 h-3.5" /> Yeni sekmede aç
                       </a>
                       <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={onClose}>
@@ -1621,8 +1624,10 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   <iframe
                     key={`pdf-${currentRecordId}-${pdfSearchKey}`}
                     src={pdfSearchText.trim() && pdfSearchKey > 0
-                      ? `${pdfViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}&phrase=true&highlightAll=true`
-                      : pdfViewerUrl || googleViewerUrl}
+                      ? (isMobile 
+                          ? `${pdfViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}&phrase=true&highlightAll=true`
+                          : `${pdfViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}`)
+                      : (isMobile ? `${pdfViewerUrl}#zoom=page-width` : `${pdfViewerUrl}#view=FitH`)}
                     className="w-full h-full rounded-lg border border-border bg-white"
                     title="Poliçe PDF"
                   />

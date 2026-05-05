@@ -795,7 +795,7 @@ Kurallar:
 - Tutarlarda sadece sayısal değer ver. Tarihler YYYY-MM-DD olsun.
 - Yorum ekleme, sadece JSON dön.
 - KRİTİK: Kişisel verileri (isim, plaka, TC no vb.) KESİNLİKLE maskeleme veya sansürleme. Yıldız (*) işareti kullanma. PDF'de ne yazıyorsa AYNEN ve TAM olarak döndür.
-- KRİTİK: PDF'den okunan metinlerdeki bozuk karakterleri (, ?, Ä, Ã, Ö yerine Z gelmesi vb.) bağlama göre doğru Türkçe harflerle (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) KESİNLİKLE DÜZELT. Örn: "SEVİM ZDEMİR" veya "SEVİM ZDEMİR" gibi eksik kelimeleri "SEVİM ÖZDEMİR" olarak; "GENİLETİLMİŞ" metnini "GENİŞLETİLMİŞ" olarak mantıksal bağlama göre tamir et.`;
+- KRİTİK: PDF'den okunan metinlerdeki bozuk veya okunamayan/boşluk olarak gelen karakterleri (?, Ä, Ã, Ö yerine Z gelmesi, harf yerine boşluk olması vb.) bağlama göre doğru Türkçe harflerle (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) KESİNLİKLE DÜZELT. Örn: "SEVİM ZDEMİR" kelimesini "SEVİM ÖZDEMİR", "ARA LARI" kelimesini "ARAÇLARI", "POLİ ESİ" kelimesini "POLİÇESİ" olarak; "GENİLETİLMİŞ" metnini "GENİŞLETİLMİŞ" olarak mantıksal bağlama göre tamir et. Özelllikle "Ç" harfinin PDF'den okunamayıp boşluk (" ") olarak geldiği durumlara ("ARA LARI", "POLİ ESİ" vb.) ÇOK DİKKAT ET.`;
 
       // Response schema: tespit + çıkarım alanları birlikte
       const combinedResponseProperties = {
@@ -1544,7 +1544,7 @@ Kurallar:
 
     const prompt = `Sigorta poliçesi PDF'inden sadece eksik alanları çıkar:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\n\nKurallar:\n- Sadece listelenen alanları döndür\n- Tutarlarda sadece sayısal değer ver\n- Tarihler YYYY-MM-DD olsun\n- Bulamazsan null döndür\n- Yorum ekleme, sadece JSON dön\n- ⚠️ KRİTİK: Sigortalı adı, poliçe numarası, plaka, prim tutarları ve tarihler gibi kişisel/poliçeye özel veriler KESİNLİKLE referans şablondan kopyalanmamalı. Bu değerler SADECE işlediğin PDF belgesinden çıkarılmalıdır.
 - ⚠️ KRİTİK: Kişisel verileri (isim, soyisim, plaka, TC kimlik no vb.) KESİNLİKLE maskeleme, sansürleme veya yıldız (*) ile gizleme. PDF'de ne yazıyorsa AYNEN ve TAM olarak döndür. Örn: "GÜLHANIM KARABEY" doğru, "GÜL**NİM KAR*BEY" yanlış.
-- ⚠️ KRİTİK: PDF'den okunan metinlerdeki bozuk karakterleri (, ?, Ä, Ã, Ö yerine Z gelmesi vb.) bağlama göre doğru Türkçe harflerle (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) KESİNLİKLE DÜZELT. Örn: "SEVİM ZDEMİR" veya "SEVİM ZDEMİR" gibi eksik kelimeleri "SEVİM ÖZDEMİR" olarak; "GENİLETİLMİŞ" metnini "GENİŞLETİLMİŞ" olarak mantıksal bağlama göre tamir et.`;
+- ⚠️ KRİTİK: PDF'den okunan metinlerdeki bozuk veya okunamayan/boşluk olarak gelen karakterleri (?, Ä, Ã, Ö yerine Z gelmesi, harf yerine boşluk olması vb.) bağlama göre doğru Türkçe harflerle (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) KESİNLİKLE DÜZELT. Örn: "SEVİM ZDEMİR" kelimesini "SEVİM ÖZDEMİR", "ARA LARI" kelimesini "ARAÇLARI", "POLİ ESİ" kelimesini "POLİÇESİ" olarak; "GENİLETİLMİŞ" metnini "GENİŞLETİLMİŞ" olarak mantıksal bağlama göre tamir et. Özelllikle "Ç" harfinin PDF'den okunamayıp boşluk (" ") olarak geldiği durumlara ("ARA LARI", "POLİ ESİ" vb.) ÇOK DİKKAT ET.`;
 
     const responseProperties = { ...properties };
     const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği', 'Satış'];

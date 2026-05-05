@@ -829,12 +829,12 @@ export default function Companies() {
                           return dt === 'Zeyil';
                         });
                         const colorMap = {
-                          'DASK': { border: 'border-blue-500 border-l-8', bg: 'bg-blue-100', hover: 'hover:bg-blue-200', text: 'text-blue-900' },
-                          'TRAFİK': { border: 'border-purple-500 border-l-8', bg: 'bg-purple-100', hover: 'hover:bg-purple-200', text: 'text-purple-900' },
-                          'KONUT': { border: 'border-amber-500 border-l-8', bg: 'bg-amber-100', hover: 'hover:bg-amber-200', text: 'text-amber-900' },
-                          'S.SAĞLIK': { border: 'border-emerald-500 border-l-8', bg: 'bg-emerald-100', hover: 'hover:bg-emerald-200', text: 'text-emerald-900' },
-                          'FK': { border: 'border-orange-500 border-l-8', bg: 'bg-orange-100', hover: 'hover:bg-orange-200', text: 'text-orange-900' },
-                          'İŞYERİ': { border: 'border-rose-500 border-l-8', bg: 'bg-rose-100', hover: 'hover:bg-rose-200', text: 'text-rose-900' },
+                          'DASK': { border: 'border-blue-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-blue-50', text: 'text-blue-900' },
+                          'TRAFİK': { border: 'border-purple-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-purple-50', text: 'text-purple-900' },
+                          'KONUT': { border: 'border-amber-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-amber-50', text: 'text-amber-900' },
+                          'S.SAĞLIK': { border: 'border-emerald-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-emerald-50', text: 'text-emerald-900' },
+                          'FK': { border: 'border-orange-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-orange-50', text: 'text-orange-900' },
+                          'İŞYERİ': { border: 'border-rose-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-rose-50', text: 'text-rose-900' },
                         };
                         
                         const renderTemplateCard = (template) => {
@@ -934,20 +934,20 @@ export default function Companies() {
                           <div className="space-y-4">
                             {(() => {
                               const colorPalette = [
-                                { border: 'border-blue-500 border-l-8', bg: 'bg-blue-100', hover: 'hover:bg-blue-200' },
-                                { border: 'border-red-500 border-l-8', bg: 'bg-red-100', hover: 'hover:bg-red-200' },
-                                { border: 'border-emerald-500 border-l-8', bg: 'bg-emerald-100', hover: 'hover:bg-emerald-200' },
-                                { border: 'border-amber-500 border-l-8', bg: 'bg-amber-100', hover: 'hover:bg-amber-200' },
-                                { border: 'border-purple-500 border-l-8', bg: 'bg-purple-100', hover: 'hover:bg-purple-200' },
-                                { border: 'border-cyan-500 border-l-8', bg: 'bg-cyan-100', hover: 'hover:bg-cyan-200' },
-                                { border: 'border-orange-500 border-l-8', bg: 'bg-orange-100', hover: 'hover:bg-orange-200' },
-                                { border: 'border-pink-500 border-l-8', bg: 'bg-pink-100', hover: 'hover:bg-pink-200' },
-                                { border: 'border-lime-500 border-l-8', bg: 'bg-lime-100', hover: 'hover:bg-lime-200' },
-                                { border: 'border-slate-500 border-l-8', bg: 'bg-slate-200', hover: 'hover:bg-slate-300' },
-                                { border: 'border-indigo-500 border-l-8', bg: 'bg-indigo-100', hover: 'hover:bg-indigo-200' },
-                                { border: 'border-rose-500 border-l-8', bg: 'bg-rose-100', hover: 'hover:bg-rose-200' },
-                                { border: 'border-teal-500 border-l-8', bg: 'bg-teal-100', hover: 'hover:bg-teal-200' },
-                                { border: 'border-fuchsia-500 border-l-8', bg: 'bg-fuchsia-100', hover: 'hover:bg-fuchsia-200' }
+                                { border: 'border-blue-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-blue-50' },
+                                { border: 'border-red-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-red-50' },
+                                { border: 'border-emerald-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-emerald-50' },
+                                { border: 'border-amber-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-amber-50' },
+                                { border: 'border-purple-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-purple-50' },
+                                { border: 'border-cyan-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-cyan-50' },
+                                { border: 'border-orange-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-orange-50' },
+                                { border: 'border-pink-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-pink-50' },
+                                { border: 'border-lime-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-lime-50' },
+                                { border: 'border-slate-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-slate-50' },
+                                { border: 'border-indigo-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-indigo-50' },
+                                { border: 'border-rose-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-rose-50' },
+                                { border: 'border-teal-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-teal-50' },
+                                { border: 'border-fuchsia-500 border-l-8', bg: 'bg-white', hover: 'hover:bg-fuchsia-50' }
                               ];
                               
                               const typeColorMap = {};

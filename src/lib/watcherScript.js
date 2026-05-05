@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.05-3'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.05-4'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -999,6 +999,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                 retry_success_count += 1
             else:
                 uploaded_count += 1
+                log_file_change("created", to_upper_pdf_name(str(pdf)), folder_path=str(pdf.parent), branch_id=branch_id, branch_name=b_name)
         else:
             unsynced_files.append(f"{pdf.name} | Klasör: {pdf.parent}")
 

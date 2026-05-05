@@ -466,6 +466,15 @@ const checkRequiredFields = (data = {}) => {
       missing.push(key);
     }
   }
+  
+  // Plaka kontrolü - Eğer Trafik veya Kasko poliçesiyse plaka zorunludur
+  const descNorm = normalizeText(data?.description || '');
+  const isVehiclePolicy = descNorm.includes('trafik') || descNorm.includes('kasko') || descNorm.includes('arac') || descNorm.includes('motorlu');
+  
+  if (isVehiclePolicy && !hasMeaningfulValue(getExistingFieldValue(data, 'plaka'))) {
+    missing.push('plaka');
+  }
+  
   return missing;
 };
 
@@ -474,6 +483,7 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
   const finalTitleNorm = normalizeText(dataToSave.description || detectedTitle || '');
   if (!companyId) return { status: 'failed', error: 'Şirket bulunamadı.' };
 
+  // Zorunlu alanlar eksikse completed olamaz
   // Zorunlu alanlar eksikse completed olamaz
   const missingRequired = checkRequiredFields(dataToSave);
   // Zeyil belgeler için zeyil_no da zorunlu
@@ -485,6 +495,14 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
       if (!hasMeaningfulValue(value)) missingRequired.push(key);
     }
   }
+
+  // Plaka kontrolünü poliçe türüne göre de kontrol et (sadece description ile değil)
+  const policyTypeNorm = normalizeText(policyTypeName || '');
+  const isVehiclePolicy = policyTypeNorm.includes('trafik') || policyTypeNorm.includes('kasko') || policyTypeNorm.includes('arac') || policyTypeNorm.includes('motorlu');
+  if (isVehiclePolicy && !hasMeaningfulValue(getExistingFieldValue(dataToSave, 'plaka')) && !missingRequired.includes('plaka')) {
+    missingRequired.push('plaka');
+  }
+
   if (missingRequired.length > 0) {
     return { status: 'failed', error: `Eksik zorunlu alanlar: ${missingRequired.join(', ')}` };
   }

@@ -393,7 +393,25 @@ export default function Policies() {
 
   const handleDeleteConfirm = async () => {
     try {
+      const fileInfo = {
+        file_name: recordToDelete.file_name,
+        folder_path: recordToDelete.folder_path,
+        branch_id: recordToDelete.branch_id,
+        branch_name: recordToDelete.branch_name
+      };
       await base44.entities.PolicyRecord.delete(recordToDelete.id);
+      
+      try {
+        await base44.entities.FileChangeLog.create({
+          event_type: 'deleted',
+          file_name: fileInfo.file_name || 'İsimsiz Kayıt',
+          folder_path: fileInfo.folder_path || 'Manuel Silme',
+          branch_id: fileInfo.branch_id,
+          branch_name: fileInfo.branch_name,
+          watcher_id: 'manuel'
+        });
+      } catch(e) {}
+
       toast.success('Kayıt silindi');
       setRecordToDelete(null);
       loadData();
@@ -465,7 +483,22 @@ export default function Policies() {
     try {
       for (const id of selectedIds) {
         try {
+          const record = records.find(r => r.id === id);
           await base44.entities.PolicyRecord.delete(id);
+          
+          if (record) {
+            try {
+              await base44.entities.FileChangeLog.create({
+                event_type: 'deleted',
+                file_name: record.file_name || 'İsimsiz Kayıt',
+                folder_path: record.folder_path || 'Manuel Toplu Silme',
+                branch_id: record.branch_id,
+                branch_name: record.branch_name,
+                watcher_id: 'manuel_toplu'
+              });
+            } catch(e) {}
+          }
+          
           deletedCount++;
           await wait(150);
         } catch (e) {

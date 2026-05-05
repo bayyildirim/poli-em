@@ -110,6 +110,18 @@ Deno.serve(async (req) => {
             `Delete ${rec.id}`
           );
           deletedCount++;
+          
+          try {
+            await base44.asServiceRole.entities.FileChangeLog.create({
+              event_type: 'deleted',
+              file_name: rec.file_name || 'Mükerrer Kayıt',
+              folder_path: rec.folder_path || 'Sistem Temizliği',
+              branch_id: rec.branch_id,
+              branch_name: rec.branch_name,
+              watcher_id: 'duplicate_cleanup'
+            });
+          } catch(e) {}
+          
           if (deletedDetails.length < 20) {
             deletedDetails.push({
               police_no: rec.extracted_data?.police_no || rec.extracted_data?.policeno || '',

@@ -82,11 +82,21 @@ const normalizeText = (value = '') => String(value).trim().toLowerCase()
 
 const normalizeFieldKey = (value = '') => normalizeText(value);
 
+const isDefinitelyPolice = (normalizedValue) => {
+  if (!normalizedValue) return false;
+  if (['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi', 'anapolice', 'yenileme', 'yenilepeliçe'].includes(normalizedValue)) return true;
+  if (normalizedValue.includes('anapolice') || normalizedValue.includes('yenileme')) return true;
+  if (normalizedValue.includes('police') && !normalizedValue.includes('zeyil') && !normalizedValue.includes('iptal') && !normalizedValue.includes('degis') && !normalizedValue.includes('tecdit') && !normalizedValue.includes('iade') && !normalizedValue.includes('tahakkuk') && !normalizedValue.includes('satis') && !normalizedValue.includes('ekbelge')) {
+    return true;
+  }
+  return false;
+};
+
 const resolveMappedZeyilType = (rawValue, zeyilTypeGroups = {}) => {
   const normalizedRawValue = normalizeText(rawValue);
   if (!normalizedRawValue) return null;
 
-  if (['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(normalizedRawValue)) {
+  if (isDefinitelyPolice(normalizedRawValue)) {
     return 'Poliçe';
   }
 
@@ -471,7 +481,7 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
   const missingRequired = checkRequiredFields(dataToSave);
   // Zeyil belgeler için zeyil_no da zorunlu
   const zeyilNorm = normalizeText(dataToSave.police_zeyil_adi);
-  const isZeyilDoc = dataToSave.police_zeyil_adi && !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(zeyilNorm) && !zeyilNorm.includes('yenileme');
+  const isZeyilDoc = dataToSave.police_zeyil_adi && !isDefinitelyPolice(zeyilNorm);
   if (isZeyilDoc) {
     for (const key of REQUIRED_FIELDS_FOR_ZEYIL) {
       const value = getExistingFieldValue(dataToSave, key);
@@ -697,7 +707,7 @@ Deno.serve(async (req) => {
       // Zeyil reclassification kontrolü
       const combZeyilRaw = existingDataForCombined.police_zeyil_adi || '';
       const combZeyilNorm = normalizeText(combZeyilRaw);
-      const combIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(combZeyilNorm);
+      const combIsPolice = isDefinitelyPolice(combZeyilNorm);
       const combRecordDocType = record.document_type || '';
       const combIsZeyilFromDocType = combRecordDocType === 'Zeyil';
       const combIsZeyil = (!combIsPolice && combZeyilRaw) || combIsZeyilFromDocType;
@@ -986,8 +996,8 @@ Kurallar:
       const combZeyilSourceNorm = normalizeText(combZeyilSourceText);
 
       const combZeyilKonusuNorm = normalizeText(normalizedData.zeyil_konusu);
-      if (normalizeText(normalizedData.police_zeyil_adi) === 'police') {
-        if (combZeyilKonusuNorm && combZeyilKonusuNorm.length > 2) {
+      if (isDefinitelyPolice(normalizeText(normalizedData.police_zeyil_adi))) {
+        if (combZeyilKonusuNorm && combZeyilKonusuNorm.length > 2 && !isDefinitelyPolice(combZeyilKonusuNorm)) {
           normalizedData.police_zeyil_adi = null;
         } else if (!/poli[cç]e/i.test(combZeyilSourceText) || /zeyil|iptal|degisiklik|değişiklik|tecdit|tahakkuk|iade|daini|murtein|satis|satış/.test(combZeyilSourceText)) {
           normalizedData.police_zeyil_adi = null;
@@ -1015,7 +1025,7 @@ Kurallar:
         if (combZeyilSourceNorm.includes('tahakkuk')) return 'Tahakkuk';
         if (combZeyilSourceNorm.includes('iptal')) return 'İptal';
         if (combZeyilSourceNorm.includes('tecdit')) return 'Tecdit';
-        if (combZeyilSourceNorm.includes('police')) return 'Poliçe';
+        if (isDefinitelyPolice(combZeyilSourceNorm)) return 'Poliçe';
         return null;
       };
 
@@ -1113,7 +1123,7 @@ Kurallar:
       // YENİ: belge zeyil görünüyorsa zeyil_no=0 ASLA olamaz, geçersiz say ki failed olsun ve manuel düzeltilebilsin.
       const combZeyilNoVal = String(normalizedData.zeyil_no || '').trim();
       const combCurrentPoliceZeyilNorm = normalizeText(normalizedData.police_zeyil_adi);
-      const combIsMarkedAsZeyil = normalizedData.police_zeyil_adi && !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(combCurrentPoliceZeyilNorm) && !combCurrentPoliceZeyilNorm.includes('yenileme');
+      const combIsMarkedAsZeyil = normalizedData.police_zeyil_adi && !isDefinitelyPolice(combCurrentPoliceZeyilNorm);
       if (combIsMarkedAsZeyil && (combZeyilNoVal === '0' || combZeyilNoVal === '')) {
         delete normalizedData.zeyil_no;
         console.log('[ZEYIL VALIDATION] Belge zeyil ama zeyil_no=0/boş → zeyil_no silindi, failed olarak işaretlenecek');
@@ -1129,7 +1139,7 @@ Kurallar:
       const combFinalMappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
       const combFinalZeyilValue = combFinalMappedZeyilType || normalizedData.police_zeyil_adi;
       const combNormalizedZeyilValue = normalizeText(combFinalZeyilValue);
-      const combIsPoliceDocument = ['police', 'policee', 'policepoliçe', 'policepolice', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(combNormalizedZeyilValue) || combNormalizedZeyilValue.includes('yenileme');
+      const combIsPoliceDocument = isDefinitelyPolice(combNormalizedZeyilValue);
       const combDerivedDocumentType = combIsPoliceDocument ? 'Poliçe' : (combFinalZeyilValue ? 'Zeyil' : null);
       const combDerivedZeyilType = combDerivedDocumentType === 'Zeyil' ? combFinalZeyilValue : null;
 
@@ -1280,7 +1290,7 @@ Kurallar:
     // LLM'den zeyil_konusu çıkarmasını sağla ki spesifik tür belirlenebilsin
     const currentZeyilRaw = existingData.police_zeyil_adi || '';
     const currentZeyilNorm = normalizeText(currentZeyilRaw);
-    const currentIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi'].includes(currentZeyilNorm);
+    const currentIsPolice = isDefinitelyPolice(currentZeyilNorm);
     // document_type "Zeyil" ise ama police_zeyil_adi boş/genel ise de zeyil olarak kabul et
     const recordDocType = record.document_type || '';
     const currentIsZeyilFromDocType = recordDocType === 'Zeyil';
@@ -1338,7 +1348,7 @@ Kurallar:
       // Derive document_type and zeyil_type from existing police_zeyil_adi even when skipping
       const skipZeyilRaw = existingData.police_zeyil_adi || '';
       const skipZeyilNorm = normalizeText(skipZeyilRaw);
-      const skipIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(skipZeyilNorm) || skipZeyilNorm.includes('yenileme');
+      const skipIsPolice = isDefinitelyPolice(skipZeyilNorm);
       let skipDocumentType = skipIsPolice ? 'Poliçe' : (skipZeyilRaw ? 'Zeyil' : null);
       let skipZeyilType = skipDocumentType === 'Zeyil' ? resolveMappedZeyilType(skipZeyilRaw, zeyilTypeGroups) : null;
       // resolveMappedZeyilType null döndüyse skipZeyilRaw'ı KULLANMA — genel "Zeyil" gibi belirsiz değerler kalmasın
@@ -1385,7 +1395,7 @@ Kurallar:
         }
         if (skipInferred) {
           const skipInferredNorm = normalizeText(skipInferred);
-          const skipInferredIsPolice = ['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(skipInferredNorm) || skipInferredNorm.includes('yenileme');
+          const skipInferredIsPolice = isDefinitelyPolice(skipInferredNorm);
           if (!skipInferredIsPolice) {
             skipDocumentType = 'Zeyil';
             skipZeyilType = skipInferred;
@@ -1614,9 +1624,9 @@ Kurallar:
 
     // zeyil_konusu varsa ve police_zeyil_adi "Poliçe" ise, zeyil_konusu'na bak ve gerekirse düzelt
     const zeyilKonusuNorm = normalizeText(normalizedData.zeyil_konusu);
-    if (normalizeText(normalizedData.police_zeyil_adi) === 'police') {
+    if (isDefinitelyPolice(normalizeText(normalizedData.police_zeyil_adi))) {
       // zeyil_konusu dolu ise bu zeyildir, "Poliçe" yanlış
-      if (zeyilKonusuNorm && zeyilKonusuNorm.length > 2) {
+      if (zeyilKonusuNorm && zeyilKonusuNorm.length > 2 && !isDefinitelyPolice(zeyilKonusuNorm)) {
         normalizedData.police_zeyil_adi = null; // inferZeyilType'a bırak
       } else if (!/poli[cç]e/i.test(zeyilSourceText) || /zeyil|iptal|degisiklik|değişiklik|tecdit|tahakkuk|iade|daini|murtein|satis|satış/.test(zeyilSourceText)) {
         normalizedData.police_zeyil_adi = null;
@@ -1657,7 +1667,7 @@ Kurallar:
       if (zeyilSourceNorm.includes('iptal')) return 'İptal';
       if (zeyilSourceNorm.includes('tecdit')) return 'Tecdit';
       // "zeyil" ve "police" gibi genel değerleri döndürme — bunlar spesifik tür değil
-      if (zeyilSourceNorm.includes('police')) return 'Poliçe';
+      if (isDefinitelyPolice(zeyilSourceNorm)) return 'Poliçe';
       return null;
     };
 
@@ -1801,8 +1811,7 @@ Kurallar:
     // Zeyil_no açıkça "0" ise bu ana poliçedir, zeyil değildir → Poliçe olarak işaretle
     const zeyilNoVal = String(normalizedData.zeyil_no || '').trim();
     const currentPoliceZeyilNorm = normalizeText(normalizedData.police_zeyil_adi);
-    const isCurrentlyMarkedAsZeyil = normalizedData.police_zeyil_adi && 
-      !['police', 'policee', 'policepolice', 'policepoliçe', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(currentPoliceZeyilNorm) && !currentPoliceZeyilNorm.includes('yenileme');
+    const isCurrentlyMarkedAsZeyil = normalizedData.police_zeyil_adi && !isDefinitelyPolice(currentPoliceZeyilNorm);
     
     if (isCurrentlyMarkedAsZeyil && (zeyilNoVal === '0' || zeyilNoVal === '')) {
       // ESKİ MANTIK: zeyil_no=0 görünce belge Poliçe sayılıyordu — yanlış, AI hatasını gizliyordu.
@@ -1821,7 +1830,7 @@ Kurallar:
     const finalMappedZeyilType = resolveMappedZeyilType(normalizedData.police_zeyil_adi, zeyilTypeGroups);
     const finalZeyilValue = finalMappedZeyilType || normalizedData.police_zeyil_adi;
     const normalizedZeyilValue = normalizeText(finalZeyilValue);
-    const isPoliceDocument = ['police', 'policee', 'policepoliçe', 'policepolice', 'poliçe', 'policebelgesi', 'yenileme', 'yenilepeliçe'].includes(normalizedZeyilValue) || normalizedZeyilValue.includes('yenileme');
+    const isPoliceDocument = isDefinitelyPolice(normalizedZeyilValue);
     const derivedDocumentType = isPoliceDocument ? 'Poliçe' : (finalZeyilValue ? 'Zeyil' : null);
     const derivedZeyilType = derivedDocumentType === 'Zeyil' ? finalZeyilValue : null;
 

@@ -1041,7 +1041,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             </div>
           </div>
           <div className="grid grid-cols-1 gap-2">
-            {renderField({ key: 'description', label: getFieldLabel('description') })}
             <div className={`p-2.5 border rounded-lg group shadow-sm ${getColorForKey('sirket')}`}>
               <p className="text-[11px] font-semibold opacity-60 mb-1">ŞİRKET</p>
               <p className="font-semibold text-sm cursor-pointer hover:underline underline-offset-4" onClick={async () => {
@@ -1132,6 +1131,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                 <p className="mt-2 text-xs text-muted-foreground italic">Bu şirkete ait referans şablon bulunamadı.</p>
               )}
             </div>
+
+            {renderField({ key: 'description', label: getFieldLabel('description') })}
 
             <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('anatur')}`}>
               <div className="flex items-center justify-between mb-1">

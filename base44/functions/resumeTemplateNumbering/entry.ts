@@ -42,7 +42,9 @@ Deno.serve(async (req) => {
       const companyCode = companyMap.get(companyId);
       
       if (companyCode) {
-        basePrefix = companyCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        let str = String(companyCode).toLocaleUpperCase('tr-TR');
+        str = str.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
+        basePrefix = str.replace(/[^A-Z0-9]/g, '');
       } else if (companyName) {
         let str = String(companyName).toLocaleUpperCase('tr-TR');
         str = str.replace(/SİGORTA/g, '').replace(/ANONİM/g, '').replace(/ŞİRKETİ/g, '').replace(/A\.Ş\./g, '').replace(/ AŞ/g, '').trim();

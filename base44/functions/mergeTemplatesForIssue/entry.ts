@@ -59,10 +59,26 @@ Deno.serve(async (req) => {
       skip += 1000;
     } while (batch.length === 1000);
 
+    const companyRecords = await base44.asServiceRole.entities.Company.filter({ id: company_id }, null, 1);
+    let companyCode = null;
+    if (companyRecords[0]?.code) {
+      let str = String(companyRecords[0].code).toLocaleUpperCase('tr-TR');
+      str = str.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
+      companyCode = str.replace(/[^A-Z0-9]/g, '');
+    }
+
     const templateObjects = templateNumbers
       .map(templateNumber => allTemplates.find(template => template.template_number === templateNumber))
       .filter(Boolean)
-      .sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
+      .sort((a, b) => {
+        if (companyCode) {
+          const aMatch = a.template_number.startsWith(companyCode);
+          const bMatch = b.template_number.startsWith(companyCode);
+          if (aMatch && !bMatch) return -1;
+          if (!aMatch && bMatch) return 1;
+        }
+        return new Date(a.created_date) - new Date(b.created_date);
+      });
 
     const keepTemplate = templateObjects[0] || { template_number: templateNumbers[0] };
     const removeTemplateNumbers = templateNumbers.filter(templateNumber => templateNumber !== keepTemplate.template_number);

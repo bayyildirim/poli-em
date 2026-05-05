@@ -521,17 +521,16 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
 };
 
 // Extraction sonrası: aynı poliçe no + zeyil no + şirket kombinasyonu olan eski kaydı sil
-const removeDuplicateByPolicyNo = async (base44, currentRecordId, extractedData, branchId) => {
+const removeDuplicateByPolicyNo = async (base44, currentRecordId, extractedData, branchId, companyId) => {
   try {
     const policeNo = String(extractedData?.police_no || '').trim();
     const zeyilNo = String(extractedData?.zeyil_no ?? '').trim();
-    const companyId = extractedData?._company_id;
 
-    if (!policeNo) return; // Poliçe no yoksa kontrol etme
+    if (!policeNo || !companyId) return; // Poliçe no veya şirket yoksa kontrol etme
 
-    // Aynı şubedeki tüm kayıtları çek
+    // Sadece aynı şube ve şirketteki kayıtları çek (5000 yerine 500 yeterli, DB sorgusu çok daha hızlı)
     const allBranchRecords = await withRateLimitRetry(() =>
-      base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, null, 5000)
+      base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId, company_id: companyId }, null, 500)
     );
 
     const currentRecord = allBranchRecords.find(r => r.id === currentRecordId);
@@ -825,6 +824,7 @@ Kurallar:
       const combinedResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
         prompt: combinedPrompt,
         file_urls: [file_url],
+        model: 'gemini_3_flash', // GPT'ye göre ~3-4 kat daha hızlıdır
         response_json_schema: {
           type: 'object',
           properties: combinedResponseProperties
@@ -1193,7 +1193,7 @@ Kurallar:
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, combUpdateFinalPayload);
 
       // Duplicate kontrolü: aynı poliçe no + zeyil no + şirket kombinasyonu
-      await removeDuplicateByPolicyNo(base44, record_id, normalizedData, record.branch_id);
+      await removeDuplicateByPolicyNo(base44, record_id, normalizedData, record.branch_id, combFinalCompanyId);
 
       await processNextPendingRecord(base44, record_id);
 
@@ -1566,6 +1566,7 @@ Kurallar:
     const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
       prompt,
       file_urls: [file_url],
+      model: 'gemini_3_flash', // GPT'ye göre ~3-4 kat daha hızlıdır
       response_json_schema: {
         type: 'object',
         properties: responseProperties
@@ -1889,7 +1890,7 @@ Kurallar:
 
     // Duplicate kontrolü: aynı poliçe no + zeyil no + şirket kombinasyonu
     const branchIdForDupCheck = record.branch_id;
-    await removeDuplicateByPolicyNo(base44, record_id, normalizedData, branchIdForDupCheck);
+    await removeDuplicateByPolicyNo(base44, record_id, normalizedData, branchIdForDupCheck, finalCompanyId);
 
     await processNextPendingRecord(base44, record_id);
 

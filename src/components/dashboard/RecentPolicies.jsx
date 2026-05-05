@@ -117,6 +117,7 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                       <div className="space-y-1">
                         <p className="text-base font-medium text-foreground">
                           {r.branch_name || '-'}
+                          <span className="text-muted-foreground font-normal"> · {r.folder_path || '-'}</span>
                           <span className="text-muted-foreground font-normal"> · {r.company_name || '-'}</span>
                         </p>
                         {r.policy_type_name && (
@@ -145,6 +146,7 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                   <tr className="border-b-2 border-border">
                     <th className="text-left py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Dosya</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
+                    <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Klasör</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şirket</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Tür</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Poliçe/Zeyil</th>
@@ -167,6 +169,7 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                           </div>
                         </td>
                         <td className="py-2.5 px-4 font-medium text-xs">{r.branch_name || '-'}</td>
+                        <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.folder_path || ''}>{r.folder_path || '-'}</td>
                         <td className="py-2.5 px-4 text-xs text-muted-foreground">{r.company_name || '-'}</td>
                         <td className="py-2.5 px-4 text-xs font-medium">{((getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name || '-').toLocaleUpperCase('tr-TR')}</td>
                         <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.extracted_data?.police_zeyil_adi || ''}>{r.extracted_data?.police_zeyil_adi || '-'}</td>

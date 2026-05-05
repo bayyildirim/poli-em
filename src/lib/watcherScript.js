@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.04-7'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.04-9'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -211,7 +211,12 @@ def get_existing_file_names(file_names):
     if not file_names:
         return set()
 
-    normalized_names = [normalize_filename(name) for name in file_names]
+    # SADECE normalize edilmiş değil, TİTLE CASE / UPPER CASE edilmiş halini de kontrol etmeli
+    normalized_names = []
+    for name in file_names:
+        normalized_names.append(normalize_filename(name))
+        normalized_names.append(normalize_filename(to_upper_pdf_name(name)))
+    normalized_names = list(set(normalized_names))
     existing = set()
     # Sunucu zaten tüm DB'yi tek seferde yüklüyor, batch'i büyük tutabiliriz
     # ama timeout'a girmemek için 1500'e bölüyoruz
@@ -236,7 +241,10 @@ def get_existing_file_names(file_names):
 
                     if response.status_code == 200:
                         data = response.json()
-                        existing.update(normalize_filename(name) for name in data.get("existing_file_names", []))
+                        # normalize_filename ve to_upper_pdf_name ile uyumlu olarak normalize edilmiş isimleri sakla
+                        for name in data.get("existing_file_names", []):
+                            existing.add(normalize_filename(name))
+                            existing.add(normalize_filename(to_upper_pdf_name(name)))
                         batch_success = True
                     elif response.status_code in [429, 500, 502, 503, 504]:
                         attempt += 1
@@ -313,6 +321,14 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
             return False
 
         upload_name = to_upper_pdf_name(file_path)
+        
+        # Son bir kontrol daha yap - belki isim değiştirilirken orijinal isminde/yeni isminde sunucuda zaten vardır
+        existing_check = get_existing_file_names([upload_name, os.path.basename(file_path)])
+        if normalize_filename(upload_name) in existing_check or normalize_filename(os.path.basename(file_path)) in existing_check:
+             print(f"[SKIP] {upload_name} sistemde zaten mevcut, yükleme iptal edildi.", flush=True)
+             clear_failed_file(file_path)
+             return True
+
         folder = str(Path(file_path).parent)
         folder_display = os.path.basename(folder) or folder
         current_index, total_count = increment_upload_progress()
@@ -896,7 +912,8 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     pending_upload_total = 0
     for pdf, _, _, is_retry in files_to_check:
         normalized_name = normalize_filename(pdf.name)
-        if normalized_name in existing_file_names and not is_retry:
+        upper_norm_name = normalize_filename(to_upper_pdf_name(str(pdf)))
+        if (normalized_name in existing_file_names or upper_norm_name in existing_file_names) and not is_retry:
             continue
         pending_upload_total += 1
 
@@ -907,7 +924,8 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     debounce_skipped_count = 0
     for pdf, resolved_path, signature, is_retry in files_to_check:
         normalized_name = normalize_filename(pdf.name)
-        if normalized_name in existing_file_names and not is_retry:
+        upper_norm_name = normalize_filename(to_upper_pdf_name(str(pdf)))
+        if (normalized_name in existing_file_names or upper_norm_name in existing_file_names) and not is_retry:
             updated_cache[resolved_path] = signature
             skipped_count += 1
             continue

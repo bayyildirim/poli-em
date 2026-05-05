@@ -60,6 +60,11 @@ Deno.serve(async (req) => {
           if (!serverFileNames.has(norm)) {
             serverFileNames.set(norm, toUpperCaseName(record.file_name));
           }
+          
+          const upperNorm = normalizeFilename(toUpperCaseName(record.file_name));
+          if (!serverFileNames.has(upperNorm)) {
+            serverFileNames.set(upperNorm, toUpperCaseName(record.file_name));
+          }
         }
       }
     };
@@ -111,14 +116,28 @@ Deno.serve(async (req) => {
     const existingOriginal = [];
     for (const name of fileNames) {
       const norm = normalizeFilename(name);
+      const upperNorm = normalizeFilename(toUpperCaseName(name));
+      
       if (serverFileNames.has(norm)) {
         existingOriginal.push(serverFileNames.get(norm));
+      } else if (serverFileNames.has(upperNorm)) {
+        existingOriginal.push(serverFileNames.get(upperNorm));
       }
     }
+    
+    // Geri dönen listeyi unique yap (aynı dosyayı upper/lower kontrolünde çift atmamak için)
+    const uniqueExisting = [...new Set(existingOriginal)];
 
-    console.log(`[INFO] İstenen: ${fileNames.length}, Bulunan: ${existingOriginal.length}`);
+    console.log(`[INFO] İstenen: ${fileNames.length}, Bulunan: ${uniqueExisting.length}`);
+    
+    // Asıl adlar ile kontrol için orijinal talebi de geri dönen listeye ekleyelim ki Watcher eşleştirebilsin
+    const resultNames = [...new Set([...uniqueExisting, ...fileNames.filter(name => {
+      const norm = normalizeFilename(name);
+      const upperNorm = normalizeFilename(toUpperCaseName(name));
+      return serverFileNames.has(norm) || serverFileNames.has(upperNorm);
+    })])];
 
-    return Response.json({ existing_file_names: existingOriginal });
+    return Response.json({ existing_file_names: resultNames });
   } catch (error) {
     console.error('getExistingFileNames error:', error?.message || error);
     return Response.json({ error: error?.message || 'Unknown error' }, { status: 500 });

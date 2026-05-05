@@ -125,7 +125,11 @@ Deno.serve(async (req) => {
         () => base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, null, 5000),
         'Duplicate check branch records'
       );
-      return branchRecords.find(r => normalizeFilename(r.file_name) === normalizedFileName) || null;
+      return branchRecords.find(r => {
+        const recordNameNorm = normalizeFilename(r.file_name);
+        const recordNameNormUpper = normalizeFilename(toUpperCaseName(r.file_name));
+        return recordNameNorm === normalizedFileName || recordNameNormUpper === normalizeFilename(upperFileName);
+      }) || null;
     };
 
     let duplicateRecord = await checkDuplicate();

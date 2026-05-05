@@ -813,6 +813,7 @@ export default function Companies() {
                       {policyTemplates.filter(t => t.company_id === c.id).length > 0 && (() => {
                         const companyTemplates = getUniqueTemplatesByNumber(policyTemplates.filter(t => t.company_id === c.id));
                         const policeTemplates = companyTemplates.filter(t => {
+                          if (t.template_number && t.template_number.includes('-ZEYIL-')) return false;
                           const dt = t.document_type || (() => {
                             const raw = String(t.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
                             if (!raw) return null;
@@ -821,6 +822,7 @@ export default function Companies() {
                           return !dt || dt === 'Poliçe';
                         });
                         const zeyilTemplates = companyTemplates.filter(t => {
+                          if (t.template_number && t.template_number.includes('-ZEYIL-')) return true;
                           const dt = t.document_type || (() => {
                             const raw = String(t.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
                             if (!raw) return null;

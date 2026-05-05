@@ -1036,7 +1036,19 @@ export default function Companies() {
                                             {template.template_number}
                                           </span>
                                           <span className="inline-flex items-center rounded-sm border border-slate-300 bg-white/70 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                                            {policyRecords.filter(record => record.used_template_number === template.template_number).length} poliçe
+                                            {policyRecords.filter(record => {
+                                               if (record.company_id !== template.company_id) return false;
+                                               if (template.template_number && record.used_template_number === template.template_number) return true;
+                                               if (template.policy_type_id && record.policy_type_id === template.policy_type_id) {
+                                                 const templateDescription = String(template.extracted_data?.description || '').trim();
+                                                 const recordDescription = String(record.extracted_data?.description || '').trim();
+                                                 if (templateDescription && recordDescription && templateDescription === recordDescription) return true;
+                                                 const templateFileUrl = String(template.file_url || '').trim();
+                                                 const templateSourceUrl = String(record.template_file_url || '').trim();
+                                                 if (templateFileUrl && templateSourceUrl && templateFileUrl === templateSourceUrl) return true;
+                                               }
+                                               return false;
+                                            }).length} poliçe
                                           </span>
                                         </div>
                                       )}

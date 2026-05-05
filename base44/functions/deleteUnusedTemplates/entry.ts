@@ -41,18 +41,41 @@ Deno.serve(async (req) => {
     for (const template of allTemplates) {
       templateUsage.set(template.id, {
         template_number: template.template_number,
+        company_id: template.company_id,
         company_name: template.company_name,
         description: template.extracted_data?.description,
+        policy_type_id: template.policy_type_id,
+        file_url: template.file_url,
         count: 0
       });
     }
 
     for (const record of allRecords) {
-      const usedTemplateNumber = record.used_template_number;
-      
       for (const [templateId, usage] of templateUsage.entries()) {
-        if (usage.template_number === usedTemplateNumber) {
+        let isMatch = false;
+        
+        if (record.company_id === usage.company_id) {
+          if (usage.template_number && record.used_template_number === usage.template_number) {
+            isMatch = true;
+          } else if (usage.policy_type_id && record.policy_type_id === usage.policy_type_id) {
+            const templateDescription = String(usage.description || '').trim();
+            const recordDescription = String(record.extracted_data?.description || '').trim();
+            if (templateDescription && recordDescription && templateDescription === recordDescription) {
+              isMatch = true;
+            } else {
+              const templateFileUrl = String(usage.file_url || '').trim();
+              const templateSourceUrl = String(record.template_file_url || '').trim();
+              if (templateFileUrl && templateSourceUrl && templateFileUrl === templateSourceUrl) {
+                isMatch = true;
+              }
+            }
+          }
+        }
+
+        if (isMatch) {
           usage.count++;
+          // A record can technically be linked to multiple templates if descriptions are same,
+          // but we just count it for all matching templates to prevent them from being deleted.
         }
       }
     }

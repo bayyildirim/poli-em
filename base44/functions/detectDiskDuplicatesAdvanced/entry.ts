@@ -1,5 +1,24 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const withRateLimitRetry = async (operation, maxAttempts = 8) => {
+  let lastError;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      const message = String(error?.message || '').toLowerCase();
+      const isRateLimitError = error?.status === 429 || message.includes('rate limit') || message.includes('too many requests');
+      if (!isRateLimitError || attempt === maxAttempts - 1) {
+        throw error;
+      }
+      await wait(2000 * (attempt + 1) + Math.random() * 1000);
+    }
+  }
+  throw lastError;
+};
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
 
@@ -16,7 +35,7 @@ Deno.serve(async (req) => {
     let batch = [];
 
     do {
-      batch = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', limit, skip);
+      batch = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.list('-created_date', limit, skip));
       allRecords.push(...batch);
       skip += limit;
       console.log(`[DISK-DUP-ADV] ${skip} kayıt çekildi...`);

@@ -684,8 +684,15 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     # Bu adım watcher kapalıyken silinen dosyaları yakalar
     # Sadece ilk başlangıç taramasında çalışır (periyodik taramada çalışmaz)
     if is_initial:
+        # Disk dosya isimlerini birkaç varyasyonla kümeye atalim ki upper/lower case uyuşmazlığından sahte orphan çıkmasın
         for pdf in all_pdfs:
-            disk_file_names.add(normalize_filename(to_upper_pdf_name(str(pdf))))
+            pdf_name = str(pdf.name).strip()
+            upper_pdf = to_upper_pdf_name(str(pdf)).strip()
+            disk_file_names.add(pdf_name.lower())
+            disk_file_names.add(pdf_name.upper().lower())
+            disk_file_names.add(upper_pdf.lower())
+            disk_file_names.add(upper_pdf.upper().lower())
+            disk_file_names.add(pdf_name.replace('İ','i').replace('I','i').replace('ı','i').lower())
 
         try:
             print("[REVERSE-SYNC] Sunucudaki dosya listesi kontrol ediliyor...", flush=True)
@@ -700,7 +707,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                 # Eski format uyumluluğu: files_with_folders yoksa files kullan
                 if not server_files_with_folders:
                     server_files_with_folders = [{"name": f, "folder": ""} for f in server_data.get("files", [])]
-                print(f"[REVERSE-SYNC] Sunucuda {len(server_files_with_folders)} dosya, diskte {len(disk_file_names)} dosya.", flush=True)
+                print(f"[REVERSE-SYNC] Sunucuda {len(server_files_with_folders)} dosya, diskte {len(all_pdfs)} dosya.", flush=True)
 
                 # Sunucuda olup diskte olmayan dosyaları bul
                 orphan_files = []
@@ -708,7 +715,15 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                     server_name = item.get("name", "") if isinstance(item, dict) else item
                     server_folder = item.get("folder", "") if isinstance(item, dict) else ""
                     server_branch = item.get("branch", "") if isinstance(item, dict) else ""
-                    if normalize_filename(server_name) not in disk_file_names:
+                    
+                    sn = str(server_name).strip()
+                    server_variants = {
+                        sn.lower(),
+                        sn.upper().lower(),
+                        sn.replace('İ','i').replace('I','i').replace('ı','i').lower()
+                    }
+                    
+                    if not server_variants.intersection(disk_file_names):
                         orphan_files.append({"name": server_name, "folder": server_folder, "branch": server_branch})
 
                 if orphan_files:
@@ -759,14 +774,26 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                 server_norm_set = set()
                 for item in server_files_with_folders:
                     server_name = item.get("name", "") if isinstance(item, dict) else item
-                    server_norm_set.add(normalize_filename(server_name))
-                    server_norm_set.add(normalize_filename(to_upper_pdf_name(server_name)))
+                    sn = str(server_name).strip()
+                    server_norm_set.add(sn.lower())
+                    server_norm_set.add(sn.upper().lower())
+                    server_norm_set.add(sn.replace('İ','i').replace('I','i').replace('ı','i').lower())
 
                 missing_on_server = []
                 for pdf in all_pdfs:
-                    norm_upper = normalize_filename(to_upper_pdf_name(str(pdf)))
-                    norm_orig = normalize_filename(str(pdf.name))
-                    if norm_upper not in server_norm_set and norm_orig not in server_norm_set:
+                    pdf_name = str(pdf.name).strip()
+                    upper_pdf = to_upper_pdf_name(str(pdf)).strip()
+                    
+                    pdf_variants = {
+                        pdf_name.lower(),
+                        pdf_name.upper().lower(),
+                        upper_pdf.lower(),
+                        upper_pdf.upper().lower(),
+                        pdf_name.replace('İ','i').replace('I','i').replace('ı','i').lower(),
+                        upper_pdf.replace('İ','i').replace('I','i').replace('ı','i').lower()
+                    }
+                    
+                    if not pdf_variants.intersection(server_norm_set):
                         missing_on_server.append(pdf)
 
                 if missing_on_server:
@@ -874,11 +901,17 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         # ÖZEL KONTROL: Sunucuda olan ama diskte OLMAYAN tüm dosyaları kontrol et
         # Reverse-sync'in işlemediği orphan'ları yakalaması için
         if server_files_with_folders and is_initial:
-            print(f"[CACHE-VERIFY] Sunucuda {len(server_files_with_folders)} dosya, diskte {len(disk_file_names)} dosya — eksikler kontrol ediliyor...", flush=True)
+            print(f"[CACHE-VERIFY] Sunucuda {len(server_files_with_folders)} dosya, diskte {len(all_pdfs)} dosya — eksikler kontrol ediliyor...", flush=True)
             orphan_check_count = 0
             for item in server_files_with_folders:
                 server_name = item.get("name", "") if isinstance(item, dict) else item
-                if normalize_filename(server_name) not in disk_file_names:
+                sn = str(server_name).strip()
+                server_variants = {
+                    sn.lower(),
+                    sn.upper().lower(),
+                    sn.replace('İ','i').replace('I','i').replace('ı','i').lower()
+                }
+                if not server_variants.intersection(disk_file_names):
                     orphan_check_count += 1
                     if orphan_check_count <= 30:  # İlk 30'unu yazdır
                         print(f"[CACHE-VERIFY-ORPHAN] Sunucuda var, diskte yok: {server_name}", flush=True)

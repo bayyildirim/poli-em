@@ -711,17 +711,20 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const handleSaveAll = async () => {
     try {
       const newData = { ...record.extracted_data, ...fieldValues };
+      delete newData._auto_assigned_document_type;
+      
       const newPrompt = aiPrompt.trim() || null;
+      const docType = record.document_type || getDerivedDocumentType(record) || null;
 
       await entityAPI.update(record.id, {
         extracted_data: newData,
         ai_prompt: newPrompt,
-        document_type: record.document_type || null,
+        document_type: docType,
         zeyil_type: record.zeyil_type || null,
         prim_sign: record.prim_sign || null
       });
 
-      setRecord(prev => ({ ...prev, extracted_data: newData, ai_prompt: newPrompt }));
+      setRecord(prev => ({ ...prev, extracted_data: newData, ai_prompt: newPrompt, document_type: docType }));
       setEditingField(null);
 
       toast.success(isTemplateMode ? 'Referans şablon güncellendi ve tüm değişiklikler kaydedildi' : 'Tüm değişiklikler kaydedildi');
@@ -1190,7 +1193,31 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <div className="flex items-center justify-between mb-1">
                 <p className="text-[11px] font-semibold opacity-60">BELGE TÜRÜ</p>
                 {record.extracted_data?._auto_assigned_document_type && (
-                  <span className="text-[10px] font-semibold text-yellow-700 bg-yellow-200 px-2 py-0.5 rounded border border-yellow-300">⚠️ Otomatik Atandı — Kontrol Edin</span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] font-semibold text-yellow-700 bg-yellow-200 px-2 py-0.5 rounded border border-yellow-300">⚠️ Otomatik Atandı</span>
+                    <Button 
+                      size="sm" 
+                      variant="ghost" 
+                      className="h-5 text-[10px] px-2 text-yellow-800 hover:bg-yellow-200/50 -my-1 border border-yellow-300/50"
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        const newData = { ...record.extracted_data };
+                        delete newData._auto_assigned_document_type;
+                        const docType = record.document_type || getDerivedDocumentType(record) || 'Poliçe';
+                        try {
+                          if (canPersistTemplateChanges) {
+                            await entityAPI.update(record.id, { extracted_data: newData, document_type: docType });
+                          }
+                          setRecord(prev => ({ ...prev, extracted_data: newData, document_type: docType }));
+                          toast.success('Belge türü onaylandı.');
+                        } catch (err) {
+                          toast.error('Hata: ' + err.message);
+                        }
+                      }}
+                    >
+                      <Check className="w-3 h-3 mr-1" /> Doğrula
+                    </Button>
+                  </div>
                 )}
               </div>
               <Select

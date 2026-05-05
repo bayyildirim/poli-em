@@ -719,6 +719,19 @@ export default function Companies() {
           }} className="text-xs text-red-600 border-red-200 hover:bg-red-50">
             <Trash2 className="w-4 h-4 mr-1" /> Boş Şablonları Temizle
           </Button>
+          <Button size="sm" variant="outline" onClick={async () => {
+            if (!window.confirm("Şablonlardaki 'TEMP-' öneklerini silmek istediğinize emin misiniz?")) return;
+            const loadingId = toast.loading("TEMP- önekleri temizleniyor, işlem uzun sürebilir...");
+            try {
+              const res = await base44.functions.invoke('stripTempFromTemplates', {});
+              toast.success(`${res.data?.updated || 0} şablondan TEMP öneki kaldırıldı.`, { id: loadingId });
+              loadData();
+            } catch (e) {
+              toast.error("Hata: " + e.message, { id: loadingId });
+            }
+          }} className="text-xs text-blue-600 border-blue-200 hover:bg-blue-50">
+            <Wand2 className="w-4 h-4 mr-1" /> TEMP- Öneklerini Temizle
+          </Button>
           <Button size="sm" onClick={() => openCompanyModal()}>
             <Plus className="w-4 h-4 mr-1 md:mr-2" /> <span className="hidden sm:inline">Şirket Ekle</span><span className="sm:hidden">Ekle</span>
           </Button>

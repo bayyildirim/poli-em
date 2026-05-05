@@ -61,17 +61,14 @@ const hasMeaningfulValue = (value, key = null) => {
     const trimmed = value.trim();
     if (trimmed === '') return false;
     // zeyil_no için "-", boşluk gibi değerleri anlamsız say
-    // ÖNEMLİ: "0" da geçersiz — çünkü ana poliçede zeyil_no boş olur, zeyil belgelerde 1+ olur
+    // 0 değeri ise ana poliçe işareti olarak geçerli kabul edilecek
     if (key === 'zeyil_no') {
       const normalized = trimmed.replace(/[\s\-–—_.\/\\]+/g, '');
       if (normalized.length === 0) return false;
-      if (normalized === '0') return false;
       return true;
     }
     return true;
   }
-  // zeyil_no için sayısal 0 da anlamsız
-  if (key === 'zeyil_no' && typeof value === 'number' && value === 0) return false;
   return true;
 };
 
@@ -1118,15 +1115,18 @@ Kurallar:
       }
       delete normalizedData._had_yenileme_no;
 
-      // Zeyil_no "0" + belge zeyil işaretli → zeyil_no'yu temizle (REQUIRED kontrolü yakalasın, failed olsun)
-      // ESKİ MANTIK YANLIŞTI: zeyil_no=0 görünce belgeyi otomatik Poliçe yapıyorduk — ama bu AI extraction hatasını gizliyordu.
-      // YENİ: belge zeyil görünüyorsa zeyil_no=0 ASLA olamaz, geçersiz say ki failed olsun ve manuel düzeltilebilsin.
       const combZeyilNoVal = String(normalizedData.zeyil_no || '').trim();
-      const combCurrentPoliceZeyilNorm = normalizeText(normalizedData.police_zeyil_adi);
-      const combIsMarkedAsZeyil = normalizedData.police_zeyil_adi && !isDefinitelyPolice(combCurrentPoliceZeyilNorm);
-      if (combIsMarkedAsZeyil && (combZeyilNoVal === '0' || combZeyilNoVal === '')) {
+      if (combZeyilNoVal === '0') {
+        normalizedData.police_zeyil_adi = 'Poliçe';
         delete normalizedData.zeyil_no;
-        console.log('[ZEYIL VALIDATION] Belge zeyil ama zeyil_no=0/boş → zeyil_no silindi, failed olarak işaretlenecek');
+        console.log('[ZEYIL NO = 0] Zeyil No 0 bulundu → belge "Poliçe" olarak işaretlendi');
+      } else {
+        const combCurrentPoliceZeyilNorm = normalizeText(normalizedData.police_zeyil_adi);
+        const combIsMarkedAsZeyil = normalizedData.police_zeyil_adi && !isDefinitelyPolice(combCurrentPoliceZeyilNorm);
+        if (combIsMarkedAsZeyil && combZeyilNoVal === '') {
+          delete normalizedData.zeyil_no;
+          console.log('[ZEYIL VALIDATION] Belge zeyil ama zeyil_no boş → zeyil_no silindi, failed olarak işaretlenecek');
+        }
       }
 
       // police_zeyil_adi null fallback
@@ -1808,16 +1808,19 @@ Kurallar:
     }
     delete normalizedData._had_yenileme_no;
 
-    // Zeyil_no açıkça "0" ise bu ana poliçedir, zeyil değildir → Poliçe olarak işaretle
     const zeyilNoVal = String(normalizedData.zeyil_no || '').trim();
-    const currentPoliceZeyilNorm = normalizeText(normalizedData.police_zeyil_adi);
-    const isCurrentlyMarkedAsZeyil = normalizedData.police_zeyil_adi && !isDefinitelyPolice(currentPoliceZeyilNorm);
-    
-    if (isCurrentlyMarkedAsZeyil && (zeyilNoVal === '0' || zeyilNoVal === '')) {
-      // ESKİ MANTIK: zeyil_no=0 görünce belge Poliçe sayılıyordu — yanlış, AI hatasını gizliyordu.
-      // YENİ: belge zeyil işaretli ve zeyil_no=0/boş ise zeyil_no'yu sil, REQUIRED kontrolü yakalayıp failed yapsın.
+    if (zeyilNoVal === '0') {
+      normalizedData.police_zeyil_adi = 'Poliçe';
       delete normalizedData.zeyil_no;
-      console.log('[ZEYIL VALIDATION] Belge zeyil ama zeyil_no=0/boş → zeyil_no silindi, failed olacak');
+      console.log('[ZEYIL NO = 0] Zeyil No 0 bulundu → belge "Poliçe" olarak işaretlendi');
+    } else {
+      const currentPoliceZeyilNorm = normalizeText(normalizedData.police_zeyil_adi);
+      const isCurrentlyMarkedAsZeyil = normalizedData.police_zeyil_adi && !isDefinitelyPolice(currentPoliceZeyilNorm);
+      
+      if (isCurrentlyMarkedAsZeyil && zeyilNoVal === '') {
+        delete normalizedData.zeyil_no;
+        console.log('[ZEYIL VALIDATION] Belge zeyil ama zeyil_no boş → zeyil_no silindi, failed olacak');
+      }
     }
 
     // police_zeyil_adi hâlâ null ise fallback: "Poliçe" ata (belge türünün boş kalmasını engelle)

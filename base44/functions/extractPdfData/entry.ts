@@ -147,7 +147,7 @@ const referenceCache = {
   policyTypes: null
 };
 
-const MAX_CONCURRENT_EXTRACTIONS = 5;
+const MAX_CONCURRENT_EXTRACTIONS = 2; // Rate limit (429) hatalarını ve bekleme süresini azaltmak için eşzamanlı işlem limitini düşürdük
 
 const getReferenceData = async (base44, forceRefresh = false) => {
   const now = Date.now();

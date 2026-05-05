@@ -1110,7 +1110,9 @@ Kurallar:
       // Yenileme No varsa belge ana poliçedir (yenilenmiş poliçe), zeyil değil
       if (normalizedData._had_yenileme_no) {
         normalizedData.police_zeyil_adi = 'Poliçe';
-        delete normalizedData.zeyil_no;
+        if (String(normalizedData.zeyil_no).trim() !== '0') {
+           delete normalizedData.zeyil_no;
+        }
         console.log('[YENILEME] Yenileme No mevcut → belge "Poliçe" olarak işaretlendi');
       }
       delete normalizedData._had_yenileme_no;
@@ -1118,7 +1120,7 @@ Kurallar:
       const combZeyilNoVal = String(normalizedData.zeyil_no || '').trim();
       if (combZeyilNoVal === '0') {
         normalizedData.police_zeyil_adi = 'Poliçe';
-        delete normalizedData.zeyil_no;
+        // Zeyil_no = 0 ana poliçelerde geçerlidir, silmiyoruz.
         console.log('[ZEYIL NO = 0] Zeyil No 0 bulundu → belge "Poliçe" olarak işaretlendi');
       } else {
         const combCurrentPoliceZeyilNorm = normalizeText(normalizedData.police_zeyil_adi);
@@ -1803,7 +1805,9 @@ Kurallar:
     // Yenileme No varsa belge ana poliçedir (yenilenmiş poliçe), zeyil değil
     if (normalizedData._had_yenileme_no) {
       normalizedData.police_zeyil_adi = 'Poliçe';
-      delete normalizedData.zeyil_no;
+      if (String(normalizedData.zeyil_no).trim() !== '0') {
+        delete normalizedData.zeyil_no;
+      }
       console.log('[YENILEME] Yenileme No mevcut → belge "Poliçe" olarak işaretlendi');
     }
     delete normalizedData._had_yenileme_no;
@@ -1811,7 +1815,7 @@ Kurallar:
     const zeyilNoVal = String(normalizedData.zeyil_no || '').trim();
     if (zeyilNoVal === '0') {
       normalizedData.police_zeyil_adi = 'Poliçe';
-      delete normalizedData.zeyil_no;
+      // Zeyil_no = 0 ana poliçelerde geçerlidir, silmiyoruz.
       console.log('[ZEYIL NO = 0] Zeyil No 0 bulundu → belge "Poliçe" olarak işaretlendi');
     } else {
       const currentPoliceZeyilNorm = normalizeText(normalizedData.police_zeyil_adi);

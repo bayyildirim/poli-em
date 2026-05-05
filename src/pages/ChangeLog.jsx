@@ -27,7 +27,23 @@ export default function ChangeLog() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    const unsubscribe = base44.entities.FileChangeLog.subscribe(() => {
+    const unsubscribe = base44.entities.FileChangeLog.subscribe((event) => {
+      queryClient.setQueryData(['fileChangeLogs'], (oldData) => {
+        console.log("Real-time event received:", event);
+        if (!oldData) return oldData;
+        if (event.type === 'create') {
+          if (oldData.some(item => item.id === event.id)) return oldData;
+          return [event.data, ...oldData];
+        }
+        if (event.type === 'update') {
+          return oldData.map(item => item.id === event.id ? event.data : item);
+        }
+        if (event.type === 'delete') {
+          return oldData.filter(item => item.id !== event.id);
+        }
+        return oldData;
+      });
+      // Yedek olarak arka planda sunucudan da yenile
       queryClient.invalidateQueries({ queryKey: ['fileChangeLogs'] });
     });
     return () => unsubscribe();

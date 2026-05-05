@@ -14,8 +14,8 @@ const extractMonthName = (folderName) => {
 
 const normalizeFilename = (name) => {
   if (!name) return '';
-  // getExistingFileNames ile uyumlu: trim + lowercase
-  return name.trim().toLowerCase();
+  // getExistingFileNames ile uyumlu
+  return name.trim().replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i').toLowerCase();
 };
 
 const toUpperCaseName = (name) => {

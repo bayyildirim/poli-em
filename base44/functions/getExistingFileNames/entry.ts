@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const normalizeFilename = (name) => {
   if (!name) return '';
-  return name.trim().toLowerCase();
+  return name.trim().replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i').toLowerCase();
 };
 
 const toUpperCaseName = (name) => {

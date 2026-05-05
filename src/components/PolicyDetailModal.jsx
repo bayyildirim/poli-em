@@ -310,15 +310,38 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
 
       const existingTemplates = await base44.entities.PolicyTemplate.filter({ company_id: record.company_id });
-      const matchingTemplates = existingTemplates.filter(t => normalizeText(t.extracted_data?.description) === normalizeText(desc));
+      const docType = record.document_type || (String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : 'Zeyil');
+      const isZeyil = docType === 'Zeyil';
+
+      const matchingTemplates = existingTemplates.filter(t => {
+        const tDocType = t.document_type || (String(t.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : 'Zeyil');
+        return normalizeText(t.extracted_data?.description) === normalizeText(desc) && tDocType === docType;
+      });
 
       if (matchingTemplates.length > 0) {
-        toast.error(`Bu şirket ve açıklama için zaten onaylı bir referans şablon mevcut (${matchingTemplates[0].template_number}). Lütfen mevcut olanı kullanın.`);
+        const existingTmpl = matchingTemplates[0];
+        if (window.confirm(`Bu şirket, açıklama ve belge türü için zaten onaylı bir referans şablon mevcut (${existingTmpl.template_number}). Bu poliçeyi o şablona bağlamak ister misiniz?`)) {
+          if (!isTemplateMode) {
+            await entityAPI.update(record.id, {
+              used_template_number: existingTmpl.template_number,
+              extraction_status: 'completed',
+              extraction_error: null
+            });
+            setRecord(prev => ({
+              ...prev,
+              used_template_number: existingTmpl.template_number,
+              extraction_status: 'completed',
+              extraction_error: null
+            }));
+            toast.success(`Poliçe başarıyla ${existingTmpl.template_number} şablonuna bağlandı.`);
+            if (onRefresh) onRefresh();
+          }
+        }
         setIsTogglingTemplate(false);
         return;
       }
 
-      const normalizePrefix = (companyId, companyName, isZeyil, policyTypeName) => {
+      const normalizePrefix = (companyId, companyName, isZeyilValue, policyTypeName) => {
         let basePrefix = 'SBL';
         const companyObj = companies.find(c => c.id === companyId);
         
@@ -341,14 +364,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         }
 
         const parts = [basePrefix];
-        if (isZeyil) parts.push('ZEYIL');
+        if (isZeyilValue) parts.push('ZEYIL');
         if (typePrefix) parts.push(typePrefix);
         
         return parts.join('-');
       };
 
-      const docType = record.document_type || (String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : 'Zeyil');
-      const isZeyil = docType === 'Zeyil';
       const prefix = normalizePrefix(record.company_id, record.company_name, isZeyil, record.policy_type_name);
 
       const existingNumbers = existingTemplates
@@ -1058,11 +1079,44 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-medium text-amber-900 break-words">{tmpl.extracted_data?.description || tmpl.policy_type_name || 'Şablon'}</span>
-                        {tmpl.template_number && (
-                          <Badge variant="secondary" className="bg-amber-100 text-amber-700 border-amber-200 text-[10px] shrink-0">
-                            {tmpl.template_number}
-                          </Badge>
-                        )}
+                        <div className="flex items-center gap-1">
+                          {tmpl.template_number && (
+                            <Badge variant="secondary" className="bg-amber-100 text-amber-700 border-amber-200 text-[10px] shrink-0">
+                              {tmpl.template_number}
+                            </Badge>
+                          )}
+                          {!isTemplateMode && (
+                            <Button 
+                              size="sm" 
+                              variant="outline" 
+                              className="h-6 text-[10px] px-2 bg-amber-200 text-amber-800 border-amber-300 hover:bg-amber-300"
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                if (window.confirm(`Bu poliçeyi ${tmpl.template_number} şablonuna bağlamak istediğinize emin misiniz?`)) {
+                                  try {
+                                    await entityAPI.update(record.id, {
+                                      used_template_number: tmpl.template_number,
+                                      extraction_status: 'completed',
+                                      extraction_error: null
+                                    });
+                                    setRecord(prev => ({
+                                      ...prev,
+                                      used_template_number: tmpl.template_number,
+                                      extraction_status: 'completed',
+                                      extraction_error: null
+                                    }));
+                                    toast.success(`Poliçe başarıyla ${tmpl.template_number} şablonuna bağlandı.`);
+                                    if (onRefresh) onRefresh();
+                                  } catch (error) {
+                                    toast.error('Hata: ' + error.message);
+                                  }
+                                }
+                              }}
+                            >
+                              Kullan
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     </button>
                   ))}

@@ -367,8 +367,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         }
 
         const parts = [basePrefix];
-        if (isZeyilValue) parts.push('ZEYIL');
         if (typePrefix) parts.push(typePrefix);
+        if (isZeyilValue) parts.push('ZEYIL');
         
         return parts.join('-');
       };

@@ -69,8 +69,8 @@ Deno.serve(async (req) => {
       }
 
       const parts = [basePrefix];
-      if (isZeyil) parts.push('ZEYIL');
       if (typePrefix) parts.push(typePrefix);
+      if (isZeyil) parts.push('ZEYIL');
       
       return parts.join('-');
     };

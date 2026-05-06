@@ -264,12 +264,28 @@ const fixTurkishEncoding = (value) => {
     [/Ä±/g, 'ı'], [/Ä\u00b1/g, 'ı'],
     // Ç → various broken forms
     [/Ã‡/g, 'Ç'], [/Ã§/g, 'ç'], [/Ã\u0087/g, 'Ç'],
+    [/\x07/g, 'Ç'], // \u0007 (BEL) character often replaces Ç in some PDFs
+    [/\u0007/g, 'Ç'],
     // Additional common double-encoding patterns
     [/Ã¶/g, 'ö'], [/Ã¼/g, 'ü'], [/Ã§/g, 'ç'],
     // Ö as single replacement char
     [/Ã–/g, 'Ö'],
     // Fallback: Ö sometimes shows as single char replacements
     [/\u0130/g, 'İ'], // already correct but ensure
+    // Specific insurance words where Ç is replaced by space, bar or weird chars
+    [/ARA\s+LAR/g, 'ARAÇLAR'],
+    [/ARA\|LAR/g, 'ARAÇLAR'],
+    [/ARA\u0000LAR/g, 'ARAÇLAR'],
+    [/ARA\[\]LAR/g, 'ARAÇLAR'],
+    [/POLİ\s+ESİ/g, 'POLİÇESİ'],
+    [/POLİ\|ESİ/g, 'POLİÇESİ'],
+    [/POLİ\u0000ESİ/g, 'POLİÇESİ'],
+    [/POLİ\[\]ESİ/g, 'POLİÇESİ'],
+    [/POLI\s+ESI/g, 'POLİÇESİ'],
+    [/ARA\s+LARI/g, 'ARAÇLARI'],
+    [/ARA\|LARI/g, 'ARAÇLARI'],
+    [/ARA\u0000LARI/g, 'ARAÇLARI'],
+    [/ARA\[\]LARI/g, 'ARAÇLARI'],
   ];
   let result = value;
   for (const [pattern, replacement] of replacements) {

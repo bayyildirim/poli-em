@@ -26,6 +26,7 @@ const STATUS_CONFIG = {
   pending_template: { label: 'Şablon', icon: Clock, color: 'text-orange-500', bg: 'bg-orange-100' },
   pending_type: { label: 'Tür Bek', icon: Clock, color: 'text-purple-500', bg: 'bg-purple-100' },
   failed: { label: 'Hatalı', icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-100' },
+  duplicate: { label: 'Mükerrer', icon: AlertCircle, color: 'text-slate-500', bg: 'bg-slate-200' },
 };
 
 const DEFAULT_COLUMN_GROUPS = {
@@ -718,7 +719,9 @@ export default function Policies() {
           if (!idMatch && !nameMatch) return false;
         }
       }
+      if (filterStatus === 'all' && r.extraction_status === 'duplicate') return false;
       if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
+      if (filterStatus === 'incomplete' && r.extraction_status === 'duplicate') return false;
       if (filterStatus === 'retryable') {
         if (processingIds.has(r.id)) return false;
         if (['failed', 'processing'].includes(r.extraction_status)) { /* keep */ }
@@ -1365,6 +1368,7 @@ export default function Policies() {
                  <SelectItem value="pending_template">Şablon</SelectItem>
                  <SelectItem value="processing">İşleniyor</SelectItem>
                  <SelectItem value="failed">Hatalı</SelectItem>
+                 <SelectItem value="duplicate">Mükerrer</SelectItem>
                </SelectContent>
              </Select>
             {(user?.role === 'admin' || user?.role === 'operator') && (() => {

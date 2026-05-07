@@ -580,18 +580,25 @@ const removeDuplicateByPolicyNo = async (base44, currentRecordId, extractedData,
 
     for (const dup of duplicates) {
       const dupCreatedDate = dup.created_date ? new Date(dup.created_date) : new Date(0);
-      // Sadece mevcut kayıttan DAHA ESKİ olanları sil
+      // Watcher loop'unu engellemek için silmek yerine "duplicate" olarak işaretliyoruz.
+      // Böylece kayıt DB'de kalır, getServerFiles dosya adını döner ve watcher tekrar yüklemez.
       if (dupCreatedDate < currentCreatedDate) {
-        console.log(`[DUPLICATE-REMOVE] Aynı poliçe/zeyil no: ${policeNo}/${zeyilNo} — eski kayıt siliniyor: ${dup.id} (${dup.file_name})`);
+        console.log(`[DUPLICATE-MARK] Aynı poliçe/zeyil no: ${policeNo}/${zeyilNo} — eski kayıt işaretleniyor: ${dup.id} (${dup.file_name})`);
         await withRateLimitRetry(() =>
-          base44.asServiceRole.entities.PolicyRecord.delete(dup.id)
-        ).catch(e => console.warn(`[DUPLICATE-REMOVE] Silinemedi: ${dup.id}`, e.message));
+          base44.asServiceRole.entities.PolicyRecord.update(dup.id, {
+            extraction_status: 'duplicate',
+            extraction_error: `Mükerrer Kayıt: ${currentRecordId} ID'li güncel kayıt kullanılıyor.`
+          })
+        ).catch(e => console.warn(`[DUPLICATE-MARK] İşaretlenemedi: ${dup.id}`, e.message));
       } else {
-        console.log(`[DUPLICATE-REMOVE] Aynı poliçe/zeyil no: ${policeNo}/${zeyilNo} — mevcut kayıt daha eski, bu kayıt (${dup.id}) korunuyor, mevcut silinecek`);
+        console.log(`[DUPLICATE-MARK] Aynı poliçe/zeyil no: ${policeNo}/${zeyilNo} — mevcut kayıt daha eski, bu kayıt (${dup.id}) korunuyor, mevcut işaretlenecek`);
         await withRateLimitRetry(() =>
-          base44.asServiceRole.entities.PolicyRecord.delete(currentRecordId)
-        ).catch(e => console.warn(`[DUPLICATE-REMOVE] Mevcut silinemedi: ${currentRecordId}`, e.message));
-        return; // Mevcut silindi, devam etme
+          base44.asServiceRole.entities.PolicyRecord.update(currentRecordId, {
+            extraction_status: 'duplicate',
+            extraction_error: `Mükerrer Kayıt: ${dup.id} ID'li mevcut kayıt kullanılıyor.`
+          })
+        ).catch(e => console.warn(`[DUPLICATE-MARK] Mevcut işaretlenemedi: ${currentRecordId}`, e.message));
+        return; // Mevcut işaretlendi, devam etme
       }
     }
   } catch (e) {

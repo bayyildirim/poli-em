@@ -106,14 +106,17 @@ Deno.serve(async (req) => {
       for (const rec of toDelete) {
         try {
           await withRetry(
-            () => base44.asServiceRole.entities.PolicyRecord.delete(rec.id),
-            `Delete ${rec.id}`
+            () => base44.asServiceRole.entities.PolicyRecord.update(rec.id, {
+              extraction_status: 'duplicate',
+              extraction_error: `Mükerrer Kayıt: ${keep.id} ID'li güncel kayıt kullanılıyor.`
+            }),
+            `Mark duplicate ${rec.id}`
           );
           deletedCount++;
           
           try {
             await base44.asServiceRole.entities.FileChangeLog.create({
-              event_type: 'deleted',
+              event_type: 'modified',
               file_name: rec.file_name || 'Mükerrer Kayıt',
               folder_path: rec.folder_path || 'Sistem Temizliği',
               branch_id: rec.branch_id,
@@ -133,7 +136,7 @@ Deno.serve(async (req) => {
             });
           }
         } catch (e) {
-          console.error(`Failed to delete ${rec.id}:`, e.message);
+          console.error(`Failed to update ${rec.id}:`, e.message);
         }
         await wait(300);
       }

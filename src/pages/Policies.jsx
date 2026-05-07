@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Zap, RotateCcw } from 'lucide-react';
+import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Zap, RotateCcw, Copy } from 'lucide-react';
 import CompanyLogo from '@/components/CompanyLogo';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import { findSuspiciousZeyilRecords } from '@/lib/policyZeyilAudit';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
+import DuplicateCleanupModal from '@/components/policies/DuplicateCleanupModal';
 
 const STATUS_CONFIG = {
   completed: { label: 'Ok', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
@@ -125,6 +126,7 @@ export default function Policies() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [deletingSelected, setDeletingSelected] = useState(false);
   const [cleanupDupLoading, setCleanupDupLoading] = useState(false);
+  const [duplicateResult, setDuplicateResult] = useState(null);
   const [backfillLoading, setBackfillLoading] = useState(false);
   const [filterStartDate, setFilterStartDate] = useState(initialFilters.startDate);
   const [filterEndDate, setFilterEndDate] = useState(initialFilters.endDate);
@@ -1066,6 +1068,28 @@ export default function Policies() {
         </div>
       </div>
 
+      {filterStatus === 'duplicate' && allFilteredAndSorted.length > 0 && (
+        <Card className="border border-slate-300 bg-slate-100/50 shadow-sm">
+          <CardContent className="p-4 flex items-center justify-between flex-wrap gap-4">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-800">Mükerrer Dosya Yolları</h2>
+              <p className="text-xs text-slate-600 mt-1">Listelenen mükerrer dosyaları bilgisayarınızdaki diskten manuel silmek için yollarını kopyalayabilirsiniz.</p>
+            </div>
+            <Button size="sm" variant="outline" className="bg-white border-slate-300 text-slate-700 hover:bg-slate-50" onClick={() => {
+              const text = allFilteredAndSorted.map(r => {
+                const folder = r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '';
+                return `Şube: ${r.branch_name || 'Yok'} | Klasör: ${folder || 'Yok'} | Dosya: ${r.file_name || 'İsimsiz'}`;
+              }).join('\n');
+              navigator.clipboard.writeText(text);
+              toast.success('Dosya yolları panoya kopyalandı');
+            }}>
+              <Copy className="w-4 h-4 mr-2" />
+              Yolları Kopyala
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {suspiciousZeyilRecords.length > 0 && (
         <Card className="border border-amber-200 bg-amber-50/60 shadow-sm">
           <CardContent className="p-4">
@@ -1926,6 +1950,8 @@ export default function Policies() {
           onClose={() => { setShowUpload(false); loadData(); }}
         />
       )}
+
+      <DuplicateCleanupModal duplicateResult={duplicateResult} onClose={() => setDuplicateResult(null)} />
 
       <AlertDialog open={!!recordToDelete} onOpenChange={(open) => !open && setRecordToDelete(null)}>
         <AlertDialogContent>

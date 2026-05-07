@@ -125,12 +125,14 @@ Deno.serve(async (req) => {
             });
           } catch(e) {}
           
-          if (deletedDetails.length < 20) {
+          if (deletedDetails.length < 1000) {
             deletedDetails.push({
               police_no: rec.extracted_data?.police_no || rec.extracted_data?.policeno || '',
               brut_prim: rec.extracted_data?.['brüt_prim'] || rec.extracted_data?.['brut_prim'] || '',
               company_name: rec.company_name || '',
               file_name: rec.file_name || '',
+              folder_path: rec.folder_path || '',
+              branch_name: rec.branch_name || '',
               kept_id: keep.id,
               deleted_id: rec.id
             });

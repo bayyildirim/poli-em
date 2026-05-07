@@ -25,8 +25,34 @@ Deno.serve(async (req) => {
       diskFiles.map(f => String(f.name || '').trim().toLowerCase()).filter(Boolean)
     );
 
-    // Sunucudaki tüm kayıtları çek
-    const allRecords = await base44.asServiceRole.entities.PolicyRecord.list(null, 10000);
+    // Sunucudaki tüm kayıtları çek (10.000 limitini aşmak için 3 aşamalı strateji)
+    const BATCH = 5000;
+    const newestFirst = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', BATCH);
+    const seenIds = new Set();
+    const allRecords = [];
+    for (const r of newestFirst) {
+      if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+    }
+    
+    if (newestFirst.length === BATCH) {
+      const oldestFirst = await base44.asServiceRole.entities.PolicyRecord.list('created_date', BATCH);
+      for (const r of oldestFirst) {
+        if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+      }
+      
+      const newestBatchOldestDate = newestFirst[newestFirst.length - 1]?.created_date;
+      const oldestBatchNewestDate = oldestFirst[oldestFirst.length - 1]?.created_date;
+      if (newestBatchOldestDate && oldestBatchNewestDate && oldestBatchNewestDate < newestBatchOldestDate) {
+        const middleBatch = await base44.asServiceRole.entities.PolicyRecord.filter(
+          { created_date: { $gte: oldestBatchNewestDate, $lte: newestBatchOldestDate } },
+          '-created_date',
+          BATCH
+        );
+        for (const r of middleBatch) {
+          if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+        }
+      }
+    }
     console.log(`[REPORT-DISK] Sunucuda ${allRecords.length} kayıt`);
 
     // Sunucuda olup diskte olmayanları bul

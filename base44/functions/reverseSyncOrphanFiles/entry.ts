@@ -58,10 +58,34 @@ Deno.serve(async (req) => {
 
     console.log(`[REVERSE-SYNC ORPHAN] ${orphanData.length} orphan kayıt bulundu`);
 
-    // Orphan kayıtları doğrula — hâlâ DB'de var mı?
-    const allRecords = await withRetry(() =>
-      base44.asServiceRole.entities.PolicyRecord.list(null, 10000)
-    );
+    // Orphan kayıtları doğrula — hâlâ DB'de var mı? (10.000 limitini aşmak için 3 aşamalı strateji)
+    const BATCH = 5000;
+    const newestFirst = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.list('-created_date', BATCH));
+    const seenIds = new Set();
+    const allRecords = [];
+    for (const r of newestFirst) {
+      if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+    }
+    
+    if (newestFirst.length === BATCH) {
+      const oldestFirst = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.list('created_date', BATCH));
+      for (const r of oldestFirst) {
+        if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+      }
+      
+      const newestBatchOldestDate = newestFirst[newestFirst.length - 1]?.created_date;
+      const oldestBatchNewestDate = oldestFirst[oldestFirst.length - 1]?.created_date;
+      if (newestBatchOldestDate && oldestBatchNewestDate && oldestBatchNewestDate < newestBatchOldestDate) {
+        const middleBatch = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter(
+          { created_date: { $gte: oldestBatchNewestDate, $lte: newestBatchOldestDate } },
+          '-created_date',
+          BATCH
+        ));
+        for (const r of middleBatch) {
+          if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+        }
+      }
+    }
     const existingIds = new Set(allRecords.map(r => r.id));
     const orphanRecords = orphanData.filter(o => existingIds.has(o.id));
 

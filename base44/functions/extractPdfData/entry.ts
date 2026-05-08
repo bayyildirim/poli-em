@@ -286,6 +286,16 @@ const fixTurkishEncoding = (value) => {
     [/ARA\|LARI/g, 'ARAÇLARI'],
     [/ARA\u0000LARI/g, 'ARAÇLARI'],
     [/ARA\[\]LARI/g, 'ARAÇLARI'],
+    // Common mangled words in some specific PDFs (Ş->R, Ğ->E, Ü/Ç->space)
+    [/Y[İiIı]E[iIı]T/g, 'YİĞİT'],
+    [/deei[ŘřŔŕR]ikliei/g, 'değişikliği'],
+    [/Poli\s+ede/g, 'Poliçede'],
+    [/poli\s+ede/g, 'poliçede'],
+    [/y\s+r\s+rl\s+k/g, 'yürürlük'],
+    [/g\s+ncellenmi/g, 'güncellenmi'],
+    [/belirtilmemi[ŘřŔŕR]tir/g, 'belirtilmemiştir'],
+    [/AV[ŘřŔŕR]AR/g, 'AVŞAR'],
+    [/[ŘŔ]/g, 'Ş'], [/[řŕ]/g, 'ş'],
   ];
   let result = value;
   for (const [pattern, replacement] of replacements) {
@@ -818,7 +828,7 @@ Kurallar:
 - Tutarlarda sadece sayısal değer ver. Tarihler YYYY-MM-DD olsun.
 - Yorum ekleme, sadece JSON dön.
 - KRİTİK: Kişisel verileri (isim, plaka, TC no vb.) KESİNLİKLE maskeleme veya sansürleme. Yıldız (*) işareti kullanma. PDF'de ne yazıyorsa AYNEN ve TAM olarak döndür.
-- KRİTİK: PDF'den okunan metinlerdeki bozuk veya okunamayan/boşluk olarak gelen karakterleri (?, Ä, Ã, Ö yerine Z gelmesi, harf yerine boşluk olması vb.) bağlama göre doğru Türkçe harflerle (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) KESİNLİKLE DÜZELT. Örn: "SEVİM ZDEMİR" kelimesini "SEVİM ÖZDEMİR", "ARA LARI" kelimesini "ARAÇLARI", "POLİ ESİ" kelimesini "POLİÇESİ" olarak; "GENİLETİLMİŞ" metnini "GENİŞLETİLMİŞ" olarak mantıksal bağlama göre tamir et. Özelllikle "Ç" harfinin PDF'den okunamayıp boşluk (" ") olarak geldiği durumlara ("ARA LARI", "POLİ ESİ" vb.) ÇOK DİKKAT ET.`;
+- KRİTİK: PDF'den okunan metinlerdeki bozuk veya okunamayan/boşluk olarak gelen karakterleri (?, Ä, Ã, Ö yerine Z gelmesi, harf yerine boşluk olması vb.) bağlama göre doğru Türkçe harflerle (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) KESİNLİKLE DÜZELT. Örn: "SEVİM ZDEMİR" -> "SEVİM ÖZDEMİR", "ARA LARI" -> "ARAÇLARI", "POLİ ESİ" -> "POLİÇESİ". Özellikle bazı PDF'lerde "Ş" harfi "Ř" veya "R" olarak okunabilir (örn: "AVŘAR" -> "AVŞAR", "belirtilmemiRtir" -> "belirtilmemiştir"), "Ğ" harfi "E" olarak okunabilir (örn: "YİEiT" -> "YİĞİT", "deeiRikliei" -> "değişikliği"), "Ü" ve "Ç" harfleri boşluk olarak okunabilir (örn: "y r rl k" -> "yürürlük", "Poli ede" -> "Poliçede", "g ncel" -> "güncel"). BU BOZUK KELİMELERİ METNİN ANLAMINA GÖRE KESİNLİKLE DÜZELTEREK YAZ!`;
 
       // Response schema: tespit + çıkarım alanları birlikte
       const combinedResponseProperties = {

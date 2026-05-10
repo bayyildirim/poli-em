@@ -1,0 +1,9 @@
+{
+  "name": "POL\u0130\u00c7EM",
+  "site": {
+    "installCommand": "npm install",
+    "buildCommand": "npm run build",
+    "serveCommand": "npm run dev",
+    "outputDirectory": "./dist"
+  }
+}

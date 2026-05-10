@@ -6,15 +6,19 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { company_id } = await req.json();
-    if (!company_id) return Response.json({ error: 'company_id gerekli' }, { status: 400 });
+    const body = await req.json().catch(() => ({}));
+    const company_id = body.company_id;
 
-    // Şirkete ait tüm policy record'ları çek
+    // Eğer company_id verilmişse sadece o şirketi, değilse tümünü çek (ama çok kayıt varsa bu yavaş olur)
+    // Şirketler sayfasındaki buton için tüm şirketleri desteklemek gerek.
+    const query = company_id ? { company_id } : {};
+    
+    // Tüm policy record'ları çek (SADECE template numarası olanları almak daha mantıklı ama filter'da isnull desteklenmiyor)
     const records = [];
     let skip = 0;
     let batch = [];
     do {
-      batch = await base44.asServiceRole.entities.PolicyRecord.filter({ company_id }, '-created_date', 1000, skip);
+      batch = await base44.asServiceRole.entities.PolicyRecord.filter(query, '-created_date', 1000, skip);
       records.push(...batch);
       skip += 1000;
     } while (batch.length === 1000);
@@ -31,7 +35,7 @@ Deno.serve(async (req) => {
       skip += 1000;
     } while (batch.length === 1000);
     
-    const existingTemplates = new Set(allTpl.filter(t => t.company_id === company_id).map(t => t.template_number));
+    const existingTemplates = new Set(company_id ? allTpl.filter(t => t.company_id === company_id).map(t => t.template_number) : allTpl.map(t => t.template_number));
     
     // Eksik şablonları tespit et
     const missingTemplates = [];

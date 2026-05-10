@@ -173,13 +173,11 @@ export default function Companies() {
     ]);
 
     let pr = [];
-    let prSkip = 0;
-    let prBatch = [];
-    do {
-      prBatch = await base44.entities.PolicyRecord.filter({}, '-created_date', 1000, prSkip);
-      pr.push(...prBatch);
-      prSkip += 1000;
-    } while (prBatch.length === 1000);
+    try {
+      pr = await base44.entities.PolicyRecord.filter({ is_approved_template: true }, null, 500);
+    } catch (e) {
+      console.warn("Eski şablonlar alınamadı", e);
+    }
     
     // PolicyTemplate'leri şirket bazında yükle
     let tmpls = [];
@@ -191,23 +189,8 @@ export default function Companies() {
       skip += 1000;
     } while (batch.length === 1000);
 
-    // company_id boş şablonları düzelt
-    for (const tmpl of tmpls) {
-      if (!tmpl.company_id && tmpl.template_number) {
-        const usingRecord = pr.find(r => r.used_template_number === tmpl.template_number);
-        if (usingRecord) {
-          await base44.entities.PolicyTemplate.update(tmpl.id, {
-            company_id: usingRecord.company_id,
-            company_name: usingRecord.company_name
-          });
-          tmpl.company_id = usingRecord.company_id;
-          tmpl.company_name = usingRecord.company_name;
-        }
-      }
-    }
-
     let finalTemplates = tmpls;
-    const oldTemplates = pr.filter(r => r.is_approved_template);
+    const oldTemplates = pr;
     if (oldTemplates.length > 0) {
       const normalizeText = (value = '') => String(value).trim().toLowerCase()
         .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
@@ -245,7 +228,7 @@ export default function Companies() {
 
     setCompanies(c);
     setPolicyTypes(pt);
-    setPolicyRecords(pr);
+    setPolicyRecords([]);
     setPolicyTemplates(finalTemplates);
     setSelectedPolicyRecord(prev => prev ? pr.find(record => record.id === prev.id) || prev : null);
     setSelectedTemplateRecord(prev => {
@@ -391,19 +374,15 @@ export default function Companies() {
   const getPolicyTypesForCompany = (companyId) => {
     const typeMap = new Map();
 
-    for (const record of policyRecords) {
-      if (record.company_id === companyId && record.policy_type_id && !typeMap.has(record.policy_type_id)) {
-        const type = policyTypes.find(pt => pt.id === record.policy_type_id);
+    for (const template of policyTemplates) {
+      if (template.company_id === companyId && template.policy_type_id && !typeMap.has(template.policy_type_id)) {
+        const type = policyTypes.find(pt => pt.id === template.policy_type_id);
         if (!type) continue;
 
-        const sourceValue = type.extracted_name_source && record.extracted_data
-          ? record.extracted_data[type.extracted_name_source]
-          : null;
-
-        typeMap.set(record.policy_type_id, {
+        typeMap.set(template.policy_type_id, {
           type,
-          displayName: sourceValue || type.name,
-          firstRecord: record
+          displayName: type.name,
+          firstRecord: template
         });
       }
     }
@@ -594,8 +573,8 @@ export default function Companies() {
   };
 
   const detectedTypes = Array.from(
-    policyRecords.reduce((acc, record) => {
-      const candidateValue = record.zeyil_type || record.extracted_data?.police_zeyil_adi || '';
+    policyTemplates.reduce((acc, template) => {
+      const candidateValue = template.zeyil_type || template.extracted_data?.police_zeyil_adi || '';
       const rawValue = String(candidateValue).trim();
       const normalizedValue = rawValue.toLocaleLowerCase('tr-TR');
       if (!rawValue || definedZeyilTypes.has(normalizedValue)) return acc;
@@ -607,7 +586,7 @@ export default function Companies() {
         examples: []
       };
       existing.count += 1;
-      const example = record.file_name || record.company_name || '';
+      const example = template.file_name || template.company_name || '';
       if (example && existing.examples.length < 2 && !existing.examples.includes(example)) {
         existing.examples.push(example);
       }
@@ -656,55 +635,14 @@ export default function Companies() {
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={async () => {
-            const usedTemplates = new Set(policyRecords.map(r => r.used_template_number).filter(Boolean));
-            const existingTemplates = new Set(policyTemplates.map(t => t.template_number));
-            const missing = Array.from(usedTemplates).filter(tn => !existingTemplates.has(tn));
-            
-            const normalizeText = (value = '') => String(value).trim().toLowerCase()
-              .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
-              .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
-              .replace(/[^a-z0-9]/g, '');
-
-            let createdCount = 0;
-            let mergedCount = 0;
-
-            for (const tn of missing) {
-              const sample = policyRecords.find(r => r.used_template_number === tn);
-              if (sample) {
-                const sampleDescNorm = normalizeText(sample.extracted_data?.description);
-                // Şirket ve açıklamaya göre zaten var olan şablonları bul
-                const existingForDesc = policyTemplates.find(t => 
-                  t.company_id === sample.company_id && 
-                  normalizeText(t.extracted_data?.description) === sampleDescNorm
-                );
-
-                if (existingForDesc) {
-                  // Aynı açıklamaya sahip bir şablon zaten var! Yeni şablon oluşturmak yerine, bu kaydı mevcut şablona geçir.
-                  await base44.functions.invoke('mergeTemplatesForIssue', {
-                    company_id: sample.company_id,
-                    description: sample.extracted_data?.description,
-                    templates: [existingForDesc.template_number, tn] // tn eksik olan şablon, existing olan korunacak
-                  }).catch(() => {});
-                  mergedCount++;
-                } else {
-                  // Aynı açıklamada şablon yok, güvenle oluşturabiliriz
-                  await base44.entities.PolicyTemplate.create({
-                    company_id: sample.company_id,
-                    company_name: sample.company_name,
-                    policy_type_id: sample.policy_type_id || null,
-                    policy_type_name: sample.policy_type_name || null,
-                    template_number: tn,
-                    file_url: sample.file_url || null,
-                    extracted_data: sample.extracted_data || {},
-                    document_type: sample.document_type || (tn.includes('-ZEYIL-') ? 'Zeyil' : 'Poliçe'),
-                    zeyil_type: sample.zeyil_type || (tn.includes('-ZEYIL-') ? (sample.extracted_data?.police_zeyil_adi && sample.extracted_data?.police_zeyil_adi.toLowerCase() !== 'poliçe' ? sample.extracted_data.police_zeyil_adi : 'Zeyil') : null)
-                  });
-                  createdCount++;
-                }
-              }
+            const loadingId = toast.loading("Eksik şablonlar kontrol ediliyor...");
+            try {
+              const res = await base44.functions.invoke('restoreDeletedTemplates', {});
+              toast.success(res.data?.message || "Eksik şablonlar kurtarıldı.", { id: loadingId });
+              loadData();
+            } catch (e) {
+              toast.error("Hata: " + e.message, { id: loadingId });
             }
-            toast.success(`${createdCount} eksik şablon oluşturuldu, ${mergedCount} tanesi mevcut şablonlara bağlandı.`);
-            loadData();
           }} className="text-xs">
             🔧 Eksik Şablonları Kurtar
           </Button>
@@ -970,63 +908,30 @@ export default function Companies() {
                               });
                               
                               const renderTemplateCardWithColor = (template) => {
-                                const matchedPolicyRecord = policyRecords.find(record => {
-                                   if (record.company_id !== template.company_id) return false;
-                                   if (template.template_number && record.used_template_number === template.template_number) return true;
-                                   if (template.policy_type_id && record.policy_type_id === template.policy_type_id) {
-                                     const templateDescription = String(template.extracted_data?.description || '').trim();
-                                     const recordDescription = String(record.extracted_data?.description || '').trim();
-                                     if (templateDescription && recordDescription && templateDescription === recordDescription) return true;
-                                     const templateFileUrl = String(template.file_url || '').trim();
-                                     const templateSourceUrl = String(record.template_file_url || '').trim();
-                                     if (templateFileUrl && templateSourceUrl && templateFileUrl === templateSourceUrl) return true;
-                                   }
-                                   return false;
-                                 });
-                                const effectivePolicyTypeName = template.policy_type_name || matchedPolicyRecord?.policy_type_name || null;
+                                const effectivePolicyTypeName = template.policy_type_name || null;
                                 const color = typeColorMap[effectivePolicyTypeName] || colorPalette[0];
-                                const effectiveDocumentType = template.document_type || matchedPolicyRecord?.document_type || null;
-                                const effectiveZeyilType = template.zeyil_type || matchedPolicyRecord?.zeyil_type || null;
+                                const effectiveDocumentType = template.document_type || null;
+                                const effectiveZeyilType = template.zeyil_type || null;
                                 const inferredDocumentType = effectiveDocumentType || (() => {
-                                  const rawValue = String(template.extracted_data?.police_zeyil_adi || matchedPolicyRecord?.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
+                                  const rawValue = String(template.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
                                   if (!rawValue) return null;
                                   return rawValue === 'poliçe' ? 'Poliçe' : 'Zeyil';
                                 })();
                                 const inferredZeyilType = effectiveZeyilType || (inferredDocumentType === 'Zeyil'
-                                  ? (template.extracted_data?.police_zeyil_adi || matchedPolicyRecord?.extracted_data?.police_zeyil_adi || null)
+                                  ? (template.extracted_data?.police_zeyil_adi || null)
                                   : null);
                                 const hasPolicyType = Boolean(template.policy_type_id);
                                 const hasDocumentType = Boolean(inferredDocumentType);
                                 const hasZeyilType = inferredDocumentType === 'Zeyil' ? Boolean(inferredZeyilType) : true;
                                 const isComplete = hasPolicyType && hasDocumentType && hasZeyilType;
-                                const templateRecordToOpen = matchedPolicyRecord
-                                  ? {
-                                      ...matchedPolicyRecord,
-                                      id: template.id,
-                                      linked_policy_record_id: matchedPolicyRecord.id,
-                                      file_url: template.file_url || matchedPolicyRecord.file_url,
-                                      template_file_url: matchedPolicyRecord.template_file_url || template.file_url,
-                                      extracted_data: Object.keys(template.extracted_data || {}).length > 0
-                                        ? template.extracted_data
-                                        : (matchedPolicyRecord.extracted_data || {}),
-                                      ai_prompt: template.ai_prompt || matchedPolicyRecord.ai_prompt,
-                                      document_type: template.document_type || matchedPolicyRecord.document_type,
-                                      zeyil_type: template.zeyil_type || matchedPolicyRecord.zeyil_type,
-                                      prim_sign: template.prim_sign || null,
-                                      policy_type_id: template.policy_type_id || matchedPolicyRecord.policy_type_id,
-                                      policy_type_name: template.policy_type_name || matchedPolicyRecord.policy_type_name,
-                                      template_number: template.template_number,
-                                      company_id: template.company_id || matchedPolicyRecord.company_id,
-                                      company_name: template.company_name || matchedPolicyRecord.company_name
-                                    }
-                                  : {
+                                const templateRecordToOpen = {
                                       ...template,
-                                      policy_type_id: template.policy_type_id || matchedPolicyRecord?.policy_type_id,
-                                      policy_type_name: template.policy_type_name || matchedPolicyRecord?.policy_type_name,
-                                      document_type: template.document_type || matchedPolicyRecord?.document_type,
-                                      zeyil_type: template.zeyil_type || matchedPolicyRecord?.zeyil_type,
+                                      policy_type_id: template.policy_type_id,
+                                      policy_type_name: template.policy_type_name,
+                                      document_type: template.document_type,
+                                      zeyil_type: template.zeyil_type,
                                       prim_sign: template.prim_sign || null,
-                                      ai_prompt: template.ai_prompt || matchedPolicyRecord?.ai_prompt
+                                      ai_prompt: template.ai_prompt
                                     };
 
                                 return (
@@ -1042,21 +947,6 @@ export default function Companies() {
                                         <div className="flex items-center gap-1 flex-wrap justify-end">
                                           <span className={`inline-flex items-center rounded-sm border px-2.5 py-0.5 text-xs font-semibold ${isComplete ? 'border-green-300 bg-green-200 text-green-800' : 'border-red-300 bg-red-200 text-red-800'}`}>
                                             {template.template_number}
-                                          </span>
-                                          <span className="inline-flex items-center rounded-sm border border-slate-300 bg-white/70 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                                            {policyRecords.filter(record => {
-                                               if (record.company_id !== template.company_id) return false;
-                                               if (template.template_number && record.used_template_number === template.template_number) return true;
-                                               if (template.policy_type_id && record.policy_type_id === template.policy_type_id) {
-                                                 const templateDescription = String(template.extracted_data?.description || '').trim();
-                                                 const recordDescription = String(record.extracted_data?.description || '').trim();
-                                                 if (templateDescription && recordDescription && templateDescription === recordDescription) return true;
-                                                 const templateFileUrl = String(template.file_url || '').trim();
-                                                 const templateSourceUrl = String(record.template_file_url || '').trim();
-                                                 if (templateFileUrl && templateSourceUrl && templateFileUrl === templateSourceUrl) return true;
-                                               }
-                                               return false;
-                                            }).length} poliçe
                                           </span>
                                         </div>
                                       )}

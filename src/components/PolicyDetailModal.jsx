@@ -349,7 +349,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         const companyObj = companies.find(c => c.id === companyId);
         
         if (companyObj?.code) {
-          basePrefix = companyObj.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+          let str = String(companyObj.code).toLocaleUpperCase('tr-TR');
+          str = str.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
+          basePrefix = str.replace(/[^A-Z0-9]/g, '');
         } else if (companyName) {
           let str = String(companyName).toLocaleUpperCase('tr-TR');
           str = str.replace(/SİGORTA/g, '').replace(/ANONİM/g, '').replace(/ŞİRKETİ/g, '').replace(/A\.Ş\./g, '').replace(/ AŞ/g, '').trim();

@@ -80,10 +80,21 @@ Deno.serve(async (req) => {
 
     let updatedCount = 0;
     for (const record of currentBatch) {
-      await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
-        used_template_number: keepTemplate.template_number
-      });
+      let retries = 3;
+      while (retries > 0) {
+        try {
+          await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+            used_template_number: keepTemplate.template_number
+          });
+          break;
+        } catch (e) {
+          retries--;
+          if (retries === 0) throw e;
+          await new Promise(r => setTimeout(r, 1000));
+        }
+      }
       updatedCount++;
+      await new Promise(r => setTimeout(r, 100)); // To prevent rate limiting
     }
 
     const remainingRecords = recordsToUpdate.length - updatedCount;

@@ -28,22 +28,27 @@ Deno.serve(async (req) => {
     }
 
     const targetNorm = normalize(description);
-    const safeMaxUpdates = Math.max(1, Math.min(Number(max_updates) || 10, 25));
+    const safeMaxUpdates = Math.max(1, Math.min(Number(max_updates) || 10, 50));
 
     let templateNumbers = templates || [];
     
-    if (templateNumbers.length === 0) {
-      const records = [];
+    if (templateNumbers.length <= 1) {
+      // Bulmak için şirketin kayıtlarını tara
       let skip = 0;
       let batch = [];
+      const foundTemplates = new Set();
       do {
-        batch = await base44.asServiceRole.entities.PolicyRecord.filter({ company_id }, '-created_date', 1000, skip);
-        records.push(...batch);
-        skip += 1000;
-      } while (batch.length === 1000);
-
-      const affected = records.filter(record => normalize(record.extracted_data?.description) === targetNorm);
-      templateNumbers = [...new Set(affected.map(record => record.used_template_number).filter(Boolean))];
+        batch = await base44.asServiceRole.entities.PolicyRecord.filter({ company_id }, '-created_date', 500, skip);
+        for (const record of batch) {
+          if (normalize(record.extracted_data?.description) === targetNorm && record.used_template_number) {
+            foundTemplates.add(record.used_template_number);
+          }
+        }
+        skip += 500;
+        await new Promise(r => setTimeout(r, 10));
+      } while (batch.length === 500);
+      
+      templateNumbers = [...foundTemplates];
     }
 
     if (templateNumbers.length <= 1) {
@@ -51,13 +56,13 @@ Deno.serve(async (req) => {
     }
 
     const allTemplates = [];
-    let skip = 0;
-    let batch = [];
+    let tSkip = 0;
+    let tBatch = [];
     do {
-      batch = await base44.asServiceRole.entities.PolicyTemplate.list('-created_date', 1000, skip);
-      allTemplates.push(...batch);
-      skip += 1000;
-    } while (batch.length === 1000);
+      tBatch = await base44.asServiceRole.entities.PolicyTemplate.list('-created_date', 1000, tSkip);
+      allTemplates.push(...tBatch);
+      tSkip += 1000;
+    } while (tBatch.length === 1000);
 
     const companyRecords = await base44.asServiceRole.entities.Company.filter({ id: company_id }, null, 1);
     let companyCode = null;
@@ -84,35 +89,49 @@ Deno.serve(async (req) => {
     const removeTemplateNumbers = templateNumbers.filter(templateNumber => templateNumber !== keepTemplate.template_number);
     
     const recordsToUpdate = [];
+    let remainingCount = 0;
+
     for (const tn of removeTemplateNumbers) {
       let tempSkip = 0;
       let tempBatch = [];
       do {
         tempBatch = await base44.asServiceRole.entities.PolicyRecord.filter({ company_id, used_template_number: tn }, null, 500, tempSkip);
-        recordsToUpdate.push(...tempBatch);
+        for (const record of tempBatch) {
+          if (normalize(record.extracted_data?.description) === targetNorm) {
+            if (recordsToUpdate.length < safeMaxUpdates) {
+              recordsToUpdate.push(record);
+            } else {
+              remainingCount++;
+            }
+          }
+        }
         tempSkip += 500;
-        if (tempBatch.length === 500) await new Promise(r => setTimeout(r, 200));
+        await new Promise(r => setTimeout(r, 10));
       } while (tempBatch.length === 500);
     }
     
-    // Çift kontrol: gerçekten açıklamaları uyuşuyor mu?
-    const verifiedRecords = recordsToUpdate.filter(record => normalize(record.extracted_data?.description) === targetNorm);
-
-    const currentBatch = verifiedRecords.slice(0, safeMaxUpdates);
-
     let updatedCount = 0;
-    for (const record of currentBatch) {
-      await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
-        used_template_number: keepTemplate.template_number
-      });
+    for (const record of recordsToUpdate) {
+      let retries = 3;
+      while (retries > 0) {
+        try {
+          await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+            used_template_number: keepTemplate.template_number
+          });
+          break;
+        } catch (e) {
+          retries--;
+          if (retries === 0) throw e;
+          await new Promise(r => setTimeout(r, 1000));
+        }
+      }
       updatedCount++;
-      await new Promise(r => setTimeout(r, 100)); // Rate limit'i engellemek için küçük bir gecikme
+      await new Promise(r => setTimeout(r, 50));
     }
 
-    const remainingRecords = verifiedRecords.length - updatedCount;
     let deletedTemplates = 0;
 
-    if (remainingRecords === 0) {
+    if (remainingCount === 0 && updatedCount > 0) {
       const templatesToDelete = allTemplates.filter(template => removeTemplateNumbers.includes(template.template_number));
       for (const template of templatesToDelete) {
         try {
@@ -128,8 +147,8 @@ Deno.serve(async (req) => {
       success: true,
       merged: deletedTemplates,
       updated_records: updatedCount,
-      remaining_records: Math.max(remainingRecords, 0),
-      has_more: remainingRecords > 0,
+      remaining_records: Math.max(remainingCount, 0),
+      has_more: remainingCount > 0,
       keep_template: keepTemplate.template_number
     });
   } catch (error) {

@@ -9,77 +9,67 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const allRecords = [];
     let skip = 0;
-    const limit = 1000;
+    const limit = 500;
     let batch = [];
+    let totalRecords = 0;
+    const groupByCompanyDesc = new Map();
 
+    // Stream through all records and aggregate data without keeping full records in memory
     do {
       batch = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', limit, skip);
-      allRecords.push(...batch);
+      totalRecords += batch.length;
+      
+      for (const record of batch) {
+        if (!record.used_template_number || !record.company_id || !record.extracted_data?.description) {
+          continue;
+        }
+
+        const description = String(record.extracted_data.description).trim().toLowerCase('tr-TR');
+        const companyId = record.company_id;
+        const key = `${companyId}|${description}`;
+
+        if (!groupByCompanyDesc.has(key)) {
+          groupByCompanyDesc.set(key, {
+            companyId,
+            companyName: record.company_name,
+            description: record.extracted_data.description,
+            templates: new Set(),
+            count: 0,
+            sampleRecords: []
+          });
+        }
+        
+        const group = groupByCompanyDesc.get(key);
+        group.templates.add(record.used_template_number);
+        group.count++;
+        
+        // Keep a small sample of records to show in the UI, to prevent memory bloat
+        if (group.sampleRecords.length < 50) {
+          group.sampleRecords.push({
+            id: record.id,
+            file_name: record.file_name,
+            used_template_number: record.used_template_number,
+            branch_name: record.branch_name
+          });
+        }
+      }
+      
       skip += limit;
+      // Add a tiny delay to allow GC to run and prevent rate limiting
+      await new Promise(r => setTimeout(r, 10));
     } while (batch.length === limit);
 
-    // Şirket + Açıklama + Şablon kombinasyonunu kontrol et
-    const templateMap = new Map();
     const issues = [];
-
-    for (const record of allRecords) {
-      if (!record.used_template_number || !record.company_id || !record.extracted_data?.description) {
-        continue;
-      }
-
-      const description = String(record.extracted_data.description).trim().toLowerCase('tr-TR');
-      const companyId = record.company_id;
-      const template = record.used_template_number;
-
-      const key = `${companyId}|${description}|${template}`;
-      
-      if (!templateMap.has(key)) {
-        templateMap.set(key, []);
-      }
-      templateMap.get(key).push(record);
-    }
-
-    // Aynı açıklama + şirket ama farklı şablon numarası olanları bul
-    const groupByCompanyDesc = new Map();
-    for (const record of allRecords) {
-      if (!record.used_template_number || !record.company_id || !record.extracted_data?.description) {
-        continue;
-      }
-
-      const description = String(record.extracted_data.description).trim().toLowerCase('tr-TR');
-      const companyId = record.company_id;
-      const key = `${companyId}|${description}`;
-
-      if (!groupByCompanyDesc.has(key)) {
-        groupByCompanyDesc.set(key, new Set());
-      }
-      groupByCompanyDesc.get(key).add(record.used_template_number);
-    }
-
-    // Farklı şablonları kullanan grubu bul
-    for (const [key, templates] of groupByCompanyDesc.entries()) {
-      if (templates.size > 1) {
-        const [companyId, description] = key.split('|');
-        const affectedRecords = allRecords.filter(r => 
-          r.company_id === companyId && 
-          r.extracted_data?.description?.trim().toLowerCase('tr-TR') === description &&
-          r.used_template_number
-        );
-
+    for (const group of groupByCompanyDesc.values()) {
+      if (group.templates.size > 1) {
         issues.push({
-          company_id: companyId,
-          company_name: affectedRecords[0]?.company_name,
-          description,
-          templates: Array.from(templates),
-          record_count: affectedRecords.length,
-          records: affectedRecords.map(r => ({
-            id: r.id,
-            file_name: r.file_name,
-            used_template_number: r.used_template_number,
-            branch_name: r.branch_name
-          }))
+          company_id: group.companyId,
+          company_name: group.companyName,
+          description: group.description,
+          templates: Array.from(group.templates),
+          record_count: group.count,
+          records: group.sampleRecords
         });
       }
     }
@@ -88,7 +78,7 @@ Deno.serve(async (req) => {
 
     return Response.json({
       success: true,
-      total_records: allRecords.length,
+      total_records: totalRecords,
       issue_count: issues.length,
       issues: issues.slice(0, 50)
     });

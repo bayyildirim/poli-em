@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     let tSkip = 0;
     let tBatch = [];
     do {
-      tBatch = await base44.asServiceRole.entities.PolicyTemplate.list('-created_date', 1000, tSkip);
+      tBatch = await base44.asServiceRole.entities.PolicyTemplate.filter({ company_id }, '-created_date', 1000, tSkip);
       allTemplates.push(...tBatch);
       tSkip += 1000;
     } while (tBatch.length === 1000);
@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
     const removeTemplateNumbers = templateNumbers.filter(templateNumber => templateNumber !== keepTemplate.template_number);
     
     const recordsToUpdate = [];
-    let remainingCount = 0;
+    let hasMore = false;
 
     for (const tn of removeTemplateNumbers) {
       let tempSkip = 0;
@@ -101,13 +101,18 @@ Deno.serve(async (req) => {
             if (recordsToUpdate.length < safeMaxUpdates) {
               recordsToUpdate.push(record);
             } else {
-              remainingCount++;
+              hasMore = true;
+              break;
             }
           }
         }
+        
+        if (hasMore) break;
+        
         tempSkip += 500;
-        await new Promise(r => setTimeout(r, 10));
       } while (tempBatch.length === 500);
+      
+      if (hasMore) break;
     }
     
     let updatedCount = 0;
@@ -131,7 +136,7 @@ Deno.serve(async (req) => {
 
     let deletedTemplates = 0;
 
-    if (remainingCount === 0 && updatedCount > 0) {
+    if (!hasMore && updatedCount > 0) {
       const templatesToDelete = allTemplates.filter(template => removeTemplateNumbers.includes(template.template_number));
       for (const template of templatesToDelete) {
         try {
@@ -147,8 +152,8 @@ Deno.serve(async (req) => {
       success: true,
       merged: deletedTemplates,
       updated_records: updatedCount,
-      remaining_records: Math.max(remainingCount, 0),
-      has_more: remainingCount > 0,
+      remaining_records: hasMore ? -1 : 0,
+      has_more: hasMore,
       keep_template: keepTemplate.template_number
     });
   } catch (error) {

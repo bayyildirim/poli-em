@@ -90,6 +90,8 @@ Deno.serve(async (req) => {
     let tSkip = 0;
     let tBatch = [];
     do {
+      // In consolidateTemplatesByDescription we process all companies, but we can't filter by company_id here since it processes the whole system
+      // Still, fetching all templates is usually fast since there are < 10k templates.
       tBatch = await base44.asServiceRole.entities.PolicyTemplate.list('-created_date', 1000, tSkip);
       allTemplates.push(...tBatch);
       tSkip += 1000;
@@ -120,7 +122,7 @@ Deno.serve(async (req) => {
     const removeTemplateNumbers = templateNumbers.filter(templateNumber => templateNumber !== keepTemplate.template_number);
     
     const recordsToUpdate = [];
-    let remainingCount = 0;
+    let hasMoreInGroup = false;
 
     for (const tn of removeTemplateNumbers) {
       let tempSkip = 0;
@@ -132,13 +134,18 @@ Deno.serve(async (req) => {
             if (recordsToUpdate.length < safeMaxUpdates) {
               recordsToUpdate.push(record);
             } else {
-              remainingCount++;
+              hasMoreInGroup = true;
+              break;
             }
           }
         }
+        
+        if (hasMoreInGroup) break;
+        
         tempSkip += 500;
-        await new Promise(r => setTimeout(r, 10));
       } while (tempBatch.length === 500);
+      
+      if (hasMoreInGroup) break;
     }
 
     let updatedCount = 0;
@@ -162,7 +169,7 @@ Deno.serve(async (req) => {
 
     let deletedTemplates = 0;
 
-    if (remainingCount === 0 && updatedCount > 0) {
+    if (!hasMoreInGroup && updatedCount > 0) {
       const templatesToDelete = allTemplates.filter(template => removeTemplateNumbers.includes(template.template_number));
       for (const template of templatesToDelete) {
         try {
@@ -174,14 +181,16 @@ Deno.serve(async (req) => {
       }
     }
 
+    const hasOtherGroups = Array.from(groupMap.values()).filter(g => g.templates.size > 1).length > 1;
+
     return Response.json({
       success: true,
       merged: deletedTemplates,
       templates_consolidated: deletedTemplates,
-      groups_merged: remainingCount === 0 ? 1 : 0,
+      groups_merged: !hasMoreInGroup ? 1 : 0,
       updated_records: updatedCount,
-      remaining_records: Math.max(remainingCount, 0),
-      has_more: remainingCount > 0 || Array.from(groupMap.values()).filter(g => g.templates.size > 1).length > 1, // Kaba bir tahmin
+      remaining_records: hasMoreInGroup ? -1 : 0,
+      has_more: hasMoreInGroup || hasOtherGroups,
       keep_template: keepTemplate.template_number,
       current_group: {
         company_name: targetGroup.company_name,

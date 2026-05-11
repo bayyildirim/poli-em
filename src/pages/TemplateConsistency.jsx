@@ -59,22 +59,22 @@ export default function TemplateConsistency() {
 
     while (hasMore) {
       try {
-        const res = await base44.functions.invoke(functionName, { ...payload, max_updates: 3 });
+        const res = await base44.functions.invoke(functionName, { ...payload, max_updates: 15 });
         const data = res.data || {};
         totalMerged += data.merged || data.templates_consolidated || 0;
         totalUpdated += data.updated_records || 0;
         keepTemplate = data.keep_template || keepTemplate;
         hasMore = Boolean(data.has_more);
         retryCount = 0;
-        setMergeMessage(`${totalUpdated} kayıt güncellendi${data.remaining_records ? `, bu grupta ${data.remaining_records} kayıt kaldı` : ''}.`);
-        if (hasMore) await wait(8000);
+        setMergeMessage(`${totalUpdated} kayıt güncellendi${data.remaining_records > 0 ? `, bu grupta işlemlere devam ediliyor` : ''}.`);
+        if (hasMore) await wait(3000);
       } catch (e) {
         const message = e?.response?.data?.error || e?.message || '';
         const isRateLimit = message.toLowerCase().includes('rate limit') || e?.response?.status === 429;
         if (!isRateLimit || retryCount >= 8) throw e;
         retryCount += 1;
-        const waitSeconds = 20 + retryCount * 10;
-        setMergeMessage(`Sistem yoğunluğu nedeniyle ${waitSeconds} saniye bekleniyor, sonra otomatik devam edecek...`);
+        const waitSeconds = 10 + retryCount * 5;
+        setMergeMessage(`Sistem yoğunluğu nedeniyle ${waitSeconds} sn bekleniyor...`);
         await wait(waitSeconds * 1000);
       }
     }
@@ -95,6 +95,67 @@ export default function TemplateConsistency() {
     await loadValidation();
   };
 
+  const runGlobalMerge = async () => {
+    if (!templateValidation?.issues?.length) return;
+    
+    setMergeProgress(0);
+    setMergeResult(null);
+    setMergeMessage('Tüm sorunlu gruplar sırayla birleştiriliyor...');
+
+    let totalMerged = 0;
+    let totalUpdated = 0;
+
+    for (let i = 0; i < templateValidation.issues.length; i++) {
+      const issue = templateValidation.issues[i];
+      let hasMore = true;
+      let retryCount = 0;
+      
+      setMergeMessage(`Grup ${i + 1}/${templateValidation.issues.length} işleniyor: ${issue.company_name}...`);
+      
+      while (hasMore) {
+        try {
+          const res = await base44.functions.invoke('mergeTemplatesForIssue', { 
+            company_id: issue.company_id,
+            description: issue.description,
+            templates: issue.templates,
+            max_updates: 15
+          });
+          const data = res.data || {};
+          totalMerged += data.merged || 0;
+          totalUpdated += data.updated_records || 0;
+          hasMore = Boolean(data.has_more);
+          retryCount = 0;
+          
+          if (hasMore) await wait(2000);
+        } catch (e) {
+          const message = e?.response?.data?.error || e?.message || '';
+          const isRateLimit = message.toLowerCase().includes('rate limit') || e?.response?.status === 429;
+          if (!isRateLimit || retryCount >= 8) {
+            console.error('Group merge error:', e);
+            break; // Skip to next issue
+          }
+          retryCount += 1;
+          const waitSeconds = 10 + retryCount * 5;
+          setMergeMessage(`Sistem yoğun: ${waitSeconds} sn bekleniyor...`);
+          await wait(waitSeconds * 1000);
+        }
+      }
+      await wait(1000); // Small pause between groups
+    }
+
+    setMergeProgress(100);
+    setMergeResult({
+      success: true,
+      merged: totalMerged,
+      updated_records: totalUpdated
+    });
+    setMergeMessage('Tüm grupların birleştirilmesi tamamlandı. Kontrol yenileniyor...');
+    await wait(2000);
+    setMergeProgress(null);
+    setMergeMessage('');
+    await loadValidation();
+  };
+
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto">
       <div className="flex items-center justify-between">
@@ -104,14 +165,14 @@ export default function TemplateConsistency() {
         </div>
         <div className="flex gap-2">
           <Button disabled={mergeProgress !== null} onClick={() => {
-            runChunkedMerge('consolidateTemplatesByDescription').catch(e => {
+            runGlobalMerge().catch(e => {
               setMergeProgress(null);
               setMergeMessage('');
-              toast.error('Birleştirme hatası: ' + (e?.response?.data?.error || e?.message || 'Bilinmeyen hata'));
+              toast.error('Genel birleştirme hatası: ' + (e?.response?.data?.error || e?.message || 'Bilinmeyen hata'));
             });
-          }} className="gap-2 border-teal-200 text-teal-700 hover:bg-teal-50">
+          }} className="gap-2 border-teal-200 text-teal-700 hover:bg-teal-50 bg-teal-100">
             <Sparkles className="w-4 h-4" />
-            Şablonları Birleştir
+            Tüm Şablonları Birleştir
           </Button>
           <Button onClick={loadValidation} disabled={loadingValidation} className="gap-2">
             {loadingValidation ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}

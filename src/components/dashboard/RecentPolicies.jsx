@@ -150,6 +150,7 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şirket</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Tür</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Poliçe/Zeyil</th>
+                    <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Zeyil Türü</th>
                     <th className="text-right py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Prim</th>
                     <th className="text-center py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Durum</th>
                     <th className="text-right py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Eklenme</th>
@@ -173,6 +174,7 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                         <td className="py-2.5 px-4 text-xs text-muted-foreground">{r.company_name || '-'}</td>
                         <td className="py-2.5 px-4 text-xs font-medium">{((getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name || '-').toLocaleUpperCase('tr-TR')}</td>
                         <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.extracted_data?.police_zeyil_adi || ''}>{r.extracted_data?.police_zeyil_adi || '-'}</td>
+                        <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.zeyil_type || ''}>{r.zeyil_type || '-'}</td>
                         <td className={`py-2.5 px-4 text-right tabular-nums text-xs font-bold ${prim < 0 ? 'text-red-600' : 'text-primary'}`}>
                           {mask(formatPrim(prim))}
                         </td>

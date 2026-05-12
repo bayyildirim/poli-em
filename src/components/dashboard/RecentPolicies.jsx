@@ -43,15 +43,8 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
     return unsubscribe;
   }, []);
 
-  // İptal/Satış (negatif prim) poliçeleri yeni eklenenlerde gösterme
-  const recentRecords = records.filter(r => {
-    if (r.extraction_status !== 'completed') return true;
-    const zeyilAdi = String(r.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR');
-    if (zeyilAdi.includes('iptal') || zeyilAdi.includes('satış') || zeyilAdi.includes('satis')) return false;
-    const prim = getPrimTRY(r);
-    if (prim < 0) return false;
-    return true;
-  }).slice(0, 15);
+  // Tüm kayıtları göster (İptal ve Satış zeyilleri dahil)
+  const recentRecords = records.slice(0, 15);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '-';
@@ -173,7 +166,7 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
                         <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.folder_path || ''}>{r.folder_path || '-'}</td>
                         <td className="py-2.5 px-4 text-xs text-muted-foreground">{r.company_name || '-'}</td>
                         <td className="py-2.5 px-4 text-xs font-medium">{((getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name || '-').toLocaleUpperCase('tr-TR')}</td>
-                        <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.extracted_data?.police_zeyil_adi || ''}>{r.extracted_data?.police_zeyil_adi || '-'}</td>
+                        <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.document_type || r.extracted_data?.police_zeyil_adi || ''}>{r.document_type || r.extracted_data?.police_zeyil_adi || '-'}</td>
                         <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.zeyil_type || ''}>{r.zeyil_type || '-'}</td>
                         <td className={`py-2.5 px-4 text-right tabular-nums text-xs font-bold ${prim < 0 ? 'text-red-600' : 'text-primary'}`}>
                           {mask(formatPrim(prim))}

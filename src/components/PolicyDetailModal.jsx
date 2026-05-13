@@ -715,11 +715,16 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   const handleSaveAll = async () => {
     try {
+      const docType = record.document_type || getDerivedDocumentType(record) || null;
+      if (docType === 'Zeyil' && !record.zeyil_type) {
+        toast.error('Zeyil türü seçilmeden kayıt yapılamaz. Lütfen Zeyil Türü seçiniz.');
+        return;
+      }
+
       const newData = { ...record.extracted_data, ...fieldValues };
       delete newData._auto_assigned_document_type;
       
       const newPrompt = aiPrompt.trim() || null;
-      const docType = record.document_type || getDerivedDocumentType(record) || null;
 
       await entityAPI.update(record.id, {
         extracted_data: newData,
@@ -1207,9 +1212,13 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       className="h-5 text-[10px] px-2 text-yellow-800 hover:bg-yellow-200/50 -my-1 border border-yellow-300/50"
                       onClick={async (e) => {
                         e.stopPropagation();
+                        const docType = record.document_type || getDerivedDocumentType(record) || 'Poliçe';
+                        if (docType === 'Zeyil' && !record.zeyil_type) {
+                          toast.error('Zeyil türü seçilmeden onaylanamaz. Lütfen Zeyil Türü alanını doldurun.');
+                          return;
+                        }
                         const newData = { ...record.extracted_data };
                         delete newData._auto_assigned_document_type;
-                        const docType = record.document_type || getDerivedDocumentType(record) || 'Poliçe';
                         try {
                           if (canPersistTemplateChanges) {
                             await entityAPI.update(record.id, { extracted_data: newData, document_type: docType });
@@ -1244,12 +1253,22 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     };
                     // Kullanıcı manuel değiştirdi, otomatik atama işaretini kaldır
                     delete newData._auto_assigned_document_type;
-                    if (canPersistTemplateChanges) {
-                      await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType });
+                    
+                    if (newDocumentType === 'Zeyil' && !nextZeyilType) {
+                      toast.info('Lütfen Zeyil Türü seçiniz.');
+                    } else {
+                      if (canPersistTemplateChanges) {
+                        await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType });
+                      }
+                      toast.success('Belge türü güncellendi');
                     }
+                    
                     setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: nextZeyilType }));
                     setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
-                    toast.success('Belge türü güncellendi');
+                    
+                    if (newDocumentType === 'Zeyil' && !nextZeyilType) {
+                      return; // Zeyil türü seçilmeden DB kaydı/şablon kontrolü yapılmaz
+                    }
                     
                     if (isTemplateMode && record.template_number) {
                        const isCurrentlyZeyilRef = record.template_number.includes('-ZEYIL-');
@@ -1322,8 +1341,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     setSavingZeyil(true);
                     try {
                       const newValue = val === 'none' ? null : val;
-                      const newDocumentType = newValue ? 'Zeyil' : 'Poliçe';
-                      const newData = { ...record.extracted_data, police_zeyil_adi: newValue || 'Poliçe' };
+                      if (!newValue) {
+                        toast.error('Zeyil türü boş bırakılamaz.');
+                        return;
+                      }
+                      const newDocumentType = 'Zeyil';
+                      const newData = { ...record.extracted_data, police_zeyil_adi: newValue };
                       if (canPersistTemplateChanges) {
                         await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
                       }

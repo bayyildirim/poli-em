@@ -1119,6 +1119,10 @@ def main():
         branch_id = branch.get("id")
         branch_name_map[branch_id] = branch_name
         for raw_folder_path in branch.get("folder_paths", []):
+            # ~ ile başlayan ancak ~/ veya ~\ olmayan yolları (örn: ~Yandex.Disk) düzelt
+            if raw_folder_path.startswith("~") and not (raw_folder_path.startswith("~/") or raw_folder_path.startswith("~\\\\")):
+                raw_folder_path = "~/" + raw_folder_path[1:]
+                
             # ~ veya %USERPROFILE% gibi bilgisayara özel değişkenleri otomatik genişlet
             folder_path = os.path.expandvars(os.path.expanduser(raw_folder_path))
 

@@ -235,6 +235,10 @@ export default function Branches() {
             <div>
               <Label>Klasör Yolları</Label>
               <p className="text-xs text-muted-foreground mt-0.5 mb-1">Tam yolu elle yazın, örn: <span className="font-mono bg-muted px-1 rounded">C:\Policeler\Balkan\Mart2026</span></p>
+              <p className="text-[11px] text-amber-700 bg-amber-50 p-1.5 rounded border border-amber-200 mb-2">
+                💡 Yandex Disk gibi farklı PC'lerde kullanıcı adına göre değişen yollar için <span className="font-mono font-bold">C:\Users\Ayse</span> kısmını silip yerine <span className="font-mono font-bold">~\</span> yazın. 
+                <br/>Örn: <span className="font-mono bg-amber-100 px-1 rounded">~\Yandex.Disk\Poliçeler</span>
+              </p>
               <div className="space-y-2 mt-1">
                 <div className="flex gap-2">
                   <Input 

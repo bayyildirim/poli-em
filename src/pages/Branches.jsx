@@ -106,6 +106,11 @@ export default function Branches() {
     setForm(f => ({ ...f, folder_paths: f.folder_paths.filter((_, i) => i !== index) }));
   };
 
+  const handleEditFolder = (index) => {
+    setNewFolderPath(form.folder_paths[index]);
+    setForm(f => ({ ...f, folder_paths: f.folder_paths.filter((_, i) => i !== index) }));
+  };
+
   if (loading) return (
     <div className="flex items-center justify-center h-64">
       <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
@@ -254,17 +259,30 @@ export default function Branches() {
                 {form.folder_paths && form.folder_paths.length > 0 && (
                   <div className="space-y-1">
                     {form.folder_paths.map((path, idx) => (
-                      <div key={idx} className="flex items-center justify-between p-2 bg-muted rounded text-sm">
-                        <span className="truncate font-mono text-xs">{path}</span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6"
-                          onClick={() => handleRemoveFolder(idx)}
-                        >
-                          <X className="w-4 h-4" />
-                        </Button>
+                      <div key={idx} className="flex items-center justify-between p-2 bg-muted rounded text-sm group">
+                        <span className="truncate font-mono text-xs pr-2" title={path}>{path}</span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => handleEditFolder(idx)}
+                            title="Düzenle"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 text-red-500/70 hover:text-red-500"
+                            onClick={() => handleRemoveFolder(idx)}
+                            title="Sil"
+                          >
+                            <X className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>

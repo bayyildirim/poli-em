@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.05-4'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.14-1'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -1125,9 +1125,13 @@ def main():
                 
             # ~ veya %USERPROFILE% gibi bilgisayara özel değişkenleri otomatik genişlet
             folder_path = os.path.expandvars(os.path.expanduser(raw_folder_path))
+            # Slashes'ları Windows standartlarına uydur
+            folder_path = os.path.normpath(folder_path)
 
             if not os.path.exists(folder_path):
-                print(f"[WARN] Klasör bulunamadı: {folder_path} ({branch_name})", flush=True)
+                print(f"[WARN] Klasör bulunamadı: '{folder_path}'", flush=True)
+                print(f"       Girdiğiniz adres: '{raw_folder_path}'", flush=True)
+                print(f"       Lütfen girdiğiniz adresin bilgisayarınızda tam olarak bu klasör yoluna denk geldiğinden emin olun.", flush=True)
                 continue
 
             normalized_folder = normalize_path(folder_path)

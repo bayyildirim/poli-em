@@ -67,12 +67,19 @@ export default function Branches() {
   const save = async () => {
     const currentForm = formRef.current;
     if (!currentForm.name) return toast.error('Şube adı gerekli');
+    
+    let finalPaths = [...(currentForm.folder_paths || [])];
+    const pendingPath = newFolderPath.trim();
+    if (pendingPath && !finalPaths.includes(pendingPath)) {
+      finalPaths.push(pendingPath);
+    }
+
     const extraQuotaRaw = String(currentForm.extra_quota_percent ?? '').replace(',', '.').trim();
     const extraQuotaParsed = extraQuotaRaw === '' ? null : parseFloat(extraQuotaRaw);
     const payload = {
       name: currentForm.name,
       code: currentForm.code || '',
-      folder_paths: currentForm.folder_paths || [],
+      folder_paths: finalPaths,
       is_active: currentForm.is_active !== false,
       extra_quota_percent: (extraQuotaParsed != null && !isNaN(extraQuotaParsed)) ? extraQuotaParsed : null,
     };

@@ -172,6 +172,10 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
         <div className="text-sm text-amber-800">
           <p className="font-medium mb-1">Nasıl çalışır?</p>
           <p>Script bilgisayarınızda arka planda çalışır. Belirlediğiniz klasöre yeni bir PDF dosyası eklendiğinde otomatik olarak bu sisteme yükler ve veri çıkarma işlemini başlatır.</p>
+          <div className="mt-3 p-3 bg-amber-100/50 rounded-lg">
+            <p className="font-medium mb-1">💡 İpucu: Farklı Bilgisayarlarda Aynı Klasörü İzleme (Örn: Yandex Disk)</p>
+            <p>Eğer klasör yolu her bilgisayarda kullanıcı adına göre değişiyorsa (örn: <code className="bg-amber-100 px-1 py-0.5 rounded">C:\Users\Ayse\YandexDisk\Poliçeler</code>), sisteme klasör yolu eklerken başına <code className="bg-amber-100 px-1 py-0.5 font-bold rounded">~\</code> ekleyin: <br/><code className="bg-amber-100 px-1 py-0.5 rounded">~\YandexDisk\Poliçeler</code><br/>Script, <code className="font-bold">~</code> işaretini otomatik olarak o anki bilgisayarın kullanıcısına göre (örn: C:\Users\Ali) dönüştürecektir.</p>
+          </div>
         </div>
       </div>
 

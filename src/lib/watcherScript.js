@@ -1118,7 +1118,10 @@ def main():
         branch_name = branch.get("name", "Bilinmeyen")
         branch_id = branch.get("id")
         branch_name_map[branch_id] = branch_name
-        for folder_path in branch.get("folder_paths", []):
+        for raw_folder_path in branch.get("folder_paths", []):
+            # ~ veya %USERPROFILE% gibi bilgisayara özel değişkenleri otomatik genişlet
+            folder_path = os.path.expandvars(os.path.expanduser(raw_folder_path))
+
             if not os.path.exists(folder_path):
                 print(f"[WARN] Klasör bulunamadı: {folder_path} ({branch_name})", flush=True)
                 continue

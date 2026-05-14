@@ -114,8 +114,18 @@ export default function Branches() {
   };
 
   const handleEditFolder = (index) => {
+    const currentPending = newFolderPath.trim();
+    
+    setForm(f => {
+      let updatedPaths = f.folder_paths.filter((_, i) => i !== index);
+      // Eğer halihazırda kutuda düzenlenmekte olan başka bir yol varsa, kaybolmasın diye listeye geri ekle
+      if (currentPending && !updatedPaths.includes(currentPending)) {
+        updatedPaths.push(currentPending);
+      }
+      return { ...f, folder_paths: updatedPaths };
+    });
+    
     setNewFolderPath(form.folder_paths[index]);
-    setForm(f => ({ ...f, folder_paths: f.folder_paths.filter((_, i) => i !== index) }));
   };
 
   if (loading) return (

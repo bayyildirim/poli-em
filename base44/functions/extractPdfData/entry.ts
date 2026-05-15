@@ -270,6 +270,10 @@ const fixTurkishEncoding = (value) => {
     [/Ã¶/g, 'ö'], [/Ã¼/g, 'ü'], [/Ã§/g, 'ç'],
     // Ö as single replacement char
     [/Ã–/g, 'Ö'],
+    // Ğ replacing missing letters in "GENİŞLETİLMİŞ"
+    [/GENIÖLETİLMİÖ/g, 'GENİŞLETİLMİŞ'],
+    [/GEN[Iİ]ÖLET[Iİ]LM[Iİ]Ö/gi, 'GENİŞLETİLMİŞ'],
+    [/GEN[Iİ]OLET[Iİ]LM[Iİ]O/gi, 'GENİŞLETİLMİŞ'],
     // Fallback: Ö sometimes shows as single char replacements
     [/\u0130/g, 'İ'], // already correct but ensure
     // Specific insurance words where Ç is replaced by space, bar or weird chars
@@ -828,7 +832,7 @@ Kurallar:
 - Tutarlarda sadece sayısal değer ver. Tarihler YYYY-MM-DD olsun.
 - Yorum ekleme, sadece JSON dön.
 - KRİTİK: Kişisel verileri (isim, plaka, TC no vb.) KESİNLİKLE maskeleme veya sansürleme. Yıldız (*) işareti kullanma. PDF'de ne yazıyorsa AYNEN ve TAM olarak döndür.
-- KRİTİK: PDF'den okunan metinlerdeki bozuk veya okunamayan/boşluk olarak gelen karakterleri (?, Ä, Ã, Ö yerine Z gelmesi, harf yerine boşluk olması vb.) bağlama göre doğru Türkçe harflerle (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) KESİNLİKLE DÜZELT. Örn: "SEVİM ZDEMİR" -> "SEVİM ÖZDEMİR", "ARA LARI" -> "ARAÇLARI", "POLİ ESİ" -> "POLİÇESİ". Özellikle bazı PDF'lerde "Ş" harfi "Ř" veya "R" olarak okunabilir (örn: "AVŘAR" -> "AVŞAR", "belirtilmemiRtir" -> "belirtilmemiştir"), "Ğ" harfi "E" olarak okunabilir (örn: "YİEiT" -> "YİĞİT", "deeiRikliei" -> "değişikliği"), "Ü" ve "Ç" harfleri boşluk olarak okunabilir (örn: "y r rl k" -> "yürürlük", "Poli ede" -> "Poliçede", "g ncel" -> "güncel"). BU BOZUK KELİMELERİ METNİN ANLAMINA GÖRE KESİNLİKLE DÜZELTEREK YAZ!`;
+- KRİTİK: PDF'den okunan metinlerdeki bozuk veya okunamayan/boşluk olarak gelen karakterleri (?, Ä, Ã, ▯, Ö yerine Z gelmesi, harf yerine boşluk olması vb.) bağlama göre doğru Türkçe harflerle (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) KESİNLİKLE DÜZELT. Örn: "SEVİM ZDEMİR" -> "SEVİM ÖZDEMİR", "ARA LARI" -> "ARAÇLARI", "POLİ ESİ" -> "POLİÇESİ", "GENIÖLETİLMİÖ ▯▯▯" -> "GENİŞLETİLMİŞ ÇEVRE DOSTU KASKO". Özellikle bazı PDF'lerde dikdörtgen (▯) veya eksik harfler yüzünden "GENIÖLETİLMİÖ ▯▯▯▯▯ ▯▯▯▯" gibi anlamsız metinler çıkıyorsa, cümlenin orijinal halini tahmin edip (örn: "GENİŞLETİLMİŞ ÇEVRE DOSTU KASKO SİGORTA POLİÇESİ") KESİNLİKLE tamir et. "Ş" harfi "Ř" veya "R" olarak okunabilir (örn: "AVŘAR" -> "AVŞAR", "belirtilmemiRtir" -> "belirtilmemiştir"), "Ğ" harfi "E" olarak okunabilir (örn: "YİEiT" -> "YİĞİT", "deeiRikliei" -> "değişikliği"), "Ü" ve "Ç" harfleri boşluk olarak okunabilir. BU BOZUK KELİMELERİ METNİN ANLAMINA GÖRE KESİNLİKLE DÜZELTEREK YAZ!`;
 
       // Response schema: tespit + çıkarım alanları birlikte
       const combinedResponseProperties = {
@@ -1577,7 +1581,7 @@ Kurallar:
 
     const prompt = `Sigorta poliçesi PDF'inden sadece eksik alanları çıkar:\n\n${[fieldDescriptions, ...currencyAndDescFields, ...currencyDescriptions].filter(Boolean).join('\n')}${referenceInfo}${customNote}\n\nKurallar:\n- Sadece listelenen alanları döndür\n- Tutarlarda sadece sayısal değer ver\n- Tarihler YYYY-MM-DD olsun\n- Bulamazsan null döndür\n- Yorum ekleme, sadece JSON dön\n- ⚠️ KRİTİK: Sigortalı adı, poliçe numarası, plaka, prim tutarları ve tarihler gibi kişisel/poliçeye özel veriler KESİNLİKLE referans şablondan kopyalanmamalı. Bu değerler SADECE işlediğin PDF belgesinden çıkarılmalıdır.
 - ⚠️ KRİTİK: Kişisel verileri (isim, soyisim, plaka, TC kimlik no vb.) KESİNLİKLE maskeleme, sansürleme veya yıldız (*) ile gizleme. PDF'de ne yazıyorsa AYNEN ve TAM olarak döndür. Örn: "GÜLHANIM KARABEY" doğru, "GÜL**NİM KAR*BEY" yanlış.
-- ⚠️ KRİTİK: PDF'den okunan metinlerdeki bozuk veya okunamayan/boşluk olarak gelen karakterleri (?, Ä, Ã, Ö yerine Z gelmesi, harf yerine boşluk olması vb.) bağlama göre doğru Türkçe harflerle (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) KESİNLİKLE DÜZELT. Örn: "SEVİM ZDEMİR" kelimesini "SEVİM ÖZDEMİR", "ARA LARI" kelimesini "ARAÇLARI", "POLİ ESİ" kelimesini "POLİÇESİ" olarak; "GENİLETİLMİŞ" metnini "GENİŞLETİLMİŞ" olarak mantıksal bağlama göre tamir et. Özelllikle "Ç" harfinin PDF'den okunamayıp boşluk (" ") olarak geldiği durumlara ("ARA LARI", "POLİ ESİ" vb.) ÇOK DİKKAT ET.`;
+- ⚠️ KRİTİK: PDF'den okunan metinlerdeki bozuk veya okunamayan/boşluk olarak gelen karakterleri (?, Ä, Ã, ▯, Ö yerine Z gelmesi, harf yerine boşluk olması vb.) bağlama göre doğru Türkçe harflerle (ş, ğ, ü, ö, ı, ç, İ, Ş, Ğ, Ü, Ö, Ç) KESİNLİKLE DÜZELT. Örn: "SEVİM ZDEMİR" kelimesini "SEVİM ÖZDEMİR", "ARA LARI" kelimesini "ARAÇLARI", "POLİ ESİ" kelimesini "POLİÇESİ" olarak; "GENIÖLETİLMİÖ ▯▯▯▯" veya "GENİLETİLMİŞ" metnini "GENİŞLETİLMİŞ ÇEVRE DOSTU KASKO" gibi mantıksal bağlama göre tamir et. PDF encoding sorunlarında "▯" (dikdörtgen kutu) veya anlamsız karakterler görüyorsan, poliçenin Sompo veya başka bir şirket oluşuna, yanındaki kelimelere bakarak cümlenin aslını (örneğin "GENİŞLETİLMİŞ ÇEVRE DOSTU KASKO SİGORTA POLİÇESİ") bularak KESİNLİKLE düzeltilmiş halini yaz. Özelllikle "Ç" ve "Ş" harflerinin PDF'den okunamayıp boşluk veya ▯ geldiği durumlara ÇOK DİKKAT ET.`;
 
     const responseProperties = { ...properties };
     const ZEYIL_OPTIONS = ['Poliçe', 'İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği', 'Satış'];

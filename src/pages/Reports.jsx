@@ -7,6 +7,7 @@ import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 import BranchPerformanceTable from '@/components/dashboard/BranchPerformanceTable';
 import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
+import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
@@ -33,7 +34,7 @@ export default function Reports() {
   const [hideNumbers, setHideNumbers] = useState(false);
   const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: loadingCompanies } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
-  const { data: records = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => base44.entities.PolicyRecord.list('-created_date') });
+  const { data: records = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords(), staleTime: 0, refetchOnMount: 'always' });
 
   const loading = loadingBranches || loadingCompanies || loadingRecords;
 

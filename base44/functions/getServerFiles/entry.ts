@@ -89,7 +89,8 @@ Deno.serve(async (req) => {
       return {
         name: normalizedName,
         folder: folder,
-        branch_name: r.branch_name || ''
+        branch_name: r.branch_name || '',
+        branch_id: r.branch_id || ''
       };
     });
     const nullCount = records.filter(r => !r.file_name).length;
@@ -114,7 +115,7 @@ Deno.serve(async (req) => {
 
     return Response.json({ 
       files: files.map(f => f.name),
-      files_with_folders: files.map(f => ({ name: f.name, folder: f.folder, branch: f.branch_name })),
+      files_with_folders: files.map(f => ({ name: f.name, folder: f.folder, branch: f.branch_name, branch_id: f.branch_id })),
       count: files.length,
       unique_count: uniqueCount,
       duplicates: duplicates.slice(0, 50),

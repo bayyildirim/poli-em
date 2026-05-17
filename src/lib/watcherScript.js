@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.14-1'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.17-1'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -710,11 +710,17 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                 print(f"[REVERSE-SYNC] Sunucuda {len(server_files_with_folders)} dosya, diskte {len(all_pdfs)} dosya.", flush=True)
 
                 # Sunucuda olup diskte olmayan dosyaları bul
+                active_branch_ids = set(folder_branch_map.values())
                 orphan_files = []
                 for item in server_files_with_folders:
                     server_name = item.get("name", "") if isinstance(item, dict) else item
                     server_folder = item.get("folder", "") if isinstance(item, dict) else ""
                     server_branch = item.get("branch", "") if isinstance(item, dict) else ""
+                    server_branch_id = item.get("branch_id", "") if isinstance(item, dict) else ""
+                    
+                    # SADECE bu bilgisayarda izlenen şubelerin dosyalarını orphan kontrolüne sok!
+                    if server_branch_id and server_branch_id not in active_branch_ids:
+                        continue
                     
                     sn = str(server_name).strip()
                     server_variants = {
@@ -724,7 +730,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                     }
                     
                     if not server_variants.intersection(disk_file_names):
-                        orphan_files.append({"name": server_name, "folder": server_folder, "branch": server_branch})
+                        orphan_files.append({"name": server_name, "folder": server_folder, "branch": server_branch, "branch_id": server_branch_id})
 
                 if orphan_files:
                     print(f"", flush=True)
@@ -750,11 +756,12 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                     deleted_count = 0
                     for item in orphan_files:
                         orphan_name = item["name"]
+                        orphan_branch_id = item.get("branch_id", "")
                         try:
                             throttle_upload_request()
                             del_resp = requests.post(
                                 DELETE_FILE_URL,
-                                json={"file_name": orphan_name},
+                                json={"file_name": orphan_name, "branch_id": orphan_branch_id},
                                 headers={"X-Watcher-Token": CONFIG["agent_token"]},
                                 timeout=30,
                             )
@@ -774,6 +781,11 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                 server_norm_set = set()
                 for item in server_files_with_folders:
                     server_name = item.get("name", "") if isinstance(item, dict) else item
+                    server_branch_id = item.get("branch_id", "") if isinstance(item, dict) else ""
+                    
+                    if server_branch_id and server_branch_id not in active_branch_ids:
+                        continue
+                        
                     sn = str(server_name).strip()
                     server_norm_set.add(sn.lower())
                     server_norm_set.add(sn.upper().lower())
@@ -902,9 +914,15 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         # Reverse-sync'in işlemediği orphan'ları yakalaması için
         if server_files_with_folders and is_initial:
             print(f"[CACHE-VERIFY] Sunucuda {len(server_files_with_folders)} dosya, diskte {len(all_pdfs)} dosya — eksikler kontrol ediliyor...", flush=True)
+            active_branch_ids = set(folder_branch_map.values())
             orphan_check_count = 0
             for item in server_files_with_folders:
                 server_name = item.get("name", "") if isinstance(item, dict) else item
+                server_branch_id = item.get("branch_id", "") if isinstance(item, dict) else ""
+                
+                if server_branch_id and server_branch_id not in active_branch_ids:
+                    continue
+                    
                 sn = str(server_name).strip()
                 server_variants = {
                     sn.lower(),

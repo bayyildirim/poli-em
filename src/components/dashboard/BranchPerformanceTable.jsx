@@ -157,8 +157,8 @@ export default function BranchPerformanceTable({ records, branches, loading, get
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="monthly">Aylık Detay</SelectItem>
-                <SelectItem value="comparison">Karşılaştırma</SelectItem>
+                <SelectItem value="monthly">Aylık Tablo</SelectItem>
+                <SelectItem value="comparison">Genel Özet</SelectItem>
               </SelectContent>
             </Select>
           </div>

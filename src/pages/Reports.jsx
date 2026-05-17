@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 import BranchPerformanceTable from '@/components/dashboard/BranchPerformanceTable';
 import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
@@ -77,21 +78,10 @@ export default function Reports() {
     return CORE_MAIN_TYPES.includes(mainTypeName) ? mainTypeName : null;
   };
 
-  const getPrimTRY = (r) => {
-    const data = r.extracted_data || {};
-    let prim = 0;
-    if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
-    else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
-    const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
-    const result = prim * kur;
-    const zeyilStatus = String(data['police_zeyil_adi'] || '').toLocaleLowerCase('tr-TR');
-    if (zeyilStatus.includes('iptal')) {
-      return -Math.abs(result);
-    }
-    return result;
-  };
+
 
   const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
+  const getRecordDate = getRecordDateObj;
 
   const handlePullRefresh = async () => {
     window.location.reload();
@@ -125,6 +115,7 @@ export default function Reports() {
         loading={loading}
         getDashboardTypeName={getDashboardTypeName}
         getPrimTRY={getPrimTRY}
+        getRecordDate={getRecordDateObj}
         formatPrim={formatPrim}
         hideNumbers={hideNumbers}
       />

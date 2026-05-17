@@ -17,6 +17,7 @@ import UploadModal from '@/components/UploadModal';
 import { findSuspiciousZeyilRecords } from '@/lib/policyZeyilAudit';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
+import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
 import DuplicateCleanupModal from '@/components/policies/DuplicateCleanupModal';
 
@@ -587,15 +588,7 @@ export default function Policies() {
     }
   };
 
-  const getRecordDate = (r) => {
-    const data = r.extracted_data || {};
-    const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
-    if (dateStr) {
-      const d = new Date(dateStr);
-      if (!isNaN(d.getTime())) return d;
-    }
-    return r.created_date ? new Date(r.created_date) : null;
-  };
+  const getRecordDate = getRecordDateObj;
 
   const availableYears = (() => {
     const years = new Set();
@@ -606,31 +599,7 @@ export default function Policies() {
     return Array.from(years).sort((a, b) => b - a);
   })();
 
-  // Convert record's brüt_prim to TRY using kur field
-  const getPrimTRY = (r) => {
-    const data = r.extracted_data || {};
-    let prim = 0;
-    if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
-    else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
-    
-    let kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
-    
-    // If kur is 1 (not set) but para_birimi is foreign, use default rates
-    if (kur === 1 && data['para_birimi']) {
-      const birimi = String(data['para_birimi'] || '').trim().toUpperCase();
-      if (birimi === 'EUR') kur = 38;
-      else if (birimi === 'USD') kur = 30;
-      else if (birimi === 'GBP') kur = 38;
-    }
-    
-    const result = prim * kur;
-    // If policy is cancelled, make the premium negative
-    const zeyilStatus = String(data['police_zeyil_adi'] || '').toLocaleLowerCase('tr-TR');
-    if (zeyilStatus.includes('iptal')) {
-      return -Math.abs(result);
-    }
-    return result;
-  };
+
 
   const getSortValue = (record, field) => {
     if (field === 'extracted_prim' || field === 'prim') {

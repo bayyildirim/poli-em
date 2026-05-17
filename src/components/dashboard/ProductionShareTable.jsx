@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { getRecordDateObj } from '@/lib/utils';
 import { base44 } from '@/api/base44Client';
 import { ChevronDown, ChevronRight, Loader2, TrendingUp } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -56,13 +57,7 @@ export default function ProductionShareTable({
   trafficQuotas = {},
   fixedMainType,
 }) {
-  const resolveRecordDate = getRecordDate || ((record) => {
-    const data = record?.extracted_data || {};
-    const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
-    if (!dateStr) return null;
-    const date = new Date(dateStr);
-    return Number.isNaN(date.getTime()) ? null : date;
-  });
+  const resolveRecordDate = getRecordDate || getRecordDateObj;
   const mask = (val) => hideNumbers ? '•••••' : val;
   const formatMainTypeLabel = (value = '') => String(value).toLocaleUpperCase('tr-TR');
   const [basis, setBasis] = useState('type');

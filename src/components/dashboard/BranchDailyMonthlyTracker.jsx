@@ -5,18 +5,14 @@ import { Loader2, CalendarDays, Calendar } from 'lucide-react';
 
 const MONTHS_FULL = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
+import { getRecordDateObj } from '@/lib/utils';
+
 export default function BranchDailyMonthlyTracker({ branches, records, getPrimTRY, formatPrim, mask, loading }) {
   const today = new Date();
   const [selectedMonth, setSelectedMonth] = useState(String(today.getMonth()));
   const [selectedYear, setSelectedYear] = useState(String(today.getFullYear()));
 
-  const getRecordDate = (r) => {
-    const data = r.extracted_data || {};
-    const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
-    if (!dateStr) return null;
-    const d = new Date(dateStr);
-    return isNaN(d.getTime()) ? null : d;
-  };
+  const getRecordDate = getRecordDateObj;
 
   const availableYears = useMemo(() => {
     const years = new Set();

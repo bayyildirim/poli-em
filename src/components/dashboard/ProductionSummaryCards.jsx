@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { FileText, TrendingUp, Loader2 } from 'lucide-react';
+import { getRecordDateObj } from '@/lib/utils';
 
 export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim, mask, loading }) {
   const navigate = useNavigate();
@@ -18,13 +19,13 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
   const currentYear = istanbulToday.year;
 
   const getRecordDateStr = (r) => {
-    const data = r.extracted_data || {};
-    const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
-    if (!dateStr) return null;
-    // dateStr "YYYY-MM-DD" formatında — doğrudan string olarak karşılaştır
-    const match = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!match) return null;
-    return { year: parseInt(match[1]), month: parseInt(match[2]) - 1, day: parseInt(match[3]), str: `${match[1]}-${match[2]}-${match[3]}` };
+    const d = getRecordDateObj(r);
+    if (!d) return null;
+    const year = d.getFullYear();
+    const month = d.getMonth();
+    const day = d.getDate();
+    const str = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return { year, month, day, str };
   };
 
   const stats = useMemo(() => {

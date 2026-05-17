@@ -19,6 +19,7 @@ import StatusChangeAnalytics from '@/components/dashboard/StatusChangeAnalytics'
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
+import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 
 
 
@@ -331,21 +332,7 @@ export default function Dashboard() {
     return CORE_MAIN_TYPES.includes(mainTypeName) ? mainTypeName : null;
   };
 
-  // Convert record's brüt_prim to TRY using kur (for EUR policies)
-  // If policy is cancelled (iptal), make the premium negative
-  const getPrimTRY = (r) => {
-    const data = r.extracted_data || {};
-    let prim = 0;
-    if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
-    else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
-    const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
-    const result = prim * kur;
-    const zeyilStatus = String(data['police_zeyil_adi'] || '').toLocaleLowerCase('tr-TR');
-    if (zeyilStatus.includes('iptal')) {
-      return -Math.abs(result);
-    }
-    return result;
-  };
+
 
   const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
 
@@ -358,13 +345,7 @@ export default function Dashboard() {
 
   const MONTHS_TR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
-  const getRecordDate = (r) => {
-    const data = r.extracted_data || {};
-    const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
-    if (!dateStr) return null;
-    const d = new Date(dateStr);
-    return isNaN(d.getTime()) ? null : d;
-  };
+  const getRecordDate = getRecordDateObj;
 
   const completedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'completed'), [filteredRecords]);
   const pendingRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing'), [filteredRecords]);

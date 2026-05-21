@@ -16,10 +16,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'prim_tutarı', label: 'Prim Tutarı', type: 'currency', extraction_hint: 'Sigorta primi tutarı. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al. Belgede net bir prim tutarı yoksa KESİNLİKLE uydurma değer üretme, 0 (sıfır) döndür.', is_required: false },
   { key: 'para_birimi', label: 'Para Birimi', type: 'text', extraction_hint: 'Poliçenin para birimi kodu (TRY, EUR, USD vb.). Eğer belirtilmemişse TRY yaz.', is_required: true },
   { key: 'kur', label: 'Kur', type: 'number', extraction_hint: 'Poliçede yazılı döviz kuru. 1 EUR = 38.50 TL ise 38.50 yaz. TRY ise 1 yaz.', is_required: true },
-  { key: 'muafiyet', label: 'Muafiyet', type: 'text', extraction_hint: 'Poliçedeki TÜM muafiyet bilgilerini DETAYLI ve TAM METİN olarak çıkar. "Muafiyet", "Muafiyetler", "Tenzili Muafiyet" başlıklarındaki tüm oranları, tutarları, koşulları ve istisnaları listele. KRİTİK: Maddeleri KISALTMA, ÖZETLEME veya kendi cümlenle yazma — PDF\'deki orijinal metni AYNEN ve TAM olarak al. Her muafiyet kalemini ayrı satırda yaz. Örn: "- Yangın muafiyeti: %2 (min 5.000 TL)\n- Sel/su baskını: %20\n- Deprem: %2". Yoksa null döndür.', is_required: false },
-  { key: 'ozel_sartlar', label: 'Özel Şartlar', type: 'text', extraction_hint: 'Poliçedeki TÜM özel şartları, ek klozları, kısıtlamaları DETAYLI ve TAM METİN olarak çıkar. "Özel Şartlar", "Ek Şartlar", "Klozlar" başlıklarındaki maddeleri tamamını yaz. Madde numarası veya başlığı olmasa bile altındaki düz metinleri (örneğin "Araç ruhsatının tüzel kişiliğe ait olması durumunda..." gibi önemli kısıtlamaları) mutlaka al. Her maddeyi ayrı satırda listele. KRİTİK: Maddeleri KISALTMA, ÖZETLEME veya kendi cümlenle yazma — PDF\'deki orijinal metni AYNEN ve TAM olarak al. Yoksa null döndür.', is_required: false },
-  { key: 'teminatlar', label: 'Teminatlar', type: 'text', extraction_hint: 'Poliçedeki TÜM teminat kalemlerini, limitlerini, tutarlarını ve kapsamlarını DETAYLI ve TAM METİN olarak çıkar. "Teminatlar", "Teminat Tablosu", "Sigorta Bedeli" başlıklarındaki her kalemi ayrı satırda yaz. KRİTİK: Maddeleri KISALTMA, ÖZETLEME veya kendi cümlenle yazma — PDF\'deki orijinal metni AYNEN ve TAM olarak al. Tablo formatı varsa her satırı dahil et. Yoksa null döndür.', is_required: false },
-  { key: 'indirimler', label: 'İndirimler / Süprimler', type: 'text', extraction_hint: 'Poliçedeki TÜM indirim ve süprim bilgilerini DETAYLI çıkar. "Hasarsızlık İndirimi", "Erken Ödeme İndirimi", "Süprim", "İndirim", "Kampanya" başlıklarındaki tüm kalemleri oranları ve tutarlarıyla listele. Örn: "- Hasarsızlık İndirimi: %30 (-2.500 TL)\n- Süprim: %15 (+1.200 TL)". Yoksa null döndür.', is_required: false }
+  { key: 'indirimler', label: 'İndirimler / Süprimler', type: 'text', extraction_hint: 'Varsa hasarsızlık indirimi veya süprim yüzdesi kısaca yaz. Yoksa null döndür.', is_required: false }
 ];
 
 const POLICY_NUMBER_KEYS = ['police_no', 'yenileme_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
@@ -868,18 +865,7 @@ Kurallar:
         combinedResponseProperties.kur = { type: 'number', description: 'Döviz kuru' };
       }
 
-      // AI Insights alanlarını ekle — her madde için { text, quote } yapısı: text=özet, quote=PDF'ten BİREBİR alıntı (arama için)
-      const insightItemSchema = {
-        type: 'object',
-        properties: {
-          text: { type: 'string', description: 'Türkçe özet/yorum (kullanıcıya gösterilecek metin)' },
-          quote: { type: 'string', description: 'PDF\'te BİREBİR geçen 3-15 kelimelik kısa bir cümle veya ifade. Bu metni PDF\'te Ctrl+F ile aratınca BULUNABİLİR olmalı. Kelime kelime PDF\'ten kopyala — özetleme yapma. Eğer maddenin PDF\'te birebir karşılığı yoksa boş string döndür.' }
-        },
-        required: ['text']
-      };
-      combinedResponseProperties._ai_warnings = { type: 'array', items: insightItemSchema, description: 'Poliçedeki uyarılar: muafiyet detayları, eksik/tutarsız bilgiler, dikkat gerektiren maddeler. Her madde için PDF\'ten birebir kısa bir alıntı (quote) ekle.' };
-      combinedResponseProperties._ai_info = { type: 'array', items: insightItemSchema, description: 'Bilgilendirme: genel değerlendirme, öne çıkan bilgiler, poliçe kapsamı özeti. Her madde için PDF\'ten birebir kısa bir alıntı (quote) ekle.' };
-      combinedResponseProperties._ai_ok = { type: 'array', items: insightItemSchema, description: 'Olumlu bulgular: eksiksiz ve tutarlı veriler, iyi kapsam. Her madde için PDF\'ten birebir kısa bir alıntı (quote) ekle.' };
+      // AI Insights kaldırıldı — kredi tasarrufu için
 
       console.log('[COMBINED] Tek LLM çağrısı: tespit + çıkarım + AI insights, alan sayısı:', Object.keys(combinedResponseProperties).length);
 
@@ -916,19 +902,10 @@ Kurallar:
       delete extractionData.policy_type_name;
       delete extractionData.document_title;
 
-      // AI Insights'ı ayır ve _ai_insights olarak sakla
-      const aiInsights = {
-        warnings: extractionData._ai_warnings || [],
-        info: extractionData._ai_info || [],
-        ok: extractionData._ai_ok || [],
-        muafiyet: extractionData.muafiyet || '',
-        ozel_sartlar: extractionData.ozel_sartlar || '',
-        teminatlar: extractionData.teminatlar || ''
-      };
+      // AI Insights kaldırıldı
       delete extractionData._ai_warnings;
       delete extractionData._ai_info;
       delete extractionData._ai_ok;
-      extractionData._ai_insights = aiInsights;
 
       // Resolve company
       if (detectionResult.company_id) {
@@ -1626,18 +1603,7 @@ Kurallar:
       responseProperties.description = { type: 'string', description: 'Başlık alanında gerçekten yazan metin; başlıkta olmayan hiçbir ek ibare eklenmez' };
     }
 
-    // AI Insights alanlarını standart akışa da ekle — her madde için { text, quote } yapısı
-    const stdInsightItemSchema = {
-      type: 'object',
-      properties: {
-        text: { type: 'string', description: 'Türkçe özet/yorum (kullanıcıya gösterilecek metin)' },
-        quote: { type: 'string', description: 'PDF\'te BİREBİR geçen 3-15 kelimelik kısa bir cümle veya ifade. Bu metni PDF\'te Ctrl+F ile aratınca BULUNABİLİR olmalı. Kelime kelime PDF\'ten kopyala — özetleme yapma. Eğer maddenin PDF\'te birebir karşılığı yoksa boş string döndür.' }
-      },
-      required: ['text']
-    };
-    responseProperties._ai_warnings = { type: 'array', items: stdInsightItemSchema, description: 'Poliçedeki uyarılar. Her madde için PDF\'ten birebir kısa bir alıntı (quote) ekle.' };
-    responseProperties._ai_info = { type: 'array', items: stdInsightItemSchema, description: 'Bilgilendirme. Her madde için PDF\'ten birebir kısa bir alıntı (quote) ekle.' };
-    responseProperties._ai_ok = { type: 'array', items: stdInsightItemSchema, description: 'Olumlu bulgular. Her madde için PDF\'ten birebir kısa bir alıntı (quote) ekle.' };
+    // AI Insights kaldırıldı — kredi tasarrufu için
 
     console.log('[SCHEMA] Extracted fields:', Object.keys(properties).length, 'Properties:', Object.keys(responseProperties).length);
 
@@ -1660,23 +1626,13 @@ Kurallar:
       throw new Error('LLM veri çıkaramadı - boş yanıt döndü');
     }
 
-    // AI Insights'ı ayır
-    const stdAiInsights = {
-      warnings: fixedResult._ai_warnings || [],
-      info: fixedResult._ai_info || [],
-      ok: fixedResult._ai_ok || [],
-      muafiyet: fixedResult.muafiyet || existingData.muafiyet || '',
-      ozel_sartlar: fixedResult.ozel_sartlar || existingData.ozel_sartlar || '',
-      teminatlar: fixedResult.teminatlar || existingData.teminatlar || ''
-    };
     delete fixedResult._ai_warnings;
     delete fixedResult._ai_info;
     delete fixedResult._ai_ok;
 
     const mergedData = {
       ...existingData,
-      ...fixedResult,
-      _ai_insights: stdAiInsights
+      ...fixedResult
     };
     
     console.log('[MERGED DATA]', JSON.stringify(mergedData));

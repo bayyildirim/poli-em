@@ -652,8 +652,7 @@ export default function Policies() {
     return { ids: new Set([filterType]), names: new Set(), isEmpty: false };
   })();
 
-  const allFilteredAndSorted = records
-    .filter(r => {
+  const recordsWithoutStatusFilter = records.filter(r => {
       // Arama filtresi
       if (search.trim()) {
         const q = search.trim().toLocaleLowerCase('tr-TR');
@@ -690,16 +689,6 @@ export default function Policies() {
           if (!idMatch && !nameMatch) return false;
         }
       }
-      if (filterStatus === 'all' && r.extraction_status === 'duplicate') return false;
-      if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
-      if (filterStatus === 'incomplete' && r.extraction_status === 'duplicate') return false;
-      if (filterStatus === 'retryable') {
-        if (processingIds.has(r.id)) return false;
-        if (['failed', 'processing'].includes(r.extraction_status)) { /* keep */ }
-        else if (r.extraction_status === 'completed' && hasEmptyColumns(r)) { /* keep */ }
-        else return false;
-      }
-      if (filterStatus !== 'all' && filterStatus !== 'incomplete' && filterStatus !== 'retryable' && r.extraction_status !== filterStatus) return false;
       if (filterDocumentType !== 'all') {
         const documentTypeVal = String(r.document_type || '').trim();
         if (filterDocumentType === '__empty__') {
@@ -754,6 +743,21 @@ export default function Policies() {
         if (filterStartDate && localDateStr < filterStartDate) return false;
         if (filterEndDate && localDateStr > filterEndDate) return false;
       }
+      return true;
+  });
+
+  const allFilteredAndSorted = recordsWithoutStatusFilter
+    .filter(r => {
+      if (filterStatus === 'all' && r.extraction_status === 'duplicate') return false;
+      if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
+      if (filterStatus === 'incomplete' && r.extraction_status === 'duplicate') return false;
+      if (filterStatus === 'retryable') {
+        if (processingIds.has(r.id)) return false;
+        if (['failed', 'processing'].includes(r.extraction_status)) { /* keep */ }
+        else if (r.extraction_status === 'completed' && hasEmptyColumns(r)) { /* keep */ }
+        else return false;
+      }
+      if (filterStatus !== 'all' && filterStatus !== 'incomplete' && filterStatus !== 'retryable' && r.extraction_status !== filterStatus) return false;
       return true;
     })
     .sort((a, b) => {
@@ -950,13 +954,13 @@ export default function Policies() {
   };
 
   const statusCounts = {
-    completed: allFilteredAndSorted.filter(r => r.extraction_status === 'completed').length,
-    pending: allFilteredAndSorted.filter(r => r.extraction_status === 'pending').length,
-    processing: allFilteredAndSorted.filter(r => r.extraction_status === 'processing').length,
-    failed: allFilteredAndSorted.filter(r => r.extraction_status === 'failed').length,
-    pending_template: allFilteredAndSorted.filter(r => r.extraction_status === 'pending_template').length,
-    pending_type: allFilteredAndSorted.filter(r => r.extraction_status === 'pending_type').length,
-    incomplete: allFilteredAndSorted.filter(r => r.extraction_status !== 'completed').length,
+    completed: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'completed').length,
+    pending: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'pending').length,
+    processing: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'processing').length,
+    failed: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'failed').length,
+    pending_template: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'pending_template').length,
+    pending_type: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'pending_type').length,
+    incomplete: recordsWithoutStatusFilter.filter(r => r.extraction_status !== 'completed' && r.extraction_status !== 'duplicate').length,
   };
 
   const handlePullRefresh = async () => {

@@ -157,9 +157,9 @@ export default function Policies() {
     try {
       const [u, b, c, pt, r] = await Promise.all([
         base44.auth.me(),
-        base44.entities.Branch.list(),
-        base44.entities.Company.list(),
-        base44.entities.PolicyType.list(),
+        base44.entities.Branch.list(null, 1000),
+        base44.entities.Company.list(null, 1000),
+        base44.entities.PolicyType.list(null, 1000),
         loadAllPolicyRecords(),
       ]);
       setUser(u);

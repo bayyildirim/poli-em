@@ -368,6 +368,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           typePrefix = typeStr.split(' ')[0].replace(/[^A-Z0-9]/g, '').substring(0, 10);
         }
 
+        basePrefix = basePrefix || 'SBL';
         const parts = [basePrefix];
         if (typePrefix) parts.push(typePrefix);
         if (isZeyilValue) parts.push('ZEYIL');

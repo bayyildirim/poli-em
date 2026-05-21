@@ -162,8 +162,8 @@ const getReferenceData = async (base44, forceRefresh = false) => {
   }
 
   const [companies, policyTypes, userSettings] = await Promise.all([
-    withRateLimitRetry(() => base44.asServiceRole.entities.Company.list()),
-    withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.list()),
+    withRateLimitRetry(() => base44.asServiceRole.entities.Company.list(null, 1000)),
+    withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.list(null, 1000)),
     withRateLimitRetry(() => base44.asServiceRole.entities.UserSettings.filter({ page: 'companies' }))
   ]);
 
@@ -545,7 +545,13 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
   let hasMatchingTemplate = false;
   let matchingTemplateNum = null;
   let bestSim = 0;
+  
+  const currentDocType = isZeyilDoc ? 'Zeyil' : 'Poliçe';
+  
   for (const tmpl of templates) {
+    const tmplDocType = tmpl.document_type || (isDefinitelyPolice(normalizeText(tmpl.extracted_data?.police_zeyil_adi || 'Poliçe')) ? 'Poliçe' : 'Zeyil');
+    if (tmplDocType !== currentDocType) continue;
+    
     const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
     if (!tmplTitle || !finalTitleNorm) continue;
     const sim = computeTitleSimilarity(finalTitleNorm, tmplTitle);
@@ -952,7 +958,12 @@ Kurallar:
         }, null, 100));
         
         let bestSimilarity = 0;
+        const currentDocType = isDefinitelyPolice(normalizeText(extractionData.police_zeyil_adi || detectionResult?.document_title || record.extracted_data?.police_zeyil_adi || 'Poliçe')) ? 'Poliçe' : 'Zeyil';
+        
         for (const tmpl of templates) {
+          const tmplDocType = tmpl.document_type || (isDefinitelyPolice(normalizeText(tmpl.extracted_data?.police_zeyil_adi || 'Poliçe')) ? 'Poliçe' : 'Zeyil');
+          if (tmplDocType !== currentDocType) continue;
+          
           const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
           if (!tmplTitle || !detectedTitleNorm) continue;
           const sim = computeTitleSimilarity(detectedTitleNorm, tmplTitle);
@@ -1325,7 +1336,12 @@ Kurallar:
       }, null, 100));
       
       let bestFRSim = 0;
+      const currentDocType = isDefinitelyPolice(normalizeText(existingData.police_zeyil_adi || currentDescription || 'Poliçe')) ? 'Poliçe' : 'Zeyil';
+      
       for (const tmpl of templates) {
+        const tmplDocType = tmpl.document_type || (isDefinitelyPolice(normalizeText(tmpl.extracted_data?.police_zeyil_adi || 'Poliçe')) ? 'Poliçe' : 'Zeyil');
+        if (tmplDocType !== currentDocType) continue;
+        
         const tmplTitle = normalizeText(tmpl.extracted_data?.description || '');
         if (!tmplTitle || !detectedTitleNorm) continue;
         const sim = computeTitleSimilarity(detectedTitleNorm, tmplTitle);

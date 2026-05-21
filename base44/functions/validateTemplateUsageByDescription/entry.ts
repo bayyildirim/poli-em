@@ -27,7 +27,8 @@ Deno.serve(async (req) => {
 
         const description = String(record.extracted_data.description).trim().toLowerCase('tr-TR');
         const companyId = record.company_id;
-        const key = `${companyId}|${description}`;
+        const documentType = record.document_type || (String(record.extracted_data.police_zeyil_adi || '').trim().toLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : 'Zeyil');
+        const key = `${companyId}|${description}|${documentType}`;
 
         if (!groupByCompanyDesc.has(key)) {
           groupByCompanyDesc.set(key, {

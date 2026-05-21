@@ -27,8 +27,9 @@ Deno.serve(async (req) => {
 
         const description = String(record.extracted_data.description).trim().toLowerCase('tr-TR');
         const companyId = record.company_id;
-        const documentType = record.document_type || (String(record.extracted_data.police_zeyil_adi || '').trim().toLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : 'Zeyil');
-        const key = `${companyId}|${description}|${documentType}`;
+        // Şablonun Zeyil mi Poliçe mi olduğunu belirle (kayıt hatalı eşleşmiş olsa bile)
+        const templateDocType = record.used_template_number.includes('-ZEYIL-') ? 'Zeyil' : 'Poliçe';
+        const key = `${companyId}|${description}|${templateDocType}`;
 
         if (!groupByCompanyDesc.has(key)) {
           groupByCompanyDesc.set(key, {

@@ -144,7 +144,7 @@ const referenceCache = {
   policyTypes: null
 };
 
-const MAX_CONCURRENT_EXTRACTIONS = 2; // Rate limit (429) hatalarını ve bekleme süresini azaltmak için eşzamanlı işlem limitini düşürdük
+const MAX_CONCURRENT_EXTRACTIONS = 1; // Rate limit (429) hatalarını engellemek için tek seferde tek extraction
 
 const getReferenceData = async (base44, forceRefresh = false) => {
   const now = Date.now();
@@ -478,7 +478,7 @@ const isRateLimitError = (error) => {
   return error?.status === 429 || message.includes('rate limit') || message.includes('too many requests');
 };
 
-const withRateLimitRetry = async (operation, maxAttempts = 8) => {
+const withRateLimitRetry = async (operation, maxAttempts = 10) => {
   let lastError;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -489,7 +489,9 @@ const withRateLimitRetry = async (operation, maxAttempts = 8) => {
       if (!isRateLimitError(error) || attempt === maxAttempts - 1) {
         throw error;
       }
-      await wait(2000 * (attempt + 1) + Math.random() * 1000);
+      // Üstel geri çekilme: 3sn, 6sn, 12sn, 24sn... max ~60sn
+      const delay = Math.min(60000, 3000 * Math.pow(2, attempt)) + Math.random() * 2000;
+      await wait(delay);
     }
   }
 

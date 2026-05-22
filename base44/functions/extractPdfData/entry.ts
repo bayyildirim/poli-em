@@ -240,8 +240,7 @@ const getExistingFieldValue = (data = {}, key) => {
   return undefined;
 };
 
-// Post-processing: Poliçe numarasını temizle (boşluk, tire, gereksiz karakterleri kaldır)
-// Post-processing: Bozuk Türkçe karakterleri düzelt (PDF encoding sorunları)
+// Bozuk Türkçe karakterleri düzelt
 const fixTurkishEncoding = (value) => {
   if (!value || typeof value !== 'string') return value;
   // Common mojibake patterns for Turkish characters in PDF extraction
@@ -305,7 +304,6 @@ const fixTurkishEncoding = (value) => {
   return result;
 };
 
-// Recursively fix Turkish encoding in all string values of an object
 const fixTurkishEncodingDeep = (obj) => {
   if (!obj || typeof obj !== 'object') return obj;
   const result = Array.isArray(obj) ? [...obj] : { ...obj };
@@ -456,24 +454,25 @@ const fetchExchangeRate = async (base44, currency) => {
   return null;
 };
 
-const isTemporaryExtractionError = (message = '') => {
-  const normalized = String(message).toLowerCase();
-  return normalized.includes('rate limit')
-    || normalized.includes('too many requests')
-    || normalized.includes('502')
-    || normalized.includes('503')
-    || normalized.includes('504')
-    || normalized.includes('bad gateway')
-    || normalized.includes('gateway')
-    || normalized.includes('timeout')
-    || normalized.includes('timed out')
-    || normalized.includes('econnreset')
-    || normalized.includes('etimedout')
-    || normalized.includes('socket hang up')
-    || normalized.includes('network');
-};
+const isTemporaryExtractionError = (message = '') => /rate limit|too many requests|502|503|504|bad gateway|gateway|timeout|timed out|econnreset|etimedout|socket hang up|network/i.test(String(message));
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+// 504/timeout hatalarında LLM çağrısını tekrarlar (max 3). Başarısız çağrılar kredi yakmaz.
+const invokeLLMWithRetry = async (base44, params, maxAttempts = 3) => {
+  let lastError;
+  for (let i = 0; i < maxAttempts; i++) {
+    try { return await base44.asServiceRole.integrations.Core.InvokeLLM(params); } catch (e) {
+      lastError = e;
+      const m = String(e?.message || '').toLowerCase();
+      if (!/504|502|503|gateway|timeout|timed out|econnreset/.test(m) || i === maxAttempts - 1) throw e;
+      console.warn(`[LLM RETRY] ${i + 1}/${maxAttempts}: ${e.message}`);
+      await wait(3000 + i * 2000);
+    }
+  }
+  throw lastError;
+};
+
 const isRateLimitError = (error) => {
   const message = String(error?.message || '').toLowerCase();
   return error?.status === 429 || message.includes('rate limit') || message.includes('too many requests');
@@ -912,14 +911,11 @@ Kurallar:
 
       console.log('[COMBINED] Tek LLM çağrısı: tespit + çıkarım + AI insights, alan sayısı:', Object.keys(combinedResponseProperties).length);
 
-      const combinedResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
+      const combinedResult = await invokeLLMWithRetry(base44, {
         prompt: combinedPrompt,
         file_urls: [file_url],
-        model: 'gemini_3_flash', // GPT'ye göre ~3-4 kat daha hızlıdır
-        response_json_schema: {
-          type: 'object',
-          properties: combinedResponseProperties
-        }
+        model: 'gemini_3_flash',
+        response_json_schema: { type: 'object', properties: combinedResponseProperties }
       });
 
       if (!combinedResult) {
@@ -1652,14 +1648,11 @@ Kurallar:
 
     console.log('[SCHEMA] Extracted fields:', Object.keys(properties).length, 'Properties:', Object.keys(responseProperties).length);
 
-    const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
+    const result = await invokeLLMWithRetry(base44, {
       prompt,
       file_urls: [file_url],
-      model: 'gemini_3_flash', // GPT'ye göre ~3-4 kat daha hızlıdır
-      response_json_schema: {
-        type: 'object',
-        properties: responseProperties
-      }
+      model: 'gemini_3_flash',
+      response_json_schema: { type: 'object', properties: responseProperties }
     });
 
     // Fix Turkish encoding issues from PDF extraction

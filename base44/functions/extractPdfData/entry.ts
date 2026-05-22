@@ -410,27 +410,48 @@ const normalizeExistingExtractedData = (data = {}) => {
 };
 
 // Post-processing: Döviz kuru eksikse (TRY dışı para birimi, kur 1 veya null) güncel kuru internetten çek.
+const EXCHANGE_RATE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const exchangeRateMemoryCache = {};
+
 const fetchExchangeRate = async (base44, currency) => {
   if (!currency || currency.toUpperCase() === 'TRY') return null;
+  const cur = currency.toUpperCase();
+  const settingKey = `exchange_rate_${cur}`;
+  const now = Date.now();
+  const mem = exchangeRateMemoryCache[cur];
+  if (mem && (now - mem.fetchedAt) < EXCHANGE_RATE_CACHE_TTL_MS) return mem.rate;
   try {
+    const existing = await withRateLimitRetry(() => base44.asServiceRole.entities.AppSettings.filter({ key: settingKey }, null, 1));
+    if (existing && existing.length > 0) {
+      const parsed = JSON.parse(existing[0].value || '{}');
+      if (parsed.rate && parsed.fetchedAt && (now - parsed.fetchedAt) < EXCHANGE_RATE_CACHE_TTL_MS) {
+        exchangeRateMemoryCache[cur] = { rate: parsed.rate, fetchedAt: parsed.fetchedAt };
+        console.log(`[EXCHANGE RATE CACHE HIT] ${cur} → ${parsed.rate} TRY`);
+        return parsed.rate;
+      }
+    }
     const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
-      prompt: `Bugün 1 ${currency.toUpperCase()} kaç TRY? Sadece sayısal değeri döndür, başka bir şey yazma. Örn: 38.50`,
+      prompt: `Bugün 1 ${cur} kaç TRY? Sadece sayısal değeri döndür. Örn: 38.50`,
       add_context_from_internet: true,
-      response_json_schema: {
-        type: 'object',
-        properties: {
-          rate: { type: 'number', description: 'Döviz kuru (1 döviz = ? TRY)' }
-        }
-      },
+      response_json_schema: { type: 'object', properties: { rate: { type: 'number' } } },
       model: 'gemini_3_flash'
     });
     const rate = result?.rate;
     if (rate && typeof rate === 'number' && rate > 1) {
-      console.log(`[EXCHANGE RATE] ${currency} → ${rate} TRY`);
+      console.log(`[EXCHANGE RATE FETCH] ${cur} → ${rate} TRY (LLM)`);
+      const cacheValue = JSON.stringify({ rate, fetchedAt: now });
+      try {
+        if (existing && existing.length > 0) {
+          await withRateLimitRetry(() => base44.asServiceRole.entities.AppSettings.update(existing[0].id, { value: cacheValue }));
+        } else {
+          await withRateLimitRetry(() => base44.asServiceRole.entities.AppSettings.create({ key: settingKey, value: cacheValue }));
+        }
+      } catch (e) { console.warn(`[EXCHANGE RATE CACHE WRITE]`, e.message); }
+      exchangeRateMemoryCache[cur] = { rate, fetchedAt: now };
       return rate;
     }
   } catch (e) {
-    console.warn(`[EXCHANGE RATE] ${currency} kuru alınamadı:`, e.message);
+    console.warn(`[EXCHANGE RATE] ${cur} kuru alınamadı:`, e.message);
   }
   return null;
 };

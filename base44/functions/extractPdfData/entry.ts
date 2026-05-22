@@ -712,8 +712,8 @@ Deno.serve(async (req) => {
 
     if (isStaleRerun(record, rerun_batch_id)) return Response.json({ skipped: true, stale: true, record_id });
 
-    // 🛡️ FAST-SKIP: Kayıt zaten tamsa LLM çağırma. Timeout retry döngüsünü engeller.
-    if (!force_extract && !force_reextract_all && !rerun_batch_id && record.company_id && record.policy_type_id) {
+    // 🛡️ FAST-SKIP: Kayıt zaten tamsa LLM çağırma. Sadece 'pending' durumda devreye girer.
+    if (!force_extract && !force_reextract_all && !rerun_batch_id && record.company_id && record.policy_type_id && record.extraction_status === 'pending') {
       const ex = record.extracted_data || {};
       const cn = String(record.company_name || '').toLocaleLowerCase('tr-TR');
       const tn = String(record.policy_type_name || '').toLocaleLowerCase('tr-TR');
@@ -722,8 +722,11 @@ Deno.serve(async (req) => {
       const isZG = record.document_type === 'Zeyil' && (!rzt || rzt.toLocaleLowerCase('tr-TR') === 'zeyil');
       const ok = hasMeaningfulValue(getExistingFieldValue(ex, 'police_no')) && hasMeaningfulValue(getExistingFieldValue(ex, 'adi_soyadi')) && hasMeaningfulValue(getExistingFieldValue(ex, 'tanzim_tarihi')) && hasMeaningfulValue(getExistingFieldValue(ex, 'brüt_prim')) && hasMeaningfulValue(ex.description) && hasMeaningfulValue(ex.police_zeyil_adi) && hasMeaningfulValue(ex.para_birimi);
       if (ok && !isAS && !isZG) {
-        console.log(`[FAST-SKIP] ${record_id}`);
-        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, { extraction_status: record.used_template_number ? 'completed' : 'pending_template', extraction_error: record.used_template_number ? null : 'Şablon eşleşmesi bekleniyor.' }));
+        const newStatus = record.used_template_number ? 'completed' : 'pending_template';
+        const newError = record.used_template_number ? null : 'Şablon eşleşmesi bekleniyor.';
+        console.log(`[FAST-SKIP] ${record_id} → ${newStatus}`);
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, { extraction_status: newStatus, extraction_error: newError }));
+        await processNextPendingRecord(base44, record_id).catch(() => {});
         return Response.json({ success: true, skipped: true, fast_skip: true });
       }
     }
@@ -734,12 +737,7 @@ Deno.serve(async (req) => {
       }));
     }
 
-    let policyType;
-     let company;
-     let fields = [];
-     let detectionResult = null;
-     let matchedTemplate = null;
-
+    let policyType, company, fields = [], detectionResult = null, matchedTemplate = null;
     const referenceData = await getReferenceData(base44);
     const companies = Array.isArray(referenceData.companies) ? referenceData.companies : [];
     const allPolicyTypes = Array.isArray(referenceData.policyTypes) ? referenceData.policyTypes : [];

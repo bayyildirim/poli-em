@@ -710,13 +710,22 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'İşlem yapılacak kayıt artık sistemde yok.' }, { status: 404 });
     }
 
-    if (isStaleRerun(record, rerun_batch_id)) {
-      return Response.json({
-        skipped: true,
-        stale: true,
-        record_id,
-        message: 'Eski toplu yeniden çalıştırma isteği geçersiz kaldı.'
-      });
+    if (isStaleRerun(record, rerun_batch_id)) return Response.json({ skipped: true, stale: true, record_id });
+
+    // 🛡️ FAST-SKIP: Kayıt zaten tamsa LLM çağırma. Timeout retry döngüsünü engeller.
+    if (!force_extract && !force_reextract_all && !rerun_batch_id && record.company_id && record.policy_type_id) {
+      const ex = record.extracted_data || {};
+      const cn = String(record.company_name || '').toLocaleLowerCase('tr-TR');
+      const tn = String(record.policy_type_name || '').toLocaleLowerCase('tr-TR');
+      const isAS = cn.includes('allianz') && (tn.includes('sağlık') || tn.includes('saglik') || tn.includes('tamamlay'));
+      const rzt = String(record.zeyil_type || '').trim();
+      const isZG = record.document_type === 'Zeyil' && (!rzt || rzt.toLocaleLowerCase('tr-TR') === 'zeyil');
+      const ok = hasMeaningfulValue(getExistingFieldValue(ex, 'police_no')) && hasMeaningfulValue(getExistingFieldValue(ex, 'adi_soyadi')) && hasMeaningfulValue(getExistingFieldValue(ex, 'tanzim_tarihi')) && hasMeaningfulValue(getExistingFieldValue(ex, 'brüt_prim')) && hasMeaningfulValue(ex.description) && hasMeaningfulValue(ex.police_zeyil_adi) && hasMeaningfulValue(ex.para_birimi);
+      if (ok && !isAS && !isZG) {
+        console.log(`[FAST-SKIP] ${record_id}`);
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, { extraction_status: record.used_template_number ? 'completed' : 'pending_template', extraction_error: record.used_template_number ? null : 'Şablon eşleşmesi bekleniyor.' }));
+        return Response.json({ success: true, skipped: true, fast_skip: true });
+      }
     }
 
     if (record.extraction_status !== 'processing') {

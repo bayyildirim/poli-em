@@ -11,9 +11,9 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'plaka', label: 'Plaka', type: 'text', extraction_hint: 'Araç plakası. Standart Türk plaka formatında döndür: "İL HARF SAYI" şeklinde, örn: "16 CDE 60", "34 ABC 123". Maskeleme yapma, PDF\'de ne yazıyorsa aynen al.', is_required: false },
   { key: 'arac_plaka', label: 'Araç Plakası', type: 'text', extraction_hint: 'Araç plakası. Standart Türk plaka formatında döndür: "İL HARF SAYI" şeklinde, örn: "16 CDE 60", "34 ABC 123". Maskeleme yapma, PDF\'de ne yazıyorsa aynen al.', is_required: false },
   { key: 'zeyil_no', label: 'Zeyil No', type: 'text', extraction_hint: 'Zeyilname numarası. Belgede "Zeyil No", "Zeyilname No", "Ek No", "Ek Belge No" gibi etiketlerde aranır. DİKKAT: "Ek Belge" ile "Ek Belge No" farklıdır, "Ek Belge No" değerini (genellikle daha küçük olan sayıyı) al. KRİTİK KURAL: Eğer belge bir POLİÇE değilse (yani iptal, zeyil, tecdit, plaka değişikliği, satış, daini mürtein vb. ise) zeyil_no KESİNLİKLE 0 olamaz, en az 1 olmalıdır. Belgede zeyil/iptal/değişiklik kelimesi geçiyorsa ve zeyil numarası bulamıyorsan null döndür — KESİNLİKLE 0 yazma. Sadece ana poliçelerde "0" yazılabilir veya boş bırakılır.', is_required: false },
-  { key: 'prim', label: 'Prim', type: 'currency', extraction_hint: 'Sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al. Belgede net bir prim tutarı yoksa (örneğin plaka değişikliği zeyillerinde) KESİNLİKLE uydurma değer üretme, 0 (sıfır) döndür.', is_required: false },
-  { key: 'brüt_prim', label: 'Brüt Prim', type: 'currency', extraction_hint: 'Brüt sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al. Belgede net bir prim tutarı yoksa (örneğin plaka değişikliği zeyillerinde) KESİNLİKLE uydurma değer üretme, 0 (sıfır) döndür.', is_required: false },
-  { key: 'prim_tutarı', label: 'Prim Tutarı', type: 'currency', extraction_hint: 'Sigorta primi tutarı. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al. Belgede net bir prim tutarı yoksa KESİNLİKLE uydurma değer üretme, 0 (sıfır) döndür.', is_required: false },
+  { key: 'prim', label: 'Prim', type: 'currency', extraction_hint: 'Sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al. Belgede net bir prim tutarı yoksa (örneğin plaka değişikliği zeyillerinde) KESİNLİKLE uydurma değer üretme, 0 (sıfır) döndür. ÇOK ÖNEMLİ: Eğer tablo satırında "İade Edilecek Prim", "İade Prim", "İade Edilen Prim", "Alacak Prim" gibi bir etiket varsa bu prim sigortalıya geri ödenecektir — değeri NEGATİF (eksi) olarak döndür (örn: 1076.47 yerine -1076.47).', is_required: false },
+  { key: 'brüt_prim', label: 'Brüt Prim', type: 'currency', extraction_hint: 'Brüt sigorta primi. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al. Belgede net bir prim tutarı yoksa (örneğin plaka değişikliği zeyillerinde) KESİNLİKLE uydurma değer üretme, 0 (sıfır) döndür. ÇOK ÖNEMLİ: Eğer tablo satırında "İade Edilecek Prim", "İade Prim", "İade Edilen Prim", "Alacak Prim" gibi bir etiket varsa bu prim sigortalıya geri ödenecektir — değeri NEGATİF (eksi) olarak döndür (örn: 1076.47 yerine -1076.47).', is_required: false },
+  { key: 'prim_tutarı', label: 'Prim Tutarı', type: 'currency', extraction_hint: 'Sigorta primi tutarı. Eğer "Poliçe Primi" ve "Zeyil Poliçe Primi" ayrı yazılıysa, zeyil poliçe primi değerini al. Belgede net bir prim tutarı yoksa KESİNLİKLE uydurma değer üretme, 0 (sıfır) döndür. ÇOK ÖNEMLİ: Eğer tablo satırında "İade Edilecek Prim", "İade Prim", "İade Edilen Prim", "Alacak Prim" gibi bir etiket varsa bu prim sigortalıya geri ödenecektir — değeri NEGATİF (eksi) olarak döndür (örn: 1076.47 yerine -1076.47).', is_required: false },
   { key: 'para_birimi', label: 'Para Birimi', type: 'text', extraction_hint: 'Poliçenin para birimi kodu (TRY, EUR, USD vb.). Eğer belirtilmemişse TRY yaz.', is_required: true },
   { key: 'kur', label: 'Kur', type: 'number', extraction_hint: 'Poliçede yazılı döviz kuru. 1 EUR = 38.50 TL ise 38.50 yaz. TRY ise 1 yaz.', is_required: true },
   { key: 'indirimler', label: 'İndirimler / Süprimler', type: 'text', extraction_hint: 'Varsa hasarsızlık indirimi veya süprim yüzdesi kısaca yaz. Yoksa null döndür.', is_required: false }
@@ -1164,6 +1164,10 @@ Kurallar:
         } else if (combHasTahakkuk) {
           combPrimFieldKeys.forEach(pk => { if (normalizedData[pk] && typeof normalizedData[pk] === 'number') normalizedData[pk] = Math.abs(normalizedData[pk]); });
         }
+        // İADE SENKRONİZASYONU: LLM bir prim alanını eksi döndürdüyse (örn: "İade Edilecek Prim"), tümünü eksi yap
+        if (combPrimFieldKeys.some(pk => typeof normalizedData[pk] === 'number' && normalizedData[pk] < 0)) {
+          combPrimFieldKeys.forEach(pk => { if (typeof normalizedData[pk] === 'number' && normalizedData[pk] > 0) normalizedData[pk] = -Math.abs(normalizedData[pk]); });
+        }
       }
 
       // Allianz sağlık özel kuralı
@@ -1828,11 +1832,11 @@ Kurallar:
           }
         });
       } else if (hasTahakkuk) {
-        primFieldKeys.forEach(pk => {
-          if (normalizedData[pk] && typeof normalizedData[pk] === 'number') {
-            normalizedData[pk] = Math.abs(normalizedData[pk]);
-          }
-        });
+        primFieldKeys.forEach(pk => { if (normalizedData[pk] && typeof normalizedData[pk] === 'number') normalizedData[pk] = Math.abs(normalizedData[pk]); });
+      }
+      // İADE SENKRONİZASYONU: bir prim eksi ise tümünü eksi yap (İade Edilecek Prim)
+      if (primFieldKeys.some(pk => typeof normalizedData[pk] === 'number' && normalizedData[pk] < 0)) {
+        primFieldKeys.forEach(pk => { if (typeof normalizedData[pk] === 'number' && normalizedData[pk] > 0) normalizedData[pk] = -Math.abs(normalizedData[pk]); });
       }
     }
 

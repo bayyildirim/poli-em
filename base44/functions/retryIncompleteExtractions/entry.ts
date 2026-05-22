@@ -1,15 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
-const isTemporaryExtractionError = (message = '') => {
-  const normalized = String(message).toLowerCase();
-  return normalized.includes('rate limit') || normalized.includes('too many requests') || normalized.includes('502') || normalized.includes('bad gateway') || normalized.includes('gateway');
-};
+const isTemporaryExtractionError = (message = '') => /rate limit|too many requests|502|503|504|bad gateway|gateway|timeout|timed out|econnreset|etimedout|socket hang up|network|status code 5\d\d/i.test(String(message));
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     
-    const failedRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'failed' }, null, 5);
+    const failedRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'failed' }, null, 50);
     const pendingRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, null, 10);
     const processingRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, null, 10);
 
@@ -42,7 +39,7 @@ Deno.serve(async (req) => {
 
     const recordsToRetry = Array.from(uniqueRecords.values())
       .sort((a, b) => new Date(a.updated_date || a.created_date || 0).getTime() - new Date(b.updated_date || b.created_date || 0).getTime())
-      .slice(0, 1);
+      .slice(0, 20);
     
     if (recordsToRetry.length === 0) {
       return Response.json({ message: "No incomplete records found." });

@@ -124,7 +124,7 @@ export default function Policies() {
   const [zeyilTypeGroups, setZeyilTypeGroups] = useState({});
   const [showTraining, setShowTraining] = useState(null);
   const [recordToDelete, setRecordToDelete] = useState(null);
-  const [pageSize, setPageSize] = useState(50);
+  const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [deletingSelected, setDeletingSelected] = useState(false);
@@ -1008,6 +1008,7 @@ export default function Policies() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value="10">10 kayıt</SelectItem>
               <SelectItem value="50">50 kayıt</SelectItem>
               <SelectItem value="100">100 kayıt</SelectItem>
               <SelectItem value="200">200 kayıt</SelectItem>

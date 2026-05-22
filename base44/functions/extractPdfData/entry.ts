@@ -437,7 +437,19 @@ const fetchExchangeRate = async (base44, currency) => {
 
 const isTemporaryExtractionError = (message = '') => {
   const normalized = String(message).toLowerCase();
-  return normalized.includes('rate limit') || normalized.includes('too many requests') || normalized.includes('502') || normalized.includes('bad gateway') || normalized.includes('gateway');
+  return normalized.includes('rate limit')
+    || normalized.includes('too many requests')
+    || normalized.includes('502')
+    || normalized.includes('503')
+    || normalized.includes('504')
+    || normalized.includes('bad gateway')
+    || normalized.includes('gateway')
+    || normalized.includes('timeout')
+    || normalized.includes('timed out')
+    || normalized.includes('econnreset')
+    || normalized.includes('etimedout')
+    || normalized.includes('socket hang up')
+    || normalized.includes('network');
 };
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));

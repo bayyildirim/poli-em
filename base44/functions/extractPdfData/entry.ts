@@ -726,7 +726,6 @@ Deno.serve(async (req) => {
         const newError = record.used_template_number ? null : 'Şablon eşleşmesi bekleniyor.';
         console.log(`[FAST-SKIP] ${record_id} → ${newStatus}`);
         await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, { extraction_status: newStatus, extraction_error: newError }));
-        await processNextPendingRecord(base44, record_id).catch(() => {});
         return Response.json({ success: true, skipped: true, fast_skip: true });
       }
     }

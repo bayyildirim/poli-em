@@ -521,6 +521,10 @@ const determineFinalStatus = async (base44, record, companyId, companyName, data
       const value = getExistingFieldValue(dataToSave, key);
       if (!hasMeaningfulValue(value)) missingRequired.push(key);
     }
+    // Zeyil belgelerinde zeyil türü (spesifik) zorunlu — "Zeyil" gibi genel değer yetersiz
+    if (!zeyilNorm || zeyilNorm === 'zeyil') {
+      missingRequired.push('zeyil_türü');
+    }
   }
 
   // Plaka kontrolünü poliçe türüne göre de kontrol et (sadece description ile değil)

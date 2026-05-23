@@ -1649,7 +1649,7 @@ export default function Policies() {
                 <th className="text-center py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-[10px] lg:text-[11px]" style={{ width: '7%' }} onClick={() => handleSort('created_date')}>
                   <div className="flex items-center justify-center gap-0.5">TARİH <SortIcon field="created_date" /></div>
                 </th>
-                <th className="py-1 px-1 md:py-3 md:px-3" style={{ width: '6%' }}></th>
+                <th className="py-1 px-1 md:py-3 md:px-3" style={{ width: '9%' }}></th>
               </tr>
             </thead>
             <tbody>

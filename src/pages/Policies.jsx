@@ -48,6 +48,7 @@ const DEFAULT_VISIBLE_COLUMNS = [
   'branch_name',
   'company_name',
   'policy_type_name',
+  { label: 'AÇIKLAMA', subColumns: ['description'] },
   { label: 'BELGE TÜRÜ', subColumns: ['document_type'] },
   { label: 'ZEYİL TÜRÜ', subColumns: ['zeyil_type'] },
   { label: 'TANZİM', subColumns: ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi'] },

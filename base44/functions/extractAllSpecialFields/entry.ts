@@ -8,7 +8,11 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { policy_record_id } = await req.json();
+    // Body'yi tek seferde oku (req.json iki kez çağrılamaz)
+    let body = {};
+    try { body = await req.json(); } catch (_) {}
+    const { policy_record_id, force } = body;
+    const forceRegenerate = force === true;
 
     if (!policy_record_id) {
       return Response.json({ error: 'policy_record_id gerekli' }, { status: 400 });
@@ -27,16 +31,14 @@ Deno.serve(async (req) => {
     }
 
     const existingData = record.extracted_data || {};
-    let body = {};
-    try { body = await req.json(); } catch (_) {}
-    const forceRegenerate = body.force === true;
 
     // Check which special fields already exist from extractPdfData
-    const hasTeminat = !!(existingData.teminatlar || existingData.teminat || existingData.teminat_bilgileri);
-    const hasMuafiyet = !!(existingData.muafiyet || existingData['muafi̇yet'] || existingData.muafiyetler);
-    const hasOzelSart = !!(existingData.ozel_sartlar || existingData['özel_şartlar'] || existingData['özel_sartlar']);
-    const hasIndirim = !!existingData.indirimler;
-    const hasSuggestions = Array.isArray(existingData._suggestions) && existingData._suggestions.length > 0;
+    // force=true ise mevcut alanları yokmuş gibi davran → LLM hepsini yeniden üretir
+    const hasTeminat = !forceRegenerate && !!(existingData.teminatlar || existingData.teminat || existingData.teminat_bilgileri);
+    const hasMuafiyet = !forceRegenerate && !!(existingData.muafiyet || existingData['muafi̇yet'] || existingData.muafiyetler);
+    const hasOzelSart = !forceRegenerate && !!(existingData.ozel_sartlar || existingData['özel_şartlar'] || existingData['özel_sartlar']);
+    const hasIndirim = !forceRegenerate && !!existingData.indirimler;
+    const hasSuggestions = !forceRegenerate && Array.isArray(existingData._suggestions) && existingData._suggestions.length > 0;
 
     const allFieldsExist = hasTeminat && hasMuafiyet && hasOzelSart && hasIndirim;
 

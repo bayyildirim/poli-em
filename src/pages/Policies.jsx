@@ -95,6 +95,7 @@ export default function Policies() {
       endDate: get('endDate', ''),
       folder: get('folder', 'all'),
       zeyilNo: get('zeyilNo', 'all'),
+      description: get('description', 'all'),
       dateField: get('dateField', 'created'),
       datePreset: get('datePreset', 'all'),
     };
@@ -136,6 +137,7 @@ export default function Policies() {
   const [filterEndDate, setFilterEndDate] = useState(initialFilters.endDate);
   const [filterFolder, setFilterFolder] = useState(initialFilters.folder || 'all');
   const [filterZeyilNo, setFilterZeyilNo] = useState(initialFilters.zeyilNo || 'all');
+  const [filterDescription, setFilterDescription] = useState(initialFilters.description || 'all');
   const [filterDatePreset, setFilterDatePreset] = useState(() => {
     if (initialFilters.datePreset && initialFilters.datePreset !== 'all') return initialFilters.datePreset;
     if (!initialFilters.startDate) return 'all';
@@ -716,6 +718,11 @@ export default function Policies() {
           if (zeyilNoVal !== '') return false;
         } else if (zeyilNoVal !== filterZeyilNo) return false;
       }
+      if (filterDescription !== 'all') {
+        const descVal = String(r.extracted_data?.description ?? '').trim();
+        if (filterDescription === '__empty__' && descVal !== '') return false;
+        if (filterDescription === '__filled__' && descVal === '') return false;
+      }
       if (filterAudit === 'suspicious_zeyil' && !suspiciousZeyilIds.has(r.id)) return false;
       // Yıl/Ay filtreleri HER ZAMAN tanzim tarihine göre çalışır
       if (filterYear !== 'all' || filterMonth !== 'all') {
@@ -802,6 +809,7 @@ export default function Policies() {
       documentType: filterDocumentType, zeyil: filterZeyil, audit: filterAudit,
       startDate: filterStartDate, endDate: filterEndDate, folder: filterFolder,
       zeyilNo: filterZeyilNo, dateField: filterDateField, datePreset: filterDatePreset,
+      description: filterDescription,
     };
     try { localStorage.setItem('policiesFilters', JSON.stringify(filterState)); } catch {}
 
@@ -820,15 +828,16 @@ export default function Policies() {
     if (filterEndDate) params.set('endDate', filterEndDate);
     if (filterFolder !== 'all') params.set('folder', filterFolder);
     if (filterZeyilNo !== 'all') params.set('zeyilNo', filterZeyilNo);
+    if (filterDescription !== 'all') params.set('description', filterDescription);
     if (filterDateField !== 'created') params.set('dateField', filterDateField);
     const qs = params.toString();
     const newUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
     window.history.replaceState(null, '', newUrl);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDatePreset]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDatePreset, filterDescription]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDescription]);
 
   // Sayfa değişince seçimleri temizle
   useEffect(() => {
@@ -1328,6 +1337,16 @@ export default function Policies() {
                 {availableZeyilNos.map(n => <SelectItem key={n} value={n}>{n}</SelectItem>)}
               </SelectContent>
             </Select>
+            <Select value={filterDescription} onValueChange={setFilterDescription}>
+              <SelectTrigger className="w-full md:w-36 h-8 md:h-9 text-xs md:text-sm">
+                <SelectValue placeholder="Açıklama" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Açıklamalar</SelectItem>
+                <SelectItem value="__filled__">Dolu Olanlar</SelectItem>
+                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
+              </SelectContent>
+            </Select>
             <Button
               variant="outline"
               size="sm"
@@ -1346,6 +1365,7 @@ export default function Policies() {
                 setFilterEndDate('');
                 setFilterFolder('all');
                 setFilterZeyilNo('all');
+                setFilterDescription('all');
                 setFilterDateField('created');
                 setFilterDatePreset('all');
               }}

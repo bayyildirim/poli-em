@@ -260,21 +260,43 @@ export default function AiInsightsPanel({ record, isTemplateMode = false, onReco
           if (section.id === 'ozel_sartlar') value = filterOzelSartlar(value);
           if (!value) return null;
 
-          // Değeri satırlara böl: önceki kompleks formatlamayı atla, sade liste yap
-          let lines = [];
-          if (typeof value === 'string') {
-            lines = value
+          // Değeri ayrı maddelere böl: satır + cümle bazında parçala
+          const splitIntoSentences = (text) => {
+            // Önce satır/madde ayırıcılarını normalize et
+            const normalized = String(text)
               .replace(/\s*###\s*/g, '\n')
               .replace(/\s+-\s+/g, '\n')
-              .split(/\\n|\n/)
-              .map(l => l.replace(/^[-•●*]\s*/, '').replace(/\*\*/g, '').trim())
-              .filter(Boolean);
+              .replace(/\*\*/g, '');
+            // Satırlara böl
+            const rawLines = normalized.split(/\\n|\n/).map(l => l.replace(/^[-•●*]\s*/, '').trim()).filter(Boolean);
+            // Her satırı cümlelere böl (nokta/ünlem/soru işareti sonrası boşluk + büyük harf veya satır sonu)
+            const result = [];
+            for (const line of rawLines) {
+              // Sayı/kısaltma noktalarını korumak için: ". " sonrası büyük harf veya satır başı ile böl
+              const sentences = line.split(/(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ])/g)
+                .map(s => s.trim())
+                .filter(Boolean);
+              if (sentences.length > 0) {
+                result.push(...sentences);
+              } else {
+                result.push(line);
+              }
+            }
+            return result;
+          };
+
+          let lines = [];
+          if (typeof value === 'string') {
+            lines = splitIntoSentences(value);
           } else if (Array.isArray(value)) {
-            lines = value.map(item => typeof item === 'object' ? JSON.stringify(item) : String(item)).filter(Boolean);
+            lines = value.flatMap(item => {
+              const text = typeof item === 'object' ? JSON.stringify(item) : String(item);
+              return splitIntoSentences(text);
+            }).filter(Boolean);
           } else if (typeof value === 'object') {
-            lines = [JSON.stringify(value)];
+            lines = splitIntoSentences(JSON.stringify(value));
           } else {
-            lines = [String(value)];
+            lines = splitIntoSentences(String(value));
           }
 
           if (lines.length === 0) return null;

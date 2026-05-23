@@ -229,32 +229,29 @@ export default function AiInsightsPanel({ record, isTemplateMode = false, onReco
 
       {/* Tab Content */}
       <div className="pt-3 min-w-0">
-        {/* YZ Analizi Tab — madde madde sade liste */}
-        {currentTab?.id === 'ai' && hasAnyInsight && (
-          <ul className="space-y-1.5">
-            {insights.warnings?.map((w, i) => (
-              <li key={`w-${i}`} onClick={() => handleInsightClick(w, onSearchInPdf)} className="flex items-start gap-2 cursor-pointer hover:bg-amber-50 rounded-md px-2 py-1.5 transition-colors group">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-600 mt-0.5 shrink-0" />
-                <p className="text-xs md:text-sm text-amber-900 flex-1 leading-relaxed">{getInsightText(w)}</p>
-                <Search className="w-3 h-3 text-amber-600 opacity-0 group-hover:opacity-80 mt-1 shrink-0 transition-opacity" />
-              </li>
-            ))}
-            {insights.info?.map((item, i) => (
-              <li key={`i-${i}`} onClick={() => handleInsightClick(item, onSearchInPdf)} className="flex items-start gap-2 cursor-pointer hover:bg-blue-50 rounded-md px-2 py-1.5 transition-colors group">
-                <Info className="w-3.5 h-3.5 text-blue-600 mt-0.5 shrink-0" />
-                <p className="text-xs md:text-sm text-blue-900 flex-1 leading-relaxed">{getInsightText(item)}</p>
-                <Search className="w-3 h-3 text-blue-600 opacity-0 group-hover:opacity-80 mt-1 shrink-0 transition-opacity" />
-              </li>
-            ))}
-            {insights.ok?.map((item, i) => (
-              <li key={`o-${i}`} onClick={() => handleInsightClick(item, onSearchInPdf)} className="flex items-start gap-2 cursor-pointer hover:bg-green-50 rounded-md px-2 py-1.5 transition-colors group">
-                <CheckCircle className="w-3.5 h-3.5 text-green-600 mt-0.5 shrink-0" />
-                <p className="text-xs md:text-sm text-green-900 flex-1 leading-relaxed">{getInsightText(item)}</p>
-                <Search className="w-3 h-3 text-green-600 opacity-0 group-hover:opacity-80 mt-1 shrink-0 transition-opacity" />
-              </li>
-            ))}
-          </ul>
-        )}
+        {/* YZ Analizi Tab — numaralı sade liste */}
+        {currentTab?.id === 'ai' && hasAnyInsight && (() => {
+          const allItems = [
+            ...(insights.warnings || []),
+            ...(insights.info || []),
+            ...(insights.ok || []),
+          ];
+          return (
+            <ol className="space-y-2">
+              {allItems.map((item, i) => (
+                <li
+                  key={i}
+                  onClick={() => handleInsightClick(item, onSearchInPdf)}
+                  className="flex items-start gap-3 cursor-pointer hover:bg-slate-50 rounded-md px-2 py-1 transition-colors group"
+                >
+                  <span className="text-sm md:text-base text-slate-600 shrink-0 tabular-nums">{i + 1}.</span>
+                  <p className="text-sm md:text-base text-slate-800 flex-1 leading-relaxed">{getInsightText(item)}</p>
+                  <Search className="w-3.5 h-3.5 text-slate-400 opacity-0 group-hover:opacity-80 mt-1.5 shrink-0 transition-opacity" />
+                </li>
+              ))}
+            </ol>
+          );
+        })()}
 
         {/* Special Section Tabs */}
         {SPECIAL_SECTIONS.map(section => {

@@ -27,14 +27,33 @@ Deno.serve(async (req) => {
     }
 
     const existingData = record.extracted_data || {};
+    let body = {};
+    try { body = await req.json(); } catch (_) {}
+    const forceRegenerate = body.force === true;
 
     // Check which special fields already exist from extractPdfData
     const hasTeminat = !!(existingData.teminatlar || existingData.teminat || existingData.teminat_bilgileri);
     const hasMuafiyet = !!(existingData.muafiyet || existingData['muafi̇yet'] || existingData.muafiyetler);
     const hasOzelSart = !!(existingData.ozel_sartlar || existingData['özel_şartlar'] || existingData['özel_sartlar']);
     const hasIndirim = !!existingData.indirimler;
+    const hasSuggestions = Array.isArray(existingData._suggestions) && existingData._suggestions.length > 0;
 
     const allFieldsExist = hasTeminat && hasMuafiyet && hasOzelSart && hasIndirim;
+
+    // 🛡️ FAST-SKIP (LLM'siz): Tüm özel alanlar + öneriler zaten varsa LLM çağırma.
+    if (!forceRegenerate && allFieldsExist && hasSuggestions) {
+      console.log('[extractAllSpecialFields FAST-SKIP] Tüm alanlar + öneriler mevcut, LLM atlandı');
+      return Response.json({
+        success: true,
+        skipped: true,
+        teminatlar: existingData.teminatlar || existingData.teminat || existingData.teminat_bilgileri,
+        muafiyet: existingData.muafiyet || existingData['muafi̇yet'] || existingData.muafiyetler,
+        ozel_sartlar: existingData['özel_şartlar'] || existingData.ozel_sartlar || existingData['özel_sartlar'],
+        indirimler: existingData.indirimler,
+        suggestions: existingData._suggestions,
+        skipped_fields: 'all (cached)'
+      });
+    }
 
     // Build prompt for missing fields + suggestions
     const missingParts = [];

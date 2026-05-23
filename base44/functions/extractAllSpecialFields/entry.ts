@@ -75,16 +75,35 @@ Deno.serve(async (req) => {
       schemaProperties.muafiyet = { type: 'string', description: 'Muafiyet bilgileri — her madde ayrı satırda' };
     }
     if (!hasOzelSart) {
-      missingParts.push(`3. **ozel_sartlar**: TÜM özel şartları, ek klozları, kısıtlamaları ve özel koşulları AYRI AYRI listele. Sigortalı/acente açısından KRİTİK olan konuları ATLAMA. Özellikle dikkat:
-- Sürücü kısıtları (yaş, ehliyet süresi, akraba/personel olma şartı vb.)
-- Araç kullanım kısıtları (ticari/şahsi, ruhsat sahipliği — tüzel kişilik durumları)
-- Coğrafi/zaman kısıtları
-- Hasar bildirim süresi ve prosedürü
-- Eksper/onarım servisi şartları (anlaşmalı servis dışı durumlar)
+      missingParts.push(`3. **ozel_sartlar**: PDF'in TAMAMINI (özellikle "Özel Şartlar", "Klozlar", "Ek Şartlar", "Genel Şartlar Eki", "Notlar", "Açıklamalar", "Sözleşme Hükümleri" başlıklı tüm bölümleri ve poliçe arka sayfalarını) dikkatle tara. TÜM özel şartları, ek klozları, kısıtlamaları ve özel koşulları AYRI AYRI listele.
+
+⚠️ AŞAĞIDAKİ KONULARI HER BELGEDE MUTLAKA ARA — PDF'te varsa ÇIKAR, yoksa o maddeyi atla:
+
+[A] SÜRÜCÜ KISITLARI:
+- Sürücü yaş alt/üst sınırı (örn: "25 yaş altı sürücüler teminat dışıdır")
+- Ehliyet süresi şartı (örn: "2 yıldan az ehliyetli sürücü hariç")
+- Sürücünün sigortalıya bağlı olma şartı (akraba/eş/personel/aile bireyi gibi)
+- İsim belirlenmiş sürücü (named driver) hükümleri
+
+[B] ARAÇ KULLANIM / RUHSAT KISITLARI:
+- Ticari/şahsi kullanım ayrımı
+- Ruhsat sahibinin sigortalı ile aynı olma şartı (özellikle TÜZEL KİŞİLİK / şirket araçları için — "Ruhsat şirket adına olmalıdır", "sadece şirket personeli kullanabilir" gibi ifadeler)
+- Rent-a-car / kiralık kullanım yasağı
+- Araç tipi / motor / yakıt kısıtları (LPG ruhsat şartı vb.)
+
+[C] HASAR / EKSPER ŞARTLARI:
+- Hasar bildirim süresi (24 saat / 5 gün vb.)
+- Anlaşmalı servis dışı onarımda muafiyet/red durumu
+- Eksper ataması, çekici hizmeti şartları
+
+[D] DİĞER:
+- Coğrafi sınırlar (yurt içi/dışı)
 - Aksesuar/ek donanım limitleri
-- İptal/feshe ilişkin özel hükümler
-- Beyanın doğruluğuna bağlı geçerlilik şartları
-Her şart AYRI BİR SATIRDA olmalı, paragraf halinde yazma. Yoksa "Bu poliçede özel şart bulunmamaktadır." yaz.`);
+- Beyanın doğruluğuna bağlı geçerlilik / yanıltıcı beyan halinde fesih
+- Prim ödeme vadesi ve gecikme halinde fesih
+- İptal / feshe ilişkin özel hükümler
+
+Bunların DIŞINDA poliçede geçen TÜM özel şartları da ekle. Her şart AYRI BİR SATIRDA olmalı, paragraf halinde yazma. Hiçbir özel şart bulunmazsa "Bu poliçede özel şart bulunmamaktadır." yaz.`);
       schemaProperties.ozel_sartlar = { type: 'string', description: 'Özel şartlar — her madde ayrı satırda' };
     }
     if (!hasIndirim) {

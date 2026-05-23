@@ -103,6 +103,16 @@ Deno.serve(async (req) => {
 - Prim ödeme vadesi ve gecikme halinde fesih
 - İptal / feshe ilişkin özel hükümler
 
+[E] EK TEMİNAT / HİZMET KOŞULLARI (Her teminatın limit, gün, kullanım sayısı ve kısıtlarını da belirt):
+- Asistans hizmetleri (yol yardım, çekici, konaklama, ulaşım, ikame araç organizasyonu) — kapsamı, kullanım sayısı ve coğrafi limit
+- İkame araç teminatı — gün sayısı, segment/sınıf, kullanım koşulları, hangi hasarlarda devreye girer (çalınma/pert/kısmi hasar)
+- Anahtar kaybı / anahtar değişimi teminatı — limit tutarı, kilit/immobilizer değişim kapsamı
+- İhtiyari Mali Mesuliyet (İMM) — maddi/bedeni limitler, manevi tazminat dahil mi, kişi başı/kaza başı ayrımı
+- Ferdi Kaza (sürücü/yolcu) — vefat, sürekli sakatlık, tedavi limitleri ve kişi başı tutarlar
+- Hukuksal Koruma — limit ve kapsam (araç/sürücü ayrı mı)
+- Mini hasar / cam / mini onarım teminatı — yıllık kullanım hakkı sayısı, muafiyet uygulaması
+- Yedek parça / orijinal parça kullanım şartı (eskime payı, OEM/eşdeğer)
+
 Bunların DIŞINDA poliçede geçen TÜM özel şartları da ekle. Her şart AYRI BİR SATIRDA olmalı, paragraf halinde yazma. Hiçbir özel şart bulunmazsa "Bu poliçede özel şart bulunmamaktadır." yaz.`);
       schemaProperties.ozel_sartlar = { type: 'string', description: 'Özel şartlar — her madde ayrı satırda' };
     }

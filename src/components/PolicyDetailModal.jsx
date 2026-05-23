@@ -1408,9 +1408,13 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">(Boş)</SelectItem>
-                    {zeyilTypes && zeyilTypes.map(zt => (
-                      <SelectItem key={zt} value={zt}>{zt}</SelectItem>
-                    ))}
+                    {(() => {
+                      const currentZt = record.zeyil_type || getDerivedZeyilType(record);
+                      const list = Array.from(new Set([...(zeyilTypes || []), ...(currentZt ? [currentZt] : [])]));
+                      return list.map(zt => (
+                        <SelectItem key={zt} value={zt}>{zt}</SelectItem>
+                      ));
+                    })()}
                   </SelectContent>
                 </Select>
               </div>

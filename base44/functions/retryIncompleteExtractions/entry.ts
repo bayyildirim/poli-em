@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
-const isTemporaryExtractionError = (message = '') => /rate limit|too many requests|502|503|504|bad gateway|gateway|timeout|timed out|econnreset|etimedout|socket hang up|network|status code 5\d\d/i.test(String(message));
+const isTemporaryExtractionError = (message = '') => /rate limit|too many requests|status code 5\d\d|\b50[234]\b|bad gateway|gateway|timeout|timed out|econnreset|etimedout|socket hang up|network/i.test(String(message));
 
 Deno.serve(async (req) => {
   try {
@@ -12,7 +12,7 @@ Deno.serve(async (req) => {
 
     const staleProcessingCutoff = Date.now() - 2 * 60 * 1000;
     const pendingCutoff = Date.now() - 90 * 1000;
-    const temporaryFailureCutoff = Date.now() - 30 * 60 * 1000;
+    const temporaryFailureCutoff = Date.now() - 5 * 60 * 1000; // 502/timeout için 5 dk
     const failedCutoff = Date.now() - 60 * 60 * 1000;
     const uniqueRecords = new Map();
 

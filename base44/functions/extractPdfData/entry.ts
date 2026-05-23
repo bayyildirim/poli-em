@@ -454,20 +454,21 @@ const fetchExchangeRate = async (base44, currency) => {
   return null;
 };
 
-const isTemporaryExtractionError = (message = '') => /rate limit|too many requests|502|503|504|bad gateway|gateway|timeout|timed out|econnreset|etimedout|socket hang up|network/i.test(String(message));
+const isTemporaryExtractionError = (message = '') => /rate limit|too many requests|status code 5\d\d|\b50[234]\b|bad gateway|gateway|timeout|timed out|econnreset|etimedout|socket hang up|network/i.test(String(message));
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-// 504/timeout hatalarında LLM çağrısını tekrarlar (max 3). Başarısız çağrılar kredi yakmaz.
-const invokeLLMWithRetry = async (base44, params, maxAttempts = 3) => {
+// 502/503/504/timeout hatalarında LLM çağrısını tekrarlar (max 5). Başarısız çağrılar kredi yakmaz.
+const invokeLLMWithRetry = async (base44, params, maxAttempts = 5) => {
   let lastError;
   for (let i = 0; i < maxAttempts; i++) {
     try { return await base44.asServiceRole.integrations.Core.InvokeLLM(params); } catch (e) {
       lastError = e;
       const m = String(e?.message || '').toLowerCase();
-      if (!/504|502|503|gateway|timeout|timed out|econnreset/.test(m) || i === maxAttempts - 1) throw e;
+      if (!/\b50[234]\b|status code 5\d\d|gateway|timeout|timed out|econnreset/.test(m) || i === maxAttempts - 1) throw e;
       console.warn(`[LLM RETRY] ${i + 1}/${maxAttempts}: ${e.message}`);
-      await wait(3000 + i * 2000);
+      // Üstel geri çekilme: 4sn, 8sn, 16sn, 32sn + jitter
+      await wait(Math.min(45000, 4000 * Math.pow(2, i)) + Math.random() * 2000);
     }
   }
   throw lastError;

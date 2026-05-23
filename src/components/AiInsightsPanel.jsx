@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { BrainCircuit, AlertTriangle, Info, CheckCircle, Shield, FileText, Search } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { BrainCircuit, AlertTriangle, Info, CheckCircle, Shield, FileText, Search, Loader2 } from 'lucide-react';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 import { toast } from 'sonner';
+import { base44 } from '@/api/base44Client';
 
 // PDF.js metni satır bazlı eşleştirir — satır kırmasına takılmamak için
 // arama metnini 2-4 kelimelik kısa, ayırt edici bir ifadeye indirgiyoruz.
@@ -104,9 +105,34 @@ function filterOzelSartlar(value) {
   return filtered.join('\n');
 }
 
-export default function AiInsightsPanel({ record, onSearchInPdf }) {
+export default function AiInsightsPanel({ record, isTemplateMode = false, onRecordUpdate, onSearchInPdf }) {
   const extractedData = record?.extracted_data || {};
   const insights = extractedData._ai_insights || null;
+  const [isAutoAnalyzing, setIsAutoAnalyzing] = useState(false);
+  const autoTriggeredRef = useRef(false);
+
+  // Otomatik analiz: detay açılınca veri yoksa bir kez tetikle (cache mantığı)
+  useEffect(() => {
+    if (isTemplateMode) return;
+    if (!record?.id || !record?.file_url) return;
+    if (autoTriggeredRef.current) return;
+
+    const hasInsights = !!extractedData._ai_insights;
+    const hasSpecialData = !!(extractedData.muafiyet || extractedData.ozel_sartlar || extractedData['özel_şartlar'] || extractedData.teminatlar);
+    if (hasInsights || hasSpecialData) return;
+
+    autoTriggeredRef.current = true;
+    setIsAutoAnalyzing(true);
+    base44.functions.invoke('extractAllSpecialFields', { record_id: record.id })
+      .then(async (res) => {
+        if (res.data?.success || res.data?.skipped) {
+          const updated = await base44.entities.PolicyRecord.filter({ id: record.id }, null, 1);
+          if (updated?.[0] && onRecordUpdate) onRecordUpdate(updated[0]);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setIsAutoAnalyzing(false));
+  }, [record?.id]);
 
   // Özel alanlar: önce _ai_insights'tan, yoksa extracted_data'dan fallback
   const getSpecialValue = (id) => {
@@ -157,11 +183,13 @@ export default function AiInsightsPanel({ record, onSearchInPdf }) {
   if (availableTabs.length === 0) {
     return (
       <div className="border border-dashed border-purple-200 bg-purple-50/30 rounded-lg p-4 text-center">
-        <div className="flex items-center justify-center gap-2 text-purple-400 mb-1">
-          <BrainCircuit className="w-4 h-4" />
+        <div className="flex items-center justify-center gap-2 text-purple-500 mb-1">
+          {isAutoAnalyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : <BrainCircuit className="w-4 h-4" />}
           <span className="text-sm font-medium">Yapay Zeka Analizi</span>
         </div>
-        <p className="text-xs text-purple-400">PDF analizi yapıldığında otomatik olarak burada görünecek</p>
+        <p className="text-xs text-purple-400">
+          {isAutoAnalyzing ? 'PDF analiz ediliyor, lütfen bekleyin...' : 'PDF analizi yapıldığında otomatik olarak burada görünecek'}
+        </p>
       </div>
     );
   }

@@ -1627,7 +1627,7 @@ export default function Policies() {
                    const isSigortali = label.includes('sigortalı') || label.includes('sigortali') || label.includes('ad');
                    const isAciklama = label.includes('açıklama') || label.includes('aciklama');
                    const isZeyilNo = label === 'z.no';
-                   const width = isZeyilNo ? '4%' : isPrim ? '8%' : isPlaka ? '8%' : isSigortali ? '13%' : isAciklama ? '16%' : '8%';
+                   const width = isZeyilNo ? '4%' : isPrim ? '8%' : isPlaka ? '8%' : isSigortali ? '12%' : isAciklama ? '22%' : '8%';
                    const sortKey = isPrim ? 'prim' : col.subColumns?.[0] ? `extracted_${col.subColumns[0]}` : '';
                    return (
                      <th 

@@ -73,6 +73,33 @@ Deno.serve(async (req) => {
       return Response.json({ skipped: true, reason: 'Missing file_url', record_id: recordId });
     }
 
+    // 🛡️ FAST-SKIP (LLM'siz): Kayıt zaten tam ve şirket/tür atanmışsa LLM çağırma.
+    // Sadece otomatik tetiklemelerde devreye girer; force_extract/rerun_batch_id varsa atlanır.
+    const hasValue = (v) => {
+      if (v === null || v === undefined) return false;
+      if (typeof v === 'string') return v.trim() !== '';
+      return true;
+    };
+    const ex = record.extracted_data || {};
+    if (!record.rerun_batch_id && record.company_id && record.policy_type_id) {
+      const cn = String(record.company_name || '').toLocaleLowerCase('tr-TR');
+      const tn = String(record.policy_type_name || '').toLocaleLowerCase('tr-TR');
+      const isAllianzSaglik = cn.includes('allianz') && (tn.includes('sağlık') || tn.includes('saglik') || tn.includes('tamamlay'));
+      const rzt = String(record.zeyil_type || '').trim().toLocaleLowerCase('tr-TR');
+      const isZeyilGeneric = record.document_type === 'Zeyil' && (!rzt || rzt === 'zeyil');
+      const hasCore = hasValue(ex.police_no) && hasValue(ex.adi_soyadi || ex.sigortali_adi) && hasValue(ex.tanzim_tarihi) && hasValue(ex.brüt_prim ?? ex.prim) && hasValue(ex.description) && hasValue(ex.police_zeyil_adi) && hasValue(ex.para_birimi);
+      if (hasCore && !isAllianzSaglik && !isZeyilGeneric) {
+        const newStatus = record.used_template_number ? 'completed' : 'pending_template';
+        const newError = record.used_template_number ? null : 'Şablon eşleşmesi bekleniyor.';
+        console.log(`[RUNPENDING FAST-SKIP] ${recordId} → ${newStatus} (LLM çağrılmadı)`);
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(recordId, {
+          extraction_status: newStatus,
+          extraction_error: newError
+        }));
+        return Response.json({ success: true, skipped: true, fast_skip: true, record_id: recordId, status: newStatus });
+      }
+    }
+
     const processingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 20));
     const activeProcessingCount = processingRecords.filter(item => item.id !== recordId).length;
 

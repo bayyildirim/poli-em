@@ -32,12 +32,15 @@ Deno.serve(async (req) => {
 
     const existingData = record.extracted_data || {};
 
+    // "null" string'i veya boş string truthy sayılmasın
+    const isFilled = (v) => v != null && v !== '' && String(v).trim().toLowerCase() !== 'null';
+
     // Check which special fields already exist from extractPdfData
     // force=true ise mevcut alanları yokmuş gibi davran → LLM hepsini yeniden üretir
-    const hasTeminat = !forceRegenerate && !!(existingData.teminatlar || existingData.teminat || existingData.teminat_bilgileri);
-    const hasMuafiyet = !forceRegenerate && !!(existingData.muafiyet || existingData['muafi̇yet'] || existingData.muafiyetler);
-    const hasOzelSart = !forceRegenerate && !!(existingData.ozel_sartlar || existingData['özel_şartlar'] || existingData['özel_sartlar']);
-    const hasIndirim = !forceRegenerate && !!existingData.indirimler;
+    const hasTeminat = !forceRegenerate && (isFilled(existingData.teminatlar) || isFilled(existingData.teminat) || isFilled(existingData.teminat_bilgileri));
+    const hasMuafiyet = !forceRegenerate && (isFilled(existingData.muafiyet) || isFilled(existingData['muafi̇yet']) || isFilled(existingData.muafiyetler));
+    const hasOzelSart = !forceRegenerate && (isFilled(existingData.ozel_sartlar) || isFilled(existingData['özel_şartlar']) || isFilled(existingData['özel_sartlar']));
+    const hasIndirim = !forceRegenerate && isFilled(existingData.indirimler);
     const hasSuggestions = !forceRegenerate && Array.isArray(existingData._suggestions) && existingData._suggestions.length > 0;
 
     const allFieldsExist = hasTeminat && hasMuafiyet && hasOzelSart && hasIndirim;

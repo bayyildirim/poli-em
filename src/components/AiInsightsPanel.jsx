@@ -253,19 +253,46 @@ export default function AiInsightsPanel({ record, isTemplateMode = false, onReco
           );
         })()}
 
-        {/* Special Section Tabs */}
+        {/* Special Section Tabs — numaralı sade liste */}
         {SPECIAL_SECTIONS.map(section => {
           if (currentTab?.id !== section.id) return null;
           let value = getSpecialValue(section.id);
           if (section.id === 'ozel_sartlar') value = filterOzelSartlar(value);
           if (!value) return null;
-          const c = colorMap[section.color];
+
+          // Değeri satırlara böl: önceki kompleks formatlamayı atla, sade liste yap
+          let lines = [];
+          if (typeof value === 'string') {
+            lines = value
+              .replace(/\s*###\s*/g, '\n')
+              .replace(/\s+-\s+/g, '\n')
+              .split(/\\n|\n/)
+              .map(l => l.replace(/^[-•●*]\s*/, '').replace(/\*\*/g, '').trim())
+              .filter(Boolean);
+          } else if (Array.isArray(value)) {
+            lines = value.map(item => typeof item === 'object' ? JSON.stringify(item) : String(item)).filter(Boolean);
+          } else if (typeof value === 'object') {
+            lines = [JSON.stringify(value)];
+          } else {
+            lines = [String(value)];
+          }
+
+          if (lines.length === 0) return null;
+
           return (
-            <div key={section.id} className={`border ${c.border} ${c.bg} rounded-lg overflow-hidden min-w-0`}>
-              <div className="p-2 text-xs md:text-sm leading-relaxed break-words">
-                {formatSpecialContent(value, section.color, onSearchInPdf)}
-              </div>
-            </div>
+            <ol key={section.id} className="space-y-2">
+              {lines.map((item, i) => (
+                <li
+                  key={i}
+                  onClick={() => handleInsightClick(item, onSearchInPdf)}
+                  className="flex items-start gap-3 cursor-pointer hover:bg-slate-50 rounded-md px-2 py-1 transition-colors group"
+                >
+                  <span className="text-sm md:text-base text-slate-600 shrink-0 tabular-nums">{i + 1}.</span>
+                  <p className="text-sm md:text-base text-slate-800 flex-1 leading-relaxed">{item}</p>
+                  <Search className="w-3.5 h-3.5 text-slate-400 opacity-0 group-hover:opacity-80 mt-1.5 shrink-0 transition-opacity" />
+                </li>
+              ))}
+            </ol>
           );
         })}
       </div>

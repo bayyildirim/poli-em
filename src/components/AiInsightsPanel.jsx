@@ -114,7 +114,7 @@ export default function AiInsightsPanel({ record, isTemplateMode = false, onReco
   // Otomatik analiz: detay açılınca veri yoksa bir kez tetikle (cache mantığı)
   useEffect(() => {
     if (isTemplateMode) return;
-    if (!record?.id || !record?.file_url) return;
+    if (!record?.id) return;
     if (autoTriggeredRef.current) return;
 
     const hasInsights = !!extractedData._ai_insights;
@@ -123,14 +123,18 @@ export default function AiInsightsPanel({ record, isTemplateMode = false, onReco
 
     autoTriggeredRef.current = true;
     setIsAutoAnalyzing(true);
-    base44.functions.invoke('extractAllSpecialFields', { record_id: record.id })
+    base44.functions.invoke('extractAllSpecialFields', { policy_record_id: record.id })
       .then(async (res) => {
-        if (res.data?.success || res.data?.skipped) {
-          const updated = await base44.entities.PolicyRecord.filter({ id: record.id }, null, 1);
-          if (updated?.[0] && onRecordUpdate) onRecordUpdate(updated[0]);
+        if (res.data?.error) {
+          toast.error('YZ analizi başarısız: ' + res.data.error);
+          return;
         }
+        const updated = await base44.entities.PolicyRecord.filter({ id: record.id }, null, 1);
+        if (updated?.[0] && onRecordUpdate) onRecordUpdate(updated[0]);
       })
-      .catch(() => {})
+      .catch((err) => {
+        toast.error('YZ analizi hatası: ' + (err?.response?.data?.error || err.message));
+      })
       .finally(() => setIsAutoAnalyzing(false));
   }, [record?.id]);
 

@@ -59,21 +59,35 @@ Deno.serve(async (req) => {
     const missingParts = [];
     const schemaProperties = {};
 
+    const FORMAT_RULE = 'ÇOK ÖNEMLİ FORMAT KURALI: Her bir madde/şart/koşul AYRI BİR SATIRDA olmalı. Birden fazla konu varsa HER BİRİNİ AYRI SATIRA yaz (satır sonunda \\n kullan). Uzun paragraflar yazma, kısa ve net maddeler halinde yaz. Her madde "- " ile başlasın.';
+
     if (!hasTeminat) {
-      missingParts.push('1. **teminatlar**: Poliçedeki tüm teminat kalemleri, limitleri, tutarları ve kapsamları. Teminat yoksa "Bu poliçede teminat bilgisi bulunmamaktadır." yaz.');
-      schemaProperties.teminatlar = { type: 'string', description: 'Teminat bilgileri metni' };
+      missingParts.push('1. **teminatlar**: Poliçedeki TÜM teminat kalemlerini AYRI AYRI listele. Her teminat için: ad, limit/tutar, kapsam. Her teminat ayrı satırda olmalı. Teminat yoksa "Bu poliçede teminat bilgisi bulunmamaktadır." yaz.');
+      schemaProperties.teminatlar = { type: 'string', description: 'Teminat bilgileri — her madde ayrı satırda' };
     }
     if (!hasMuafiyet) {
-      missingParts.push('2. **muafiyet**: Tüm muafiyet oranları, tutarları, koşulları ve istisnaları. Muafiyet yoksa "Bu poliçede muafiyet bilgisi bulunmamaktadır." yaz.');
-      schemaProperties.muafiyet = { type: 'string', description: 'Muafiyet bilgileri metni' };
+      missingParts.push('2. **muafiyet**: TÜM muafiyet oranlarını, tutarlarını, koşullarını ve istisnalarını AYRI AYRI listele. Her bir muafiyet koşulu/istisnası ayrı satırda olmalı. Muafiyet yoksa "Bu poliçede muafiyet bilgisi bulunmamaktadır." yaz.');
+      schemaProperties.muafiyet = { type: 'string', description: 'Muafiyet bilgileri — her madde ayrı satırda' };
     }
     if (!hasOzelSart) {
-      missingParts.push('3. **ozel_sartlar**: Tüm özel şartlar, ek klozlar, kısıtlamalar ve özel koşullar. Yoksa "Bu poliçede özel şart bulunmamaktadır." yaz.');
-      schemaProperties.ozel_sartlar = { type: 'string', description: 'Özel şartlar metni' };
+      missingParts.push(`3. **ozel_sartlar**: TÜM özel şartları, ek klozları, kısıtlamaları ve özel koşulları AYRI AYRI listele. Sigortalı/acente açısından KRİTİK olan konuları ATLAMA. Özellikle dikkat:
+- Sürücü kısıtları (yaş, ehliyet süresi, akraba/personel olma şartı vb.)
+- Araç kullanım kısıtları (ticari/şahsi, ruhsat sahipliği — tüzel kişilik durumları)
+- Coğrafi/zaman kısıtları
+- Hasar bildirim süresi ve prosedürü
+- Eksper/onarım servisi şartları (anlaşmalı servis dışı durumlar)
+- Aksesuar/ek donanım limitleri
+- İptal/feshe ilişkin özel hükümler
+- Beyanın doğruluğuna bağlı geçerlilik şartları
+Her şart AYRI BİR SATIRDA olmalı, paragraf halinde yazma. Yoksa "Bu poliçede özel şart bulunmamaktadır." yaz.`);
+      schemaProperties.ozel_sartlar = { type: 'string', description: 'Özel şartlar — her madde ayrı satırda' };
     }
     if (!hasIndirim) {
-      missingParts.push('4. **indirimler**: Hasarsızlık indirimi, erken ödeme indirimi, süprim, kampanya indirimi vb. tüm prim ayarlamaları. Her kalem için oran (%) ve tutarı belirt. Yoksa "Bu poliçede indirim/süprim bilgisi bulunmamaktadır." yaz.');
-      schemaProperties.indirimler = { type: 'string', description: 'İndirim/süprim bilgileri metni' };
+      missingParts.push('4. **indirimler**: Hasarsızlık indirimi, erken ödeme indirimi, süprim, kampanya indirimi vb. tüm prim ayarlamalarını AYRI AYRI listele. Her kalem için oran (%) ve tutarı belirt, her biri ayrı satırda. Yoksa "Bu poliçede indirim/süprim bilgisi bulunmamaktadır." yaz.');
+      schemaProperties.indirimler = { type: 'string', description: 'İndirim/süprim bilgileri — her madde ayrı satırda' };
+    }
+    if (missingParts.length > 0) {
+      missingParts.push(FORMAT_RULE);
     }
 
     // Always generate suggestions

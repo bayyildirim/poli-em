@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { BrainCircuit, AlertTriangle, Info, CheckCircle, Shield, FileText, Search, Loader2 } from 'lucide-react';
+import { BrainCircuit, AlertTriangle, Info, CheckCircle, Shield, FileText, Search, Loader2, RefreshCw } from 'lucide-react';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
@@ -109,7 +109,27 @@ export default function AiInsightsPanel({ record, isTemplateMode = false, onReco
   const extractedData = record?.extracted_data || {};
   const insights = extractedData._ai_insights || null;
   const [isAutoAnalyzing, setIsAutoAnalyzing] = useState(false);
+  const [isReanalyzing, setIsReanalyzing] = useState(false);
   const autoTriggeredRef = useRef(false);
+
+  const handleReanalyze = async () => {
+    if (!record?.id || isReanalyzing) return;
+    setIsReanalyzing(true);
+    try {
+      const res = await base44.functions.invoke('extractAllSpecialFields', { policy_record_id: record.id, force: true });
+      if (res.data?.error) {
+        toast.error('YZ analizi başarısız: ' + res.data.error);
+        return;
+      }
+      const updated = await base44.entities.PolicyRecord.filter({ id: record.id }, null, 1);
+      if (updated?.[0] && onRecordUpdate) onRecordUpdate(updated[0]);
+      toast.success('YZ analizi yenilendi');
+    } catch (err) {
+      toast.error('YZ analizi hatası: ' + (err?.response?.data?.error || err.message));
+    } finally {
+      setIsReanalyzing(false);
+    }
+  };
 
   // Otomatik analiz: detay açılınca veri yoksa bir kez tetikle (cache mantığı)
   useEffect(() => {
@@ -200,8 +220,9 @@ export default function AiInsightsPanel({ record, isTemplateMode = false, onReco
 
   return (
     <div className="space-y-0">
-      {/* Tab Buttons */}
-      <div className="flex border-b border-border overflow-x-auto -mx-1 px-1 scrollbar-thin">
+      {/* Tab Buttons + Reanalyze */}
+      <div className="flex items-center border-b border-border overflow-x-auto -mx-1 px-1 scrollbar-thin">
+        <div className="flex flex-1 min-w-0 overflow-x-auto">
         {availableTabs.map(tab => {
           const Icon = tab.icon;
           const isActive = (currentTab?.id || activeTab) === tab.id;
@@ -225,6 +246,19 @@ export default function AiInsightsPanel({ record, isTemplateMode = false, onReco
             </button>
           );
         })}
+        </div>
+        {!isTemplateMode && record?.id && (
+          <button
+            type="button"
+            onClick={handleReanalyze}
+            disabled={isReanalyzing}
+            className="ml-2 flex items-center gap-1 px-2 py-1 text-[11px] text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded transition-colors shrink-0 disabled:opacity-50"
+            title="YZ analizini yeniden yap (cache bypass)"
+          >
+            {isReanalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            <span className="hidden md:inline">Yenile</span>
+          </button>
+        )}
       </div>
 
       {/* Tab Content */}

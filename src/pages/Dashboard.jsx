@@ -587,42 +587,7 @@ export default function Dashboard() {
          <div className="flex items-center gap-2 flex-wrap">
            <WatcherStatusCard />
 
-           {/* Yönetim butonları sadece masaüstünde görünür, mobilde gizlenir */}
-           <div className="hidden md:flex items-center gap-2 flex-wrap">
-             <Button variant="outline" size="sm" onClick={handleResetAllExtractions} className="text-xs border-red-200 text-red-700 hover:bg-red-50">
-               <Trash2 className="w-4 h-4 mr-1" />
-               Tümünü Sıfırla
-             </Button>
-             <Button variant="outline" size="sm" onClick={handleCheckDescriptions} disabled={checkingDescriptions} className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
-               {checkingDescriptions ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <FileText className="w-4 h-4 mr-1" />}
-               Açıklamaları Kontrol Et
-             </Button>
-             <Button variant="outline" size="sm" onClick={handleFillMissingRates} className="text-xs border-emerald-200 text-emerald-700 hover:bg-emerald-50">
-               <BadgeEuro className="w-4 h-4 mr-1" />
-               Eksik Kurları Çek
-             </Button>
-             <Button variant="outline" size="sm" onClick={handleOpenAiCleanup} className="text-xs border-purple-200 text-purple-700 hover:bg-purple-50">
-               <Sparkles className="w-4 h-4 mr-1" />
-               Türleri Temizle
-             </Button>
-             <Button variant="outline" size="sm" onClick={handleBackfillDocumentTypes} className="text-xs border-cyan-200 text-cyan-700 hover:bg-cyan-50">
-               <FileText className="w-4 h-4 mr-1" />
-               Belge Türlerini Düzelt
-             </Button>
-             <Button variant="outline" size="sm" onClick={handleFindDuplicates} className="text-xs">
-               <AlertCircle className="w-4 h-4 mr-1" />
-               Çift Kayıtları Bul
-             </Button>
-             <Button variant="outline" size="sm" onClick={handleFindDiskDuplicates} disabled={loadingDiskDuplicates} className="text-xs border-red-200 text-red-700 hover:bg-red-50">
-               {loadingDiskDuplicates ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Copy className="w-4 h-4 mr-1" />}
-               Disk Tekrarlarını Bul
-             </Button>
-             <Button variant="outline" size="sm" onClick={handleValidateTemplateUsage} disabled={loadingTemplateValidation} className="text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50">
-               {loadingTemplateValidation ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <AlertCircle className="w-4 h-4 mr-1" />}
-               Şablon Tutarlılığını Kontrol Et
-             </Button>
 
-           </div>
            <Button variant="outline" size="icon" className="h-8 w-8 md:h-9 md:w-9" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
              {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
            </Button>

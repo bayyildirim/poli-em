@@ -21,7 +21,8 @@ import {
   TrendingUp,
   Grid3X3,
   AlertTriangle,
-  Shield
+  Shield,
+  Wrench
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -55,6 +56,7 @@ const navItems = [
   // Sistem
   { to: '/watcher', label: 'Klasör İzleme', icon: FolderOpen, roles: ['admin'] },
   { to: '/users', label: 'Kullanıcılar', icon: ShieldCheck, roles: ['admin'] },
+  { to: '/maintenance', label: 'Bakım', icon: Wrench, roles: ['admin'] },
 ];
 
 export default function Layout() {

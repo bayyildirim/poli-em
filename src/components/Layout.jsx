@@ -186,7 +186,7 @@ export default function Layout() {
         </header>
 
         <main className="flex-1 overflow-y-auto" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
-          <div className="max-w-[1600px] mx-auto pb-[72px] md:pb-0">
+          <div className="max-w-[1920px] mx-auto pb-[72px] md:pb-0">
             <Outlet />
           </div>
         </main>

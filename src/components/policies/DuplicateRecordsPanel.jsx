@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 
 const ORIGINAL_ID_RE = /Mükerrer Kayıt:\s*([a-zA-Z0-9_-]+)/;
 
-export default function DuplicateRecordsPanel({ records, allRecords = [], onViewOriginal }) {
+export default function DuplicateRecordsPanel({ records, allRecords = [], onViewOriginal, onViewDuplicate }) {
+  const onViewDup = onViewDuplicate || onViewOriginal;
   if (!records || records.length === 0) return null;
 
   const recordMap = new Map((allRecords || []).map(r => [r.id, r]));
@@ -71,6 +72,16 @@ export default function DuplicateRecordsPanel({ records, allRecords = [], onView
                   <span className="font-semibold text-red-600 shrink-0 min-w-[90px] text-[10px] uppercase tracking-wide">Mükerrer</span>
                   <span className="font-semibold text-slate-700 shrink-0 min-w-[90px]">{r.branch_name || '—'}</span>
                   <span className="text-slate-700 break-all flex-1 font-mono">{fullPath}</span>
+                  {onViewDup && (
+                    <button
+                      type="button"
+                      onClick={() => onViewDup(r)}
+                      className="text-slate-400 hover:text-blue-600 shrink-0"
+                      title="Mükerrer kaydı aç"
+                    >
+                      <Eye className="w-3 h-3" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

@@ -84,6 +84,14 @@ export default function Duplicates() {
     }
   };
 
+  const availableBranches = useMemo(() => {
+    const branchIds = new Set();
+    duplicates.forEach(r => { if (r.branch_id) branchIds.add(r.branch_id); });
+    return branches
+      .filter(b => branchIds.has(b.id))
+      .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'tr'));
+  }, [duplicates, branches]);
+
   const availableYears = useMemo(() => {
     const years = new Set();
     duplicates.forEach(r => {
@@ -206,7 +214,7 @@ export default function Duplicates() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tüm Şubeler</SelectItem>
-                {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                {availableBranches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
               </SelectContent>
             </Select>
             <Button variant="outline" size="sm" onClick={resetFilters} className="h-9">

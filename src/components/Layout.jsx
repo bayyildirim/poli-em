@@ -22,7 +22,8 @@ import {
   Grid3X3,
   AlertTriangle,
   Shield,
-  Wrench
+  Wrench,
+  Copy
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -34,6 +35,7 @@ const navItems = [
   // Ana sayfalar
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin'] },
   { to: '/policies', label: 'Poliçeler', icon: FileText, roles: ['admin'] },
+  { to: '/duplicates', label: 'Mükerrer Kayıtlar', icon: Copy, roles: ['admin'] },
   { to: '/email-analysis', label: 'Poliçe Analiz', icon: BarChart3, roles: ['admin', 'operator', 'user', 'viewer'] },
 
   // Tanımlamalar

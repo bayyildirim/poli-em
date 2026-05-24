@@ -1069,7 +1069,11 @@ export default function Policies() {
       </div>
 
       {filterStatus === 'duplicate' && allFilteredAndSorted.length > 0 && (
-        <DuplicateRecordsPanel records={allFilteredAndSorted} />
+        <DuplicateRecordsPanel
+          records={allFilteredAndSorted}
+          allRecords={records}
+          onViewOriginal={setSelectedRecord}
+        />
       )}
 
       {suspiciousZeyilRecords.length > 0 && (

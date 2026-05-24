@@ -20,6 +20,7 @@ import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
 import DuplicateCleanupModal from '@/components/policies/DuplicateCleanupModal';
+import DuplicateRecordsPanel from '@/components/policies/DuplicateRecordsPanel';
 
 const STATUS_CONFIG = {
   completed: { label: 'Ok', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
@@ -972,6 +973,7 @@ export default function Policies() {
     failed: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'failed').length,
     pending_template: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'pending_template').length,
     pending_type: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'pending_type').length,
+    duplicate: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'duplicate').length,
     incomplete: recordsWithoutStatusFilter.filter(r => r.extraction_status !== 'completed' && r.extraction_status !== 'duplicate').length,
   };
 
@@ -985,7 +987,19 @@ export default function Policies() {
       <div className="flex items-center justify-between">
         <div>
             <h1 className="text-lg md:text-3xl lg:text-4xl font-bold text-foreground">Poliçeler</h1>
-            <p className="text-muted-foreground text-[10px] md:text-sm lg:text-base mt-0.5">{allFilteredAndSorted.length} kayıt ({allFilteredAndSorted.length > 0 ? startIndex + 1 : 0}-{Math.min(endIndex, allFilteredAndSorted.length)})</p>
+            <p className="text-muted-foreground text-[10px] md:text-sm lg:text-base mt-0.5">
+              {allFilteredAndSorted.length} kayıt ({allFilteredAndSorted.length > 0 ? startIndex + 1 : 0}-{Math.min(endIndex, allFilteredAndSorted.length)})
+              {statusCounts.duplicate > 0 && filterStatus !== 'duplicate' && (
+                <button
+                  type="button"
+                  onClick={() => setFilterStatus('duplicate')}
+                  className="ml-2 text-[10px] md:text-xs font-medium text-slate-500 hover:text-slate-800 underline decoration-dotted"
+                  title="Mükerrer kayıtları göster ve dosya yollarını listele"
+                >
+                  (+{statusCounts.duplicate} mükerrer)
+                </button>
+              )}
+            </p>
             <div className="flex flex-wrap items-center gap-2 mt-1">
               <p className="text-xs text-amber-700">Şüpheli Poliçe/Zeyil: {suspiciousZeyilRecords.length}</p>
               {suspiciousZeyilRecords.length > 0 && (
@@ -1055,25 +1069,7 @@ export default function Policies() {
       </div>
 
       {filterStatus === 'duplicate' && allFilteredAndSorted.length > 0 && (
-        <Card className="border border-slate-300 bg-slate-100/50 shadow-sm">
-          <CardContent className="p-4 flex items-center justify-between flex-wrap gap-4">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-800">Mükerrer Dosya Yolları</h2>
-              <p className="text-xs text-slate-600 mt-1">Listelenen mükerrer dosyaları bilgisayarınızdaki diskten manuel silmek için yollarını kopyalayabilirsiniz.</p>
-            </div>
-            <Button size="sm" variant="outline" className="bg-white border-slate-300 text-slate-700 hover:bg-slate-50" onClick={() => {
-              const text = allFilteredAndSorted.map(r => {
-                const folder = r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '';
-                return `Şube: ${r.branch_name || 'Yok'} | Klasör: ${folder || 'Yok'} | Dosya: ${r.file_name || 'İsimsiz'}`;
-              }).join('\n');
-              navigator.clipboard.writeText(text);
-              toast.success('Dosya yolları panoya kopyalandı');
-            }}>
-              <Copy className="w-4 h-4 mr-2" />
-              Yolları Kopyala
-            </Button>
-          </CardContent>
-        </Card>
+        <DuplicateRecordsPanel records={allFilteredAndSorted} />
       )}
 
       {suspiciousZeyilRecords.length > 0 && (

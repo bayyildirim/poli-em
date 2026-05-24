@@ -26,6 +26,7 @@ import QuotaMatrix from './pages/QuotaMatrix';
 import QuotaAlerts from './pages/QuotaAlerts';
 import TemplateConsistency from './pages/TemplateConsistency';
 import Maintenance from './pages/Maintenance';
+import Duplicates from './pages/Duplicates';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -68,6 +69,7 @@ const AuthenticatedApp = () => {
           <Route path="/quota-alerts" element={<QuotaAlerts />} />
           <Route path="/template-consistency" element={<TemplateConsistency />} />
           <Route path="/maintenance" element={<Maintenance />} />
+          <Route path="/duplicates" element={<Duplicates />} />
         </Route>
         <Route path="/quota-widget" element={<QuotaWidget />} />
         <Route path="*" element={<PageNotFound />} />

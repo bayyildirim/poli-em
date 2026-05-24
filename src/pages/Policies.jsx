@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Zap, RotateCcw, Copy } from 'lucide-react';
 import CompanyLogo from '@/components/CompanyLogo';
@@ -65,6 +66,7 @@ const DEFAULT_VISIBLE_COLUMNS = [
 
 export default function Policies() {
   const { toast: toastUi } = useToast();
+  const navigate = useNavigate();
 
   const formatWholeNumber = (value) => {
     return new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(value);
@@ -989,12 +991,12 @@ export default function Policies() {
             <h1 className="text-lg md:text-3xl lg:text-4xl font-bold text-foreground">Poliçeler</h1>
             <p className="text-muted-foreground text-[10px] md:text-sm lg:text-base mt-0.5">
               {allFilteredAndSorted.length} kayıt ({allFilteredAndSorted.length > 0 ? startIndex + 1 : 0}-{Math.min(endIndex, allFilteredAndSorted.length)})
-              {statusCounts.duplicate > 0 && filterStatus !== 'duplicate' && (
+              {statusCounts.duplicate > 0 && (
                 <button
                   type="button"
-                  onClick={() => setFilterStatus('duplicate')}
+                  onClick={() => navigate('/duplicates')}
                   className="ml-2 text-[10px] md:text-xs font-medium text-slate-500 hover:text-slate-800 underline decoration-dotted"
-                  title="Mükerrer kayıtları göster ve dosya yollarını listele"
+                  title="Mükerrer kayıtlar sayfasını aç"
                 >
                   (+{statusCounts.duplicate} mükerrer)
                 </button>

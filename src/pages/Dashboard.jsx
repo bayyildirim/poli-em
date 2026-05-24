@@ -57,6 +57,8 @@ const getMainPolicyTypeName = (typeName = '') => {
 
 export default function Dashboard() {
   const [selectedBranch, setSelectedBranch] = useState('all');
+  const [filterYear, setFilterYear] = useState('all');
+  const [filterMonth, setFilterMonth] = useState('all');
 
   const [selectedCompany, setSelectedCompany] = useState('all');
   const [expandedTypes, setExpandedTypes] = useState(true);
@@ -336,12 +338,32 @@ export default function Dashboard() {
 
   const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
 
+  const getRecordFilterDate = (r) => {
+    const data = r.extracted_data || {};
+    const tanzimStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'];
+    if (tanzimStr) {
+      const m = String(tanzimStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return { year: Number(m[1]), month: Number(m[2]) - 1 };
+    }
+    if (r.created_date) {
+      const d = new Date(r.created_date);
+      if (!isNaN(d.getTime())) return { year: d.getFullYear(), month: d.getMonth() };
+    }
+    return null;
+  };
+
   const filteredRecords = useMemo(() => {
     return records.filter(r => {
       if (selectedBranch !== 'all' && r.branch_id !== selectedBranch) return false;
+      if (filterYear !== 'all' || filterMonth !== 'all') {
+        const d = getRecordFilterDate(r);
+        if (!d) return false;
+        if (filterYear !== 'all' && d.year !== Number(filterYear)) return false;
+        if (filterMonth !== 'all' && d.month !== Number(filterMonth)) return false;
+      }
       return true;
     });
-  }, [records, selectedBranch]);
+  }, [records, selectedBranch, filterYear, filterMonth]);
 
   const MONTHS_TR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
@@ -602,6 +624,41 @@ export default function Dashboard() {
                ))}
              </SelectContent>
            </Select>
+
+           <Select value={filterYear} onValueChange={setFilterYear}>
+             <SelectTrigger className="w-24 md:w-28 h-8 md:h-9 font-medium text-xs md:text-sm">
+               <SelectValue placeholder="Yıl" />
+             </SelectTrigger>
+             <SelectContent>
+               <SelectItem value="all">Tüm Yıllar</SelectItem>
+               {availableYears.map(y => (
+                 <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+               ))}
+             </SelectContent>
+           </Select>
+
+           <Select value={filterMonth} onValueChange={setFilterMonth}>
+             <SelectTrigger className="w-24 md:w-32 h-8 md:h-9 font-medium text-xs md:text-sm">
+               <SelectValue placeholder="Ay" />
+             </SelectTrigger>
+             <SelectContent>
+               <SelectItem value="all">Tüm Aylar</SelectItem>
+               {MONTHS_FULL.map((m, i) => (
+                 <SelectItem key={i} value={String(i)}>{m}</SelectItem>
+               ))}
+             </SelectContent>
+           </Select>
+
+           {(filterYear !== 'all' || filterMonth !== 'all' || selectedBranch !== 'all') && (
+             <Button
+               variant="outline"
+               size="sm"
+               className="h-8 md:h-9 text-xs"
+               onClick={() => { setFilterYear('all'); setFilterMonth('all'); setSelectedBranch('all'); }}
+             >
+               Sıfırla
+             </Button>
+           )}
 
          </div>
        </div>

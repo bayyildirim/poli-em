@@ -239,6 +239,28 @@ Deno.serve(async (req) => {
       'Policy record create'
     );
 
+    // POST-CREATE GUARD: Eşzamanlı paralel istek başka bir kayıt oluşturduysa, en eski olanı tut, kendi yenimizi sil
+    try {
+      const allMatches = await withRateLimitRetry(
+        () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: upperFileName, branch_id: branchId }, '-created_date', 10),
+        'Post-create duplicate scan'
+      );
+      const sameNameRecords = allMatches.filter(r => normalizeFilename(r.file_name) === normalizedFileName);
+      if (sameNameRecords.length > 1) {
+        // En eski kaydı bul ve onu tut
+        const sorted = sameNameRecords.sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
+        const keeper = sorted[0];
+        if (keeper.id !== record.id) {
+          // Bizim kaydımız yeni — sil
+          await base44.asServiceRole.entities.PolicyRecord.delete(record.id).catch(() => {});
+          console.log(`[POST-GUARD] ${upperFileName} paralel kayıt tespit edildi, yeni kaydımız (${record.id}) silindi, keeper: ${keeper.id}`);
+          return Response.json({ success: true, skipped: true, message: 'Paralel istek nedeniyle atlandı.', record_id: keeper.id });
+        }
+      }
+    } catch (e) {
+      console.warn('[POST-GUARD] hata:', e.message);
+    }
+
     return Response.json({ success: true, record_id: record.id });
   } catch (error) {
     console.error('pushPdf error:', error.message);

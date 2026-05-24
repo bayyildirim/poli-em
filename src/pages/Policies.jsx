@@ -1070,14 +1070,6 @@ export default function Policies() {
         </div>
       </div>
 
-      {filterStatus === 'duplicate' && allFilteredAndSorted.length > 0 && (
-        <DuplicateRecordsPanel
-          records={allFilteredAndSorted}
-          allRecords={records}
-          onViewOriginal={setSelectedRecord}
-        />
-      )}
-
       {suspiciousZeyilRecords.length > 0 && (
         <Card className="border border-amber-200 bg-amber-50/60 shadow-sm">
           <CardContent className="p-4">

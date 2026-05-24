@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Loader2, RefreshCw, Copy, ArrowRight, Eye, Trash2, ArrowLeft } from 'lucide-react';
+import { Loader2, RefreshCw, Copy, ArrowRight, Eye, Trash2, ArrowLeft, Recycle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -35,6 +35,7 @@ export default function Duplicates() {
   const [filterBranch, setFilterBranch] = useState('all');
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const [requeueLoading, setRequeueLoading] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -61,6 +62,27 @@ export default function Duplicates() {
   const duplicates = useMemo(() => allRecords.filter(r => r.extraction_status === 'duplicate'), [allRecords]);
 
   const recordMap = useMemo(() => new Map(allRecords.map(r => [r.id, r])), [allRecords]);
+
+  const orphanCount = useMemo(() => {
+    return duplicates.filter(r => {
+      const originalId = getOriginalId(r);
+      return originalId && !recordMap.has(originalId);
+    }).length;
+  }, [duplicates, recordMap]);
+
+  const handleRequeueOrphans = async () => {
+    if (!window.confirm(`Orijinali silinmiş ${orphanCount} mükerrer kayıt yeniden işlemeye alınacak (pending durumuna çekilecek). Devam edilsin mi?`)) return;
+    setRequeueLoading(true);
+    try {
+      const res = await base44.functions.invoke('requeueOrphanDuplicates', {});
+      toast.success(`${res.data.requeued} kayıt yeniden işlemeye alındı${res.data.failed ? ` (${res.data.failed} başarısız)` : ''}`);
+      await loadData();
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+    } finally {
+      setRequeueLoading(false);
+    }
+  };
 
   const availableYears = useMemo(() => {
     const years = new Set();
@@ -140,6 +162,19 @@ export default function Duplicates() {
             <Copy className="w-4 h-4 mr-2" />
             Tümünü Kopyala
           </Button>
+          {orphanCount > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRequeueOrphans}
+              disabled={requeueLoading}
+              className="border-orange-200 text-orange-700 hover:bg-orange-50"
+              title="Orijinal kaydı silinmiş mükerrerleri yeniden işlemeye al"
+            >
+              {requeueLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Recycle className="w-4 h-4 mr-2" />}
+              Yetimleri Yeniden İşle ({orphanCount})
+            </Button>
+          )}
         </div>
       </div>
 

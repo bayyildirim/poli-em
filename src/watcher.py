@@ -917,10 +917,22 @@ def check_yandex_disk_status(watched_folders):
     """
     Yandex Disk'in çalışıp çalışmadığını ve senkronize olduğunu teyit et.
     İzlenen klasörlerden herhangi biri Yandex Disk altındaysa kontrol yapılır.
+    Sonuçları bir dict olarak döner (sunucuya heartbeat ile gönderilir).
     """
     print("\n" + "=" * 60)
     print("YANDEX DISK DURUM KONTROLÜ")
     print("=" * 60)
+
+    result_status = {
+        "checked": False,
+        "process_running": False,
+        "status_file_age_minutes": None,
+        "yandex_folders_total": 0,
+        "yandex_folders_accessible": 0,
+        "yandex_folders_empty": 0,
+        "overall_ok": True,
+        "message": ""
+    }
 
     # İzlenen klasörlerin Yandex Disk altında olup olmadığını anla
     yandex_paths = []
@@ -931,8 +943,11 @@ def check_yandex_disk_status(watched_folders):
 
     if not yandex_paths:
         print("[INFO] İzlenen klasörler Yandex Disk altında değil, kontrol atlanıyor")
-        return True
+        result_status["message"] = "Yandex Disk klasörü tespit edilmedi"
+        return result_status
 
+    result_status["checked"] = True
+    result_status["yandex_folders_total"] = len(yandex_paths)
     print(f"[INFO] {len(yandex_paths)} Yandex Disk klasörü tespit edildi")
 
     # 1) Yandex Disk işleminin (process) çalışıp çalışmadığını kontrol et
@@ -950,7 +965,6 @@ def check_yandex_disk_status(watched_folders):
             else:
                 print("[UYARI] Yandex Disk işlemi (process) bulunamadı!")
         else:
-            # macOS / Linux
             import subprocess
             result = subprocess.run(['pgrep', '-fi', 'yandex'], capture_output=True, text=True, timeout=5)
             if result.stdout.strip():
@@ -960,9 +974,9 @@ def check_yandex_disk_status(watched_folders):
                 print("[UYARI] Yandex Disk işlemi bulunamadı")
     except Exception as e:
         print(f"[WARN] Process kontrolü yapılamadı: {e}")
+    result_status["process_running"] = process_running
 
     # 2) Yandex Disk durum dosyasını kontrol et (Windows)
-    status_ok = False
     try:
         if sys.platform == 'win32':
             local_appdata = os.environ.get('LOCALAPPDATA', '')
@@ -974,14 +988,14 @@ def check_yandex_disk_status(watched_folders):
                 if status_file.exists():
                     mtime = status_file.stat().st_mtime
                     age_minutes = (time.time() - mtime) / 60
+                    result_status["status_file_age_minutes"] = round(age_minutes, 1)
                     if age_minutes < 10:
                         print(f"[OK] Yandex Disk durum dosyası güncel ({age_minutes:.1f} dakika önce)")
-                        status_ok = True
                     else:
                         print(f"[UYARI] Yandex Disk durum dosyası {age_minutes:.0f} dakikadır güncellenmemiş!")
                     break
             else:
-                print("[INFO] Yandex Disk durum dosyası bulunamadı (kurulum farklı olabilir)")
+                print("[INFO] Yandex Disk durum dosyası bulunamadı")
     except Exception as e:
         print(f"[WARN] Durum dosyası kontrolü yapılamadı: {e}")
 
@@ -1005,23 +1019,33 @@ def check_yandex_disk_status(watched_folders):
         except Exception as e:
             print(f"[HATA] {folder}: {e}")
 
+    result_status["yandex_folders_accessible"] = accessible_count
+    result_status["yandex_folders_empty"] = empty_count
+
     # Karar ver
     if empty_count == len(yandex_paths):
+        result_status["overall_ok"] = False
+        result_status["message"] = f"Tüm {len(yandex_paths)} Yandex klasörü boş - senkronizasyon sorunu olabilir"
         print("\n[KRİTİK] Tüm Yandex Disk klasörleri boş görünüyor!")
         print("         Yandex Disk uygulamasının çalıştığından ve senkronize olduğundan emin olun.")
         answer = input("\nYine de devam etmek istiyor musunuz? (e/h): ").strip().lower()
         if answer not in ('e', 'evet', 'y', 'yes'):
             print("[INFO] Kullanıcı tarafından iptal edildi.")
             sys.exit(1)
-        return False
+        return result_status
 
-    if not process_running and not status_ok:
-        print("\n[UYARI] Yandex Disk çalışmıyor olabilir ama klasörler erişilebilir.")
-        print("        Dosyalar güncel olmayabilir.")
+    if not process_running:
+        result_status["overall_ok"] = False
+        result_status["message"] = "Yandex Disk process'i çalışmıyor"
+    elif empty_count > 0:
+        result_status["overall_ok"] = False
+        result_status["message"] = f"{empty_count}/{len(yandex_paths)} Yandex klasörü boş"
+    else:
+        result_status["message"] = f"{accessible_count}/{len(yandex_paths)} Yandex klasörü erişilebilir ve dolu"
 
-    print(f"\n[ÖZET] {accessible_count}/{len(yandex_paths)} Yandex klasörü erişilebilir ve dolu")
+    print(f"\n[ÖZET] {result_status['message']}")
     print("=" * 60)
-    return True
+    return result_status
 
 
 def get_server_files():
@@ -1081,7 +1105,7 @@ def main():
         sys.exit(1)
     
     # Yandex Disk'in çalıştığını ve senkronize olduğunu teyit et
-    check_yandex_disk_status(watched_folders)
+    yandex_status = check_yandex_disk_status(watched_folders)
     
     scan_and_sync(watched_folders, folder_branch_map, branch_name_map)
     
@@ -1107,7 +1131,8 @@ def main():
                     json={
                         "watcher_id": watcher_id,
                         "version": WATCHER_VERSION,
-                        "watched_folders": len(watched_folders)
+                        "watched_folders": len(watched_folders),
+                        "yandex_status": yandex_status
                     },
                     headers={'X-Watcher-Token': CONFIG['agent_token']},
                     timeout=45

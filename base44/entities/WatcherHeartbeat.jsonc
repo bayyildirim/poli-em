@@ -26,6 +26,36 @@
         "offline"
       ],
       "default": "online"
+    },
+    "yandex_status": {
+      "type": "object",
+      "description": "Yandex Disk durum kontrol\u00fc sonucu",
+      "properties": {
+        "checked": {
+          "type": "boolean"
+        },
+        "process_running": {
+          "type": "boolean"
+        },
+        "status_file_age_minutes": {
+          "type": "number"
+        },
+        "yandex_folders_total": {
+          "type": "number"
+        },
+        "yandex_folders_accessible": {
+          "type": "number"
+        },
+        "yandex_folders_empty": {
+          "type": "number"
+        },
+        "overall_ok": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
     }
   },
   "required": [

@@ -262,6 +262,38 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
               Önce masaüstündeki eski watcher.py dosyasını silin ya da üzerine yazın, sonra bu komutla yeni dosyayı çalıştırın.
               Script çalışırken belirlediğiniz klasöre PDF attığınızda otomatik işlenecektir.
             </p>
+
+            <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
+              <p className="text-sm font-medium text-blue-900">💡 Konsol penceresi kapanıyor mu? Arka planda çalıştırın:</p>
+              <p className="text-xs text-blue-800">
+                Aşağıdaki .bat dosyasını indirip <code className="bg-blue-100 px-1 py-0.5 rounded">watcher.py</code> ile aynı klasöre koyun.
+                Çift tıkladığınızda watcher pencere açmadan arka planda çalışacak — yanlışlıkla kapatma riski yok.
+              </p>
+              <Button
+                onClick={() => {
+                  const batContent = `@echo off\r\nREM Watcher'i arka planda penceresiz baslat\r\ncd /d "%~dp0"\r\nstart "" /B pythonw watcher.py\r\nexit\r\n`;
+                  const blob = new Blob([batContent], { type: 'text/plain' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'start_watcher_background.bat';
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  URL.revokeObjectURL(url);
+                  toast.success('start_watcher_background.bat indirildi');
+                }}
+                variant="outline"
+                size="sm"
+                className="gap-2"
+              >
+                <Download className="w-4 h-4" />
+                start_watcher_background.bat indir
+              </Button>
+              <p className="text-[11px] text-blue-700 mt-1">
+                Durdurmak için: Görev Yöneticisi → Detaylar → <code className="bg-blue-100 px-1 rounded">pythonw.exe</code> → Görevi sonlandır
+              </p>
+            </div>
           </Step>
 
         </CardContent>

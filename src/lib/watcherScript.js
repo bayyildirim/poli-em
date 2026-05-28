@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.28-11'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.28-12'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -21,6 +21,26 @@ import time
 import threading
 import re
 from pathlib import Path
+
+# Windows: Konsol penceresinde "QuickEdit Mode" kapat — kullanıcı pencereye
+# tıklayınca script DONUYOR/DURUYOR ve sonra kapanmış gibi görünüyor. Bu satırlar
+# o davranışı engelliyor.
+if sys.platform == 'win32':
+    try:
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        STD_INPUT_HANDLE = -10
+        ENABLE_QUICK_EDIT = 0x0040
+        ENABLE_INSERT_MODE = 0x0020
+        ENABLE_EXTENDED_FLAGS = 0x0080
+        handle = kernel32.GetStdHandle(STD_INPUT_HANDLE)
+        mode = ctypes.c_ulong()
+        if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            new_mode = mode.value & ~(ENABLE_QUICK_EDIT | ENABLE_INSERT_MODE)
+            new_mode |= ENABLE_EXTENDED_FLAGS
+            kernel32.SetConsoleMode(handle, new_mode)
+    except Exception:
+        pass
 
 import requests
 from watchdog.observers import Observer

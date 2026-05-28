@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.28-14'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.28-15'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -280,7 +280,7 @@ def check_yandex_disk_status(watched_folders):
                 ps_text = (ps_result.stdout or b'').decode('utf-8', errors='ignore').strip()
                 if ps_text and 'processname' in ps_text.lower():
                     # Header satırlarından sonra veri varsa eşleşme bulundu demektir
-                    lines = [l.strip() for l in ps_text.split('\n') if l.strip() and not l.strip().startswith('-') and l.strip().lower() != 'processname']
+                    lines = [l.strip() for l in ps_text.split('\\n') if l.strip() and not l.strip().startswith('-') and l.strip().lower() != 'processname']
                     if lines:
                         process_running = True
                         print(f"[OK] Yandex Disk işlemi çalışıyor: {lines[0]}", flush=True)
@@ -343,7 +343,7 @@ def check_yandex_disk_status(watched_folders):
                         text = raw.decode('utf-8', errors='ignore')
                         lower = text.lower()
                         # Yandex Disk status.dat içinde "Synchronization core status: idle/busy/index/paused/error" benzeri ifadeler bulunur
-                        match = re.search(r'(?:synchronization\s*core\s*status|status)\s*[:=]\s*([a-z_]+)', lower)
+                        match = re.search(r'(?:synchronization\\s*core\\s*status|status)\\s*[:=]\\s*([a-z_]+)', lower)
                         if match:
                             raw_state = match.group(1).strip()
                             last_sync_text = raw_state

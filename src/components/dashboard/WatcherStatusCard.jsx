@@ -62,8 +62,8 @@ export default function WatcherStatusCard() {
                     <div className="flex items-center gap-1.5">
                       {ys.process_running
                         ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        : <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />}
-                      <span>Process: <strong>{ys.process_running ? 'Çalışıyor' : 'Çalışmıyor'}</strong></span>
+                        : <AlertTriangle className="w-3.5 h-3.5 text-slate-400" />}
+                      <span>Process: <strong>{ys.process_running ? 'Çalışıyor' : 'Tespit edilemedi'}</strong>{!ys.process_running && <span className="text-[10px] text-muted-foreground"> (UWP/yeni sürüm olabilir)</span>}</span>
                     </div>
                     {ys.status_file_age_minutes != null && (
                       <div className="flex items-center gap-1.5">

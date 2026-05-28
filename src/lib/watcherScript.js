@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.28-1'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.28-3'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -232,15 +232,31 @@ def check_yandex_disk_status(watched_folders):
     try:
         import subprocess
         if sys.platform == 'win32':
+            # tasklist'in tamamını alıp içinde Yandex* ara — IMAGENAME filtresi bazen çalışmıyor
             result = subprocess.run(
-                ['tasklist', '/FI', 'IMAGENAME eq YandexDisk*.exe'],
-                capture_output=True, text=True, timeout=10
+                ['tasklist'],
+                capture_output=True, text=True, timeout=15,
+                encoding='cp857', errors='ignore'
             )
-            if 'YandexDisk' in result.stdout:
+            output_lower = (result.stdout or '').lower()
+            if 'yandex' in output_lower or 'disk.exe' in output_lower:
                 process_running = True
                 print("[OK] Yandex Disk işlemi (process) çalışıyor", flush=True)
             else:
-                print("[UYARI] Yandex Disk işlemi (process) bulunamadı!", flush=True)
+                # Fallback: WMIC ile dene
+                try:
+                    wmic_result = subprocess.run(
+                        ['wmic', 'process', 'get', 'name'],
+                        capture_output=True, text=True, timeout=15,
+                        encoding='cp857', errors='ignore'
+                    )
+                    if 'yandex' in (wmic_result.stdout or '').lower():
+                        process_running = True
+                        print("[OK] Yandex Disk işlemi (process) çalışıyor (wmic)", flush=True)
+                    else:
+                        print("[UYARI] Yandex Disk işlemi (process) bulunamadı!", flush=True)
+                except Exception:
+                    print("[UYARI] Yandex Disk işlemi (process) bulunamadı!", flush=True)
         else:
             result = subprocess.run(['pgrep', '-fi', 'yandex'], capture_output=True, text=True, timeout=5)
             if result.stdout.strip():

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.28-12'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.28-13'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -1566,32 +1566,51 @@ def main():
 
 if __name__ == "__main__":
     import traceback as _traceback
+    _exit_reason = "normal"
+    _exit_detail = ""
     try:
         main()
-    except SystemExit:
-        # sys.exit() çağrılırsa pencere kapanmasın
-        try:
-            input("\\nWatcher sonland\u0131. Pencereyi kapatmak i\u00e7in Enter'a bas\u0131n...")
-        except Exception:
-            pass
+        _exit_reason = "main_returned"
+    except SystemExit as _se:
+        _exit_reason = "sys_exit"
+        _exit_detail = f"exit code: {_se.code}"
+    except KeyboardInterrupt:
+        _exit_reason = "ctrl_c"
     except BaseException as _err:
-        _tb = _traceback.format_exc()
-        print("\\n" + "!" * 60, flush=True)
-        print("[KRITIK HATA] Watcher beklenmedik \u015fekilde kapand\u0131!", flush=True)
-        print(str(_err), flush=True)
-        print(_tb, flush=True)
-        print("!" * 60, flush=True)
+        _exit_reason = "exception"
+        _exit_detail = f"{type(_err).__name__}: {_err}\\n{_traceback.format_exc()}"
+
+    # HER DURUMDA hatayı disk'e yaz — pencere kapansa bile log kalır
+    try:
+        log_path = Path(__file__).with_name("watcher_crash.log")
+        with open(log_path, "a", encoding="utf-8") as _lf:
+            _lf.write(f"\\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} ===\\n")
+            _lf.write(f"Exit reason: {_exit_reason}\\n")
+            if _exit_detail:
+                _lf.write(f"Detail: {_exit_detail}\\n")
+    except Exception:
+        pass
+
+    # Ekrana göster
+    print("\\n" + "!" * 60, flush=True)
+    print(f"[WATCHER DURDU] Sebep: {_exit_reason}", flush=True)
+    if _exit_detail:
+        print(_exit_detail, flush=True)
+    print("!" * 60, flush=True)
+    print("\\nLog dosyasi: watcher_crash.log", flush=True)
+    print("Pencereyi kapatmak icin bu pencereye tiklayip ENTER tusuna basin.", flush=True)
+
+    # Pencerenin kapanmasını engelle — sonsuz döngüde bekle
+    # input() bazen Windows'ta hata verebiliyor, bu yüzden time.sleep ile bekliyoruz
+    while True:
         try:
-            log_path = Path(__file__).with_name("watcher_crash.log")
-            with open(log_path, "a", encoding="utf-8") as _lf:
-                _lf.write(f"\\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} ===\\n")
-                _lf.write(f"{_err}\\n{_tb}\\n")
-            print(f"[INFO] Hata detay\u0131 kaydedildi: {log_path}", flush=True)
-        except Exception:
-            pass
-        try:
-            input("\\nPencereyi kapatmak i\u00e7in Enter'a bas\u0131n...")
-        except Exception:
-            pass
+            input()
+            break
+        except (EOFError, KeyboardInterrupt):
+            # input başarısızsa sonsuza kadar uyu — pencere açık kalır
+            try:
+                time.sleep(3600)
+            except Exception:
+                pass
 `;
 }

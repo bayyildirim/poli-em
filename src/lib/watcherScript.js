@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.28-9'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.28-10'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -1420,9 +1420,12 @@ def main():
 
     config_data = load_config()
     if not config_data:
-        print("[ERROR] Yapılandırma yüklenemedi. Lütfen CONFIG değerlerini kontrol edin.", flush=True)
-        input("Çıkmak için Enter'a basın...")
-        sys.exit(1)
+        print("[ERROR] Yapılandırma yüklenemedi. 60 saniye sonra tekrar denenecek...", flush=True)
+        # Sunucu geçici hata verirse watcher kapanmasın — tekrar dene
+        while not config_data:
+            time.sleep(60)
+            config_data = load_config()
+        print("[OK] Yapılandırma alındı, devam ediliyor.", flush=True)
 
     # Sürüm kontrolü
     latest_version = config_data.get("latest_version", "")
@@ -1470,7 +1473,10 @@ def main():
 
     if not watched_folders:
         print("\\n[ERROR] İzlenecek klasör bulunamadı.", flush=True)
-        input("Çıkmak için Enter'a basın...")
+        try:
+            input("Çıkmak için Enter'a basın...")
+        except (EOFError, KeyboardInterrupt):
+            pass
         sys.exit(1)
 
     # Yandex Disk'in çalıştığını ve senkronize olduğunu teyit et (başlangıç heartbeat'i de gönderilir)
@@ -1479,24 +1485,15 @@ def main():
     initial_yandex_status = check_yandex_disk_status(watched_folders)
     send_heartbeat(watcher_id, len(watched_folders), initial_yandex_status)
 
-    # Başlangıçta Yandex Disk eşitlenmemişse veya çalışmıyorsa — eşitlenene kadar bekle
+    # Başlangıçta Yandex Disk eşitlenmemişse uyarı ver ama yine de devam et.
+    # Periyodik tarama zaten her seferinde Yandex durumunu kontrol edip gerekirse erteliyor.
     has_yandex = any('yandex' in str(f).lower() or 'yandexdisk' in str(f).lower() for f in watched_folders)
     if has_yandex:
-        wait_attempts = 0
-        while True:
-            ready, reason = is_yandex_ready_for_scan(watched_folders)
-            if ready:
-                print(f"[OK] Yandex Disk hazır: {reason}", flush=True)
-                break
-            wait_attempts += 1
-            print(f"[BEKLE] {reason}. 60 saniye sonra tekrar kontrol edilecek... (deneme #{wait_attempts})", flush=True)
-            # Heartbeat gönder ki dashboard durumu görsün
-            try:
-                ys_wait = check_yandex_disk_status(watched_folders)
-                send_heartbeat(watcher_id, len(watched_folders), ys_wait)
-            except Exception:
-                pass
-            time.sleep(60)
+        ready, reason = is_yandex_ready_for_scan(watched_folders)
+        if ready:
+            print(f"[OK] Yandex Disk hazır: {reason}", flush=True)
+        else:
+            print(f"[UYARI] {reason}. İlk tarama yine de başlatılacak — Yandex eşitlenene kadar bazı dosyalar eksik görünebilir.", flush=True)
 
     scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=True)
 
@@ -1536,9 +1533,15 @@ def main():
         observer.stop()
     finally:
         stop_event.set()
-        observer.join()
+        try:
+            observer.join()
+        except Exception:
+            pass
         print("[OK] Script durduruldu.", flush=True)
-        input("Pencereyi kapatmak için Enter'a basın...")
+        try:
+            input("Pencereyi kapatmak için Enter'a basın...")
+        except (EOFError, KeyboardInterrupt):
+            pass
 
 
 if __name__ == "__main__":

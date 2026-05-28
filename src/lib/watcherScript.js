@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.28-4'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.28-5'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -233,12 +233,16 @@ def check_yandex_disk_status(watched_folders):
         import subprocess
         if sys.platform == 'win32':
             # tasklist'in tamamını alıp içinde Yandex* ara — IMAGENAME filtresi bazen çalışmıyor
+            # Encoding sorunlarını önlemek için binary modda alıp güvenli decode ediyoruz
             result = subprocess.run(
                 ['tasklist'],
-                capture_output=True, text=True, timeout=15,
-                encoding='cp857', errors='ignore'
+                capture_output=True, timeout=15
             )
-            output_lower = (result.stdout or '').lower()
+            raw_output = result.stdout or b''
+            try:
+                output_lower = raw_output.decode('utf-8', errors='ignore').lower()
+            except Exception:
+                output_lower = str(raw_output).lower()
             # Yandex Disk farklı process adlarıyla çalışabiliyor (klasik exe, UWP, vs.)
             yandex_keywords = ['yandex', 'yadisk', 'disk.exe']
             if any(k in output_lower for k in yandex_keywords):
@@ -250,10 +254,10 @@ def check_yandex_disk_status(watched_folders):
                     ps_result = subprocess.run(
                         ['powershell', '-NoProfile', '-Command',
                          "Get-Process | Where-Object { $_.ProcessName -like '*yandex*' -or $_.ProcessName -like '*yadisk*' } | Select-Object -First 1 ProcessName"],
-                        capture_output=True, text=True, timeout=15,
-                        encoding='utf-8', errors='ignore'
+                        capture_output=True, timeout=15
                     )
-                    if (ps_result.stdout or '').strip():
+                    ps_text = (ps_result.stdout or b'').decode('utf-8', errors='ignore').strip()
+                    if ps_text:
                         process_running = True
                         print("[OK] Yandex Disk işlemi (process) çalışıyor (powershell)", flush=True)
                     else:

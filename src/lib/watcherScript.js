@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.28-7'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.28-8'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -233,38 +233,49 @@ def check_yandex_disk_status(watched_folders):
     try:
         import subprocess
         if sys.platform == 'win32':
-            # tasklist'in tamamını alıp içinde Yandex* ara — IMAGENAME filtresi bazen çalışmıyor
-            # Encoding sorunlarını önlemek için binary modda alıp güvenli decode ediyoruz
-            result = subprocess.run(
-                ['tasklist'],
-                capture_output=True, timeout=15
-            )
-            raw_output = result.stdout or b''
+            # Görev Yöneticisi'nde "Yandex Disk" olarak görünür (executable: YandexDisk.exe, YandexDisk2.exe, vb.)
+            # En güvenilir yöntem: PowerShell Get-Process — hem process name hem de window title eşleşmesi yapar
             try:
-                output_lower = raw_output.decode('utf-8', errors='ignore').lower()
-            except Exception:
-                output_lower = str(raw_output).lower()
-            # Yandex Disk farklı process adlarıyla çalışabiliyor (klasik exe, UWP, vs.)
-            yandex_keywords = ['yandex', 'yadisk', 'disk.exe']
-            if any(k in output_lower for k in yandex_keywords):
-                process_running = True
-                print("[OK] Yandex Disk işlemi (process) çalışıyor", flush=True)
-            else:
-                # Fallback: PowerShell Get-Process ile dene (UWP uygulamalarını da kapsar)
+                ps_cmd = (
+                    "Get-Process | Where-Object { "
+                    "$_.ProcessName -like '*yandex*' -or "
+                    "$_.ProcessName -like '*yadisk*' -or "
+                    "$_.MainWindowTitle -like '*Yandex*Disk*' -or "
+                    "$_.Description -like '*Yandex*Disk*' "
+                    "} | Select-Object -First 1 ProcessName"
+                )
+                ps_result = subprocess.run(
+                    ['powershell', '-NoProfile', '-Command', ps_cmd],
+                    capture_output=True, timeout=15
+                )
+                ps_text = (ps_result.stdout or b'').decode('utf-8', errors='ignore').strip()
+                if ps_text and 'processname' in ps_text.lower():
+                    # Header satırlarından sonra veri varsa eşleşme bulundu demektir
+                    lines = [l.strip() for l in ps_text.split('\n') if l.strip() and not l.strip().startswith('-') and l.strip().lower() != 'processname']
+                    if lines:
+                        process_running = True
+                        print(f"[OK] Yandex Disk işlemi çalışıyor: {lines[0]}", flush=True)
+            except Exception as ps_err:
+                print(f"[WARN] PowerShell process kontrolü hata: {ps_err}", flush=True)
+
+            # Fallback: tasklist /v ile pencere başlıklarını da tara
+            if not process_running:
                 try:
-                    ps_result = subprocess.run(
-                        ['powershell', '-NoProfile', '-Command',
-                         "Get-Process | Where-Object { $_.ProcessName -like '*yandex*' -or $_.ProcessName -like '*yadisk*' } | Select-Object -First 1 ProcessName"],
+                    result = subprocess.run(
+                        ['tasklist', '/v', '/fo', 'csv'],
                         capture_output=True, timeout=15
                     )
-                    ps_text = (ps_result.stdout or b'').decode('utf-8', errors='ignore').strip()
-                    if ps_text:
+                    raw_output = result.stdout or b''
+                    output_lower = raw_output.decode('utf-8', errors='ignore').lower()
+                    # "yandex disk" (boşluklu, pencere başlığı), "yandexdisk", "yadisk" hepsini yakala
+                    yandex_keywords = ['yandex disk', 'yandexdisk', 'yadisk', 'yandex.disk']
+                    if any(k in output_lower for k in yandex_keywords):
                         process_running = True
-                        print("[OK] Yandex Disk işlemi (process) çalışıyor (powershell)", flush=True)
+                        print("[OK] Yandex Disk işlemi tespit edildi (tasklist /v)", flush=True)
                     else:
-                        print("[INFO] Yandex Disk process'i klasik adla bulunamadı (UWP/yeni sürüm olabilir)", flush=True)
-                except Exception:
-                    print("[INFO] Yandex Disk process'i tespit edilemedi", flush=True)
+                        print("[INFO] Yandex Disk process'i tespit edilemedi (UWP/yeni sürüm olabilir)", flush=True)
+                except Exception as tl_err:
+                    print(f"[WARN] tasklist kontrolü hata: {tl_err}", flush=True)
         else:
             result = subprocess.run(['pgrep', '-fi', 'yandex'], capture_output=True, text=True, timeout=5)
             if result.stdout.strip():

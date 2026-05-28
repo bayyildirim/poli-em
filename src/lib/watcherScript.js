@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.28-5'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.28-6'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -19,6 +19,7 @@ import sys
 import json
 import time
 import threading
+import re
 from pathlib import Path
 
 import requests
@@ -275,7 +276,9 @@ def check_yandex_disk_status(watched_folders):
         print(f"[WARN] Process kontrolü yapılamadı: {e}", flush=True)
     result_status["process_running"] = process_running
 
-    # 2) Yandex Disk durum dosyasını kontrol et (Windows)
+    # 2) Yandex Disk durum dosyasını ve sync durumunu kontrol et (Windows)
+    sync_status = "unknown"
+    last_sync_text = ""
     try:
         if sys.platform == 'win32':
             local_appdata = os.environ.get('LOCALAPPDATA', '')
@@ -292,11 +295,52 @@ def check_yandex_disk_status(watched_folders):
                         print(f"[OK] Yandex Disk durum dosyası güncel ({age_minutes:.1f} dakika önce)", flush=True)
                     else:
                         print(f"[UYARI] Yandex Disk durum dosyası {age_minutes:.0f} dakikadır güncellenmemiş!", flush=True)
+
+                    # status.dat içeriğini okuyup sync durumunu çıkar
+                    try:
+                        with open(status_file, 'rb') as fh:
+                            raw = fh.read()
+                        text = raw.decode('utf-8', errors='ignore')
+                        lower = text.lower()
+                        # Yandex Disk status.dat içinde "Synchronization core status: idle/busy/index/paused/error" benzeri ifadeler bulunur
+                        match = re.search(r'(?:synchronization\s*core\s*status|status)\s*[:=]\s*([a-z_]+)', lower)
+                        if match:
+                            raw_state = match.group(1).strip()
+                            last_sync_text = raw_state
+                            if 'idle' in raw_state or 'synchronized' in raw_state:
+                                sync_status = 'idle'
+                            elif 'pause' in raw_state:
+                                sync_status = 'paused'
+                            elif 'index' in raw_state:
+                                sync_status = 'index'
+                            elif 'busy' in raw_state or 'sync' in raw_state:
+                                sync_status = 'busy'
+                            elif 'error' in raw_state or 'fail' in raw_state:
+                                sync_status = 'error'
+                            else:
+                                sync_status = raw_state
+                            print(f"[OK] Yandex Disk sync durumu: {sync_status} ({raw_state})", flush=True)
+                        else:
+                            # Tüm dosyayı tarayıp anahtar kelimeleri ara
+                            if 'idle' in lower:
+                                sync_status = 'idle'
+                                last_sync_text = 'idle'
+                                print("[OK] Yandex Disk durumu: idle (eşitlendi)", flush=True)
+                            elif 'paused' in lower:
+                                sync_status = 'paused'
+                                last_sync_text = 'paused'
+                            elif 'busy' in lower or 'syncing' in lower:
+                                sync_status = 'busy'
+                                last_sync_text = 'busy'
+                    except Exception as parse_err:
+                        print(f"[WARN] status.dat parse edilemedi: {parse_err}", flush=True)
                     break
             else:
                 print("[INFO] Yandex Disk durum dosyası bulunamadı", flush=True)
     except Exception as e:
         print(f"[WARN] Durum dosyası kontrolü yapılamadı: {e}", flush=True)
+    result_status["sync_status"] = sync_status
+    result_status["last_sync_text"] = last_sync_text
 
     # 3) İzlenen Yandex klasörlerinin gerçekten okunabilir ve dolu olduğunu kontrol et
     accessible_count = 0
@@ -341,7 +385,18 @@ def check_yandex_disk_status(watched_folders):
         result_status["overall_ok"] = False
         result_status["message"] = f"{empty_count}/{len(yandex_paths)} Yandex klasörü boş"
     else:
-        result_status["message"] = f"{accessible_count}/{len(yandex_paths)} Yandex klasörü erişilebilir ve dolu"
+        msg = f"{accessible_count}/{len(yandex_paths)} Yandex klasörü erişilebilir ve dolu"
+        if sync_status == 'idle':
+            msg += " • Yandex eşitlendi ✓"
+        elif sync_status in ('busy', 'index'):
+            msg += f" • Yandex eşitleniyor ({sync_status})"
+        elif sync_status == 'paused':
+            msg += " • Yandex duraklatıldı"
+            result_status["overall_ok"] = False
+        elif sync_status == 'error':
+            msg += " • Yandex senkronizasyon hatası"
+            result_status["overall_ok"] = False
+        result_status["message"] = msg
 
     print(f"\\n[ÖZET] {result_status['message']}", flush=True)
     print("=" * 60, flush=True)

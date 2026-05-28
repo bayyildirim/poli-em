@@ -65,6 +65,23 @@ export default function WatcherStatusCard() {
                         : <AlertTriangle className="w-3.5 h-3.5 text-slate-400" />}
                       <span>Process: <strong>{ys.process_running ? 'Çalışıyor' : 'Tespit edilemedi'}</strong>{!ys.process_running && <span className="text-[10px] text-muted-foreground"> (UWP/yeni sürüm olabilir)</span>}</span>
                     </div>
+                    {ys.sync_status && ys.sync_status !== 'unknown' && (
+                      <div className="flex items-center gap-1.5">
+                        {ys.sync_status === 'idle'
+                          ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          : (ys.sync_status === 'busy' || ys.sync_status === 'index')
+                            ? <AlertTriangle className="w-3.5 h-3.5 text-blue-500" />
+                            : <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />}
+                        <span>Eşitleme: <strong>{
+                          ys.sync_status === 'idle' ? 'Tamamlandı (her şey eşit)' :
+                          ys.sync_status === 'busy' ? 'Devam ediyor...' :
+                          ys.sync_status === 'index' ? 'İndeksleniyor...' :
+                          ys.sync_status === 'paused' ? 'Duraklatıldı' :
+                          ys.sync_status === 'error' ? 'Hata' :
+                          ys.sync_status
+                        }</strong></span>
+                      </div>
+                    )}
                     {ys.status_file_age_minutes != null && (
                       <div className="flex items-center gap-1.5">
                         {ys.status_file_age_minutes < 10

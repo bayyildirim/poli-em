@@ -54,6 +54,14 @@
         },
         "message": {
           "type": "string"
+        },
+        "sync_status": {
+          "type": "string",
+          "description": "Yandex Disk sync durumu: idle, busy, index, paused, error, unknown"
+        },
+        "last_sync_text": {
+          "type": "string",
+          "description": "status.dat'tan okunan son sync ifadesi"
         }
       }
     }

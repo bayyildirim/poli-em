@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.28-8'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.28-9'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -381,13 +381,7 @@ def check_yandex_disk_status(watched_folders):
         result_status["message"] = f"Tüm {len(yandex_paths)} Yandex klasörü boş - senkronizasyon sorunu olabilir"
         print("\\n[KRİTİK] Tüm Yandex Disk klasörleri boş görünüyor!", flush=True)
         print("         Yandex Disk uygulamasının çalıştığından ve senkronize olduğundan emin olun.", flush=True)
-        try:
-            answer = input("\\nYine de devam etmek istiyor musunuz? (e/h): ").strip().lower()
-        except (EOFError, KeyboardInterrupt):
-            answer = 'h'
-        if answer not in ('e', 'evet', 'y', 'yes'):
-            print("[INFO] Kullanıcı tarafından iptal edildi.", flush=True)
-            sys.exit(1)
+        print("[INFO] Watcher kapanmayacak — Yandex hazır olana kadar bekleyecek.", flush=True)
         return result_status
 
     # Esas sağlık göstergesi: klasörler erişilebilir ve dolu + status.dat güncel

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.28-10'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.28-11'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -1545,6 +1545,33 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import traceback as _traceback
+    try:
+        main()
+    except SystemExit:
+        # sys.exit() çağrılırsa pencere kapanmasın
+        try:
+            input("\\nWatcher sonland\u0131. Pencereyi kapatmak i\u00e7in Enter'a bas\u0131n...")
+        except Exception:
+            pass
+    except BaseException as _err:
+        _tb = _traceback.format_exc()
+        print("\\n" + "!" * 60, flush=True)
+        print("[KRITIK HATA] Watcher beklenmedik \u015fekilde kapand\u0131!", flush=True)
+        print(str(_err), flush=True)
+        print(_tb, flush=True)
+        print("!" * 60, flush=True)
+        try:
+            log_path = Path(__file__).with_name("watcher_crash.log")
+            with open(log_path, "a", encoding="utf-8") as _lf:
+                _lf.write(f"\\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} ===\\n")
+                _lf.write(f"{_err}\\n{_tb}\\n")
+            print(f"[INFO] Hata detay\u0131 kaydedildi: {log_path}", flush=True)
+        except Exception:
+            pass
+        try:
+            input("\\nPencereyi kapatmak i\u00e7in Enter'a bas\u0131n...")
+        except Exception:
+            pass
 `;
 }

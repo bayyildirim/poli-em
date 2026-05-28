@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.28-13'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.28-14'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -42,9 +42,18 @@ if sys.platform == 'win32':
     except Exception:
         pass
 
-import requests
-from watchdog.observers import Observer
-from watchdog.events import FileSystemEventHandler
+try:
+    import requests
+    from watchdog.observers import Observer
+    from watchdog.events import FileSystemEventHandler
+except ImportError as e:
+    print("\\n" + "!" * 60)
+    print(f"[KRİTİK HATA] Gerekli bir modül eksik: {e}")
+    print("Lütfen CMD (Komut İstemi) açıp şu komutu çalıştırın:")
+    print("pip install requests watchdog")
+    print("!" * 60 + "\\n")
+    input("Pencereyi kapatmak için Enter'a basın...")
+    sys.exit(1)
 
 CONFIG = {
     "config_url": "https://pdf-pulse-track.base44.app/api/functions/getWatcherConfig",

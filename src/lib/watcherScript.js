@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.17-1'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.05.28-1'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -36,7 +36,9 @@ LOG_CHANGE_URL = "https://pdf-pulse-track.base44.app/api/functions/logFileChange
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
 GET_SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
 REPORT_DISK_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/reportDiskFiles"
+HEARTBEAT_URL = "https://pdf-pulse-track.base44.app/api/functions/watcherHeartbeat"
 WATCHER_VERSION = "${VERSION_PLACEHOLDER}"
+HEARTBEAT_INTERVAL_SECONDS = 300  # 5 dakikada bir heartbeat gönder
 REVERSE_SYNC_EVERY_N_SCANS = 6  # Her 6 periyodik taramada bir (6x5dk=30dk) reverse-sync çalışır
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
 FAILED_FILE = Path(__file__).with_name("watcher_failed_queue.json")
@@ -187,6 +189,170 @@ def wait_for_file_ready(file_path, max_wait=20):
             return False
 
     return False
+
+
+def check_yandex_disk_status(watched_folders):
+    """
+    Yandex Disk'in çalışıp çalışmadığını ve senkronize olduğunu teyit et.
+    İzlenen klasörlerden herhangi biri Yandex Disk altındaysa kontrol yapılır.
+    Sonuçları bir dict olarak döner (sunucuya heartbeat ile gönderilir).
+    """
+    print("\\n" + "=" * 60, flush=True)
+    print("YANDEX DISK DURUM KONTROLÜ", flush=True)
+    print("=" * 60, flush=True)
+
+    result_status = {
+        "checked": False,
+        "process_running": False,
+        "status_file_age_minutes": None,
+        "yandex_folders_total": 0,
+        "yandex_folders_accessible": 0,
+        "yandex_folders_empty": 0,
+        "overall_ok": True,
+        "message": ""
+    }
+
+    yandex_paths = []
+    for folder in watched_folders:
+        folder_lower = str(folder).lower()
+        if 'yandex' in folder_lower or 'yandexdisk' in folder_lower:
+            yandex_paths.append(folder)
+
+    if not yandex_paths:
+        print("[INFO] İzlenen klasörler Yandex Disk altında değil, kontrol atlanıyor", flush=True)
+        result_status["message"] = "Yandex Disk klasörü tespit edilmedi"
+        return result_status
+
+    result_status["checked"] = True
+    result_status["yandex_folders_total"] = len(yandex_paths)
+    print(f"[INFO] {len(yandex_paths)} Yandex Disk klasörü tespit edildi", flush=True)
+
+    # 1) Yandex Disk işleminin (process) çalışıp çalışmadığını kontrol et
+    process_running = False
+    try:
+        import subprocess
+        if sys.platform == 'win32':
+            result = subprocess.run(
+                ['tasklist', '/FI', 'IMAGENAME eq YandexDisk*.exe'],
+                capture_output=True, text=True, timeout=10
+            )
+            if 'YandexDisk' in result.stdout:
+                process_running = True
+                print("[OK] Yandex Disk işlemi (process) çalışıyor", flush=True)
+            else:
+                print("[UYARI] Yandex Disk işlemi (process) bulunamadı!", flush=True)
+        else:
+            result = subprocess.run(['pgrep', '-fi', 'yandex'], capture_output=True, text=True, timeout=5)
+            if result.stdout.strip():
+                process_running = True
+                print("[OK] Yandex Disk işlemi çalışıyor", flush=True)
+            else:
+                print("[UYARI] Yandex Disk işlemi bulunamadı", flush=True)
+    except Exception as e:
+        print(f"[WARN] Process kontrolü yapılamadı: {e}", flush=True)
+    result_status["process_running"] = process_running
+
+    # 2) Yandex Disk durum dosyasını kontrol et (Windows)
+    try:
+        if sys.platform == 'win32':
+            local_appdata = os.environ.get('LOCALAPPDATA', '')
+            possible_status_files = [
+                Path(local_appdata) / 'Yandex' / 'YandexDisk2' / 'status.dat',
+                Path(local_appdata) / 'Yandex' / 'YandexDisk' / 'status.dat',
+            ]
+            for status_file in possible_status_files:
+                if status_file.exists():
+                    mtime = status_file.stat().st_mtime
+                    age_minutes = (time.time() - mtime) / 60
+                    result_status["status_file_age_minutes"] = round(age_minutes, 1)
+                    if age_minutes < 10:
+                        print(f"[OK] Yandex Disk durum dosyası güncel ({age_minutes:.1f} dakika önce)", flush=True)
+                    else:
+                        print(f"[UYARI] Yandex Disk durum dosyası {age_minutes:.0f} dakikadır güncellenmemiş!", flush=True)
+                    break
+            else:
+                print("[INFO] Yandex Disk durum dosyası bulunamadı", flush=True)
+    except Exception as e:
+        print(f"[WARN] Durum dosyası kontrolü yapılamadı: {e}", flush=True)
+
+    # 3) İzlenen Yandex klasörlerinin gerçekten okunabilir ve dolu olduğunu kontrol et
+    accessible_count = 0
+    empty_count = 0
+    for folder in yandex_paths:
+        try:
+            if not os.path.exists(folder):
+                print(f"[HATA] Klasör erişilemez: {folder}", flush=True)
+                continue
+            entries = os.listdir(folder)
+            if not entries:
+                print(f"[UYARI] Klasör BOŞ — Yandex Disk senkronize değil olabilir: {folder}", flush=True)
+                empty_count += 1
+            else:
+                accessible_count += 1
+                print(f"[OK] {folder} → {len(entries)} öğe görünüyor", flush=True)
+        except PermissionError:
+            print(f"[HATA] Klasöre erişim izni yok: {folder}", flush=True)
+        except Exception as e:
+            print(f"[HATA] {folder}: {e}", flush=True)
+
+    result_status["yandex_folders_accessible"] = accessible_count
+    result_status["yandex_folders_empty"] = empty_count
+
+    if empty_count == len(yandex_paths):
+        result_status["overall_ok"] = False
+        result_status["message"] = f"Tüm {len(yandex_paths)} Yandex klasörü boş - senkronizasyon sorunu olabilir"
+        print("\\n[KRİTİK] Tüm Yandex Disk klasörleri boş görünüyor!", flush=True)
+        print("         Yandex Disk uygulamasının çalıştığından ve senkronize olduğundan emin olun.", flush=True)
+        try:
+            answer = input("\\nYine de devam etmek istiyor musunuz? (e/h): ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            answer = 'h'
+        if answer not in ('e', 'evet', 'y', 'yes'):
+            print("[INFO] Kullanıcı tarafından iptal edildi.", flush=True)
+            sys.exit(1)
+        return result_status
+
+    if not process_running:
+        result_status["overall_ok"] = False
+        result_status["message"] = "Yandex Disk process'i çalışmıyor"
+    elif empty_count > 0:
+        result_status["overall_ok"] = False
+        result_status["message"] = f"{empty_count}/{len(yandex_paths)} Yandex klasörü boş"
+    else:
+        result_status["message"] = f"{accessible_count}/{len(yandex_paths)} Yandex klasörü erişilebilir ve dolu"
+
+    print(f"\\n[ÖZET] {result_status['message']}", flush=True)
+    print("=" * 60, flush=True)
+    return result_status
+
+
+def send_heartbeat(watcher_id, watched_folders_count, yandex_status):
+    try:
+        requests.post(
+            HEARTBEAT_URL,
+            json={
+                "watcher_id": watcher_id,
+                "version": WATCHER_VERSION,
+                "watched_folders": watched_folders_count,
+                "yandex_status": yandex_status,
+            },
+            headers={"X-Watcher-Token": CONFIG["agent_token"]},
+            timeout=30,
+        )
+    except Exception as err:
+        print(f"[WARN] Heartbeat gönderilemedi: {err}", flush=True)
+
+
+def run_heartbeat_loop(watcher_id, watched_folders, stop_event):
+    """Periyodik olarak Yandex durumunu kontrol edip heartbeat gönderir."""
+    while not stop_event.is_set():
+        try:
+            ys = check_yandex_disk_status(watched_folders) if watched_folders else None
+            send_heartbeat(watcher_id, len(watched_folders), ys)
+        except Exception as err:
+            print(f"[WARN] Heartbeat döngüsü hatası: {err}", flush=True)
+        if stop_event.wait(HEARTBEAT_INTERVAL_SECONDS):
+            break
 
 
 def load_config():
@@ -1179,6 +1345,12 @@ def main():
         input("Çıkmak için Enter'a basın...")
         sys.exit(1)
 
+    # Yandex Disk'in çalıştığını ve senkronize olduğunu teyit et (başlangıç heartbeat'i de gönderilir)
+    import socket as _socket
+    watcher_id = _socket.gethostname()
+    initial_yandex_status = check_yandex_disk_status(watched_folders)
+    send_heartbeat(watcher_id, len(watched_folders), initial_yandex_status)
+
     scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=True)
 
     # Initial scan tamamlandı — event handler'ları aktif et
@@ -1195,6 +1367,14 @@ def main():
         daemon=True,
     )
     periodic_scan_thread.start()
+
+    heartbeat_thread = threading.Thread(
+        target=run_heartbeat_loop,
+        args=(watcher_id, watched_folders, stop_event),
+        daemon=True,
+    )
+    heartbeat_thread.start()
+
     print(f"\\n[OK] {len(watched_folders)} klasör izleniyor...", flush=True)
     print("Çıkmak için CTRL+C tuşuna basın.\\n", flush=True)
 

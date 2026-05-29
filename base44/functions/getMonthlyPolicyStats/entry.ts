@@ -15,11 +15,11 @@ Deno.serve(async (req) => {
             return Response.json({ error: "Ay ve yıl bilgisi gerekli." }, { status: 400 });
         }
 
-        // PolicyType -> ana tür (main_category) haritası
+        // PolicyType -> ana tür adı haritası (ana türler PolicyType olarak tanımlı)
         const policyTypes = await base44.asServiceRole.entities.PolicyType.list();
-        const policyTypeCategoryMap = new Map();
+        const policyTypeNameMap = new Map();
         for (const pt of policyTypes) {
-            policyTypeCategoryMap.set(pt.id, pt.main_category || "Tanımsız Ana Tür");
+            policyTypeNameMap.set(pt.id, pt.name || "Tanımsız Ana Tür");
         }
 
         // Tüm şirketler (üretimi olmasa bile sıfır göstermek için)
@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
 
         for (const record of monthRecords) {
             const companyName = record.company_name || "Bilinmeyen Şirket";
-            const category = policyTypeCategoryMap.get(record.policy_type_id) || "Tanımsız Ana Tür";
+            const category = policyTypeNameMap.get(record.policy_type_id) || record.policy_type_name || "Tanımsız Ana Tür";
             const ed = record.extracted_data || {};
             const premium = Number(ed.brüt_prim ?? ed.prim ?? ed.prim_tutarı ?? 0) || 0;
 

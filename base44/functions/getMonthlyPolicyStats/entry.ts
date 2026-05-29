@@ -30,25 +30,27 @@ Deno.serve(async (req) => {
             .filter(Boolean);
 
         const mm = String(selectedMonth).padStart(2, '0');
-        const prefix = `${selectedYear}-${mm}`; // tanzim_tarihi format: YYYY-MM-DD
+        // Ay aralığı: YYYY-MM-01 (dahil) .. sonraki ayın 01'i (hariç)
+        const startStr = `${selectedYear}-${mm}-01`;
+        const nextMonth = Number(selectedMonth) === 12 ? 1 : Number(selectedMonth) + 1;
+        const nextYear = Number(selectedMonth) === 12 ? Number(selectedYear) + 1 : Number(selectedYear);
+        const endStr = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
 
-        // Tüm kayıtları sayfalı şekilde çek
-        let allRecords = [];
+        // Sadece seçilen ayın kayıtlarını DB seviyesinde tanzim_tarihi'ne göre çek
+        const filterQuery = {
+            'extracted_data.tanzim_tarihi': { $gte: startStr, $lt: endStr }
+        };
+
+        let monthRecords = [];
         let skip = 0;
         const pageSize = 500;
         while (true) {
-            const batch = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', pageSize, skip);
+            const batch = await base44.asServiceRole.entities.PolicyRecord.filter(filterQuery, '-created_date', pageSize, skip);
             if (!batch || batch.length === 0) break;
-            allRecords = allRecords.concat(batch);
+            monthRecords = monthRecords.concat(batch);
             if (batch.length < pageSize) break;
             skip += pageSize;
         }
-
-        // Seçilen aya göre filtrele
-        const monthRecords = allRecords.filter(r => {
-            const t = r.extracted_data?.tanzim_tarihi;
-            return typeof t === 'string' && t.startsWith(prefix);
-        });
 
         // category -> company -> { policyCount, totalPremium }
         const reportData = new Map();

@@ -4,7 +4,17 @@ import { FileText, TrendingUp } from 'lucide-react';
 const formatCurrency = (val) =>
   new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(val || 0);
 
+const slugify = (name) => 'bransard-' + String(name).replace(/\s+/g, '-').toLocaleLowerCase('tr-TR');
+
 export default function MonthlySummaryCards({ data }) {
+  const handleScrollTo = (name) => {
+    const el = document.getElementById(slugify(name));
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.add('ring-2', 'ring-primary');
+    setTimeout(() => el.classList.remove('ring-2', 'ring-primary'), 1500);
+  };
+
   const totalPolicies = data.reduce((sum, c) => sum + (c.totalPolicyCount || 0), 0);
   const totalPremium = data.reduce((sum, c) => sum + (c.totalPremium || 0), 0);
 
@@ -43,10 +53,15 @@ export default function MonthlySummaryCards({ data }) {
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Branş Bazında Adet</p>
           <div className="flex flex-wrap gap-2">
             {branchCounts.map((b) => (
-              <div key={b.name} className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-1.5">
+              <button
+                key={b.name}
+                type="button"
+                onClick={() => handleScrollTo(b.name)}
+                className="flex items-center gap-2 bg-muted/50 hover:bg-muted rounded-lg px-3 py-1.5 transition-colors cursor-pointer"
+              >
                 <span className="text-sm font-medium">{b.name}</span>
                 <span className="text-sm font-bold tabular-nums text-primary">{b.count.toLocaleString('tr-TR')}</span>
-              </div>
+              </button>
             ))}
           </div>
         </CardContent>

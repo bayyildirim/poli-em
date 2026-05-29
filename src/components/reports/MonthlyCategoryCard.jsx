@@ -5,9 +5,11 @@ import { Layers } from 'lucide-react';
 const formatCurrency = (val) =>
   new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 }).format(val || 0);
 
+const slugify = (name) => 'bransard-' + String(name).replace(/\s+/g, '-').toLocaleLowerCase('tr-TR');
+
 export default function MonthlyCategoryCard({ category }) {
   return (
-    <Card className="border-0 shadow-sm overflow-hidden">
+    <Card id={slugify(category.mainCategory)} className="border-0 shadow-sm overflow-hidden transition-all duration-300 scroll-mt-24">
       <CardHeader className="pb-3 bg-muted/40">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <CardTitle className="text-base flex items-center gap-2">

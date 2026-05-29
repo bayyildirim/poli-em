@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, BarChart3, Search } from 'lucide-react';
+import { Loader2, BarChart3 } from 'lucide-react';
 import { toast } from 'sonner';
 import MonthlyCategoryCard from '@/components/reports/MonthlyCategoryCard';
 
@@ -48,6 +47,11 @@ export default function MonthlyReports() {
     }
   };
 
+  useEffect(() => {
+    fetchStats();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [month, year]);
+
   return (
     <div className="p-3 md:p-6 max-w-5xl mx-auto space-y-4 md:space-y-6">
       <div className="flex items-center gap-3">
@@ -86,10 +90,7 @@ export default function MonthlyReports() {
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={fetchStats} disabled={loading} className="gap-2">
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
-            Raporu Getir
-          </Button>
+          {loading && <Loader2 className="w-4 h-4 animate-spin text-primary mb-2" />}
           {data && (
             <Badge variant="secondary" className="ml-auto">
               {MONTHS[month - 1]} {year} • {totalRecords} kayıt

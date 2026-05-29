@@ -1,6 +1,8 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 import {
   LayoutDashboard,
   FileText,
@@ -65,6 +67,7 @@ export default function Layout() {
   const [user, setUser] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     base44.auth.me().then((u) => {
@@ -72,6 +75,14 @@ export default function Layout() {
       // Admin olmayan kullanıcıları ana sayfadan Poliçe Analiz'e yönlendir
       if (u && u.role !== 'admin' && window.location.pathname === '/') {
         navigate('/email-analysis', { replace: true });
+      }
+      // Tüm sayfaların paylaştığı temel verileri arka planda önceden yükle (prefetch)
+      // Böylece kullanıcı hangi sayfaya geçerse geçsin veriler anında hazır olur
+      if (u) {
+        queryClient.prefetchQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
+        queryClient.prefetchQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
+        queryClient.prefetchQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
+        queryClient.prefetchQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
       }
     }).catch(() => {});
   }, []);

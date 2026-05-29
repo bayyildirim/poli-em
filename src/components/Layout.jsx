@@ -52,7 +52,6 @@ const navItems = [
   { to: '/production-share', label: 'Trafik Payı', icon: TrendingUp, roles: ['admin'] },
 
   // Raporlar & Geçmiş
-  { to: '/reports', label: 'Raporlar', icon: BarChart3, roles: ['admin'] },
   { to: '/monthly-reports', label: 'Aylık Branş Raporu', icon: BarChart3, roles: ['admin'] },
   { to: '/changelog', label: 'Değişiklikler', icon: History, roles: ['admin'] },
 

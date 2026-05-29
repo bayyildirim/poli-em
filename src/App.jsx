@@ -16,7 +16,6 @@ import ZeyilDefinitions from './pages/ZeyilDefinitions';
 import Branches from './pages/Branches';
 import Users from './pages/Users';
 import WatcherSetup from './pages/WatcherSetup';
-import Reports from './pages/Reports';
 import ChangeLog from './pages/ChangeLog';
 import QuotaTracking from './pages/QuotaTracking';
 import QuotaWidget from './pages/QuotaWidget';
@@ -60,7 +59,6 @@ const AuthenticatedApp = () => {
           <Route path="/zeyil-definitions" element={<ZeyilDefinitions />} />
           <Route path="/branches" element={<Branches />} />
           <Route path="/users" element={<Users />} />
-          <Route path="/reports" element={<Reports />} />
           <Route path="/monthly-reports" element={<MonthlyReports />} />
           <Route path="/changelog" element={<ChangeLog />} />
           <Route path="/quota-tracking" element={<QuotaTracking />} />

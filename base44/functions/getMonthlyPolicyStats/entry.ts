@@ -15,12 +15,19 @@ Deno.serve(async (req) => {
             return Response.json({ error: "Ay ve yıl bilgisi gerekli." }, { status: 400 });
         }
 
-        // PolicyType -> main_category haritası
+        // PolicyType -> kategori (kendi adı) haritası
         const policyTypes = await base44.asServiceRole.entities.PolicyType.list();
-        const policyTypeCategoryMap = new Map();
+        const policyTypeNameMap = new Map();
         for (const pt of policyTypes) {
-            policyTypeCategoryMap.set(pt.id, pt.main_category || "Diğer Branşlar");
+            policyTypeNameMap.set(pt.id, pt.name || "Tanımsız");
         }
+
+        // Tüm şirketler (üretimi olmasa bile sıfır göstermek için)
+        const companies = await base44.asServiceRole.entities.Company.list();
+        const allCompanyNames = companies
+            .filter(c => c.is_active !== false)
+            .map(c => c.name)
+            .filter(Boolean);
 
         const mm = String(selectedMonth).padStart(2, '0');
         const prefix = `${selectedYear}-${mm}`; // tanzim_tarihi format: YYYY-MM-DD
@@ -37,47 +44,55 @@ Deno.serve(async (req) => {
             skip += pageSize;
         }
 
-        // Seçilen aya göre filtrele (tanzim_tarihi YYYY-MM ile başlıyorsa)
+        // Seçilen aya göre filtrele
         const monthRecords = allRecords.filter(r => {
             const t = r.extracted_data?.tanzim_tarihi;
             return typeof t === 'string' && t.startsWith(prefix);
         });
 
-        // company -> mainCategory -> { policyCount, totalPremium }
+        // category -> company -> { policyCount, totalPremium }
         const reportData = new Map();
-        const categoryTotals = new Map(); // mainCategory -> { policyCount, totalPremium }
+        const categoryTotals = new Map();
 
         for (const record of monthRecords) {
             const companyName = record.company_name || "Bilinmeyen Şirket";
-            const mainCategory = policyTypeCategoryMap.get(record.policy_type_id) || "Diğer Branşlar";
+            const category = policyTypeNameMap.get(record.policy_type_id) || record.policy_type_name || "Tanımsız";
             const ed = record.extracted_data || {};
             const premium = Number(ed.brüt_prim ?? ed.prim ?? ed.prim_tutarı ?? 0) || 0;
 
-            if (!reportData.has(mainCategory)) reportData.set(mainCategory, new Map());
-            const catMap = reportData.get(mainCategory);
+            if (!reportData.has(category)) reportData.set(category, new Map());
+            const catMap = reportData.get(category);
             if (!catMap.has(companyName)) catMap.set(companyName, { policyCount: 0, totalPremium: 0 });
             const stats = catMap.get(companyName);
             stats.policyCount += 1;
             stats.totalPremium += premium;
 
-            if (!categoryTotals.has(mainCategory)) categoryTotals.set(mainCategory, { policyCount: 0, totalPremium: 0 });
-            const ct = categoryTotals.get(mainCategory);
+            if (!categoryTotals.has(category)) categoryTotals.set(category, { policyCount: 0, totalPremium: 0 });
+            const ct = categoryTotals.get(category);
             ct.policyCount += 1;
             ct.totalPremium += premium;
         }
 
-        const result = Array.from(reportData).map(([mainCategory, catMap]) => ({
-            mainCategory,
-            totalPolicyCount: categoryTotals.get(mainCategory).policyCount,
-            totalPremium: categoryTotals.get(mainCategory).totalPremium,
-            companies: Array.from(catMap)
-                .map(([companyName, stats]) => ({
-                    companyName,
-                    policyCount: stats.policyCount,
-                    totalPremium: stats.totalPremium
-                }))
-                .sort((a, b) => b.totalPremium - a.totalPremium)
-        })).sort((a, b) => b.totalPremium - a.totalPremium);
+        const result = Array.from(reportData).map(([category, catMap]) => {
+            // Üretimi olmayan şirketleri sıfır primle ekle
+            for (const name of allCompanyNames) {
+                if (!catMap.has(name)) {
+                    catMap.set(name, { policyCount: 0, totalPremium: 0 });
+                }
+            }
+            return {
+                mainCategory: category,
+                totalPolicyCount: categoryTotals.get(category).policyCount,
+                totalPremium: categoryTotals.get(category).totalPremium,
+                companies: Array.from(catMap)
+                    .map(([companyName, stats]) => ({
+                        companyName,
+                        policyCount: stats.policyCount,
+                        totalPremium: stats.totalPremium
+                    }))
+                    .sort((a, b) => b.totalPremium - a.totalPremium)
+            };
+        }).sort((a, b) => b.totalPremium - a.totalPremium);
 
         return Response.json({ success: true, totalRecords: monthRecords.length, data: result });
 

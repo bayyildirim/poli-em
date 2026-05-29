@@ -1,5 +1,5 @@
 import { Card, CardContent } from '@/components/ui/card';
-import { FileText, TrendingUp, Layers } from 'lucide-react';
+import { FileText, TrendingUp } from 'lucide-react';
 
 const formatCurrency = (val) =>
   new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(val || 0);
@@ -7,32 +7,50 @@ const formatCurrency = (val) =>
 export default function MonthlySummaryCards({ data }) {
   const totalPolicies = data.reduce((sum, c) => sum + (c.totalPolicyCount || 0), 0);
   const totalPremium = data.reduce((sum, c) => sum + (c.totalPremium || 0), 0);
-  const categoryCount = data.length;
+
+  const branchCounts = [...data]
+    .map((c) => ({ name: c.mainCategory, count: c.totalPolicyCount || 0 }))
+    .sort((a, b) => b.count - a.count);
 
   const cards = [
     { label: 'Toplam Poliçe', value: totalPolicies.toLocaleString('tr-TR'), icon: FileText, color: 'text-blue-600', bg: 'bg-blue-50', bar: 'from-blue-500 to-blue-600' },
     { label: 'Toplam Prim', value: formatCurrency(totalPremium), icon: TrendingUp, color: 'text-primary', bg: 'bg-primary/10', bar: 'from-primary to-indigo-500' },
-    { label: 'Branş Sayısı', value: categoryCount.toLocaleString('tr-TR'), icon: Layers, color: 'text-emerald-600', bg: 'bg-emerald-50', bar: 'from-emerald-400 to-green-500' },
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
-      {cards.map((card) => (
-        <Card key={card.label} className="border-0 shadow-sm overflow-hidden">
-          <CardContent className="p-4 relative">
-            <div className={`absolute top-0 left-0 w-full h-1 bg-gradient-to-r ${card.bar}`} />
-            <div className="flex items-start justify-between pt-1">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{card.label}</p>
-                <div className={`text-lg md:text-2xl font-extrabold mt-1 tabular-nums truncate ${card.color}`}>{card.value}</div>
+    <div className="space-y-3 md:space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
+        {cards.map((card) => (
+          <Card key={card.label} className="border-0 shadow-sm overflow-hidden">
+            <CardContent className="p-4 relative">
+              <div className={`absolute top-0 left-0 w-full h-1 bg-gradient-to-r ${card.bar}`} />
+              <div className="flex items-start justify-between pt-1">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{card.label}</p>
+                  <div className={`text-lg md:text-2xl font-extrabold mt-1 tabular-nums truncate ${card.color}`}>{card.value}</div>
+                </div>
+                <div className={`w-9 h-9 md:w-11 md:h-11 rounded-xl ${card.bg} flex items-center justify-center shrink-0`}>
+                  <card.icon className={`w-4 h-4 md:w-5 md:h-5 ${card.color}`} />
+                </div>
               </div>
-              <div className={`w-9 h-9 md:w-11 md:h-11 rounded-xl ${card.bg} flex items-center justify-center shrink-0`}>
-                <card.icon className={`w-4 h-4 md:w-5 md:h-5 ${card.color}`} />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <Card className="border-0 shadow-sm overflow-hidden">
+        <CardContent className="p-4">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Branş Bazında Adet</p>
+          <div className="flex flex-wrap gap-2">
+            {branchCounts.map((b) => (
+              <div key={b.name} className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-1.5">
+                <span className="text-sm font-medium">{b.name}</span>
+                <span className="text-sm font-bold tabular-nums text-primary">{b.count.toLocaleString('tr-TR')}</span>
               </div>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

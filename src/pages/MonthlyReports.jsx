@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, BarChart3 } from 'lucide-react';
 import { toast } from 'sonner';
 import MonthlyCategoryCard from '@/components/reports/MonthlyCategoryCard';
+import MonthlySummaryCards from '@/components/reports/MonthlySummaryCards';
 
 const MONTHS = [
   'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
@@ -98,6 +99,10 @@ export default function MonthlyReports() {
           )}
         </CardContent>
       </Card>
+
+      {data && data.length > 0 && (
+        <MonthlySummaryCards data={data} />
+      )}
 
       {data && data.length > 0 && (
         <div className="space-y-4">

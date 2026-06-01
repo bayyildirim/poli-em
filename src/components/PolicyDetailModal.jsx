@@ -1422,13 +1422,13 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     }
                   }}
                 >
-                  <SelectTrigger className="h-7 text-xs w-full bg-transparent border-transparent hover:bg-slate-100/50">
+                  <SelectTrigger className="h-7 text-xs w-full bg-transparent border-transparent hover:bg-slate-100/50 uppercase">
                     <SelectValue placeholder="Seçiniz..." />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">(Boş)</SelectItem>
+                    <SelectItem value="none">(BOŞ)</SelectItem>
                     {(zeyilTypes || []).map(zt => (
-                      <SelectItem key={zt} value={zt}>{zt}</SelectItem>
+                      <SelectItem key={zt} value={zt}>{String(zt).toLocaleUpperCase('tr-TR')}</SelectItem>
                     ))}
                     {(() => {
                       const currentZt = record.zeyil_type || getDerivedZeyilType(record);
@@ -1438,7 +1438,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                       if (currentZt && !isDefined) {
                         return (
                           <SelectItem key={currentZt} value={currentZt} className="text-orange-600">
-                            ⚠️ Tanımsız: {currentZt}
+                            ⚠️ TANIMSIZ: {String(currentZt).toLocaleUpperCase('tr-TR')}
                           </SelectItem>
                         );
                       }

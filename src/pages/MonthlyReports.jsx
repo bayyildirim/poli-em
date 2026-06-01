@@ -54,7 +54,7 @@ export default function MonthlyReports() {
   }, [month, year]);
 
   return (
-    <div className="p-3 md:p-6 max-w-5xl mx-auto space-y-4 md:space-y-6">
+    <div className="p-3 md:p-6 max-w-7xl mx-auto space-y-4 md:space-y-6">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
           <BarChart3 className="w-5 h-5 text-primary" />
@@ -105,7 +105,7 @@ export default function MonthlyReports() {
       )}
 
       {data && data.length > 0 && (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
           {data.map((cat) => (
             <MonthlyCategoryCard key={cat.mainCategory} category={cat} />
           ))}

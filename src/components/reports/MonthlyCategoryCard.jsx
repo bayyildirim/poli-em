@@ -7,7 +7,15 @@ const formatCurrency = (val) =>
 
 const slugify = (name) => 'bransard-' + String(name).replace(/\s+/g, '-').toLocaleLowerCase('tr-TR');
 
-export default function MonthlyCategoryCard({ category }) {
+const DEFAULT_HEADERS = {
+  company: 'Şirket',
+  policyCount: 'Adet',
+  cancelCount: 'İptal Adet',
+  cancelPremium: 'İptal Prim',
+  netPremium: 'Net Prim',
+};
+
+export default function MonthlyCategoryCard({ category, headers = DEFAULT_HEADERS }) {
   return (
     <Card id={slugify(category.mainCategory)} className="border-0 shadow-sm overflow-hidden transition-all duration-300 scroll-mt-24">
       <CardHeader className="pb-3 bg-muted/40">
@@ -33,11 +41,11 @@ export default function MonthlyCategoryCard({ category }) {
         <table className="w-full text-xs">
           <thead>
             <tr className="border-b text-muted-foreground text-[10px] uppercase">
-              <th className="text-left font-medium px-2 py-1.5">Şirket</th>
-              <th className="text-right font-medium px-1 py-1.5">Adet</th>
-              <th className="text-right font-medium px-1 py-1.5">İptal</th>
-              <th className="text-right font-medium px-2 py-1.5">İptal Prim</th>
-              <th className="text-right font-medium px-2 py-1.5">Net Prim</th>
+              <th className="text-left font-medium px-2 py-1.5">{headers.company}</th>
+              <th className="text-right font-medium px-1 py-1.5">{headers.policyCount}</th>
+              <th className="text-right font-medium px-1 py-1.5">{headers.cancelCount}</th>
+              <th className="text-right font-medium px-2 py-1.5">{headers.cancelPremium}</th>
+              <th className="text-right font-medium px-2 py-1.5">{headers.netPremium}</th>
             </tr>
           </thead>
           <tbody>

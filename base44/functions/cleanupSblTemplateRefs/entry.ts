@@ -21,6 +21,13 @@ async function retry(fn, maxRetries = 6, initialDelay = 1000) {
 
 const normDesc = (d) => String(d || '').trim().toLocaleLowerCase('tr-TR');
 
+// Uygulamanın PolicyDetailModal'daki normalizeText mantığıyla birebir aynı:
+// Türkçe karakterleri sadeleştir + harf/rakam dışını temizle.
+const strongNorm = (value = '') => String(value).trim().toLowerCase()
+  .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
+  .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
+  .replace(/[^a-z0-9]/g, '');
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   try {
@@ -35,6 +42,66 @@ Deno.serve(async (req) => {
     // requeueUnmatched: eşlenecek geçerli şablonu olmayan SBL kayıtlarını
     // used_template_number'ı temizleyerek pending_template durumuna al
     const requeueUnmatched = Boolean(body.requeue_unmatched);
+    // rematchPending: daha önce pending_template'e atılan kayıtları
+    // uygulamayla aynı (güçlü) normalize mantığıyla geçerli şablonlara yeniden eşle
+    const rematchPending = Boolean(body.rematch_pending);
+
+    if (rematchPending) {
+      // Geçerli şablonları güçlü-normalize anahtarla yükle: company_id|strongDesc|docType
+      const tmplMap = new Map();
+      let skT = 0;
+      while (true) {
+        const batch = await retry(() => base44.asServiceRole.entities.PolicyTemplate.list(null, 1000, skT));
+        if (batch.length === 0) break;
+        for (const t of batch) {
+          if (!t.template_number || String(t.template_number).startsWith('SBL')) continue;
+          const desc = strongNorm(t.extracted_data?.description);
+          if (!t.company_id || !desc) continue;
+          const docType = t.document_type || '';
+          const key = `${t.company_id}|${desc}|${docType}`;
+          if (!tmplMap.has(key)) tmplMap.set(key, t.template_number);
+          // belge türü bilinmeyen kayıtlar için docType'sız anahtar da tut
+          const keyNoDoc = `${t.company_id}|${desc}`;
+          if (!tmplMap.has(keyNoDoc)) tmplMap.set(keyNoDoc, t.template_number);
+        }
+        skT += 1000;
+      }
+
+      let matched = 0;
+      let stillUnmatched = 0;
+      const batch = await retry(() => base44.asServiceRole.entities.PolicyRecord.filter(
+        { extraction_status: 'pending_template' }, '-created_date', maxUpdates, 0
+      ));
+      for (const r of batch) {
+        const desc = strongNorm(r.extracted_data?.description);
+        const docType = r.document_type || '';
+        const replacement = tmplMap.get(`${r.company_id}|${desc}|${docType}`)
+          || tmplMap.get(`${r.company_id}|${desc}`);
+        if (replacement) {
+          if (!dryRun) {
+            await retry(() => base44.asServiceRole.entities.PolicyRecord.update(r.id, {
+              used_template_number: replacement,
+              extraction_status: 'completed',
+              extraction_error: null
+            }));
+            await wait(150);
+          }
+          matched++;
+        } else {
+          stillUnmatched++;
+        }
+      }
+      const remaining = await retry(() => base44.asServiceRole.entities.PolicyRecord.filter(
+        { extraction_status: 'pending_template' }, '-created_date', 1, 0
+      ));
+      return Response.json({
+        success: true,
+        mode: 'rematch_pending',
+        matched,
+        still_unmatched_in_batch: stillUnmatched,
+        has_more: remaining.length > matched
+      });
+    }
 
     if (requeueUnmatched) {
       let requeued = 0;

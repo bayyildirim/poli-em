@@ -38,7 +38,8 @@ Deno.serve(async (req) => {
 
         // Sadece seçilen ayın kayıtlarını DB seviyesinde tanzim_tarihi'ne göre çek
         const filterQuery = {
-            'extracted_data.tanzim_tarihi': { $gte: startStr, $lt: endStr }
+            'extracted_data.tanzim_tarihi': { $gte: startStr, $lt: endStr },
+            'document_type': 'Poliçe'
         };
 
         let monthRecords = [];

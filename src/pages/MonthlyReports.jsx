@@ -105,7 +105,7 @@ export default function MonthlyReports() {
       )}
 
       {data && data.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
           {data.map((cat) => (
             <MonthlyCategoryCard key={cat.mainCategory} category={cat} />
           ))}

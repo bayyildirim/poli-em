@@ -81,6 +81,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [pdfSearchKey, setPdfSearchKey] = useState(0);
   const [zeyilTypes, setZeyilTypes] = useState(ZEYIL_OPTIONS);
   const [addingZeyilDef, setAddingZeyilDef] = useState(false);
+  const [editingNewZeyilDef, setEditingNewZeyilDef] = useState(false);
+  const [newZeyilDefName, setNewZeyilDefName] = useState('');
   const pdfPaneRef = useRef(null);
 
   const [showRenameDialog, setShowRenameDialog] = useState(false);
@@ -713,8 +715,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     }
   };
 
-  const handleAddCurrentZeyilToDefinitions = async () => {
-    const currentZt = (record.zeyil_type || getDerivedZeyilType(record) || '').trim();
+  const handleAddCurrentZeyilToDefinitions = async (overrideName) => {
+    const currentZt = (overrideName ?? (record.zeyil_type || getDerivedZeyilType(record) || '')).trim();
     if (!currentZt) {
       toast.error('Eklenecek bir zeyil türü bulunamadı.');
       return;
@@ -749,6 +751,17 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
 
       setZeyilTypes(Object.keys(groups));
+
+      // İsim düzeltildiyse kaydın zeyil türünü de yeni ada güncelle
+      const previousZt = (record.zeyil_type || getDerivedZeyilType(record) || '').trim();
+      if (canPersistTemplateChanges && previousZt && normalizeText(previousZt) !== normalizeText(currentZt)) {
+        const newData = { ...record.extracted_data, police_zeyil_adi: currentZt };
+        await entityAPI.update(record.id, { extracted_data: newData, document_type: 'Zeyil', zeyil_type: currentZt });
+        setRecord(prev => ({ ...prev, extracted_data: newData, document_type: 'Zeyil', zeyil_type: currentZt }));
+        setFieldValues(prev => ({ ...prev, police_zeyil_adi: currentZt }));
+      }
+
+      setEditingNewZeyilDef(false);
       toast.success(`"${currentZt}" zeyil tanımlarına eklendi.`);
       if (onRefresh) onRefresh();
     } catch (e) {
@@ -1404,23 +1417,43 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     const isDefined = currentZt && (zeyilTypes || []).some(
                       zt => normalizeText(zt) === normalizeText(currentZt)
                     );
-                    if (currentZt && !isDefined) {
+                    if (currentZt && !isDefined && !editingNewZeyilDef) {
                       return (
                         <Button
                           variant="ghost"
                           size="sm"
                           className="h-5 text-[10px] text-primary -my-1 -mr-1 px-2"
-                          onClick={handleAddCurrentZeyilToDefinitions}
+                          onClick={() => { setNewZeyilDefName(currentZt); setEditingNewZeyilDef(true); }}
                           disabled={addingZeyilDef}
                         >
-                          {addingZeyilDef ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : '+ '}
-                          Tanımlara Ekle
+                          + Tanımlara Ekle
                         </Button>
                       );
                     }
                     return null;
                   })()}
                 </div>
+                {editingNewZeyilDef && (
+                  <div className="flex gap-1 mb-2">
+                    <Input
+                      value={newZeyilDefName}
+                      onChange={e => setNewZeyilDefName(e.target.value)}
+                      placeholder="Zeyil türü adı..."
+                      className="h-7 text-xs bg-white uppercase"
+                      autoFocus
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' && newZeyilDefName.trim()) handleAddCurrentZeyilToDefinitions(newZeyilDefName);
+                        if (e.key === 'Escape') setEditingNewZeyilDef(false);
+                      }}
+                    />
+                    <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-green-600 hover:text-green-700 hover:bg-green-50" disabled={addingZeyilDef || !newZeyilDefName.trim()} onClick={() => handleAddCurrentZeyilToDefinitions(newZeyilDefName)}>
+                      {addingZeyilDef ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                    </Button>
+                    <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => setEditingNewZeyilDef(false)}>
+                      <X className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                )}
                 <Select
                   value={record.zeyil_type || getDerivedZeyilType(record) || 'none'}
                   disabled={savingZeyil}

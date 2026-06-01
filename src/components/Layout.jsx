@@ -44,7 +44,7 @@ const navItems = [
   { to: '/branches', label: 'Şubeler', icon: GitBranch, roles: ['admin'] },
   { to: '/companies', label: 'Şirketler', icon: Building2, roles: ['admin'] },
   { to: '/main-categories', label: 'Ana Türler', icon: Settings2, roles: ['admin'] },
-  { to: '/zeyil-definitions', label: 'Poliçe/Zeyil', icon: Tags, roles: ['admin'] },
+  { to: '/zeyil-definitions', label: 'Zeyil Tanımları', icon: Tags, roles: ['admin'] },
 
   // Kota & Trafik
   { to: '/quota-tracking', label: 'Şirket Kota', icon: Target, roles: ['admin'] },

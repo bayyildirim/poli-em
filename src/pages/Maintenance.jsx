@@ -191,6 +191,17 @@ export default function Maintenance() {
     });
   };
 
+  const handleMoveMismatchedDocType = () => {
+    if (!window.confirm('Belge türü (Poliçe/Zeyil) ile kullandığı şablonun türü UYUŞMAYAN kayıtlar (örn. Zeyil belge → Poliçe şablonu) "şablon bekleyenler" durumuna alınacak. Devam edilsin mi?')) return;
+    toast.info('Tarama başlatıldı, arka planda devam ediyor...');
+    base44.functions.invoke('moveMismatchedDocTypeTemplates', { dry_run: false }).then(res => {
+      if (res.data?.error) { toast.error(res.data.error); return; }
+      toast.success(`${res.data?.moved || 0} kayıt bekleyenlere alındı`);
+    }).catch(e => {
+      toast.error('Tarama hatası: ' + (e?.message || 'Bilinmeyen hata'));
+    });
+  };
+
   const handleApplyPendingTemplateFix = async () => {
     setApplyingPendingTemplateFix(true);
     try {
@@ -269,6 +280,7 @@ export default function Maintenance() {
     { key: 'template-validation', label: 'Şablon Tutarlılığını Kontrol Et', desc: 'Aynı açıklamada farklı şablon kullanan kayıtları tespit eder', icon: AlertCircle, color: 'indigo', handler: handleValidateTemplateUsage, loading: loadingTemplateValidation },
     { key: 'pending-template-fix', label: 'Şablon Bekleyenleri Düzelt', desc: 'pending_template durumundaki kayıtları otomatik olarak şablona bağlar', icon: Wrench, color: 'teal', handler: handleFindPendingTemplateFix, loading: loadingPendingTemplateFix },
     { key: 'move-undefined-zeyils', label: 'Tanımsız Zeyilleri Bekleyenlere Al', desc: 'Zeyil türü tanımlı listede olmayan kayıtları zeyil tanımı bekleyenlere taşır', icon: AlertCircle, color: 'orange', handler: handleMoveUndefinedZeyils },
+    { key: 'move-mismatched-doctype', label: 'Yanlış Tür Şablonu Kullananları Bul', desc: 'Belge türü ile kullandığı şablonun türü uyuşmayan (örn. Zeyil → Poliçe şablonu) kayıtları bekleyenlere alır', icon: AlertCircle, color: 'rose', handler: handleMoveMismatchedDocType },
   ];
 
   const colorClasses = {
@@ -281,6 +293,7 @@ export default function Maintenance() {
     indigo: 'border-indigo-200 text-indigo-700 hover:bg-indigo-50',
     teal: 'border-teal-200 text-teal-700 hover:bg-teal-50',
     orange: 'border-orange-200 text-orange-700 hover:bg-orange-50',
+    rose: 'border-rose-200 text-rose-700 hover:bg-rose-50',
   };
 
   return (

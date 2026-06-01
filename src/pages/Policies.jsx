@@ -707,7 +707,14 @@ export default function Policies() {
       }
       if (filterZeyil !== 'all') {
         const zeyilVal = String(r.zeyil_type || '').trim();
-        if (filterZeyil === '__empty__') {
+        if (filterZeyil === '__undefined__') {
+          const docType = String(r.document_type || '').trim();
+          if (docType !== 'Zeyil') return false;
+          if (zeyilVal === '') return false;
+          const definedZeyilTypes = Object.keys(zeyilTypeGroups).flatMap(k => [k, ...(zeyilTypeGroups[k] || [])]);
+          const isDefined = definedZeyilTypes.some(z => String(z).toLocaleLowerCase('tr-TR') === zeyilVal.toLocaleLowerCase('tr-TR'));
+          if (isDefined) return false;
+        } else if (filterZeyil === '__empty__') {
           if (zeyilVal !== '') return false;
         } else {
           const aliases = zeyilTypeGroups[filterZeyil] || [];
@@ -1314,6 +1321,7 @@ export default function Policies() {
               <SelectContent>
                 <SelectItem value="all">Tüm Zeyiller</SelectItem>
                 <SelectItem value="__empty__">Boş Olanlar</SelectItem>
+                <SelectItem value="__undefined__">⚠️ Tanımsız Zeyiller</SelectItem>
                 {Object.keys(zeyilTypeGroups)
                   .sort((a, b) => a.localeCompare(b, 'tr'))
                   .map(v => (

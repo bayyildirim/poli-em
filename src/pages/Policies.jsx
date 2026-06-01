@@ -1317,7 +1317,7 @@ export default function Policies() {
                 {Object.keys(zeyilTypeGroups)
                   .sort((a, b) => a.localeCompare(b, 'tr'))
                   .map(v => (
-                    <SelectItem key={v} value={v}>{v}</SelectItem>
+                    <SelectItem key={v} value={v}>{String(v).toLocaleUpperCase('tr-TR')}</SelectItem>
                   ))}
               </SelectContent>
             </Select>

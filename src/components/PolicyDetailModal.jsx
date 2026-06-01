@@ -223,6 +223,25 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     fetchSettings();
   }, []);
 
+  // Zeyil olup türü tanımlı listede olmayan kayıtları "zeyil tanımı bekleyenler" (pending_template) durumuna al
+  useEffect(() => {
+    if (isTemplateMode || !record?.id) return;
+    if (!zeyilTypes || zeyilTypes.length === 0) return;
+    const docType = record.document_type || getDerivedDocumentType(record);
+    if (docType !== 'Zeyil') return;
+    const currentZt = record.zeyil_type || getDerivedZeyilType(record);
+    if (!currentZt) return;
+    const isDefined = zeyilTypes.some(zt => normalizeText(zt) === normalizeText(currentZt));
+    if (isDefined || record.extraction_status === 'pending_template') return;
+    entityAPI.update(record.id, { extraction_status: 'pending_template' })
+      .then(() => {
+        setRecord(prev => ({ ...prev, extraction_status: 'pending_template' }));
+        if (onRefresh) onRefresh();
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zeyilTypes, record.id]);
+
   const formatDateTR = (dateStr) => {
     if (!dateStr) return '-';
     try {
@@ -1408,12 +1427,22 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">(Boş)</SelectItem>
+                    {(zeyilTypes || []).map(zt => (
+                      <SelectItem key={zt} value={zt}>{zt}</SelectItem>
+                    ))}
                     {(() => {
                       const currentZt = record.zeyil_type || getDerivedZeyilType(record);
-                      const list = Array.from(new Set([...(zeyilTypes || []), ...(currentZt ? [currentZt] : [])]));
-                      return list.map(zt => (
-                        <SelectItem key={zt} value={zt}>{zt}</SelectItem>
-                      ));
+                      const isDefined = currentZt && (zeyilTypes || []).some(
+                        zt => normalizeText(zt) === normalizeText(currentZt)
+                      );
+                      if (currentZt && !isDefined) {
+                        return (
+                          <SelectItem key={currentZt} value={currentZt} className="text-orange-600">
+                            ⚠️ Tanımsız: {currentZt}
+                          </SelectItem>
+                        );
+                      }
+                      return null;
                     })()}
                   </SelectContent>
                 </Select>

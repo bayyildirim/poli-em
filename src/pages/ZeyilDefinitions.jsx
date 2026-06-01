@@ -196,7 +196,7 @@ export default function ZeyilDefinitions() {
           <CardHeader className="p-4 md:p-6">
             <CardTitle className="flex items-center gap-2 text-base md:text-xl">
               <Tags className="w-4 h-4 md:w-5 md:h-5" />
-              Poliçe/Zeyil Tanımları
+              Zeyil Tanımları
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 md:p-6 pt-0 md:pt-0">

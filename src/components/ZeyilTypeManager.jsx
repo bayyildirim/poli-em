@@ -71,8 +71,8 @@ export default function ZeyilTypeManager({ zeyilTypes = [], onTypesChange }) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold mb-1">Poliçe/Zeyil Türleri Yönetimi</h2>
-        <p className="text-sm text-muted-foreground">Poliçe/Zeyil alanı için kullanılabilecek seçenekleri tanımlayın.</p>
+        <h2 className="text-lg font-semibold mb-1">Zeyil Türleri Yönetimi</h2>
+        <p className="text-sm text-muted-foreground">Zeyil alanı için kullanılabilecek seçenekleri tanımlayın.</p>
       </div>
 
       {Object.keys(normalizedGroups).length > 0 && (

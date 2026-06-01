@@ -80,6 +80,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [pdfSearchText, setPdfSearchText] = useState('');
   const [pdfSearchKey, setPdfSearchKey] = useState(0);
   const [zeyilTypes, setZeyilTypes] = useState(ZEYIL_OPTIONS);
+  const [addingZeyilDef, setAddingZeyilDef] = useState(false);
   const pdfPaneRef = useRef(null);
 
   const [showRenameDialog, setShowRenameDialog] = useState(false);
@@ -709,6 +710,51 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       toast.error('Hata: ' + errorMessage);
     } finally {
       setSavingZeyil(false);
+    }
+  };
+
+  const handleAddCurrentZeyilToDefinitions = async () => {
+    const currentZt = (record.zeyil_type || getDerivedZeyilType(record) || '').trim();
+    if (!currentZt) {
+      toast.error('Eklenecek bir zeyil türü bulunamadı.');
+      return;
+    }
+    setAddingZeyilDef(true);
+    try {
+      const user = await base44.auth.me();
+      if (!user) throw new Error('Oturum bulunamadı');
+      const settings = await base44.entities.UserSettings.filter({ user_email: user.email });
+      let target = settings.find(s => s.zeyil_type_groups) || settings.find(s => s.page === 'policies') || settings[0];
+
+      let groups = {};
+      if (target?.zeyil_type_groups) {
+        try { groups = JSON.parse(target.zeyil_type_groups) || {}; } catch { groups = {}; }
+      }
+
+      const exists = Object.keys(groups).some(k => normalizeText(k) === normalizeText(currentZt))
+        || Object.values(groups).some(arr => (arr || []).some(a => normalizeText(a) === normalizeText(currentZt)));
+      if (exists) {
+        toast.info('Bu zeyil türü zaten tanımlı.');
+        setAddingZeyilDef(false);
+        return;
+      }
+
+      groups[currentZt] = [];
+      const payload = { zeyil_type_groups: JSON.stringify(groups) };
+
+      if (target?.id) {
+        await base44.entities.UserSettings.update(target.id, payload);
+      } else {
+        await base44.entities.UserSettings.create({ user_email: user.email, page: 'policies', ...payload });
+      }
+
+      setZeyilTypes(Object.keys(groups));
+      toast.success(`"${currentZt}" zeyil tanımlarına eklendi.`);
+      if (onRefresh) onRefresh();
+    } catch (e) {
+      toast.error('Hata: ' + (e?.response?.data?.error || e.message));
+    } finally {
+      setAddingZeyilDef(false);
     }
   };
 
@@ -1353,6 +1399,27 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
               <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('zeyil')}`}>
                 <div className="flex items-center justify-between mb-1">
                   <p className="text-[11px] font-semibold opacity-60">ZEYİL TÜRÜ</p>
+                  {(() => {
+                    const currentZt = record.zeyil_type || getDerivedZeyilType(record);
+                    const isDefined = currentZt && (zeyilTypes || []).some(
+                      zt => normalizeText(zt) === normalizeText(currentZt)
+                    );
+                    if (currentZt && !isDefined) {
+                      return (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-5 text-[10px] text-primary -my-1 -mr-1 px-2"
+                          onClick={handleAddCurrentZeyilToDefinitions}
+                          disabled={addingZeyilDef}
+                        >
+                          {addingZeyilDef ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : '+ '}
+                          Tanımlara Ekle
+                        </Button>
+                      );
+                    }
+                    return null;
+                  })()}
                 </div>
                 <Select
                   value={record.zeyil_type || getDerivedZeyilType(record) || 'none'}

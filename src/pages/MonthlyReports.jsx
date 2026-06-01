@@ -3,12 +3,10 @@ import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, BarChart3, Pencil } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Loader2, BarChart3 } from 'lucide-react';
 import { toast } from 'sonner';
 import MonthlyCategoryCard from '@/components/reports/MonthlyCategoryCard';
 import MonthlySummaryCards from '@/components/reports/MonthlySummaryCards';
-import HeaderEditDialog from '@/components/reports/HeaderEditDialog';
 import { useReportHeaders } from '@/components/reports/useReportHeaders';
 
 const MONTHS = [
@@ -39,13 +37,7 @@ export default function MonthlyReports() {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
   const [totalRecords, setTotalRecords] = useState(0);
-  const [editOpen, setEditOpen] = useState(false);
-  const { headers, saveHeaders } = useReportHeaders();
-
-  const handleSaveHeaders = async (newHeaders) => {
-    await saveHeaders(newHeaders);
-    toast.success('Tablo başlıkları kaydedildi.');
-  };
+  const { headers } = useReportHeaders();
 
   const years = [];
   for (let y = now.getFullYear(); y >= now.getFullYear() - 5; y--) years.push(y);
@@ -118,11 +110,8 @@ export default function MonthlyReports() {
             </Select>
           </div>
           {loading && <Loader2 className="w-4 h-4 animate-spin text-primary mb-2" />}
-          <Button variant="outline" size="sm" className="ml-auto gap-2" onClick={() => setEditOpen(true)}>
-            <Pencil className="w-3.5 h-3.5" /> Başlıkları Düzenle
-          </Button>
           {data && (
-            <Badge variant="secondary">
+            <Badge variant="secondary" className="ml-auto">
               {MONTHS[month - 1]} {year} • {totalRecords} kayıt
             </Badge>
           )}
@@ -148,13 +137,6 @@ export default function MonthlyReports() {
           </CardContent>
         </Card>
       )}
-
-      <HeaderEditDialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        headers={headers}
-        onSave={handleSaveHeaders}
-      />
     </div>
   );
 }

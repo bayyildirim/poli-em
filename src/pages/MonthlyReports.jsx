@@ -16,6 +16,22 @@ const MONTHS = [
   'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'
 ];
 
+const PRIORITY = ['konut', 'işyeri', 'sağlık', 'kasko', 'dask'];
+
+const priorityRank = (name) => {
+  const n = String(name || '').toLocaleLowerCase('tr-TR');
+  const idx = PRIORITY.findIndex((p) => n.includes(p));
+  return idx === -1 ? PRIORITY.length : idx;
+};
+
+const sortCategories = (cats) =>
+  [...cats].sort((a, b) => {
+    const ra = priorityRank(a.mainCategory);
+    const rb = priorityRank(b.mainCategory);
+    if (ra !== rb) return ra - rb;
+    return (b.totalPremium || 0) - (a.totalPremium || 0);
+  });
+
 export default function MonthlyReports() {
   const now = new Date();
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -43,7 +59,7 @@ export default function MonthlyReports() {
         selectedYear: year
       });
       if (res.data.success) {
-        setData(res.data.data);
+        setData(sortCategories(res.data.data));
         setTotalRecords(res.data.totalRecords);
         if (res.data.data.length === 0) {
           toast.info('Seçilen ayda kayıt bulunamadı.');

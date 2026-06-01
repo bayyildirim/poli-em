@@ -801,15 +801,17 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
       setZeyilTypes(Object.keys(groups));
 
-      // Kaydı tanımlı türe bağla
+      // Kaydı tanımlı türe bağla — orijinal police_zeyil_adi metnini KORU, sadece zeyil_type'ı set et
       if (canPersistTemplateChanges) {
-        const newData = { ...record.extracted_data, police_zeyil_adi: definedKey };
-        await entityAPI.update(record.id, { extracted_data: newData, document_type: 'Zeyil', zeyil_type: definedKey });
-        setRecord(prev => ({ ...prev, extracted_data: newData, document_type: 'Zeyil', zeyil_type: definedKey }));
-        setFieldValues(prev => ({ ...prev, police_zeyil_adi: definedKey }));
+        await entityAPI.update(record.id, { document_type: 'Zeyil', zeyil_type: definedKey });
+        setRecord(prev => ({ ...prev, document_type: 'Zeyil', zeyil_type: definedKey }));
+        toast.success(`"${rawZeyil}" → "${definedKey}" olarak eşleştirildi ve bağlandı.`);
+        if (onRefresh) onRefresh();
+      } else {
+        // Şablon kalıcı kaydı kapalıysa sadece arayüzde göster
+        setRecord(prev => ({ ...prev, document_type: 'Zeyil', zeyil_type: definedKey }));
+        toast.success(`"${rawZeyil}" → "${definedKey}" olarak eşleştirildi (yerel).`);
       }
-      toast.success(`"${rawZeyil}" → "${definedKey}" olarak eşleştirildi ve bağlandı.`);
-      if (onRefresh) onRefresh();
     } catch (e) {
       toast.error('Hata: ' + (e?.response?.data?.error || e.message));
     } finally {

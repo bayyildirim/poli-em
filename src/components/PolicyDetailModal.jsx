@@ -83,6 +83,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [addingZeyilDef, setAddingZeyilDef] = useState(false);
   const [editingNewZeyilDef, setEditingNewZeyilDef] = useState(false);
   const [newZeyilDefName, setNewZeyilDefName] = useState('');
+  const [matchingZeyilAi, setMatchingZeyilAi] = useState(false);
   const pdfPaneRef = useRef(null);
 
   const [showRenameDialog, setShowRenameDialog] = useState(false);
@@ -771,6 +772,93 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     }
   };
 
+  // Tanımsız zeyili mevcut bir tanımlı türe alias (eş anlamlı) olarak ekler ve kaydı o türe bağlar
+  const handleMapZeyilToDefined = async (definedType, rawZeyil) => {
+    setAddingZeyilDef(true);
+    try {
+      const user = await base44.auth.me();
+      if (!user) throw new Error('Oturum bulunamadı');
+      const settings = await base44.entities.UserSettings.filter({ user_email: user.email });
+      let target = settings.find(s => s.zeyil_type_groups) || settings.find(s => s.page === 'policies') || settings[0];
+
+      let groups = {};
+      if (target?.zeyil_type_groups) {
+        try { groups = JSON.parse(target.zeyil_type_groups) || {}; } catch { groups = {}; }
+      }
+
+      // Tanımlı türün gerçek anahtarını bul
+      const definedKey = Object.keys(groups).find(k => normalizeText(k) === normalizeText(definedType)) || definedType;
+      if (!groups[definedKey]) groups[definedKey] = [];
+      const aliasExists = groups[definedKey].some(a => normalizeText(a) === normalizeText(rawZeyil))
+        || normalizeText(definedKey) === normalizeText(rawZeyil);
+      if (!aliasExists) groups[definedKey].push(rawZeyil);
+
+      const payload = { zeyil_type_groups: JSON.stringify(groups) };
+      if (target?.id) {
+        await base44.entities.UserSettings.update(target.id, payload);
+      } else {
+        await base44.entities.UserSettings.create({ user_email: user.email, page: 'policies', ...payload });
+      }
+      setZeyilTypes(Object.keys(groups));
+
+      // Kaydı tanımlı türe bağla
+      if (canPersistTemplateChanges) {
+        const newData = { ...record.extracted_data, police_zeyil_adi: definedKey };
+        await entityAPI.update(record.id, { extracted_data: newData, document_type: 'Zeyil', zeyil_type: definedKey });
+        setRecord(prev => ({ ...prev, extracted_data: newData, document_type: 'Zeyil', zeyil_type: definedKey }));
+        setFieldValues(prev => ({ ...prev, police_zeyil_adi: definedKey }));
+      }
+      toast.success(`"${rawZeyil}" → "${definedKey}" olarak eşleştirildi ve bağlandı.`);
+      if (onRefresh) onRefresh();
+    } catch (e) {
+      toast.error('Hata: ' + (e?.response?.data?.error || e.message));
+    } finally {
+      setAddingZeyilDef(false);
+    }
+  };
+
+  // YZ ile tanımsız zeyili mevcut tanımlı türlerden biriyle eşleştirir
+  const handleAiMatchZeyil = async () => {
+    const rawZeyil = (record.zeyil_type || getDerivedZeyilType(record) || '').trim();
+    if (!rawZeyil) {
+      toast.error('Eşleştirilecek zeyil türü bulunamadı.');
+      return;
+    }
+    if (!zeyilTypes || zeyilTypes.length === 0) {
+      toast.error('Tanımlı zeyil türü listesi boş. Önce tanım ekleyin.');
+      return;
+    }
+    setMatchingZeyilAi(true);
+    try {
+      const res = await base44.integrations.Core.InvokeLLM({
+        prompt: `Sen Türkçe sigorta zeyilname (poliçe ek belge) türü eşleştirme uzmanısın.\n\nElimizde sistemde tanımlı şu zeyil türleri var:\n${zeyilTypes.map((z, i) => `${i + 1}. ${z}`).join('\n')}\n\nBir poliçede zeyil türü olarak şu metin geçiyor: "${rawZeyil}"\n\nBu metin yukarıdaki tanımlı türlerden HANGİSİYLE AYNI ANLAMA GELİYOR? Örneğin "Bilgi Değişiklik Zeyili" ile "Bilgi Değişikliği" aynı şeydir. Sadece anlamca gerçekten aynı/çok yakın olanı eşleştir. Eğer hiçbiriyle güvenle eşleşmiyorsa match alanını boş bırak.\n\nSadece JSON döndür.`,
+        response_json_schema: {
+          type: 'object',
+          properties: {
+            match: { type: 'string', description: 'Tanımlı listeden birebir eşleşen türün adı, ya da boş' },
+            confidence: { type: 'number', description: '0-1 arası güven skoru' }
+          }
+        }
+      });
+
+      const match = res?.match ? String(res.match).trim() : '';
+      const confidence = typeof res?.confidence === 'number' ? res.confidence : 0;
+      const matchedDefined = match ? zeyilTypes.find(z => normalizeText(z) === normalizeText(match)) : null;
+
+      if (matchedDefined && confidence >= 0.6) {
+        if (window.confirm(`Yapay zeka bunu eşleştirdi:\n\n"${rawZeyil}"  →  "${matchedDefined}"\n\nBu eşleştirmeyi kaydedip kaydı bağlamak ister misiniz?`)) {
+          await handleMapZeyilToDefined(matchedDefined, rawZeyil);
+        }
+      } else {
+        toast.info('Yapay zeka uygun bir eşleşme bulamadı. Lütfen elle seçin veya tanımlara ekleyin.');
+      }
+    } catch (e) {
+      toast.error('Eşleştirme hatası: ' + (e?.response?.data?.error || e.message));
+    } finally {
+      setMatchingZeyilAi(false);
+    }
+  };
+
   const handleSaveAiPrompt = async () => {
     setSavingPrompt(true);
     const valueToSave = aiPrompt.trim() || null;
@@ -1419,15 +1507,27 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                     );
                     if (currentZt && !isDefined && !editingNewZeyilDef) {
                       return (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-5 text-[10px] text-primary -my-1 -mr-1 px-2"
-                          onClick={() => { setNewZeyilDefName(currentZt); setEditingNewZeyilDef(true); }}
-                          disabled={addingZeyilDef}
-                        >
-                          + Tanımlara Ekle
-                        </Button>
+                        <div className="flex items-center gap-1 -my-1 -mr-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-5 text-[10px] text-purple-600 px-2"
+                            onClick={handleAiMatchZeyil}
+                            disabled={addingZeyilDef || matchingZeyilAi}
+                          >
+                            {matchingZeyilAi ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Wand2 className="w-3 h-3 mr-1" />}
+                            YZ ile Eşleştir
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-5 text-[10px] text-primary px-2"
+                            onClick={() => { setNewZeyilDefName(currentZt); setEditingNewZeyilDef(true); }}
+                            disabled={addingZeyilDef}
+                          >
+                            + Tanımlara Ekle
+                          </Button>
+                        </div>
                       );
                     }
                     return null;

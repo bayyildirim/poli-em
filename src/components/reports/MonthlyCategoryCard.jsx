@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { Layers } from 'lucide-react';
 
 const formatCurrency = (val) =>
-  new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 }).format(val || 0);
+  new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(val || 0);
 
 const slugify = (name) => 'bransard-' + String(name).replace(/\s+/g, '-').toLocaleLowerCase('tr-TR');
 
@@ -30,24 +30,24 @@ export default function MonthlyCategoryCard({ category }) {
         </div>
       </CardHeader>
       <CardContent className="p-0">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs">
           <thead>
-            <tr className="border-b text-muted-foreground text-xs">
-              <th className="text-left font-medium px-4 py-2">Şirket</th>
-              <th className="text-right font-medium px-4 py-2">Adet</th>
-              <th className="text-right font-medium px-4 py-2">İptal Adet</th>
-              <th className="text-right font-medium px-4 py-2">İptal Prim</th>
-              <th className="text-right font-medium px-4 py-2">Net Prim</th>
+            <tr className="border-b text-muted-foreground text-[10px] uppercase">
+              <th className="text-left font-medium px-2 py-1.5">Şirket</th>
+              <th className="text-right font-medium px-1 py-1.5">Adet</th>
+              <th className="text-right font-medium px-1 py-1.5">İptal</th>
+              <th className="text-right font-medium px-2 py-1.5">İptal Prim</th>
+              <th className="text-right font-medium px-2 py-1.5">Net Prim</th>
             </tr>
           </thead>
           <tbody>
             {category.companies.map((c) => (
               <tr key={c.companyName} className="border-b last:border-0 hover:bg-muted/30">
-                <td className="px-4 py-2 font-medium">{c.companyName}</td>
-                <td className="px-4 py-2 text-right">{c.policyCount}</td>
-                <td className="px-4 py-2 text-right text-red-600">{c.cancelCount || ''}</td>
-                <td className="px-4 py-2 text-right tabular-nums text-red-600">{c.cancelCount ? formatCurrency(c.cancelPremium) : ''}</td>
-                <td className="px-4 py-2 text-right tabular-nums font-medium">{formatCurrency(c.totalPremium)}</td>
+                <td className="px-2 py-1.5 font-medium">{c.companyName}</td>
+                <td className="px-1 py-1.5 text-right">{c.policyCount}</td>
+                <td className="px-1 py-1.5 text-right text-red-600">{c.cancelCount || ''}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums text-red-600 whitespace-nowrap">{c.cancelCount ? formatCurrency(c.cancelPremium) : ''}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums font-medium whitespace-nowrap">{formatCurrency(c.totalPremium)}</td>
               </tr>
             ))}
           </tbody>

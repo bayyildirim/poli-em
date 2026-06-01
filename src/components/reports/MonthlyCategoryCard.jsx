@@ -16,8 +16,13 @@ export default function MonthlyCategoryCard({ category }) {
             <Layers className="w-4 h-4 text-primary" />
             {category.mainCategory}
           </CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Badge variant="outline">{category.totalPolicyCount} poliçe</Badge>
+            {category.totalCancelCount > 0 && (
+              <Badge className="bg-red-50 text-red-600 hover:bg-red-50">
+                {category.totalCancelCount} iptal
+              </Badge>
+            )}
             <Badge className="bg-primary/10 text-primary hover:bg-primary/10">
               {formatCurrency(category.totalPremium)}
             </Badge>
@@ -30,7 +35,9 @@ export default function MonthlyCategoryCard({ category }) {
             <tr className="border-b text-muted-foreground text-xs">
               <th className="text-left font-medium px-4 py-2">Şirket</th>
               <th className="text-right font-medium px-4 py-2">Adet</th>
-              <th className="text-right font-medium px-4 py-2">Toplam Prim</th>
+              <th className="text-right font-medium px-4 py-2">İptal Adet</th>
+              <th className="text-right font-medium px-4 py-2">İptal Prim</th>
+              <th className="text-right font-medium px-4 py-2">Net Prim</th>
             </tr>
           </thead>
           <tbody>
@@ -38,7 +45,9 @@ export default function MonthlyCategoryCard({ category }) {
               <tr key={c.companyName} className="border-b last:border-0 hover:bg-muted/30">
                 <td className="px-4 py-2 font-medium">{c.companyName}</td>
                 <td className="px-4 py-2 text-right">{c.policyCount}</td>
-                <td className="px-4 py-2 text-right tabular-nums">{formatCurrency(c.totalPremium)}</td>
+                <td className="px-4 py-2 text-right text-red-600">{c.cancelCount || ''}</td>
+                <td className="px-4 py-2 text-right tabular-nums text-red-600">{c.cancelCount ? formatCurrency(c.cancelPremium) : ''}</td>
+                <td className="px-4 py-2 text-right tabular-nums font-medium">{formatCurrency(c.totalPremium)}</td>
               </tr>
             ))}
           </tbody>

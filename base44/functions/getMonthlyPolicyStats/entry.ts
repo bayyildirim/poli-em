@@ -38,8 +38,7 @@ Deno.serve(async (req) => {
 
         // Sadece seçilen ayın kayıtlarını DB seviyesinde tanzim_tarihi'ne göre çek
         const filterQuery = {
-            'extracted_data.tanzim_tarihi': { $gte: startStr, $lt: endStr },
-            'document_type': 'Poliçe'
+            'extracted_data.tanzim_tarihi': { $gte: startStr, $lt: endStr }
         };
 
         let monthRecords = [];
@@ -63,35 +62,51 @@ Deno.serve(async (req) => {
             const ed = record.extracted_data || {};
             const premium = Number(ed.brüt_prim ?? ed.prim ?? ed.prim_tutarı ?? 0) || 0;
 
+            const isCancel = premium < 0;
+
             if (!reportData.has(category)) reportData.set(category, new Map());
             const catMap = reportData.get(category);
-            if (!catMap.has(companyName)) catMap.set(companyName, { policyCount: 0, totalPremium: 0 });
+            if (!catMap.has(companyName)) catMap.set(companyName, { policyCount: 0, policyPremium: 0, cancelCount: 0, cancelPremium: 0 });
             const stats = catMap.get(companyName);
-            stats.policyCount += 1;
-            stats.totalPremium += premium;
 
-            if (!categoryTotals.has(category)) categoryTotals.set(category, { policyCount: 0, totalPremium: 0 });
+            if (!categoryTotals.has(category)) categoryTotals.set(category, { policyCount: 0, policyPremium: 0, cancelCount: 0, cancelPremium: 0 });
             const ct = categoryTotals.get(category);
-            ct.policyCount += 1;
-            ct.totalPremium += premium;
+
+            if (isCancel) {
+                stats.cancelCount += 1;
+                stats.cancelPremium += premium;
+                ct.cancelCount += 1;
+                ct.cancelPremium += premium;
+            } else {
+                stats.policyCount += 1;
+                stats.policyPremium += premium;
+                ct.policyCount += 1;
+                ct.policyPremium += premium;
+            }
         }
 
         const result = Array.from(reportData).map(([category, catMap]) => {
             // Üretimi olmayan şirketleri sıfır primle ekle
             for (const name of allCompanyNames) {
                 if (!catMap.has(name)) {
-                    catMap.set(name, { policyCount: 0, totalPremium: 0 });
+                    catMap.set(name, { policyCount: 0, policyPremium: 0, cancelCount: 0, cancelPremium: 0 });
                 }
             }
+            const ct = categoryTotals.get(category);
             return {
                 mainCategory: category,
-                totalPolicyCount: categoryTotals.get(category).policyCount,
-                totalPremium: categoryTotals.get(category).totalPremium,
+                totalPolicyCount: ct.policyCount,
+                totalCancelCount: ct.cancelCount,
+                totalCancelPremium: ct.cancelPremium,
+                // Net = poliçe primi + iptal primi (iptal zaten negatif)
+                totalPremium: ct.policyPremium + ct.cancelPremium,
                 companies: Array.from(catMap)
                     .map(([companyName, stats]) => ({
                         companyName,
                         policyCount: stats.policyCount,
-                        totalPremium: stats.totalPremium
+                        cancelCount: stats.cancelCount,
+                        cancelPremium: stats.cancelPremium,
+                        totalPremium: stats.policyPremium + stats.cancelPremium
                     }))
                     .sort((a, b) => b.totalPremium - a.totalPremium)
             };

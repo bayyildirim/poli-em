@@ -184,6 +184,17 @@ export default function Policies() {
       setPolicyTypes(pt);
       setRecords(r);
       setLoading(false);
+
+      // Zeyil tür gruplarını (alias'lar dahil) her yenilemede güncel tut
+      try {
+        if (u) {
+          const zSettings = await base44.entities.UserSettings.filter({ user_email: u.email });
+          const withGroups = zSettings.find(s => s.zeyil_type_groups);
+          if (withGroups?.zeyil_type_groups) {
+            setZeyilTypeGroups(JSON.parse(withGroups.zeyil_type_groups) || {});
+          }
+        }
+      } catch (e) {}
     } catch (error) {
       console.error('Load error:', error);
       if (shouldRetryLoad(error) && attempt < 2) {

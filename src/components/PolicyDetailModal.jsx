@@ -832,12 +832,18 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     }
     setMatchingZeyilAi(true);
     try {
+      const docDesc = String(record.extracted_data?.description || '').trim();
+      const docTitle = String(record.extracted_data?.police_zeyil_adi || '').trim();
+      const contextLines = [];
+      if (docDesc) contextLines.push(`Poliçe açıklaması/başlığı: "${docDesc}"`);
+      if (docTitle && normalizeText(docTitle) !== normalizeText(rawZeyil)) contextLines.push(`Belgede geçen ifade: "${docTitle}"`);
+
       const res = await base44.integrations.Core.InvokeLLM({
-        prompt: `Sen Türkçe sigorta zeyilname (poliçe ek belge) türü eşleştirme uzmanısın.\n\nElimizde sistemde tanımlı şu zeyil türleri var:\n${zeyilTypes.map((z, i) => `${i + 1}. ${z}`).join('\n')}\n\nBir poliçede zeyil türü olarak şu metin geçiyor: "${rawZeyil}"\n\nBu metin yukarıdaki tanımlı türlerden HANGİSİYLE AYNI ANLAMA GELİYOR? Örneğin "Bilgi Değişiklik Zeyili" ile "Bilgi Değişikliği" aynı şeydir. Sadece anlamca gerçekten aynı/çok yakın olanı eşleştir. Eğer hiçbiriyle güvenle eşleşmiyorsa match alanını boş bırak.\n\nSadece JSON döndür.`,
+        prompt: `Sen Türkçe sigorta zeyilname (poliçe ek belge) türü eşleştirme uzmanısın.\n\nElimizde sistemde tanımlı şu zeyil türleri var:\n${zeyilTypes.map((z, i) => `${i + 1}. ${z}`).join('\n')}\n\nBir poliçede zeyil türü olarak şu metin geçiyor: "${rawZeyil}"\n${contextLines.length ? '\nEk bağlam:\n' + contextLines.join('\n') + '\n' : ''}\nBu metni (ek bağlamı da dikkate alarak) yukarıdaki tanımlı türlerden EN UYGUN olanıyla eşleştir. Örneğin "Bilgi Değişiklik Zeyili" → "Bilgi Değişikliği"; "Ek Belge" ve açıklamada "Yurt Dışı İlave Ek Belgesi" geçiyorsa → "Yurt Dışı İlave Ek Belgesi". Kısaltılmış/genel ifadeleri açıklamadaki bağlamı kullanarak doğru türe bağla. Gerçekten hiçbiriyle ilişkili değilse match alanını boş bırak.\n\nSadece JSON döndür.`,
         response_json_schema: {
           type: 'object',
           properties: {
-            match: { type: 'string', description: 'Tanımlı listeden birebir eşleşen türün adı, ya da boş' },
+            match: { type: 'string', description: 'Tanımlı listeden en uygun türün adı, ya da boş' },
             confidence: { type: 'number', description: '0-1 arası güven skoru' }
           }
         }
@@ -847,8 +853,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const confidence = typeof res?.confidence === 'number' ? res.confidence : 0;
       const matchedDefined = match ? zeyilTypes.find(z => normalizeText(z) === normalizeText(match)) : null;
 
-      if (matchedDefined && confidence >= 0.6) {
-        if (window.confirm(`Yapay zeka bunu eşleştirdi:\n\n"${rawZeyil}"  →  "${matchedDefined}"\n\nBu eşleştirmeyi kaydedip kaydı bağlamak ister misiniz?`)) {
+      if (matchedDefined && confidence >= 0.5) {
+        const isStrong = confidence >= 0.75;
+        const promptMsg = isStrong
+          ? `Yapay zeka bunu eşleştirdi:\n\n"${rawZeyil}"  →  "${matchedDefined}"\n\nBu eşleştirmeyi kaydedip kaydı bağlamak ister misiniz?`
+          : `Yapay zeka kesin emin değil ama en olası eşleşme:\n\n"${rawZeyil}"  →  "${matchedDefined}"\n(güven: %${Math.round(confidence * 100)})\n\nBu eşleştirmeyi kabul edip kaydı bağlamak ister misiniz?`;
+        if (window.confirm(promptMsg)) {
           await handleMapZeyilToDefined(matchedDefined, rawZeyil);
         }
       } else {

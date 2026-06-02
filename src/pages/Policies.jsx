@@ -1759,7 +1759,11 @@ export default function Policies() {
                         const isPrimGroup = group.subColumns.some(sc => sc.includes('prim') || sc.includes('brut'));
                         const values = group.subColumns.map(subCol => {
                           if (subCol === 'document_type') return r.document_type;
-                            if (subCol === 'zeyil_type') return r.extracted_data?.police_zeyil_adi || r.zeyil_type;
+                            if (subCol === 'zeyil_type') {
+                              if (!r.zeyil_type || !['plus', 'minus', 'zero'].includes(r.zeyil_type)) return r.extracted_data?.police_zeyil_adi || '—';
+                              const catLabel = r.zeyil_type === 'plus' ? 'Artı Primli' : r.zeyil_type === 'minus' ? 'Eksi Primli' : 'Pirimsiz';
+                              return catLabel;
+                            }
                           return r.extracted_data?.[subCol];
                         }).filter(v => v != null);
                         let displayValue = values.length > 0 ? String(values[0]) : "—";

@@ -23,46 +23,16 @@ import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
 import DuplicateCleanupModal from '@/components/policies/DuplicateCleanupModal';
 import DuplicateRecordsPanel from '@/components/policies/DuplicateRecordsPanel';
 
+import { DEFAULT_COLUMN_GROUPS, DEFAULT_VISIBLE_COLUMNS } from '@/lib/policiesConfig';
+
 const STATUS_CONFIG = {
   completed: { label: 'Ok', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
   processing: { label: 'İşleniyor', icon: Loader2, color: 'text-blue-600', bg: 'bg-blue-100', spin: true },
   pending: { label: 'Bekliyor', icon: Clock, color: 'text-amber-500', bg: 'bg-amber-100' },
-
   pending_type: { label: 'Tür Bek', icon: Clock, color: 'text-purple-500', bg: 'bg-purple-100' },
   failed: { label: 'Hatalı', icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-100' },
   duplicate: { label: 'Mükerrer', icon: AlertCircle, color: 'text-slate-500', bg: 'bg-slate-200' },
 };
-
-const DEFAULT_COLUMN_GROUPS = {
-  'POLİÇE': ['document_type'],
-  'ZEYİL': ['zeyil_type'],
-  'TANZİM': ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi'],
-  'BAŞLANGIÇ': ['baslangic_tarihi', 'başlangiç_tari̇hi̇_', 'başlangıç_tarihi'],
-  'SİGORTALI': ['adi_soyadi', 'sigortali_adi', 'ad_soyad'],
-  'POLİÇE NO': ['police_no', 'poli̇çe_no', 'yenileme_no', 'zeyil_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'],
-  'PLAKA': ['plaka', 'arac_plaka'],
-  'BRÜT PRİM': ['prim', 'bürüt_prim', 'prim_tutari', 'brüt_prim', 'bürt_prim', 'prim_tutarı']
-};
-
-const DEFAULT_VISIBLE_COLUMNS = [
-  'file_name',
-  'folder_name',
-  'branch_name',
-  'company_name',
-  { label: 'AÇIKLAMA', subColumns: ['description'] },
-  'policy_type_name',
-  { label: 'BELGE TÜRÜ', subColumns: ['document_type'] },
-  { label: 'ZEYİL TÜRÜ', subColumns: ['zeyil_type'] },
-  { label: 'TANZİM', subColumns: ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi'] },
-  { label: 'BAŞLANGIÇ', subColumns: ['baslangic_tarihi', 'başlangiç_tari̇hi̇_', 'başlangıç_tarihi'] },
-  { label: 'SİGORTALI', subColumns: ['adi_soyadi', 'sigortali_adi', 'ad_soyad'] },
-  { label: 'POLİÇE NO', subColumns: ['police_no', 'poli̇çe_no', 'yenileme_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'] },
-  { label: 'Z.NO', subColumns: ['zeyil_no'] },
-  { label: 'PLAKA', subColumns: ['plaka', 'arac_plaka'] },
-  { label: 'BRÜT PRİM', subColumns: ['prim', 'bürüt_prim', 'prim_tutari', 'brüt_prim', 'bürt_prim', 'prim_tutarı'] },
-  { label: 'PARA BİRİMİ', subColumns: ['para_birimi'] },
-  { label: 'KUR', subColumns: ['kur'] }
-];
 
 export default function Policies() {
   const { toast: toastUi } = useToast();
@@ -121,6 +91,7 @@ export default function Policies() {
   const [showUpload, setShowUpload] = useState(false);
   const [processingIds, setProcessingIds] = useState(new Set());
   const [bulkRetrying, setBulkRetrying] = useState(false);
+  const [bulkFilling, setBulkFilling] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [columnGroups, setColumnGroups] = useState(DEFAULT_COLUMN_GROUPS);
   const [typeGroups, setTypeGroups] = useState({});
@@ -355,6 +326,34 @@ export default function Policies() {
       if (record.extraction_status === 'completed' && hasEmptyColumns(record)) return true;
       return false;
     });
+  };
+
+  const handleBulkFillIncomplete = async () => {
+    const incompleteRecords = recordsWithoutStatusFilter.filter(r =>
+      r.extraction_status === 'completed' && hasEmptyColumns(r) && !processingIds.has(r.id)
+    );
+    if (incompleteRecords.length === 0) {
+      toast.info('Eksik alan içeren tamamlanmış kayıt yok');
+      return;
+    }
+    setBulkFilling(true);
+    const ids = incompleteRecords.map(r => r.id);
+    setProcessingIds(prev => new Set([...prev, ...ids]));
+    try {
+      await base44.functions.invoke('queuePolicyReruns', { record_ids: ids });
+      toast.success(`${incompleteRecords.length} eksik kayıt kuyruğa alındı`);
+      await wait(1500);
+      await loadData();
+    } catch (e) {
+      toast.error('Hata: ' + e.message);
+    } finally {
+      setBulkFilling(false);
+      setProcessingIds(prev => {
+        const next = new Set(prev);
+        ids.forEach(id => next.delete(id));
+        return next;
+      });
+    }
   };
 
   const handleStopAll = async () => {
@@ -1152,7 +1151,7 @@ export default function Policies() {
 
               { status: 'pending_type', label: 'Tür', count: statusCounts.pending_type, icon: Clock, bg: 'bg-purple-100/50', activeBg: 'bg-purple-200 ring-2 ring-purple-400', text: 'text-purple-600' },
               { status: 'incomplete', label: 'Eksik', count: statusCounts.incomplete, icon: AlertCircle, bg: 'bg-slate-100', activeBg: 'bg-slate-200 ring-2 ring-slate-400', text: 'text-slate-700' },
-            ].map(item => {
+            ].map((item) => {
               const Icon = item.icon;
               const isActive = filterStatus === item.status;
               return (
@@ -1167,6 +1166,19 @@ export default function Policies() {
                 </button>
               );
             })}
+            {(user?.role === 'admin' || user?.role === 'operator') && statusCounts.incomplete > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleBulkFillIncomplete}
+                disabled={bulkFilling}
+                className="gap-1.5 text-xs h-7 border-slate-300 text-slate-700 hover:bg-slate-100"
+                title="Eksik alanlara sahip tüm kayıtları kuyruğa al"
+              >
+                <Zap className={`w-3.5 h-3.5 ${bulkFilling ? 'animate-spin' : ''}`} />
+                {bulkFilling ? 'Kuyruğa alınıyor...' : 'Eksikleri Tamamla'}
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>

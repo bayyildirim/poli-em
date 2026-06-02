@@ -63,8 +63,31 @@ Deno.serve(async (req) => {
       zero: { label: 'Pirimsiz', canonical_names: {} }
     };
 
-    // 1. Şirket ve tür tespiti (gerekirse)
-    if (!record.company_id || !record.policy_type_id || force_extract) {
+    // 1. İlk adım: Açıklama/başlık ve eksik alanları çıkar
+    const existingData = record.extracted_data || {};
+    const extractionResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/extractMissingFields', {
+      existing_data: existingData,
+      fields: STANDARD_EXTRACTION_FIELDS,
+      file_url,
+      ai_prompt: ai_prompt || record.ai_prompt,
+      zeyilTypeGroups
+    }));
+
+    const extractedData = extractionResult.extracted_data;
+    const documentTitle = extractedData.description || null;
+
+    // 2. Şirket ve tür tespiti (şirket olmayıp veya tür belirtilmemiş ise)
+    if (!record.company_id || force_extract) {
+      if (!documentTitle) {
+        // Açıklama yoksa şirket tanımlanamaz
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+          extracted_data: extractedData,
+          extraction_status: 'pending_type',
+          extraction_error: 'PDF\'den poliçe açıklaması çıkarılamadı. İlk olarak açıklama tanımlanması gerekmektedir.'
+        }));
+        return Response.json({ success: true, message: 'Açıklama tanımlaması gerekli.' });
+      }
+
       const companies = await withRateLimitRetry(() => base44.asServiceRole.entities.Company.list());
       const policyTypes = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.list());
       const uniqueTypes = [...new Set(policyTypes.map(pt => pt.name))].filter(n => n && n.trim());
@@ -76,58 +99,84 @@ Deno.serve(async (req) => {
         globalCategories: uniqueTypes
       }));
 
-      if (detectionResult.company && detectionResult.policyType) {
-        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-          company_id: detectionResult.company.id,
-          company_name: detectionResult.company.name,
-          policy_type_id: detectionResult.policyType.id,
-          policy_type_name: detectionResult.policyType.name
-        }));
+      if (detectionResult.company) {
         record.company_id = detectionResult.company.id;
         record.company_name = detectionResult.company.name;
-        record.policy_type_id = detectionResult.policyType.id;
-        record.policy_type_name = detectionResult.policyType.name;
-      } else {
+        
         await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-          extraction_status: 'pending_type',
-          extraction_error: 'Şirket veya poliçe türü tanımlanamadı.'
+          company_id: record.company_id,
+          company_name: record.company_name
         }));
-        return Response.json({ success: true, message: 'Manuel tanımlama gerekli.' });
+      } else {
+        // Şirket tanımlanamadı
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+          extracted_data: extractedData,
+          extraction_status: 'pending_type',
+          extraction_error: 'Şirket tanımlanamadı. Lütfen manuel olarak atayınız.'
+        }));
+        return Response.json({ success: true, message: 'Şirket tanımlaması gerekli.' });
       }
     }
 
-    // 2. Şablon eşleştirme
-    const existingData = record.extracted_data || {};
-    const documentTitle = existingData.description || null;
-    
+    // 3. Şablon eşleştirme
     let matchedTemplate = null;
     if (record.company_id && documentTitle) {
       const templateMatch = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/checkTemplateMatch', {
         company_id: record.company_id,
         document_title: documentTitle,
-        expected_doc_type: existingData.police_zeyil_adi === 'Poliçe' ? 'Poliçe' : 'Zeyil'
+        expected_doc_type: extractedData.police_zeyil_adi === 'Poliçe' ? 'Poliçe' : 'Zeyil'
       }));
       matchedTemplate = templateMatch.matchedTemplate;
     }
 
-    // 3. Eksik alanları çıkar
-    const extractionResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/extractMissingFields', {
-      existing_data: existingData,
-      fields: STANDARD_EXTRACTION_FIELDS,
-      file_url,
-      ai_prompt: ai_prompt || record.ai_prompt || matchedTemplate?.ai_prompt,
-      zeyilTypeGroups
-    }));
+    // 4. Tür tanımlaması
+    if (!record.policy_type_id || force_extract) {
+      if (!documentTitle) {
+        // Açıklama yoksa tür tanımlanamaz
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+          extracted_data: extractedData,
+          extraction_status: 'pending_type',
+          extraction_error: 'Tür tanımlanamadı - açıklama gereklidir.'
+        }));
+        return Response.json({ success: true, message: 'Tür tanımlaması için açıklama gerekli.' });
+      }
 
-    const extractedData = extractionResult.extracted_data;
+      const policyTypes = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.list());
+      const uniqueTypes = [...new Set(policyTypes.map(pt => pt.name))].filter(n => n && n.trim());
 
-    // 4. Zeyil türünü belirle
+      const typeDetectionResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/detectCompanyAndType', {
+        file_url,
+        companies: record.company_id ? [{ id: record.company_id, name: record.company_name }] : [],
+        policyTypes,
+        globalCategories: uniqueTypes
+      }));
+
+      if (typeDetectionResult.policyType) {
+        record.policy_type_id = typeDetectionResult.policyType.id;
+        record.policy_type_name = typeDetectionResult.policyType.name;
+
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+          policy_type_id: record.policy_type_id,
+          policy_type_name: record.policy_type_name
+        }));
+      } else {
+        // Tür bulunamadı ama şirket ve açıklama var
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+          extracted_data: extractedData,
+          extraction_status: 'pending_type',
+          extraction_error: 'Poliçe türü tanımlanamadı. Lütfen manuel olarak seçiniz.'
+        }));
+        return Response.json({ success: true, message: 'Tür tanımlaması gerekli.' });
+      }
+    }
+
+    // 5. Zeyil türünü belirle
     const zeyilResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/determineZeyilType', {
       extracted_data: extractedData,
       zeyilTypeGroups
     }));
 
-    // 5. Sonuçları kaydet
+    // 6. Sonuçları kaydet
     const updatePayload = {
       extracted_data: extractedData,
       document_type: zeyilResult.document_type,

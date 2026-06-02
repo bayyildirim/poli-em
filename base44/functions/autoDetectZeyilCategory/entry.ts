@@ -25,17 +25,32 @@ Deno.serve(async (req) => {
       return Response.json({ skipped: true, message: 'Already set' });
     }
 
-    // Prim değerlerini topla
-    const primFieldKeys = ['prim', 'brüt_prim', 'prim_tutarı', 'net_prim', 'tazminat'];
+    // Prim değerlerini topla - geniş alan listesi
+    const primFieldKeys = [
+      'prim', 'brüt_prim', 'brut_prim', 'prim_tutarı', 'prim_tutari',
+      'net_prim', 'tazminat', 'zeyil_prim', 'zeyil_poliçe_primi', 'zeyil_police_primi',
+      'toplam_prim', 'sigorta_primi', 'police_primi'
+    ];
     let totalPremium = 0;
     let hasValue = false;
     
     for (const key of primFieldKeys) {
       const val = extractedData[key];
-      if (val != null && val !== '' && !isNaN(parseFloat(val))) {
-        totalPremium += parseFloat(val);
-        hasValue = true;
+      if (val != null && val !== '' && val !== 'NULL') {
+        const parsed = parseFloat(String(val).replace(/,/g, '.').replace(/[^0-9.\-]/g, ''));
+        if (!isNaN(parsed)) {
+          totalPremium += parsed;
+          hasValue = true;
+        }
       }
+    }
+
+    // Prim bulunamadıysa metin içinde sıfır prim deseni ara
+    if (!hasValue) {
+      const fullText = JSON.stringify(extractedData).toLocaleLowerCase('tr-TR');
+      const zeroPatterns = ['pirimsiz', 'prim yok', 'bedel değişiklik bulunmamaktadır', 'bedel degisiklik', 'sadece bilgi', 'bilgi zeyili', '0,00', '0.00'];
+      const hasPrimWithZero = zeroPatterns.some(p => fullText.includes(p));
+      if (hasPrimWithZero) { totalPremium = 0; hasValue = true; }
     }
 
     if (!hasValue) return Response.json({ skipped: true, message: 'No prim values found' });

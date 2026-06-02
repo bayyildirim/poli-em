@@ -64,12 +64,35 @@ const determineZeyilType = (extractedData, zeyilTypeGroups = {}) => {
     zeyil_type = mappedType || zeyilRaw;
     
     // Prim değerine göre plus/minus/zero
-    const primFields = ['prim', 'brüt_prim', 'prim_tutarı'];
+    // Geniş prim alanı listesi - tüm olası varyantlar
+    const primFields = [
+      'prim', 'brüt_prim', 'brut_prim', 'prim_tutarı', 'prim_tutari',
+      'zeyil_prim', 'zeyil_poliçe_primi', 'zeyil_police_primi', 'zeyil_poliçe_premi',
+      'net_prim', 'toplam_prim', 'sigorta_primi', 'police_primi'
+    ];
     let total = 0, hasVal = false;
     for (const k of primFields) {
       const v = extractedData[k];
-      if (v != null && v !== '' && !isNaN(parseFloat(v))) { total += parseFloat(v); hasVal = true; }
+      if (v != null && v !== '' && v !== 'NULL') {
+        const parsed = parseFloat(String(v).replace(/,/g, '.').replace(/[^0-9.\-]/g, ''));
+        if (!isNaN(parsed)) { total += parsed; hasVal = true; }
+      }
     }
+
+    // Prim değeri bulunamadıysa description/açıklama metninden sıfır kontrolü yap
+    if (!hasVal) {
+      const fullText = JSON.stringify(extractedData).toLowerCase();
+      const zeroPatterns = [
+        'prim.*:.*0[,.]00', 'prim.*0[,.]00', '0[,.]00.*prim',
+        'pirimsiz', 'prim yok', 'bedeı degisiklik', 'bedel degisiklik',
+        'bedel değişiklik bulunmamaktadır', 'bedel degisiklik bulunmamaktadir',
+        'sadece bilgi', 'bilgi zeyili'
+      ];
+      for (const pattern of zeroPatterns) {
+        if (new RegExp(pattern).test(fullText)) { total = 0; hasVal = true; break; }
+      }
+    }
+
     if (hasVal) {
       const fullText = JSON.stringify(extractedData).toLowerCase();
       if ((fullText.includes('iade') || fullText.includes('iptal')) && total > 0) total = -Math.abs(total);

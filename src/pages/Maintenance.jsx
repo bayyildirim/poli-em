@@ -32,6 +32,7 @@ export default function Maintenance() {
   const [loadingPendingTemplateFix, setLoadingPendingTemplateFix] = useState(false);
   const [applyingPendingTemplateFix, setApplyingPendingTemplateFix] = useState(false);
   const [assigningZeyilTypes, setAssigningZeyilTypes] = useState(false);
+  const [zeyilProgress, setZeyilProgress] = useState(null);
 
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
@@ -203,18 +204,42 @@ export default function Maintenance() {
     });
   };
 
-  const handleAssignZeyilTypes = () => {
+  const handleAssignZeyilTypes = async () => {
     if (!window.confirm('Tüm zeyil kayıtlarının zeyil_type alanı, brüt_prim değerine göre otomatik olarak belirlenecek (artı/eksi/pirimsiz). Devam edilsin mi?')) return;
     setAssigningZeyilTypes(true);
-    toast.info('Zeyil türleri atanıyor, arka planda devam ediyor...');
-    base44.functions.invoke('autoAssignZeyilTypesByPremium', {}).then(res => {
-      if (res.data?.error) { toast.error(res.data.error); return; }
-      toast.success(`${res.data?.updated || 0} zeyil kaydı güncellendi (${res.data?.zeyil_records || 0} toplam zeyil), ${res.data?.errors || 0} hata`);
-    }).catch(e => {
+    setZeyilProgress(null);
+    toast.info('Zeyil türleri atanıyor...');
+    
+    try {
+      let res = await base44.functions.invoke('autoAssignZeyilTypesByPremium', { batch_size: 100 });
+      let data = res.data;
+      let totalUpdated = data.updated || 0;
+      
+      setZeyilProgress({ total: data.total || 0, processed: data.processed || 0, updated: totalUpdated });
+
+      while (!data.done && data._pending_ids?.length > 0) {
+        res = await base44.functions.invoke('autoAssignZeyilTypesByPremium', {
+          batch_size: 100,
+          _pending_ids: data._pending_ids,
+          _total: data.total || 0
+        });
+        data = res.data;
+        totalUpdated += data.updated || 0;
+        setZeyilProgress(prev => ({
+          total: prev?.total || data.total || 0,
+          processed: (prev?.processed || 0) + (data.processed || 0),
+          updated: totalUpdated
+        }));
+      }
+
+      toast.success(`Tamamlandı! ${totalUpdated} zeyil kaydı güncellendi. ${data.errors || 0} hata.`);
+      setZeyilProgress(null);
+    } catch (e) {
       toast.error('Zeyil türü atama hatası: ' + (e?.message || 'Bilinmeyen hata'));
-    }).finally(() => {
+      setZeyilProgress(null);
+    } finally {
       setAssigningZeyilTypes(false);
-    });
+    }
   };
 
   const handleApplyPendingTemplateFix = async () => {
@@ -296,7 +321,7 @@ export default function Maintenance() {
     { key: 'pending-template-fix', label: 'Şablon Bekleyenleri Düzelt', desc: 'pending_template durumundaki kayıtları otomatik olarak şablona bağlar', icon: Wrench, color: 'teal', handler: handleFindPendingTemplateFix, loading: loadingPendingTemplateFix },
     { key: 'move-undefined-zeyils', label: 'Tanımsız Zeyilleri Bekleyenlere Al', desc: 'Zeyil türü tanımlı listede olmayan kayıtları zeyil tanımı bekleyenlere taşır', icon: AlertCircle, color: 'orange', handler: handleMoveUndefinedZeyils },
     { key: 'move-mismatched-doctype', label: 'Yanlış Tür Şablonu Kullananları Bul', desc: 'Belge türü ile kullandığı şablonun türü uyuşmayan (örn. Zeyil → Poliçe şablonu) kayıtları bekleyenlere alır', icon: AlertCircle, color: 'rose', handler: handleMoveMismatchedDocType },
-    { key: 'assign-zeyil-types', label: 'Zeyil Türlerini Otomatik Ata', desc: 'Tüm zeyil kayıtlarına brüt_prim değerine göre zeyil_type atar (artı/eksi/pirimsiz)', icon: Sparkles, color: 'violet', handler: handleAssignZeyilTypes, loading: assigningZeyilTypes },
+    { key: 'assign-zeyil-types', label: 'Zeyil Türlerini Otomatik Ata', desc: 'Tüm zeyil kayıtlarına brüt_prim değerine göre zeyil_type atar (artı/eksi/pirimsiz)', icon: Sparkles, color: 'violet', handler: handleAssignZeyilTypes, loading: assigningZeyilTypes || !!zeyilProgress },
   ];
 
   const colorClasses = {
@@ -343,6 +368,20 @@ export default function Maintenance() {
                     <span className="font-semibold text-sm">{tool.label}</span>
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">{tool.desc}</p>
+                  {tool.key === 'assign-zeyil-types' && zeyilProgress && (
+                    <div className="mt-3 space-y-1">
+                      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                        <span>İşleniyor: {zeyilProgress.processed}/{zeyilProgress.total}</span>
+                        <span className="font-semibold text-violet-700">{zeyilProgress.updated} güncellendi</span>
+                      </div>
+                      <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+                        <div 
+                          className="bg-violet-600 h-full rounded-full transition-all duration-300"
+                          style={{ width: `${Math.min(100, (zeyilProgress.processed / zeyilProgress.total) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </button>
               );
             })}

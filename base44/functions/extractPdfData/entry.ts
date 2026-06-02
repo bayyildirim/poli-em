@@ -86,15 +86,28 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
     if (isDefinitelyPolice(zeyilNorm)) {
       result.police_zeyil_adi = 'Poliçe';
     } else {
-      for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
+      for (const [mainType, data] of Object.entries(zeyilTypeGroups || {})) {
         if (normalizeText(mainType) === zeyilNorm) {
           result.police_zeyil_adi = mainType;
           break;
         }
-        const matchedAlias = (aliases || []).find((alias) => normalizeText(alias) === zeyilNorm);
-        if (matchedAlias) {
-          result.police_zeyil_adi = mainType;
-          break;
+        // data yapısı: { label: '...', canonical_names: { '...': [...] } } olabilir
+        if (data && typeof data === 'object') {
+          const canonicalNames = Array.isArray(data) ? data : (data.canonical_names || {});
+          if (Array.isArray(canonicalNames)) {
+            const matchedAlias = canonicalNames.find((alias) => normalizeText(alias) === zeyilNorm);
+            if (matchedAlias) {
+              result.police_zeyil_adi = mainType;
+              break;
+            }
+          } else if (typeof canonicalNames === 'object') {
+            const allAliases = Object.values(canonicalNames).flat().filter(Boolean);
+            const matchedAlias = allAliases.find((alias) => normalizeText(String(alias)) === zeyilNorm);
+            if (matchedAlias) {
+              result.police_zeyil_adi = mainType;
+              break;
+            }
+          }
         }
       }
     }

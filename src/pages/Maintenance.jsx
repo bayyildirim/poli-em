@@ -23,15 +23,10 @@ export default function Maintenance() {
   const [showDiskDuplicates, setShowDiskDuplicates] = useState(false);
   const [diskDuplicates, setDiskDuplicates] = useState(null);
   const [loadingDiskDuplicates, setLoadingDiskDuplicates] = useState(false);
-  const [showTemplateValidation, setShowTemplateValidation] = useState(false);
-  const [templateValidation, setTemplateValidation] = useState(null);
-  const [loadingTemplateValidation, setLoadingTemplateValidation] = useState(false);
+
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
-  const [showPendingTemplateFix, setShowPendingTemplateFix] = useState(false);
-  const [pendingTemplateFix, setPendingTemplateFix] = useState(null);
-  const [loadingPendingTemplateFix, setLoadingPendingTemplateFix] = useState(false);
-  const [applyingPendingTemplateFix, setApplyingPendingTemplateFix] = useState(false);
+
   const [assigningZeyilTypes, setAssigningZeyilTypes] = useState(false);
   const [zeyilProgress, setZeyilProgress] = useState(() => {
     const saved = localStorage.getItem('zeyilProgress');
@@ -220,31 +215,9 @@ export default function Maintenance() {
     }
   };
 
-  const handleValidateTemplateUsage = async () => {
-    setLoadingTemplateValidation(true);
-    try {
-      const res = await base44.functions.invoke('validateTemplateUsageByDescription', {});
-      setTemplateValidation(res.data);
-      setShowTemplateValidation(true);
-    } catch (e) {
-      toast.error('Şablon tutarlılığı kontrolü başarısız: ' + (e?.message || 'Bilinmeyen hata'));
-    } finally {
-      setLoadingTemplateValidation(false);
-    }
-  };
 
-  const handleFindPendingTemplateFix = async () => {
-    setLoadingPendingTemplateFix(true);
-    try {
-      const res = await base44.functions.invoke('findFixablePendingTemplate', { apply: false });
-      setPendingTemplateFix(res.data);
-      setShowPendingTemplateFix(true);
-    } catch (e) {
-      toast.error('Şablon bekleyenler tespiti başarısız: ' + (e?.message || 'Bilinmeyen hata'));
-    } finally {
-      setLoadingPendingTemplateFix(false);
-    }
-  };
+
+
 
   const handleMoveUndefinedZeyils = () => {
     if (!window.confirm('Zeyil türü, Zeyil Tanımları sayfasında tanımlı listede OLMAYAN tüm zeyil kayıtları "zeyil tanımı bekleyenler" durumuna alınacak. Devam edilsin mi?')) return;
@@ -257,16 +230,7 @@ export default function Maintenance() {
     });
   };
 
-  const handleMoveMismatchedDocType = () => {
-    if (!window.confirm('Belge türü (Poliçe/Zeyil) ile kullandığı şablonun türü UYUŞMAYAN kayıtlar (örn. Zeyil belge → Poliçe şablonu) "şablon bekleyenler" durumuna alınacak. Devam edilsin mi?')) return;
-    toast.info('Tarama başlatıldı, arka planda devam ediyor...');
-    base44.functions.invoke('moveMismatchedDocTypeTemplates', { dry_run: false }).then(res => {
-      if (res.data?.error) { toast.error(res.data.error); return; }
-      toast.success(`${res.data?.moved || 0} kayıt bekleyenlere alındı`);
-    }).catch(e => {
-      toast.error('Tarama hatası: ' + (e?.message || 'Bilinmeyen hata'));
-    });
-  };
+
 
   const handleAssignZeyilTypes = async () => {
     if (!window.confirm('Tüm zeyil kayıtlarının zeyil_type alanı, brüt_prim değerine göre otomatik olarak belirlenecek (artı/eksi/pirimsiz). Devam edilsin mi?')) return;
@@ -308,19 +272,7 @@ export default function Maintenance() {
     }
   };
 
-  const handleApplyPendingTemplateFix = async () => {
-    setApplyingPendingTemplateFix(true);
-    try {
-      const res = await base44.functions.invoke('findFixablePendingTemplate', { apply: true });
-      toast.success(`${res.data?.fixable_count || 0} kayıt şablona bağlandı`);
-      setShowPendingTemplateFix(false);
-      setPendingTemplateFix(null);
-    } catch (e) {
-      toast.error('Bağlama başarısız: ' + (e?.message || 'Bilinmeyen hata'));
-    } finally {
-      setApplyingPendingTemplateFix(false);
-    }
-  };
+
 
   const handleExportDiskDuplicates = () => {
     if (!diskDuplicates || !diskDuplicates.duplicates) return;
@@ -383,10 +335,7 @@ export default function Maintenance() {
     { key: 'doc-types', label: 'Belge Türlerini Düzelt', desc: 'Poliçe/Zeyil ayrımı eksik kayıtları düzeltir', icon: FileText, color: 'cyan', handler: handleBackfillDocumentTypes },
     { key: 'duplicates', label: 'Çift Kayıtları Bul', desc: 'Aynı dosya adıyla birden fazla kayıt olan kayıtları listeler', icon: AlertCircle, color: 'amber', handler: handleFindDuplicates },
     { key: 'disk-duplicates', label: 'Disk Tekrarlarını Bul', desc: 'Aynı poliçe numarasıyla farklı dosya adlarındaki kayıtları bulur', icon: Copy, color: 'red', handler: handleFindDiskDuplicates, loading: loadingDiskDuplicates },
-    { key: 'template-validation', label: 'Şablon Tutarlılığını Kontrol Et', desc: 'Aynı açıklamada farklı şablon kullanan kayıtları tespit eder', icon: AlertCircle, color: 'indigo', handler: handleValidateTemplateUsage, loading: loadingTemplateValidation },
-    { key: 'pending-template-fix', label: 'Şablon Bekleyenleri Düzelt', desc: 'pending_template durumundaki kayıtları otomatik olarak şablona bağlar', icon: Wrench, color: 'teal', handler: handleFindPendingTemplateFix, loading: loadingPendingTemplateFix },
     { key: 'move-undefined-zeyils', label: 'Tanımsız Zeyilleri Bekleyenlere Al', desc: 'Zeyil türü tanımlı listede olmayan kayıtları zeyil tanımı bekleyenlere taşır', icon: AlertCircle, color: 'orange', handler: handleMoveUndefinedZeyils },
-    { key: 'move-mismatched-doctype', label: 'Yanlış Tür Şablonu Kullananları Bul', desc: 'Belge türü ile kullandığı şablonun türü uyuşmayan (örn. Zeyil → Poliçe şablonu) kayıtları bekleyenlere alır', icon: AlertCircle, color: 'rose', handler: handleMoveMismatchedDocType },
     { key: 'assign-zeyil-types', label: 'Zeyil Türlerini Otomatik Ata', desc: 'Tüm zeyil kayıtlarına brüt_prim değerine göre zeyil_type atar (artı/eksi/pirimsiz)', icon: Sparkles, color: 'violet', handler: handleAssignZeyilTypes, loading: assigningZeyilTypes || !!zeyilProgress },
   ];
 
@@ -572,127 +521,9 @@ export default function Maintenance() {
         </DialogContent>
       </Dialog>
 
-      {/* Şablon Bekleyenleri Düzelt Modali */}
-      <Dialog open={showPendingTemplateFix} onOpenChange={setShowPendingTemplateFix}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Wrench className="w-5 h-5 text-teal-600" />
-              Şablon Bekleyenleri Otomatik Düzelt
-            </DialogTitle>
-          </DialogHeader>
-          {pendingTemplateFix && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-3 p-3 bg-muted rounded-lg">
-                <div>
-                  <p className="text-xs text-muted-foreground">Toplam Bekleyen</p>
-                  <p className="text-2xl font-bold">{pendingTemplateFix.total_pending_template}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Düzeltilebilir</p>
-                  <p className="text-2xl font-bold text-teal-600">{pendingTemplateFix.fixable_count}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Şablon Yok</p>
-                  <p className="text-2xl font-bold text-orange-600">{pendingTemplateFix.still_no_match_count}</p>
-                </div>
-              </div>
-              {pendingTemplateFix.fixable_samples?.length > 0 && (
-                <div>
-                  <p className="text-xs text-muted-foreground mb-2 font-semibold">Örnek Eşleşmeler:</p>
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {pendingTemplateFix.fixable_samples.map((s, i) => (
-                      <div key={i} className="p-2 border border-teal-100 bg-teal-50/30 rounded text-xs">
-                        <p className="font-medium truncate">{s.file_name}</p>
-                        <p className="text-muted-foreground mt-0.5">{s.company} • Şablon: <span className="font-mono font-semibold">{s.template_number}</span> • Benzerlik: {s.similarity}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowPendingTemplateFix(false)}>İptal</Button>
-            {pendingTemplateFix?.fixable_count > 0 && (
-              <Button onClick={handleApplyPendingTemplateFix} disabled={applyingPendingTemplateFix} className="bg-teal-600 hover:bg-teal-700 text-white">
-                {applyingPendingTemplateFix ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Wrench className="w-4 h-4 mr-2" />}
-                {pendingTemplateFix.fixable_count} Kaydı Şablona Bağla
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
-      {/* Şablon Tutarlılığı Modali */}
-      <Dialog open={showTemplateValidation} onOpenChange={setShowTemplateValidation}>
-        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-indigo-600" />
-              Şablon Tutarlılığı Kontrolü
-            </DialogTitle>
-          </DialogHeader>
-          {templateValidation && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4 p-3 bg-muted rounded-lg">
-                <div><p className="text-xs text-muted-foreground">Toplam Kayıt</p><p className="text-2xl font-bold">{templateValidation.total_records}</p></div>
-                <div><p className="text-xs text-muted-foreground">Sorunlu Grup</p><p className="text-2xl font-bold text-red-600">{templateValidation.issue_count}</p></div>
-              </div>
-              {templateValidation.issue_count === 0 ? (
-                <p className="text-center text-green-600 font-medium py-8">✓ Tüm şablonlar tutarlı görünüyor</p>
-              ) : (
-                <div className="space-y-3 max-h-96 overflow-y-auto">
-                  {templateValidation.issues?.map((issue, idx) => (
-                    <div key={idx} className="border border-indigo-100 rounded-lg p-4 bg-indigo-50/30 space-y-3">
-                      <div className="flex items-start justify-between">
-                        <div><p className="font-semibold text-sm">{issue.company_name}</p><p className="text-xs text-muted-foreground mt-1">{issue.record_count} kayıt</p></div>
-                        <div className="text-right">
-                          <p className="text-xs text-muted-foreground mb-1">Kullanılan şablonlar:</p>
-                          <div className="flex flex-wrap gap-1.5 justify-end">
-                            {issue.templates.map(t => (
-                              <span key={t} className="px-2 py-0.5 bg-red-100 text-red-700 rounded font-mono text-[11px] font-semibold">{t}</span>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="p-3 bg-white rounded border border-indigo-100">
-                        <p className="text-xs text-muted-foreground mb-2 font-semibold">AÇIKLAMA:</p>
-                        <p className="text-sm font-medium text-foreground break-words">{issue.description}</p>
-                      </div>
-                      <div className="space-y-1 pt-2 border-t border-indigo-100">
-                        <p className="text-xs text-muted-foreground font-semibold">Etkilenen Kayıtlar:</p>
-                        {issue.records.map((rec, recIdx) => (
-                          <button
-                            key={recIdx}
-                            type="button"
-                            onClick={async (e) => {
-                              e.preventDefault();
-                              try {
-                                const fullRecord = await base44.entities.PolicyRecord.filter({ id: rec.id }, null, 1);
-                                if (fullRecord?.length > 0) {
-                                  setSelectedRecord(fullRecord[0]);
-                                  setShowPolicyModal(true);
-                                }
-                              } catch (error) {
-                                toast.error('Kayıt açılamadı');
-                              }
-                            }}
-                            className="w-full text-left text-xs p-2 bg-white hover:bg-indigo-50 rounded border border-indigo-50 hover:border-indigo-200 transition-colors cursor-pointer"
-                          >
-                            <p className="font-medium text-foreground">{rec.file_name}</p>
-                            <p className="text-muted-foreground">{rec.branch_name} • <span className="font-mono font-semibold">{rec.used_template_number}</span></p>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+
+
 
       {/* Disk Tekrarları Modali */}
       <Dialog open={showDiskDuplicates} onOpenChange={setShowDiskDuplicates}>

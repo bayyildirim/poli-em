@@ -1782,6 +1782,7 @@ export default function Policies() {
                           size="icon"
                           className="h-7 w-7"
                           onClick={() => setSelectedRecord(r)}
+                          title="Detayları Gör"
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </Button>
@@ -1792,6 +1793,7 @@ export default function Policies() {
                             className="h-7 w-7"
                             onClick={() => handleRetry(r)}
                             disabled={processingIds.has(r.id)}
+                            title="Yeniden Çıkar"
                           >
                             <RefreshCw className={`w-3.5 h-3.5 ${processingIds.has(r.id) ? 'animate-spin' : ''}`} />
                           </Button>
@@ -1802,6 +1804,7 @@ export default function Policies() {
                             size="icon"
                             className="h-7 w-7 text-red-500 hover:text-red-600"
                             onClick={() => setRecordToDelete(r)}
+                            title="Kaydı Sil"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>

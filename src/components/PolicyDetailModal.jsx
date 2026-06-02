@@ -57,9 +57,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'kur', label: 'KUR', type: 'number', extraction_hint: 'Döviz kuru', is_required: true }
 ];
 
-export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], typeGroups = {}, globalMainTypes = [], isTemplateMode = false, hideEditableFields = false, onClose, onRefresh }) {
-  // ŞABLON SİSTEMİ KALDIRILDI - isTemplateMode parametresi artık kullanılmıyor, tüm poliçeler doğrudan LLM ile işlenir
-  // ŞABLON SİSTEMİ KALDIRILDI - isTemplateMode artık kullanılmıyor
+export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], typeGroups = {}, globalMainTypes = [], hideEditableFields = false, onClose, onRefresh }) {
   const entityAPI = base44.entities.PolicyRecord;
   const [record, setRecord] = useState(initialRecord);
   const [isUpdatingType, setIsUpdatingType] = useState(false);
@@ -86,8 +84,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [editingField, setEditingField] = useState(null);
   const [fieldValues, setFieldValues] = useState(record.extracted_data || {});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [isTogglingTemplate, setIsTogglingTemplate] = useState(false);
-  // ŞABLON SİSTEMİ KALDIRILDI - Şablon state'leri kaldırıldı
   const [openTemplateRecord, setOpenTemplateRecord] = useState(null);
   const [pdfSearchText, setPdfSearchText] = useState('');
   const [pdfSearchKey, setPdfSearchKey] = useState(0);
@@ -97,8 +93,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [newZeyilDefName, setNewZeyilDefName] = useState('');
   const [matchingZeyilAi, setMatchingZeyilAi] = useState(false);
   const pdfPaneRef = useRef(null);
-
-  // ŞABLON SİSTEMİ KALDIRILDI - Rename state ve fonksiyonları kaldırıldı
 
   const handleSearchInPdf = (text) => {
     setPdfSearchText(text);
@@ -126,37 +120,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const currentRecordFileUrl = record?.template_file_url || record?.file_url;
   const canPersistTemplateChanges = Boolean(record?.id);
 
-  const findLinkedPolicyRecord = async () => {
-    if (!isTemplateMode || !record?.company_id) return null;
-    const matches = await base44.entities.PolicyRecord.filter({ company_id: record.company_id }, '-updated_date', 500);
-    const templateDescription = normalizeText(record?.extracted_data?.description);
-    const templatePolicyNo = normalizeText(record?.extracted_data?.police_no);
-    const templatePlate = normalizeText(record?.extracted_data?.plaka || record?.extracted_data?.arac_plaka);
 
-    const scoredMatches = (matches || []).map((item) => {
-      const itemDescription = normalizeText(item?.extracted_data?.description);
-      const itemPolicyNo = normalizeText(item?.extracted_data?.police_no);
-      const itemPlate = normalizeText(item?.extracted_data?.plaka || item?.extracted_data?.arac_plaka);
-      let score = 0;
-
-      if (templateDescription && itemDescription) {
-        if (itemDescription === templateDescription) score += 100;
-        else if (itemDescription.includes(templateDescription) || templateDescription.includes(itemDescription)) score += 60;
-
-        const templateWords = templateDescription.match(/[a-z0-9]+/g) || [];
-        const itemWords = new Set(itemDescription.match(/[a-z0-9]+/g) || []);
-        const commonWords = templateWords.filter(word => word.length > 3 && itemWords.has(word)).length;
-        score += commonWords * 8;
-      }
-
-      if (templatePolicyNo && itemPolicyNo && itemPolicyNo === templatePolicyNo) score += 120;
-      if (templatePlate && itemPlate && itemPlate === templatePlate) score += 90;
-
-      return { item, score };
-    }).sort((a, b) => b.score - a.score);
-
-    return scoredMatches[0]?.score >= 24 ? scoredMatches[0].item : null;
-  };
 
   useEffect(() => {
     setRecord(initialRecord);
@@ -209,30 +173,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     fetchSettings();
   }, []);
 
-  // Zeyil olup türü tanımlı listede olmayan kayıtları "zeyil tanımı bekleyenler" (pending_template) durumuna al
-  useEffect(() => {
-    if (isTemplateMode || !record?.id) return;
-    if (!zeyilTypes || typeof zeyilTypes !== 'object' || Object.keys(zeyilTypes).length === 0) return;
-    const docType = record.document_type || getDerivedDocumentType(record);
-    if (docType !== 'Zeyil') return;
-    const currentZt = record.zeyil_type || getDerivedZeyilType(record);
-    if (!currentZt) return;
-    // zeyilTypes is an object like { plus: {...}, minus: {...}, zero: {...} }
-    const isDefined = Object.keys(zeyilTypes).some(k => normalizeText(k) === normalizeText(currentZt))
-      || Object.values(zeyilTypes).some((data) => {
-          const canonicals = data?.canonical_names || {};
-          return Object.keys(canonicals).some(c => normalizeText(c) === normalizeText(currentZt))
-            || Object.values(canonicals).some((aliases) => (aliases || []).some((a) => normalizeText(a) === normalizeText(currentZt)));
-        });
-    if (isDefined || record.extraction_status === 'pending_template') return;
-    entityAPI.update(record.id, { extraction_status: 'pending_template' })
-      .then(() => {
-        setRecord(prev => ({ ...prev, extraction_status: 'pending_template' }));
-        if (onRefresh) onRefresh();
-      })
-      .catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zeyilTypes, record.id]);
+
 
   const formatDateTR = (dateStr) => {
     if (!dateStr) return '-';
@@ -286,14 +227,10 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     return matchedPolicyType?.id || null;
   };
 
-  // ŞABLON SİSTEMİ KALDIRILDI - handleToggleTemplate fonksiyonu kaldırıldı
-
   const handleAutoAnalyze = async () => {
     setIsAnalyzing(true);
     try {
-      if (!isTemplateMode || (isTemplateMode && currentRecordId === record.id)) {
-        await entityAPI.update(record.id, { extraction_status: 'processing' });
-      }
+      await entityAPI.update(record.id, { extraction_status: 'processing' });
       if (onRefresh) await onRefresh();
 
       if (!currentRecordId || !currentRecordFileUrl) {
@@ -301,24 +238,15 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         return;
       }
 
-      const targetRecord = isTemplateMode ? await findLinkedPolicyRecord() : record;
-      const targetRecordId = targetRecord?.id || currentRecordId;
-      const targetFileUrl = targetRecord?.file_url || currentRecordFileUrl;
-      const templateUsesLinkedRecord = isTemplateMode && Boolean(targetRecord?.id && targetRecord.id !== currentRecordId);
-
       const enhancedPrompt = aiPrompt.trim() || `Zeyil primini belirlerken dikkat et: Net Prim = 0.00 ise "Pirimsiz", negatif ise "Eksi Primli", pozitif ise "Artı Primli" olarak kategorize et.`;
 
       const res = await base44.functions.invoke('extractPdfData', {
-        record_id: targetRecordId,
-        file_url: targetFileUrl,
+        record_id: currentRecordId,
+        file_url: currentRecordFileUrl,
         force_extract: false,
         ai_prompt: enhancedPrompt,
         police_zeyil_adi: zeyilValue.trim() || undefined
       });
-
-      const refreshedTargetRecord = isTemplateMode && targetRecordId && targetRecord?.id
-        ? (await base44.entities.PolicyRecord.filter({ id: targetRecordId }, null, 1))[0] || targetRecord
-        : targetRecord;
 
       if (res.data?.success || res.data?.skipped) {
         // Zeyil belgesi ise zeyil kategorisini (plus/minus/zero) otomatik belirle
@@ -335,7 +263,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
         if (onRefresh) await onRefresh();
         const updatedRecords = await entityAPI.filter({ id: currentRecordId }, null, 1);
-        if (updatedRecords && updatedRecords.length > 0 && (!templateUsesLinkedRecord || !isTemplateMode)) {
+        if (updatedRecords && updatedRecords.length > 0) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
           if (res.data?.skipped) {
@@ -349,37 +277,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
             if (hasRealData) {
               toast.success('Yapay zeka analizi tamamlandı');
             } else {
-              toast.warning('Analiz tamamlandı ancak PDF\'den veri çıkarılamadı. Şablonu kontrol edin veya yapay zeka notuna ipucu ekleyin.');
+              toast.warning('Analiz tamamlandı ancak PDF\'den veri çıkarılamadı. Yapay zeka notuna ipucu ekleyin.');
             }
           }
-        } else if (isTemplateMode && refreshedTargetRecord) {
-          const mergedTemplateRecord = {
-            ...record,
-            policy_type_id: refreshedTargetRecord.policy_type_id || record.policy_type_id,
-            policy_type_name: refreshedTargetRecord.policy_type_name || record.policy_type_name,
-            document_type: refreshedTargetRecord.document_type || getDerivedDocumentType(refreshedTargetRecord) || getDerivedDocumentType(record),
-            zeyil_type: refreshedTargetRecord.zeyil_type || getDerivedZeyilType(refreshedTargetRecord) || record.zeyil_type,
-            extracted_data: refreshedTargetRecord.extracted_data || record.extracted_data,
-            ai_prompt: refreshedTargetRecord.ai_prompt || record.ai_prompt
-          };
-          if (currentRecordId === record.id) {
-            await entityAPI.update(record.id, {
-              policy_type_id: mergedTemplateRecord.policy_type_id,
-              policy_type_name: mergedTemplateRecord.policy_type_name,
-              document_type: mergedTemplateRecord.document_type,
-              zeyil_type: mergedTemplateRecord.zeyil_type,
-              extracted_data: mergedTemplateRecord.extracted_data,
-              ai_prompt: mergedTemplateRecord.ai_prompt
-            });
-          }
-          if (!refreshedTargetRecord.document_type && mergedTemplateRecord.document_type) {
-            await base44.entities.PolicyRecord.update(refreshedTargetRecord.id, {
-              document_type: mergedTemplateRecord.document_type,
-              zeyil_type: mergedTemplateRecord.zeyil_type
-            });
-          }
-          setRecord(mergedTemplateRecord);
-          setFieldValues(mergedTemplateRecord.extracted_data || {});
         }
       } else {
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
@@ -390,7 +290,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         ? 'Bu kayıt artık listede yok. Sayfayı yenileyip tekrar deneyin.'
         : rawErrorMessage;
       toast.error('Hata: ' + errorMessage);
-      if (!isTemplateMode && record?.id) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: errorMessage });
+      if (record?.id) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: errorMessage });
       setRecord(prev => ({ ...prev, extraction_status: 'failed', extraction_error: errorMessage }));
       if (onRefresh) onRefresh();
     } finally {
@@ -410,8 +310,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         document_type: null,
         zeyil_type: null
       };
-      if (!isTemplateMode) await entityAPI.update(record.id, resetPayload);
-      else if (currentRecordId === record.id) await entityAPI.update(record.id, { extracted_data: preservedData });
+      await entityAPI.update(record.id, resetPayload);
       setRecord(prev => ({ ...prev, ...resetPayload, document_type: null, zeyil_type: null }));
       setFieldValues(preservedData);
       setZeyilValue('');
@@ -422,25 +321,16 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         return;
       }
 
-      const targetRecord = isTemplateMode ? await findLinkedPolicyRecord() : record;
-      const targetRecordId = targetRecord?.id || currentRecordId;
-      const targetFileUrl = targetRecord?.file_url || currentRecordFileUrl;
-      const templateUsesLinkedRecord = isTemplateMode && Boolean(targetRecord?.id && targetRecord.id !== currentRecordId);
-
       const enhancedPrompt = aiPrompt.trim() || `Zeyil primini belirlerken dikkat et: Net Prim = 0.00 ise "Pirimsiz", negatif ise "Eksi Primli", pozitif ise "Artı Primli" olarak kategorize et.`;
 
       const res = await base44.functions.invoke('extractPdfData', {
-        record_id: targetRecordId,
-        file_url: targetFileUrl,
+        record_id: currentRecordId,
+        file_url: currentRecordFileUrl,
         force_extract: true,
         force_reextract_all: true,
         ai_prompt: enhancedPrompt,
         police_zeyil_adi: zeyilValue.trim() || undefined
       });
-
-      const refreshedTargetRecord = isTemplateMode && targetRecordId && targetRecord?.id
-        ? (await base44.entities.PolicyRecord.filter({ id: targetRecordId }, null, 1))[0] || targetRecord
-        : targetRecord;
 
       if (res.data?.success || res.data?.skipped) {
         // Zeyil belgesi ise zeyil kategorisini (plus/minus/zero) otomatik belirle
@@ -457,10 +347,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
         if (onRefresh) await onRefresh();
         const updatedRecords = await entityAPI.filter({ id: currentRecordId }, null, 1);
-        if (updatedRecords && updatedRecords.length > 0 && (!templateUsesLinkedRecord || !isTemplateMode)) {
+        if (updatedRecords && updatedRecords.length > 0) {
           setRecord(updatedRecords[0]);
           setFieldValues(updatedRecords[0].extracted_data || {});
-          // Check if data was actually extracted
           const extractedKeys = Object.keys(updatedRecords[0].extracted_data || {}).filter(k => !k.startsWith('_'));
           const hasRealData = extractedKeys.some(k => {
             const v = updatedRecords[0].extracted_data[k];
@@ -469,36 +358,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
           if (hasRealData) {
             toast.success('Yapay zeka analizi baştan yapılarak veriler çekildi');
           } else {
-            toast.warning('Analiz tamamlandı ancak PDF\'den veri çıkarılamadı. Şablonu kontrol edin veya yapay zeka notuna ipucu ekleyin.');
+            toast.warning('Analiz tamamlandı ancak PDF\'den veri çıkarılamadı. Yapay zeka notuna ipucu ekleyin.');
           }
-        } else if (isTemplateMode && refreshedTargetRecord) {
-          const mergedTemplateRecord = {
-            ...record,
-            policy_type_id: refreshedTargetRecord.policy_type_id || record.policy_type_id,
-            policy_type_name: refreshedTargetRecord.policy_type_name || record.policy_type_name,
-            document_type: refreshedTargetRecord.document_type || getDerivedDocumentType(refreshedTargetRecord) || getDerivedDocumentType(record),
-            zeyil_type: refreshedTargetRecord.zeyil_type || getDerivedZeyilType(refreshedTargetRecord) || record.zeyil_type,
-            extracted_data: refreshedTargetRecord.extracted_data || record.extracted_data,
-            ai_prompt: refreshedTargetRecord.ai_prompt || record.ai_prompt
-          };
-          if (currentRecordId === record.id) {
-            await entityAPI.update(record.id, {
-              policy_type_id: mergedTemplateRecord.policy_type_id,
-              policy_type_name: mergedTemplateRecord.policy_type_name,
-              document_type: mergedTemplateRecord.document_type,
-              zeyil_type: mergedTemplateRecord.zeyil_type,
-              extracted_data: mergedTemplateRecord.extracted_data,
-              ai_prompt: mergedTemplateRecord.ai_prompt
-            });
-          }
-          if (!refreshedTargetRecord.document_type && mergedTemplateRecord.document_type) {
-            await base44.entities.PolicyRecord.update(refreshedTargetRecord.id, {
-              document_type: mergedTemplateRecord.document_type,
-              zeyil_type: mergedTemplateRecord.zeyil_type
-            });
-          }
-          setRecord(mergedTemplateRecord);
-          setFieldValues(mergedTemplateRecord.extracted_data || {});
         }
       } else {
         throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
@@ -509,7 +370,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         ? 'Bu kayıt artık listede yok. Sayfayı yenileyip tekrar deneyin.'
         : rawErrorMessage;
       toast.error('Hata: ' + errorMessage);
-      if (!isTemplateMode && record?.id) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: errorMessage });
+      if (record?.id) await entityAPI.update(record.id, { extraction_status: 'failed', extraction_error: errorMessage });
       setRecord(prev => ({ ...prev, extraction_status: 'failed', extraction_error: errorMessage }));
       if (onRefresh) onRefresh();
     } finally {
@@ -674,9 +535,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         toast.success(`"${rawZeyil}" → "${definedKey}" olarak eşleştirildi ve bağlandı.`);
         if (onRefresh) onRefresh();
       } else {
-        // Şablon kalıcı kaydı kapalıysa sadece arayüzde göster
         setRecord(prev => ({ ...prev, document_type: 'Zeyil', zeyil_type: definedKey }));
-        toast.success(`"${rawZeyil}" → "${definedKey}" olarak eşleştirildi (yerel).`);
+        toast.success(`"${rawZeyil}" → "${definedKey}" olarak eşleştirildi.`);
       }
     } catch (e) {
       toast.error('Hata: ' + (e?.response?.data?.error || e.message));
@@ -841,7 +701,7 @@ Sadece JSON döndür.`,
       setRecord(prev => ({ ...prev, extracted_data: newData, ai_prompt: newPrompt, document_type: docType }));
       setEditingField(null);
 
-      toast.success(isTemplateMode ? 'Referans şablon güncellendi ve tüm değişiklikler kaydedildi' : 'Tüm değişiklikler kaydedildi');
+      toast.success('Tüm değişiklikler kaydedildi');
       if (onRefresh) onRefresh();
     } catch (e) {
       toast.error('Kayıt hatası: ' + e.message);
@@ -940,26 +800,14 @@ Sadece JSON döndür.`,
     return String(value);
   };
 
-  // Şablon modunda kişisel veriler gösterilmez — sadece yapısal bilgiler kalır
-  const TEMPLATE_HIDDEN_KEYS = new Set([
-    'adi_soyadi', 'adı_soyadı', 'sigortali_adi', 'sigortalı_adi', 'sigortalı_adı',
-    'police_no', 'policeno', 'yenileme_no', 'zeyil_no', 'ürün_no', 'urun_no', 'yenileme', 'zeyil', 'ürünno', 'urunno',
-    'plaka', 'arac_plaka', 'araç_plaka',
-    'prim', 'brüt_prim', 'brut_prim', 'prim_tutarı',
-    'tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi',
-    'baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi',
-    'bitis_tarihi', 'bitiş_tarihi',
-    'para_birimi', 'kur'
-  ]);
 
-  const isTemplateHiddenKey = (key) => isTemplateMode && TEMPLATE_HIDDEN_KEYS.has(key);
 
   const standardFieldsToDisplay = [];
   const otherFieldsToDisplay = []; // kept for compatibility but no longer displayed
   const addedKeys = new Set(['description', 'police_zeyil_adi']);
 
   STANDARD_EXTRACTION_FIELDS.forEach(f => {
-    if (!addedKeys.has(f.key) && !isTemplateHiddenKey(f.key)) {
+    if (!addedKeys.has(f.key)) {
       standardFieldsToDisplay.push({ key: f.key, label: f.label });
       addedKeys.add(f.key);
     }
@@ -968,7 +816,7 @@ Sadece JSON döndür.`,
   if (policyType?.extraction_fields) {
     policyType.extraction_fields.forEach(f => {
       const actualKey = policeNoVariants.includes(f.key.toLowerCase()) ? 'police_no' : f.key;
-      if (!addedKeys.has(actualKey) && !isTemplateHiddenKey(actualKey)) {
+      if (!addedKeys.has(actualKey)) {
         otherFieldsToDisplay.push({ key: actualKey, label: f.label ? f.label.toUpperCase() : getFieldLabel(actualKey) });
         addedKeys.add(actualKey);
       }
@@ -980,7 +828,7 @@ Sadece JSON döndür.`,
     Object.keys(record.extracted_data).forEach(k => {
       const actualKey = policeNoVariants.includes(k.toLowerCase()) ? 'police_no' : k;
       const normalizedLabel = getFieldLabel(actualKey);
-      if (!addedKeys.has(actualKey) && !seenLabels.has(normalizedLabel) && !isTemplateHiddenKey(actualKey)) {
+      if (!addedKeys.has(actualKey) && !seenLabels.has(normalizedLabel)) {
         otherFieldsToDisplay.push({ key: actualKey, label: normalizedLabel });
         addedKeys.add(actualKey);
         seenLabels.add(normalizedLabel);
@@ -1094,7 +942,7 @@ Sadece JSON döndür.`,
         document_type: record.document_type || (String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : record.document_type),
         zeyil_type: record.zeyil_type || null
       };
-      if (!isTemplateMode) updatePayload.extraction_status = 'pending';
+
       if (canPersistTemplateChanges) {
         await entityAPI.update(record.id, updatePayload);
       }
@@ -1113,7 +961,6 @@ Sadece JSON döndür.`,
   const visibleOtherFields = otherFieldsToDisplay;
 
   const renderEditableFields = () => {
-    // Şablon modunda kişisel veriler gizlense bile yapısal alanlar (Açıklama, Şirket, Ana Tür, Belge Türü) her zaman gösterilir
     return (
       <div className="pt-2 space-y-6">
         <div>
@@ -1132,7 +979,6 @@ Sadece JSON döndür.`,
                 <Check className="w-3.5 h-3.5" />
                 Tümünü Kaydet
               </Button>
-              {/* ŞABLON SİSTEMİ KALDIRILDI - Referans Yap butonu kaldırıldı */}
             </div>
           </div>
           <div className="grid grid-cols-1 gap-2">
@@ -1141,7 +987,6 @@ Sadece JSON döndür.`,
               <p className="font-semibold text-sm">
                 {record.company_name || 'Veri Yok'}
               </p>
-              {/* ŞABLON SİSTEMİ KALDIRILDI - Şirket tıklanabilir özelliği kaldırıldı */}
             </div>
 
             {renderField({ key: 'description', label: getFieldLabel('description') })}
@@ -1275,44 +1120,7 @@ Sadece JSON döndür.`,
                       return; // Zeyil türü seçilmeden DB kaydı/şablon kontrolü yapılmaz
                     }
                     
-                    if (isTemplateMode && record.template_number) {
-                       const isCurrentlyZeyilRef = record.template_number.includes('-ZEYIL-');
-                       const shouldBeZeyil = newDocumentType === 'Zeyil';
-                       if (isCurrentlyZeyilRef !== shouldBeZeyil) {
-                          try {
-                              const res = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id, check_only: true });
-                              if (res.data && !res.data.error) {
-                                  if (res.data.action === 'merge') {
-                                      if (window.confirm(`Bu özelliklere sahip mevcut bir şablon (${res.data.matching_template_number}) bulundu. Poliçeler bu şablona aktarılıp şu anki şablon birleştirilsin mi?`)) {
-                                          const mergeRes = await base44.functions.invoke('renameTemplateNumber', {
-                                              template_id: record.id,
-                                              old_number: record.template_number,
-                                              new_number: res.data.matching_template_number,
-                                              merge_if_exists: true
-                                          });
-                                          if (!mergeRes.data?.error) {
-                                              toast.success(`Şablonlar birleştirildi. Yeni numara: ${res.data.matching_template_number}`);
-                                              setRecord(prev => ({ ...prev, template_number: res.data.matching_template_number }));
-                                              if (onRefresh) onRefresh();
-                                              onClose();
-                                          }
-                                      }
-                                  } else if (res.data.action === 'suggest_new') {
-                                      if (window.confirm(`Bu türde mevcut bir şablon bulunamadı. Yeni bir şablon numarası (${res.data.new_number_suggestion}) oluşturulsun mu?`)) {
-                                          const updateRes = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id, execute: true });
-                                          if (!updateRes.data?.error) {
-                                              toast.success(`Şablon numarası ${res.data.new_number_suggestion} olarak güncellendi.`);
-                                              setRecord(prev => ({ ...prev, template_number: res.data.new_number_suggestion }));
-                                              if (onRefresh) onRefresh();
-                                          }
-                                      }
-                                  }
-                              }
-                          } catch(err) {
-                              console.error('Şablon numarası güncellenemedi', err);
-                          }
-                       }
-                    }
+
 
                     if (onRefresh) onRefresh();
                   } catch (e) {
@@ -1471,18 +1279,6 @@ Sadece JSON döndür.`,
 
   return (
     <>
-      {openTemplateRecord && (
-        <PolicyDetailModal
-          record={openTemplateRecord}
-          policyTypes={policyTypes}
-          companies={companies}
-          typeGroups={typeGroups}
-          globalMainTypes={globalMainTypes}
-          isTemplateMode={true}
-          onClose={() => setOpenTemplateRecord(null)}
-          onRefresh={onRefresh}
-        />
-      )}
       {/* ŞABLON SİSTEMİ KALDIRILDI - Rename dialog kaldırıldı */}
       <Dialog open onOpenChange={onClose}>
         <DialogContent className={showPdf ? 'max-w-[98vw] w-[98vw] max-h-[98vh] h-[98vh] flex flex-col overflow-hidden p-3 md:p-4' : 'max-w-[98vw] md:max-w-5xl max-h-[95vh] overflow-y-auto'}>
@@ -1538,7 +1334,7 @@ Sadece JSON döndür.`,
             {!hideEditableFields ? (
               <div className={showPdf ? 'w-full md:w-[560px] md:shrink-0 overflow-y-auto space-y-5 md:pr-1 flex-1 min-h-0' : 'space-y-5'}>
                 {renderEditableFields()}
-                <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} onSearchInPdf={handleSearchInPdf} />
+                <AiInsightsPanel record={record} isTemplateMode={false} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} onSearchInPdf={handleSearchInPdf} />
                 <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl space-y-3">
                   <div className="flex items-center gap-2 text-purple-800">
                     <BrainCircuit className="w-4 h-4" />
@@ -1555,7 +1351,7 @@ Sadece JSON döndür.`,
               </div>
             ) : (
               <div className={showPdf ? 'w-full md:w-[560px] md:shrink-0 overflow-y-auto space-y-4 md:pr-1 flex-1 min-h-0' : 'space-y-4'}>
-                <AiInsightsPanel record={record} isTemplateMode={isTemplateMode} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} />
+                <AiInsightsPanel record={record} isTemplateMode={false} onRecordUpdate={(updated) => { setRecord(updated); setFieldValues(updated.extracted_data || {}); }} />
               </div>
             )}
 

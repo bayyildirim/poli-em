@@ -45,14 +45,18 @@ export default function Maintenance() {
 
   useEffect(() => {
     const savedProgress = localStorage.getItem('zeyilProgress');
-    if (savedProgress && !assigningZeyilTypes) {
+    if (savedProgress && !assigningZeyilTypes && !initialContinueRun) {
       const progress = JSON.parse(savedProgress);
       if (!progress.done && progress._pending_ids?.length > 0) {
         setAssigningZeyilTypes(true);
-        setZeyilProgress(progress);
         continueZeyilAssignment(progress);
       }
     }
+  }, []);
+
+  const [initialContinueRun, setInitialContinueRun] = React.useState(false);
+  React.useEffect(() => {
+    setInitialContinueRun(true);
   }, []);
 
   const continueZeyilAssignment = async (progress) => {

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Tags } from 'lucide-react';
+import { Tags, Wand2, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import ZeyilTypeManager from '@/components/ZeyilTypeManager';
 import DetectedTypesPanel from '@/components/companies/DetectedTypesPanel';
 import { toast } from 'sonner';
@@ -27,6 +28,7 @@ export default function ZeyilDefinitions() {
   const [zeyilTypes, setZeyilTypes] = useState(DEFAULT_TYPES);
   const [policyRecords, setPolicyRecords] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isAddingFromPdfs, setIsAddingFromPdfs] = useState(false);
 
   useEffect(() => {
     const loadData = async () => {
@@ -103,6 +105,30 @@ export default function ZeyilDefinitions() {
 
     setZeyilTypes(newTypes);
     toast.success('Zeyil tanımları başarıyla kaydedildi');
+  };
+
+  const handleAutoAddFromPdfs = async () => {
+    setIsAddingFromPdfs(true);
+    try {
+      const res = await base44.functions.invoke('autoAddZeyilTypesFromPdfs', {});
+      if (res.data?.success) {
+        const { stats, totalAdded } = res.data;
+        
+        // Yeni tipleri yükle
+        const newSettings = await loadSettings();
+        setZeyilTypes(newSettings);
+        
+        toast.success(res.data.message || `PDF'lerden ${totalAdded} yeni zeyil türü eklendi`, {
+          description: `Artı Primli: ${stats.plus.count}, Eksi Primli: ${stats.minus.count}, Pirimsiz: ${stats.zero.count}`
+        });
+      } else {
+        toast.error(res.data?.error || 'Zeyil türleri eklenirken bir hata oluştu');
+      }
+    } catch (e) {
+      toast.error('Hata: ' + (e?.response?.data?.error || e.message));
+    } finally {
+      setIsAddingFromPdfs(false);
+    }
   };
 
   const assignDetectedType = async (detectedValue, targetCategory, targetCanonical) => {
@@ -220,9 +246,21 @@ export default function ZeyilDefinitions() {
       <div className="grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
         <Card className="border-primary/20 bg-primary/5">
           <CardHeader className="p-4 md:p-6">
-            <CardTitle className="flex items-center gap-2 text-base md:text-xl">
-              <Tags className="w-4 h-4 md:w-5 md:h-5" />
-              Zeyil Tanımları
+            <CardTitle className="flex items-center justify-between gap-2 text-base md:text-xl">
+              <div className="flex items-center gap-2">
+                <Tags className="w-4 h-4 md:w-5 md:h-5" />
+                Zeyil Tanımları
+              </div>
+              <Button 
+                size="sm" 
+                variant="outline" 
+                className="h-8 text-xs gap-1.5 border-purple-300 text-purple-700 hover:bg-purple-50"
+                onClick={handleAutoAddFromPdfs}
+                disabled={isAddingFromPdfs}
+              >
+                {isAddingFromPdfs ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+                {isAddingFromPdfs ? 'Tarayor...' : 'PDF\'lerden Otomatik Ekle'}
+              </Button>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 md:p-6 pt-0 md:pt-0">

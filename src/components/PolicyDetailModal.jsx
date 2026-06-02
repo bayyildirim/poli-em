@@ -888,8 +888,29 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     setMatchingZeyilAi(true);
     try {
       const docDesc = String(record.extracted_data?.description || '').trim();
+      const fileName = String(record.file_name || record.extracted_data?.police_no || '').trim();
+      const brutPrim = record.extracted_data?.['brüt_prim'] || record.extracted_data?.['brut_prim'];
+      
+      // Anahtar kelimelere göre ön kategorizasyon
+      const lowerRawZeyil = rawZeyil.toLocaleLowerCase('tr-TR');
+      const lowerFileName = fileName.toLocaleLowerCase('tr-TR');
+      const lowerDesc = docDesc.toLocaleLowerCase('tr-TR');
+      const fullText = `${rawZeyil} ${fileName} ${docDesc}`.toLocaleLowerCase('tr-TR');
+      
+      let preCategory = null;
+      if (fullText.includes('iade') || fullText.includes('iptal') || fullText.includes('eksi') || fullText.includes('negatif') || (typeof brutPrim === 'number' && brutPrim < 0)) {
+        preCategory = 'minus';
+      } else if (fullText.includes('pirimsiz') || fullText.includes('prim yok') || fullText.includes('sıfır') || (typeof brutPrim === 'number' && brutPrim === 0)) {
+        preCategory = 'zero';
+      } else if (typeof brutPrim === 'number' && brutPrim > 0) {
+        preCategory = 'plus';
+      }
+
       const contextLines = [];
       if (docDesc) contextLines.push(`Poliçe açıklaması: "${docDesc}"`);
+      if (fileName) contextLines.push(`Dosya adı: "${fileName}"`);
+      if (typeof brutPrim === 'number') contextLines.push(`Brüt Prim: ${brutPrim}`);
+      if (preCategory) contextLines.push(`Tarafımızdan ön kategori: ${ZEYIL_CATEGORIES[preCategory]?.label}`);
 
       // Tüm canonical isimleri listele
       const allCanonicalNames = [];
@@ -906,13 +927,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
 
       const res = await base44.integrations.Core.InvokeLLM({
-        prompt: `Sen Türkçe sigorta zeyilname (poliçe ek belge) türü eşleştirme uzmanısın.\n\nElimizde 3 ana kategori altında tanımlı zeyil türleri var:\n${allCanonicalNames.map((c, i) => `${i + 1}. ${c.name} (${ZEYIL_CATEGORIES[c.category]?.label}) - Aliaslar: ${c.aliases.join(', ') || 'yok'}`).join('\n')}\n\nBir poliçede zeyil türü olarak şu metin geçiyor: "${rawZeyil}"\n${contextLines.length ? '\nEk bağlam:\n' + contextLines.join('\n') + '\n' : ''}\n\nBu metni (ek bağlamı da dikkate alarak) yukarıdaki canonical türlerden EN UYGUN olanıyla eşleştir. Sadece anlamca gerçekten aynı/çok yakın olanı seç. Eğer hiçbiriyle güvenle eşleşmiyorsa category ve match alanlarını boş bırak.\n\nSadece JSON döndür.`,
+        prompt: `Sen Türkçe sigorta zeyilname (poliçe ek belge) türü eşleştirme uzmanısın. Dikkat: "İADE", "İptal", "Geri" gibi kelimeler "Eksi Primli/Minus" anlamına geliyor!\n\nElimizde 3 ana kategori altında tanımlı zeyil türleri var:\n${allCanonicalNames.map((c, i) => `${i + 1}. ${c.name} (${ZEYIL_CATEGORIES[c.category]?.label}) - Aliaslar: ${c.aliases.join(', ') || 'yok'}`).join('\n')}\n\nZeyil türü metni: "${rawZeyil}"\n${contextLines.length ? '\nEk bağlam:\n' + contextLines.join('\n') + '\n' : ''}\n\nBu metni (dosya adı, açıklama ve prim değerini dikkate alarak) yukarıdaki canonical türlerden EN UYGUN olanıyla eşleştir. Sadece anlamca gerçekten aynı/çok yakın olanı seç. Eğer hiçbiriyle güvenle eşleşmiyorsa category ve match alanlarını boş bırak.\n\nSadece JSON döndür.`,
         response_json_schema: {
           type: 'object',
           properties: {
             category: { type: 'string', enum: ['plus', 'minus', 'zero'], description: 'Ana kategori' },
             match: { type: 'string', description: 'Canonical tür adı, ya da boş' },
-            confidence: { type: 'number', description: '0-1 arası güven skoru' }
+            confidence: { type: 'number', description: '0-1 arası güven skoru' },
+            reason: { type: 'string', description: 'Neden bu kategoriyi seçtiniz (opsiyonel)' }
           }
         }
       });

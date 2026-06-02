@@ -33,23 +33,27 @@ const isDefinitelyPolice = (normalizedValue) => {
 const detectCompanyAndType = async (base44, file_url, companies, policyTypes, globalCategories) => {
   const companiesIndexed = companies.map((c, i) => ({ idx: i + 1, id: c.id, name: c.name }));
   const companiesList = companiesIndexed.map(c => `${c.idx}. [ID:${c.id}] ${c.name}`).join('\n');
-  const categoriesList = globalCategories.map((c, i) => `${i + 1}. ${c}`).join('\n');
+  
+  // policyTypes'tan benzersiz ana türleri çıkar
+  const uniqueTypes = [...new Set(policyTypes.map(pt => pt.name))].filter(n => n && n.trim());
+  const typesList = uniqueTypes.map((t, i) => `${i + 1}. ${t}`).join('\n');
 
   const prompt = `Sigorta poliçesi PDF'inden aşağıdaki bilgileri çıkar:
 
 1. company_id: Aşağıdaki listeden eşleşen şirketin ID'si (yoksa null)
 2. company_name: Şirket eşleşmediyse şirket adı (eşleştiyse boş)
-3. policy_type_name: Sadece "İzin Verilen Ana Türler" listesinden en yakın olanı seç. Liste dışı tür YAZMA.
-4. document_title: Belge başlığında yazan metni aynen döndür.
+3. policy_type_name: Aşağıdaki "Poliçe Türleri" listesinden BİREBİR eşleşen türü seç. Liste dışı yazma.
+4. document_title: Belge başlığında yazan metni aynen döndür (genellikle "Poliçe" veya "Zeyilname" gibi).
 
 Sigorta Şirketleri:
 ${companiesList}
 
-İzin Verilen Ana Türler:
-${categoriesList}
+Poliçe Türleri (BİREBİR eşleşmelidir):
+${typesList}
 
 Kurallar:
-- Liste dışında ana tür yazma.
+- policy_type_name SADECE yukarıdaki listeden biri olmalı. Liste dışı yazma.
+- document_title PDF'deki başlık (örn: "Anadolu Sigorta Poliçesi", "Zeyilname").
 - "Poliçe", "Sigorta Poliçesi" gibi genel kelimeleri ana tür sanma.
 - Bulamazsan null döndür.
 - Yorum ekleme, sadece JSON dön.`;
@@ -83,12 +87,22 @@ Kurallar:
       || companies.find(c => detectedCompanyNorm.includes(normalizeText(c.name).replace(/sigorta|anonim|turk|sirketi|as/g, '').trim()));
   }
 
-  // Tür eşleştirme
+  // Tür eşleştirme - önce birebir, sonra kısmi
   let policyType = null;
   if (result.policy_type_name) {
     const rawTypeName = result.policy_type_name.trim();
     const detectedTypeNorm = normalizeText(rawTypeName);
+    
+    // Birebir eşleşme
     policyType = policyTypes.find(pt => normalizeText(pt.name) === detectedTypeNorm);
+    
+    // Kısmi eşleşme (içinde geçen)
+    if (!policyType) {
+      policyType = policyTypes.find(pt => normalizeText(pt.name).includes(detectedTypeNorm));
+    }
+    if (!policyType) {
+      policyType = policyTypes.find(pt => detectedTypeNorm.includes(normalizeText(pt.name)));
+    }
   }
 
   return {

@@ -59,6 +59,18 @@ Deno.serve(async (req) => {
 
     await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, { extraction_status: 'processing' }));
 
+    // Zeyil tür tanımlarını yükle
+    let zeyilTypeGroups = {};
+    try {
+      const userSettings = await withRateLimitRetry(() => base44.asServiceRole.entities.UserSettings.filter({ user_email: user.email }));
+      const zeyilSetting = userSettings.find(s => s.zeyil_type_groups);
+      if (zeyilSetting?.zeyil_type_groups) {
+        zeyilTypeGroups = JSON.parse(zeyilSetting.zeyil_type_groups);
+      }
+    } catch (e) {
+      console.error('Zeyil groups load error:', e.message);
+    }
+
     // 1. Şirket ve tür tespiti (gerekirse)
     if (!record.company_id || !record.policy_type_id || force_extract) {
       const companies = await withRateLimitRetry(() => base44.asServiceRole.entities.Company.list());
@@ -105,13 +117,13 @@ Deno.serve(async (req) => {
       matchedTemplate = templateMatch.matchedTemplate;
     }
 
-    // 3. Eksik alanları çıkar
+    // 3. Eksik alanları çıkar - zeyilTypeGroups'ı yukarıdan al
     const extractionResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/extractMissingFields', {
       existing_data: existingData,
       fields: STANDARD_EXTRACTION_FIELDS,
       file_url,
       ai_prompt: ai_prompt || record.ai_prompt || matchedTemplate?.ai_prompt,
-      zeyilTypeGroups: {}
+      zeyilTypeGroups
     }));
 
     const extractedData = extractionResult.extracted_data;
@@ -119,7 +131,7 @@ Deno.serve(async (req) => {
     // 4. Zeyil türünü belirle
     const zeyilResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/determineZeyilType', {
       extracted_data: extractedData,
-      zeyilTypeGroups: {}
+      zeyilTypeGroups
     }));
 
     // 5. Sonuçları kaydet

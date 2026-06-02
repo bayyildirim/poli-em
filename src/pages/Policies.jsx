@@ -131,8 +131,8 @@ export default function Policies() {
     return error?.status === 429 || error?.status === 502 || message.includes('rate limit') || message.includes('502');
   };
 
-  const loadData = async (attempt = 0) => {
-    if (attempt === 0) setLoading(true);
+  const loadData = async (attempt = 0, showLoading = true) => {
+    if (attempt === 0 && showLoading) setLoading(true);
 
     try {
       const [u, b, c, pt, r] = await Promise.all([
@@ -1080,7 +1080,7 @@ export default function Policies() {
               </span>
             )}
           </div>
-          <Button variant="outline" size="sm" onClick={loadData}>
+          <Button variant="outline" size="sm" onClick={() => loadData(0, false)}>
             <RefreshCw className="w-4 h-4 mr-2" />
             Yenile
           </Button>

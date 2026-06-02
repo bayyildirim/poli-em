@@ -105,15 +105,15 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
         }
         // data yapısı: { label: '...', canonical_names: { '...': [...] } } olabilir
         if (data && typeof data === 'object') {
-          const canonicalNames = Array.isArray(data) ? data : (data.canonical_names || {});
-          if (Array.isArray(canonicalNames)) {
-            const matchedAlias = canonicalNames.find((alias) => normalizeText(alias) === zeyilNorm);
-            if (matchedAlias) {
-              result.police_zeyil_adi = mainType;
-              break;
-            }
-          } else if (typeof canonicalNames === 'object') {
-            const allAliases = Object.values(canonicalNames).flat().filter(Boolean);
+          const canonicalNamesObj = data.canonical_names || {};
+          if (canonicalNamesObj && typeof canonicalNamesObj === 'object') {
+            // canonical_names içinde tüm aliasları topla
+            const allAliases = [];
+            Object.entries(canonicalNamesObj).forEach(([canonical, aliases]) => {
+              if (Array.isArray(aliases)) {
+                allAliases.push(...aliases);
+              }
+            });
             const matchedAlias = allAliases.find((alias) => normalizeText(String(alias)) === zeyilNorm);
             if (matchedAlias) {
               result.police_zeyil_adi = mainType;
@@ -167,15 +167,27 @@ function determineZeyilType(extractedData, zeyilTypeGroups = {}) {
   if (document_type === 'Zeyil') {
     // Önce zeyilTypeGroups'ta eşleştir
     let mappedType = null;
-    for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
+    for (const [mainType, data] of Object.entries(zeyilTypeGroups || {})) {
       if (normalizeText(mainType) === zeyilNorm) {
         mappedType = mainType;
         break;
       }
-      const matchedAlias = (aliases || []).find((alias) => normalizeText(alias) === zeyilNorm);
-      if (matchedAlias) {
-        mappedType = mainType;
-        break;
+      // data yapısı: { label: '...', canonical_names: { '...': [...] } }
+      if (data && typeof data === 'object') {
+        const canonicalNamesObj = data.canonical_names || {};
+        if (canonicalNamesObj && typeof canonicalNamesObj === 'object') {
+          const allAliases = [];
+          Object.entries(canonicalNamesObj).forEach(([canonical, aliases]) => {
+            if (Array.isArray(aliases)) {
+              allAliases.push(...aliases);
+            }
+          });
+          const matchedAlias = allAliases.find((alias) => normalizeText(String(alias)) === zeyilNorm);
+          if (matchedAlias) {
+            mappedType = mainType;
+            break;
+          }
+        }
       }
     }
     

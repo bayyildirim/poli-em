@@ -38,18 +38,14 @@ Deno.serve(async (req) => {
   let body = {};
   try { body = await req.json(); } catch (_) {}
 
-  const { record_id, file_url, rerun_batch_id, force_extract, force_reextract_all, ai_prompt, police_zeyil_adi } = body;
+  const { record_id, file_url, force_extract, ai_prompt } = body;
 
   try {
-    const user = await base44.auth.me();
-    if (!user) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     if (!record_id || !file_url) {
       return Response.json({ error: 'Eksik parametreler' }, { status: 400 });
     }
 
+    // Kaydı getir
     const recordList = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ id: record_id }, null, 1));
     const record = recordList[0];
     
@@ -57,26 +53,20 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Kayıt bulunamadı' }, { status: 404 });
     }
 
+    // Durumu processing yap
     await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, { extraction_status: 'processing' }));
 
-    // Zeyil tür tanımlarını yükle
-    let zeyilTypeGroups = {};
-    try {
-      const userSettings = await withRateLimitRetry(() => base44.asServiceRole.entities.UserSettings.filter({ user_email: user.email }));
-      const zeyilSetting = userSettings.find(s => s.zeyil_type_groups);
-      if (zeyilSetting?.zeyil_type_groups) {
-        zeyilTypeGroups = JSON.parse(zeyilSetting.zeyil_type_groups);
-      }
-    } catch (e) {
-      console.error('Zeyil groups load error:', e.message);
-    }
+    // Zeyil tür tanımları - varsayılan değerler
+    const zeyilTypeGroups = {
+      plus: { label: 'Artı Primli', canonical_names: {} },
+      minus: { label: 'Eksi Primli', canonical_names: {} },
+      zero: { label: 'Pirimsiz', canonical_names: {} }
+    };
 
     // 1. Şirket ve tür tespiti (gerekirse)
     if (!record.company_id || !record.policy_type_id || force_extract) {
       const companies = await withRateLimitRetry(() => base44.asServiceRole.entities.Company.list());
       const policyTypes = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.list());
-      
-      // PolicyType'lardan benzersiz ana türleri çıkar
       const uniqueTypes = [...new Set(policyTypes.map(pt => pt.name))].filter(n => n && n.trim());
       
       const detectionResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/detectCompanyAndType', {
@@ -120,7 +110,7 @@ Deno.serve(async (req) => {
       matchedTemplate = templateMatch.matchedTemplate;
     }
 
-    // 3. Eksik alanları çıkar - zeyilTypeGroups'ı yukarıdan al
+    // 3. Eksik alanları çıkar
     const extractionResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/extractMissingFields', {
       existing_data: existingData,
       fields: STANDARD_EXTRACTION_FIELDS,

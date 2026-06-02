@@ -36,11 +36,13 @@ const detectCompanyAndType = async (base44, file_url, companies, policyTypes, gl
   const uniqueTypes = [...new Set(policyTypes.map(pt => pt.name))].filter(n => n && n.trim());
   const typesList = uniqueTypes.map((t, i) => `${i + 1}. ${t}`).join('\n');
 
-  const prompt = `Sen Türkçe sigorta poliçesi okuma uzmanısın. PDF'i dikkatlice oku ve şu 3 bilgiyi çıkar:
+  const prompt = `Sen Türkçe sigorta poliçesi okuma uzmanısın. DOSYA ADINI TAMAMEN YOKSAY - sadece PDF İÇERİĞİNİ oku.
+
+PDF'i dikkatlice oku ve şu 3 bilgiyi ÇIKAR:
 
 1. company_id: Aşağıdaki listeden PDF'deki şirket adıyla eşleşen şirketin ID'si
 2. policy_type_name: Aşağıdaki listeden PDF'deki poliçe türüyle BİREBİR eşleşen tür
-3. document_title: PDF'in en üstünde yazan başlık
+3. document_title: PDF'in en üstünde/ortasında yazan BAŞLIK
 
 Sigorta Şirketleri (ID - Ad):
 ${companiesList}
@@ -51,11 +53,13 @@ ${typesList}
 ÇIKTI FORMATI (sadece JSON):
 {
   "company_id": "şirket ID'si veya null",
+  "company_name": "şirket adı (isteğe bağlı)",
   "policy_type_name": "tür adı veya null", 
   "document_title": "PDF başlığı"
 }
 
-ÖNEMLİ:
+ÖNEMLİ KURALLAR:
+- ⚠️ DOSYA ADINOKU! Sadece PDF içeriğine bak
 - PDF'de "Anadolu Sigorta" yazıyorsa → company_id: "69c34b71b01ebf0b9f7c1c54"
 - PDF'de "Ferdi Kaza" yazıyorsa → policy_type_name: "FERDİ KAZA" (listedeki gibi)
 - document_title: PDF'deki tam başlık (örn: "FERDİ KAZA SİGORTASI POLİÇESİ")

@@ -1,0 +1,42 @@
+{
+  "name": "StandardExtractionFields",
+  "type": "object",
+  "properties": {
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "currency"
+            ]
+          },
+          "extraction_hint": {
+            "type": "string"
+          },
+          "is_required": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "type"
+        ]
+      }
+    }
+  },
+  "required": []
+}

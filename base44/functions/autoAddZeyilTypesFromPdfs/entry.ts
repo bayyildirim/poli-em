@@ -11,6 +11,28 @@ const normalizeText = (value = '') => String(value).trim().toLowerCase()
   .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
   .replace(/[^a-z0-9]/g, '');
 
+// Bozuk Türkçe karakterleri düzelt
+const fixTurkishEncoding = (value) => {
+  if (!value || typeof value !== 'string') return value;
+  const replacements = [
+    [/&Ccedil;/g, 'Ç'], [/&ccedil;/g, 'ç'],
+    [/&Scedil;/g, 'Ş'], [/&scedil;/g, 'ş'],
+    [/&#199;/g, 'Ç'], [/&#231;/g, 'ç'],
+    [/&#350;/g, 'Ş'], [/&#351;/g, 'ş'],
+    [/Åž/g, 'Ş'], [/Å\u009f/g, 'ş'],
+    [/Äž/g, 'Ğ'], [/ÄŸ/g, 'ğ'],
+    [/Ã–/g, 'Ö'], [/Ã¶/g, 'ö'],
+    [/Ã¼/g, 'ü'], [/Ãœ/g, 'Ü'],
+    [/GENIÖLETİLMİÖ/g, 'GENİŞLETİLMİŞ'],
+    [/y\s+r\s+rl\s+k/g, 'yürürlük'],
+  ];
+  let result = value;
+  for (const [pattern, replacement] of replacements) {
+    result = result.replace(pattern, replacement);
+  }
+  return result;
+};
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -48,7 +70,8 @@ Deno.serve(async (req) => {
     const addedTypes = { plus: [], minus: [], zero: [] };
     
     zeyilRecords.forEach(record => {
-      const zeyilName = String(record.extracted_data.police_zeyil_adi).trim();
+      let zeyilName = String(record.extracted_data.police_zeyil_adi).trim();
+      zeyilName = fixTurkishEncoding(zeyilName);
       if (!zeyilName) return;
       
       const normalizedRaw = normalizeText(zeyilName);

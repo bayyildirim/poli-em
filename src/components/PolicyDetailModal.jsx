@@ -136,11 +136,11 @@ export default function PolicyDetailModal({ record: initialRecord, isTemplateMod
             {/* Çıkarılan Veriler */}
             <div className="space-y-2">
               <h3 className="font-semibold text-sm">Çıkarılan Veriler</h3>
-              <div className="grid grid-cols-2 gap-2">
-                {Object.entries(record.extracted_data || {}).filter(([k]) => !k.startsWith('_')).slice(0, 10).map(([key, value]) => (
-                  <div key={key} className="p-2 border rounded bg-muted/50">
-                    <div className="text-[10px] text-muted-foreground uppercase truncate">{key}</div>
-                    <div className="font-medium text-sm truncate">{String(value)}</div>
+              <div className="grid grid-cols-2 gap-2 max-h-[400px] overflow-y-auto">
+                {Object.entries(record.extracted_data || {}).filter(([k]) => !k.startsWith('_')).map(([key, value]) => (
+                  <div key={key} className="p-2.5 border rounded bg-card hover:bg-muted/50 transition-colors">
+                    <div className="text-[10px] text-muted-foreground uppercase font-semibold">{key}</div>
+                    <div className="font-medium text-sm break-words mt-1">{String(value)}</div>
                   </div>
                 ))}
               </div>

@@ -711,27 +711,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     }
   };
 
-  const handleSaveZeyilCategory = async (category, canonicalName) => {
-    setSavingZeyil(true);
-    try {
-      const newDocumentType = 'Zeyil';
-      const newData = { ...record.extracted_data, police_zeyil_adi: canonicalName };
-      if (canPersistTemplateChanges) {
-        await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: category });
-      }
-      setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: category }));
-      setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
-      toast.success(`Zeyil türü güncellendi: ${ZEYIL_CATEGORIES[category]?.label} / ${canonicalName}`);
-      
-      if (onRefresh) onRefresh();
-    } catch (e) {
-      const errorMessage = e?.response?.data?.error || e.message;
-      toast.error('Hata: ' + errorMessage);
-    } finally {
-      setSavingZeyil(false);
-    }
-  };
-
   const handleSaveZeyil = async () => {
     setSavingZeyil(true);
     const newZeyilType = zeyilValue.trim() || null;
@@ -749,6 +728,27 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     } catch (e) {
       // Rollback
       setRecord(prevRecord);
+      const errorMessage = e?.response?.data?.error || e.message;
+      toast.error('Hata: ' + errorMessage);
+    } finally {
+      setSavingZeyil(false);
+    }
+  };
+
+  const handleSaveZeyilCategory = async (category, canonicalName) => {
+    setSavingZeyil(true);
+    try {
+      const newDocumentType = 'Zeyil';
+      const newData = { ...record.extracted_data, police_zeyil_adi: canonicalName };
+      if (canPersistTemplateChanges) {
+        await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: category });
+      }
+      setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: category }));
+      setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
+      toast.success(`Zeyil türü güncellendi: ${ZEYIL_CATEGORIES[category]?.label} / ${canonicalName}`);
+      
+      if (onRefresh) onRefresh();
+    } catch (e) {
       const errorMessage = e?.response?.data?.error || e.message;
       toast.error('Hata: ' + errorMessage);
     } finally {
@@ -1594,11 +1594,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                         <button
                           type="button"
                           onClick={() => {
-                            if (record.zeyil_type !== key) {
-                              handleSaveZeyilCategory(key);
-                            } else {
-                              setExpandedZeyilCategory(isExpanded ? null : key);
-                            }
+                          if (record.zeyil_type !== key) {
+                            handleSaveZeyilCategory(key, '');
+                          } else {
+                            setExpandedZeyilCategory(isExpanded ? null : key);
+                          }
                           }}
                           className="w-full flex items-center justify-between"
                         >

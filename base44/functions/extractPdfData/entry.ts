@@ -24,17 +24,18 @@ const normalizeText = (val = '') => String(val).trim().toLowerCase()
 const isDefinitelyPolice = (normVal) => ['police', 'poliçe', 'yenileme', 'anapolice'].some(k => normVal.includes(k));
 
 const STANDARD_EXTRACTION_FIELDS = [
-  { key: 'police_zeyil_adi', label: 'POLİÇE/ZEYİL', type: 'text', extraction_hint: 'Poliçe mi zeyil mi? Yenileme No ≥1 ise Poliçe.', is_required: false },
-  { key: 'zeyil_konusu', label: 'ZEYİL KONUSU', type: 'text', extraction_hint: 'Zeyil nedeni/açıklaması.', is_required: false },
-  { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Düzenlenme tarihi.', is_required: true },
-  { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Sigorta başlangıcı.', is_required: false },
-  { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı adı soyadı.', is_required: false },
-  { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Sadece rakamlar.', is_required: false },
-  { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası.', is_required: false },
-  { key: 'zeyil_no', label: 'ZEYİL NO', type: 'text', extraction_hint: 'Zeyil no (zeyillerde 0 olamaz).', is_required: false },
-  { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt prim. İade varsa negatif.', is_required: false },
-  { key: 'para_birimi', label: 'PARA BİRİMİ', type: 'text', extraction_hint: 'Para birimi.', is_required: true },
-  { key: 'kur', label: 'DÖVİZ KURU', type: 'number', extraction_hint: 'Döviz kuru.', is_required: true }
+  { key: 'police_zeyil_adi', label: 'POLİÇE/ZEYİL', type: 'text', extraction_hint: 'Bu belge "Poliçe" mi yoksa "Zeyil/Ek Belge" mi?', is_required: false },
+  { key: 'zeyil_konusu', label: 'ZEYİL KONUSU', type: 'text', extraction_hint: 'Zeyilname/ek belgenin nedeni (örn: "Prim Artışı", "Şoför Değişikliği").', is_required: false },
+  { key: 'description', label: 'AÇIKLAMA', type: 'text', extraction_hint: 'Poliçenin başlık/açıklaması (örn: "Karayolu Motorlu Araçlar Zorunlu Mali Sorumluluk Sigortası"))', is_required: false },
+  { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Poliçenin yazılış/düzenleme tarihi (YYYY-MM-DD formatı).', is_required: true },
+  { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Sigorta kapsamının başladığı tarih (YYYY-MM-DD formatı).', is_required: false },
+  { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı kişinin tam adı ve soyadı.', is_required: false },
+  { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe numarası (sadece rakamlar ve çizgi, başında sıfır varsa koru).', is_required: false },
+  { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123, 06DE2025).', is_required: false },
+  { key: 'zeyil_no', label: 'ZEYİL NO', type: 'text', extraction_hint: 'Zeyil/ek belge numarası (zeyillerde 0 olamaz).', is_required: false },
+  { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt sigorta primi (negatif ise İADE/İPTAL zeyilidir).', is_required: false },
+  { key: 'para_birimi', label: 'PARA BİRİMİ', type: 'text', extraction_hint: 'Para birimi kodu (TRY, USD, EUR vb).', is_required: true },
+  { key: 'kur', label: 'DÖVİZ KURU', type: 'number', extraction_hint: 'Döviz kuru (sayısal, örn: 1.5, 32.5).', is_required: true }
 ];
 
 // --- 1. ŞABLON EŞLEŞME KONTROLÜ ---
@@ -70,7 +71,8 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
     };
   });
 
-  const prompt = `Sigorta poliçesi PDF'inden eksik alanları çıkar:\n${JSON.stringify(fieldProps)}\n${aiPrompt ? 'Özel Talimat: ' + aiPrompt : ''}`;
+  const fieldList = missingFields.map(f => `- ${f.label}: ${f.extraction_hint}`).join('\n');
+  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ARA VE ÇIKAR:\n\n${fieldList}\n\nKURALLAR:\n- Tarihler: YYYY-MM-DD formatı\n- Para: sadece rakam ve nokta (örn: 1500.50)\n- Plaka: BÜYÜK harfler, boş yok\n- Bulamazsan null yaz\n- Türkçe karakterleri düzelt\n${aiPrompt ? '\nÖZEL TALIMAT: ' + aiPrompt : ''}\n\nSonuç: sadece JSON`;
 
   const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
     prompt,

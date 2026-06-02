@@ -38,25 +38,23 @@ const detectCompanyAndType = async (base44, file_url, companies, policyTypes, gl
   const uniqueTypes = [...new Set(policyTypes.map(pt => pt.name))].filter(n => n && n.trim());
   const typesList = uniqueTypes.map((t, i) => `${i + 1}. ${t}`).join('\n');
 
-  const prompt = `Sigorta poliçesi PDF'inden aşağıdaki bilgileri çıkar:
+  const prompt = `Sen Türkçe sigorta poliçesi okuma uzmanısın. PDF'den şu bilgileri çıkar:
 
-1. company_id: Aşağıdaki listeden eşleşen şirketin ID'si (yoksa null)
-2. company_name: Şirket eşleşmediyse şirket adı (eşleştiyse boş)
-3. policy_type_name: Aşağıdaki "Poliçe Türleri" listesinden BİREBİR eşleşen türü seç. Liste dışı yazma.
-4. document_title: Belge başlığında yazan metni aynen döndür (genellikle "Poliçe" veya "Zeyilname" gibi).
+1. company_id: "Sigorta Şirketleri" listesinden eşleşen şirketin ID'si (yoksa null)
+2. policy_type_name: "Poliçe Türleri" listesinden BİREBİR eşleşen tür (yoksa null)
+3. document_title: PDF'deki belge başlığı (örn: "Poliçe", "Zeyilname", "İhtiyari Mali Mesuliyet Sigortası")
 
 Sigorta Şirketleri:
 ${companiesList}
 
-Poliçe Türleri (BİREBİR eşleşmelidir):
+Poliçe Türleri (SADECE bunlardan biri olmalı):
 ${typesList}
 
-Kurallar:
-- policy_type_name SADECE yukarıdaki listeden biri olmalı. Liste dışı yazma.
-- document_title PDF'deki başlık (örn: "Anadolu Sigorta Poliçesi", "Zeyilname").
-- "Poliçe", "Sigorta Poliçesi" gibi genel kelimeleri ana tür sanma.
-- Bulamazsan null döndür.
-- Yorum ekleme, sadece JSON dön.`;
+ÖNEMLİ:
+- policy_type_name SADECE yukarıdaki listeden biri. Liste dışı yazma!
+- document_title = PDF'de gördüğün başlık
+- Şirket adını PDF'de bul, listeden ID'yi eşleştir
+- Sadece JSON döndür, yorum yok.`;
 
   const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
     prompt,

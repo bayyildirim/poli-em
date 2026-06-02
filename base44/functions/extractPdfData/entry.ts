@@ -76,11 +76,14 @@ Deno.serve(async (req) => {
       const companies = await withRateLimitRetry(() => base44.asServiceRole.entities.Company.list());
       const policyTypes = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.list());
       
+      // PolicyType'lardan benzersiz ana türleri çıkar
+      const uniqueTypes = [...new Set(policyTypes.map(pt => pt.name))].filter(n => n && n.trim());
+      
       const detectionResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/detectCompanyAndType', {
         file_url,
         companies,
         policyTypes,
-        globalCategories: ['Trafik', 'Kasko', 'DASK', 'Sağlık', 'İşyeri', 'Sorumluluk']
+        globalCategories: uniqueTypes
       }));
 
       if (detectionResult.company && detectionResult.policyType) {

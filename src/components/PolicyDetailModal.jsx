@@ -21,7 +21,6 @@ export default function PolicyDetailModal({ record: initialRecord, isTemplateMod
 
   const currentRecordId = record?.id;
   const currentRecordFileUrl = record?.template_file_url || record?.file_url;
-  const canPersistTemplateChanges = Boolean(record?.id);
   const pdfUrl = record?.template_file_url || record?.file_url || '';
   const isMobile = typeof window !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   
@@ -133,7 +132,7 @@ export default function PolicyDetailModal({ record: initialRecord, isTemplateMod
               </div>
             </div>
 
-            {/* Çıkarılan Veriler */}
+            {/* Çıkarılan Veriler - TÜMÜ */}
             <div className="space-y-2">
               <h3 className="font-semibold text-sm">Çıkarılan Veriler</h3>
               <div className="grid grid-cols-2 gap-2 max-h-[400px] overflow-y-auto">

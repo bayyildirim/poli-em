@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { FileText, AlertCircle, Loader2, Trash2, Sparkles, ArrowRight, BadgeEuro, Copy, Download, Wrench } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -58,6 +59,8 @@ export default function Maintenance() {
   React.useEffect(() => {
     setInitialContinueRun(true);
   }, []);
+
+  const hasActiveProcessing = zeyilProgress && !zeyilProgress.done && zeyilProgress._pending_ids?.length > 0;
 
   const continueZeyilAssignment = async (progress) => {
     try {
@@ -413,7 +416,19 @@ export default function Maintenance() {
 
       <Card className="border-0 shadow-sm">
         <CardHeader>
-          <CardTitle className="text-base md:text-lg font-bold">Bakım Araçları</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base md:text-lg font-bold">Bakım Araçları</CardTitle>
+            {hasActiveProcessing ? (
+              <Badge variant="outline" className="bg-violet-100 text-violet-700 border-violet-200 text-xs">
+                <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                İşlem devam ediyor: {zeyilProgress.processed}/{zeyilProgress.total}
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="bg-slate-100 text-slate-600 border-slate-200 text-xs">
+                ✓ İşlem yok
+              </Badge>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">

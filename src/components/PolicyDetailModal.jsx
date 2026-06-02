@@ -1677,17 +1677,19 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                         <SelectValue placeholder="Alt türü seçiniz..." />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={record.extracted_data?.police_zeyil_adi}>{record.extracted_data?.police_zeyil_adi}</SelectItem>
                         {(() => {
-                          const allAliases = new Set();
+                          const allOptions = new Set();
+                          if (record.extracted_data?.police_zeyil_adi) {
+                            allOptions.add(record.extracted_data.police_zeyil_adi);
+                          }
                           Object.values(zeyilTypes || {}).forEach((data) => {
-                            Object.keys(data.canonical_names || {}).forEach(c => allAliases.add(c));
+                            Object.keys(data.canonical_names || {}).forEach(c => allOptions.add(c));
                             Object.values(data.canonical_names || {}).forEach((aliases) => {
-                              (aliases || []).forEach(a => allAliases.add(a));
+                              (aliases || []).forEach(a => allOptions.add(a));
                             });
                           });
-                          return Array.from(allAliases).sort().map(alias => (
-                            <SelectItem key={alias} value={alias}>{alias}</SelectItem>
+                          return Array.from(allOptions).sort().map(option => (
+                            <SelectItem key={option} value={option}>{option}</SelectItem>
                           ));
                         })()}
                       </SelectContent>

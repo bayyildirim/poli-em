@@ -1589,38 +1589,15 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   </Button>
                 </div>
 
-                {/* 3 Ana Kategori Butonları */}
-                <div className="space-y-2 mb-3">
-                  {Object.entries(ZEYIL_CATEGORIES).map(([key, cat]) => {
-                    const isSelected = record.zeyil_type === key;
-                    const categoryData = zeyilTypes?.[key] || { canonical_names: {} };
-                    const canonicalCount = Object.keys(categoryData.canonical_names || {}).length;
-
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => handleSaveZeyilCategory(key, '')}
-                        className={`w-full p-2 rounded-lg border-2 transition-colors text-left ${isSelected ? 'border-primary bg-primary/5' : 'border-slate-200 hover:border-slate-300'}`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <p className={`text-xs font-semibold ${isSelected ? 'text-primary' : 'text-slate-900'}`}>{cat.label}</p>
-                            <p className="text-[10px] text-slate-500">{cat.description}</p>
-                          </div>
-                          <Badge variant="secondary" className="text-[10px] shrink-0">
-                            {canonicalCount}
-                          </Badge>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Canonical İsimler (Selected Category) */}
+                {/* Seçili Kategori ve Canonical İsimler */}
                 {record.zeyil_type && ['plus', 'minus', 'zero'].includes(record.zeyil_type) && (
-                  <div className="mb-3 p-2 bg-slate-50 rounded-lg border border-slate-200">
-                    <p className="text-[10px] font-semibold text-slate-600 mb-2 uppercase">Canonical Türler</p>
+                  <div className="mb-3 p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-xs font-semibold text-slate-700">{ZEYIL_CATEGORIES[record.zeyil_type]?.label}</p>
+                      <Badge variant="secondary" className="text-[10px]">
+                        {Object.keys(zeyilTypes?.[record.zeyil_type]?.canonical_names || {}).length} tür
+                      </Badge>
+                    </div>
                     <div className="space-y-1 max-h-32 overflow-y-auto">
                       {(() => {
                         const categoryData = zeyilTypes?.[record.zeyil_type] || { canonical_names: {} };

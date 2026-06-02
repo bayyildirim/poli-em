@@ -33,19 +33,15 @@
     },
     "zeyil_type": {
       "type": "string",
-      "description": "Belge zeyil ise zeyil t\u00fcr\u00fc"
-    },
-    "ai_prompt": {
-      "type": "string"
-    },
-    "prim_sign": {
-      "type": "string",
       "enum": [
         "plus",
         "minus",
         "zero"
       ],
-      "description": "Bu \u015fablon t\u00fcr\u00fc i\u00e7in prim i\u015fareti: plus=art\u0131, minus=eksi, zero=s\u0131f\u0131r"
+      "description": "Zeyil ana kategorisi: plus=Art\u0131 Primli, minus=Eksi Primli, zero=Pirimsiz"
+    },
+    "ai_prompt": {
+      "type": "string"
     }
   },
   "required": [

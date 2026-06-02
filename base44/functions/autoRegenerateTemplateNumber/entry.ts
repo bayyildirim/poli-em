@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
     const companyMap = new Map();
     companiesBatch.forEach(c => companyMap.set(c.id, c.code));
 
-    const normalizePrefix = (companyId, companyName, isZeyil, policyTypeName) => {
+    const normalizePrefix = (companyId, companyName, isZeyil, zeyilType, policyTypeName) => {
       let basePrefix = 'SBL';
       const companyCode = companyMap.get(companyId);
       
@@ -57,14 +57,20 @@ Deno.serve(async (req) => {
       basePrefix = basePrefix || 'SBL';
       const parts = [basePrefix];
       if (typePrefix) parts.push(typePrefix);
-      if (isZeyil) parts.push('ZEYIL');
+      if (isZeyil && zeyilType) {
+        // zeyil_type: plus, minus, zero
+        parts.push(zeyilType.toUpperCase());
+      } else if (isZeyil) {
+        parts.push('ZEYIL');
+      }
       
       return parts.join('-');
     };
 
     const docType = template.document_type || (String(template.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : 'Zeyil');
     const isZeyil = docType === 'Zeyil';
-    const prefix = normalizePrefix(template.company_id, template.company_name, isZeyil, template.policy_type_name);
+    const zeyilType = template.zeyil_type; // plus, minus, zero
+    const prefix = normalizePrefix(template.company_id, template.company_name, isZeyil, zeyilType, template.policy_type_name);
 
     const existingTemplates = await base44.asServiceRole.entities.PolicyTemplate.filter({ company_id: template.company_id });
     

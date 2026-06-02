@@ -56,7 +56,12 @@
     },
     "zeyil_type": {
       "type": "string",
-      "description": "Belge zeyil ise zeyil t\u00fcr\u00fc"
+      "enum": [
+        "plus",
+        "minus",
+        "zero"
+      ],
+      "description": "Zeyil ana kategorisi: plus=Art\u0131 Primli, minus=Eksi Primli, zero=Pirimsiz"
     },
     "extraction_status": {
       "type": "string",

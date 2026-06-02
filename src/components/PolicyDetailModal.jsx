@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Star, BrainCircuit, Shield, AlertTriangle } from 'lucide-react';
+import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Star, BrainCircuit, Shield, AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,7 +12,11 @@ import { toast } from 'sonner';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 import AiInsightsPanel from '@/components/AiInsightsPanel';
 
-const ZEYIL_OPTIONS = ['İptal', 'Plaka Değişikliği', 'Adres Değişikliği', 'Bedel Değişikliği', 'Vade Değişikliği', 'Tecdit', 'Sigortalı Değişikliği', 'Satış'];
+const ZEYIL_CATEGORIES = {
+  plus: { label: 'Artı Primli', description: 'Prim tahakkuk eden zeyiller' },
+  minus: { label: 'Eksi Primli', description: 'İade veya iptal zeyilleri' },
+  zero: { label: 'Pirimsiz', description: 'Prim etkisi olmayan zeyiller' }
+};
 
 const HIGHLIGHT_KEYS = new Set(['muafiyet', 'muafi̇yet', 'muafiyetler', 'ozel_sartlar', 'özel_şartlar', 'özel_sartlar', 'teminatlar', 'teminat', 'teminat_bilgileri']);
 
@@ -53,6 +57,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [isUpdatingType, setIsUpdatingType] = useState(false);
   const [editingZeyil, setEditingZeyil] = useState(false);
   const [zeyilValue, setZeyilValue] = useState(record.zeyil_type || '');
+  const [expandedZeyilCategory, setExpandedZeyilCategory] = useState(null);
   const [savingZeyil, setSavingZeyil] = useState(false);
   const [aiPrompt, setAiPrompt] = useState(record.ai_prompt || '');
   const [savingPrompt, setSavingPrompt] = useState(false);
@@ -84,6 +89,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [editingNewZeyilDef, setEditingNewZeyilDef] = useState(false);
   const [newZeyilDefName, setNewZeyilDefName] = useState('');
   const [matchingZeyilAi, setMatchingZeyilAi] = useState(false);
+  const [expandedZeyilCategory, setExpandedZeyilCategory] = useState(null);
   const pdfPaneRef = useRef(null);
 
   const [showRenameDialog, setShowRenameDialog] = useState(false);
@@ -213,12 +219,25 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         for (const setting of settings) {
           if (setting.zeyil_type_groups) {
             const parsedGroups = JSON.parse(setting.zeyil_type_groups);
-            setZeyilTypes(Object.keys(parsedGroups || {}));
-            return;
-          }
-          if (setting.zeyil_types) {
-            const parsedTypes = JSON.parse(setting.zeyil_types);
-            setZeyilTypes(Array.isArray(parsedTypes) ? parsedTypes : Object.keys(parsedTypes || {}));
+            // Yeni yapı: { plus: { label, canonical_names: {} }, minus: {...}, zero: {...} }
+            if (parsedGroups.plus || parsedGroups.minus || parsedGroups.zero) {
+              setZeyilTypes(parsedGroups);
+            } else {
+              // Eski yapıdan dönüşüm
+              const converted = {
+                plus: { label: 'Artı Primli', canonical_names: {} },
+                minus: { label: 'Eksi Primli', canonical_names: {} },
+                zero: { label: 'Pirimsiz', canonical_names: {} }
+              };
+              Object.entries(parsedGroups).forEach(([key, aliases]) => {
+                if (['plus', 'minus', 'zero'].includes(key)) {
+                  converted[key] = { label: ZEYIL_CATEGORIES[key]?.label || key, canonical_names: aliases.reduce((acc, a) => ({ ...acc, [a]: [] }), {}) };
+                } else {
+                  converted.plus.canonical_names[key] = Array.isArray(aliases) ? aliases : [];
+                }
+              });
+              setZeyilTypes(converted);
+            }
             return;
           }
         }
@@ -692,6 +711,27 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     }
   };
 
+  const handleSaveZeyilCategory = async (category, canonicalName) => {
+    setSavingZeyil(true);
+    try {
+      const newDocumentType = 'Zeyil';
+      const newData = { ...record.extracted_data, police_zeyil_adi: canonicalName };
+      if (canPersistTemplateChanges) {
+        await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: category });
+      }
+      setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: category }));
+      setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
+      toast.success(`Zeyil türü güncellendi: ${ZEYIL_CATEGORIES[category]?.label} / ${canonicalName}`);
+      
+      if (onRefresh) onRefresh();
+    } catch (e) {
+      const errorMessage = e?.response?.data?.error || e.message;
+      toast.error('Hata: ' + errorMessage);
+    } finally {
+      setSavingZeyil(false);
+    }
+  };
+
   const handleSaveZeyil = async () => {
     setSavingZeyil(true);
     const newZeyilType = zeyilValue.trim() || null;
@@ -821,48 +861,63 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
   // YZ ile tanımsız zeyili mevcut tanımlı türlerden biriyle eşleştirir
   const handleAiMatchZeyil = async () => {
-    const rawZeyil = (record.zeyil_type || getDerivedZeyilType(record) || '').trim();
+    const rawZeyil = (record.extracted_data?.police_zeyil_adi || '').trim();
     if (!rawZeyil) {
       toast.error('Eşleştirilecek zeyil türü bulunamadı.');
       return;
     }
-    if (!zeyilTypes || zeyilTypes.length === 0) {
-      toast.error('Tanımlı zeyil türü listesi boş. Önce tanım ekleyin.');
+    if (!zeyilTypes || Object.keys(zeyilTypes).length === 0) {
+      toast.error('Tanımlı zeyil kategorisi yok. Önce Zeyil Tanımları sayfasından ekleyin.');
       return;
     }
     setMatchingZeyilAi(true);
     try {
       const docDesc = String(record.extracted_data?.description || '').trim();
-      const docTitle = String(record.extracted_data?.police_zeyil_adi || '').trim();
       const contextLines = [];
-      if (docDesc) contextLines.push(`Poliçe açıklaması/başlığı: "${docDesc}"`);
-      if (docTitle && normalizeText(docTitle) !== normalizeText(rawZeyil)) contextLines.push(`Belgede geçen ifade: "${docTitle}"`);
+      if (docDesc) contextLines.push(`Poliçe açıklaması: "${docDesc}"`);
+
+      // Tüm canonical isimleri listele
+      const allCanonicalNames = [];
+      Object.entries(zeyilTypes).forEach(([category, data]) => {
+        const canonicals = Object.keys(data.canonical_names || {});
+        canonicals.forEach(c => {
+          allCanonicalNames.push({ category, name: c, aliases: data.canonical_names[c] || [] });
+        });
+      });
+
+      if (allCanonicalNames.length === 0) {
+        toast.error('Hiç canonical zeyil türü tanımlanmamış. Önce ekleyin.');
+        return;
+      }
 
       const res = await base44.integrations.Core.InvokeLLM({
-        prompt: `Sen Türkçe sigorta zeyilname (poliçe ek belge) türü eşleştirme uzmanısın.\n\nElimizde sistemde tanımlı şu zeyil türleri var:\n${zeyilTypes.map((z, i) => `${i + 1}. ${z}`).join('\n')}\n\nBir poliçede zeyil türü olarak şu metin geçiyor: "${rawZeyil}"\n${contextLines.length ? '\nEk bağlam:\n' + contextLines.join('\n') + '\n' : ''}\nBu metni (ek bağlamı da dikkate alarak) yukarıdaki tanımlı türlerden EN UYGUN olanıyla eşleştir. Örneğin "Bilgi Değişiklik Zeyili" → "Bilgi Değişikliği"; "Ek Belge" ve açıklamada "Yurt Dışı İlave Ek Belgesi" geçiyorsa → "Yurt Dışı İlave Ek Belgesi". Kısaltılmış/genel ifadeleri açıklamadaki bağlamı kullanarak doğru türe bağla. Gerçekten hiçbiriyle ilişkili değilse match alanını boş bırak.\n\nSadece JSON döndür.`,
+        prompt: `Sen Türkçe sigorta zeyilname (poliçe ek belge) türü eşleştirme uzmanısın.\n\nElimizde 3 ana kategori altında tanımlı zeyil türleri var:\n${allCanonicalNames.map((c, i) => `${i + 1}. ${c.name} (${ZEYIL_CATEGORIES[c.category]?.label}) - Aliaslar: ${c.aliases.join(', ') || 'yok'}`).join('\n')}\n\nBir poliçede zeyil türü olarak şu metin geçiyor: "${rawZeyil}"\n${contextLines.length ? '\nEk bağlam:\n' + contextLines.join('\n') + '\n' : ''}\n\nBu metni (ek bağlamı da dikkate alarak) yukarıdaki canonical türlerden EN UYGUN olanıyla eşleştir. Sadece anlamca gerçekten aynı/çok yakın olanı seç. Eğer hiçbiriyle güvenle eşleşmiyorsa category ve match alanlarını boş bırak.\n\nSadece JSON döndür.`,
         response_json_schema: {
           type: 'object',
           properties: {
-            match: { type: 'string', description: 'Tanımlı listeden en uygun türün adı, ya da boş' },
+            category: { type: 'string', enum: ['plus', 'minus', 'zero'], description: 'Ana kategori' },
+            match: { type: 'string', description: 'Canonical tür adı, ya da boş' },
             confidence: { type: 'number', description: '0-1 arası güven skoru' }
           }
         }
       });
 
+      const category = res?.category;
       const match = res?.match ? String(res.match).trim() : '';
       const confidence = typeof res?.confidence === 'number' ? res.confidence : 0;
-      const matchedDefined = match ? zeyilTypes.find(z => normalizeText(z) === normalizeText(match)) : null;
+      const matchedCanonical = match && allCanonicalNames.find(c => normalizeText(c.name) === normalizeText(match));
 
-      if (matchedDefined && confidence >= 0.5) {
+      if (category && matchedCanonical && confidence >= 0.5) {
         const isStrong = confidence >= 0.75;
+        const categoryName = ZEYIL_CATEGORIES[category]?.label || category;
         const promptMsg = isStrong
-          ? `Yapay zeka bunu eşleştirdi:\n\n"${rawZeyil}"  →  "${matchedDefined}"\n\nBu eşleştirmeyi kaydedip kaydı bağlamak ister misiniz?`
-          : `Yapay zeka kesin emin değil ama en olası eşleşme:\n\n"${rawZeyil}"  →  "${matchedDefined}"\n(güven: %${Math.round(confidence * 100)})\n\nBu eşleştirmeyi kabul edip kaydı bağlamak ister misiniz?`;
+          ? `Yapay zeka bunu eşleştirdi:\n\n"${rawZeyil}"  →  "${categoryName} / ${matchedCanonical.name}"\n\nBu eşleştirmeyi kaydedip kaydı bağlamak ister misiniz?`
+          : `Yapay zeka kesin emin değil ama en olası eşleşme:\n\n"${rawZeyil}"  →  "${categoryName} / ${matchedCanonical.name}"\n(güven: %${Math.round(confidence * 100)})\n\nBu eşleştirmeyi kabul edip kaydı bağlamak ister misiniz?`;
         if (window.confirm(promptMsg)) {
-          await handleMapZeyilToDefined(matchedDefined, rawZeyil);
+          await handleSaveZeyilCategory(category, matchedCanonical.name);
         }
       } else {
-        toast.info('Yapay zeka uygun bir eşleşme bulamadı. Lütfen elle seçin veya tanımlara ekleyin.');
+        toast.info('Yapay zeka uygun bir eşleşme bulamadı. Lütfen elle seçin.');
       }
     } catch (e) {
       toast.error('Eşleştirme hatası: ' + (e?.response?.data?.error || e.message));
@@ -909,8 +964,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         extracted_data: newData,
         ai_prompt: newPrompt,
         document_type: docType,
-        zeyil_type: record.zeyil_type || null,
-        prim_sign: record.prim_sign || null
+        zeyil_type: record.zeyil_type || null
       });
 
       setRecord(prev => ({ ...prev, extracted_data: newData, ai_prompt: newPrompt, document_type: docType }));
@@ -1510,194 +1564,99 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
             {(record.document_type || getDerivedDocumentType(record)) === 'Zeyil' && (
               <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('zeyil')}`}>
-                <div className="flex items-center justify-between mb-1">
-                  <p className="text-[11px] font-semibold opacity-60">ZEYİL TÜRÜ</p>
-                  {(() => {
-                    const currentZt = record.zeyil_type || getDerivedZeyilType(record);
-                    const isDefined = currentZt && (zeyilTypes || []).some(
-                      zt => normalizeText(zt) === normalizeText(currentZt)
-                    );
-                    if (currentZt && !isDefined && !editingNewZeyilDef) {
-                      return (
-                        <div className="flex items-center gap-1 -my-1 -mr-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-5 text-[10px] text-purple-600 px-2"
-                            onClick={handleAiMatchZeyil}
-                            disabled={addingZeyilDef || matchingZeyilAi}
-                          >
-                            {matchingZeyilAi ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Wand2 className="w-3 h-3 mr-1" />}
-                            YZ ile Eşleştir
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-5 text-[10px] text-primary px-2"
-                            onClick={() => { setNewZeyilDefName(currentZt); setEditingNewZeyilDef(true); }}
-                            disabled={addingZeyilDef}
-                          >
-                            + Tanımlara Ekle
-                          </Button>
-                        </div>
-                      );
-                    }
-                    return null;
-                  })()}
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-[11px] font-semibold opacity-60">ANA ZEYİL KATEGORİSİ</p>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-5 text-[10px] text-purple-600 px-2"
+                    onClick={handleAiMatchZeyil}
+                    disabled={addingZeyilDef || matchingZeyilAi}
+                  >
+                    {matchingZeyilAi ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Wand2 className="w-3 h-3 mr-1" />}
+                    YZ ile Eşleştir
+                  </Button>
                 </div>
-                {editingNewZeyilDef && (
-                  <div className="flex gap-1 mb-2">
-                    <Input
-                      value={newZeyilDefName}
-                      onChange={e => setNewZeyilDefName(e.target.value)}
-                      placeholder="Zeyil türü adı..."
-                      className="h-7 text-xs bg-white uppercase"
-                      autoFocus
-                      onKeyDown={e => {
-                        if (e.key === 'Enter' && newZeyilDefName.trim()) handleAddCurrentZeyilToDefinitions(newZeyilDefName);
-                        if (e.key === 'Escape') setEditingNewZeyilDef(false);
-                      }}
-                    />
-                    <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-green-600 hover:text-green-700 hover:bg-green-50" disabled={addingZeyilDef || !newZeyilDefName.trim()} onClick={() => handleAddCurrentZeyilToDefinitions(newZeyilDefName)}>
-                      {addingZeyilDef ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                    </Button>
-                    <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => setEditingNewZeyilDef(false)}>
-                      <X className="w-3.5 h-3.5" />
-                    </Button>
+
+                {/* Kategori Seçici */}
+                <div className="space-y-2">
+                  {Object.entries(ZEYIL_CATEGORIES).map(([key, cat]) => {
+                    const isSelected = record.zeyil_type === key;
+                    const categoryData = zeyilTypes?.[key] || { canonical_names: {} };
+                    const canonicalCount = Object.keys(categoryData.canonical_names || {}).length;
+                    const isExpanded = expandedZeyilCategory === key;
+
+                    return (
+                      <div
+                        key={key}
+                        className={`border rounded-lg p-2 transition-colors ${isSelected ? 'border-primary bg-primary/5' : 'border-slate-200 hover:bg-slate-50'}`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (record.zeyil_type !== key) {
+                              handleSaveZeyilCategory(key);
+                            } else {
+                              setExpandedZeyilCategory(isExpanded ? null : key);
+                            }
+                          }}
+                          className="w-full flex items-center justify-between"
+                        >
+                          <div className="flex items-center gap-2">
+                            <div className={`w-3 h-3 rounded-full ${isSelected ? 'bg-primary' : 'bg-slate-300'}`} />
+                            <div className="text-left">
+                              <p className="text-xs font-semibold">{cat.label}</p>
+                              <p className="text-[10px] text-slate-500">{cat.description}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="secondary" className="text-[10px]">
+                              {canonicalCount} tür
+                            </Badge>
+                            {isExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                          </div>
+                        </button>
+
+                        {/* Canonical İsimler */}
+                        {isExpanded && (
+                          <div className="mt-2 pl-5 space-y-1">
+                            {canonicalCount === 0 ? (
+                              <p className="text-[10px] text-slate-400 italic">Henüz tür eklenmemiş</p>
+                            ) : (
+                              Object.keys(categoryData.canonical_names).map((canonical) => (
+                                <button
+                                  key={canonical}
+                                  type="button"
+                                  onClick={() => handleSaveZeyilCategory(key, canonical)}
+                                  className={`block w-full text-left text-[11px] px-2 py-1 rounded ${record.zeyil_type === key && record.extracted_data?.police_zeyil_adi === canonical ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-slate-100'}`}
+                                >
+                                  {canonical}
+                                  {categoryData.canonical_names[canonical]?.length > 0 && (
+                                    <span className="text-[10px] text-slate-400 ml-1">
+                                      ({categoryData.canonical_names[canonical].length} alias)
+                                    </span>
+                                  )}
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Alt Zeyil Türü (Gösterim) */}
+                {record.extracted_data?.police_zeyil_adi && (
+                  <div className="mt-3 pt-3 border-t border-slate-200">
+                    <p className="text-[10px] font-semibold text-slate-500 mb-1">ALT ZEYİL TÜRÜ (PDF'den)</p>
+                    <p className="text-xs font-medium">{record.extracted_data.police_zeyil_adi}</p>
                   </div>
                 )}
-                <Select
-                  value={record.zeyil_type || getDerivedZeyilType(record) || 'none'}
-                  disabled={savingZeyil}
-                  onValueChange={async (val) => {
-                    setSavingZeyil(true);
-                    try {
-                      const newValue = val === 'none' ? null : val;
-                      if (!newValue) {
-                        toast.error('Zeyil türü boş bırakılamaz.');
-                        return;
-                      }
-                      const newDocumentType = 'Zeyil';
-                      const newData = { ...record.extracted_data, police_zeyil_adi: newValue };
-                      if (canPersistTemplateChanges) {
-                        await entityAPI.update(record.id, { extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue });
-                      }
-                      setRecord(prev => ({ ...prev, extracted_data: newData, document_type: newDocumentType, zeyil_type: newValue }));
-                      setFieldValues(prev => ({ ...prev, police_zeyil_adi: newData.police_zeyil_adi }));
-                      toast.success('Zeyil türü güncellendi');
-
-                      if (isTemplateMode && record.template_number) {
-                         const isCurrentlyZeyilRef = record.template_number.includes('-ZEYIL-');
-                         const shouldBeZeyil = newDocumentType === 'Zeyil';
-                         if (isCurrentlyZeyilRef !== shouldBeZeyil) {
-                            try {
-                                const res = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id, check_only: true });
-                                if (res.data && !res.data.error) {
-                                    if (res.data.action === 'merge') {
-                                        if (window.confirm(`Bu özelliklere sahip mevcut bir şablon (${res.data.matching_template_number}) bulundu. Poliçeler bu şablona aktarılıp şu anki şablon birleştirilsin mi?`)) {
-                                            const mergeRes = await base44.functions.invoke('renameTemplateNumber', {
-                                                template_id: record.id,
-                                                old_number: record.template_number,
-                                                new_number: res.data.matching_template_number,
-                                                merge_if_exists: true
-                                            });
-                                            if (!mergeRes.data?.error) {
-                                                toast.success(`Şablonlar birleştirildi. Yeni numara: ${res.data.matching_template_number}`);
-                                                setRecord(prev => ({ ...prev, template_number: res.data.matching_template_number }));
-                                                if (onRefresh) onRefresh();
-                                                onClose();
-                                            }
-                                        }
-                                    } else if (res.data.action === 'suggest_new') {
-                                        if (window.confirm(`Bu türde mevcut bir şablon bulunamadı. Yeni bir şablon numarası (${res.data.new_number_suggestion}) oluşturulsun mu?`)) {
-                                            const updateRes = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id, execute: true });
-                                            if (!updateRes.data?.error) {
-                                                toast.success(`Şablon numarası ${res.data.new_number_suggestion} olarak güncellendi.`);
-                                                setRecord(prev => ({ ...prev, template_number: res.data.new_number_suggestion }));
-                                                if (onRefresh) onRefresh();
-                                            }
-                                        }
-                                    }
-                                }
-                            } catch(err) {
-                                console.error('Şablon numarası güncellenemedi', err);
-                            }
-                         }
-                      }
-
-                      if (onRefresh) onRefresh();
-                    } catch (e) {
-                      const errorMessage = e?.response?.data?.error || e.message;
-                      toast.error('Hata: ' + errorMessage);
-                    } finally {
-                      setSavingZeyil(false);
-                    }
-                  }}
-                >
-                  <SelectTrigger className="h-7 text-xs w-full bg-transparent border-transparent hover:bg-slate-100/50 uppercase">
-                    <SelectValue placeholder="Seçiniz..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">(BOŞ)</SelectItem>
-                    {(zeyilTypes || []).map(zt => (
-                      <SelectItem key={zt} value={zt}>{String(zt).toLocaleUpperCase('tr-TR')}</SelectItem>
-                    ))}
-                    {(() => {
-                      const currentZt = record.zeyil_type || getDerivedZeyilType(record);
-                      const isDefined = currentZt && (zeyilTypes || []).some(
-                        zt => normalizeText(zt) === normalizeText(currentZt)
-                      );
-                      if (currentZt && !isDefined) {
-                        return (
-                          <SelectItem key={currentZt} value={currentZt} className="text-orange-600">
-                            ⚠️ TANIMSIZ: {String(currentZt).toLocaleUpperCase('tr-TR')}
-                          </SelectItem>
-                        );
-                      }
-                      return null;
-                    })()}
-                  </SelectContent>
-                </Select>
               </div>
             )}
 
-            {isTemplateMode && (
-              <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('prim_sign')}`}>
-                <div className="flex items-center justify-between mb-1">
-                  <p className="text-[11px] font-semibold opacity-60">PRİM İŞARETİ</p>
-                </div>
-                {(record.document_type || getDerivedDocumentType(record)) === 'Poliçe' ? (
-                  <p className="font-semibold text-sm text-green-700">➕ Artı (Poliçe)</p>
-                ) : (
-                  <Select
-                    value={record.prim_sign || 'none'}
-                    onValueChange={async (val) => {
-                      try {
-                        const newValue = val === 'none' ? null : val;
-                        if (canPersistTemplateChanges) {
-                          await entityAPI.update(record.id, { prim_sign: newValue });
-                        }
-                        setRecord(prev => ({ ...prev, prim_sign: newValue }));
-                        toast.success('Prim işareti güncellendi');
-                        if (onRefresh) onRefresh();
-                      } catch (e) {
-                        toast.error('Hata: ' + (e?.response?.data?.error || e.message));
-                      }
-                    }}
-                  >
-                    <SelectTrigger className="h-7 text-xs w-full bg-transparent border-transparent hover:bg-slate-100/50">
-                      <SelectValue placeholder="Seçiniz..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">(Belirtilmemiş)</SelectItem>
-                      <SelectItem value="plus">➕ Artı (Prim tahakkuk)</SelectItem>
-                      <SelectItem value="minus">➖ Eksi (İade / İptal)</SelectItem>
-                      <SelectItem value="zero">0️⃣ Sıfır (Prim yok)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-            )}
+
 
             {/* Duplicate-filtered standard fields */}
             {(() => {

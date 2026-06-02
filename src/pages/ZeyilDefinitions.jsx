@@ -9,14 +9,18 @@ import { toast } from 'sonner';
 const normalizeValue = (value = '') => String(value).trim().toLocaleLowerCase('tr-TR');
 
 const DEFAULT_TYPES = {
-  'Poliçe': [],
-  'İptal': [],
-  'Plaka Değişikliği': [],
-  'Adres Değişikliği': [],
-  'Bedel Değişikliği': [],
-  'Vade Değişikliği': [],
-  'Tecdit': [],
-  'Sigortalı Değişikliği': []
+  plus: {
+    label: 'Artı Primli',
+    canonical_names: {}
+  },
+  minus: {
+    label: 'Eksi Primli',
+    canonical_names: {}
+  },
+  zero: {
+    label: 'Pirimsiz',
+    canonical_names: {}
+  }
 };
 
 export default function ZeyilDefinitions() {
@@ -47,17 +51,25 @@ export default function ZeyilDefinitions() {
       if (setting.page === 'policies' || setting.page === 'companies') {
         if (setting.zeyil_type_groups) {
           try {
-            return JSON.parse(setting.zeyil_type_groups);
-          } catch {
-            return DEFAULT_TYPES;
-          }
-        }
-        if (setting.zeyil_types) {
-          try {
-            const parsed = JSON.parse(setting.zeyil_types);
-            return Array.isArray(parsed)
-              ? parsed.reduce((acc, type) => ({ ...acc, [type]: [] }), {})
-              : parsed;
+            const parsed = JSON.parse(setting.zeyil_type_groups);
+            // Eski yapıdan yeni yapıya dönüşüm
+            if (!parsed.plus || !parsed.minus || !parsed.zero) {
+              const converted = {
+                plus: { label: 'Artı Primli', canonical_names: {} },
+                minus: { label: 'Eksi Primli', canonical_names: {} },
+                zero: { label: 'Pirimsiz', canonical_names: {} }
+              };
+              Object.entries(parsed).forEach(([key, aliases]) => {
+                if (['plus', 'minus', 'zero'].includes(key)) {
+                  converted[key] = { label: DEFAULT_TYPES[key].label, canonical_names: aliases.reduce((acc, a) => ({ ...acc, [a]: [] }), {}) };
+                } else {
+                  // Eski canonical isimleri plus'a taşı
+                  converted.plus.canonical_names[key] = Array.isArray(aliases) ? aliases : [];
+                }
+              });
+              return converted;
+            }
+            return parsed;
           } catch {
             return DEFAULT_TYPES;
           }
@@ -93,70 +105,84 @@ export default function ZeyilDefinitions() {
     toast.success('Zeyil tanımları başarıyla kaydedildi');
   };
 
-  const assignDetectedType = async (detectedValue, targetType) => {
+  const assignDetectedType = async (detectedValue, targetCategory, targetCanonical) => {
     const normalizedDetectedValue = normalizeValue(detectedValue);
     const updatedTypes = { ...zeyilTypes };
 
-    Object.keys(updatedTypes).forEach((mainType) => {
-      updatedTypes[mainType] = (updatedTypes[mainType] || []).filter(
-        (alias) => normalizeValue(alias) !== normalizedDetectedValue
-      );
+    // Önce tüm kategorilerden sil
+    Object.keys(updatedTypes).forEach((category) => {
+      Object.keys(updatedTypes[category].canonical_names || {}).forEach((canonical) => {
+        updatedTypes[category].canonical_names[canonical] = (updatedTypes[category].canonical_names[canonical] || []).filter(
+          (alias) => normalizeValue(alias) !== normalizedDetectedValue
+        );
+      });
     });
 
-    const currentAliases = updatedTypes[targetType] || [];
-    if (!currentAliases.some((alias) => normalizeValue(alias) === normalizedDetectedValue)) {
-      updatedTypes[targetType] = [...currentAliases, detectedValue];
+    // Hedef canonical'a ekle
+    if (updatedTypes[targetCategory]?.canonical_names?.[targetCanonical]) {
+      const currentAliases = updatedTypes[targetCategory].canonical_names[targetCanonical] || [];
+      if (!currentAliases.some((alias) => normalizeValue(alias) === normalizedDetectedValue)) {
+        updatedTypes[targetCategory].canonical_names[targetCanonical] = [...currentAliases, detectedValue];
+      }
     }
 
     await saveZeyilTypes(updatedTypes);
   };
 
-  const deleteDetectedTypeEverywhere = async (detectedValue) => {
-    const normalizedDetectedValue = normalizeValue(detectedValue);
-    const matchingRecords = policyRecords.filter(
-      (record) => normalizeValue(record.zeyil_type) === normalizedDetectedValue
-    );
-
-    for (const record of matchingRecords) {
-      await base44.entities.PolicyRecord.update(record.id, {
-        extracted_data: {
-          ...(record.extracted_data || {}),
-          police_zeyil_adi: 'Poliçe'
-        },
-        document_type: 'Poliçe',
-        zeyil_type: null
-      });
+  const addCanonicalName = async (category, canonicalName) => {
+    const updatedTypes = { ...zeyilTypes };
+    if (!updatedTypes[category]) return;
+    if (!updatedTypes[category].canonical_names) {
+      updatedTypes[category].canonical_names = {};
     }
+    if (!updatedTypes[category].canonical_names[canonicalName]) {
+      updatedTypes[category].canonical_names[canonicalName] = [];
+      await saveZeyilTypes(updatedTypes);
+    }
+  };
 
-    setPolicyRecords((prev) => prev.map((record) => (
-      normalizeValue(record.zeyil_type) === normalizedDetectedValue
-        ? {
-            ...record,
-            extracted_data: {
-              ...(record.extracted_data || {}),
-              police_zeyil_adi: 'Poliçe'
-            },
-            document_type: 'Poliçe',
-            zeyil_type: null
-          }
-        : record
-    )));
+  const deleteCanonicalName = async (category, canonicalName) => {
+    const updatedTypes = { ...zeyilTypes };
+    if (updatedTypes[category]?.canonical_names?.[canonicalName]) {
+      delete updatedTypes[category].canonical_names[canonicalName];
+      await saveZeyilTypes(updatedTypes);
+    }
+  };
 
-    toast.success('Seçilen zeyil türü tüm kayıtlardan silindi');
+  const addAlias = async (category, canonicalName, alias) => {
+    const updatedTypes = { ...zeyilTypes };
+    if (!updatedTypes[category]?.canonical_names?.[canonicalName]) return;
+    const currentAliases = updatedTypes[category].canonical_names[canonicalName] || [];
+    const normalizedAlias = normalizeValue(alias);
+    if (!currentAliases.some((a) => normalizeValue(a) === normalizedAlias)) {
+      updatedTypes[category].canonical_names[canonicalName] = [...currentAliases, alias];
+      await saveZeyilTypes(updatedTypes);
+    }
+  };
+
+  const deleteAlias = async (category, canonicalName, aliasIndex) => {
+    const updatedTypes = { ...zeyilTypes };
+    if (!updatedTypes[category]?.canonical_names?.[canonicalName]) return;
+    updatedTypes[category].canonical_names[canonicalName].splice(aliasIndex, 1);
+    await saveZeyilTypes(updatedTypes);
   };
 
   const definedZeyilTypes = new Set(
-    Object.entries(zeyilTypes || {}).flatMap(([mainType, aliases = []]) => [mainType, ...(aliases || [])])
+    Object.entries(zeyilTypes || {}).flatMap(([category, data]) => {
+      const canonicals = Object.keys(data.canonical_names || {});
+      const aliases = Object.values(data.canonical_names || {}).flat();
+      return [...canonicals, ...aliases];
+    })
       .map(value => String(value).trim().toLocaleLowerCase('tr-TR'))
       .filter(Boolean)
   );
 
   const detectedTypes = Array.from(
     policyRecords.reduce((acc, record) => {
-      const rawValue = String(record.zeyil_type || '').trim();
-      const normalizedValue = rawValue.toLocaleLowerCase('tr-TR');
-      if (!rawValue || definedZeyilTypes.has(normalizedValue)) return acc;
+      const rawValue = String(record.extracted_data?.police_zeyil_adi || '').trim();
+      if (!rawValue || definedZeyilTypes.has(normalizeValue(rawValue))) return acc;
 
+      const normalizedValue = normalizeValue(rawValue);
       const existing = acc.get(normalizedValue) || {
         id: normalizedValue,
         value: rawValue,
@@ -200,7 +226,14 @@ export default function ZeyilDefinitions() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 md:p-6 pt-0 md:pt-0">
-            <ZeyilTypeManager zeyilTypes={zeyilTypes} onTypesChange={saveZeyilTypes} />
+            <ZeyilTypeManager 
+              zeyilTypes={zeyilTypes} 
+              onTypesChange={saveZeyilTypes}
+              onAddCanonical={addCanonicalName}
+              onDeleteCanonical={deleteCanonicalName}
+              onAddAlias={addAlias}
+              onDeleteAlias={deleteAlias}
+            />
           </CardContent>
         </Card>
 
@@ -208,8 +241,16 @@ export default function ZeyilDefinitions() {
           <DetectedTypesPanel
             types={detectedTypes}
             mainTypes={Object.keys(zeyilTypes || {})}
+            categories={Object.entries(zeyilTypes || {}).map(([key, data]) => ({
+              key,
+              label: data.label,
+              canonicals: Object.keys(data.canonical_names || {})
+            }))}
             onAssignType={assignDetectedType}
-            onDeleteType={deleteDetectedTypeEverywhere}
+            onDeleteType={async (detectedValue) => {
+              // Silme işlemini DetectedTypesPanel içinde handle et
+              toast.info('Silme işlemi henüz implement edilmedi');
+            }}
           />
         </div>
       </div>

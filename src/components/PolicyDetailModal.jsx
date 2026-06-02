@@ -18,6 +18,12 @@ const ZEYIL_CATEGORIES = {
   zero: { label: 'Pirimsiz', description: 'Prim etkisi olmayan zeyiller' }
 };
 
+const ZEYIL_OPTIONS = {
+    plus: { label: 'Artı Primli', canonical_names: {} },
+    minus: { label: 'Eksi Primli', canonical_names: {} },
+    zero: { label: 'Pirimsiz', canonical_names: {} },
+};
+
 const HIGHLIGHT_KEYS = new Set(['muafiyet', 'muafi̇yet', 'muafiyetler', 'ozel_sartlar', 'özel_şartlar', 'özel_sartlar', 'teminatlar', 'teminat', 'teminat_bilgileri']);
 
 const SPECIAL_GROUPS = [
@@ -89,7 +95,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [editingNewZeyilDef, setEditingNewZeyilDef] = useState(false);
   const [newZeyilDefName, setNewZeyilDefName] = useState('');
   const [matchingZeyilAi, setMatchingZeyilAi] = useState(false);
-  const [expandedZeyilCategory, setExpandedZeyilCategory] = useState(null);
   const pdfPaneRef = useRef(null);
 
   const [showRenameDialog, setShowRenameDialog] = useState(false);

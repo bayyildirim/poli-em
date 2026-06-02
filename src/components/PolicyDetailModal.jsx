@@ -1575,8 +1575,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
             {(record.document_type || getDerivedDocumentType(record)) === 'Zeyil' && (
               <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${getColorForKey('zeyil')}`}>
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-[11px] font-semibold opacity-60">ANA ZEYİL KATEGORİSİ</p>
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-[11px] font-semibold opacity-60">ZEYİL TÜRÜ</p>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -1589,79 +1589,65 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   </Button>
                 </div>
 
-                {/* Kategori Seçici */}
-                <div className="space-y-2">
+                {/* 3 Ana Kategori Butonları */}
+                <div className="space-y-2 mb-3">
                   {Object.entries(ZEYIL_CATEGORIES).map(([key, cat]) => {
                     const isSelected = record.zeyil_type === key;
                     const categoryData = zeyilTypes?.[key] || { canonical_names: {} };
                     const canonicalCount = Object.keys(categoryData.canonical_names || {}).length;
-                    const isExpanded = expandedZeyilCategory === key;
 
                     return (
-                      <div
+                      <button
                         key={key}
-                        className={`border rounded-lg p-2 transition-colors ${isSelected ? 'border-primary bg-primary/5' : 'border-slate-200 hover:bg-slate-50'}`}
+                        type="button"
+                        onClick={() => handleSaveZeyilCategory(key, '')}
+                        className={`w-full p-2 rounded-lg border-2 transition-colors text-left ${isSelected ? 'border-primary bg-primary/5' : 'border-slate-200 hover:border-slate-300'}`}
                       >
-                        <button
-                          type="button"
-                          onClick={() => {
-                          if (record.zeyil_type !== key) {
-                            handleSaveZeyilCategory(key, '');
-                          } else {
-                            setExpandedZeyilCategory(isExpanded ? null : key);
-                          }
-                          }}
-                          className="w-full flex items-center justify-between"
-                        >
-                          <div className="flex items-center gap-2">
-                            <div className={`w-3 h-3 rounded-full ${isSelected ? 'bg-primary' : 'bg-slate-300'}`} />
-                            <div className="text-left">
-                              <p className="text-xs font-semibold">{cat.label}</p>
-                              <p className="text-[10px] text-slate-500">{cat.description}</p>
-                            </div>
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className={`text-xs font-semibold ${isSelected ? 'text-primary' : 'text-slate-900'}`}>{cat.label}</p>
+                            <p className="text-[10px] text-slate-500">{cat.description}</p>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <Badge variant="secondary" className="text-[10px]">
-                              {canonicalCount} tür
-                            </Badge>
-                            {isExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-                          </div>
-                        </button>
-
-                        {/* Canonical İsimler */}
-                        {isExpanded && (
-                          <div className="mt-2 pl-5 space-y-1">
-                            {canonicalCount === 0 ? (
-                              <p className="text-[10px] text-slate-400 italic">Henüz tür eklenmemiş</p>
-                            ) : (
-                              Object.keys(categoryData.canonical_names).map((canonical) => (
-                                <button
-                                  key={canonical}
-                                  type="button"
-                                  onClick={() => handleSaveZeyilCategory(key, canonical)}
-                                  className={`block w-full text-left text-[11px] px-2 py-1 rounded ${record.zeyil_type === key && record.extracted_data?.police_zeyil_adi === canonical ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-slate-100'}`}
-                                >
-                                  {canonical}
-                                  {categoryData.canonical_names[canonical]?.length > 0 && (
-                                    <span className="text-[10px] text-slate-400 ml-1">
-                                      ({categoryData.canonical_names[canonical].length} alias)
-                                    </span>
-                                  )}
-                                </button>
-                              ))
-                            )}
-                          </div>
-                        )}
-                      </div>
+                          <Badge variant="secondary" className="text-[10px] shrink-0">
+                            {canonicalCount}
+                          </Badge>
+                        </div>
+                      </button>
                     );
                   })}
                 </div>
 
-                {/* Alt Zeyil Türü (Gösterim) */}
+                {/* Canonical İsimler (Selected Category) */}
+                {record.zeyil_type && ['plus', 'minus', 'zero'].includes(record.zeyil_type) && (
+                  <div className="mb-3 p-2 bg-slate-50 rounded-lg border border-slate-200">
+                    <p className="text-[10px] font-semibold text-slate-600 mb-2 uppercase">Canonical Türler</p>
+                    <div className="space-y-1 max-h-32 overflow-y-auto">
+                      {(() => {
+                        const categoryData = zeyilTypes?.[record.zeyil_type] || { canonical_names: {} };
+                        const canonicals = Object.keys(categoryData.canonical_names || {});
+                        if (canonicals.length === 0) {
+                          return <p className="text-[10px] text-slate-400 italic">Henüz tür eklenmemiş</p>;
+                        }
+                        return canonicals.sort((a, b) => a.localeCompare(b, 'tr')).map((canonical) => (
+                          <button
+                            key={canonical}
+                            type="button"
+                            onClick={() => handleSaveZeyilCategory(record.zeyil_type, canonical)}
+                            className={`block w-full text-left text-[11px] px-2 py-1 rounded transition-colors ${record.extracted_data?.police_zeyil_adi === canonical ? 'bg-primary/20 text-primary font-medium' : 'hover:bg-slate-200'}`}
+                          >
+                            {canonical}
+                          </button>
+                        ));
+                      })()}
+                    </div>
+                  </div>
+                )}
+
+                {/* Alt Zeyil Türü (PDF'den çıkarılan asıl ad) */}
                 {record.extracted_data?.police_zeyil_adi && (
-                  <div className="mt-3 pt-3 border-t border-slate-200">
+                  <div className="pt-3 border-t border-slate-200">
                     <p className="text-[10px] font-semibold text-slate-500 mb-1">ALT ZEYİL TÜRÜ (PDF'den)</p>
-                    <p className="text-xs font-medium">{record.extracted_data.police_zeyil_adi}</p>
+                    <p className="text-xs font-medium text-slate-700">{record.extracted_data.police_zeyil_adi}</p>
                   </div>
                 )}
               </div>

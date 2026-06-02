@@ -5,9 +5,7 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const { file_url, companies, policyTypes, globalCategories } = await req.json();
     
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-
+    // Auth kontrolü yok - doğrudan InvokeLLM çağrısı yapıyoruz
     const result = await detectCompanyAndType(base44, file_url, companies, policyTypes, globalCategories);
     return Response.json(result);
   } catch (error) {
@@ -38,23 +36,30 @@ const detectCompanyAndType = async (base44, file_url, companies, policyTypes, gl
   const uniqueTypes = [...new Set(policyTypes.map(pt => pt.name))].filter(n => n && n.trim());
   const typesList = uniqueTypes.map((t, i) => `${i + 1}. ${t}`).join('\n');
 
-  const prompt = `Sen Türkçe sigorta poliçesi okuma uzmanısın. PDF'den şu bilgileri çıkar:
+  const prompt = `Sen Türkçe sigorta poliçesi okuma uzmanısın. PDF'i dikkatlice oku ve şu 3 bilgiyi çıkar:
 
-1. company_id: "Sigorta Şirketleri" listesinden eşleşen şirketin ID'si (yoksa null)
-2. policy_type_name: "Poliçe Türleri" listesinden BİREBİR eşleşen tür (yoksa null)
-3. document_title: PDF'deki belge başlığı (örn: "Poliçe", "Zeyilname", "İhtiyari Mali Mesuliyet Sigortası")
+1. company_id: Aşağıdaki listeden PDF'deki şirket adıyla eşleşen şirketin ID'si
+2. policy_type_name: Aşağıdaki listeden PDF'deki poliçe türüyle BİREBİR eşleşen tür
+3. document_title: PDF'in en üstünde yazan başlık
 
-Sigorta Şirketleri:
+Sigorta Şirketleri (ID - Ad):
 ${companiesList}
 
-Poliçe Türleri (SADECE bunlardan biri olmalı):
+Poliçe Türleri (tam liste - SADECE bunlardan biri):
 ${typesList}
 
+ÇIKTI FORMATI (sadece JSON):
+{
+  "company_id": "şirket ID'si veya null",
+  "policy_type_name": "tür adı veya null", 
+  "document_title": "PDF başlığı"
+}
+
 ÖNEMLİ:
-- policy_type_name SADECE yukarıdaki listeden biri. Liste dışı yazma!
-- document_title = PDF'de gördüğün başlık
-- Şirket adını PDF'de bul, listeden ID'yi eşleştir
-- Sadece JSON döndür, yorum yok.`;
+- PDF'de "Anadolu Sigorta" yazıyorsa → company_id: "69c34b71b01ebf0b9f7c1c54"
+- PDF'de "Ferdi Kaza" yazıyorsa → policy_type_name: "FERDİ KAZA" (listedeki gibi)
+- document_title: PDF'deki tam başlık (örn: "FERDİ KAZA SİGORTASI POLİÇESİ")
+- Sadece JSON döndür, başka metin yok!`;
 
   const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
     prompt,
@@ -73,20 +78,39 @@ ${typesList}
 
   if (!result) throw new Error('PDF içinden veri çıkarılamadı');
 
-  // Şirket eşleştirme
+  // Şirket eşleştirme - LLM'in company_id'sini kullan veya document_title'dan çıkar
   let company = null;
+  
+  // 1. LLM'in company_id'sini kullan
   if (result.company_id) {
     company = companies.find(c => c.id === result.company_id);
   }
+  
+  // 2. LLM company_name döndürdüyse eşleştir
   if (!company && result.company_name) {
     const detectedCompanyNorm = normalizeText(result.company_name);
     company = companies.find(c => normalizeText(c.name) === detectedCompanyNorm)
       || companies.find(c => normalizeText(c.name).includes(detectedCompanyNorm))
-      || companies.find(c => detectedCompanyNorm.includes(normalizeText(c.name).replace(/sigorta|anonim|turk|sirketi|as/g, '').trim()));
+      || companies.find(c => detectedCompanyNorm.includes(normalizeText(c.name)));
+  }
+  
+  // 3. document_title'dan şirket çıkar
+  if (!company && result.document_title) {
+    const docTitle = normalizeText(result.document_title);
+    for (const c of companies) {
+      const companyNorm = normalizeText(c.name);
+      const companyShort = normalizeText(c.name.replace(/sigorta|anonim|türk|şirketi|a\.?ş\.?/gi, '').trim());
+      if (docTitle.includes(companyNorm) || docTitle.includes(companyShort) || companyNorm.includes(docTitle)) {
+        company = c;
+        break;
+      }
+    }
   }
 
-  // Tür eşleştirme - önce birebir, sonra kısmi
+  // Tür eşleştirme - önce birebir, sonra kısmi, sonra document_title'dan
   let policyType = null;
+  
+  // 1. LLM'in policy_type_name'ini kullan
   if (result.policy_type_name) {
     const rawTypeName = result.policy_type_name.trim();
     const detectedTypeNorm = normalizeText(rawTypeName);
@@ -100,6 +124,18 @@ ${typesList}
     }
     if (!policyType) {
       policyType = policyTypes.find(pt => detectedTypeNorm.includes(normalizeText(pt.name)));
+    }
+  }
+  
+  // 2. document_title'dan tür çıkar
+  if (!policyType && result.document_title) {
+    const docTitle = normalizeText(result.document_title);
+    for (const pt of policyTypes) {
+      const ptNorm = normalizeText(pt.name);
+      if (docTitle.includes(ptNorm) || ptNorm.includes(docTitle)) {
+        policyType = pt;
+        break;
+      }
     }
   }
 

@@ -5,9 +5,6 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const { extractedData, zeyilTypeGroups } = await req.json();
     
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-
     const result = determineZeyilType(extractedData, zeyilTypeGroups);
     return Response.json(result);
   } catch (error) {

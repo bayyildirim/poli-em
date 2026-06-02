@@ -43,6 +43,54 @@ export default function Maintenance() {
     }
   }, [zeyilProgress]);
 
+  useEffect(() => {
+    const savedProgress = localStorage.getItem('zeyilProgress');
+    if (savedProgress && !assigningZeyilTypes) {
+      const progress = JSON.parse(savedProgress);
+      if (!progress.done && progress._pending_ids?.length > 0) {
+        setAssigningZeyilTypes(true);
+        setZeyilProgress(progress);
+        continueZeyilAssignment(progress);
+      }
+    }
+  }, []);
+
+  const continueZeyilAssignment = async (progress) => {
+    try {
+      let data = progress;
+      let totalUpdated = progress.updated || 0;
+
+      while (!data.done && data._pending_ids?.length > 0) {
+        const res = await base44.functions.invoke('autoAssignZeyilTypesByPremium', {
+          batch_size: 100,
+          _pending_ids: data._pending_ids,
+          _total: data.total || 0
+        });
+        data = res.data;
+        totalUpdated += data.updated || 0;
+        const newProgress = {
+          total: data.total || 0,
+          processed: (progress.processed || 0) + (data.processed || 0),
+          updated: totalUpdated,
+          _pending_ids: data._pending_ids,
+          done: data.done
+        };
+        setZeyilProgress(newProgress);
+        progress = newProgress;
+      }
+
+      toast.success(`Tamamlandı! ${totalUpdated} zeyil kaydı güncellendi. ${data.errors || 0} hata.`);
+      setZeyilProgress(null);
+      localStorage.removeItem('zeyilProgress');
+      setAssigningZeyilTypes(false);
+    } catch (e) {
+      toast.error('Zeyil türü atama hatası: ' + (e?.message || 'Bilinmeyen hata'));
+      setZeyilProgress(null);
+      localStorage.removeItem('zeyilProgress');
+      setAssigningZeyilTypes(false);
+    }
+  };
+
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
   const { data: records = [] } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords(), staleTime: 0, refetchOnMount: 'always' });

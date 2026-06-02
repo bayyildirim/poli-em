@@ -72,13 +72,29 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
   });
 
   const fieldList = missingFields.map(f => `- ${f.label}: ${f.extraction_hint}`).join('\n');
-  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ARA VE ÇIKAR:\n\n${fieldList}\n\nKURALLAR:\n- Tarihler: YYYY-MM-DD formatı\n- Para: sadece rakam ve nokta (örn: 1500.50)\n- Plaka: BÜYÜK harfler, boş yok\n- Bulamazsan null yaz\n- Türkçe karakterleri düzelt\n${aiPrompt ? '\nÖZEL TALIMAT: ' + aiPrompt : ''}\n\nSonuç: sadece JSON`;
+  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ARA VE ÇIKAR:\n\n${fieldList}\n\nKURALLAR:\n- Tarihler: YYYY-MM-DD formatı\n- Para: sadece rakam ve nokta (örn: 1500.50, 0.00)\n- Plaka: BÜYÜK harfler (örn: 34ABC123)\n- Bulamazsan null yaz\n- Türkçe karakterleri düzelt\n- Boş string veya undefined yaz: null\n${aiPrompt ? '\nÖZEL TALIMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON nesne`;
+
+  // Build comprehensive schema for all fields
+  const schemaProps = {};
+  missingFields.forEach(f => {
+    if (f.type === 'currency' || f.type === 'number') {
+      schemaProps[f.key] = { type: 'number', description: f.label };
+    } else if (f.type === 'date') {
+      schemaProps[f.key] = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: f.label };
+    } else {
+      schemaProps[f.key] = { type: 'string', description: f.label };
+    }
+  });
 
   const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
     prompt,
     file_urls: [fileUrl],
-    model: 'gemini_3_flash',
-    response_json_schema: { type: 'object', properties: fieldProps }
+    model: 'gpt_5_4',
+    response_json_schema: { 
+      type: 'object', 
+      properties: schemaProps,
+      required: []
+    }
   });
 
   // Zeyil türü eşleştirme

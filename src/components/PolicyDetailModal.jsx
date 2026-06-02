@@ -695,10 +695,12 @@ Sadece JSON döndür.`,
         extracted_data: newData,
         ai_prompt: newPrompt,
         document_type: docType,
-        zeyil_type: record.zeyil_type || null
+        zeyil_type: record.zeyil_type || null,
+        extraction_status: 'completed',
+        extraction_error: null
       });
 
-      setRecord(prev => ({ ...prev, extracted_data: newData, ai_prompt: newPrompt, document_type: docType }));
+      setRecord(prev => ({ ...prev, extracted_data: newData, ai_prompt: newPrompt, document_type: docType, extraction_status: 'completed', extraction_error: null }));
       setEditingField(null);
 
       toast.success('Tüm değişiklikler kaydedildi');

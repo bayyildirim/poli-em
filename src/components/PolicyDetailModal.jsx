@@ -534,6 +534,18 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         : targetRecord;
 
       if (res.data?.success || res.data?.skipped) {
+        // Zeyil belgesi ise zeyil kategorisini (plus/minus/zero) otomatik belirle
+        const VALID_ZEYIL_CATS = ['plus', 'minus', 'zero'];
+        const freshRecord = (await entityAPI.filter({ id: currentRecordId }, null, 1))?.[0];
+        const isZeyilDoc = freshRecord?.document_type === 'Zeyil';
+        const needsCategory = isZeyilDoc && !VALID_ZEYIL_CATS.includes(freshRecord?.zeyil_type);
+        if (needsCategory) {
+          try {
+            const detectRes = await base44.functions.invoke('autoDetectZeyilCategory', { record_id: currentRecordId });
+            if (detectRes.data?.success) toast.success(`Zeyil kategorisi: ${detectRes.data.new}`);
+          } catch (e) { console.error('Zeyil category detection failed:', e); }
+        }
+
         if (onRefresh) await onRefresh();
         const updatedRecords = await entityAPI.filter({ id: currentRecordId }, null, 1);
         if (updatedRecords && updatedRecords.length > 0 && (!templateUsesLinkedRecord || !isTemplateMode)) {
@@ -644,6 +656,18 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         : targetRecord;
 
       if (res.data?.success || res.data?.skipped) {
+        // Zeyil belgesi ise zeyil kategorisini (plus/minus/zero) otomatik belirle
+        const VALID_ZEYIL_CATS2 = ['plus', 'minus', 'zero'];
+        const freshRecord2 = (await entityAPI.filter({ id: currentRecordId }, null, 1))?.[0];
+        const isZeyilDoc2 = freshRecord2?.document_type === 'Zeyil';
+        const needsCategory2 = isZeyilDoc2 && !VALID_ZEYIL_CATS2.includes(freshRecord2?.zeyil_type);
+        if (needsCategory2) {
+          try {
+            const detectRes2 = await base44.functions.invoke('autoDetectZeyilCategory', { record_id: currentRecordId });
+            if (detectRes2.data?.success) toast.success(`Zeyil kategorisi: ${detectRes2.data.new}`);
+          } catch (e) { console.error('Zeyil category detection failed:', e); }
+        }
+
         if (onRefresh) await onRefresh();
         const updatedRecords = await entityAPI.filter({ id: currentRecordId }, null, 1);
         if (updatedRecords && updatedRecords.length > 0 && (!templateUsesLinkedRecord || !isTemplateMode)) {
@@ -1196,9 +1220,9 @@ Sadece JSON döndür.`,
       return 'bg-orange-50/70 border-orange-200/60 hover:border-orange-300 text-orange-950';
     }
     if (key === 'zeyil' && record.document_type === 'Zeyil') {
-      const zt = (record.zeyil_type || '').trim().toLocaleLowerCase('tr-TR');
-      // Zeyil türü boş veya sadece genel "Zeyil" ise eksik olarak işaretle
-      if (!zt || zt === 'zeyil') {
+      const zt = (record.zeyil_type || '').trim();
+      // Zeyil türü boş, genel "Zeyil" veya plus/minus/zero değilse eksik olarak işaretle
+      if (!zt || zt.toLocaleLowerCase('tr-TR') === 'zeyil' || !['plus', 'minus', 'zero'].includes(zt)) {
         return 'bg-orange-50/70 border-orange-200/60 hover:border-orange-300 text-orange-950';
       }
     }

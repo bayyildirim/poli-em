@@ -221,68 +221,12 @@ const getExistingFieldValue = (data = {}, key) => {
   return undefined;
 };
 
-// Bozuk Türkçe karakterleri düzelt
 const fixTurkishEncoding = (value) => {
   if (!value || typeof value !== 'string') return value;
-  // Common mojibake patterns for Turkish characters in PDF extraction
-  const replacements = [
-    // Ş → various broken forms
-    [/Åž/g, 'Ş'], [/Å\u009f/g, 'ş'], [/Å\u0178/g, 'Ş'],
-    [/ÅŸ/g, 'ş'], [/Å\u0178/g, 'Ş'],
-    // Ğ → various broken forms  
-    [/Äž/g, 'Ğ'], [/ÄŸ/g, 'ğ'], [/Ä\u009e/g, 'Ğ'], [/Ä\u009f/g, 'ğ'],
-    // Ü → various broken forms
-    [/Ãœ/g, 'Ü'], [/Ã¼/g, 'ü'], [/Ã\u009c/g, 'Ü'],
-    // Ö → various broken forms
-    [/Ã–/g, 'Ö'], [/Ã¶/g, 'ö'], [/Ã\u0096/g, 'Ö'],
-    // İ → various broken forms
-    [/Ä°/g, 'İ'], [/Ä\u00b0/g, 'İ'],
-    // ı → various broken forms
-    [/Ä±/g, 'ı'], [/Ä\u00b1/g, 'ı'],
-    // Ç → various broken forms
-    [/Ã‡/g, 'Ç'], [/Ã§/g, 'ç'], [/Ã\u0087/g, 'Ç'],
-    [/\x07/g, 'Ç'], // \u0007 (BEL) character often replaces Ç in some PDFs
-    [/\u0007/g, 'Ç'],
-    // Additional common double-encoding patterns
-    [/Ã¶/g, 'ö'], [/Ã¼/g, 'ü'], [/Ã§/g, 'ç'],
-    // Ö as single replacement char
-    [/Ã–/g, 'Ö'],
-    // Ğ replacing missing letters in "GENİŞLETİLMİŞ"
-    [/GENIÖLETİLMİÖ/g, 'GENİŞLETİLMİŞ'],
-    [/GEN[Iİ]ÖLET[Iİ]LM[Iİ]Ö/gi, 'GENİŞLETİLMİŞ'],
-    [/GEN[Iİ]OLET[Iİ]LM[Iİ]O/gi, 'GENİŞLETİLMİŞ'],
-    // Fallback: Ö sometimes shows as single char replacements
-    [/\u0130/g, 'İ'], // already correct but ensure
-    // Specific insurance words where Ç is replaced by space, bar or weird chars
-    [/ARA\s+LAR/g, 'ARAÇLAR'],
-    [/ARA\|LAR/g, 'ARAÇLAR'],
-    [/ARA\u0000LAR/g, 'ARAÇLAR'],
-    [/ARA\[\]LAR/g, 'ARAÇLAR'],
-    [/POLİ\s+ESİ/g, 'POLİÇESİ'],
-    [/POLİ\|ESİ/g, 'POLİÇESİ'],
-    [/POLİ\u0000ESİ/g, 'POLİÇESİ'],
-    [/POLİ\[\]ESİ/g, 'POLİÇESİ'],
-    [/POLI\s+ESI/g, 'POLİÇESİ'],
-    [/ARA\s+LARI/g, 'ARAÇLARI'],
-    [/ARA\|LARI/g, 'ARAÇLARI'],
-    [/ARA\u0000LARI/g, 'ARAÇLARI'],
-    [/ARA\[\]LARI/g, 'ARAÇLARI'],
-    // Common mangled words in some specific PDFs (Ş->R, Ğ->E, Ü/Ç->space)
-    [/Y[İiIı]E[iIı]T/g, 'YİĞİT'],
-    [/deei[ŘřŔŕR]ikliei/g, 'değişikliği'],
-    [/Poli\s+ede/g, 'Poliçede'],
-    [/poli\s+ede/g, 'poliçede'],
-    [/y\s+r\s+rl\s+k/g, 'yürürlük'],
-    [/g\s+ncellenmi/g, 'güncellenmi'],
-    [/belirtilmemi[ŘřŔŕR]tir/g, 'belirtilmemiştir'],
-    [/AV[ŘřŔŕR]AR/g, 'AVŞAR'],
-    [/[ŘŔ]/g, 'Ş'], [/[řŕ]/g, 'ş'],
-  ];
-  let result = value;
-  for (const [pattern, replacement] of replacements) {
-    result = result.replace(pattern, replacement);
-  }
-  return result;
+  const r = value;
+  const reps = [[/Åž/g,'Ş'],[/Å\u009f/g,'ş'],[/Äž/g,'Ğ'],[/ÄŸ/g,'ğ'],[/Ãœ/g,'Ü'],[/Ã¼/g,'ü'],[/Ã–/g,'Ö'],[/Ã¶/g,'ö'],[/Ä°/g,'İ'],[/Ä±/g,'ı'],[/Ã‡/g,'Ç'],[/Ã§/g,'ç'],[/\x07/g,'Ç'],[/GENIÖLETİLMİÖ/g,'GENİŞLETİLMİŞ'],[/GEN[Iİ]ÖLET[Iİ]LM[Iİ]Ö/gi,'GENİŞLETİLMİŞ'],[/ARA\s+LAR/g,'ARAÇLAR'],[/ARA\|LAR/g,'ARAÇLAR'],[/ARA\u0000LAR/g,'ARAÇLAR'],[/POLİ\s+ESİ/g,'POLİÇESİ'],[/POLİ\|ESİ/g,'POLİÇESİ'],[/POLİ\u0000ESİ/g,'POLİÇESİ'],[/POLI\s+ESI/g,'POLİÇESİ'],[/ARA\s+LARI/g,'ARAÇLARI'],[/Y[İiIı]E[iIı]T/g,'YİĞİT'],[/deei[ŘřŔŕR]ikliei/g,'değişikliği'],[/Poli\s+ede/g,'Poliçede'],[/poli\s+ede/g,'poliçede'],[/y\s+r\s+rl\s+k/g,'yürürlük'],[/g\s+ncellenmi/g,'güncellenmi'],[/belirtilmemi[ŘřŔŕR]tir/g,'belirtilmemiştir'],[/AV[ŘřŔŕR]AR/g,'AVŞAR'],[/[ŘŔ]/g,'Ş'],[/[řŕ]/g,'ş']];
+  for (const [p, t] of reps) r = r.replace(p, t);
+  return r;
 };
 
 const fixTurkishEncodingDeep = (obj) => {
@@ -1952,11 +1896,25 @@ Kurallar:
     };
     if (statusInfo.used_template_number) updateFinalPayload.used_template_number = statusInfo.used_template_number;
 
-    await base44.asServiceRole.entities.PolicyRecord.update(record_id, updateFinalPayload);
+    // Zeyil belgesi ama zeyil_type boş/geçersizse prim değerine göre otomatik hesapla
+    if (derivedDocumentType === 'Zeyil' && (!derivedZeyilType || !['plus', 'minus', 'zero'].includes(derivedZeyilType))) {
+      try {
+        let total = 0, hasVal = false;
+        for (const k of ['prim', 'brüt_prim', 'prim_tutarı']) {
+          const v = normalizedData[k];
+          if (v != null && v !== '' && !isNaN(parseFloat(v))) { total += parseFloat(v); hasVal = true; }
+        }
+        if (hasVal) {
+          const fullText = JSON.stringify(normalizedData).toLocaleLowerCase('tr-TR');
+          if ((fullText.includes('iade') || fullText.includes('iptal')) && total > 0) total = -Math.abs(total);
+          updateFinalPayload.zeyil_type = total === 0 ? 'zero' : total < 0 ? 'minus' : 'plus';
+          console.log(`[ZEYIL_TYPE AUTO] ${updateFinalPayload.zeyil_type} (prim: ${total})`);
+        }
+      } catch (e) { console.warn('[ZEYIL_TYPE AUTO] Failed:', e.message); }
+    }
 
-    // Duplicate kontrolü: aynı poliçe no + zeyil no + şirket kombinasyonu
-    const branchIdForDupCheck = record.branch_id;
-    await removeDuplicateByPolicyNo(base44, record_id, normalizedData, branchIdForDupCheck, finalCompanyId);
+    await base44.asServiceRole.entities.PolicyRecord.update(record_id, updateFinalPayload);
+    await removeDuplicateByPolicyNo(base44, record_id, normalizedData, record.branch_id, finalCompanyId);
 
     await processNextPendingRecord(base44, record_id);
 

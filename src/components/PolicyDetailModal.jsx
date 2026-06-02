@@ -1599,31 +1599,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   )}
                 </div>
 
-                {/* Canonical İsimler Seçici (Seçili Kategoriye Göre) */}
-                {record.zeyil_type && ['plus', 'minus', 'zero'].includes(record.zeyil_type) && (
-                  <div className="mb-3 p-2 bg-slate-50 rounded-lg border border-slate-200">
-                    <p className="text-[10px] font-semibold text-slate-600 mb-2 uppercase">Canonical Türler</p>
-                    <div className="space-y-1 max-h-32 overflow-y-auto">
-                      {(() => {
-                        const categoryData = zeyilTypes?.[record.zeyil_type] || { canonical_names: {} };
-                        const canonicals = Object.keys(categoryData.canonical_names || {});
-                        if (canonicals.length === 0) {
-                          return <p className="text-[10px] text-slate-400 italic">Henüz tür eklenmemiş</p>;
-                        }
-                        return canonicals.sort((a, b) => a.localeCompare(b, 'tr')).map((canonical) => (
-                          <button
-                            key={canonical}
-                            type="button"
-                            onClick={() => handleSaveZeyilCategory(record.zeyil_type, canonical)}
-                            className={`block w-full text-left text-[11px] px-2 py-1 rounded transition-colors ${record.extracted_data?.police_zeyil_adi === canonical ? 'bg-primary/20 text-primary font-medium' : 'hover:bg-slate-200'}`}
-                          >
-                            {canonical}
-                          </button>
-                        ));
-                      })()}
-                    </div>
-                  </div>
-                )}
+
 
                 {/* Alt Zeyil Türü (PDF'den çıkarılan asıl ad) */}
                 {record.extracted_data?.police_zeyil_adi && (

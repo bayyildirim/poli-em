@@ -22,6 +22,7 @@ import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
 import DuplicateCleanupModal from '@/components/policies/DuplicateCleanupModal';
 import DuplicateRecordsPanel from '@/components/policies/DuplicateRecordsPanel';
+import PaginationBar from '@/components/policies/PaginationBar';
 
 import { DEFAULT_COLUMN_GROUPS, DEFAULT_VISIBLE_COLUMNS } from '@/lib/policiesConfig';
 
@@ -209,7 +210,13 @@ export default function Policies() {
       if (event.type === 'create') {
         setRecords(prev => [event.data, ...prev]);
       } else if (event.type === 'update') {
-        setRecords(prev => prev.map(r => r.id === event.id ? { ...r, ...event.data } : r));
+        setRecords(prev => prev.map(r => {
+          if (r.id !== event.id) return r;
+          const d = event.data;
+          // processing'e geçen kayıtta extracted_data sıfırlanmışsa mevcut veriyi koru (UI'da boş gösterme)
+          const keep = d.extraction_status === 'processing' && (!d.extracted_data || !Object.keys(d.extracted_data).length) && r.extracted_data && Object.keys(r.extracted_data).length > 0;
+          return keep ? { ...r, ...d, extracted_data: r.extracted_data } : { ...r, ...d };
+        }));
       } else if (event.type === 'delete') {
         setRecords(prev => prev.filter(r => r.id !== event.id));
       }
@@ -1483,77 +1490,7 @@ export default function Policies() {
       {/* Table */}
       <Card className="border-0 shadow-sm overflow-hidden flex flex-col">
         {/* Pagination (Top) */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-muted/10">
-            <div className="text-xs text-muted-foreground">
-              Toplam <span className="font-medium text-foreground">{allFilteredAndSorted.length}</span> kayıttan <span className="font-medium text-foreground">{startIndex + 1}-{Math.min(endIndex, allFilteredAndSorted.length)}</span> arası
-            </div>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setCurrentPage(1)}
-                disabled={currentPage === 1}
-              >
-                <ChevronsLeft className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              
-              <div className="flex items-center gap-1 mx-2">
-                {(() => {
-                  let pages = [];
-                  let start = Math.max(1, currentPage - 2);
-                  let end = Math.min(totalPages, start + 4);
-                  if (end - start < 4) {
-                    start = Math.max(1, end - 4);
-                  }
-                  for (let i = start; i <= end; i++) {
-                    pages.push(
-                      <Button
-                        key={i}
-                        variant={currentPage === i ? "default" : "outline"}
-                        size="icon"
-                        className={`h-8 w-8 text-xs ${currentPage === i ? '' : 'text-muted-foreground'}`}
-                        onClick={() => setCurrentPage(i)}
-                      >
-                        {i}
-                      </Button>
-                    );
-                  }
-                  return pages;
-                })()}
-              </div>
-
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setCurrentPage(totalPages)}
-                disabled={currentPage === totalPages}
-              >
-                <ChevronsRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        )}
+        <PaginationBar currentPage={currentPage} totalPages={totalPages} totalCount={allFilteredAndSorted.length} startIndex={startIndex} endIndex={endIndex} onPageChange={setCurrentPage} />
 
         {/* Mobile card view */}
         <div className="md:hidden p-2 space-y-2">
@@ -1878,78 +1815,8 @@ export default function Policies() {
           </table>
         </div>
         
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-border/50 bg-muted/10">
-            <div className="text-xs text-muted-foreground">
-              Toplam <span className="font-medium text-foreground">{allFilteredAndSorted.length}</span> kayıttan <span className="font-medium text-foreground">{startIndex + 1}-{Math.min(endIndex, allFilteredAndSorted.length)}</span> arası
-            </div>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setCurrentPage(1)}
-                disabled={currentPage === 1}
-              >
-                <ChevronsLeft className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              
-              <div className="flex items-center gap-1 mx-2">
-                {(() => {
-                  let pages = [];
-                  let start = Math.max(1, currentPage - 2);
-                  let end = Math.min(totalPages, start + 4);
-                  if (end - start < 4) {
-                    start = Math.max(1, end - 4);
-                  }
-                  for (let i = start; i <= end; i++) {
-                    pages.push(
-                      <Button
-                        key={i}
-                        variant={currentPage === i ? "default" : "outline"}
-                        size="icon"
-                        className={`h-8 w-8 text-xs ${currentPage === i ? '' : 'text-muted-foreground'}`}
-                        onClick={() => setCurrentPage(i)}
-                      >
-                        {i}
-                      </Button>
-                    );
-                  }
-                  return pages;
-                })()}
-              </div>
-
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setCurrentPage(totalPages)}
-                disabled={currentPage === totalPages}
-              >
-                <ChevronsRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        )}
+        {/* Pagination (Bottom) */}
+        <PaginationBar currentPage={currentPage} totalPages={totalPages} totalCount={allFilteredAndSorted.length} startIndex={startIndex} endIndex={endIndex} onPageChange={setCurrentPage} />
       </Card>
 
       {selectedRecord && (

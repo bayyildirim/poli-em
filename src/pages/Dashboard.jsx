@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
-import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight, LayoutTemplate, BadgeEuro, Copy, Download } from 'lucide-react';
+import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight, BadgeEuro, Copy, Download } from 'lucide-react';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -77,9 +77,6 @@ export default function Dashboard() {
   const [showDiskDuplicates, setShowDiskDuplicates] = useState(false);
   const [diskDuplicates, setDiskDuplicates] = useState(null);
   const [loadingDiskDuplicates, setLoadingDiskDuplicates] = useState(false);
-  const [showTemplateValidation, setShowTemplateValidation] = useState(false);
-  const [templateValidation, setTemplateValidation] = useState(null);
-  const [loadingTemplateValidation, setLoadingTemplateValidation] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
 
@@ -203,19 +200,6 @@ export default function Dashboard() {
       toast.error('Disk tekrarı tespiti başarısız: ' + (e?.message || 'Bilinmeyen hata'));
     } finally {
       setLoadingDiskDuplicates(false);
-    }
-  };
-
-  const handleValidateTemplateUsage = async () => {
-    setLoadingTemplateValidation(true);
-    try {
-      const res = await base44.functions.invoke('validateTemplateUsageByDescription', {});
-      setTemplateValidation(res.data);
-      setShowTemplateValidation(true);
-    } catch (e) {
-      toast.error('Şablon tutarlılığı kontrolü başarısız: ' + (e?.message || 'Bilinmeyen hata'));
-    } finally {
-      setLoadingTemplateValidation(false);
     }
   };
 
@@ -372,7 +356,6 @@ export default function Dashboard() {
   const completedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'completed'), [filteredRecords]);
   const pendingRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing'), [filteredRecords]);
   const failedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'failed'), [filteredRecords]);
-  const pendingTemplateRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'pending_template'), [filteredRecords]);
   
   // Calculate total premium from filtered completed records (TRY equivalent)
   const totalPremium = useMemo(() => {
@@ -790,92 +773,6 @@ export default function Dashboard() {
          </DialogContent>
        </Dialog>
 
-       {/* Şablon Tutarlılığı Modali */}
-       <Dialog open={showTemplateValidation} onOpenChange={setShowTemplateValidation}>
-         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-           <DialogHeader>
-             <DialogTitle className="flex items-center gap-2">
-               <AlertCircle className="w-5 h-5 text-indigo-600" />
-               Şablon Tutarlılığı Kontrolü
-             </DialogTitle>
-           </DialogHeader>
-           {loadingTemplateValidation ? (
-             <div className="flex flex-col items-center justify-center py-12 gap-3">
-               <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
-               <p className="text-sm text-muted-foreground">Şablon tutarlılığı kontrol ediliyor...</p>
-             </div>
-           ) : templateValidation ? (
-             <div className="space-y-4">
-               <div className="grid grid-cols-2 gap-4 p-3 bg-muted rounded-lg">
-                 <div>
-                   <p className="text-xs text-muted-foreground">Toplam Kayıt</p>
-                   <p className="text-2xl font-bold">{templateValidation.total_records}</p>
-                 </div>
-                 <div>
-                   <p className="text-xs text-muted-foreground">Sorunlu Grup</p>
-                   <p className="text-2xl font-bold text-red-600">{templateValidation.issue_count}</p>
-                 </div>
-               </div>
-
-               {templateValidation.issue_count === 0 ? (
-                 <p className="text-center text-green-600 font-medium py-8">✓ Tüm şablonlar tutarlı görünüyor</p>
-               ) : (
-                 <div className="space-y-3 max-h-96 overflow-y-auto">
-                   {templateValidation.issues?.map((issue, idx) => (
-                     <div key={idx} className="border border-indigo-100 rounded-lg p-4 bg-indigo-50/30 space-y-3">
-                       <div className="flex items-start justify-between">
-                         <div>
-                           <p className="font-semibold text-sm">{issue.company_name}</p>
-                           <p className="text-xs text-muted-foreground mt-1">{issue.record_count} kayıt</p>
-                         </div>
-                         <div className="text-right">
-                           <p className="text-xs text-muted-foreground mb-1">Kullanılan şablonlar:</p>
-                           <div className="flex flex-wrap gap-1.5 justify-end">
-                             {issue.templates.map(t => (
-                               <span key={t} className="px-2 py-0.5 bg-red-100 text-red-700 rounded font-mono text-[11px] font-semibold">{t}</span>
-                             ))}
-                           </div>
-                         </div>
-                       </div>
-                       <div className="p-3 bg-white rounded border border-indigo-100">
-                         <p className="text-xs text-muted-foreground mb-2 font-semibold">AÇIKLAMA / TANIMLANAN BÖLGE:</p>
-                         <p className="text-sm font-medium text-foreground break-words">{issue.description}</p>
-                       </div>
-                       <div className="space-y-1 pt-2 border-t border-indigo-100">
-                         <p className="text-xs text-muted-foreground font-semibold">Etkilenen Kayıtlar (Farklı Şablonlar):</p>
-                         {issue.records.map((rec, recIdx) => (
-                           <button
-                             key={recIdx}
-                             type="button"
-                             onClick={async (e) => {
-                               e.preventDefault();
-                               try {
-                                 const fullRecord = await base44.entities.PolicyRecord.filter({ id: rec.id }, null, 1);
-                                 if (fullRecord?.length > 0) {
-                                   setSelectedRecord(fullRecord[0]);
-                                   setShowPolicyModal(true);
-                                 }
-                               } catch (error) {
-                                 console.error('Kayıt açılamadı:', error);
-                                 toast.error('Kayıt açılamadı');
-                               }
-                             }}
-                             className="w-full text-left text-xs p-2 bg-white hover:bg-indigo-50 rounded border border-indigo-50 hover:border-indigo-200 transition-colors cursor-pointer"
-                           >
-                             <p className="font-medium text-foreground">{rec.file_name}</p>
-                             <p className="text-muted-foreground">{rec.branch_name} • <span className="font-mono font-semibold">{rec.used_template_number}</span></p>
-                           </button>
-                         ))}
-                       </div>
-                     </div>
-                   ))}
-                 </div>
-               )}
-             </div>
-           ) : null}
-         </DialogContent>
-       </Dialog>
-
        {/* Disk Tekrarları Modali */}
        <Dialog open={showDiskDuplicates} onOpenChange={setShowDiskDuplicates}>
          <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
@@ -1142,20 +1039,7 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm overflow-hidden">
-          <CardContent className="p-3 md:p-5 relative">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-violet-400 to-purple-500" />
-            <div className="flex items-start justify-between pt-1">
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Şablon</p>
-                 <div className="text-xl md:text-3xl font-extrabold text-purple-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(pendingTemplateRecords.length.toLocaleString('tr-TR'))}</div>
-              </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-purple-50 flex items-center justify-center">
-                <LayoutTemplate className="w-4 h-4 md:w-5 md:h-5 text-purple-500" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+
       </div>
 
       {/* Son Eklenen Poliçeler - desktop */}

@@ -73,6 +73,14 @@ Deno.serve(async (req) => {
       zeyilTypeGroups
     }));
 
+    if (!extractionResult || !extractionResult.extracted_data) {
+      await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+        extraction_status: 'failed',
+        extraction_error: 'Alanlar çıkarılamadı'
+      }));
+      return Response.json({ error: 'Veri çıkarma başarısız' }, { status: 500 });
+    }
+
     const extractedData = extractionResult.extracted_data;
     const documentTitle = extractedData.description || null;
 

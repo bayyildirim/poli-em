@@ -180,8 +180,25 @@ function determineZeyilType(extractedData, zeyilTypeGroups = {}) {
       }
     }
     
-    // Prim değerine göre plus/minus/zero
-    const totalPrim = parseFloat(extractedData.brüt_prim || extractedData.prim || 0);
+    // Prim değerine göre plus/minus/zero - geniş alan listesi
+    const primFieldKeys = [
+      'brüt_prim', 'brut_prim', 'prim', 'prim_tutarı', 'prim_tutari',
+      'net_prim', 'zeyil_prim', 'zeyil_poliçe_primi', 'zeyil_police_primi', 'toplam_prim'
+    ];
+    let totalPrimVal = null;
+    for (const k of primFieldKeys) {
+      const v = extractedData[k];
+      if (v != null && v !== '' && v !== 'NULL') {
+        const parsed = parseFloat(String(v).replace(/,/g, '.').replace(/[^0-9.\-]/g, ''));
+        if (!isNaN(parsed)) { totalPrimVal = parsed; break; }
+      }
+    }
+    // Prim bulunamadıysa metin içi sıfır prim desenlerine bak
+    if (totalPrimVal === null) {
+      const ft = JSON.stringify(extractedData).toLocaleLowerCase('tr-TR');
+      if (/pirimsiz|prim yok|bedel değişiklik|bedel degisiklik|sadece bilgi/.test(ft)) totalPrimVal = 0;
+    }
+    const totalPrim = totalPrimVal ?? 0;
     zeyil_type = totalPrim === 0 ? 'zero' : totalPrim < 0 ? 'minus' : 'plus';
   }
 
@@ -295,7 +312,16 @@ Deno.serve(async (req) => {
                          fullText.includes('tenzil') || fullText.includes('satis') ||
                          fullText.includes('satış') || fullText.includes('pirimsiz');
     
-    const totalPrim = parseFloat(extractedData.brüt_prim || extractedData.prim || 0);
+    const _primKeys = ['brüt_prim', 'brut_prim', 'prim', 'prim_tutarı', 'prim_tutari', 'net_prim', 'zeyil_prim', 'zeyil_poliçe_primi', 'zeyil_police_primi', 'toplam_prim'];
+    let _primVal = null;
+    for (const k of _primKeys) {
+      const v = extractedData[k];
+      if (v != null && v !== '' && v !== 'NULL') {
+        const p = parseFloat(String(v).replace(/,/g, '.').replace(/[^0-9.\-]/g, ''));
+        if (!isNaN(p)) { _primVal = p; break; }
+      }
+    }
+    const totalPrim = _primVal ?? 0;
     const isNegativePrim = totalPrim < 0;
     
     // İptal/iade belgesi veya negatif prim → Zeyil olarak işaretle

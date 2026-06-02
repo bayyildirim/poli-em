@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import AiInsightsPanel from '@/components/AiInsightsPanel';
 import { useExtractionPolling } from '@/hooks/useExtractionPolling';
 
-export default function PolicyDetailModal({ record: initialRecord, isTemplateMode = false, onClose, onRefresh }) {
+export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], typeGroups = {}, globalMainTypes = [], isTemplateMode = false, hideEditableFields = false, onClose, onRefresh }) {
   const entityAPI = isTemplateMode ? base44.entities.PolicyTemplate : base44.entities.PolicyRecord;
   const [record, setRecord] = useState(initialRecord);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -135,13 +135,36 @@ export default function PolicyDetailModal({ record: initialRecord, isTemplateMod
             {/* Çıkarılan Veriler - TÜMÜ */}
             <div className="space-y-2">
               <h3 className="font-semibold text-sm">Çıkarılan Veriler</h3>
-              <div className="grid grid-cols-2 gap-2 max-h-[400px] overflow-y-auto">
-                {Object.entries(record.extracted_data || {}).filter(([k]) => !k.startsWith('_')).map(([key, value]) => (
-                  <div key={key} className="p-2.5 border rounded bg-card hover:bg-muted/50 transition-colors">
-                    <div className="text-[10px] text-muted-foreground uppercase font-semibold">{key}</div>
-                    <div className="font-medium text-sm break-words mt-1">{String(value)}</div>
+              <div className="space-y-4">
+                {/* Temel Alanlar */}
+                <div>
+                  <h4 className="text-xs font-semibold text-muted-foreground uppercase mb-2">Temel Bilgiler</h4>
+                  <div className="grid grid-cols-2 gap-2">
+                    {['tanzim_tarihi', 'başlangıç_tarihi', 'baslangic_tarihi', 'bitis_tarihi', 'bitiş_tarihi', 'adi_soyadi', 'sigortali_adi', 'ad_soyad', 'plaka', 'arac_plaka', 'police_no', 'policeno', 'yenileme_no', 'zeyil_no', 'ürün_no', 'brüt_prim', 'bürüt_prim', 'prim_tutari', 'prim_tutarı', 'para_birimi', 'kur'].map(key => {
+                      const value = record.extracted_data?.[key];
+                      if (value === undefined || value === null) return null;
+                      return (
+                        <div key={key} className="p-2.5 border rounded bg-card">
+                          <div className="text-[10px] text-muted-foreground uppercase font-semibold">{key}</div>
+                          <div className="font-medium text-sm break-words mt-1">{String(value)}</div>
+                        </div>
+                      );
+                    })}
                   </div>
-                ))}
+                </div>
+
+                {/* Diğer Tüm Alanlar */}
+                <div>
+                  <h4 className="text-xs font-semibold text-muted-foreground uppercase mb-2">Diğer Alanlar</h4>
+                  <div className="grid grid-cols-2 gap-2 max-h-[300px] overflow-y-auto">
+                    {Object.entries(record.extracted_data || {}).filter(([k]) => !k.startsWith('_') && !['tanzim_tarihi', 'başlangıç_tarihi', 'baslangic_tarihi', 'bitis_tarihi', 'bitiş_tarihi', 'adi_soyadi', 'sigortali_adi', 'ad_soyad', 'plaka', 'arac_plaka', 'police_no', 'policeno', 'yenileme_no', 'zeyil_no', 'ürün_no', 'brüt_prim', 'bürüt_prim', 'prim_tutari', 'prim_tutarı', 'para_birimi', 'kur'].includes(k)).map(([key, value]) => (
+                      <div key={key} className="p-2.5 border rounded bg-card hover:bg-muted/50 transition-colors">
+                        <div className="text-[10px] text-muted-foreground uppercase font-semibold">{key}</div>
+                        <div className="font-medium text-sm break-words mt-1">{String(value)}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
 

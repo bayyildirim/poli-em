@@ -23,10 +23,15 @@ export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, 
   // Bugün oluşturulan kayıtları yükle
   useEffect(() => {
     const load = async () => {
-      const all = await base44.entities.PolicyRecord.list('-created_date', 200);
-      const filtered = all.filter(r => isCreatedToday(r.created_date));
-      setRecords(filtered);
-      setInitialLoaded(true);
+      try {
+        const all = await base44.entities.PolicyRecord.list('-created_date', 200);
+        const filtered = all.filter(r => isCreatedToday(r.created_date));
+        setRecords(filtered);
+        setInitialLoaded(true);
+      } catch (e) {
+        console.error('RecentPolicies load error:', e);
+        setInitialLoaded(true);
+      }
     };
     load();
   }, []);

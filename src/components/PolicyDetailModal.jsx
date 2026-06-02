@@ -519,11 +519,13 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const targetFileUrl = targetRecord?.file_url || currentRecordFileUrl;
       const templateUsesLinkedRecord = isTemplateMode && Boolean(targetRecord?.id && targetRecord.id !== currentRecordId);
 
+      const enhancedPrompt = aiPrompt.trim() || `Zeyil primini belirlerken dikkat et: Net Prim = 0.00 ise "Pirimsiz", negatif ise "Eksi Primli", pozitif ise "Artı Primli" olarak kategorize et.`;
+
       const res = await base44.functions.invoke('extractPdfData', {
         record_id: targetRecordId,
         file_url: targetFileUrl,
         force_extract: false,
-        ai_prompt: aiPrompt.trim() || undefined,
+        ai_prompt: enhancedPrompt,
         police_zeyil_adi: zeyilValue.trim() || undefined
       });
 
@@ -626,12 +628,14 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const targetFileUrl = targetRecord?.file_url || currentRecordFileUrl;
       const templateUsesLinkedRecord = isTemplateMode && Boolean(targetRecord?.id && targetRecord.id !== currentRecordId);
 
+      const enhancedPrompt = aiPrompt.trim() || `Zeyil primini belirlerken dikkat et: Net Prim = 0.00 ise "Pirimsiz", negatif ise "Eksi Primli", pozitif ise "Artı Primli" olarak kategorize et.`;
+
       const res = await base44.functions.invoke('extractPdfData', {
         record_id: targetRecordId,
         file_url: targetFileUrl,
         force_extract: true,
         force_reextract_all: true,
-        ai_prompt: aiPrompt.trim() || undefined,
+        ai_prompt: enhancedPrompt,
         police_zeyil_adi: zeyilValue.trim() || undefined
       });
 
@@ -1589,17 +1593,39 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   </Button>
                 </div>
 
-                {/* ZEYİL TÜRÜ (Kategori) - Gösterim */}
+                {/* ZEYİL TÜRÜ (Kategori) - Dropdown Seçim */}
                 <div className="mb-3 p-2.5 bg-blue-50 rounded-lg border border-blue-200">
                   <p className="text-[10px] font-semibold text-blue-600 mb-2 uppercase">ZEYİL TÜRÜ</p>
-                  {record.zeyil_type && ['plus', 'minus', 'zero'].includes(record.zeyil_type) ? (
-                    <p className="text-xs font-semibold text-blue-900">{ZEYIL_CATEGORIES[record.zeyil_type]?.label}</p>
-                  ) : (
-                    <p className="text-xs text-slate-500 italic">Tanımlanmamış - YZ ile Eşleştir butonunu kullanın</p>
-                  )}
+                  <Select
+                    value={record.zeyil_type || ''}
+                    disabled={savingZeyil}
+                    onValueChange={async (value) => {
+                      setSavingZeyil(true);
+                      try {
+                        if (canPersistTemplateChanges) {
+                          await entityAPI.update(record.id, { zeyil_type: value || null });
+                        }
+                        setRecord(prev => ({ ...prev, zeyil_type: value || null }));
+                        toast.success('Zeyil türü güncellendi');
+                        if (onRefresh) onRefresh();
+                      } catch (e) {
+                        toast.error('Hata: ' + (e?.response?.data?.error || e.message));
+                      } finally {
+                        setSavingZeyil(false);
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="h-8 text-xs bg-white border-blue-200">
+                      <SelectValue placeholder="Seçiniz..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={null}>Tanımlanmamış</SelectItem>
+                      {Object.entries(ZEYIL_CATEGORIES).map(([key, val]) => (
+                        <SelectItem key={key} value={key}>{val.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-
-
 
                 {/* Alt Zeyil Türü (PDF'den çıkarılan asıl ad) */}
                 {record.extracted_data?.police_zeyil_adi && (

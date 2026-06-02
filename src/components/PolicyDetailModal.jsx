@@ -1589,15 +1589,25 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   </Button>
                 </div>
 
-                {/* Seçili Kategori ve Canonical İsimler */}
-                {record.zeyil_type && ['plus', 'minus', 'zero'].includes(record.zeyil_type) && (
-                  <div className="mb-3 p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-                    <div className="flex items-center justify-between mb-2">
-                      <p className="text-xs font-semibold text-slate-700">{ZEYIL_CATEGORIES[record.zeyil_type]?.label}</p>
-                      <Badge variant="secondary" className="text-[10px]">
-                        {Object.keys(zeyilTypes?.[record.zeyil_type]?.canonical_names || {}).length} tür
-                      </Badge>
+                {/* ZEYİL TÜRÜ (Kategori + Canonical) - Gösterim */}
+                <div className="mb-3 p-2.5 bg-blue-50 rounded-lg border border-blue-200">
+                  <p className="text-[10px] font-semibold text-blue-600 mb-2 uppercase">ZEYİL TÜRÜ</p>
+                  {record.zeyil_type && ['plus', 'minus', 'zero'].includes(record.zeyil_type) ? (
+                    <div>
+                      <p className="text-xs font-semibold text-blue-900">{ZEYIL_CATEGORIES[record.zeyil_type]?.label}</p>
+                      {record.extracted_data?.police_zeyil_adi && (
+                        <p className="text-[11px] text-blue-700 font-medium mt-1">{record.extracted_data.police_zeyil_adi}</p>
+                      )}
                     </div>
+                  ) : (
+                    <p className="text-xs text-slate-500 italic">Tanımlanmamış - YZ ile Eşleştir butonunu kullanın</p>
+                  )}
+                </div>
+
+                {/* Canonical İsimler Seçici (Seçili Kategoriye Göre) */}
+                {record.zeyil_type && ['plus', 'minus', 'zero'].includes(record.zeyil_type) && (
+                  <div className="mb-3 p-2 bg-slate-50 rounded-lg border border-slate-200">
+                    <p className="text-[10px] font-semibold text-slate-600 mb-2 uppercase">Canonical Türler</p>
                     <div className="space-y-1 max-h-32 overflow-y-auto">
                       {(() => {
                         const categoryData = zeyilTypes?.[record.zeyil_type] || { canonical_names: {} };

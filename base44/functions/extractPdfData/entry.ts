@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
       const companies = await withRateLimitRetry(() => base44.asServiceRole.entities.Company.list());
       const policyTypes = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyType.list());
       
-      const detectionResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData_detectCompanyAndType', {
+      const detectionResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/detectCompanyAndType', {
         file_url,
         companies,
         policyTypes,
@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
     
     let matchedTemplate = null;
     if (record.company_id && documentTitle) {
-      const templateMatch = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData_checkTemplateMatch', {
+      const templateMatch = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/checkTemplateMatch', {
         company_id: record.company_id,
         document_title: documentTitle,
         expected_doc_type: existingData.police_zeyil_adi === 'Poliçe' ? 'Poliçe' : 'Zeyil'
@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
     }
 
     // 3. Eksik alanları çıkar
-    const extractionResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData_extractMissingFields', {
+    const extractionResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/extractMissingFields', {
       existing_data: existingData,
       fields: STANDARD_EXTRACTION_FIELDS,
       file_url,
@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
     const extractedData = extractionResult.extracted_data;
 
     // 4. Zeyil türünü belirle
-    const zeyilResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData_determineZeyilType', {
+    const zeyilResult = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData/determineZeyilType', {
       extracted_data: extractedData,
       zeyilTypeGroups: {}
     }));

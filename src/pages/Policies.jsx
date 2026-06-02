@@ -329,10 +329,12 @@ export default function Policies() {
   };
 
   const handleBulkFillIncomplete = async () => {
-    const incompleteRecords = records.filter(r =>
-      (r.extraction_status === 'pending' || (r.extraction_status === 'completed' && hasEmptyColumns(r))) &&
-      !processingIds.has(r.id)
-    );
+    const incompleteRecords = records.filter(r => {
+      if (processingIds.has(r.id)) return false;
+      // Sadece pending (hiç işlenmemiş) kayıtları al
+      // completed olanları dokunma — onlar zaten çıkarılmış
+      return r.extraction_status === 'pending';
+    });
     if (incompleteRecords.length === 0) {
       toast.info('Eksik alan içeren tamamlanmış kayıt yok');
       return;

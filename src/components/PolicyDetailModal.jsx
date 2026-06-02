@@ -1729,12 +1729,21 @@ Sadece JSON döndür.`,
                           if (record.extracted_data?.police_zeyil_adi) {
                             allOptions.add(record.extracted_data.police_zeyil_adi);
                           }
-                          Object.values(zeyilTypes || {}).forEach((data) => {
-                            Object.keys(data.canonical_names || {}).forEach(c => allOptions.add(c));
-                            Object.values(data.canonical_names || {}).forEach((aliases) => {
-                              (aliases || []).forEach(a => allOptions.add(a));
+                          if (zeyilTypes && typeof zeyilTypes === 'object') {
+                            Object.values(zeyilTypes).forEach((data) => {
+                              if (data && typeof data === 'object') {
+                                const canonicals = data.canonical_names || {};
+                                if (canonicals && typeof canonicals === 'object') {
+                                  Object.keys(canonicals).forEach(c => allOptions.add(c));
+                                  Object.values(canonicals).forEach((aliases) => {
+                                    if (Array.isArray(aliases)) {
+                                      aliases.forEach(a => allOptions.add(a));
+                                    }
+                                  });
+                                }
+                              }
                             });
-                          });
+                          }
                           return Array.from(allOptions).sort().map(option => (
                             <SelectItem key={option} value={option}>{option}</SelectItem>
                           ));

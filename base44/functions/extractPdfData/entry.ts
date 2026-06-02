@@ -38,25 +38,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'kur', label: 'DÖVİZ KURU', type: 'number', extraction_hint: 'Döviz kuru (sayısal, örn: 1.5, 32.5).', is_required: true }
 ];
 
-// --- 1. ŞABLON EŞLEŞME KONTROLÜ ---
-async function checkTemplateMatch(base44, companyId, documentTitle, expectedDocType) {
-  if (!companyId || !documentTitle) return { matchedTemplate: null };
-  const templates = await base44.asServiceRole.entities.PolicyTemplate.filter({ company_id: companyId });
-  const docTitleNorm = normalizeText(documentTitle);
-  
-  let bestMatch = null;
-  let highestScore = 0;
-
-  for (const temp of templates) {
-    if (temp.document_type && temp.document_type !== expectedDocType) continue;
-    const tempNameNorm = normalizeText(temp.policy_type_name || '');
-    if (docTitleNorm.includes(tempNameNorm) || tempNameNorm.includes(docTitleNorm)) {
-      bestMatch = temp;
-      break; 
-    }
-  }
-  return { matchedTemplate: bestMatch };
-}
+// --- 1. ŞABLON EŞLEŞME KONTROLÜ KALDIRILDI - DOĞRUDAN LLM İLE ÇIKARIM ---
 
 // --- 2. EKSİK ALANLARI ÇIKARMA (LLM) ---
 async function extractMissingFields(base44, existingData, fields, fileUrl, aiPrompt, zeyilTypeGroups) {
@@ -72,7 +54,7 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
   });
 
   const fieldList = missingFields.map(f => `- ${f.label}: ${f.extraction_hint}`).join('\n');
-  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ARA VE ÇIKAR:\n\n${fieldList}\n\nKURALLAR:\n- Tarihler: YYYY-MM-DD formatı\n- Para: sadece rakam ve nokta (örn: 1500.50, 0.00)\n- Plaka: BÜYÜK harfler (örn: 34ABC123)\n- Bulamazsan null yaz\n- Türkçe karakterleri düzelt\n- Boş string veya undefined yaz: null\n${aiPrompt ? '\nÖZEL TALIMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON nesne`;
+  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ARA VE ÇIKAR:\n\n${fieldList}\n\nKRİTİK KURALLAR:\n- Tarihler: YYYY-MM-DD formatı\n- Para: sadece rakam ve nokta (örn: 1500.50, 0.00)\n- Plaka: BÜYÜK harfler (örn: 34ABC123, 06DE2025)\n- Bulamazsan null yaz\n- Türkçe karakterleri düzelt\n- Boş string veya undefined yaz: null\n\n⚠️ İPTAL/İADE ZEYİLLERİ İÇİN ÖZEL KURAL:\nEğer belgede 'İptal', 'Fesih', 'İade', 'Tenzil', 'Devir', 'Satış' veya 'Pirimsiz' kelimelerinden BİRİ geçiyorsa:\n- Brüt prim değeri PDF'de pozitif yazsa bile (örn: 9088.11), onu MUTLAKA NEGATİF olarak çıkar (örn: -9088.11)\n- Prim = 0 ise 'Pirimsiz' olarak işaretle\n\n${aiPrompt ? '\nÖZEL TALİMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON nesne`;
 
   // Build comprehensive schema for all fields
   const schemaProps = {};
@@ -261,12 +243,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 3. Şablon eşleştirme
-    let matchedTemplate = null;
-    if (companyId && documentTitle) {
-      const templateMatch = await checkTemplateMatch(base44, companyId, documentTitle, extractedData.police_zeyil_adi === 'Poliçe' ? 'Poliçe' : 'Zeyil');
-      matchedTemplate = templateMatch.matchedTemplate;
-    }
+    // 3. ŞABLON EŞLEŞTİRME KALDIRILDI - DOĞRUDAN DEVAM EDİYOR
 
     // 4. Tür tanımlaması
     if (!policyTypeId || force_extract) {
@@ -295,10 +272,27 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 5. Zeyil türünü belirle
+    // 5. Zeyil türünü belirle (şablon olmadan, doğrudan LLM + akıllı kurallarla)
     const zeyilResult = determineZeyilType(extractedData, zeyilTypeGroups);
 
-    // 6. Sonuçları kaydet
+    // 6. İPTAL/İADE KONTROLÜ - Prim işareti yoksa otomatik düzelt
+    const fullText = JSON.stringify(extractedData).toLocaleLowerCase('tr-TR');
+    const isRefundDoc = fullText.includes('iade') || fullText.includes('iptal') || 
+                         fullText.includes('devir') || fullText.includes('fesih') || 
+                         fullText.includes('tenzil') || fullText.includes('satis') ||
+                         fullText.includes('satış') || fullText.includes('pirimsiz');
+    
+    if (isRefundDoc && zeyilResult.document_type === 'Zeyil') {
+      const currentPrim = parseFloat(extractedData.brüt_prim || extractedData.prim || 0);
+      if (currentPrim > 0) {
+        // İptal/iade belgesi ama prim pozitif → negatife çevir
+        extractedData.brüt_prim = -Math.abs(currentPrim);
+      }
+      // Zeyil türünü prim değerine göre tekrar hesapla
+      zeyilResult.zeyil_type = extractedData.brüt_prim === 0 ? 'zero' : extractedData.brüt_prim < 0 ? 'minus' : 'plus';
+    }
+
+    // 7. Sonuçları kaydet (şablon alanları olmadan)
     const updatePayload = {
       extracted_data: extractedData,
       company_id: companyId,
@@ -311,11 +305,15 @@ Deno.serve(async (req) => {
       extraction_error: null
     };
 
-    if (matchedTemplate?.template_number) {
-      updatePayload.used_template_number = matchedTemplate.template_number;
-    }
-
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, updatePayload);
+
+    console.log('Şablonsuz çıkarma tamamlandı:', { 
+      company: companyName, 
+      type: policyTypeName, 
+      docType: zeyilResult.document_type, 
+      zeyilType: zeyilResult.zeyil_type,
+      prim: extractedData.brüt_prim 
+    });
 
     return Response.json({ success: true, extracted_data: extractedData });
   } catch (error) {

@@ -58,7 +58,9 @@ const STANDARD_EXTRACTION_FIELDS = [
 ];
 
 export default function PolicyDetailModal({ record: initialRecord, policyTypes, companies = [], typeGroups = {}, globalMainTypes = [], isTemplateMode = false, hideEditableFields = false, onClose, onRefresh }) {
-  const entityAPI = isTemplateMode ? base44.entities.PolicyTemplate : base44.entities.PolicyRecord;
+  // ŞABLON SİSTEMİ KALDIRILDI - isTemplateMode parametresi artık kullanılmıyor, tüm poliçeler doğrudan LLM ile işlenir
+  // ŞABLON SİSTEMİ KALDIRILDI - isTemplateMode artık kullanılmıyor
+  const entityAPI = base44.entities.PolicyRecord;
   const [record, setRecord] = useState(initialRecord);
   const [isUpdatingType, setIsUpdatingType] = useState(false);
   const [editingZeyil, setEditingZeyil] = useState(false);
@@ -85,8 +87,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [fieldValues, setFieldValues] = useState(record.extracted_data || {});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTogglingTemplate, setIsTogglingTemplate] = useState(false);
-  const [showCompanyTemplates, setShowCompanyTemplates] = useState(false);
-  const [companyTemplates, setCompanyTemplates] = useState([]);
+  // ŞABLON SİSTEMİ KALDIRILDI - Şablon state'leri kaldırıldı
   const [openTemplateRecord, setOpenTemplateRecord] = useState(null);
   const [pdfSearchText, setPdfSearchText] = useState('');
   const [pdfSearchKey, setPdfSearchKey] = useState(0);
@@ -97,50 +98,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [matchingZeyilAi, setMatchingZeyilAi] = useState(false);
   const pdfPaneRef = useRef(null);
 
-  const [showRenameDialog, setShowRenameDialog] = useState(false);
-  const [newTemplateNumber, setNewTemplateNumber] = useState('');
-  const [availableTemplates, setAvailableTemplates] = useState([]);
-  const [isRenaming, setIsRenaming] = useState(false);
-
-  const openRenameDialog = async () => {
-    setNewTemplateNumber(record.template_number || '');
-    setShowRenameDialog(true);
-    try {
-      const templates = await base44.entities.PolicyTemplate.filter({ company_id: record.company_id }, null, 500);
-      setAvailableTemplates(templates.filter(t => t.id !== record.id));
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const executeRename = async () => {
-    if (!newTemplateNumber || newTemplateNumber.trim() === record.template_number) {
-      setShowRenameDialog(false);
-      return;
-    }
-    setIsRenaming(true);
-    try {
-      const res = await base44.functions.invoke('renameTemplateNumber', { 
-        template_id: record.id, 
-        old_number: record.template_number, 
-        new_number: newTemplateNumber.trim(),
-        merge_if_exists: true
-      });
-      if (res.data?.error) throw new Error(res.data.error);
-      
-      toast.success(`Şablon güncellendi ve ${res.data.updated_records || 0} poliçe buna aktarıldı`);
-      setRecord(prev => ({ ...prev, template_number: res.data.new_number }));
-      if (onRefresh) onRefresh();
-      setShowRenameDialog(false);
-      if (res.data.merged) {
-        onClose();
-      }
-    } catch (e) {
-      toast.error(`Hata: ${e?.response?.data?.error || e.message}`);
-    } finally {
-      setIsRenaming(false);
-    }
-  };
+  // ŞABLON SİSTEMİ KALDIRILDI - Rename state ve fonksiyonları kaldırıldı
 
   const handleSearchInPdf = (text) => {
     setPdfSearchText(text);
@@ -328,178 +286,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     return matchedPolicyType?.id || null;
   };
 
-  const handleToggleTemplate = async () => {
-    setIsTogglingTemplate(true);
-    try {
-      const desc = record.extracted_data?.description;
-      if (!desc) {
-        toast.error('Poliçe açıklaması/başlığı boş olamaz. Lütfen önce YZ ile analiz edin.');
-        setIsTogglingTemplate(false);
-        return;
-      }
-
-      if (!record.document_type) {
-        toast.error('Belge türü (Poliçe/Zeyil) seçilmeden referans şablon kaydedilemez.');
-        setIsTogglingTemplate(false);
-        return;
-      }
-
-      // Zeyil belgelerinde zeyil_type zorunlu
-      if (record.document_type === 'Zeyil' && !record.zeyil_type) {
-        toast.error('Zeyil belgelerde Zeyil Türü seçilmeden referans şablon oluşturulamaz. Lütfen önce Zeyil Türü alanını doldurun.');
-        setIsTogglingTemplate(false);
-        return;
-      }
-
-      // Ana tür zorunlu
-      if (!record.policy_type_id) {
-        toast.error('Ana tür seçilmeden referans şablon kaydedilemez. Lütfen Ana Tür alanını doldurun.');
-        setIsTogglingTemplate(false);
-        return;
-      }
-
-      // Şirket zorunlu
-      if (!record.company_id) {
-        toast.error('Şirket bilgisi olmadan referans şablon kaydedilemez.');
-        setIsTogglingTemplate(false);
-        return;
-      }
-
-      const existingTemplates = await base44.entities.PolicyTemplate.filter({ company_id: record.company_id });
-      const docType = record.document_type || (String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : 'Zeyil');
-      const isZeyil = docType === 'Zeyil';
-
-      const matchingTemplates = existingTemplates.filter(t => {
-        const tDocType = t.document_type || (String(t.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : 'Zeyil');
-        return normalizeText(t.extracted_data?.description) === normalizeText(desc) && tDocType === docType;
-      });
-
-      if (matchingTemplates.length > 0) {
-        const existingTmpl = matchingTemplates[0];
-        if (window.confirm(`Bu şirket, açıklama ve belge türü için zaten onaylı bir referans şablon mevcut (${existingTmpl.template_number}). Bu poliçeyi o şablona bağlamak ister misiniz?`)) {
-          if (!isTemplateMode) {
-            await entityAPI.update(record.id, {
-              used_template_number: existingTmpl.template_number,
-              extraction_status: 'completed',
-              extraction_error: null
-            });
-            setRecord(prev => ({
-              ...prev,
-              used_template_number: existingTmpl.template_number,
-              extraction_status: 'completed',
-              extraction_error: null
-            }));
-            toast.success(`Poliçe başarıyla ${existingTmpl.template_number} şablonuna bağlandı.`);
-            if (onRefresh) onRefresh();
-          }
-        }
-        setIsTogglingTemplate(false);
-        return;
-      }
-
-      const normalizePrefix = (companyId, companyName, isZeyilValue, policyTypeName) => {
-        let basePrefix = 'SBL';
-        const companyObj = companies.find(c => c.id === companyId);
-        
-        if (companyObj?.code) {
-          let str = String(companyObj.code).toLocaleUpperCase('tr-TR');
-          str = str.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
-          basePrefix = str.replace(/[^A-Z0-9]/g, '');
-        } else if (companyName) {
-          let str = String(companyName).toLocaleUpperCase('tr-TR');
-          str = str.replace(/SİGORTA/g, '').replace(/ANONİM/g, '').replace(/ŞİRKETİ/g, '').replace(/A\.Ş\./g, '').replace(/ AŞ/g, '').trim();
-          str = str.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
-          const firstWord = str.split(' ')[0].replace(/[^A-Z0-9]/g, '');
-          basePrefix = firstWord.substring(0, 10) || 'SBL';
-        }
-
-        let typePrefix = '';
-        if (policyTypeName) {
-          let typeStr = String(policyTypeName).toLocaleUpperCase('tr-TR');
-          typeStr = typeStr.replace(/ SİGORTASI/g, '').replace(/ POLİÇESİ/g, '').trim();
-          typeStr = typeStr.replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
-          typePrefix = typeStr.split(' ')[0].replace(/[^A-Z0-9]/g, '').substring(0, 10);
-        }
-
-        basePrefix = basePrefix || 'SBL';
-        const parts = [basePrefix];
-        if (typePrefix) parts.push(typePrefix);
-        if (isZeyilValue) parts.push('ZEYIL');
-        
-        return parts.join('-');
-      };
-
-      const prefix = normalizePrefix(record.company_id, record.company_name, isZeyil, record.policy_type_name);
-
-      const existingNumbers = existingTemplates
-        .map(t => t.template_number)
-        .filter(n => n && new RegExp(`^${prefix}-\\d+$`).test(n))
-        .map(n => parseInt(n.replace(`${prefix}-`, ''), 10));
-        
-      const maxNum = existingNumbers.length > 0 ? Math.max(...existingNumbers) : 0;
-      const newNumber = `${prefix}-${String(maxNum + 1).padStart(3, '0')}`;
-
-      let finalFileUrl = record.template_file_url;
-      if (!finalFileUrl) {
-        const res = await base44.functions.invoke('saveTemplateFile', { record_id: record.id });
-        if (!res.data?.success || !res.data?.template_file_url) {
-          throw new Error(res.data?.error || 'Şablon PDF kopyası oluşturulamadı');
-        }
-        finalFileUrl = res.data.template_file_url;
-        await base44.entities.PolicyRecord.update(record.id, { template_file_url: finalFileUrl });
-      }
-
-      await base44.entities.PolicyTemplate.create({
-        company_id: record.company_id,
-        company_name: record.company_name,
-        policy_type_id: record.policy_type_id,
-        policy_type_name: record.policy_type_name,
-        template_number: newNumber,
-        file_url: finalFileUrl,
-        extracted_data: record.extracted_data,
-        document_type: record.document_type || (String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : null),
-        zeyil_type: record.zeyil_type || null,
-        ai_prompt: record.ai_prompt,
-        prim_sign: record.prim_sign || ((record.document_type || (String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR') === 'poliçe' ? 'Poliçe' : null)) === 'Poliçe' ? 'plus' : null)
-      });
-
-      if (!isTemplateMode) {
-        await entityAPI.update(record.id, {
-          used_template_number: newNumber,
-          extraction_status: 'completed',
-          extraction_error: null
-        });
-        setRecord(prev => ({
-          ...prev,
-          used_template_number: newNumber,
-          extraction_status: 'completed',
-          extraction_error: null
-        }));
-      }
-
-      try {
-        const blockedRecords = await base44.entities.PolicyRecord.filter({ company_id: record.company_id, extraction_status: 'pending_template' });
-        for (const blocked of blockedRecords) {
-          if (blocked.id !== record.id) {
-            await base44.entities.PolicyRecord.update(blocked.id, {
-              extraction_status: 'pending',
-              extraction_error: null
-            });
-          }
-        }
-      } catch (e) {
-        console.error('Blocked records could not be resumed', e);
-      }
-
-      toast.success('Referans şablon başarıyla oluşturuldu. Bekleyen diğer poliçeler işleme alındı.');
-      if (onRefresh) onRefresh();
-    } catch (e) {
-      const errorMessage = e?.response?.data?.error || e.message;
-      toast.error('Hata: ' + errorMessage);
-    } finally {
-      setIsTogglingTemplate(false);
-    }
-  };
+  // ŞABLON SİSTEMİ KALDIRILDI - handleToggleTemplate fonksiyonu kaldırıldı
 
   const handleAutoAnalyze = async () => {
     setIsAnalyzing(true);
@@ -1237,18 +1024,7 @@ Sadece JSON döndür.`,
       <div key={key} className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${colorClass}`}>
         <div className="flex justify-between items-start mb-1">
           <p className="text-[11px] font-semibold opacity-60 mt-0.5">{label}</p>
-          {key === 'description' && record.used_template_number && !isTemplateMode && (
-            <div className="flex items-center gap-1 bg-amber-100/80 text-amber-800 px-2 py-0.5 rounded border border-amber-200 text-[10px] font-medium">
-              <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-              Kullanılan Şablon: {record.used_template_number}
-            </div>
-          )}
-          {key === 'description' && isTemplateMode && record.template_number && (
-            <div className="flex items-center gap-1 bg-amber-100/80 text-amber-800 px-2 py-0.5 rounded border border-amber-200 text-[10px] font-medium">
-              <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-              Referans Şablon: {record.template_number}
-            </div>
-          )}
+          {/* ŞABLON BİLGİSİ KALDIRILDI */}
         </div>
         {editingField === key ? (
           <div className="flex gap-1">
@@ -1356,104 +1132,16 @@ Sadece JSON döndür.`,
                 <Check className="w-3.5 h-3.5" />
                 Tümünü Kaydet
               </Button>
-              {!isTemplateMode && (
-                <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 text-amber-700 border-amber-300 hover:bg-amber-50" onClick={handleToggleTemplate} disabled={isTogglingTemplate}>
-                  {isTogglingTemplate ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />}
-                  {isTogglingTemplate ? 'Kaydediliyor...' : 'Referans Yap'}
-                </Button>
-              )}
+              {/* ŞABLON SİSTEMİ KALDIRILDI - Referans Yap butonu kaldırıldı */}
             </div>
           </div>
           <div className="grid grid-cols-1 gap-2">
             <div className={`p-2.5 border rounded-lg group shadow-sm ${getColorForKey('sirket')}`}>
               <p className="text-[11px] font-semibold opacity-60 mb-1">ŞİRKET</p>
-              <p className="font-semibold text-sm cursor-pointer hover:underline underline-offset-4" onClick={async () => {
-                if (record.company_id) {
-                  try {
-                    const allTemplates = await base44.entities.PolicyTemplate.filter({ company_id: record.company_id });
-                    const policyTypeName = record.policy_type_name || policyTypes.find(p => p.id === record.policy_type_id)?.name;
-                    const normTypeName = policyTypeName ? String(policyTypeName).trim().toLocaleLowerCase('tr-TR') : null;
-
-                    const filtered = normTypeName
-                      ? (allTemplates || []).filter(t => {
-                          const tTypeName = t.policy_type_name ? String(t.policy_type_name).trim().toLocaleLowerCase('tr-TR') : null;
-                          return tTypeName === normTypeName || t.policy_type_id === record.policy_type_id || t.template_number === record.used_template_number;
-                        })
-                      : (allTemplates || []);
-
-                    const uniqueTemplates = Array.from(new Map(filtered.map(t => [t.template_number || t.id, t])).values());
-                    setCompanyTemplates(uniqueTemplates.sort((a, b) => {
-                      if (record.used_template_number) {
-                        if (a.template_number === record.used_template_number) return -1;
-                        if (b.template_number === record.used_template_number) return 1;
-                      }
-                      return (a.extracted_data?.description || '').localeCompare(b.extracted_data?.description || '', 'tr');
-                    }));
-                    setShowCompanyTemplates(!showCompanyTemplates);
-                  } catch (e) {
-                    toast.error('Şablonlar yüklenemedi: ' + e.message);
-                  }
-                }
-              }} title="Referans şablonları görmek için tıklayın">
+              <p className="font-semibold text-sm">
                 {record.company_name || 'Veri Yok'}
               </p>
-              {showCompanyTemplates && companyTemplates.length > 0 && (
-                <div className="mt-2 space-y-1.5 max-h-48 overflow-y-auto">
-                  {companyTemplates.map(tmpl => (
-                    <button
-                      key={tmpl.id}
-                      type="button"
-                      onClick={() => setOpenTemplateRecord(tmpl)}
-                      className="w-full text-left p-2 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 transition-colors"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-amber-900 break-words">{tmpl.extracted_data?.description || tmpl.policy_type_name || 'Şablon'}</span>
-                        <div className="flex items-center gap-1">
-                          {tmpl.template_number && (
-                            <Badge variant="secondary" className="bg-amber-100 text-amber-700 border-amber-200 text-[10px] shrink-0">
-                              {tmpl.template_number}
-                            </Badge>
-                          )}
-                          {!isTemplateMode && (
-                            <Button 
-                              size="sm" 
-                              variant="outline" 
-                              className="h-6 text-[10px] px-2 bg-amber-200 text-amber-800 border-amber-300 hover:bg-amber-300"
-                              onClick={async (e) => {
-                                e.stopPropagation();
-                                if (window.confirm(`Bu poliçeyi ${tmpl.template_number} şablonuna bağlamak istediğinize emin misiniz?`)) {
-                                  try {
-                                    await entityAPI.update(record.id, {
-                                      used_template_number: tmpl.template_number,
-                                      extraction_status: 'completed',
-                                      extraction_error: null
-                                    });
-                                    setRecord(prev => ({
-                                      ...prev,
-                                      used_template_number: tmpl.template_number,
-                                      extraction_status: 'completed',
-                                      extraction_error: null
-                                    }));
-                                    toast.success(`Poliçe başarıyla ${tmpl.template_number} şablonuna bağlandı.`);
-                                    if (onRefresh) onRefresh();
-                                  } catch (error) {
-                                    toast.error('Hata: ' + error.message);
-                                  }
-                                }
-                              }}
-                            >
-                              Kullan
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {showCompanyTemplates && companyTemplates.length === 0 && (
-                <p className="mt-2 text-xs text-muted-foreground italic">Bu şirkete ait referans şablon bulunamadı.</p>
-              )}
+              {/* ŞABLON SİSTEMİ KALDIRILDI - Şirket tıklanabilir özelliği kaldırıldı */}
             </div>
 
             {renderField({ key: 'description', label: getFieldLabel('description') })}
@@ -1795,130 +1483,13 @@ Sadece JSON döndür.`,
           onRefresh={onRefresh}
         />
       )}
-      {isTemplateMode && (
-        <Dialog open={showRenameDialog} onOpenChange={setShowRenameDialog}>
-          <DialogContent className="sm:max-w-md" style={{ zIndex: 200 }}>
-            <DialogHeader>
-              <DialogTitle>Şablon Numarasını Değiştir</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4 py-2">
-              <div className="space-y-2">
-                <Label>Yeni Şablon Numarası Yazın</Label>
-                <Input 
-                  value={newTemplateNumber} 
-                  onChange={e => setNewTemplateNumber(e.target.value)} 
-                  placeholder="Örn: AXA-001"
-                />
-              </div>
-              
-              {availableTemplates.length > 0 && (
-                <div className="space-y-2">
-                  <Label className="text-muted-foreground flex items-center gap-2">
-                    <span className="flex-1 h-px bg-border"></span>
-                    <span className="text-[10px] uppercase">Veya Mevcut Şablonlardan Seçin</span>
-                    <span className="flex-1 h-px bg-border"></span>
-                  </Label>
-                  <Select value={availableTemplates.some(t => t.template_number === newTemplateNumber) ? newTemplateNumber : ''} onValueChange={setNewTemplateNumber}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Mevcut şablonlardan seç..." />
-                    </SelectTrigger>
-                    <SelectContent style={{ zIndex: 210 }}>
-                      {availableTemplates.map(t => (
-                        <SelectItem key={t.id} value={t.template_number}>
-                          {t.template_number} - {t.extracted_data?.description || t.policy_type_name || 'İsimsiz Şablon'}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {availableTemplates.some(t => t.template_number === newTemplateNumber) && (
-                    <p className="text-[11px] text-muted-foreground bg-amber-50 p-2 rounded border border-amber-100 mt-2">
-                      ⚠️ Mevcut bir şablon seçtiniz. Bu işlem mevcut şablonu koruyacak ve elinizdeki bu şablon <strong>silinip</strong> poliçeleri ona aktarılacaktır (Birleştirme İşlemi).
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setShowRenameDialog(false)} disabled={isRenaming}>İptal</Button>
-              <Button onClick={executeRename} disabled={isRenaming}>
-                {isRenaming ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-                Kaydet
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
+      {/* ŞABLON SİSTEMİ KALDIRILDI - Rename dialog kaldırıldı */}
       <Dialog open onOpenChange={onClose}>
         <DialogContent className={showPdf ? 'max-w-[98vw] w-[98vw] max-h-[98vh] h-[98vh] flex flex-col overflow-hidden p-3 md:p-4' : 'max-w-[98vw] md:max-w-5xl max-h-[95vh] overflow-y-auto'}>
           <DialogHeader className="pr-8">
             <DialogTitle className="flex items-center gap-2 flex-wrap text-base md:text-lg">
               <FileText className="w-5 h-5 text-primary shrink-0" />
-              <span>{isTemplateMode ? 'Şablon Detayı' : 'Poliçe Detayı'}</span>
-              {isTemplateMode && (
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary" className="bg-amber-100 text-amber-700 gap-1 border-amber-200">
-                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> Referans Şablon {record.template_number ? `(${record.template_number})` : ''}
-                  </Badge>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="h-6 w-6 text-amber-700 hover:text-amber-800 hover:bg-amber-100/50 -ml-1"
-                    onClick={openRenameDialog}
-                    title="Şablon Numarasını Değiştir"
-                  >
-                    <Pencil className="w-3 h-3" />
-                  </Button>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="h-6 w-6 text-amber-700 hover:text-amber-800 hover:bg-amber-100/50 -ml-1"
-                    onClick={async () => {
-                      const loadingToast = toast.loading('Şablon numarası kontrol ediliyor...');
-                      try {
-                          const res = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id, check_only: true });
-                          if (res.data?.error) throw new Error(res.data.error);
-                          
-                          if (res.data.action === 'merge') {
-                              toast.dismiss(loadingToast);
-                              if (window.confirm(`Bu özelliklere sahip mevcut bir şablon (${res.data.matching_template_number}) bulundu. Poliçeler bu şablona aktarılıp şu anki şablon birleştirilsin mi?`)) {
-                                  const mergeRes = await base44.functions.invoke('renameTemplateNumber', {
-                                      template_id: record.id,
-                                      old_number: record.template_number,
-                                      new_number: res.data.matching_template_number,
-                                      merge_if_exists: true
-                                  });
-                                  if (!mergeRes.data?.error) {
-                                      toast.success(`Şablonlar birleştirildi. Yeni numara: ${res.data.matching_template_number}`);
-                                      setRecord(prev => ({ ...prev, template_number: res.data.matching_template_number }));
-                                      if (onRefresh) onRefresh();
-                                      onClose();
-                                  }
-                              }
-                          } else if (res.data.action === 'suggest_new') {
-                              toast.dismiss(loadingToast);
-                              if (res.data.new_number_suggestion === record.template_number) {
-                                  toast.info('Şablon numarası zaten güncel.');
-                                  return;
-                              }
-                              if (window.confirm(`Mevcutta bu türde bir şablon bulunamadı. Yeni bir şablon numarası (${res.data.new_number_suggestion}) oluşturulsun mu?`)) {
-                                  const updateRes = await base44.functions.invoke('autoRegenerateTemplateNumber', { template_id: record.id, execute: true });
-                                  if (!updateRes.data?.error) {
-                                      toast.success(`Şablon no ${res.data.new_number_suggestion} olarak güncellendi.`);
-                                      setRecord(prev => ({ ...prev, template_number: res.data.new_number_suggestion }));
-                                      if (onRefresh) onRefresh();
-                                  }
-                              }
-                          }
-                      } catch (e) {
-                          toast.error(`Hata: ${e?.response?.data?.error || e.message}`, { id: loadingToast });
-                      }
-                    }}
-                    title="Şablon Numarasını Otomatik Yeniden Belirle"
-                  >
-                    <RefreshCw className="w-3 h-3" />
-                  </Button>
-                </div>
-              )}
+              <span>Poliçe Detayı</span>
             </DialogTitle>
           </DialogHeader>
 

@@ -1649,11 +1649,50 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   </Select>
                 </div>
 
-                {/* Alt Zeyil Türü (PDF'den çıkarılan asıl ad) */}
+                {/* Alt Zeyil Türü (PDF'den çıkarılan asıl ad) - Dropdown */}
                 {record.extracted_data?.police_zeyil_adi && (
                   <div className="pt-3 border-t border-slate-200">
-                    <p className="text-[10px] font-semibold text-slate-500 mb-1">ALT ZEYİL TÜRÜ (PDF'den)</p>
-                    <p className="text-xs font-medium text-slate-700">{record.extracted_data.police_zeyil_adi}</p>
+                    <p className="text-[10px] font-semibold text-slate-500 mb-2">ALT ZEYİL TÜRÜ (PDF'den)</p>
+                    <Select
+                      value={record.extracted_data?.police_zeyil_adi || ''}
+                      disabled={savingZeyil}
+                      onValueChange={async (value) => {
+                        setSavingZeyil(true);
+                        try {
+                          const newData = { ...record.extracted_data, police_zeyil_adi: value };
+                          if (canPersistTemplateChanges) {
+                            await entityAPI.update(record.id, { extracted_data: newData });
+                          }
+                          setRecord(prev => ({ ...prev, extracted_data: newData }));
+                          setFieldValues(prev => ({ ...prev, police_zeyil_adi: value }));
+                          toast.success('Alt zeyil türü güncellendi');
+                          if (onRefresh) onRefresh();
+                        } catch (e) {
+                          toast.error('Hata: ' + (e?.response?.data?.error || e.message));
+                        } finally {
+                          setSavingZeyil(false);
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="h-8 text-xs bg-white border-slate-200">
+                        <SelectValue placeholder="Alt türü seçiniz..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={record.extracted_data?.police_zeyil_adi}>{record.extracted_data?.police_zeyil_adi}</SelectItem>
+                        {(() => {
+                          const allAliases = new Set();
+                          Object.values(zeyilTypes || {}).forEach((data) => {
+                            Object.keys(data.canonical_names || {}).forEach(c => allAliases.add(c));
+                            Object.values(data.canonical_names || {}).forEach((aliases) => {
+                              (aliases || []).forEach(a => allAliases.add(a));
+                            });
+                          });
+                          return Array.from(allAliases).sort().map(alias => (
+                            <SelectItem key={alias} value={alias}>{alias}</SelectItem>
+                          ));
+                        })()}
+                      </SelectContent>
+                    </Select>
                   </div>
                 )}
               </div>

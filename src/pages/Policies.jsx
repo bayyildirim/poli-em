@@ -717,20 +717,20 @@ export default function Policies() {
         }
       }
       if (filterZeyil !== 'all') {
-        const zeyilVal = String(r.zeyil_type || '').trim();
+        const rawZeyilAdi = String(r.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
+        const zeyilCat = String(r.zeyil_type || '').trim();
         if (filterZeyil === '__undefined__') {
-          const docType = String(r.document_type || '').trim();
-          if (docType !== 'Zeyil') return false;
-          if (zeyilVal === '') return false;
-          const definedZeyilTypes = Object.keys(zeyilTypeGroups).flatMap(k => [k, ...(zeyilTypeGroups[k] || [])]);
-          const isDefined = definedZeyilTypes.some(z => String(z).toLocaleLowerCase('tr-TR') === zeyilVal.toLocaleLowerCase('tr-TR'));
-          if (isDefined) return false;
+          if (String(r.document_type || '').trim() !== 'Zeyil') return false;
+          const allCanonicals = Object.values(zeyilTypeGroups).flatMap(d => Object.keys(d?.canonical_names || {}).concat(Object.values(d?.canonical_names || {}).flat()));
+          if (allCanonicals.some(z => String(z).toLocaleLowerCase('tr-TR') === rawZeyilAdi) || ['plus','minus','zero'].includes(zeyilCat)) return false;
         } else if (filterZeyil === '__empty__') {
-          if (zeyilVal !== '') return false;
-        } else {
-          const aliases = zeyilTypeGroups[filterZeyil] || [];
-          const allowedValues = [filterZeyil, ...aliases].map(value => String(value).toLocaleLowerCase('tr-TR'));
-          if (!allowedValues.includes(zeyilVal.toLocaleLowerCase('tr-TR'))) return false;
+          if (zeyilCat !== '' || rawZeyilAdi !== '') return false;
+        } else if (filterZeyil.includes(':')) {
+          const [cat, canonical] = filterZeyil.split(':');
+          if (zeyilCat !== cat) return false;
+          const aliases = zeyilTypeGroups[cat]?.canonical_names?.[canonical] || [];
+          const allowed = [canonical, ...aliases].map(v => String(v).toLocaleLowerCase('tr-TR'));
+          if (!allowed.includes(rawZeyilAdi)) return false;
         }
       }
       if (filterZeyilNo !== 'all') {
@@ -1333,11 +1333,22 @@ export default function Policies() {
                 <SelectItem value="all">Tüm Zeyiller</SelectItem>
                 <SelectItem value="__empty__">Boş Olanlar</SelectItem>
                 <SelectItem value="__undefined__">⚠️ Tanımsız Zeyiller</SelectItem>
-                {Object.keys(zeyilTypeGroups)
-                  .sort((a, b) => a.localeCompare(b, 'tr'))
-                  .map(v => (
-                    <SelectItem key={v} value={v}>{String(v).toLocaleUpperCase('tr-TR')}</SelectItem>
-                  ))}
+                {/* Yeni yapı: plus/minus/zero kategorileri altında canonical isimler */}
+                {['plus', 'minus', 'zero'].map(cat => {
+                  const catData = zeyilTypeGroups[cat];
+                  if (!catData) return null;
+                  const canonicals = Object.keys(catData.canonical_names || {});
+                  if (canonicals.length === 0) return null;
+                  const catLabel = catData.label || (cat === 'plus' ? 'Artı Primli' : cat === 'minus' ? 'Eksi Primli' : 'Pirimsiz');
+                  return (
+                    <div key={cat}>
+                      <div className="px-2 py-1 text-[10px] font-bold text-slate-500 uppercase">{catLabel}</div>
+                      {canonicals.sort((a, b) => a.localeCompare(b, 'tr')).map(canonical => (
+                        <SelectItem key={`${cat}:${canonical}`} value={`${cat}:${canonical}`}>{canonical}</SelectItem>
+                      ))}
+                    </div>
+                  );
+                })}
               </SelectContent>
             </Select>
             <Select value={filterZeyilNo} onValueChange={setFilterZeyilNo}>
@@ -1748,7 +1759,7 @@ export default function Policies() {
                         const isPrimGroup = group.subColumns.some(sc => sc.includes('prim') || sc.includes('brut'));
                         const values = group.subColumns.map(subCol => {
                           if (subCol === 'document_type') return r.document_type;
-                          if (subCol === 'zeyil_type') return r.zeyil_type;
+                            if (subCol === 'zeyil_type') return r.extracted_data?.police_zeyil_adi || r.zeyil_type;
                           return r.extracted_data?.[subCol];
                         }).filter(v => v != null);
                         let displayValue = values.length > 0 ? String(values[0]) : "—";

@@ -273,22 +273,31 @@ Deno.serve(async (req) => {
     }
 
     // 5. Zeyil türünü belirle (şablon olmadan, doğrudan LLM + akıllı kurallarla)
-    const zeyilResult = determineZeyilType(extractedData, zeyilTypeGroups);
+    let zeyilResult = determineZeyilType(extractedData, zeyilTypeGroups);
 
-    // 6. İPTAL/İADE KONTROLÜ - Prim işareti yoksa otomatik düzelt
+    // 6. İPTAL/İADE KONTROLÜ - Negatif primli belgeleri otomatik Zeyil olarak işaretle
     const fullText = JSON.stringify(extractedData).toLocaleLowerCase('tr-TR');
     const isRefundDoc = fullText.includes('iade') || fullText.includes('iptal') || 
                          fullText.includes('devir') || fullText.includes('fesih') || 
                          fullText.includes('tenzil') || fullText.includes('satis') ||
                          fullText.includes('satış') || fullText.includes('pirimsiz');
     
-    if (isRefundDoc && zeyilResult.document_type === 'Zeyil') {
+    const totalPrim = parseFloat(extractedData.brüt_prim || extractedData.prim || 0);
+    const isNegativePrim = totalPrim < 0;
+    
+    // İptal/iade belgesi veya negatif prim → Zeyil olarak işaretle
+    if ((isRefundDoc || isNegativePrim) && zeyilResult.document_type !== 'Zeyil') {
+      zeyilResult = { document_type: 'Zeyil', zeyil_type: 'minus' };
+      // Prim pozitifse negatife çevir
+      if (totalPrim > 0) {
+        extractedData.brüt_prim = -Math.abs(totalPrim);
+      }
+    } else if (isRefundDoc && zeyilResult.document_type === 'Zeyil') {
+      // Zaten Zeyil ise sadece prim kontrolü yap
       const currentPrim = parseFloat(extractedData.brüt_prim || extractedData.prim || 0);
       if (currentPrim > 0) {
-        // İptal/iade belgesi ama prim pozitif → negatife çevir
         extractedData.brüt_prim = -Math.abs(currentPrim);
       }
-      // Zeyil türünü prim değerine göre tekrar hesapla
       zeyilResult.zeyil_type = extractedData.brüt_prim === 0 ? 'zero' : extractedData.brüt_prim < 0 ? 'minus' : 'plus';
     }
 

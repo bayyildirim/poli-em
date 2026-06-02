@@ -346,7 +346,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
       // Zeyil belgelerinde zeyil_type zorunlu
       if (record.document_type === 'Zeyil' && !record.zeyil_type) {
-        toast.error('Zeyil türü seçilmeden referans şablon kaydedilemez. Lütfen Zeyil Türü alanını doldurun.');
+        toast.error('Zeyil belgelerde Zeyil Türü seçilmeden referans şablon oluşturulamaz. Lütfen önce Zeyil Türü alanını doldurun.');
         setIsTogglingTemplate(false);
         return;
       }

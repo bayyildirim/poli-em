@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { FileText, AlertCircle, Loader2, Trash2, Sparkles, ArrowRight, BadgeEuro, Copy, Download, Wrench } from 'lucide-react';
@@ -32,7 +32,16 @@ export default function Maintenance() {
   const [loadingPendingTemplateFix, setLoadingPendingTemplateFix] = useState(false);
   const [applyingPendingTemplateFix, setApplyingPendingTemplateFix] = useState(false);
   const [assigningZeyilTypes, setAssigningZeyilTypes] = useState(false);
-  const [zeyilProgress, setZeyilProgress] = useState(null);
+  const [zeyilProgress, setZeyilProgress] = useState(() => {
+    const saved = localStorage.getItem('zeyilProgress');
+    return saved ? JSON.parse(saved) : null;
+  });
+
+  useEffect(() => {
+    if (zeyilProgress) {
+      localStorage.setItem('zeyilProgress', JSON.stringify(zeyilProgress));
+    }
+  }, [zeyilProgress]);
 
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
@@ -234,9 +243,11 @@ export default function Maintenance() {
 
       toast.success(`Tamamlandı! ${totalUpdated} zeyil kaydı güncellendi. ${data.errors || 0} hata.`);
       setZeyilProgress(null);
+      localStorage.removeItem('zeyilProgress');
     } catch (e) {
       toast.error('Zeyil türü atama hatası: ' + (e?.message || 'Bilinmeyen hata'));
       setZeyilProgress(null);
+      localStorage.removeItem('zeyilProgress');
     } finally {
       setAssigningZeyilTypes(false);
     }

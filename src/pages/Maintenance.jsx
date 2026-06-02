@@ -31,6 +31,7 @@ export default function Maintenance() {
   const [pendingTemplateFix, setPendingTemplateFix] = useState(null);
   const [loadingPendingTemplateFix, setLoadingPendingTemplateFix] = useState(false);
   const [applyingPendingTemplateFix, setApplyingPendingTemplateFix] = useState(false);
+  const [assigningZeyilTypes, setAssigningZeyilTypes] = useState(false);
 
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
@@ -202,6 +203,20 @@ export default function Maintenance() {
     });
   };
 
+  const handleAssignZeyilTypes = () => {
+    if (!window.confirm('Tüm zeyil kayıtlarının zeyil_type alanı, brüt_prim değerine göre otomatik olarak belirlenecek (artı/eksi/pirimsiz). Devam edilsin mi?')) return;
+    setAssigningZeyilTypes(true);
+    toast.info('Zeyil türleri atanıyor, arka planda devam ediyor...');
+    base44.functions.invoke('autoAssignZeyilTypesByPremium', {}).then(res => {
+      if (res.data?.error) { toast.error(res.data.error); return; }
+      toast.success(`${res.data?.updated || 0} zeyil kaydı güncellendi (${res.data?.zeyil_records || 0} toplam zeyil), ${res.data?.errors || 0} hata`);
+    }).catch(e => {
+      toast.error('Zeyil türü atama hatası: ' + (e?.message || 'Bilinmeyen hata'));
+    }).finally(() => {
+      setAssigningZeyilTypes(false);
+    });
+  };
+
   const handleApplyPendingTemplateFix = async () => {
     setApplyingPendingTemplateFix(true);
     try {
@@ -281,6 +296,7 @@ export default function Maintenance() {
     { key: 'pending-template-fix', label: 'Şablon Bekleyenleri Düzelt', desc: 'pending_template durumundaki kayıtları otomatik olarak şablona bağlar', icon: Wrench, color: 'teal', handler: handleFindPendingTemplateFix, loading: loadingPendingTemplateFix },
     { key: 'move-undefined-zeyils', label: 'Tanımsız Zeyilleri Bekleyenlere Al', desc: 'Zeyil türü tanımlı listede olmayan kayıtları zeyil tanımı bekleyenlere taşır', icon: AlertCircle, color: 'orange', handler: handleMoveUndefinedZeyils },
     { key: 'move-mismatched-doctype', label: 'Yanlış Tür Şablonu Kullananları Bul', desc: 'Belge türü ile kullandığı şablonun türü uyuşmayan (örn. Zeyil → Poliçe şablonu) kayıtları bekleyenlere alır', icon: AlertCircle, color: 'rose', handler: handleMoveMismatchedDocType },
+    { key: 'assign-zeyil-types', label: 'Zeyil Türlerini Otomatik Ata', desc: 'Tüm zeyil kayıtlarına brüt_prim değerine göre zeyil_type atar (artı/eksi/pirimsiz)', icon: Sparkles, color: 'violet', handler: handleAssignZeyilTypes, loading: assigningZeyilTypes },
   ];
 
   const colorClasses = {
@@ -294,6 +310,7 @@ export default function Maintenance() {
     teal: 'border-teal-200 text-teal-700 hover:bg-teal-50',
     orange: 'border-orange-200 text-orange-700 hover:bg-orange-50',
     rose: 'border-rose-200 text-rose-700 hover:bg-rose-50',
+    violet: 'border-violet-200 text-violet-700 hover:bg-violet-50',
   };
 
   return (

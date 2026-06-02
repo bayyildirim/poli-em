@@ -1,5 +1,4 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
-import { STANDARD_EXTRACTION_FIELDS } from '../src/lib/standardExtractionFields.js';
 
 const POLICY_NUMBER_KEYS = ['police_no', 'yenileme_no', 'ürün_no', 'policeno', 'yenileme', 'zeyil', 'ürünno'];
 const FIELD_EQUIVALENTS = {

@@ -1589,16 +1589,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
                   </Button>
                 </div>
 
-                {/* ZEYİL TÜRÜ (Kategori + Canonical) - Gösterim */}
+                {/* ZEYİL TÜRÜ (Kategori) - Gösterim */}
                 <div className="mb-3 p-2.5 bg-blue-50 rounded-lg border border-blue-200">
                   <p className="text-[10px] font-semibold text-blue-600 mb-2 uppercase">ZEYİL TÜRÜ</p>
                   {record.zeyil_type && ['plus', 'minus', 'zero'].includes(record.zeyil_type) ? (
-                    <div>
-                      <p className="text-xs font-semibold text-blue-900">{ZEYIL_CATEGORIES[record.zeyil_type]?.label}</p>
-                      {record.extracted_data?.police_zeyil_adi && (
-                        <p className="text-[11px] text-blue-700 font-medium mt-1">{record.extracted_data.police_zeyil_adi}</p>
-                      )}
-                    </div>
+                    <p className="text-xs font-semibold text-blue-900">{ZEYIL_CATEGORIES[record.zeyil_type]?.label}</p>
                   ) : (
                     <p className="text-xs text-slate-500 italic">Tanımlanmamış - YZ ile Eşleştir butonunu kullanın</p>
                   )}

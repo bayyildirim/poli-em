@@ -1617,7 +1617,6 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
                 {/* ZEYİL TÜRÜ (Kategori) - Dropdown Seçim */}
                 <div className="mb-3 p-2.5 bg-blue-50 rounded-lg border border-blue-200">
-                  <p className="text-[10px] font-semibold text-blue-600 mb-2 uppercase">ZEYİL TÜRÜ</p>
                   <Select
                     value={record.zeyil_type || ''}
                     disabled={savingZeyil}

@@ -61,14 +61,7 @@ async function checkTemplateMatch(base44, companyId, documentTitle, expectedDocT
 // --- 2. EKSİK ALANLARI ÇIKARMA (LLM) ---
 async function extractMissingFields(base44, existingData, fields, fileUrl, aiPrompt, zeyilTypeGroups) {
   const missingFields = fields.filter(f => existingData[f.key] === undefined || existingData[f.key] === null || existingData[f.key] === '');
-  
-  console.log(`[EXTRACT] Eksik alan sayısı: ${missingFields.length}`);
-  console.log(`[EXTRACT] Eksik alanlar: ${missingFields.map(f => f.key).join(', ')}`);
-  
-  if (missingFields.length === 0) {
-    console.log('[EXTRACT] Tüm alanlar dolu, LLM çağrısı yapılmıyor');
-    return { extracted_data: existingData };
-  }
+  if (missingFields.length === 0) return { extracted_data: existingData };
 
   const fieldProps = {};
   missingFields.forEach(f => {
@@ -81,15 +74,12 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
   const fieldList = missingFields.map(f => `- ${f.label}: ${f.extraction_hint}`).join('\n');
   const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ARA VE ÇIKAR:\n\n${fieldList}\n\nKURALLAR:\n- Tarihler: YYYY-MM-DD formatı\n- Para: sadece rakam ve nokta (örn: 1500.50)\n- Plaka: BÜYÜK harfler, boş yok\n- Bulamazsan null yaz\n- Türkçe karakterleri düzelt\n${aiPrompt ? '\nÖZEL TALIMAT: ' + aiPrompt : ''}\n\nSonuç: sadece JSON`;
 
-  console.log('[EXTRACT] LLM çağrısı yapılıyor...');
   const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
     prompt,
     file_urls: [fileUrl],
     model: 'gemini_3_flash',
     response_json_schema: { type: 'object', properties: fieldProps }
   });
-  
-  console.log('[EXTRACT] LLM sonuçları:', JSON.stringify(result));
 
   // Zeyil türü eşleştirme
   if (result.police_zeyil_adi) {
@@ -105,15 +95,15 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
         }
         // data yapısı: { label: '...', canonical_names: { '...': [...] } } olabilir
         if (data && typeof data === 'object') {
-          const canonicalNamesObj = data.canonical_names || {};
-          if (canonicalNamesObj && typeof canonicalNamesObj === 'object') {
-            // canonical_names içinde tüm aliasları topla
-            const allAliases = [];
-            Object.entries(canonicalNamesObj).forEach(([canonical, aliases]) => {
-              if (Array.isArray(aliases)) {
-                allAliases.push(...aliases);
-              }
-            });
+          const canonicalNames = Array.isArray(data) ? data : (data.canonical_names || {});
+          if (Array.isArray(canonicalNames)) {
+            const matchedAlias = canonicalNames.find((alias) => normalizeText(alias) === zeyilNorm);
+            if (matchedAlias) {
+              result.police_zeyil_adi = mainType;
+              break;
+            }
+          } else if (typeof canonicalNames === 'object') {
+            const allAliases = Object.values(canonicalNames).flat().filter(Boolean);
             const matchedAlias = allAliases.find((alias) => normalizeText(String(alias)) === zeyilNorm);
             if (matchedAlias) {
               result.police_zeyil_adi = mainType;
@@ -167,27 +157,15 @@ function determineZeyilType(extractedData, zeyilTypeGroups = {}) {
   if (document_type === 'Zeyil') {
     // Önce zeyilTypeGroups'ta eşleştir
     let mappedType = null;
-    for (const [mainType, data] of Object.entries(zeyilTypeGroups || {})) {
+    for (const [mainType, aliases] of Object.entries(zeyilTypeGroups || {})) {
       if (normalizeText(mainType) === zeyilNorm) {
         mappedType = mainType;
         break;
       }
-      // data yapısı: { label: '...', canonical_names: { '...': [...] } }
-      if (data && typeof data === 'object') {
-        const canonicalNamesObj = data.canonical_names || {};
-        if (canonicalNamesObj && typeof canonicalNamesObj === 'object') {
-          const allAliases = [];
-          Object.entries(canonicalNamesObj).forEach(([canonical, aliases]) => {
-            if (Array.isArray(aliases)) {
-              allAliases.push(...aliases);
-            }
-          });
-          const matchedAlias = allAliases.find((alias) => normalizeText(String(alias)) === zeyilNorm);
-          if (matchedAlias) {
-            mappedType = mainType;
-            break;
-          }
-        }
+      const matchedAlias = (aliases || []).find((alias) => normalizeText(alias) === zeyilNorm);
+      if (matchedAlias) {
+        mappedType = mainType;
+        break;
       }
     }
     
@@ -230,14 +208,9 @@ Deno.serve(async (req) => {
 
     // 1. Eksik alanları çıkar
     const existingData = record.extracted_data || {};
-    console.log('[HANDLER] Başlangıç - Mevcut veriler:', JSON.stringify(existingData));
-    
     const extractionResult = await extractMissingFields(base44, existingData, STANDARD_EXTRACTION_FIELDS, file_url, ai_prompt || record.ai_prompt, zeyilTypeGroups);
     const extractedData = extractionResult.extracted_data;
     const documentTitle = extractedData.description || null;
-    
-    console.log('[HANDLER] Extraction sonrası:', JSON.stringify(extractedData));
-    console.log('[HANDLER] Document Title:', documentTitle);
 
     // 2. Şirket ve tür tespiti
     let companyId = record.company_id;
@@ -307,9 +280,7 @@ Deno.serve(async (req) => {
     }
 
     // 5. Zeyil türünü belirle
-    console.log('[HANDLER] Zeyil türü belirleniyor...', extractedData.police_zeyil_adi);
     const zeyilResult = determineZeyilType(extractedData, zeyilTypeGroups);
-    console.log('[HANDLER] Zeyil sonuçları:', JSON.stringify(zeyilResult));
 
     // 6. Sonuçları kaydet
     const updatePayload = {
@@ -328,13 +299,9 @@ Deno.serve(async (req) => {
       updatePayload.used_template_number = matchedTemplate.template_number;
     }
 
-    console.log('[HANDLER] Update payload:', JSON.stringify(updatePayload));
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, updatePayload);
 
-    return Response.json({ success: true, extracted_data: extractedData, debug: { 
-      missingFields: Object.keys(existingData).filter(k => !extractedData[k]),
-      filledFields: Object.keys(extractedData).filter(k => extractedData[k])
-    }});
+    return Response.json({ success: true, extracted_data: extractedData });
   } catch (error) {
     console.error('Extraction error:', error.message);
     if (record_id) {

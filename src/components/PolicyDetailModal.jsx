@@ -891,20 +891,28 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       const fileName = String(record.file_name || record.extracted_data?.police_no || '').trim();
       const brutPrim = record.extracted_data?.['brüt_prim'] || record.extracted_data?.['brut_prim'];
       
-      // Anahtar kelimelere göre ön kategorizasyon
-      const lowerRawZeyil = rawZeyil.toLocaleLowerCase('tr-TR');
-      const lowerFileName = fileName.toLocaleLowerCase('tr-TR');
-      const lowerDesc = docDesc.toLocaleLowerCase('tr-TR');
-      const fullText = `${rawZeyil} ${fileName} ${docDesc}`.toLocaleLowerCase('tr-TR');
-      
-      let preCategory = null;
-      if (fullText.includes('iade') || fullText.includes('iptal') || fullText.includes('eksi') || fullText.includes('negatif') || (typeof brutPrim === 'number' && brutPrim < 0)) {
-        preCategory = 'minus';
-      } else if (fullText.includes('pirimsiz') || fullText.includes('prim yok') || fullText.includes('sıfır') || (typeof brutPrim === 'number' && brutPrim === 0)) {
-        preCategory = 'zero';
-      } else if (typeof brutPrim === 'number' && brutPrim > 0) {
-        preCategory = 'plus';
-      }
+      // Anahtar kelimelere göre ön kategorizasyon (prim sıfır kontrolü artırılmış)
+       const lowerRawZeyil = rawZeyil.toLocaleLowerCase('tr-TR');
+       const lowerFileName = fileName.toLocaleLowerCase('tr-TR');
+       const lowerDesc = docDesc.toLocaleLowerCase('tr-TR');
+       const fullText = `${rawZeyil} ${fileName} ${docDesc}`.toLocaleLowerCase('tr-TR');
+
+       let preCategory = null;
+
+       // Prim sıfır kontrolü: değer 0 veya çok yakın, ya da açık pirimsiz ifadeleri
+       const primIsZero = typeof brutPrim === 'number' && brutPrim === 0;
+       const hasPirimsizKeyword = fullText.includes('pirimsiz') || fullText.includes('prim yok') || 
+                                  fullText.includes('sifir prim') || fullText.includes('0 prim') ||
+                                  fullText.includes('prim tutarı : 0') || fullText.includes('brut prim : 0') ||
+                                  fullText.includes('bedeı değişiklik bulunmamaktadır');
+
+       if (fullText.includes('iade') || fullText.includes('iptal') || fullText.includes('eksi') || fullText.includes('negatif') || (typeof brutPrim === 'number' && brutPrim < 0)) {
+         preCategory = 'minus';
+       } else if (primIsZero || hasPirimsizKeyword || fullText.includes('sıfır')) {
+         preCategory = 'zero';
+       } else if (typeof brutPrim === 'number' && brutPrim > 0) {
+         preCategory = 'plus';
+       }
 
       const contextLines = [];
       if (docDesc) contextLines.push(`Poliçe açıklaması: "${docDesc}"`);
@@ -927,7 +935,22 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
       }
 
       const res = await base44.integrations.Core.InvokeLLM({
-        prompt: `Sen Türkçe sigorta zeyilname (poliçe ek belge) türü eşleştirme uzmanısın. Dikkat: "İADE", "İptal", "Geri" gibi kelimeler "Eksi Primli/Minus" anlamına geliyor!\n\nElimizde 3 ana kategori altında tanımlı zeyil türleri var:\n${allCanonicalNames.map((c, i) => `${i + 1}. ${c.name} (${ZEYIL_CATEGORIES[c.category]?.label}) - Aliaslar: ${c.aliases.join(', ') || 'yok'}`).join('\n')}\n\nZeyil türü metni: "${rawZeyil}"\n${contextLines.length ? '\nEk bağlam:\n' + contextLines.join('\n') + '\n' : ''}\n\nBu metni (dosya adı, açıklama ve prim değerini dikkate alarak) yukarıdaki canonical türlerden EN UYGUN olanıyla eşleştir. Sadece anlamca gerçekten aynı/çok yakın olanı seç. Eğer hiçbiriyle güvenle eşleşmiyorsa category ve match alanlarını boş bırak.\n\nSadece JSON döndür.`,
+        prompt: `Sen Türkçe sigorta zeyilname (poliçe ek belge) türü eşleştirme uzmanısın. 
+
+ÖNEMLİ KURALLAR:
+- "İADE", "İptal", "Geri" gibi kelimeler "Eksi Primli/Minus" anlamına geliyor!
+- "Pirimsiz", "Prim Yok", "0 Prim", "Bedel Değişiklik Bulunmamaktadır" gibi ifadeler "ZERO" kategorisine aittir!
+- "Artı", "Ek Prim", "Ödeme", pozitif sayılar "Plus" kategorisine aittir!
+
+Tanımlı Zeyil Türleri (3 ana kategori):
+${allCanonicalNames.map((c, i) => `${i + 1}. ${c.name} (${ZEYIL_CATEGORIES[c.category]?.label}) - Aliaslar: ${c.aliases.join(', ') || 'yok'}`).join('\n')}
+
+Zeyil metni: "${rawZeyil}"
+${contextLines.length ? 'Bağlam:\n' + contextLines.join('\n') + '\n' : ''}
+
+Bu metni AÇIKLAMA, DOSYA ADI ve PRİM DEĞERİ (özellikle ZERO için) dikkate alarak yukarıdaki canonical türlerden EN UYGUN olanıyla eşleştir. Eğer hiçbiriyle güvenle eşleşmiyorsa category ve match alanlarını boş bırak.
+
+Sadece JSON döndür.`,
         response_json_schema: {
           type: 'object',
           properties: {

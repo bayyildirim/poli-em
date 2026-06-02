@@ -717,20 +717,14 @@ export default function Policies() {
         }
       }
       if (filterZeyil !== 'all') {
-        const rawZeyilAdi = String(r.extracted_data?.police_zeyil_adi || '').trim().toLocaleLowerCase('tr-TR');
         const zeyilCat = String(r.zeyil_type || '').trim();
         if (filterZeyil === '__undefined__') {
           if (String(r.document_type || '').trim() !== 'Zeyil') return false;
-          const allCanonicals = Object.values(zeyilTypeGroups).flatMap(d => Object.keys(d?.canonical_names || {}).concat(Object.values(d?.canonical_names || {}).flat()));
-          if (allCanonicals.some(z => String(z).toLocaleLowerCase('tr-TR') === rawZeyilAdi) || ['plus','minus','zero'].includes(zeyilCat)) return false;
+          if (['plus','minus','zero'].includes(zeyilCat)) return false;
         } else if (filterZeyil === '__empty__') {
-          if (zeyilCat !== '' || rawZeyilAdi !== '') return false;
-        } else if (filterZeyil.includes(':')) {
-          const [cat, canonical] = filterZeyil.split(':');
-          if (zeyilCat !== cat) return false;
-          const aliases = zeyilTypeGroups[cat]?.canonical_names?.[canonical] || [];
-          const allowed = [canonical, ...aliases].map(v => String(v).toLocaleLowerCase('tr-TR'));
-          if (!allowed.includes(rawZeyilAdi)) return false;
+          if (zeyilCat !== '') return false;
+        } else if (['plus', 'minus', 'zero'].includes(filterZeyil)) {
+          if (zeyilCat !== filterZeyil) return false;
         }
       }
       if (filterZeyilNo !== 'all') {
@@ -1333,22 +1327,9 @@ export default function Policies() {
                 <SelectItem value="all">Tüm Zeyiller</SelectItem>
                 <SelectItem value="__empty__">Boş Olanlar</SelectItem>
                 <SelectItem value="__undefined__">⚠️ Tanımsız Zeyiller</SelectItem>
-                {/* Yeni yapı: plus/minus/zero kategorileri altında canonical isimler */}
-                {['plus', 'minus', 'zero'].map(cat => {
-                  const catData = zeyilTypeGroups[cat];
-                  if (!catData) return null;
-                  const canonicals = Object.keys(catData.canonical_names || {});
-                  if (canonicals.length === 0) return null;
-                  const catLabel = catData.label || (cat === 'plus' ? 'Artı Primli' : cat === 'minus' ? 'Eksi Primli' : 'Pirimsiz');
-                  return (
-                    <div key={cat}>
-                      <div className="px-2 py-1 text-[10px] font-bold text-slate-500 uppercase">{catLabel}</div>
-                      {canonicals.sort((a, b) => a.localeCompare(b, 'tr')).map(canonical => (
-                        <SelectItem key={`${cat}:${canonical}`} value={`${cat}:${canonical}`}>{canonical}</SelectItem>
-                      ))}
-                    </div>
-                  );
-                })}
+                <SelectItem value="plus">Artı Primli</SelectItem>
+                <SelectItem value="minus">Eksi Primli</SelectItem>
+                <SelectItem value="zero">Pirimsiz</SelectItem>
               </SelectContent>
             </Select>
             <Select value={filterZeyilNo} onValueChange={setFilterZeyilNo}>

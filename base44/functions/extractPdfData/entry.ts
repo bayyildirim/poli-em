@@ -855,6 +855,9 @@ Deno.serve(async (req) => {
 
       const allFieldDescs = [combinedFieldDescriptions, ...extraFieldDescs].filter(Boolean).join('\n');
 
+      // AI prompt'u birleşik çağrıda da kullan
+      const combinedCustomNote = (ai_prompt && ai_prompt.trim()) || record.ai_prompt ? `\n\n⚠️ BU POLİÇE İÇİN ÖZEL TALİMAT (öncelikli uygula):\n${(ai_prompt && ai_prompt.trim()) || record.ai_prompt}` : '';
+
       // Birleşik prompt: tespit + çıkarım
       const combinedPrompt = `Sigorta poliçesi PDF'inden aşağıdaki bilgileri TEK SEFERDE çıkar:
 
@@ -865,7 +868,7 @@ BÖLÜM 1 — TESPİT:
 - document_title: Belge başlığında yazan metni aynen döndür.
 
 BÖLÜM 2 — ALAN ÇIKARIMI:
-${allFieldDescs}
+${allFieldDescs}${combinedCustomNote}
 
 Sigorta Şirketleri:
 ${companiesList}

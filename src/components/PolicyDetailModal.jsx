@@ -254,12 +254,18 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   // Zeyil olup türü tanımlı listede olmayan kayıtları "zeyil tanımı bekleyenler" (pending_template) durumuna al
   useEffect(() => {
     if (isTemplateMode || !record?.id) return;
-    if (!zeyilTypes || zeyilTypes.length === 0) return;
+    if (!zeyilTypes || typeof zeyilTypes !== 'object' || Object.keys(zeyilTypes).length === 0) return;
     const docType = record.document_type || getDerivedDocumentType(record);
     if (docType !== 'Zeyil') return;
     const currentZt = record.zeyil_type || getDerivedZeyilType(record);
     if (!currentZt) return;
-    const isDefined = zeyilTypes.some(zt => normalizeText(zt) === normalizeText(currentZt));
+    // zeyilTypes is an object like { plus: {...}, minus: {...}, zero: {...} }
+    const isDefined = Object.keys(zeyilTypes).some(k => normalizeText(k) === normalizeText(currentZt))
+      || Object.values(zeyilTypes).some((data) => {
+          const canonicals = data?.canonical_names || {};
+          return Object.keys(canonicals).some(c => normalizeText(c) === normalizeText(currentZt))
+            || Object.values(canonicals).some((aliases) => (aliases || []).some((a) => normalizeText(a) === normalizeText(currentZt)));
+        });
     if (isDefined || record.extraction_status === 'pending_template') return;
     entityAPI.update(record.id, { extraction_status: 'pending_template' })
       .then(() => {

@@ -329,7 +329,7 @@ export default function Policies() {
   };
 
   const handleBulkFillIncomplete = async () => {
-    const incompleteRecords = recordsWithoutStatusFilter.filter(r =>
+    const incompleteRecords = records.filter(r =>
       (r.extraction_status === 'pending' || (r.extraction_status === 'completed' && hasEmptyColumns(r))) &&
       !processingIds.has(r.id)
     );
@@ -342,7 +342,9 @@ export default function Policies() {
     setProcessingIds(prev => new Set([...prev, ...ids]));
     try {
       await base44.functions.invoke('queuePolicyReruns', { record_ids: ids, force_requeue_pending: true });
-      toast.success(`${incompleteRecords.length} eksik kayıt kuyruğa alındı`);
+      const pendingCount = incompleteRecords.filter(r => r.extraction_status === 'pending').length;
+      const incompleteDoneCount = incompleteRecords.length - pendingCount;
+      toast.success(`${incompleteRecords.length} kayıt kuyruğa alındı (${pendingCount} bekleyen + ${incompleteDoneCount} eksik)`);
       await wait(1500);
       await loadData();
     } catch (e) {

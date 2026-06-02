@@ -330,7 +330,8 @@ export default function Policies() {
 
   const handleBulkFillIncomplete = async () => {
     const incompleteRecords = recordsWithoutStatusFilter.filter(r =>
-      r.extraction_status === 'completed' && hasEmptyColumns(r) && !processingIds.has(r.id)
+      (r.extraction_status === 'pending' || (r.extraction_status === 'completed' && hasEmptyColumns(r))) &&
+      !processingIds.has(r.id)
     );
     if (incompleteRecords.length === 0) {
       toast.info('Eksik alan içeren tamamlanmış kayıt yok');
@@ -340,7 +341,7 @@ export default function Policies() {
     const ids = incompleteRecords.map(r => r.id);
     setProcessingIds(prev => new Set([...prev, ...ids]));
     try {
-      await base44.functions.invoke('queuePolicyReruns', { record_ids: ids });
+      await base44.functions.invoke('queuePolicyReruns', { record_ids: ids, force_requeue_pending: true });
       toast.success(`${incompleteRecords.length} eksik kayıt kuyruğa alındı`);
       await wait(1500);
       await loadData();

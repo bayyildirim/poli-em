@@ -167,7 +167,7 @@ export default function EmailAnalysis() {
         <p className="text-muted-foreground text-xs md:text-sm mt-0.5">Tüm poliçe kayıtlarının analizi ve detaylı inceleme</p>
       </div>
 
-      {currentUser && (currentUser.role === 'admin' || (currentUser.branch_name || currentUser.data?.branch_name) === 'MERKEZ') && (
+      {currentUser && currentUser.role === 'admin' && (
         <>
           <PolicyAnalysisStats records={filteredRecords} loading={isLoading} getPrimTRY={getPrimTRY} />
           <PolicyAnalysisCharts records={filteredRecords} loading={isLoading} />

@@ -219,6 +219,22 @@ export default function Maintenance() {
 
 
 
+  const [fixingPending, setFixingPending] = useState(false);
+
+  const handleFixPendingWithData = async () => {
+    if (!window.confirm('Verisi dolu ama hâlâ "Bekliyor" durumunda olan kayıtlar "Ok" olarak işaretlenecek. Devam edilsin mi?')) return;
+    setFixingPending(true);
+    toast.info('Kontrol başlatıldı...');
+    try {
+      const res = await base44.functions.invoke('fixPendingWithData', {});
+      toast.success(`${res.data?.checked || 0} kayıt kontrol edildi, ${res.data?.fixed || 0} tanesi "Ok" yapıldı.`);
+    } catch (e) {
+      toast.error('Hata: ' + (e?.message || 'Bilinmeyen hata'));
+    } finally {
+      setFixingPending(false);
+    }
+  };
+
   const handleMoveUndefinedZeyils = () => {
     if (!window.confirm('Zeyil türü, Zeyil Tanımları sayfasında tanımlı listede OLMAYAN tüm zeyil kayıtları "zeyil tanımı bekleyenler" durumuna alınacak. Devam edilsin mi?')) return;
     toast.info('Tarama başlatıldı, arka planda devam ediyor...');
@@ -337,6 +353,7 @@ export default function Maintenance() {
     { key: 'disk-duplicates', label: 'Disk Tekrarlarını Bul', desc: 'Aynı poliçe numarasıyla farklı dosya adlarındaki kayıtları bulur', icon: Copy, color: 'red', handler: handleFindDiskDuplicates, loading: loadingDiskDuplicates },
     { key: 'move-undefined-zeyils', label: 'Tanımsız Zeyilleri Bekleyenlere Al', desc: 'Zeyil türü tanımlı listede olmayan kayıtları zeyil tanımı bekleyenlere taşır', icon: AlertCircle, color: 'orange', handler: handleMoveUndefinedZeyils },
     { key: 'assign-zeyil-types', label: 'Zeyil Türlerini Otomatik Ata', desc: 'Tüm zeyil kayıtlarına brüt_prim değerine göre zeyil_type atar (artı/eksi/pirimsiz)', icon: Sparkles, color: 'violet', handler: handleAssignZeyilTypes, loading: assigningZeyilTypes || !!zeyilProgress },
+    { key: 'fix-pending-with-data', label: 'Bekleyenleri Tamamla', desc: 'Verisi dolu ama "Bekliyor" durumda kalan kayıtları "Ok" olarak işaretler', icon: Wrench, color: 'teal', handler: handleFixPendingWithData, loading: fixingPending },
   ];
 
   const colorClasses = {

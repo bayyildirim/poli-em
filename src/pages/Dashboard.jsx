@@ -354,7 +354,7 @@ export default function Dashboard() {
   const getRecordDate = getRecordDateObj;
 
   const completedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'completed'), [filteredRecords]);
-  const pendingRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing'), [filteredRecords]);
+  const pendingRecords = useMemo(() => filteredRecords.filter(r => ['pending', 'processing', 'pending_template', 'pending_type'].includes(r.extraction_status)), [filteredRecords]);
   const failedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'failed'), [filteredRecords]);
   
   // Calculate total premium from filtered completed records (TRY equivalent)
@@ -478,7 +478,7 @@ export default function Dashboard() {
     return branches.map(b => {
       const branchRecords = records.filter(r => r.branch_id === b.id);
       const completed = branchRecords.filter(r => r.extraction_status === 'completed');
-      const pending = branchRecords.filter(r => r.extraction_status === 'pending' || r.extraction_status === 'processing').length;
+      const pending = branchRecords.filter(r => ['pending', 'processing', 'pending_template', 'pending_type'].includes(r.extraction_status)).length;
       const failed = branchRecords.filter(r => r.extraction_status === 'failed').length;
 
       return {
@@ -1361,7 +1361,7 @@ export default function Dashboard() {
                   <td className="py-2.5 px-2 md:py-4 md:px-5 font-extrabold text-[11px] md:text-sm">Toplam</td>
                   <td className="py-2.5 px-1.5 md:py-4 md:px-5 text-right font-extrabold tabular-nums">{mask(records.length.toLocaleString('tr-TR'))}</td>
                   <td className="py-2.5 px-1.5 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-emerald-600">{mask(records.filter(r => r.extraction_status === 'completed').length.toLocaleString('tr-TR'))}</td>
-                  <td className="py-2.5 px-1.5 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-amber-500">{mask(records.filter(r => ['pending','processing'].includes(r.extraction_status)).length.toLocaleString('tr-TR'))}</td>
+                  <td className="py-2.5 px-1.5 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-amber-500">{mask(records.filter(r => ['pending','processing','pending_template','pending_type'].includes(r.extraction_status)).length.toLocaleString('tr-TR'))}</td>
                   <td className="py-2.5 px-1.5 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-red-500">{mask(records.filter(r => r.extraction_status === 'failed').length.toLocaleString('tr-TR'))}</td>
                   <td className="py-2.5 px-2 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-primary whitespace-nowrap">{mask(formatPrim(totalPremium))}</td>
                 </tr>

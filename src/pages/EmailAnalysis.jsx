@@ -167,28 +167,12 @@ export default function EmailAnalysis() {
         <p className="text-muted-foreground text-xs md:text-sm mt-0.5">Tüm poliçe kayıtlarının analizi ve detaylı inceleme</p>
       </div>
 
-      {(() => {
-        if (!currentUser) return null;
-        const userRole = currentUser.role || currentUser.data?.role;
-        if (userRole === 'admin') {
-          return (
-            <>
-              <PolicyAnalysisStats records={filteredRecords} loading={isLoading} getPrimTRY={getPrimTRY} />
-              <PolicyAnalysisCharts records={filteredRecords} loading={isLoading} />
-            </>
-          );
-        }
-        const userBranch = currentUser.branch_name || currentUser.data?.branch_name || '';
-        if (userBranch === 'MERKEZ') {
-          return (
-            <>
-              <PolicyAnalysisStats records={filteredRecords} loading={isLoading} getPrimTRY={getPrimTRY} />
-              <PolicyAnalysisCharts records={filteredRecords} loading={isLoading} />
-            </>
-          );
-        }
-        return null;
-      })()}
+      {currentUser && (currentUser.role === 'admin' || (currentUser.branch_name || currentUser.data?.branch_name) === 'MERKEZ') && (
+        <>
+          <PolicyAnalysisStats records={filteredRecords} loading={isLoading} getPrimTRY={getPrimTRY} />
+          <PolicyAnalysisCharts records={filteredRecords} loading={isLoading} />
+        </>
+      )}
 
       {/* Filters */}
       <Card className="border-0 shadow-sm">

@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 import { Tags, Wand2, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -26,22 +28,20 @@ const DEFAULT_TYPES = {
 
 export default function ZeyilDefinitions() {
   const [zeyilTypes, setZeyilTypes] = useState(DEFAULT_TYPES);
-  const [policyRecords, setPolicyRecords] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingSettings, setLoadingSettings] = useState(true);
   const [isAddingFromPdfs, setIsAddingFromPdfs] = useState(false);
 
-  useEffect(() => {
-    const loadData = async () => {
-      const [records, settings] = await Promise.all([
-        base44.entities.PolicyRecord.list('', 10000),
-        loadSettings()
-      ]);
-      setPolicyRecords(records);
-      setZeyilTypes(settings);
-      setLoading(false);
-    };
+  // Poliçe kayıtları uygulama genelinde paylaşılan cache'ten gelir — sayfa anında açılır
+  const { data: policyRecords = [] } = useQuery({
+    queryKey: ['policyRecords'],
+    queryFn: () => loadAllPolicyRecords(),
+  });
 
-    loadData();
+  useEffect(() => {
+    loadSettings().then((settings) => {
+      setZeyilTypes(settings);
+      setLoadingSettings(false);
+    });
   }, []);
 
   const loadSettings = async () => {
@@ -233,7 +233,7 @@ export default function ZeyilDefinitions() {
     }, new Map()).values()
   ).sort((a, b) => a.value.localeCompare(b.value, 'tr'));
 
-  if (loading) {
+  if (loadingSettings) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />

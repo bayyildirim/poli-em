@@ -41,9 +41,10 @@ const STANDARD_EXTRACTION_FIELDS = [
 // --- 1. ŞABLON EŞLEŞME KONTROLÜ KALDIRILDI - DOĞRUDAN LLM İLE ÇIKARIM ---
 
 // --- 2. EKSİK ALANLARI ÇIKARMA (LLM) ---
-async function extractMissingFields(base44, existingData, fields, fileUrl, aiPrompt, zeyilTypeGroups) {
+async function extractMissingFields(base44, existingData, fields, fileUrl, aiPrompt, zeyilTypeGroups, companies = null, policyTypes = null) {
   const missingFields = fields.filter(f => existingData[f.key] === undefined || existingData[f.key] === null || existingData[f.key] === '');
-  if (missingFields.length === 0) return { extracted_data: existingData };
+  const needsDetection = Array.isArray(companies) && Array.isArray(policyTypes);
+  if (missingFields.length === 0 && !needsDetection) return { extracted_data: existingData };
 
   const fieldProps = {};
   missingFields.forEach(f => {
@@ -54,7 +55,16 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
   });
 
   const fieldList = missingFields.map(f => `- ${f.label}: ${f.extraction_hint}`).join('\n');
-  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ARA VE ÇIKAR:\n\n${fieldList}\n\nKRİTİK KURALLAR:\n- Tarihler: YYYY-MM-DD formatı\n- Para: sadece rakam ve nokta (örn: 1500.50, 0.00)\n- Plaka: BÜYÜK harfler (örn: 34ABC123, 06DE2025)\n- Bulamazsan null yaz\n- Türkçe karakterleri düzelt\n- Boş string veya undefined yaz: null\n\n⚠️ İPTAL/İADE ZEYİLLERİ İÇİN ÖZEL KURAL:\nEğer belgede 'İptal', 'Fesih', 'İade', 'Tenzil', 'Devir', 'Satış' veya 'Pirimsiz' kelimelerinden BİRİ geçiyorsa:\n- Brüt prim değeri PDF'de pozitif yazsa bile (örn: 9088.11), onu MUTLAKA NEGATİF olarak çıkar (örn: -9088.11)\n- Prim = 0 ise 'Pirimsiz' olarak işaretle\n\n${aiPrompt ? '\nÖZEL TALİMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON nesne`;
+
+  // Gerekirse şirket & tür tespitini de aynı prompt'a ekle (ekstra LLM çağrısını önler)
+  let detectionPromptPart = '';
+  if (needsDetection) {
+    const companiesList = companies.map(c => `[ID:${c.id}] ${c.name}`).join('\n');
+    const typesList = [...new Set(policyTypes.map(pt => pt.name))].join('\n');
+    detectionPromptPart = `\n\nAYRICA bu PDF için şirketi ve poliçe türünü de tespit et:\n\nŞirketler:\n${companiesList}\n\nPoliçe Türleri:\n${typesList}\n\n- detected_company_id: yukarıdaki listeden eşleşen şirketin ID'si\n- detected_policy_type_name: yukarıdaki listeden eşleşen poliçe türünün TAM adı`;
+  }
+
+  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ARA VE ÇIKAR:\n\n${fieldList}\n\nKRİTİK KURALLAR:\n- Tarihler: YYYY-MM-DD formatı\n- Para: sadece rakam ve nokta (örn: 1500.50, 0.00)\n- Plaka: BÜYÜK harfler (örn: 34ABC123, 06DE2025)\n- Bulamazsan null yaz\n- Türkçe karakterleri düzelt\n- Boş string veya undefined yaz: null\n\n⚠️ İPTAL/İADE ZEYİLLERİ İÇİN ÖZEL KURAL:\nEğer belgede 'İptal', 'Fesih', 'İade', 'Tenzil', 'Devir', 'Satış' veya 'Pirimsiz' kelimelerinden BİRİ geçiyorsa:\n- Brüt prim değeri PDF'de pozitif yazsa bile (örn: 9088.11), onu MUTLAKA NEGATİF olarak çıkar (örn: -9088.11)\n- Prim = 0 ise 'Pirimsiz' olarak işaretle\n${detectionPromptPart}\n${aiPrompt ? '\nÖZEL TALİMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON nesne`;
 
   // Build comprehensive schema for all fields
   const schemaProps = {};
@@ -68,6 +78,11 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
     }
   });
 
+  if (needsDetection) {
+    schemaProps.detected_company_id = { type: 'string', description: 'Eşleşen şirketin ID değeri' };
+    schemaProps.detected_policy_type_name = { type: 'string', description: 'Eşleşen poliçe türünün tam adı' };
+  }
+
   const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
     prompt,
     file_urls: [fileUrl],
@@ -78,6 +93,12 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
       required: []
     }
   });
+
+  // Tespit sonuçlarını ayır ve extracted_data'dan çıkar
+  const detectedCompanyId = result.detected_company_id || null;
+  const detectedPolicyTypeName = result.detected_policy_type_name || null;
+  delete result.detected_company_id;
+  delete result.detected_policy_type_name;
 
   // Zeyil türü eşleştirme
   if (result.police_zeyil_adi) {
@@ -113,7 +134,7 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
     }
   }
 
-  return { extracted_data: { ...existingData, ...result } };
+  return { extracted_data: { ...existingData, ...result }, detected_company_id: detectedCompanyId, detected_policy_type_name: detectedPolicyTypeName };
 }
 
 // --- 3. ŞİRKET VE TÜR TESPİTİ (LLM) ---
@@ -234,18 +255,35 @@ Deno.serve(async (req) => {
       zero: { label: 'Pirimsiz', canonical_names: {} }
     };
 
-    // 1. Eksik alanları çıkar
-    const existingData = record.extracted_data || {};
-    const extractionResult = await extractMissingFields(base44, existingData, STANDARD_EXTRACTION_FIELDS, file_url, ai_prompt || record.ai_prompt, zeyilTypeGroups);
-    const extractedData = extractionResult.extracted_data;
-    const documentTitle = extractedData.description || null;
-
-    // 2. Şirket ve tür tespiti
     let companyId = record.company_id;
     let companyName = record.company_name;
     let policyTypeId = record.policy_type_id;
     let policyTypeName = record.policy_type_name;
 
+    // Şirket/tür tespiti gerekiyorsa, listeleri tek seferde çek ve tek LLM çağrısında
+    // alan çıkarımı + şirket + tür tespitini birleştir.
+    const needsDetection = !companyId || !policyTypeId || force_extract;
+    let companiesForDetection = [];
+    let policyTypesForDetection = [];
+    if (needsDetection) {
+      [companiesForDetection, policyTypesForDetection] = await Promise.all([
+        base44.asServiceRole.entities.Company.list(),
+        base44.asServiceRole.entities.PolicyType.list()
+      ]);
+    }
+
+    // 1. Eksik alanları + (gerekiyorsa) şirket & tür tespitini TEK LLM çağrısında yap
+    const existingData = record.extracted_data || {};
+    const extractionResult = await extractMissingFields(
+      base44, existingData, STANDARD_EXTRACTION_FIELDS, file_url,
+      ai_prompt || record.ai_prompt, zeyilTypeGroups,
+      needsDetection ? companiesForDetection : null,
+      needsDetection ? policyTypesForDetection : null
+    );
+    const extractedData = extractionResult.extracted_data;
+    const documentTitle = extractedData.description || null;
+
+    // 2. Şirket tespiti (aynı çağrıdan gelen sonuç)
     if (!companyId || force_extract) {
       if (!documentTitle) {
         await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
@@ -256,13 +294,10 @@ Deno.serve(async (req) => {
         return Response.json({ success: true, message: 'Açıklama tanımlaması gerekli.' });
       }
 
-      const companies = await base44.asServiceRole.entities.Company.list();
-      const policyTypes = await base44.asServiceRole.entities.PolicyType.list();
-      const detectionResult = await detectCompanyAndType(base44, file_url, companies, policyTypes);
-
-      if (detectionResult.company) {
-        companyId = detectionResult.company.id;
-        companyName = detectionResult.company.name;
+      const detectedCompany = companiesForDetection.find(c => c.id === extractionResult.detected_company_id) || null;
+      if (detectedCompany) {
+        companyId = detectedCompany.id;
+        companyName = detectedCompany.name;
       } else {
         await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
           extracted_data: extractedData,
@@ -275,7 +310,7 @@ Deno.serve(async (req) => {
 
     // 3. ŞABLON EŞLEŞTİRME KALDIRILDI - DOĞRUDAN DEVAM EDİYOR
 
-    // 4. Tür tanımlaması
+    // 4. Tür tanımlaması (aynı çağrıdan gelen sonuç)
     if (!policyTypeId || force_extract) {
       if (!documentTitle) {
         await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
@@ -286,12 +321,10 @@ Deno.serve(async (req) => {
         return Response.json({ success: true, message: 'Tür tanımlaması gerekli.' });
       }
 
-      const policyTypes = await base44.asServiceRole.entities.PolicyType.list();
-      const detectionResult = await detectCompanyAndType(base44, file_url, companyId ? [{ id: companyId, name: companyName }] : [], policyTypes);
-
-      if (detectionResult.policyType) {
-        policyTypeId = detectionResult.policyType.id;
-        policyTypeName = detectionResult.policyType.name;
+      const detectedType = policyTypesForDetection.find(pt => normalizeText(pt.name) === normalizeText(extractionResult.detected_policy_type_name || '')) || null;
+      if (detectedType) {
+        policyTypeId = detectedType.id;
+        policyTypeName = detectedType.name;
       } else {
         await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
           extracted_data: extractedData,

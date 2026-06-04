@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Zap, RotateCcw, Copy } from 'lucide-react';
 import CompanyLogo from '@/components/CompanyLogo';
@@ -42,12 +43,27 @@ export default function Policies() {
   const formatWholeNumber = (value) => {
     return new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(value);
   };
+  const queryClient = useQueryClient();
+  const isRetryingRef = useRef(false);
+  const hasLoadedOnceRef = useRef(false);
+  const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list(null, 1000) });
+  const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list(null, 1000) });
+  const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list(null, 1000) });
+  const { data: cachedRecords = [], isLoading: recordsLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
+
+  // Records yerel state'te tutulur (subscribe/optimistic update için), cache'ten beslenir
   const [records, setRecords] = useState([]);
-  const [branches, setBranches] = useState([]);
-  const [companies, setCompanies] = useState([]);
-  const [policyTypes, setPolicyTypes] = useState([]);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  // Cache'ten gelen kayıtları yerel state'e senkronla (retry sırasında ezme)
+  useEffect(() => {
+    if (!isRetryingRef.current && cachedRecords.length > 0) {
+      setRecords(cachedRecords);
+      setLoading(false);
+      hasLoadedOnceRef.current = true;
+    }
+  }, [cachedRecords]);
   const getInitialFilters = () => {
     const params = new URLSearchParams(window.location.search);
     const hasUrlParams = params.toString().length > 0;
@@ -131,62 +147,29 @@ export default function Policies() {
     return error?.status === 429 || error?.status === 502 || message.includes('rate limit') || message.includes('502');
   };
 
-  const hasLoadedOnceRef = useRef(false);
+  // Kayıtları arka planda tazele: cache'i invalidate eder, useQuery yeniden çeker
+  const loadData = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['policyRecords'] });
+  };
 
-  const loadData = async (attempt = 0, showLoading = true) => {
-    // İlk yüklemede tabloyu "yükleniyor" göster; sonraki tüm yenilemeler sessiz olur
-    // (arka planda veri tazelenir, ekran boşalmaz).
-    if (attempt === 0 && showLoading && !hasLoadedOnceRef.current) setLoading(true);
-
-    try {
-      const [u, b, c, pt, r] = await Promise.all([
-        base44.auth.me(),
-        base44.entities.Branch.list(null, 1000),
-        base44.entities.Company.list(null, 1000),
-        base44.entities.PolicyType.list(null, 1000),
-        loadAllPolicyRecords(),
-      ]);
+  // Kullanıcıyı bir kez yükle (şube filtresi + non-admin kısıtı için)
+  useEffect(() => {
+    let cancelled = false;
+    base44.auth.me().then(u => {
+      if (cancelled || !u) return;
       setUser(u);
-      // Non-admin kullanıcıları kendi şubelerine filtrele
-      if (u && u.role !== 'admin') {
+      if (u.role !== 'admin') {
         const userBranch = u.branch_name || u.data?.branch_name || '';
         const userBranchId = u.branch_id || u.data?.branch_id;
         if (userBranch !== 'MERKEZ' && userBranchId && filterBranch === 'all') {
           setFilterBranch(userBranchId);
         }
       }
-      setBranches(b);
-      setCompanies(c);
-      setPolicyTypes(pt);
-      setRecords(r);
-      setLoading(false);
-      hasLoadedOnceRef.current = true;
-
-      // Zeyil tür gruplarını (alias'lar dahil) her yenilemede güncel tut
-      try {
-        if (u) {
-          const zSettings = await base44.entities.UserSettings.filter({ user_email: u.email });
-          const withGroups = zSettings.find(s => s.zeyil_type_groups);
-          if (withGroups?.zeyil_type_groups) {
-            setZeyilTypeGroups(JSON.parse(withGroups.zeyil_type_groups) || {});
-          }
-        }
-      } catch (e) {}
-    } catch (error) {
-      console.error('Load error:', error);
-      if (shouldRetryLoad(error) && attempt < 2) {
-        await wait(1200 * (attempt + 1));
-        return loadData(attempt + 1);
-      }
-      if (error.message?.includes('Rate limit') || error?.status === 429) {
-        toast.error('Çok hızlı istek yapılıyor, lütfen kısa süre sonra tekrar deneyin');
-      }
-      setLoading(false);
-    }
-  };
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
-    loadData();
     const fetchMainTypes = async () => {
       try {
         const u = await base44.auth.me();
@@ -208,7 +191,6 @@ export default function Policies() {
   }, []);
 
   // Real-time subscription for PolicyRecord changes
-  const isRetryingRef = useRef(false);
   useEffect(() => {
     const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
       if (isRetryingRef.current) return; // Ignore updates during retry

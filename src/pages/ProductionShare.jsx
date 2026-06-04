@@ -29,11 +29,8 @@ const getMainPolicyTypeName = (typeName = '') => {
 
 export default function ProductionShare() {
   const [hideNumbers, setHideNumbers] = useState(false);
-  const [quotas, setQuotas] = useState({});
 
-  useEffect(() => {
-    loadQuotasFromDB().then(setQuotas);
-  }, []);
+  const { data: quotas = {} } = useQuery({ queryKey: ['trafficQuotas'], queryFn: () => loadQuotasFromDB() });
 
   const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: loadingCompanies } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });

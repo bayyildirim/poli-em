@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import CompanyTrafficQuota, { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
@@ -29,14 +29,12 @@ const getMainPolicyTypeName = (typeName = '') => {
 
 export default function QuotaTracking() {
   const [hideNumbers, setHideNumbers] = useState(false);
-  const [quotas, setQuotas] = useState({});
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    loadQuotasFromDB().then(setQuotas);
-  }, []);
+  const { data: quotas = {} } = useQuery({ queryKey: ['trafficQuotas'], queryFn: () => loadQuotasFromDB() });
 
   const handleQuotasChange = (newQuotas) => {
-    setQuotas(newQuotas);
+    queryClient.setQueryData(['trafficQuotas'], newQuotas);
   };
 
   const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });

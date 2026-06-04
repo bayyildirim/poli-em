@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
+import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import {
   LayoutDashboard,
   FileText,
@@ -86,6 +87,7 @@ export default function Layout() {
         queryClient.prefetchQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
         queryClient.prefetchQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
         queryClient.prefetchQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
+        queryClient.prefetchQuery({ queryKey: ['trafficQuotas'], queryFn: () => loadQuotasFromDB() });
       }
     }).catch(() => {});
   }, []);

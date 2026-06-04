@@ -7,8 +7,12 @@ const BATCH_SIZE = 5000;
  * Strategy (proven in backend getServerFiles): newest-first + oldest-first + middle-range.
  */
 export async function loadAllPolicyRecords() {
-  // Step 1: newest first
-  const newestFirst = await base44.entities.PolicyRecord.list('-created_date', BATCH_SIZE);
+  // Step 1 & 2 paralel çekilir — seri beklemeyi ortadan kaldırır, ilk yükleme belirgin hızlanır
+  const [newestFirst, oldestFirst] = await Promise.all([
+    base44.entities.PolicyRecord.list('-created_date', BATCH_SIZE),
+    base44.entities.PolicyRecord.list('created_date', BATCH_SIZE),
+  ]);
+
   const seenIds = new Set();
   const allRecords = [];
   for (const r of newestFirst) {
@@ -16,8 +20,6 @@ export async function loadAllPolicyRecords() {
   }
   if (newestFirst.length < BATCH_SIZE) return allRecords;
 
-  // Step 2: oldest first
-  const oldestFirst = await base44.entities.PolicyRecord.list('created_date', BATCH_SIZE);
   for (const r of oldestFirst) {
     if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
   }

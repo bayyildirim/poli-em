@@ -25,7 +25,7 @@ const withRateLimitRetry = async (operation, maxAttempts = 8) => {
   throw lastError;
 };
 
-const MAX_CONCURRENT_EXTRACTIONS = 3;
+const MAX_CONCURRENT_EXTRACTIONS = 6;
 
 Deno.serve(async (req) => {
   try {

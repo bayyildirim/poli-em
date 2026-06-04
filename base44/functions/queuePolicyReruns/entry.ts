@@ -56,15 +56,18 @@ Deno.serve(async (req) => {
     let failed = 0;
 
     const stalePendingCutoff = Date.now() - 90 * 1000;
+    // Kayıtları tek sorguda (paralel yerine toplu) çek — tek tek beklemeyi ortadan kaldırır
     const currentRecords = [];
-    for (const recordId of recordIds) {
+    const FETCH_CHUNK = 50;
+    for (let i = 0; i < recordIds.length; i += FETCH_CHUNK) {
+      const chunk = recordIds.slice(i, i + FETCH_CHUNK);
       try {
-        const records = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ id: recordId }, null, 1));
-        currentRecords.push(records[0] || null);
-        await wait(300);
+        const fetched = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ id: { $in: chunk } }, null, FETCH_CHUNK));
+        const byId = new Map((fetched || []).map(r => [r.id, r]));
+        chunk.forEach(id => currentRecords.push(byId.get(id) || null));
       } catch (error) {
-        console.error(`Fetch error for ${recordId}:`, error.message);
-        currentRecords.push(null);
+        console.error(`Fetch error for chunk:`, error.message);
+        chunk.forEach(() => currentRecords.push(null));
       }
     }
 
@@ -90,7 +93,7 @@ Deno.serve(async (req) => {
           rerun_batch_id: rerunBatchId
         }));
         queued += 1;
-        await wait(1200);
+        await wait(250);
       } catch (error) {
         console.error(`Queue error for ${record.id}:`, error.message);
         failed += 1;

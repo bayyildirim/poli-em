@@ -1,6 +1,19 @@
 import { useState, useEffect } from 'react';
-
+import { useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+
+// Tüm şablonları batch döngüsüyle çeken yardımcı
+const fetchAllTemplates = async () => {
+  const tmpls = [];
+  let skip = 0;
+  let batch = [];
+  do {
+    batch = await base44.entities.PolicyTemplate.filter({}, '-created_date', 1000, skip);
+    tmpls.push(...batch);
+    skip += 1000;
+  } while (batch.length === 1000);
+  return tmpls;
+};
 import { Plus, Building2, Trash2, Pencil, ChevronDown, ChevronRight, Tag, Settings2, Wand2, Loader2, Sparkles, ArrowRight, AlertCircle, Star, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -107,6 +120,7 @@ function FieldEditor({ fields, onChange }) {
 
 
 export default function Companies() {
+  const queryClient = useQueryClient();
   const [companies, setCompanies] = useState([]);
   const [policyTypes, setPolicyTypes] = useState([]);
   const [expandedCompany, setExpandedCompany] = useState(null);
@@ -153,7 +167,8 @@ export default function Companies() {
 
   // Lightweight refresh: only reload templates (used by modal for individual field saves)
   const refreshTemplatesOnly = async () => {
-    const tmpls = await base44.entities.PolicyTemplate.list();
+    const tmpls = await fetchAllTemplates();
+    queryClient.setQueryData(['policyTemplates'], tmpls);
     setPolicyTemplates(tmpls);
     setSelectedTemplateRecord(prev => {
       if (!prev) return null;
@@ -179,15 +194,11 @@ export default function Companies() {
       console.warn("Eski şablonlar alınamadı", e);
     }
     
-    // PolicyTemplate'leri şirket bazında yükle
-    let tmpls = [];
-    let skip = 0;
-    let batch = [];
-    do {
-      batch = await base44.entities.PolicyTemplate.filter({}, '-created_date', 1000, skip);
-      tmpls.push(...batch);
-      skip += 1000;
-    } while (batch.length === 1000);
+    // PolicyTemplate'leri cache üzerinden yükle (ilk açılışta cache doluysa anında)
+    let tmpls = await queryClient.fetchQuery({
+      queryKey: ['policyTemplates'],
+      queryFn: fetchAllTemplates,
+    });
 
     let finalTemplates = tmpls;
     const oldTemplates = pr;
@@ -223,8 +234,9 @@ export default function Companies() {
         }
         await base44.entities.PolicyRecord.update(old.id, { is_approved_template: false });
       }
-      finalTemplates = await base44.entities.PolicyTemplate.list();
+      finalTemplates = await fetchAllTemplates();
     }
+    queryClient.setQueryData(['policyTemplates'], finalTemplates);
 
     setCompanies(c);
     setPolicyTypes(pt);
@@ -398,18 +410,12 @@ export default function Companies() {
 
   useEffect(() => { 
     loadData(); 
-    // Her 5 saniyede şablonları tamamını yenile (birleştirme sonrası gösterilmesi için)
+    // Şablonları periyodik yenile (birleştirme sonrası gösterilmesi için)
     const timer = setInterval(async () => {
-      let tmpls = [];
-      let skip = 0;
-      let batch = [];
-      do {
-        batch = await base44.entities.PolicyTemplate.filter({}, '-created_date', 1000, skip);
-        tmpls.push(...batch);
-        skip += 1000;
-      } while (batch.length === 1000);
+      const tmpls = await fetchAllTemplates();
+      queryClient.setQueryData(['policyTemplates'], tmpls);
       setPolicyTemplates(tmpls);
-    }, 5000);
+    }, 15000);
     return () => clearInterval(timer);
   }, []);
 

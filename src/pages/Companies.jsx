@@ -181,24 +181,17 @@ export default function Companies() {
   };
 
   const loadData = async () => {
-    const [c, pt, userSettings] = await Promise.all([
+    // Tüm bağımsız sorguları tek seferde paralel çek — seri beklemeyi kaldırır, açılış belirgin hızlanır
+    const [c, pt, userSettings, pr, tmpls] = await Promise.all([
       base44.entities.Company.list(),
       base44.entities.PolicyType.list(),
       loadMainCategoriesAndZeyils(),
+      base44.entities.PolicyRecord.filter({ is_approved_template: true }, null, 500).catch((e) => {
+        console.warn("Eski şablonlar alınamadı", e);
+        return [];
+      }),
+      queryClient.fetchQuery({ queryKey: ['policyTemplates'], queryFn: fetchAllTemplates }),
     ]);
-
-    let pr = [];
-    try {
-      pr = await base44.entities.PolicyRecord.filter({ is_approved_template: true }, null, 500);
-    } catch (e) {
-      console.warn("Eski şablonlar alınamadı", e);
-    }
-    
-    // PolicyTemplate'leri cache üzerinden yükle (ilk açılışta cache doluysa anında)
-    let tmpls = await queryClient.fetchQuery({
-      queryKey: ['policyTemplates'],
-      queryFn: fetchAllTemplates,
-    });
 
     let finalTemplates = tmpls;
     const oldTemplates = pr;

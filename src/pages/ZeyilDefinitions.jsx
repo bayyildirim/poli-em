@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
@@ -193,7 +193,7 @@ export default function ZeyilDefinitions() {
     await saveZeyilTypes(updatedTypes);
   };
 
-  const definedZeyilTypes = new Set(
+  const definedZeyilTypes = useMemo(() => new Set(
     Object.entries(zeyilTypes || {}).flatMap(([category, data]) => {
       const canonicals = Object.keys(data.canonical_names || {});
       const aliases = Object.values(data.canonical_names || {}).flat();
@@ -201,9 +201,9 @@ export default function ZeyilDefinitions() {
     })
       .map(value => String(value).trim().toLocaleLowerCase('tr-TR'))
       .filter(Boolean)
-  );
+  ), [zeyilTypes]);
 
-  const detectedTypes = Array.from(
+  const detectedTypes = useMemo(() => Array.from(
     policyRecords.reduce((acc, record) => {
       const rawValue = String(record.extracted_data?.police_zeyil_adi || '').trim();
       if (!rawValue || definedZeyilTypes.has(normalizeValue(rawValue))) return acc;
@@ -231,7 +231,7 @@ export default function ZeyilDefinitions() {
       acc.set(normalizedValue, existing);
       return acc;
     }, new Map()).values()
-  ).sort((a, b) => a.value.localeCompare(b.value, 'tr'));
+  ).sort((a, b) => a.value.localeCompare(b.value, 'tr')), [policyRecords, definedZeyilTypes]);
 
   if (loadingSettings) {
     return (

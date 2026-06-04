@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -120,14 +120,14 @@ export default function EmailAnalysis() {
     return d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   };
 
-  const getPrimTRY = (r) => {
+  const getPrimTRY = useCallback((r) => {
     const data = r.extracted_data || {};
     let prim = 0;
     if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
     else if (typeof data['brüt_prim'] === 'string') prim = parseFloat(String(data['brüt_prim']).replace(/,/g, '.')) || 0;
     const kur = typeof data['kur'] === 'number' && data['kur'] > 0 ? data['kur'] : 1;
     return prim * kur;
-  };
+  }, []);
 
   const formatPrim = (val) => {
     if (!val) return '-';

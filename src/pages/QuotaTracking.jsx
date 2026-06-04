@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
@@ -69,7 +69,7 @@ export default function QuotaTracking() {
     try { return JSON.parse(typeGroupsStr || '{}'); } catch { return {}; }
   }, [typeGroupsStr]);
 
-  const getDashboardTypeName = (typeName = '') => {
+  const getDashboardTypeName = useCallback((typeName = '') => {
     const normalizedTypeName = String(typeName).trim();
     const lowerTypeName = normalizedTypeName.toLocaleLowerCase('tr-TR');
 
@@ -84,9 +84,9 @@ export default function QuotaTracking() {
 
     const mainTypeName = getMainPolicyTypeName(normalizedTypeName);
     return CORE_MAIN_TYPES.includes(mainTypeName) ? mainTypeName : null;
-  };
+  }, [parsedTypeGroups]);
 
-  const getPrimTRY = (r) => {
+  const getPrimTRY = useCallback((r) => {
     const data = r.extracted_data || {};
     let prim = 0;
     if (typeof data['brüt_prim'] === 'number') prim = data['brüt_prim'];
@@ -96,17 +96,17 @@ export default function QuotaTracking() {
     const zeyilStatus = String(data['police_zeyil_adi'] || '').toLocaleLowerCase('tr-TR');
     if (zeyilStatus.includes('iptal')) return -Math.abs(result);
     return result;
-  };
+  }, []);
 
-  const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
+  const formatPrim = useCallback((val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺', []);
 
-  const getRecordDate = (r) => {
+  const getRecordDate = useCallback((r) => {
     const data = r.extracted_data || {};
     const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || data['baslangic_tarihi'] || data['başlangıç_tarihi'] || '';
     if (!dateStr) return null;
     const d = new Date(dateStr);
     return isNaN(d.getTime()) ? null : d;
-  };
+  }, []);
 
   return (
     <div className="p-4 md:p-6 space-y-4 max-w-full">

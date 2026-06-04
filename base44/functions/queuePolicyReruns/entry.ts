@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
           rerun_batch_id: rerunBatchId
         }));
         queued += 1;
-        await wait(250);
+        await wait(150);
       } catch (error) {
         console.error(`Queue error for ${record.id}:`, error.message);
         failed += 1;

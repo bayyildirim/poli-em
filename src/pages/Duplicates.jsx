@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Loader2, RefreshCw, Copy, ArrowRight, Eye, Trash2, ArrowLeft, Recycle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -25,11 +26,7 @@ const getOriginalId = (r) => {
 
 export default function Duplicates() {
   const navigate = useNavigate();
-  const [allRecords, setAllRecords] = useState([]);
-  const [branches, setBranches] = useState([]);
-  const [companies, setCompanies] = useState([]);
-  const [policyTypes, setPolicyTypes] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [filterYear, setFilterYear] = useState('all');
   const [filterMonth, setFilterMonth] = useState('all');
   const [filterBranch, setFilterBranch] = useState('all');
@@ -37,27 +34,14 @@ export default function Duplicates() {
   const [deletingId, setDeletingId] = useState(null);
   const [requeueLoading, setRequeueLoading] = useState(false);
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [records, b, c, pt] = await Promise.all([
-        loadAllPolicyRecords(),
-        base44.entities.Branch.list(null, 1000),
-        base44.entities.Company.list(null, 1000),
-        base44.entities.PolicyType.list(null, 1000),
-      ]);
-      setAllRecords(records);
-      setBranches(b);
-      setCompanies(c);
-      setPolicyTypes(pt);
-    } catch (e) {
-      toast.error('Yükleme hatası: ' + e.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: allRecords = [], isLoading: loading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
+  const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list(null, 1000) });
+  const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list(null, 1000) });
+  const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list(null, 1000) });
 
-  useEffect(() => { loadData(); }, []);
+  const loadData = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['policyRecords'] });
+  };
 
   const duplicates = useMemo(() => allRecords.filter(r => r.extraction_status === 'duplicate'), [allRecords]);
 
@@ -122,7 +106,7 @@ export default function Duplicates() {
     setDeletingId(record.id);
     try {
       await base44.entities.PolicyRecord.delete(record.id);
-      setAllRecords(prev => prev.filter(r => r.id !== record.id));
+      queryClient.setQueryData(['policyRecords'], (prev = []) => prev.filter(r => r.id !== record.id));
       toast.success('Mükerrer kayıt silindi');
     } catch (e) {
       toast.error('Silme hatası: ' + e.message);

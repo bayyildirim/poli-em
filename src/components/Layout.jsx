@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button';
 import NotificationBell from '@/components/NotificationBell';
 import BottomTabBar from '@/components/mobile/BottomTabBar';
 import GlobalHeader from '@/components/mobile/GlobalHeader';
+import { usePolicyRecordsSync } from '@/hooks/usePolicyRecordsSync';
 
 const navItems = [
   // Ana sayfalar
@@ -68,6 +69,9 @@ export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  // Uygulama genelinde gerçek zamanlı kayıt senkronizasyonu — tüm sayfalar otomatik güncellenir
+  usePolicyRecordsSync();
 
   useEffect(() => {
     base44.auth.me().then((u) => {

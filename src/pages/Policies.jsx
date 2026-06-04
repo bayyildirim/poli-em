@@ -20,6 +20,7 @@ import { findSuspiciousZeyilRecords } from '@/lib/policyZeyilAudit';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
+import { usePolicyRecordsSync } from '@/hooks/usePolicyRecordsSync';
 import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
 import DuplicateCleanupModal from '@/components/policies/DuplicateCleanupModal';
 import DuplicateRecordsPanel from '@/components/policies/DuplicateRecordsPanel';
@@ -45,25 +46,21 @@ export default function Policies() {
   };
   const queryClient = useQueryClient();
   const isRetryingRef = useRef(false);
-  const hasLoadedOnceRef = useRef(false);
   const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list(null, 1000) });
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list(null, 1000) });
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list(null, 1000) });
-  const { data: cachedRecords = [], isLoading: recordsLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
-
-  // Records yerel state'te tutulur (subscribe/optimistic update için), cache'ten beslenir
-  const [records, setRecords] = useState([]);
+  const { data: records = [], isLoading: recordsLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const loading = recordsLoading && records.length === 0;
 
-  // Cache'ten gelen kayıtları yerel state'e senkronla (retry sırasında ezme)
-  useEffect(() => {
-    if (!isRetryingRef.current && cachedRecords.length > 0) {
-      setRecords(cachedRecords);
-      setLoading(false);
-      hasLoadedOnceRef.current = true;
-    }
-  }, [cachedRecords]);
+  // Cache'i güncellemek için yardımcı (optimistic update'ler için)
+  const updateRecordsCache = (updater) => {
+    queryClient.setQueryData(['policyRecords'], (prev) => Array.isArray(prev) ? updater(prev) : prev);
+  };
+
+  // Gerçek zamanlı kayıt senkronizasyonu uygulama genelinde (Layout) yapılır,
+  // ancak retry sırasında cache'in canlı olaylarla ezilmesini engelle.
+  usePolicyRecordsSync(() => isRetryingRef.current);
   const getInitialFilters = () => {
     const params = new URLSearchParams(window.location.search);
     const hasUrlParams = params.toString().length > 0;
@@ -190,27 +187,6 @@ export default function Policies() {
     fetchMainTypes();
   }, []);
 
-  // Real-time subscription for PolicyRecord changes
-  useEffect(() => {
-    const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
-      if (isRetryingRef.current) return; // Ignore updates during retry
-      if (event.type === 'create') {
-        setRecords(prev => [event.data, ...prev]);
-      } else if (event.type === 'update') {
-        setRecords(prev => prev.map(r => {
-          if (r.id !== event.id) return r;
-          const d = event.data;
-          // processing'e geçen kayıtta extracted_data sıfırlanmışsa mevcut veriyi koru (UI'da boş gösterme)
-          const keep = d.extraction_status === 'processing' && (!d.extracted_data || !Object.keys(d.extracted_data).length) && r.extracted_data && Object.keys(r.extracted_data).length > 0;
-          return keep ? { ...r, ...d, extracted_data: r.extracted_data } : { ...r, ...d };
-        }));
-      } else if (event.type === 'delete') {
-        setRecords(prev => prev.filter(r => r.id !== event.id));
-      }
-    });
-    return unsubscribe;
-  }, []);
-
   // Auto-refresh when tab becomes visible again (reconnect safety)
   useEffect(() => {
     const handleVisibility = () => {
@@ -241,7 +217,7 @@ export default function Policies() {
     setProcessingIds(prev => new Set([...prev, record.id]));
 
     try {
-      setRecords(prev => prev.map(r => r.id === record.id ? { ...r, extraction_status: 'processing', extraction_error: null } : r));
+      updateRecordsCache(prev => prev.map(r => r.id === record.id ? { ...r, extraction_status: 'processing', extraction_error: null } : r));
       await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'processing' });
       
       const res = await base44.functions.invoke('extractPdfData', { 
@@ -385,7 +361,7 @@ export default function Policies() {
     bulkRetryLockRef.current = true;
     setBulkRetrying(true);
     setProcessingIds(prev => new Set([...prev, ...retryableIds]));
-    setRecords(prev => prev.map(record =>
+    updateRecordsCache(prev => prev.map(record =>
       retryableIds.includes(record.id)
         ? { ...record, extraction_status: 'pending', extraction_error: null }
         : record

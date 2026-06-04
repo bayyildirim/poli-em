@@ -131,8 +131,12 @@ export default function Policies() {
     return error?.status === 429 || error?.status === 502 || message.includes('rate limit') || message.includes('502');
   };
 
+  const hasLoadedOnceRef = useRef(false);
+
   const loadData = async (attempt = 0, showLoading = true) => {
-    if (attempt === 0 && showLoading) setLoading(true);
+    // İlk yüklemede tabloyu "yükleniyor" göster; sonraki tüm yenilemeler sessiz olur
+    // (arka planda veri tazelenir, ekran boşalmaz).
+    if (attempt === 0 && showLoading && !hasLoadedOnceRef.current) setLoading(true);
 
     try {
       const [u, b, c, pt, r] = await Promise.all([
@@ -156,6 +160,7 @@ export default function Policies() {
       setPolicyTypes(pt);
       setRecords(r);
       setLoading(false);
+      hasLoadedOnceRef.current = true;
 
       // Zeyil tür gruplarını (alias'lar dahil) her yenilemede güncel tut
       try {

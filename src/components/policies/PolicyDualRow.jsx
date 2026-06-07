@@ -148,15 +148,6 @@ export default function PolicyDualRow({
         {description ? <span className="text-slate-500 italic text-[9px] md:text-[10px] line-clamp-3" title={description}>{description}</span> : <span className="text-slate-300">—</span>}
       </td>
 
-      {/* Durum */}
-      <td className="py-1.5 px-2 md:px-3">
-        <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] md:text-[10px] font-semibold tracking-wide ${status.bg} ${status.color}`}>
-          <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
-          {status.label}
-        </div>
-        <div className="text-[8px] md:text-[9px] text-slate-400 mt-1">{formatDateTR(r.created_date)}</div>
-      </td>
-
       {/* Brüt Prim */}
       <td className="py-1.5 px-2 md:px-3">
         <span className={`font-semibold text-[11px] md:text-sm ${primDisplay === '—' ? 'text-slate-300' : primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-slate-900'}`}>
@@ -165,7 +156,7 @@ export default function PolicyDualRow({
         {isDovizli && primDisplay !== '—' && <span className="text-[8px] text-blue-500 ml-1">{paraBirimi}</span>}
       </td>
 
-      {/* İşlemler */}
+      {/* İşlemler + Durum */}
       <td className="py-1.5 px-1 md:px-2 border-l border-slate-100">
         <div className="flex items-center justify-center gap-0.5">
           <button onClick={() => onView(r)} title="Detayları Gör" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-600">
@@ -181,6 +172,12 @@ export default function PolicyDualRow({
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           )}
+        </div>
+        <div className="flex justify-center mt-1">
+          <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] md:text-[10px] font-semibold tracking-wide ${status.bg} ${status.color}`}>
+            <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
+            {status.label}
+          </div>
         </div>
       </td>
     </tr>

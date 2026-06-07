@@ -130,16 +130,19 @@ export default function PolicyDualRow({
         <div className="text-slate-600 text-[9px] md:text-[10px] mt-0.5">{sigortali}</div>
       </td>
 
-      {/* Tarihler (üst) / Plaka + Açıklama (alt) */}
+      {/* Tanzim (üst) / Başlangıç (alt) */}
       <td className="py-1.5 px-2 md:px-3 text-slate-600">
         <div className="text-[9px] md:text-[10px] leading-tight">
           <div>Tanzim: {fmtData(tanzimStr)}</div>
-          <div>Başl.: {fmtData(baslangicStr)}</div>
+          <div className="mt-0.5">Başl.: {fmtData(baslangicStr)}</div>
         </div>
-        <div className="mt-0.5 flex items-center gap-1.5">
-          {plaka && <span className="font-inter text-xs font-extrabold tracking-wider text-slate-900 whitespace-nowrap">{plaka}</span>}
-          {description && <span className="text-slate-500 italic text-[9px] md:text-[10px] line-clamp-1" title={description}>{description}</span>}
-        </div>
+      </td>
+
+      {/* Plaka (üst) / Açıklama (alt) */}
+      <td className="py-1.5 px-2 md:px-3 text-slate-600">
+        {plaka && <div className="font-inter text-xs font-extrabold tracking-wider text-slate-900 whitespace-nowrap">{plaka}</div>}
+        {description && <div className="text-slate-500 italic text-[9px] md:text-[10px] line-clamp-2 mt-0.5" title={description}>{description}</div>}
+        {!plaka && !description && <span className="text-slate-300">—</span>}
       </td>
 
       {/* Durum (üst) / Brüt Prim (alt) */}

@@ -806,14 +806,20 @@ export default function Policies() {
   const endIndex = startIndex + pageSize;
   const filteredAndSorted = allFilteredAndSorted.slice(startIndex, endIndex);
 
-  // Şube bazlı sıra numarası: her şube içinde ilk eklenen (en eski) = 1
+  // Şube + tanzim ayı bazlı sıra numarası: her şube/ay içinde ilk eklenen (en eski) = 1
   const branchRowNumberMap = (() => {
     const map = {};
     const counters = {};
+    const getTanzimMonthKey = (rec) => {
+      const data = rec.extracted_data || {};
+      const tanzimStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || '';
+      const m = String(tanzimStr).match(/^(\d{4})-(\d{2})/);
+      return m ? `${m[1]}-${m[2]}` : '__notanzim__';
+    };
     // Liste created_date azalan; en eski'yi 1 yapmak için sondan başa say
     for (let i = allFilteredAndSorted.length - 1; i >= 0; i--) {
       const rec = allFilteredAndSorted[i];
-      const key = rec.branch_id || '__none__';
+      const key = `${rec.branch_id || '__none__'}|${getTanzimMonthKey(rec)}`;
       counters[key] = (counters[key] || 0) + 1;
       map[rec.id] = counters[key];
     }

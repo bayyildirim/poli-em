@@ -1055,25 +1055,31 @@ export default function Policies() {
               <SelectItem value="1000">1000 kayıt</SelectItem>
             </SelectContent>
           </Select>
-          <Button variant="outline" size="sm" onClick={handleCleanupDuplicates} disabled={cleanupDupLoading} className="hidden md:inline-flex text-xs border-orange-200 text-orange-700 hover:bg-orange-50">
-            {cleanupDupLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Zap className="w-4 h-4 mr-1" />}
-            Duplicates Temizle
-          </Button>
-          <div className="hidden md:flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => handleBackfillFolders('reset')} disabled={backfillLoading} className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
-              {backfillLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-1" />}
-              Klasörleri Sıfırla
+          {user?.role === 'admin' && (
+            <Button variant="outline" size="sm" onClick={handleCleanupDuplicates} disabled={cleanupDupLoading} className="hidden md:inline-flex text-xs border-orange-200 text-orange-700 hover:bg-orange-50">
+              {cleanupDupLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Zap className="w-4 h-4 mr-1" />}
+              Duplicates Temizle
             </Button>
-            {backfillProgress && (
-              <span className="text-xs text-blue-600 font-medium">
-                {backfillProgress.processed}/{backfillProgress.total} ({backfillProgress.updated} güncellendi)
-              </span>
-            )}
-          </div>
-          <Button variant="outline" size="sm" onClick={() => loadData(0, false)}>
-            <RefreshCw className="w-4 h-4 mr-2" />
-            Yenile
-          </Button>
+          )}
+          {user?.role === 'admin' && (
+            <div className="hidden md:flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => handleBackfillFolders('reset')} disabled={backfillLoading} className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
+                {backfillLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-1" />}
+                Klasörleri Sıfırla
+              </Button>
+              {backfillProgress && (
+                <span className="text-xs text-blue-600 font-medium">
+                  {backfillProgress.processed}/{backfillProgress.total} ({backfillProgress.updated} güncellendi)
+                </span>
+              )}
+            </div>
+          )}
+          {user?.role === 'admin' && (
+            <Button variant="outline" size="sm" onClick={() => loadData(0, false)}>
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Yenile
+            </Button>
+          )}
         </div>
       </div>
 

@@ -56,12 +56,21 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
   const canSelectBranch = isAdminOrMerkez || allowedBranches.length > 1;
 
   const handleFiles = async (e) => {
+    if (!branchId) {
+      toast.error('⚠️ Önce şube seçin', { description: 'Dosya eklemeden önce poliçenin kesildiği şubeyi seçmelisiniz.', duration: 6000 });
+      e.target.value = '';
+      return;
+    }
     const selected = Array.from(e.target.files).filter(f => f.type === 'application/pdf');
     await filterDuplicates(selected);
   };
 
   const handleDrop = async (e) => {
     e.preventDefault();
+    if (!branchId) {
+      toast.error('⚠️ Önce şube seçin', { description: 'Dosya eklemeden önce poliçenin kesildiği şubeyi seçmelisiniz.', duration: 6000 });
+      return;
+    }
     const dropped = Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf');
     await filterDuplicates(dropped);
   };
@@ -237,16 +246,30 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
 
           {/* SAĞ: tüm yüksekliği kaplayan büyük drop alanı */}
           <div
-            className={`border-[3px] border-dashed rounded-xl p-10 min-h-[280px] h-full flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
-              checking
-                ? 'border-blue-600 bg-blue-100'
-                : 'border-blue-600 bg-blue-50 hover:bg-blue-100'
+            className={`border-[3px] border-dashed rounded-xl p-10 min-h-[280px] h-full flex flex-col items-center justify-center text-center transition-all ${
+              !branchId
+                ? 'border-red-400 bg-red-50 cursor-not-allowed'
+                : checking
+                  ? 'border-blue-600 bg-blue-100 cursor-pointer'
+                  : 'border-blue-600 bg-blue-50 hover:bg-blue-100 cursor-pointer'
             }`}
             onDrop={handleDrop}
             onDragOver={e => e.preventDefault()}
-            onClick={() => !checking && fileRef.current?.click()}
+            onClick={() => {
+              if (!branchId) {
+                toast.error('⚠️ Önce şube seçin', { description: 'Dosya eklemeden önce poliçenin kesildiği şubeyi seçmelisiniz.', duration: 6000 });
+                return;
+              }
+              !checking && fileRef.current?.click();
+            }}
           >
-            {checking ? (
+            {!branchId ? (
+              <>
+                <AlertCircle className="w-14 h-14 text-red-500 mx-auto mb-3" strokeWidth={2.25} />
+                <p className="text-base font-semibold text-red-600">Önce şube seçin</p>
+                <p className="text-sm text-red-500 mt-1">Yükleme yapabilmek için yukarıdan şube seçimi zorunludur</p>
+              </>
+            ) : checking ? (
               <>
                 <Loader2 className="w-14 h-14 text-blue-600 mx-auto mb-3 animate-spin" />
                 <p className="text-base font-semibold text-slate-700">Dosyalar kontrol ediliyor...</p>

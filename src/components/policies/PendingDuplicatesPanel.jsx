@@ -15,6 +15,20 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
   const [confirmRecord, setConfirmRecord] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
+  const byId = new Map(records.map(r => [r.id, r]));
+  const findOriginal = (r) => {
+    if (r.extracted_data?._duplicate_of && byId.has(r.extracted_data._duplicate_of)) {
+      return byId.get(r.extracted_data._duplicate_of);
+    }
+    const pno = r.extracted_data?._duplicate_police_no || r.extracted_data?.police_no;
+    if (!pno) return null;
+    return records.find(o =>
+      o.id !== r.id &&
+      !o.extracted_data?._duplicate_of &&
+      (o.extracted_data?.police_no === pno)
+    ) || null;
+  };
+
   const pending = records.filter(r => r.extracted_data?._duplicate_of || r.extracted_data?._duplicate_police_no);
   if (pending.length === 0) return null;
 
@@ -43,27 +57,46 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
           Kontrol edip mükerrer olduğundan eminseniz silebilirsiniz.
         </p>
         <div className="space-y-2 max-h-64 overflow-y-auto">
-          {pending.map((r) => (
-            <div key={r.id} className="flex items-center gap-2 bg-white rounded-lg px-3 py-2 border border-amber-200">
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-slate-800 truncate" title={r.file_name}>{r.file_name}</div>
-                <div className="text-xs text-slate-500">
-                  {r.branch_name} • Poliçe No: <span className="font-semibold">{r.extracted_data?._duplicate_police_no || r.extracted_data?.police_no || '-'}</span>
+          {pending.map((r) => {
+            const original = findOriginal(r);
+            return (
+            <div key={r.id} className="bg-white rounded-lg px-3 py-2 border border-amber-200">
+              <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium text-slate-800 truncate" title={r.file_name}>{r.file_name}</div>
+                  <div className="text-xs text-slate-500">
+                    {r.branch_name} • Poliçe No: <span className="font-semibold">{r.extracted_data?._duplicate_police_no || r.extracted_data?.police_no || '-'}</span>
+                  </div>
                 </div>
+                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onView(r)} title="Görüntüle">
+                  <Eye className="w-4 h-4" />
+                </Button>
+                <Button
+                  variant="ghost" size="icon"
+                  className="h-8 w-8 text-red-500 hover:text-red-600"
+                  onClick={() => setConfirmRecord(r)}
+                  title="Mükerrer olarak sil"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
               </div>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onView(r)} title="Görüntüle">
-                <Eye className="w-4 h-4" />
-              </Button>
-              <Button
-                variant="ghost" size="icon"
-                className="h-8 w-8 text-red-500 hover:text-red-600"
-                onClick={() => setConfirmRecord(r)}
-                title="Mükerrer olarak sil"
-              >
-                <Trash2 className="w-4 h-4" />
-              </Button>
+              <div className="mt-1.5 pt-1.5 border-t border-dashed border-amber-200 flex items-center gap-2 text-xs">
+                <span className="text-slate-400 shrink-0">↳ Aynısı:</span>
+                {original ? (
+                  <button
+                    onClick={() => onView(original)}
+                    className="flex items-center gap-1.5 min-w-0 text-left text-blue-600 hover:underline"
+                    title={original.file_name}
+                  >
+                    <span className="font-medium truncate">{original.file_name}</span>
+                    <span className="text-slate-400 shrink-0">({original.branch_name})</span>
+                  </button>
+                ) : (
+                  <span className="text-slate-400 italic">Eşleşen kayıt bulunamadı (silinmiş olabilir)</span>
+                )}
+              </div>
             </div>
-          ))}
+          );})}
         </div>
       </CardContent>
 

@@ -99,17 +99,23 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           description: `${filtered.length} yeni dosya eklendi. Mükerrer dosyalar otomatik filtrelendi.`,
         });
       }
-      if (filtered.length > 0) setFiles(prev => [...prev, ...filtered]);
+      if (filtered.length > 0) {
+        setFiles(prev => [...prev, ...filtered]);
+        // Otomatik yükleme: filtrelenen yeni dosyaları hemen yükle
+        handleUpload(filtered);
+      }
     } catch {
       toast.error('Dosya kontrol edilirken hata oluştu, yine de ekleniyor');
       setFiles(prev => [...prev, ...newFiles]);
+      handleUpload(newFiles);
     } finally {
       setChecking(false);
     }
   };
 
-  const handleUpload = async () => {
-    if (!branchId || files.length === 0) {
+  const handleUpload = async (filesToUpload) => {
+    const uploadList = filesToUpload || files;
+    if (!branchId || uploadList.length === 0) {
       toast.error('Lütfen şube seçin ve en az bir PDF seçin');
       return;
     }
@@ -120,8 +126,8 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
     const createdIds = [];
     const CONCURRENCY_LIMIT = 2;
 
-    for (let i = 0; i < files.length; i += CONCURRENCY_LIMIT) {
-      const batch = files.slice(i, i + CONCURRENCY_LIMIT);
+    for (let i = 0; i < uploadList.length; i += CONCURRENCY_LIMIT) {
+      const batch = uploadList.slice(i, i + CONCURRENCY_LIMIT);
       await Promise.all(batch.map(async (file) => {
         try {
           const existing = await withRateLimitRetry(() => base44.entities.PolicyRecord.filter({ file_name: file.name }));
@@ -146,10 +152,10 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           errors.push(`${file.name}: ${e.message}`);
         } finally {
           done++;
-          setProgress(Math.round((done / files.length) * 100));
+          setProgress(Math.round((done / uploadList.length) * 100));
         }
       }));
-      if (i + CONCURRENCY_LIMIT < files.length) await wait(1500);
+      if (i + CONCURRENCY_LIMIT < uploadList.length) await wait(1500);
     }
 
     if (errors.length > 0) toast.error(`${errors.length} dosya yüklenirken hata oluştu`);
@@ -227,21 +233,23 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
               </div>
             )}
 
-            {uploading && (
+            {(uploading || checking) && (
               <div className="space-y-1">
                 <div className="h-1.5 bg-muted rounded-full overflow-hidden">
                   <div className="h-full bg-primary transition-all rounded-full" style={{ width: `${progress}%` }} />
                 </div>
-                <p className="text-xs text-muted-foreground text-center">Yükleniyor... {progress}%</p>
+                <p className="text-xs text-muted-foreground text-center">
+                  {checking ? 'Kontrol ediliyor...' : `Otomatik yükleniyor... ${progress}%`}
+                </p>
               </div>
             )}
 
-            <div className="flex justify-start mt-auto">
-              <Button onClick={handleUpload} disabled={uploading || checking || files.length === 0} className="gap-2">
-                {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                {files.length > 0 ? `${files.length} Dosya Yükle` : 'Yükle'}
-              </Button>
-            </div>
+            {branchId && !uploading && !checking && (
+              <p className="text-xs text-muted-foreground mt-auto flex items-center gap-1.5">
+                <Upload className="w-3.5 h-3.5 text-primary shrink-0" />
+                Dosya seçtiğinizde otomatik olarak yüklenir
+              </p>
+            )}
           </div>
 
           {/* SAĞ: tüm yüksekliği kaplayan büyük drop alanı */}

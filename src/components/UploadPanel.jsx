@@ -198,6 +198,33 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           <h2 className="text-base font-semibold text-foreground">PDF Yükle</h2>
         </div>
 
+        {duplicateFiles.length > 0 && (
+          <div className="rounded-xl border-4 border-red-500 bg-red-50 p-4 shadow-lg animate-pulse">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-7 h-7 text-red-600 shrink-0" strokeWidth={2.5} />
+                <span className="text-lg font-extrabold text-red-700">
+                  🚫 {duplicateFiles.length} MÜKERRER DOSYA ATLANDI
+                </span>
+              </div>
+              <button onClick={() => setDuplicateFiles([])} title="Temizle" className="p-1 hover:bg-red-100 rounded">
+                <X className="w-5 h-5 text-red-500 hover:text-red-700" />
+              </button>
+            </div>
+            <p className="text-sm font-semibold text-red-700 mb-3">
+              Bu dosyalar zaten sistemde kayıtlı olduğu için YÜKLENMEDİ:
+            </p>
+            <div className="space-y-1.5 max-h-40 overflow-y-auto">
+              {duplicateFiles.map((name, i) => (
+                <div key={i} className="flex items-center gap-2 text-sm font-medium text-red-900 bg-white rounded-lg px-3 py-2 border border-red-200">
+                  <FileText className="w-4 h-4 shrink-0 text-red-500" />
+                  <span className="truncate" title={name}>{name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-4 items-stretch">
           {/* SOL: şube seçimi + dosya listesi + yükle butonu */}
           <div className="flex flex-col gap-3">
@@ -225,31 +252,6 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
               <div className="p-3 bg-muted/40 rounded-lg">
                 <p className="text-xs text-muted-foreground">Şube</p>
                 <p className="font-medium">{selectedBranch?.name || 'Atanmamış'}</p>
-              </div>
-            )}
-
-            {duplicateFiles.length > 0 && (
-              <div className="rounded-lg border-2 border-red-400 bg-red-50 p-3 shadow-sm">
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <div className="flex items-center gap-1.5">
-                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                    <span className="text-sm font-bold text-red-700">
-                      🚫 {duplicateFiles.length} Mükerrer Dosya Atlandı
-                    </span>
-                  </div>
-                  <button onClick={() => setDuplicateFiles([])} title="Temizle">
-                    <X className="w-4 h-4 text-red-400 hover:text-red-600" />
-                  </button>
-                </div>
-                <p className="text-xs text-red-600 mb-2">Bu dosyalar zaten sistemde kayıtlı olduğu için yüklenmedi:</p>
-                <div className="space-y-1 max-h-32 overflow-y-auto">
-                  {duplicateFiles.map((name, i) => (
-                    <div key={i} className="flex items-center gap-1.5 text-xs text-red-800 bg-white/60 rounded px-2 py-1">
-                      <FileText className="w-3 h-3 shrink-0" />
-                      <span className="truncate" title={name}>{name}</span>
-                    </div>
-                  ))}
-                </div>
               </div>
             )}
 

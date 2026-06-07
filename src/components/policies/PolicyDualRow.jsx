@@ -9,6 +9,7 @@ import { FileText, Eye, RefreshCw, Trash2 } from 'lucide-react';
 //  - Durum (üst) / Brüt Prim (alt)
 export default function PolicyDualRow({
   record: r,
+  rowNumber,
   status,
   isSelected,
   isSuspicious,
@@ -80,6 +81,11 @@ export default function PolicyDualRow({
           checked={isSelected}
           onChange={() => onToggleSelect(r.id)}
         />
+      </td>
+
+      {/* Sıra No */}
+      <td className="py-1.5 px-1 md:px-2 text-center border-r border-slate-100 text-slate-500 font-semibold tabular-nums">
+        {rowNumber}
       </td>
 
       {/* Dosya (üst) / Şube (alt) */}

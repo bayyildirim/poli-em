@@ -1557,6 +1557,7 @@ export default function Policies() {
                     title="Tümünü seç"
                   />
                 </th>
+                <th className="py-2 px-1 md:px-2 w-10 text-center">No</th>
                 <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('file_name')}>Dosya / Şube</th>
                 <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('company_name')}>Şirket / Ana Tür</th>
                 <th className="text-left py-2 px-2 md:px-3">Poliçe No / Sigortalı</th>
@@ -1570,12 +1571,13 @@ export default function Policies() {
                 <tr><td colSpan={100} className="py-16 text-center text-muted-foreground"><Loader2 className="w-8 h-8 animate-spin mx-auto mb-3 text-primary" /><p>Veriler yükleniyor...</p></td></tr>
               ) : filteredAndSorted.length === 0 ? (
                 <tr><td colSpan={100} className="py-16 text-center text-muted-foreground"><FileText className="w-12 h-12 mx-auto mb-3 opacity-30" /><p>Kayıt bulunamadı</p></td></tr>
-              ) : filteredAndSorted.map(r => {
+              ) : filteredAndSorted.map((r, idx) => {
                 const status = STATUS_CONFIG[r.extraction_status] || STATUS_CONFIG.pending;
                 return (
                   <PolicyDualRow
                     key={r.id}
                     record={r}
+                    rowNumber={startIndex + idx + 1}
                     status={status}
                     isSelected={selectedIds.has(r.id)}
                     isSuspicious={suspiciousZeyilIds.has(r.id)}

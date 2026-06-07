@@ -7,6 +7,10 @@ import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const isRateLimitError = (error) => {
@@ -41,6 +45,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
   const [documentType, setDocumentType] = useState('');
   const [zeyilType, setZeyilType] = useState('');
   const [duplicateFiles, setDuplicateFiles] = useState([]);
+  const [dupDialog, setDupDialog] = useState(null); // { dupNames: [], filtered: [] }
   const fileRef = useRef();
 
   const selectedCompany = companies?.find(c => c.id === companyId);
@@ -89,24 +94,15 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
       });
       const filtered = newFiles.filter(f => !existingRecords.has(f.name));
       const dupNames = newFiles.filter(f => existingRecords.has(f.name)).map(f => f.name);
-      const duplicateCount = dupNames.length;
+
+      // Mükerrer varsa: kullanıcıya sor (atlanacak/silinecek), Tamam'a basınca devam et
       if (dupNames.length > 0) {
-        setDuplicateFiles(prev => Array.from(new Set([...prev, ...dupNames])));
+        setDupDialog({ dupNames, filtered });
+        return;
       }
-      if (filtered.length === 0) {
-        toast.error(`⚠️ MÜKERRER: Seçilen ${newFiles.length} dosyanın tümü sistemde zaten kayıtlı!`, {
-          duration: 8000,
-          description: 'Bu dosyalar daha önce yüklenmiş. Yeni hiçbir dosya eklenmedi.',
-        });
-      } else if (duplicateCount > 0) {
-        toast.warning(`⚠️ ${duplicateCount} dosya zaten sistemde kayıtlı, atlandı`, {
-          duration: 8000,
-          description: `${filtered.length} yeni dosya eklendi. Mükerrer dosyalar otomatik filtrelendi.`,
-        });
-      }
+
       if (filtered.length > 0) {
         setFiles(prev => [...prev, ...filtered]);
-        // Otomatik yükleme: filtrelenen yeni dosyaları hemen yükle
         handleUpload(filtered);
       }
     } catch {
@@ -115,6 +111,18 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
       handleUpload(newFiles);
     } finally {
       setChecking(false);
+    }
+  };
+
+  const confirmDuplicates = () => {
+    const { dupNames, filtered } = dupDialog || {};
+    setDupDialog(null);
+    if (dupNames?.length) {
+      setDuplicateFiles(prev => Array.from(new Set([...prev, ...dupNames])));
+    }
+    if (filtered?.length > 0) {
+      setFiles(prev => [...prev, ...filtered]);
+      handleUpload(filtered);
     }
   };
 
@@ -197,33 +205,6 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           <Upload className="w-5 h-5 text-primary" />
           <h2 className="text-base font-semibold text-foreground">PDF Yükle</h2>
         </div>
-
-        {duplicateFiles.length > 0 && (
-          <div className="rounded-xl border-4 border-red-500 bg-red-50 p-4 shadow-lg animate-pulse">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="w-7 h-7 text-red-600 shrink-0" strokeWidth={2.5} />
-                <span className="text-lg font-extrabold text-red-700">
-                  🚫 {duplicateFiles.length} MÜKERRER DOSYA ATLANDI
-                </span>
-              </div>
-              <button onClick={() => setDuplicateFiles([])} title="Temizle" className="p-1 hover:bg-red-100 rounded">
-                <X className="w-5 h-5 text-red-500 hover:text-red-700" />
-              </button>
-            </div>
-            <p className="text-sm font-semibold text-red-700 mb-3">
-              Bu dosyalar zaten sistemde kayıtlı olduğu için YÜKLENMEDİ:
-            </p>
-            <div className="space-y-1.5 max-h-40 overflow-y-auto">
-              {duplicateFiles.map((name, i) => (
-                <div key={i} className="flex items-center gap-2 text-sm font-medium text-red-900 bg-white rounded-lg px-3 py-2 border border-red-200">
-                  <FileText className="w-4 h-4 shrink-0 text-red-500" />
-                  <span className="truncate" title={name}>{name}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
 
         <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-4 items-stretch">
           {/* SOL: şube seçimi + dosya listesi + yükle butonu */}
@@ -328,6 +309,42 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           </div>
         </div>
       </CardContent>
+
+      <AlertDialog open={!!dupDialog} onOpenChange={(open) => { if (!open) setDupDialog(null); }}>
+        <AlertDialogContent className="border-4 border-red-500">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-red-700">
+              <AlertCircle className="w-6 h-6 shrink-0" strokeWidth={2.5} />
+              🚫 {dupDialog?.dupNames?.length} Mükerrer Dosya Tespit Edildi
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="text-sm text-slate-600">
+                <p className="font-semibold text-red-600 mb-2">
+                  Aşağıdaki dosyalar sistemde zaten kayıtlı. Bu dosyalar atlanacak (yüklenmeyecek):
+                </p>
+                <div className="space-y-1.5 max-h-48 overflow-y-auto my-2">
+                  {dupDialog?.dupNames?.map((name, i) => (
+                    <div key={i} className="flex items-center gap-2 text-sm font-medium text-red-900 bg-red-50 rounded-lg px-3 py-2 border border-red-200">
+                      <FileText className="w-4 h-4 shrink-0 text-red-500" />
+                      <span className="truncate" title={name}>{name}</span>
+                    </div>
+                  ))}
+                </div>
+                {dupDialog?.filtered?.length > 0 && (
+                  <p className="text-emerald-700 font-medium mt-2">
+                    ✓ {dupDialog.filtered.length} yeni dosya yüklenecek.
+                  </p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={confirmDuplicates} className="bg-red-600 hover:bg-red-700">
+              Tamam, Anladım
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

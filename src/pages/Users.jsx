@@ -114,15 +114,35 @@ export default function Users() {
 
   const openEdit = (user) => {
     setEditingUser(user);
-    setEditForm({ role: user.role || 'viewer', branch_id: user.branch_id || '', branch_name: user.branch_name || '', notes: user.notes || '' });
+    setEditForm({
+      role: user.role || 'viewer',
+      branch_id: user.branch_id || '',
+      branch_name: user.branch_name || '',
+      extra_branch_ids: Array.isArray(user.extra_branch_ids) ? user.extra_branch_ids : [],
+      notes: user.notes || '',
+    });
     setShowEdit(true);
+  };
+
+  const toggleExtraBranch = (branchId) => {
+    setEditForm(f => {
+      const current = Array.isArray(f.extra_branch_ids) ? f.extra_branch_ids : [];
+      const next = current.includes(branchId)
+        ? current.filter(id => id !== branchId)
+        : [...current, branchId];
+      return { ...f, extra_branch_ids: next };
+    });
   };
 
   const saveEdit = async () => {
     const selectedBranch = branches.find(b => b.id === editForm.branch_id);
+    const extraIds = (editForm.extra_branch_ids || []).filter(id => id && id !== editForm.branch_id);
+    const extraNames = extraIds.map(id => branches.find(b => b.id === id)?.name).filter(Boolean);
     await base44.entities.User.update(editingUser.id, {
       ...editForm,
       branch_name: selectedBranch?.name || '',
+      extra_branch_ids: extraIds,
+      extra_branch_names: extraNames,
       notes: editForm.notes || '',
     });
     toast.success('Kullanıcı güncellendi');
@@ -205,6 +225,9 @@ export default function Users() {
                     {u.branch_name && (
                       <Badge variant="outline" className="text-[10px] md:text-xs">{u.branch_name}</Badge>
                     )}
+                    {Array.isArray(u.extra_branch_names) && u.extra_branch_names.map(name => (
+                      <Badge key={name} variant="outline" className="text-[10px] md:text-xs bg-blue-50 text-blue-700 border-blue-200">+ {name}</Badge>
+                    ))}
                     <div className={`inline-flex items-center gap-1 px-1.5 md:px-2.5 py-0.5 md:py-1 rounded-sm text-[10px] md:text-xs font-medium ${role.color}`}>
                       <RoleIcon className="w-3 h-3" />
                       {role.label}
@@ -307,6 +330,24 @@ export default function Users() {
                   {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
                 </SelectContent>
               </Select>
+            </div>
+            <div>
+              <Label>Ek Şubeler (poliçe kesip görebileceği diğer şubeler)</Label>
+              <p className="text-xs text-muted-foreground mt-0.5 mb-2">Kullanıcı kendi şubesine ek olarak seçilen şubelere de poliçe yükleyebilir ve onları görebilir.</p>
+              <div className="border rounded-lg p-2 max-h-44 overflow-y-auto space-y-1">
+                {branches.filter(b => b.id !== editForm.branch_id).map(b => {
+                  const checked = (editForm.extra_branch_ids || []).includes(b.id);
+                  return (
+                    <label key={b.id} className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted/50 cursor-pointer text-sm">
+                      <input type="checkbox" className="w-4 h-4" checked={checked} onChange={() => toggleExtraBranch(b.id)} />
+                      <span>{b.name}</span>
+                    </label>
+                  );
+                })}
+                {branches.filter(b => b.id !== editForm.branch_id).length === 0 && (
+                  <p className="text-xs text-muted-foreground px-2 py-1">Seçilebilecek başka şube yok.</p>
+                )}
+              </div>
             </div>
             <div>
               <Label>Not</Label>

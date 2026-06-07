@@ -159,7 +159,10 @@ export default function Policies() {
       if (u.role !== 'admin') {
         const userBranch = u.branch_name || u.data?.branch_name || '';
         const userBranchId = u.branch_id || u.data?.branch_id;
-        if (userBranch !== 'MERKEZ' && userBranchId && filterBranch === 'all') {
+        const extraIds = u.extra_branch_ids || u.data?.extra_branch_ids || [];
+        // MERKEZ veya ek şubesi olanlar: birden fazla şubeyi görebildiği için filtreyi "all" bırak.
+        // Sadece tek şubeli kullanıcılarda filtreyi kendi şubesine sabitle.
+        if (userBranch !== 'MERKEZ' && extraIds.length === 0 && userBranchId && filterBranch === 'all') {
           setFilterBranch(userBranchId);
         }
       }
@@ -646,7 +649,18 @@ export default function Policies() {
     return { ids: new Set([filterType]), names: new Set(), isEmpty: false };
   })();
 
+  // Non-admin/non-MERKEZ kullanıcılar yalnızca izinli şubelerini (kendi + ek şubeler) görebilir
+  const allowedBranchIds = (() => {
+    const isAdminOrMerkez = user?.role === 'admin' || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ';
+    if (isAdminOrMerkez) return null; // null = sınır yok
+    const userBranchId = user?.branch_id || user?.data?.branch_id;
+    const extraIds = user?.extra_branch_ids || user?.data?.extra_branch_ids || [];
+    return new Set([userBranchId, ...extraIds].filter(Boolean));
+  })();
+
   const recordsWithoutStatusFilter = records.filter(r => {
+      // İzin sınırı: yetkili olmayan kullanıcılar yalnızca izinli şubelerini görür
+      if (allowedBranchIds && !allowedBranchIds.has(r.branch_id)) return false;
       // Arama filtresi
       if (search.trim()) {
         const q = search.trim().toLocaleLowerCase('tr-TR');
@@ -1237,19 +1251,26 @@ export default function Policies() {
                 <SelectValue placeholder="Şube" />
               </SelectTrigger>
               <SelectContent>
-                {(user?.role === 'admin' || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ') && (
-                  <>
-                    <SelectItem value="all">Tüm Şubeler</SelectItem>
-                    <SelectItem value="__empty__">Boş Olanlar</SelectItem>
-                  </>
-                )}
-                {branches
-                  .filter(b => {
-                    if (user?.role === 'admin' || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ') return true;
-                    const userBranchId = user?.branch_id || user?.data?.branch_id;
-                    return userBranchId && b.id === userBranchId;
-                  })
-                  .map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                {(() => {
+                  const isAdminOrMerkez = user?.role === 'admin' || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ';
+                  const userBranchId = user?.branch_id || user?.data?.branch_id;
+                  const extraIds = user?.extra_branch_ids || user?.data?.extra_branch_ids || [];
+                  const allowedIds = new Set([userBranchId, ...extraIds].filter(Boolean));
+                  const showAll = isAdminOrMerkez || extraIds.length > 0;
+                  return (
+                    <>
+                      {showAll && (
+                        <>
+                          <SelectItem value="all">Tüm Şubeler</SelectItem>
+                          {isAdminOrMerkez && <SelectItem value="__empty__">Boş Olanlar</SelectItem>}
+                        </>
+                      )}
+                      {branches
+                        .filter(b => isAdminOrMerkez ? true : allowedIds.has(b.id))
+                        .map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                    </>
+                  );
+                })()}
                 </SelectContent>
                 </Select>
                 <Select value={filterFolder} onValueChange={setFilterFolder}>

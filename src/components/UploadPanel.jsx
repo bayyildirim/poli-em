@@ -45,8 +45,15 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
   const selectedCompany = companies?.find(c => c.id === companyId);
   const selectedBranch = branches.find(b => b.id === branchId);
 
-  const canSelectBranch = user?.role === 'admin' ||
+  const isAdminOrMerkez = user?.role === 'admin' ||
     (user?.branch_name || user?.data?.branch_name) === 'MERKEZ';
+  const extraBranchIds = user?.extra_branch_ids || user?.data?.extra_branch_ids || [];
+  const userBranchId = user?.branch_id || user?.data?.branch_id;
+  // Admin/MERKEZ: tüm şubeler. Ek şubesi olanlar: kendi + ek şubeler. Diğerleri: yalnızca kendi şubesi.
+  const allowedBranches = isAdminOrMerkez
+    ? branches
+    : branches.filter(b => b.id === userBranchId || extraBranchIds.includes(b.id));
+  const canSelectBranch = isAdminOrMerkez || allowedBranches.length > 1;
 
   const handleFiles = async (e) => {
     const selected = Array.from(e.target.files).filter(f => f.type === 'application/pdf');
@@ -159,7 +166,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
                 <SelectValue placeholder="Şube seçin" />
               </SelectTrigger>
               <SelectContent>
-                {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                {allowedBranches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>

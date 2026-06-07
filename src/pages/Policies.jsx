@@ -1114,6 +1114,34 @@ export default function Policies() {
         />
       )}
 
+      {statusCounts.duplicate > 0 && (
+        <Card className="border border-slate-300 bg-slate-100/70 shadow-sm">
+          <CardContent className="p-3 md:p-4">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-full bg-slate-200 flex items-center justify-center shrink-0">
+                  <Copy className="w-4.5 h-4.5 text-slate-600" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-800">Mükerrer Kayıt Tespit Edildi</h2>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Aynı poliçe numarasına sahip <span className="font-semibold">{statusCounts.duplicate}</span> kayıt sisteme tekrar yüklendiği için engellendi.
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate('/duplicates')}
+                className="border-slate-300 text-slate-700 hover:bg-slate-200"
+              >
+                Mükerrerleri Gör
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {suspiciousZeyilRecords.length > 0 && (
         <Card className="border border-amber-200 bg-amber-50/60 shadow-sm">
           <CardContent className="p-4">

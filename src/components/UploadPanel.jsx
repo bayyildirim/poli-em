@@ -223,8 +223,10 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
 
           {/* SAĞ: tüm yüksekliği kaplayan büyük drop alanı */}
           <div
-            className={`border-2 border-dashed border-border rounded-xl p-10 min-h-[280px] h-full flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
-              checking ? 'border-primary/50 bg-primary/5' : 'hover:border-primary/50 hover:bg-primary/5'
+            className={`border-[3px] border-dashed rounded-xl p-10 min-h-[280px] h-full flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+              checking
+                ? 'border-blue-600 bg-blue-100'
+                : 'border-blue-600 bg-blue-50 hover:bg-blue-100'
             }`}
             onDrop={handleDrop}
             onDragOver={e => e.preventDefault()}
@@ -232,14 +234,13 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           >
             {checking ? (
               <>
-                <Loader2 className="w-10 h-10 text-primary mx-auto mb-2 animate-spin" />
-                <p className="text-sm font-medium">Dosyalar kontrol ediliyor...</p>
+                <Loader2 className="w-14 h-14 text-blue-600 mx-auto mb-3 animate-spin" />
+                <p className="text-base font-semibold text-slate-700">Dosyalar kontrol ediliyor...</p>
               </>
             ) : (
               <>
-                <Upload className="w-10 h-10 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm font-medium">PDF dosyaları sürükleyip bırakın</p>
-                <p className="text-xs text-muted-foreground mt-1">veya tıklayarak seçin</p>
+                <Upload className="w-14 h-14 text-blue-600 mx-auto mb-3" strokeWidth={2.25} />
+                <p className="text-base font-semibold text-slate-700">PDF dosyaları sürükleyip bırakın; veya tıklayarak seçin</p>
               </>
             )}
             <input ref={fileRef} type="file" accept=".pdf" multiple hidden onChange={handleFiles} disabled={checking} />

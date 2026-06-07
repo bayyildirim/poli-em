@@ -866,9 +866,19 @@ Sadece JSON döndür.`,
     return fieldColors[0];
   };
 
+  const isMaskedValue = (v) => {
+    if (v == null) return false;
+    const s = String(v);
+    // Ardışık 2+ yıldız (maskelenmiş veri) içeriyorsa
+    return /\*{2,}/.test(s);
+  };
+
   const renderField = ({ key, label, applyColor = true }) => {
     const value = record.extracted_data?.[key];
-    const colorClass = applyColor ? getColorForKey(key) : 'bg-slate-50 border-slate-200';
+    const masked = isMaskedValue(value);
+    const colorClass = masked
+      ? 'bg-orange-50/70 border-orange-300 hover:border-orange-400 text-orange-950 ring-1 ring-orange-300'
+      : (applyColor ? getColorForKey(key) : 'bg-slate-50 border-slate-200');
 
     return (
       <div key={key} className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${colorClass}`}>
@@ -914,6 +924,12 @@ Sadece JSON döndür.`,
               <Pencil className="w-3 h-3 text-muted-foreground" />
             </Button>
           </div>
+        )}
+        {masked && editingField !== key && (
+          <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-orange-700">
+            <AlertTriangle className="w-3 h-3 shrink-0" />
+            Bu veri gizlenmiş (*). Lütfen doğru değeri girip düzeltin.
+          </p>
         )}
       </div>
     );

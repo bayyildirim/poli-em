@@ -27,7 +27,7 @@ export default function PolicyDualRow({
   const StatusIcon = status.icon;
   const ed = r.extracted_data || {};
 
-  const fileName = (r.file_name || 'Adsız').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+  const fileName = (r.file_name || 'ADSIZ').toLocaleUpperCase('tr-TR');
 
   const typeLabel = (Object.entries(typeGroups || {}).find(([, types]) => {
     const rName = String(r.policy_type_name || '').trim().toLocaleLowerCase('tr-TR');
@@ -39,11 +39,11 @@ export default function PolicyDualRow({
     });
   })?.[0] || r.policy_type_name || '-').toLocaleUpperCase('tr-TR');
 
-  const sigortali = ed.sigortali_adi || ed.adi_soyadi || ed.ad_soyad || '—';
-  const policeNo = ed.police_no || ed.policeno || ed.yenileme_no || '—';
+  const sigortali = String(ed.sigortali_adi || ed.adi_soyadi || ed.ad_soyad || '—').toLocaleUpperCase('tr-TR');
+  const policeNo = String(ed.police_no || ed.policeno || ed.yenileme_no || '—').toLocaleUpperCase('tr-TR');
   const zeyilNo = ed.zeyil_no ?? '';
   const plaka = (ed.plaka || ed.arac_plaka) ? String(ed.plaka || ed.arac_plaka).replace(/[\s-]+/g, '').toUpperCase() : '';
-  const description = ed.description || '';
+  const description = String(ed.description || '').toLocaleUpperCase('tr-TR');
 
   const tanzimStr = ed.tanzim_tarihi || ed.düzenleme_tarihi || ed.duzenleme_tarihi || '';
   const baslangicStr = ed.baslangic_tarihi || ed.başlangıç_tarihi || ed.baslangıc_tarihi || '';
@@ -71,7 +71,7 @@ export default function PolicyDualRow({
   const zeyilLabel = r.zeyil_type === 'plus' ? 'Artı Primli' : r.zeyil_type === 'minus' ? 'Eksi Primli' : r.zeyil_type === 'zero' ? 'Pirimsiz' : '';
 
   return (
-    <tr className={`border-t border-slate-200 hover:bg-slate-50/80 transition-colors ${rowBg} text-[10px] md:text-[11px] lg:text-xs align-top`}>
+    <tr className={`border-t border-slate-200 hover:bg-slate-50/80 transition-colors ${rowBg} text-[10px] md:text-[11px] lg:text-xs align-top uppercase`}>
       {/* Seçim */}
       <td className="py-1.5 px-1 md:px-2 text-center border-r border-slate-100">
         <input
@@ -88,12 +88,12 @@ export default function PolicyDualRow({
           <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <span className="text-slate-900 font-semibold truncate" title={r.file_name}>{fileName}</span>
         </div>
-        <div className="text-slate-500 text-[9px] md:text-[10px] mt-0.5 pl-5">{r.branch_name || '-'}</div>
+        <div className="text-slate-500 text-[9px] md:text-[10px] mt-0.5 pl-5">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
       </td>
 
       {/* Şirket (üst) / Ana Tür (alt) */}
       <td className="py-1.5 px-2 md:px-3">
-        <span className="text-slate-800 font-medium block">{r.company_name || '-'}</span>
+        <span className="text-slate-800 font-medium block">{(r.company_name || '-').toLocaleUpperCase('tr-TR')}</span>
         <div className="flex items-center gap-1 mt-0.5">
           <span className={`font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>{typeLabel}</span>
           <span className={`inline-block px-1 py-px rounded text-[8px] md:text-[9px] font-semibold ${docBadge}`}>{r.document_type || '—'}</span>

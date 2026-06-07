@@ -45,6 +45,10 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
 
   const selectedBranch = branches.find(b => b.id === branchId);
 
+  // Admin VEYA Merkez personeli her şubeye yükleme yapabilir
+  const canSelectBranch = user?.role === 'admin' ||
+    (user?.branch_name || user?.data?.branch_name) === 'MERKEZ';
+
   const handleFiles = async (e) => {
     const selected = Array.from(e.target.files).filter(f => f.type === 'application/pdf');
     await filterDuplicates(selected);
@@ -178,9 +182,9 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
         </DialogHeader>
 
         <div className="space-y-4">
-          {user?.role === 'admin' ? (
+          {canSelectBranch ? (
             <div>
-              <Label className="text-xs text-muted-foreground mb-1.5 block">Şube</Label>
+              <Label className="text-xs text-muted-foreground mb-1.5 block">Poliçe Hangi Şubeye Kesildi?</Label>
               <Select value={branchId} onValueChange={setBranchId}>
                 <SelectTrigger>
                   <SelectValue placeholder="Şube seçin" />

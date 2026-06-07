@@ -80,9 +80,15 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
       const filtered = newFiles.filter(f => !existingRecords.has(f.name));
       const duplicateCount = newFiles.length - filtered.length;
       if (filtered.length === 0) {
-        toast.warning(`Seçilen ${newFiles.length} dosyanın tümü sistemde zaten var`);
+        toast.error(`⚠️ MÜKERRER: Seçilen ${newFiles.length} dosyanın tümü sistemde zaten kayıtlı!`, {
+          duration: 8000,
+          description: 'Bu dosyalar daha önce yüklenmiş. Yeni hiçbir dosya eklenmedi.',
+        });
       } else if (duplicateCount > 0) {
-        toast.info(`${duplicateCount} dosya zaten var, ${filtered.length} yeni dosya eklendi`);
+        toast.warning(`⚠️ ${duplicateCount} dosya zaten sistemde kayıtlı, atlandı`, {
+          duration: 8000,
+          description: `${filtered.length} yeni dosya eklendi. Mükerrer dosyalar otomatik filtrelendi.`,
+        });
       }
       if (filtered.length > 0) setFiles(prev => [...prev, ...filtered]);
     } catch {

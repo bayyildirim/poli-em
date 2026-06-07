@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Star, BrainCircuit, Shield, AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react';
+import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Star, BrainCircuit, Shield, AlertTriangle, ChevronDown, ChevronRight, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -919,6 +919,27 @@ Sadece JSON döndür.`,
     );
   };
 
+  const handleDownloadPdf = async () => {
+    if (!pdfUrl) return;
+    try {
+      const res = await fetch(pdfUrl);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      // Gerçek poliçe dosya adını kullan (başındaki rastgele kod olmadan)
+      let name = record?.file_name || 'police.pdf';
+      if (!name.toLowerCase().endsWith('.pdf')) name += '.pdf';
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(blobUrl);
+    } catch (e) {
+      toast.error('İndirme hatası: ' + e.message);
+    }
+  };
+
   const showPdf = Boolean(record?.template_file_url || record?.file_url);
 
   const handleCreateType = async () => {
@@ -1301,6 +1322,13 @@ Sadece JSON döndür.`,
                       <a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline whitespace-nowrap">
                         <ExternalLink className="w-3.5 h-3.5" /> Yeni sekmede aç
                       </a>
+                      <button
+                        type="button"
+                        onClick={handleDownloadPdf}
+                        className="inline-flex items-center gap-1 font-medium text-primary hover:underline whitespace-nowrap"
+                      >
+                        <Download className="w-3.5 h-3.5" /> İndir
+                      </button>
                       <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={onClose}>
                         PDF'yi kapat
                       </Button>

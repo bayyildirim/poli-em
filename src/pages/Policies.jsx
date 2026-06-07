@@ -806,6 +806,20 @@ export default function Policies() {
   const endIndex = startIndex + pageSize;
   const filteredAndSorted = allFilteredAndSorted.slice(startIndex, endIndex);
 
+  // Şube bazlı sıra numarası: her şube içinde ilk eklenen (en eski) = 1
+  const branchRowNumberMap = (() => {
+    const map = {};
+    const counters = {};
+    // Liste created_date azalan; en eski'yi 1 yapmak için sondan başa say
+    for (let i = allFilteredAndSorted.length - 1; i >= 0; i--) {
+      const rec = allFilteredAndSorted[i];
+      const key = rec.branch_id || '__none__';
+      counters[key] = (counters[key] || 0) + 1;
+      map[rec.id] = counters[key];
+    }
+    return map;
+  })();
+
   // Filtreler değiştiğinde URL ve localStorage güncelle
   useEffect(() => {
     const filterState = {
@@ -1577,7 +1591,7 @@ export default function Policies() {
                   <PolicyDualRow
                     key={r.id}
                     record={r}
-                    rowNumber={allFilteredAndSorted.length - (startIndex + idx)}
+                    rowNumber={branchRowNumberMap[r.id]}
                     status={status}
                     isSelected={selectedIds.has(r.id)}
                     isSuspicious={suspiciousZeyilIds.has(r.id)}

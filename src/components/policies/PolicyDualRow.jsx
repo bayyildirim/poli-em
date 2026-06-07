@@ -144,7 +144,7 @@ export default function PolicyDualRow({
       </td>
 
       {/* Açıklama */}
-      <td className="py-1.5 px-2 md:px-3 text-slate-700 max-w-[120px]">
+      <td className="py-1.5 px-2 md:px-3 text-slate-700 max-w-[200px]">
         {description ? <span className="text-slate-700 font-medium line-clamp-3 break-words" title={description}>{description}</span> : <span className="text-slate-300">—</span>}
       </td>
 

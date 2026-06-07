@@ -2,7 +2,7 @@ import { useState, useRef } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Upload, FileText, X, Loader2 } from 'lucide-react';
+import { Upload, FileText, X, Loader2, AlertCircle } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import { Label } from '@/components/ui/label';
@@ -179,15 +179,23 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           <div className="flex flex-col gap-3">
             {canSelectBranch ? (
               <div>
-                <Label className="text-xs text-muted-foreground mb-1.5 block">Poliçe Hangi Şubeye Kesildi?</Label>
+                <Label className="text-xs text-muted-foreground mb-1.5 block">
+                  Poliçe Hangi Şubeye Kesildi? <span className="text-red-500 font-semibold">*</span>
+                </Label>
                 <Select value={branchId} onValueChange={setBranchId}>
-                  <SelectTrigger>
+                  <SelectTrigger className={!branchId ? 'border-red-400 ring-1 ring-red-300 bg-red-50' : ''}>
                     <SelectValue placeholder="Şube seçin" />
                   </SelectTrigger>
                   <SelectContent>
                     {allowedBranches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
+                {!branchId && (
+                  <p className="text-xs text-red-600 font-medium mt-1.5 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    Yüklemeden önce şube seçimi zorunludur
+                  </p>
+                )}
               </div>
             ) : (
               <div className="p-3 bg-muted/40 rounded-lg">

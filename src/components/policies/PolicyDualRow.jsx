@@ -92,16 +92,16 @@ export default function PolicyDualRow({
       <td className="py-1.5 px-2 md:px-3">
         <div className="flex items-center gap-1.5">
           <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span className="text-slate-900 font-semibold truncate" title={r.file_name}>{fileName}</span>
+          <span className="text-slate-700 font-medium truncate" title={r.file_name}>{fileName}</span>
         </div>
-        <div className="text-slate-900 font-semibold mt-0.5 pl-5">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
+        <div className="text-slate-700 font-medium mt-0.5 pl-5">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
       </td>
 
       {/* Şirket (üst) / Ana Tür (alt) */}
       <td className="py-1.5 px-2 md:px-3">
-        <span className="text-slate-800 font-medium block">{(r.company_name || '-').toLocaleUpperCase('tr-TR')}</span>
+        <span className="text-slate-700 font-medium block">{(r.company_name || '-').toLocaleUpperCase('tr-TR')}</span>
         <div className="mt-0.5">
-          <span className={`font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>{typeLabel}</span>
+          <span className="text-slate-700 font-medium">{typeLabel}</span>
         </div>
       </td>
 
@@ -125,35 +125,35 @@ export default function PolicyDualRow({
       <td className="py-1.5 px-2 md:px-3 text-slate-700">
         <div className="flex items-center gap-1">
           <span className="font-medium">{policeNo}</span>
-          {zeyilNo !== '' && zeyilNo != null && <span className="text-[9px] text-slate-400">Z:{zeyilNo}</span>}
+          {zeyilNo !== '' && zeyilNo != null && <span className="text-slate-700 font-medium">Z:{zeyilNo}</span>}
         </div>
-        <div className="text-slate-600 text-[9px] md:text-[10px] mt-0.5">{sigortali}</div>
+        <div className="text-slate-700 font-medium mt-0.5">{sigortali}</div>
       </td>
 
       {/* Tanzim (üst) / Başlangıç (alt) */}
-      <td className="py-1.5 px-2 md:px-3 text-slate-600">
-        <div className="text-[9px] md:text-[10px] leading-tight">
+      <td className="py-1.5 px-2 md:px-3 text-slate-700 font-medium">
+        <div className="leading-tight">
           <div>Tanzim: {fmtData(tanzimStr)}</div>
           <div className="mt-0.5">Başl.: {fmtData(baslangicStr)}</div>
         </div>
       </td>
 
       {/* Plaka */}
-      <td className="py-1.5 px-2 md:px-3 text-slate-600">
-        {plaka ? <span className="font-inter text-xs font-extrabold tracking-wider text-slate-900 whitespace-nowrap">{plaka}</span> : <span className="text-slate-300">—</span>}
+      <td className="py-1.5 px-2 md:px-3 text-slate-700">
+        {plaka ? <span className="text-slate-700 font-medium whitespace-nowrap">{plaka}</span> : <span className="text-slate-300">—</span>}
       </td>
 
       {/* Açıklama */}
-      <td className="py-1.5 px-2 md:px-3 text-slate-600">
-        {description ? <span className="text-slate-500 italic text-[9px] md:text-[10px] line-clamp-3" title={description}>{description}</span> : <span className="text-slate-300">—</span>}
+      <td className="py-1.5 px-2 md:px-3 text-slate-700">
+        {description ? <span className="text-slate-700 font-medium line-clamp-3" title={description}>{description}</span> : <span className="text-slate-300">—</span>}
       </td>
 
       {/* Brüt Prim */}
       <td className="py-1.5 px-2 md:px-3 text-right align-middle">
-        <span className={`font-semibold text-[11px] md:text-sm ${primDisplay === '—' ? 'text-slate-300' : primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-slate-900'}`}>
+        <span className={`font-medium ${primDisplay === '—' ? 'text-slate-300' : primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-slate-700'}`}>
           {primDisplay}
         </span>
-        {isDovizli && primDisplay !== '—' && <span className="text-[8px] text-blue-500 ml-1">{paraBirimi}</span>}
+        {isDovizli && primDisplay !== '—' && <span className="text-slate-700 font-medium ml-1">{paraBirimi}</span>}
       </td>
 
       {/* İşlemler + Durum */}

@@ -38,8 +38,8 @@ import { usePolicyRecordsSync } from '@/hooks/usePolicyRecordsSync';
 
 const navItems = [
   // Ana sayfalar
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin'] },
-  { to: '/policies', label: 'Poliçeler', icon: FileText, roles: ['admin'] },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'operator', 'user', 'viewer'] },
+  { to: '/policies', label: 'Poliçeler', icon: FileText, roles: ['admin', 'operator', 'user', 'viewer'] },
   { to: '/duplicates', label: 'Mükerrer Kayıtlar', icon: Copy, roles: ['admin'] },
   { to: '/email-analysis', label: 'Poliçe Analiz', icon: BarChart3, roles: ['admin', 'operator', 'user', 'viewer'] },
   { to: '/upload-policy', label: 'Poliçe Yükle', icon: Upload, roles: ['operator', 'user', 'viewer'] },
@@ -54,7 +54,7 @@ const navItems = [
   { to: '/quota-tracking', label: 'Şirket Kota', icon: Target, roles: ['admin'] },
   { to: '/quota-matrix', label: 'Kota Matrisi', icon: Grid3X3, roles: ['admin', 'user', 'operator', 'viewer'] },
   { to: '/quota-alerts', label: 'Kota Uyarıları', icon: AlertTriangle, roles: ['admin'] },
-  { to: '/production-share', label: 'Trafik Payı', icon: TrendingUp, roles: ['admin'] },
+  { to: '/production-share', label: 'Trafik Payı', icon: TrendingUp, roles: ['admin', 'operator', 'user', 'viewer'] },
 
   // Raporlar & Geçmiş
   { to: '/monthly-reports', label: 'Aylık Branş Raporu', icon: BarChart3, roles: ['admin'] },
@@ -78,10 +78,6 @@ export default function Layout() {
   useEffect(() => {
     base44.auth.me().then((u) => {
       setUser(u);
-      // Admin olmayan kullanıcıları ana sayfadan Poliçe Analiz'e yönlendir
-      if (u && u.role !== 'admin' && window.location.pathname === '/') {
-        navigate('/email-analysis', { replace: true });
-      }
       // Tüm sayfaların paylaştığı temel verileri arka planda önceden yükle (prefetch)
       // Böylece kullanıcı hangi sayfaya geçerse geçsin veriler anında hazır olur
       if (u) {

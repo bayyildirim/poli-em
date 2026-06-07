@@ -56,6 +56,8 @@ const getMainPolicyTypeName = (typeName = '') => {
 };
 
 export default function Dashboard() {
+  const [user, setUser] = useState(null);
+  const [branchLocked, setBranchLocked] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState('all');
   const [filterYear, setFilterYear] = useState('all');
   const [filterMonth, setFilterMonth] = useState('all');
@@ -263,12 +265,41 @@ export default function Dashboard() {
     }
   };
 
-  const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
+  const { data: allBranches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: loadingCompanies } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
-  const { data: records = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
+  const { data: allRecords = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
+
+  // Şube kilidi varsa, tüm hesaplamalar sadece kullanıcının şubesini görür
+  const lockedBranchId = branchLocked ? selectedBranch : null;
+  const branches = useMemo(
+    () => lockedBranchId ? allBranches.filter(b => b.id === lockedBranchId) : allBranches,
+    [allBranches, lockedBranchId]
+  );
+  const records = useMemo(
+    () => lockedBranchId ? allRecords.filter(r => r.branch_id === lockedBranchId) : allRecords,
+    [allRecords, lockedBranchId]
+  );
 
   const loading = loadingBranches || loadingCompanies || loadingRecords;
+
+  // Admin olmayan kullanıcıları kendi şubelerine kilitle (MERKEZ hariç)
+  useEffect(() => {
+    let cancelled = false;
+    base44.auth.me().then(u => {
+      if (cancelled || !u) return;
+      setUser(u);
+      if (u.role !== 'admin') {
+        const userBranch = u.branch_name || u.data?.branch_name || '';
+        const userBranchId = u.branch_id || u.data?.branch_id;
+        if (userBranch !== 'MERKEZ' && userBranchId) {
+          setSelectedBranch(userBranchId);
+          setBranchLocked(true);
+        }
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   // Track type groups from localStorage with sync
   const [typeGroupsStr, setTypeGroupsStr] = useState(() => {
@@ -596,17 +627,19 @@ export default function Dashboard() {
            <Button variant="outline" size="icon" className="h-8 w-8 md:h-9 md:w-9" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
              {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
            </Button>
-           <Select value={selectedBranch} onValueChange={setSelectedBranch}>
-             <SelectTrigger className="w-32 md:w-52 h-8 md:h-9 font-medium text-xs md:text-sm">
-               <SelectValue placeholder="Şube seç" />
-             </SelectTrigger>
-             <SelectContent>
-               <SelectItem value="all">Tüm Şubeler</SelectItem>
-               {branches.map(b => (
-                 <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-               ))}
-             </SelectContent>
-           </Select>
+           {!branchLocked && (
+             <Select value={selectedBranch} onValueChange={setSelectedBranch}>
+               <SelectTrigger className="w-32 md:w-52 h-8 md:h-9 font-medium text-xs md:text-sm">
+                 <SelectValue placeholder="Şube seç" />
+               </SelectTrigger>
+               <SelectContent>
+                 <SelectItem value="all">Tüm Şubeler</SelectItem>
+                 {branches.map(b => (
+                   <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                 ))}
+               </SelectContent>
+             </Select>
+           )}
 
            <Select value={filterYear} onValueChange={setFilterYear}>
              <SelectTrigger className="w-24 md:w-28 h-8 md:h-9 font-medium text-xs md:text-sm">

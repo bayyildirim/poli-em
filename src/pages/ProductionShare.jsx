@@ -29,14 +29,38 @@ const getMainPolicyTypeName = (typeName = '') => {
 
 export default function ProductionShare() {
   const [hideNumbers, setHideNumbers] = useState(false);
+  const [lockedBranchId, setLockedBranchId] = useState(null);
 
   const { data: quotas = {} } = useQuery({ queryKey: ['trafficQuotas'], queryFn: () => loadQuotasFromDB() });
 
-  const { data: branches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
+  const { data: allBranches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: loadingCompanies } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
-  const { data: records = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
+  const { data: allRecords = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
 
   const loading = loadingBranches || loadingCompanies || loadingRecords;
+
+  // Admin olmayan kullanıcıları kendi şubelerine kilitle (MERKEZ hariç)
+  useEffect(() => {
+    let cancelled = false;
+    base44.auth.me().then(u => {
+      if (cancelled || !u) return;
+      if (u.role !== 'admin') {
+        const userBranch = u.branch_name || u.data?.branch_name || '';
+        const userBranchId = u.branch_id || u.data?.branch_id;
+        if (userBranch !== 'MERKEZ' && userBranchId) setLockedBranchId(userBranchId);
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const branches = useMemo(
+    () => lockedBranchId ? allBranches.filter(b => b.id === lockedBranchId) : allBranches,
+    [allBranches, lockedBranchId]
+  );
+  const records = useMemo(
+    () => lockedBranchId ? allRecords.filter(r => r.branch_id === lockedBranchId) : allRecords,
+    [allRecords, lockedBranchId]
+  );
 
   const [typeGroupsStr, setTypeGroupsStr] = useState(() => {
     try { return localStorage.getItem('policiesTypeGroups') || '{}'; } catch { return '{}'; }

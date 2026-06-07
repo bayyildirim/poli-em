@@ -92,10 +92,9 @@ export default function PolicyDualRow({
       <td className="py-1.5 px-2 md:px-3">
         <div className="flex flex-col justify-between h-full min-h-[3.25rem]">
           <div className="flex items-center gap-1.5">
-            <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <span className="text-slate-700 font-medium truncate" title={r.file_name}>{fileName}</span>
           </div>
-          <div className="text-slate-700 font-medium pl-5">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
+          <div className="text-slate-700 font-medium">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
         </div>
       </td>
 

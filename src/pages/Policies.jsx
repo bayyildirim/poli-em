@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { useToast } from '@/components/ui/use-toast';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import UploadModal from '@/components/UploadModal';
+import UploadPanel from '@/components/UploadPanel';
 import { findSuspiciousZeyilRecords } from '@/lib/policyZeyilAudit';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
@@ -979,11 +980,11 @@ export default function Policies() {
               {user && (
                 <Button
                   size="sm"
-                  onClick={() => setShowUpload(true)}
+                  onClick={() => setShowUpload(v => !v)}
                   className="gap-2 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 text-white shadow-md shadow-blue-500/30 h-9 md:h-10 px-4 font-semibold"
                 >
-                  <Upload className="w-4 h-4" />
-                  PDF Yükle
+                  {showUpload ? <X className="w-4 h-4" /> : <Upload className="w-4 h-4" />}
+                  {showUpload ? 'Kapat' : 'PDF Yükle'}
                 </Button>
               )}
             </div>
@@ -1061,6 +1062,16 @@ export default function Policies() {
           </Button>
         </div>
       </div>
+
+      {showUpload && user && (
+        <UploadPanel
+          branches={branches}
+          companies={companies}
+          policyTypes={policyTypes}
+          user={user}
+          onUploaded={loadData}
+        />
+      )}
 
       {suspiciousZeyilRecords.length > 0 && (
         <Card className="border border-amber-200 bg-amber-50/60 shadow-sm">
@@ -1801,16 +1812,6 @@ export default function Policies() {
          onClose={() => setSelectedRecord(null)}
          onRefresh={loadData}
        />
-      )}
-
-      {showUpload && (
-        <UploadModal
-          branches={branches}
-          companies={companies}
-          policyTypes={policyTypes}
-          user={user}
-          onClose={() => { setShowUpload(false); loadData(); }}
-        />
       )}
 
       <DuplicateCleanupModal duplicateResult={duplicateResult} onClose={() => setDuplicateResult(null)} />

@@ -1578,10 +1578,10 @@ export default function Policies() {
                   />
                 </th>
                 <th className="py-2 px-1 md:px-2 w-10 text-center">No</th>
-                <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('file_name')}>Dosya / Şube</th>
+                <th className="text-left py-2 px-2 md:px-3">Sigortalı / Poliçe No</th>
                 <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('company_name')}>Şirket / Ana Tür</th>
                 <th className="text-left py-2 px-2 md:px-3">Belge / Zeyil</th>
-                <th className="text-left py-2 px-2 md:px-3">Poliçe No / Sigortalı</th>
+                <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('file_name')}>Dosya / Şube</th>
                 <th className="text-left py-2 px-2 md:px-3">Tanzim / Başlangıç</th>
                 <th className="text-left py-2 px-2 md:px-3">Plaka</th>
                 <th className="text-left py-2 px-2 md:px-3 w-[200px]">Açıklama</th>

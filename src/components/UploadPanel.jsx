@@ -177,44 +177,6 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1.5 block">Sigortalı (opsiyonel)</Label>
-            <Input value={sigortali} onChange={e => setSigortali(e.target.value)} placeholder="Sigortalı adı soyadı" />
-          </div>
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1.5 block">Plaka (opsiyonel)</Label>
-            <Input value={plaka} onChange={e => setPlaka(e.target.value)} placeholder="34ABC123" />
-          </div>
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1.5 block">Belge Türü (opsiyonel)</Label>
-            <Select value={documentType} onValueChange={(v) => { setDocumentType(v); if (v !== 'Zeyil') setZeyilType(''); }}>
-              <SelectTrigger>
-                <SelectValue placeholder="Otomatik tespit" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Poliçe">Poliçe</SelectItem>
-                <SelectItem value="Zeyil">Zeyil</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          {documentType === 'Zeyil' && (
-            <div>
-              <Label className="text-xs text-muted-foreground mb-1.5 block">Zeyil Türü (opsiyonel)</Label>
-              <Select value={zeyilType} onValueChange={setZeyilType}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Otomatik tespit" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="plus">Artı Primli</SelectItem>
-                  <SelectItem value="minus">Eksi Primli</SelectItem>
-                  <SelectItem value="zero">Pirimsiz</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-        </div>
-
         <div
           className={`border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer transition-all ${
             checking ? 'border-primary/50 bg-primary/5' : 'hover:border-primary/50 hover:bg-primary/5'

@@ -201,38 +201,6 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
             </div>
           )}
 
-          <div>
-            <Label className="text-sm font-medium mb-1.5 block">
-              Şirket <span className="text-xs text-muted-foreground font-normal">(Opsiyonel — Otomatik algılanır)</span>
-            </Label>
-            <Select value={companyId || "none"} onValueChange={v => setCompanyId(v === "none" ? "" : v)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Otomatik Algıla" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">Otomatik Algıla</SelectItem>
-                {companies?.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {companyId && (
-            <div>
-              <Label className="text-sm font-medium mb-1.5 block">
-                Ana Tür <span className="text-xs text-muted-foreground font-normal">(Opsiyonel)</span>
-              </Label>
-              <Select value={policyTypeId || "none"} onValueChange={v => setPolicyTypeId(v === "none" ? "" : v)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Otomatik Algıla" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Otomatik Algıla</SelectItem>
-                  {availablePolicyTypes?.map(pt => pt && <SelectItem key={pt.id} value={pt.id}>{pt.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
           {/* Drop Zone */}
           <div
             className={`border-2 border-dashed border-border rounded-xl p-6 text-center cursor-pointer transition-all ${

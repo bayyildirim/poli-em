@@ -1577,7 +1577,7 @@ export default function Policies() {
                   <PolicyDualRow
                     key={r.id}
                     record={r}
-                    rowNumber={startIndex + idx + 1}
+                    rowNumber={allFilteredAndSorted.length - (startIndex + idx)}
                     status={status}
                     isSelected={selectedIds.has(r.id)}
                     isSuspicious={suspiciousZeyilIds.has(r.id)}

@@ -102,8 +102,9 @@ export default function PolicyDualRow({
         <span className="text-slate-800 font-medium block">{(r.company_name || '-').toLocaleUpperCase('tr-TR')}</span>
         <div className="flex items-center gap-1 mt-0.5">
           <span className={`font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>{typeLabel}</span>
-          <span className={`inline-block px-1 py-px rounded text-[8px] md:text-[9px] font-semibold ${docBadge}`}>{r.document_type || '—'}</span>
-          {zeyilLabel && <span className="text-[8px] md:text-[9px] text-slate-500">{zeyilLabel}</span>}
+          <span className={`inline-block px-1 py-px rounded text-[8px] md:text-[9px] font-semibold ${docBadge}`}>
+            {r.document_type || '—'}{zeyilLabel ? ` / ${zeyilLabel}` : ''}
+          </span>
         </div>
       </td>
 

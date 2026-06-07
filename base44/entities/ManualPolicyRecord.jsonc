@@ -1,0 +1,113 @@
+{
+  "name": "ManualPolicyRecord",
+  "type": "object",
+  "properties": {
+    "branch_id": {
+      "type": "string",
+      "description": "\u015eube ID"
+    },
+    "branch_name": {
+      "type": "string",
+      "description": "\u015eube ad\u0131 (denormalize)"
+    },
+    "company_id": {
+      "type": "string",
+      "description": "Sigorta \u015firketi ID"
+    },
+    "company_name": {
+      "type": "string",
+      "description": "\u015eirket ad\u0131 (denormalize)"
+    },
+    "policy_type_id": {
+      "type": "string",
+      "description": "Poli\u00e7e t\u00fcr\u00fc ID"
+    },
+    "policy_type_name": {
+      "type": "string",
+      "description": "Poli\u00e7e t\u00fcr\u00fc ad\u0131 (denormalize)"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "PDF dosya ad\u0131"
+    },
+    "folder_path": {
+      "type": "string",
+      "description": "Dosyan\u0131n geldi\u011fi klas\u00f6r yolu"
+    },
+    "file_url": {
+      "type": "string",
+      "description": "Y\u00fcklenen PDF'in URL'i"
+    },
+    "template_file_url": {
+      "type": "string",
+      "description": "Kal\u0131c\u0131 referans PDF'in URL'i"
+    },
+    "extracted_data": {
+      "type": "object",
+      "description": "PDF'den \u00e7\u0131kar\u0131lan dinamik veriler"
+    },
+    "document_type": {
+      "type": "string",
+      "enum": [
+        "Poli\u00e7e",
+        "Zeyil"
+      ],
+      "description": "Belgenin poli\u00e7e mi zeyil mi oldu\u011fu"
+    },
+    "zeyil_type": {
+      "type": "string",
+      "enum": [
+        "plus",
+        "minus",
+        "zero"
+      ],
+      "description": "Zeyil ana kategorisi: plus=Art\u0131 Primli, minus=Eksi Primli, zero=Pirimsiz"
+    },
+    "extraction_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "processing",
+        "completed",
+        "failed",
+        "pending_template",
+        "pending_type",
+        "duplicate"
+      ],
+      "default": "pending",
+      "description": "\u00c7\u0131karma durumu"
+    },
+    "extraction_error": {
+      "type": "string",
+      "description": "Hata mesaj\u0131"
+    },
+    "uploaded_by": {
+      "type": "string",
+      "description": "Y\u00fckleyen kullan\u0131c\u0131"
+    },
+    "rerun_batch_id": {
+      "type": "string",
+      "description": "Son toplu yeniden \u00e7al\u0131\u015ft\u0131rma iste\u011finin kimli\u011fi"
+    },
+    "is_approved_template": {
+      "type": "boolean",
+      "default": false,
+      "description": "Manuel onaylanm\u0131\u015f referans \u015fablonu"
+    },
+    "template_number": {
+      "type": "string",
+      "description": "Referans \u015fablon numaras\u0131"
+    },
+    "used_template_number": {
+      "type": "string",
+      "description": "Bu poli\u00e7enin verileri \u00e7\u0131kar\u0131l\u0131rken kullan\u0131lan \u015fablon numaras\u0131"
+    },
+    "ai_prompt": {
+      "type": "string",
+      "description": "Yapay zekaya bu poli\u00e7e i\u00e7in \u00f6zel e\u011fitici talimat/bilgi"
+    }
+  },
+  "required": [
+    "branch_id"
+  ]
+}

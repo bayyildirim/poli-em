@@ -6,6 +6,7 @@ import { Upload, FileText, X, Loader2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const isRateLimitError = (error) => {
@@ -35,6 +36,10 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [checking, setChecking] = useState(false);
+  const [sigortali, setSigortali] = useState('');
+  const [plaka, setPlaka] = useState('');
+  const [documentType, setDocumentType] = useState('');
+  const [zeyilType, setZeyilType] = useState('');
   const fileRef = useRef();
 
   const selectedCompany = companies?.find(c => c.id === companyId);
@@ -99,6 +104,9 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           const existing = await withRateLimitRetry(() => base44.entities.PolicyRecord.filter({ file_name: file.name }));
           if (existing && existing.length > 0) { skipped++; return; }
           const { file_url } = await withRateLimitRetry(() => base44.integrations.Core.UploadFile({ file }));
+          const manualExtracted = {};
+          if (sigortali.trim()) manualExtracted.adi_soyadi = sigortali.trim();
+          if (plaka.trim()) manualExtracted.plaka = plaka.trim().toLocaleUpperCase('tr-TR');
           await withRateLimitRetry(() => base44.entities.PolicyRecord.create({
             branch_id: branchId,
             branch_name: selectedBranch?.name,
@@ -106,6 +114,9 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
             file_url,
             extraction_status: 'pending',
             uploaded_by: user?.email,
+            ...(Object.keys(manualExtracted).length > 0 ? { extracted_data: manualExtracted } : {}),
+            ...(documentType ? { document_type: documentType } : {}),
+            ...(documentType === 'Zeyil' && zeyilType ? { zeyil_type: zeyilType } : {}),
           }));
         } catch (e) {
           errors.push(`${file.name}: ${e.message}`);
@@ -125,6 +136,10 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
     setUploading(false);
     setFiles([]);
     setProgress(0);
+    setSigortali('');
+    setPlaka('');
+    setDocumentType('');
+    setZeyilType('');
     onUploaded?.();
   };
 
@@ -154,6 +169,44 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
             <p className="font-medium">{selectedBranch?.name || 'Atanmamış'}</p>
           </div>
         )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <Label className="text-xs text-muted-foreground mb-1.5 block">Sigortalı (opsiyonel)</Label>
+            <Input value={sigortali} onChange={e => setSigortali(e.target.value)} placeholder="Sigortalı adı soyadı" />
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground mb-1.5 block">Plaka (opsiyonel)</Label>
+            <Input value={plaka} onChange={e => setPlaka(e.target.value)} placeholder="34ABC123" />
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground mb-1.5 block">Belge Türü (opsiyonel)</Label>
+            <Select value={documentType} onValueChange={(v) => { setDocumentType(v); if (v !== 'Zeyil') setZeyilType(''); }}>
+              <SelectTrigger>
+                <SelectValue placeholder="Otomatik tespit" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Poliçe">Poliçe</SelectItem>
+                <SelectItem value="Zeyil">Zeyil</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {documentType === 'Zeyil' && (
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1.5 block">Zeyil Türü (opsiyonel)</Label>
+              <Select value={zeyilType} onValueChange={setZeyilType}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Otomatik tespit" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="plus">Artı Primli</SelectItem>
+                  <SelectItem value="minus">Eksi Primli</SelectItem>
+                  <SelectItem value="zero">Pirimsiz</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
 
         <div
           className={`border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer transition-all ${

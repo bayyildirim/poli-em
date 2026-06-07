@@ -1,8 +1,12 @@
 import { FileText, Eye, RefreshCw, Trash2 } from 'lucide-react';
 
 // Tek bir poliçe kaydını ÇİFT SIRALI (iki <tr>) olarak gösterir.
-// Üst satır: Dosya, Klasör, Şube, Şirket, Ana Tür, Poliçe No, Tarihler, Durum
-// Alt satır: Açıklama (geniş), Sigortalı, Plaka, Brüt Prim
+// Her hücre: üstte birincil, altta ikincil bilgi.
+//  - Dosya (üst) / Şube (alt)
+//  - Şirket (üst) / Ana Tür (alt)
+//  - Poliçe No (üst) / Sigortalı (alt)
+//  - Tarihler (üst) / Plaka + Açıklama (alt)
+//  - Durum (üst) / Brüt Prim (alt)
 export default function PolicyDualRow({
   record: r,
   status,
@@ -23,7 +27,6 @@ export default function PolicyDualRow({
   const StatusIcon = status.icon;
   const ed = r.extracted_data || {};
 
-  const folderName = r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '';
   const fileName = (r.file_name || 'Adsız').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 
   const typeLabel = (Object.entries(typeGroups || {}).find(([, types]) => {
@@ -68,120 +71,90 @@ export default function PolicyDualRow({
   const zeyilLabel = r.zeyil_type === 'plus' ? 'Artı Primli' : r.zeyil_type === 'minus' ? 'Eksi Primli' : r.zeyil_type === 'zero' ? 'Pirimsiz' : '';
 
   return (
-    <>
-      {/* ÜST SATIR */}
-      <tr className={`border-t-2 border-slate-200 hover:bg-slate-50/80 transition-colors ${rowBg} text-[10px] md:text-[11px] lg:text-xs`}>
-        <td rowSpan={2} className="py-1.5 px-1 md:px-2 align-middle text-center border-r border-slate-100">
-          <input
-            type="checkbox"
-            className="w-4 h-4 cursor-pointer"
-            checked={isSelected}
-            onChange={() => onToggleSelect(r.id)}
-          />
-        </td>
+    <tr className={`border-t border-slate-200 hover:bg-slate-50/80 transition-colors ${rowBg} text-[10px] md:text-[11px] lg:text-xs align-top`}>
+      {/* Seçim */}
+      <td className="py-1.5 px-1 md:px-2 text-center border-r border-slate-100">
+        <input
+          type="checkbox"
+          className="w-4 h-4 cursor-pointer"
+          checked={isSelected}
+          onChange={() => onToggleSelect(r.id)}
+        />
+      </td>
 
-        {/* Dosya + Klasör */}
-        <td colSpan={2} className="py-1.5 px-2 md:px-3">
-          <div className="flex items-center gap-1.5">
-            <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span className="text-slate-900 font-semibold truncate" title={r.file_name}>{fileName}</span>
-            {folderName && <span className="text-slate-400 text-[9px] md:text-[10px] shrink-0">/ {folderName}</span>}
-          </div>
-        </td>
+      {/* Dosya (üst) / Şube (alt) */}
+      <td className="py-1.5 px-2 md:px-3">
+        <div className="flex items-center gap-1.5">
+          <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span className="text-slate-900 font-semibold truncate" title={r.file_name}>{fileName}</span>
+        </div>
+        <div className="text-slate-500 text-[9px] md:text-[10px] mt-0.5 pl-5">{r.branch_name || '-'}</div>
+      </td>
 
-        {/* Şube + Şirket */}
-        <td colSpan={2} className="py-1.5 px-2 md:px-3">
-          <div className="flex flex-col leading-tight">
-            <span className="text-slate-800 font-medium">{r.branch_name || '-'}</span>
-            <span className="text-slate-500 text-[9px] md:text-[10px]">{r.company_name || '-'}</span>
-          </div>
-        </td>
+      {/* Şirket (üst) / Ana Tür (alt) */}
+      <td className="py-1.5 px-2 md:px-3">
+        <span className="text-slate-800 font-medium block">{r.company_name || '-'}</span>
+        <div className="flex items-center gap-1 mt-0.5">
+          <span className={`font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>{typeLabel}</span>
+          <span className={`inline-block px-1 py-px rounded text-[8px] md:text-[9px] font-semibold ${docBadge}`}>{r.document_type || '—'}</span>
+          {zeyilLabel && <span className="text-[8px] md:text-[9px] text-slate-500">{zeyilLabel}</span>}
+        </div>
+      </td>
 
-        {/* Ana Tür + Belge/Zeyil */}
-        <td className="py-1.5 px-2 md:px-3">
-          <div className="flex flex-col gap-0.5 items-start">
-            <span className={`font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>{typeLabel}</span>
-            <div className="flex items-center gap-1">
-              <span className={`inline-block px-1.5 py-px rounded text-[8px] md:text-[9px] font-semibold ${docBadge}`}>{r.document_type || '—'}</span>
-              {zeyilLabel && <span className="text-[8px] md:text-[9px] text-slate-500">{zeyilLabel}</span>}
-            </div>
-          </div>
-        </td>
+      {/* Poliçe No (üst) / Sigortalı (alt) */}
+      <td className="py-1.5 px-2 md:px-3 text-slate-700">
+        <div className="flex items-center gap-1">
+          <span className="font-medium">{policeNo}</span>
+          {zeyilNo !== '' && zeyilNo != null && <span className="text-[9px] text-slate-400">Z:{zeyilNo}</span>}
+        </div>
+        <div className="text-slate-600 text-[9px] md:text-[10px] mt-0.5">{sigortali}</div>
+      </td>
 
-        {/* Poliçe No / Z.No */}
-        <td className="py-1.5 px-2 md:px-3 text-slate-700">
-          <div className="flex flex-col leading-tight">
-            <span className="font-medium">{policeNo}</span>
-            {zeyilNo !== '' && zeyilNo != null && <span className="text-[9px] text-slate-400">Z.No: {zeyilNo}</span>}
-          </div>
-        </td>
+      {/* Tarihler (üst) / Plaka + Açıklama (alt) */}
+      <td className="py-1.5 px-2 md:px-3 text-slate-600">
+        <div className="text-[9px] md:text-[10px] leading-tight">
+          <div>Tanzim: {fmtData(tanzimStr)}</div>
+          <div>Başl.: {fmtData(baslangicStr)}</div>
+        </div>
+        <div className="mt-0.5 flex items-center gap-1.5">
+          {plaka && <span className="font-inter text-xs font-extrabold tracking-wider text-slate-900 whitespace-nowrap">{plaka}</span>}
+          {description && <span className="text-slate-500 italic text-[9px] md:text-[10px] line-clamp-1" title={description}>{description}</span>}
+        </div>
+      </td>
 
-        {/* Tarihler */}
-        <td className="py-1.5 px-2 md:px-3 text-slate-600">
-          <div className="flex flex-col leading-tight text-[9px] md:text-[10px]">
-            <span>Tanzim: {fmtData(tanzimStr)}</span>
-            <span>Başl.: {fmtData(baslangicStr)}</span>
-          </div>
-        </td>
-
-        {/* Durum */}
-        <td className="py-1.5 px-2 md:px-3">
-          <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] md:text-[10px] font-semibold tracking-wide ${status.bg} ${status.color}`}>
-            <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
-            {status.label}
-          </div>
-          <div className="text-[8px] md:text-[9px] text-slate-400 mt-0.5">{formatDateTR(r.created_date)}</div>
-        </td>
-
-        {/* İşlemler */}
-        <td rowSpan={2} className="py-1.5 px-1 md:px-2 align-middle border-l border-slate-100">
-          <div className="flex items-center justify-center gap-0.5">
-            <button onClick={() => onView(r)} title="Detayları Gör" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-600">
-              <Eye className="w-3.5 h-3.5" />
-            </button>
-            {(user?.role === 'admin' || user?.role === 'operator') && (
-              <button onClick={() => onRetry(r)} disabled={processingIds.has(r.id)} title="Yeniden Çıkar" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-600 disabled:opacity-50">
-                <RefreshCw className={`w-3.5 h-3.5 ${processingIds.has(r.id) ? 'animate-spin' : ''}`} />
-              </button>
-            )}
-            {user?.role === 'admin' && (
-              <button onClick={() => onDelete(r)} title="Kaydı Sil" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-red-50 text-red-500 hover:text-red-600">
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        </td>
-      </tr>
-
-      {/* ALT SATIR */}
-      <tr className={`border-b border-slate-200 ${isSelected ? 'bg-blue-50/40' : 'bg-slate-50/50'} text-[10px] md:text-[11px]`}>
-        {/* Açıklama (geniş) */}
-        <td colSpan={4} className="py-1 px-2 md:px-3">
-          <span className="text-slate-600 italic line-clamp-2" title={description}>
-            {description || '—'}
-          </span>
-        </td>
-
-        {/* Sigortalı */}
-        <td colSpan={2} className="py-1 px-2 md:px-3">
-          <span className="text-slate-800 font-medium">{sigortali}</span>
-        </td>
-
-        {/* Plaka */}
-        <td className="py-1 px-2 md:px-3">
-          {plaka
-            ? <span className="font-inter text-sm font-extrabold tracking-wider text-slate-900 whitespace-nowrap">{plaka}</span>
-            : <span className="text-slate-300">—</span>}
-        </td>
-
-        {/* Brüt Prim */}
-        <td className="py-1 px-2 md:px-3 text-right">
+      {/* Durum (üst) / Brüt Prim (alt) */}
+      <td className="py-1.5 px-2 md:px-3">
+        <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] md:text-[10px] font-semibold tracking-wide ${status.bg} ${status.color}`}>
+          <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
+          {status.label}
+        </div>
+        <div className="mt-1">
           <span className={`font-semibold text-[11px] md:text-sm ${primDisplay === '—' ? 'text-slate-300' : primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-slate-900'}`}>
             {primDisplay}
           </span>
-          {isDovizli && primDisplay !== '—' && <div className="text-[8px] text-blue-500">{paraBirimi}</div>}
-        </td>
-      </tr>
-    </>
+          {isDovizli && primDisplay !== '—' && <span className="text-[8px] text-blue-500 ml-1">{paraBirimi}</span>}
+        </div>
+        <div className="text-[8px] md:text-[9px] text-slate-400 mt-0.5">{formatDateTR(r.created_date)}</div>
+      </td>
+
+      {/* İşlemler */}
+      <td className="py-1.5 px-1 md:px-2 border-l border-slate-100">
+        <div className="flex items-center justify-center gap-0.5">
+          <button onClick={() => onView(r)} title="Detayları Gör" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-600">
+            <Eye className="w-3.5 h-3.5" />
+          </button>
+          {(user?.role === 'admin' || user?.role === 'operator') && (
+            <button onClick={() => onRetry(r)} disabled={processingIds.has(r.id)} title="Yeniden Çıkar" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-600 disabled:opacity-50">
+              <RefreshCw className={`w-3.5 h-3.5 ${processingIds.has(r.id) ? 'animate-spin' : ''}`} />
+            </button>
+          )}
+          {user?.role === 'admin' && (
+            <button onClick={() => onDelete(r)} title="Kaydı Sil" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-red-50 text-red-500 hover:text-red-600">
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </td>
+    </tr>
   );
 }

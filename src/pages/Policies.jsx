@@ -1557,21 +1557,12 @@ export default function Policies() {
                     title="Tümünü seç"
                   />
                 </th>
-                <th colSpan={2} className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('file_name')}>Dosya / Klasör</th>
-                <th colSpan={2} className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('branch_name')}>Şube / Şirket</th>
-                <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('policy_type_name')}>Ana Tür</th>
-                <th className="text-left py-2 px-2 md:px-3">Poliçe No</th>
-                <th className="text-left py-2 px-2 md:px-3">Tarihler</th>
-                <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('extraction_status')}>Durum</th>
+                <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('file_name')}>Dosya / Şube</th>
+                <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('company_name')}>Şirket / Ana Tür</th>
+                <th className="text-left py-2 px-2 md:px-3">Poliçe No / Sigortalı</th>
+                <th className="text-left py-2 px-2 md:px-3">Tarihler / Plaka</th>
+                <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('extraction_status')}>Durum / Prim</th>
                 <th className="py-2 px-2 md:px-3 w-24">İşlem</th>
-              </tr>
-              <tr className="uppercase tracking-wider text-[8px] md:text-[9px] text-slate-400 font-medium bg-slate-50/70">
-                <th></th>
-                <th colSpan={4} className="text-left py-1 px-2 md:px-3">Açıklama</th>
-                <th colSpan={2} className="text-left py-1 px-2 md:px-3">Sigortalı</th>
-                <th className="text-left py-1 px-2 md:px-3">Plaka</th>
-                <th className="text-right py-1 px-2 md:px-3 cursor-pointer hover:text-slate-700" onClick={() => handleSort('prim')}>Brüt Prim</th>
-                <th></th>
               </tr>
             </thead>
             <tbody>

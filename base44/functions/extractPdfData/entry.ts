@@ -394,33 +394,20 @@ Deno.serve(async (req) => {
       if (conflict) isDuplicate = true;
     }
 
-    // 6.6. MÜKERRER İSE: SİLME — 'duplicate' olarak işaretle ki kullanıcı görebilsin
+    // 6.6. MÜKERRER İSE: SİLME/İŞARETLEME YOK — kaydı normal tamamla ama
+    // mükerrer bilgisini işaretle ki kullanıcı onay verip silebilsin.
     if (isDuplicate) {
-      await base44.asServiceRole.entities.StatusChangeLog.create({
-        record_id: record_id,
-        old_status: record.extraction_status || 'processing',
-        new_status: 'duplicate',
-        file_name: record.file_name || '',
-        company_name: companyName || record.company_name || '',
-        branch_name: record.branch_name || '',
-        trigger_source: `extractPdfData (mükerrer poliçe no: ${policeNo})`
-      }).catch((e) => console.error('StatusChangeLog yazılamadı:', e.message));
-
-      // Kaydı silme — verileri ve mükerrer durumunu kaydet
-      await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-        extracted_data: extractedData,
-        company_id: companyId,
-        company_name: companyName,
-        policy_type_id: policyTypeId,
-        policy_type_name: policyTypeName,
-        document_type: zeyilResult.document_type,
-        zeyil_type: zeyilResult.zeyil_type,
-        extraction_status: 'duplicate',
-        extraction_error: `Mükerrer: aynı poliçe no (${policeNo}) ile başka bir kayıt mevcut.`
-      }).catch((e) => console.error('Mükerrer kayıt işaretlenemedi:', e.message));
-
-      console.log('Mükerrer kayıt işaretlendi (silinmedi):', { record_id, file_name: record.file_name, police_no: policeNo });
-      return Response.json({ success: true, marked_duplicate: true, police_no: policeNo });
+      const conflictRecord = (await withRateLimitRetry(() =>
+        base44.asServiceRole.entities.PolicyRecord.filter({ 'extracted_data.police_no': policeNo }, null, 50)
+      ).catch(() => []) || []).find(r => {
+        if (r.id === record_id) return false;
+        if (r.extraction_status === 'duplicate' || r.extraction_status === 'failed') return false;
+        const rZeyil = String(r.extracted_data?.zeyil_no ?? '').replace(/\s/g, '').trim();
+        return rZeyil === zeyilNo;
+      });
+      // Mükerrer işaretini extracted_data içine koy — kayıt completed olarak kalır
+      extractedData._duplicate_of = conflictRecord?.id || null;
+      extractedData._duplicate_police_no = policeNo;
     }
 
     // 7. Sonuçları kaydet (şablon alanları olmadan)

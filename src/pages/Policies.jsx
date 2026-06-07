@@ -27,6 +27,7 @@ import DuplicateCleanupModal from '@/components/policies/DuplicateCleanupModal';
 import DuplicateRecordsPanel from '@/components/policies/DuplicateRecordsPanel';
 import PaginationBar from '@/components/policies/PaginationBar';
 import PolicyDualRow from '@/components/policies/PolicyDualRow';
+import PendingDuplicatesPanel from '@/components/policies/PendingDuplicatesPanel';
 
 import { DEFAULT_COLUMN_GROUPS, DEFAULT_VISIBLE_COLUMNS } from '@/lib/policiesConfig';
 
@@ -1113,6 +1114,16 @@ export default function Policies() {
           onUploaded={loadData}
         />
       )}
+
+      <PendingDuplicatesPanel
+        records={records}
+        onView={setSelectedRecord}
+        onDelete={async (rec) => {
+          await base44.entities.PolicyRecord.delete(rec.id);
+          toast.success('Mükerrer kayıt silindi');
+          await loadData();
+        }}
+      />
 
       {suspiciousZeyilRecords.length > 0 && (
         <Card className="border border-amber-200 bg-amber-50/60 shadow-sm">

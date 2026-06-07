@@ -88,6 +88,14 @@ export default function PolicyDualRow({
         {rowNumber}
       </td>
 
+      {/* Dosya (üst) / Şube (alt) */}
+      <td className="py-1.5 px-2 md:px-3 max-w-[200px]">
+        <div className="flex flex-col justify-between h-full min-h-[3.25rem]">
+          <div className="text-slate-700 font-medium truncate" title={r.file_name}>{fileName}</div>
+          <div className="text-slate-700 font-medium">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
+        </div>
+      </td>
+
       {/* Sigortalı (üst) / Poliçe No (alt) */}
       <td className="py-1.5 px-2 md:px-3 max-w-[160px]">
         <div className="flex flex-col justify-between h-full min-h-[3.25rem]">
@@ -122,14 +130,6 @@ export default function PolicyDualRow({
               </span>
             </div>
           )}
-        </div>
-      </td>
-
-      {/* Dosya (üst) / Şube (alt) */}
-      <td className="py-1.5 px-2 md:px-3 max-w-[200px]">
-        <div className="flex flex-col justify-between h-full min-h-[3.25rem]">
-          <div className="text-slate-700 font-medium truncate" title={r.file_name}>{fileName}</div>
-          <div className="text-slate-700 font-medium">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
         </div>
       </td>
 

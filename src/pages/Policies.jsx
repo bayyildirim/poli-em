@@ -974,7 +974,19 @@ export default function Policies() {
     <div className="p-4 md:p-6 space-y-4 max-w-full">
       <div className="flex items-center justify-between">
         <div>
-            <h1 className="text-lg md:text-3xl lg:text-4xl font-bold text-foreground">Poliçeler</h1>
+            <div className="flex items-center gap-3 flex-wrap">
+              <h1 className="text-lg md:text-3xl lg:text-4xl font-bold text-foreground">Poliçeler</h1>
+              {user && (
+                <Button
+                  size="sm"
+                  onClick={() => setShowUpload(true)}
+                  className="gap-2 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 text-white shadow-md shadow-blue-500/30 h-9 md:h-10 px-4 font-semibold"
+                >
+                  <Upload className="w-4 h-4" />
+                  PDF Yükle
+                </Button>
+              )}
+            </div>
             <p className="text-muted-foreground text-[10px] md:text-sm lg:text-base mt-0.5">
               {allFilteredAndSorted.length} kayıt ({allFilteredAndSorted.length > 0 ? startIndex + 1 : 0}-{Math.min(endIndex, allFilteredAndSorted.length)})
               {statusCounts.duplicate > 0 && (
@@ -1047,12 +1059,6 @@ export default function Policies() {
             <RefreshCw className="w-4 h-4 mr-2" />
             Yenile
           </Button>
-          {user && (
-            <Button size="sm" onClick={() => setShowUpload(true)}>
-              <Upload className="w-4 h-4 mr-2" />
-              PDF Yükle
-            </Button>
-          )}
         </div>
       </div>
 

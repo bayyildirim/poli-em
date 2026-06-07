@@ -335,6 +335,21 @@ export default function Users() {
               <Label>Ek Şubeler (poliçe kesip görebileceği diğer şubeler)</Label>
               <p className="text-xs text-muted-foreground mt-0.5 mb-2">Kullanıcı kendi şubesine ek olarak seçilen şubelere de poliçe yükleyebilir ve onları görebilir.</p>
               <div className="border rounded-lg p-2 max-h-44 overflow-y-auto space-y-1">
+                {(() => {
+                  const selectable = branches.filter(b => b.id !== editForm.branch_id);
+                  const allChecked = selectable.length > 0 && selectable.every(b => (editForm.extra_branch_ids || []).includes(b.id));
+                  return (
+                    <label className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted/50 cursor-pointer text-sm font-semibold border-b mb-1">
+                      <input
+                        type="checkbox"
+                        className="w-4 h-4"
+                        checked={allChecked}
+                        onChange={() => setEditForm(f => ({ ...f, extra_branch_ids: allChecked ? [] : selectable.map(b => b.id) }))}
+                      />
+                      <span>Hepsi</span>
+                    </label>
+                  );
+                })()}
                 {branches.filter(b => b.id !== editForm.branch_id).map(b => {
                   const checked = (editForm.extra_branch_ids || []).includes(b.id);
                   return (

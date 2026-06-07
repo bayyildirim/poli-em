@@ -1584,7 +1584,7 @@ export default function Policies() {
                 <th className="text-left py-2 px-2 md:px-3">Poliçe No / Sigortalı</th>
                 <th className="text-left py-2 px-2 md:px-3">Tanzim / Başlangıç</th>
                 <th className="text-left py-2 px-2 md:px-3">Plaka</th>
-                <th className="text-left py-2 px-2 md:px-3">Açıklama</th>
+                <th className="text-left py-2 px-2 md:px-3 w-[120px]">Açıklama</th>
                 <th className="text-right py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('prim')}>Prim</th>
                 <th className="py-2 px-2 md:px-3 w-24">İşlem</th>
               </tr>

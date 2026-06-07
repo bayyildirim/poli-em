@@ -1115,26 +1115,27 @@ export default function Policies() {
       )}
 
       {statusCounts.duplicate > 0 && (
-        <Card className="border-2 border-red-300 bg-red-50 shadow-md">
-          <CardContent className="p-3 md:p-4">
+        <Card className="border-4 border-red-500 bg-red-100 shadow-lg shadow-red-500/30 ring-2 ring-red-300 ring-offset-2 animate-pulse">
+          <CardContent className="p-4 md:p-5">
             <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0">
-                  <AlertCircle className="w-5 h-5 text-red-600" />
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-red-500 flex items-center justify-center shrink-0 shadow-md">
+                  <AlertCircle className="w-7 h-7 md:w-8 md:h-8 text-white" />
                 </div>
                 <div>
-                  <h2 className="text-sm md:text-base font-bold text-red-800">⚠️ Mükerrer Kayıt Tespit Edildi</h2>
-                  <p className="text-xs md:text-sm text-red-700 mt-0.5">
-                    Aynı poliçe numarasına sahip <span className="font-bold">{statusCounts.duplicate}</span> kayıt sisteme tekrar yüklendiği için engellendi.
+                  <h2 className="text-base md:text-xl font-extrabold text-red-700 flex items-center gap-2">
+                    🚨 MÜKERRER DOSYA TESPİT EDİLDİ
+                  </h2>
+                  <p className="text-sm md:text-base text-red-800 font-semibold mt-1">
+                    Aynı poliçeye ait <span className="font-extrabold text-red-900 text-base md:text-lg">{statusCounts.duplicate}</span> dosya daha önce yüklendiği için <span className="underline decoration-2">silindi / engellendi</span>.
                   </p>
                 </div>
               </div>
               <Button
-                size="sm"
                 onClick={() => navigate('/duplicates')}
-                className="bg-red-600 hover:bg-red-700 text-white shadow-sm"
+                className="bg-red-600 hover:bg-red-700 text-white shadow-md font-bold text-sm md:text-base px-5 py-2.5 h-auto"
               >
-                Mükerrerleri Gör
+                Mükerrerleri Gör →
               </Button>
             </div>
           </CardContent>

@@ -138,11 +138,14 @@ export default function PolicyDualRow({
         </div>
       </td>
 
-      {/* Plaka (üst) / Açıklama (alt) */}
+      {/* Plaka */}
       <td className="py-1.5 px-2 md:px-3 text-slate-600">
-        {plaka && <div className="font-inter text-xs font-extrabold tracking-wider text-slate-900 whitespace-nowrap">{plaka}</div>}
-        {description && <div className="text-slate-500 italic text-[9px] md:text-[10px] line-clamp-2 mt-0.5" title={description}>{description}</div>}
-        {!plaka && !description && <span className="text-slate-300">—</span>}
+        {plaka ? <span className="font-inter text-xs font-extrabold tracking-wider text-slate-900 whitespace-nowrap">{plaka}</span> : <span className="text-slate-300">—</span>}
+      </td>
+
+      {/* Açıklama */}
+      <td className="py-1.5 px-2 md:px-3 text-slate-600">
+        {description ? <span className="text-slate-500 italic text-[9px] md:text-[10px] line-clamp-3" title={description}>{description}</span> : <span className="text-slate-300">—</span>}
       </td>
 
       {/* Durum (üst) / Brüt Prim (alt) */}

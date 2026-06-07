@@ -26,7 +26,8 @@ import {
   AlertTriangle,
   Shield,
   Wrench,
-  Copy
+  Copy,
+  Upload
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,7 @@ const navItems = [
   { to: '/policies', label: 'Poliçeler', icon: FileText, roles: ['admin'] },
   { to: '/duplicates', label: 'Mükerrer Kayıtlar', icon: Copy, roles: ['admin'] },
   { to: '/email-analysis', label: 'Poliçe Analiz', icon: BarChart3, roles: ['admin', 'operator', 'user', 'viewer'] },
+  { to: '/upload-policy', label: 'Poliçe Yükle', icon: Upload, roles: ['operator', 'user', 'viewer'] },
 
   // Tanımlamalar
   { to: '/branches', label: 'Şubeler', icon: GitBranch, roles: ['admin'] },

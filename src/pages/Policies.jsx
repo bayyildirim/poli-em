@@ -1047,7 +1047,7 @@ export default function Policies() {
             <RefreshCw className="w-4 h-4 mr-2" />
             Yenile
           </Button>
-          {(user?.role === 'admin' || user?.role === 'operator') && (
+          {user && (
             <Button size="sm" onClick={() => setShowUpload(true)}>
               <Upload className="w-4 h-4 mr-2" />
               PDF Yükle

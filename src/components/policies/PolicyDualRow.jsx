@@ -100,10 +100,10 @@ export default function PolicyDualRow({
       {/* Şirket (üst) / Ana Tür (alt) */}
       <td className="py-1.5 px-2 md:px-3">
         <span className="text-slate-800 font-medium block">{(r.company_name || '-').toLocaleUpperCase('tr-TR')}</span>
-        <div className="flex items-center gap-1 mt-0.5">
+        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
           <span className={`font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>{typeLabel}</span>
-          <span className={`inline-block px-1 py-px rounded text-[8px] md:text-[9px] font-semibold ${docBadge}`}>
-            {r.document_type || '—'}{zeyilLabel ? ` / ${zeyilLabel}` : ''}
+          <span className={`inline-block px-1.5 py-px rounded text-[10px] md:text-[11px] font-semibold ${docBadge}`}>
+            {(r.document_type || '—').toLocaleUpperCase('tr-TR')}{zeyilLabel ? ` / ${zeyilLabel.toLocaleUpperCase('tr-TR')}` : ''}
           </span>
         </div>
       </td>

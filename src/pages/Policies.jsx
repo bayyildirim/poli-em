@@ -26,6 +26,7 @@ import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
 import DuplicateCleanupModal from '@/components/policies/DuplicateCleanupModal';
 import DuplicateRecordsPanel from '@/components/policies/DuplicateRecordsPanel';
 import PaginationBar from '@/components/policies/PaginationBar';
+import PolicyDualRow from '@/components/policies/PolicyDualRow';
 
 import { DEFAULT_COLUMN_GROUPS, DEFAULT_VISIBLE_COLUMNS } from '@/lib/policiesConfig';
 
@@ -1541,8 +1542,80 @@ export default function Policies() {
 
         {/* Desktop table view */}
         <div className="hidden md:block overflow-x-auto rounded-md border border-slate-200">
-          <table className="w-full text-[10px] md:text-[11px] lg:text-xs policies-table" style={{ tableLayout: 'fixed' }}>
+          <table className="w-full text-[10px] md:text-[11px] lg:text-xs policies-table">
             <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
+              <tr className="uppercase tracking-wider text-[8px] md:text-[10px] text-slate-600 font-semibold">
+                <th className="py-2 px-1 md:px-2 w-10">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 cursor-pointer"
+                    checked={selectedIds.size > 0 && selectedIds.size === filteredAndSorted.length}
+                    onChange={(e) => {
+                      if (e.target.checked) setSelectedIds(new Set(filteredAndSorted.map(r => r.id)));
+                      else setSelectedIds(new Set());
+                    }}
+                    title="Tümünü seç"
+                  />
+                </th>
+                <th colSpan={2} className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('file_name')}>Dosya / Klasör</th>
+                <th colSpan={2} className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('branch_name')}>Şube / Şirket</th>
+                <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('policy_type_name')}>Ana Tür</th>
+                <th className="text-left py-2 px-2 md:px-3">Poliçe No</th>
+                <th className="text-left py-2 px-2 md:px-3">Tarihler</th>
+                <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('extraction_status')}>Durum</th>
+                <th className="py-2 px-2 md:px-3 w-24">İşlem</th>
+              </tr>
+              <tr className="uppercase tracking-wider text-[8px] md:text-[9px] text-slate-400 font-medium bg-slate-50/70">
+                <th></th>
+                <th colSpan={4} className="text-left py-1 px-2 md:px-3">Açıklama</th>
+                <th colSpan={2} className="text-left py-1 px-2 md:px-3">Sigortalı</th>
+                <th className="text-left py-1 px-2 md:px-3">Plaka</th>
+                <th className="text-right py-1 px-2 md:px-3 cursor-pointer hover:text-slate-700" onClick={() => handleSort('prim')}>Brüt Prim</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={100} className="py-16 text-center text-muted-foreground"><Loader2 className="w-8 h-8 animate-spin mx-auto mb-3 text-primary" /><p>Veriler yükleniyor...</p></td></tr>
+              ) : filteredAndSorted.length === 0 ? (
+                <tr><td colSpan={100} className="py-16 text-center text-muted-foreground"><FileText className="w-12 h-12 mx-auto mb-3 opacity-30" /><p>Kayıt bulunamadı</p></td></tr>
+              ) : filteredAndSorted.map(r => {
+                const status = STATUS_CONFIG[r.extraction_status] || STATUS_CONFIG.pending;
+                return (
+                  <PolicyDualRow
+                    key={r.id}
+                    record={r}
+                    status={status}
+                    isSelected={selectedIds.has(r.id)}
+                    isSuspicious={suspiciousZeyilIds.has(r.id)}
+                    onToggleSelect={(id) => {
+                      setSelectedIds(prev => {
+                        const next = new Set(prev);
+                        if (next.has(id)) next.delete(id); else next.add(id);
+                        return next;
+                      });
+                    }}
+                    onView={setSelectedRecord}
+                    onRetry={handleRetry}
+                    onDelete={setRecordToDelete}
+                    user={user}
+                    processingIds={processingIds}
+                    typeGroups={typeGroups}
+                    getPrimTRY={getPrimTRY}
+                    formatWholeNumber={formatWholeNumber}
+                    formatDateTR={formatDateTR}
+                    getPolicyTypeTextClass={getPolicyTypeTextClass}
+                  />
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {/* eski tek-satır tablo (kaldırıldı) */}
+        {false && (
+        <div className="hidden">
+          <table>
+            <thead>
               <tr>
                 <th className="py-1 px-1 md:py-3 md:px-3 w-10">
                   <input 
@@ -1824,6 +1897,7 @@ export default function Policies() {
             </tbody>
           </table>
         </div>
+        )}
         
         {/* Pagination (Bottom) */}
         <PaginationBar currentPage={currentPage} totalPages={totalPages} totalCount={allFilteredAndSorted.length} startIndex={startIndex} endIndex={endIndex} onPageChange={setCurrentPage} />

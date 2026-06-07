@@ -139,8 +139,8 @@ export default function PolicyDualRow({
       {/* Tanzim (üst) / Başlangıç (alt) */}
       <td className="py-1.5 px-2 md:px-3 text-slate-700 font-medium">
         <div className="flex flex-col justify-between h-full min-h-[3.25rem]">
-          <div>Tanzim: {fmtData(tanzimStr)}</div>
-          <div>Başl.: {fmtData(baslangicStr)}</div>
+          <div className="flex"><span className="w-14 shrink-0">Tanzim:</span><span>{fmtData(tanzimStr)}</span></div>
+          <div className="flex"><span className="w-14 shrink-0">Başl.:</span><span>{fmtData(baslangicStr)}</span></div>
         </div>
       </td>
 

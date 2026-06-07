@@ -394,6 +394,26 @@ Deno.serve(async (req) => {
       if (conflict) isDuplicate = true;
     }
 
+    // 6.6. MÜKERRER İSE: kaydı sakla(ma) - logla ve sil
+    if (isDuplicate) {
+      // Önce log bırak (silmeden önce, tüm bilgiler elimizdeyken)
+      await base44.asServiceRole.entities.StatusChangeLog.create({
+        record_id: record_id,
+        old_status: record.extraction_status || 'processing',
+        new_status: 'duplicate_deleted',
+        file_name: record.file_name || '',
+        company_name: companyName || record.company_name || '',
+        branch_name: record.branch_name || '',
+        trigger_source: `extractPdfData (mükerrer poliçe no: ${policeNo})`
+      }).catch((e) => console.error('StatusChangeLog yazılamadı:', e.message));
+
+      // Kaydı tamamen sil
+      await base44.asServiceRole.entities.PolicyRecord.delete(record_id).catch((e) => console.error('Mükerrer kayıt silinemedi:', e.message));
+
+      console.log('Mükerrer kayıt silindi:', { record_id, file_name: record.file_name, police_no: policeNo });
+      return Response.json({ success: true, deleted_duplicate: true, police_no: policeNo });
+    }
+
     // 7. Sonuçları kaydet (şablon alanları olmadan)
     const updatePayload = {
       extracted_data: extractedData,
@@ -403,8 +423,8 @@ Deno.serve(async (req) => {
       policy_type_name: policyTypeName,
       document_type: zeyilResult.document_type,
       zeyil_type: zeyilResult.zeyil_type,
-      extraction_status: isDuplicate ? 'duplicate' : 'completed',
-      extraction_error: isDuplicate ? `Aynı poliçe no (${policeNo}) ile başka kayıt mevcut.` : null
+      extraction_status: 'completed',
+      extraction_error: null
     };
 
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, updatePayload);

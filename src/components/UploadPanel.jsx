@@ -169,27 +169,61 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-4 items-stretch">
-          {canSelectBranch ? (
-            <div>
-              <Label className="text-xs text-muted-foreground mb-1.5 block">Poliçe Hangi Şubeye Kesildi?</Label>
-              <Select value={branchId} onValueChange={setBranchId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Şube seçin" />
-                </SelectTrigger>
-                <SelectContent>
-                  {allowedBranches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : (
-            <div className="p-3 bg-muted/40 rounded-lg">
-              <p className="text-xs text-muted-foreground">Şube</p>
-              <p className="font-medium">{selectedBranch?.name || 'Atanmamış'}</p>
-            </div>
-          )}
+          {/* SOL: şube seçimi + dosya listesi + yükle butonu */}
+          <div className="flex flex-col gap-3">
+            {canSelectBranch ? (
+              <div>
+                <Label className="text-xs text-muted-foreground mb-1.5 block">Poliçe Hangi Şubeye Kesildi?</Label>
+                <Select value={branchId} onValueChange={setBranchId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Şube seçin" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {allowedBranches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <div className="p-3 bg-muted/40 rounded-lg">
+                <p className="text-xs text-muted-foreground">Şube</p>
+                <p className="font-medium">{selectedBranch?.name || 'Atanmamış'}</p>
+              </div>
+            )}
 
+            {files.length > 0 && (
+              <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                {files.map((f, i) => (
+                  <div key={i} className="flex items-center gap-2 p-2 bg-muted/40 rounded-lg text-sm">
+                    <FileText className="w-4 h-4 text-primary shrink-0" />
+                    <span className="flex-1 truncate">{f.name}</span>
+                    <button onClick={() => setFiles(prev => prev.filter((_, j) => j !== i))}>
+                      <X className="w-4 h-4 text-muted-foreground hover:text-red-500" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {uploading && (
+              <div className="space-y-1">
+                <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                  <div className="h-full bg-primary transition-all rounded-full" style={{ width: `${progress}%` }} />
+                </div>
+                <p className="text-xs text-muted-foreground text-center">Yükleniyor... {progress}%</p>
+              </div>
+            )}
+
+            <div className="flex justify-start mt-auto">
+              <Button onClick={handleUpload} disabled={uploading || checking || files.length === 0} className="gap-2">
+                {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                {files.length > 0 ? `${files.length} Dosya Yükle` : 'Yükle'}
+              </Button>
+            </div>
+          </div>
+
+          {/* SAĞ: tüm yüksekliği kaplayan büyük drop alanı */}
           <div
-            className={`border-2 border-dashed border-border rounded-xl p-10 min-h-[280px] flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+            className={`border-2 border-dashed border-border rounded-xl p-10 min-h-[280px] h-full flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
               checking ? 'border-primary/50 bg-primary/5' : 'hover:border-primary/50 hover:bg-primary/5'
             }`}
             onDrop={handleDrop}
@@ -210,36 +244,6 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
             )}
             <input ref={fileRef} type="file" accept=".pdf" multiple hidden onChange={handleFiles} disabled={checking} />
           </div>
-        </div>
-
-        {files.length > 0 && (
-          <div className="space-y-1.5 max-h-48 overflow-y-auto w-full md:w-1/3">
-            {files.map((f, i) => (
-              <div key={i} className="flex items-center gap-2 p-2 bg-muted/40 rounded-lg text-sm">
-                <FileText className="w-4 h-4 text-primary shrink-0" />
-                <span className="flex-1 truncate">{f.name}</span>
-                <button onClick={() => setFiles(prev => prev.filter((_, j) => j !== i))}>
-                  <X className="w-4 h-4 text-muted-foreground hover:text-red-500" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {uploading && (
-          <div className="space-y-1">
-            <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-              <div className="h-full bg-primary transition-all rounded-full" style={{ width: `${progress}%` }} />
-            </div>
-            <p className="text-xs text-muted-foreground text-center">Yükleniyor... {progress}%</p>
-          </div>
-        )}
-
-        <div className="flex justify-start">
-          <Button onClick={handleUpload} disabled={uploading || checking || files.length === 0} className="gap-2">
-            {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-            {files.length > 0 ? `${files.length} Dosya Yükle` : 'Yükle'}
-          </Button>
         </div>
       </CardContent>
     </Card>

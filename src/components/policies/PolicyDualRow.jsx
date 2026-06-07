@@ -149,7 +149,7 @@ export default function PolicyDualRow({
       </td>
 
       {/* Brüt Prim */}
-      <td className="py-1.5 px-2 md:px-3 text-center">
+      <td className="py-1.5 px-2 md:px-3 text-right align-middle">
         <span className={`font-semibold text-[11px] md:text-sm ${primDisplay === '—' ? 'text-slate-300' : primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-slate-900'}`}>
           {primDisplay}
         </span>

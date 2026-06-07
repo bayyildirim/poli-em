@@ -103,7 +103,11 @@ export default function PolicyDualRow({
         <div className="mt-0.5">
           <span className={`font-semibold ${getPolicyTypeTextClass(r.policy_type_name)}`}>{typeLabel}</span>
         </div>
-        <div className="mt-0.5">
+      </td>
+
+      {/* Belge Türü (üst) / Zeyil Türü (alt) */}
+      <td className="py-1.5 px-2 md:px-3">
+        <div>
           <span className={`inline-block px-1.5 py-px rounded text-[10px] md:text-[11px] font-semibold ${docBadge}`}>
             {(r.document_type || '—').toLocaleUpperCase('tr-TR')}
           </span>

@@ -1114,34 +1114,6 @@ export default function Policies() {
         />
       )}
 
-      {statusCounts.duplicate > 0 && (
-        <Card className="border-4 border-red-500 bg-red-100 shadow-lg shadow-red-500/30 ring-2 ring-red-300 ring-offset-2 animate-pulse">
-          <CardContent className="p-4 md:p-5">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-red-500 flex items-center justify-center shrink-0 shadow-md">
-                  <AlertCircle className="w-7 h-7 md:w-8 md:h-8 text-white" />
-                </div>
-                <div>
-                  <h2 className="text-base md:text-xl font-extrabold text-red-700 flex items-center gap-2">
-                    🚨 MÜKERRER DOSYA TESPİT EDİLDİ
-                  </h2>
-                  <p className="text-sm md:text-base text-red-800 font-semibold mt-1">
-                    Aynı poliçeye ait <span className="font-extrabold text-red-900 text-base md:text-lg">{statusCounts.duplicate}</span> dosya daha önce yüklendiği için <span className="underline decoration-2">silindi / engellendi</span>.
-                  </p>
-                </div>
-              </div>
-              <Button
-                onClick={() => navigate('/duplicates')}
-                className="bg-red-600 hover:bg-red-700 text-white shadow-md font-bold text-sm md:text-base px-5 py-2.5 h-auto"
-              >
-                Mükerrerleri Gör →
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {suspiciousZeyilRecords.length > 0 && (
         <Card className="border border-amber-200 bg-amber-50/60 shadow-sm">
           <CardContent className="p-4">

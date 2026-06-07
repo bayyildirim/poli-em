@@ -168,46 +168,48 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           <h2 className="text-base font-semibold text-foreground">PDF Yükle</h2>
         </div>
 
-        {canSelectBranch ? (
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1.5 block">Poliçe Hangi Şubeye Kesildi?</Label>
-            <Select value={branchId} onValueChange={setBranchId}>
-              <SelectTrigger className="md:max-w-md">
-                <SelectValue placeholder="Şube seçin" />
-              </SelectTrigger>
-              <SelectContent>
-                {allowedBranches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-        ) : (
-          <div className="p-3 bg-muted/40 rounded-lg md:max-w-md">
-            <p className="text-xs text-muted-foreground">Şube</p>
-            <p className="font-medium">{selectedBranch?.name || 'Atanmamış'}</p>
-          </div>
-        )}
-
-        <div
-          className={`border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer transition-all ${
-            checking ? 'border-primary/50 bg-primary/5' : 'hover:border-primary/50 hover:bg-primary/5'
-          }`}
-          onDrop={handleDrop}
-          onDragOver={e => e.preventDefault()}
-          onClick={() => !checking && fileRef.current?.click()}
-        >
-          {checking ? (
-            <>
-              <Loader2 className="w-8 h-8 text-primary mx-auto mb-2 animate-spin" />
-              <p className="text-sm font-medium">Dosyalar kontrol ediliyor...</p>
-            </>
+        <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-4 items-stretch">
+          {canSelectBranch ? (
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1.5 block">Poliçe Hangi Şubeye Kesildi?</Label>
+              <Select value={branchId} onValueChange={setBranchId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Şube seçin" />
+                </SelectTrigger>
+                <SelectContent>
+                  {allowedBranches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
           ) : (
-            <>
-              <Upload className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-              <p className="text-sm font-medium">PDF dosyaları sürükleyip bırakın</p>
-              <p className="text-xs text-muted-foreground mt-1">veya tıklayarak seçin</p>
-            </>
+            <div className="p-3 bg-muted/40 rounded-lg">
+              <p className="text-xs text-muted-foreground">Şube</p>
+              <p className="font-medium">{selectedBranch?.name || 'Atanmamış'}</p>
+            </div>
           )}
-          <input ref={fileRef} type="file" accept=".pdf" multiple hidden onChange={handleFiles} disabled={checking} />
+
+          <div
+            className={`border-2 border-dashed border-border rounded-xl p-10 min-h-[180px] flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+              checking ? 'border-primary/50 bg-primary/5' : 'hover:border-primary/50 hover:bg-primary/5'
+            }`}
+            onDrop={handleDrop}
+            onDragOver={e => e.preventDefault()}
+            onClick={() => !checking && fileRef.current?.click()}
+          >
+            {checking ? (
+              <>
+                <Loader2 className="w-10 h-10 text-primary mx-auto mb-2 animate-spin" />
+                <p className="text-sm font-medium">Dosyalar kontrol ediliyor...</p>
+              </>
+            ) : (
+              <>
+                <Upload className="w-10 h-10 text-muted-foreground mx-auto mb-2" />
+                <p className="text-sm font-medium">PDF dosyaları sürükleyip bırakın</p>
+                <p className="text-xs text-muted-foreground mt-1">veya tıklayarak seçin</p>
+              </>
+            )}
+            <input ref={fileRef} type="file" accept=".pdf" multiple hidden onChange={handleFiles} disabled={checking} />
+          </div>
         </div>
 
         {files.length > 0 && (

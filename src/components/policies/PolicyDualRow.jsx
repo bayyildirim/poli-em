@@ -72,7 +72,7 @@ export default function PolicyDualRow({
   const zeyilLabel = r.zeyil_type === 'plus' ? 'Artı Primli' : r.zeyil_type === 'minus' ? 'Eksi Primli' : r.zeyil_type === 'zero' ? 'Pirimsiz' : '';
 
   return (
-    <tr className={`border-t border-slate-200 hover:bg-slate-50/80 transition-colors ${rowBg} text-[10px] md:text-[11px] lg:text-xs align-bottom uppercase`}>
+    <tr className={`border-t border-slate-200 hover:bg-slate-50/80 transition-colors ${rowBg} text-[10px] md:text-[11px] lg:text-xs uppercase`}>
       {/* Seçim */}
       <td className="py-1.5 px-1 md:px-2 text-center border-r border-slate-100">
         <input
@@ -90,51 +90,57 @@ export default function PolicyDualRow({
 
       {/* Dosya (üst) / Şube (alt) */}
       <td className="py-1.5 px-2 md:px-3">
-        <div className="flex items-center gap-1.5">
-          <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span className="text-slate-700 font-medium truncate" title={r.file_name}>{fileName}</span>
+        <div className="flex flex-col justify-between h-full min-h-[2.5rem]">
+          <div className="flex items-center gap-1.5">
+            <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <span className="text-slate-700 font-medium truncate" title={r.file_name}>{fileName}</span>
+          </div>
+          <div className="text-slate-700 font-medium pl-5">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
         </div>
-        <div className="text-slate-700 font-medium mt-0.5 pl-5">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
       </td>
 
       {/* Şirket (üst) / Ana Tür (alt) */}
       <td className="py-1.5 px-2 md:px-3">
-        <span className="text-slate-700 font-medium block">{(r.company_name || '-').toLocaleUpperCase('tr-TR')}</span>
-        <div className="mt-0.5">
+        <div className="flex flex-col justify-between h-full min-h-[2.5rem]">
+          <span className="text-slate-700 font-medium block">{(r.company_name || '-').toLocaleUpperCase('tr-TR')}</span>
           <span className="text-slate-700 font-medium">{typeLabel}</span>
         </div>
       </td>
 
       {/* Belge Türü (üst) / Zeyil Türü (alt) */}
       <td className="py-1.5 px-2 md:px-3">
-        <div>
-          <span className={`inline-block px-1.5 py-px rounded text-[10px] md:text-[11px] font-semibold ${docBadge}`}>
-            {(r.document_type || '—').toLocaleUpperCase('tr-TR')}
-          </span>
-        </div>
-        {zeyilLabel && (
-          <div className="mt-0.5">
-            <span className="inline-block px-1.5 py-px rounded text-[10px] md:text-[11px] font-semibold bg-amber-100 text-amber-700">
-              {zeyilLabel.toLocaleUpperCase('tr-TR')}
+        <div className="flex flex-col justify-between h-full min-h-[2.5rem]">
+          <div>
+            <span className={`inline-block px-1.5 py-px rounded text-[10px] md:text-[11px] font-semibold ${docBadge}`}>
+              {(r.document_type || '—').toLocaleUpperCase('tr-TR')}
             </span>
           </div>
-        )}
+          {zeyilLabel && (
+            <div>
+              <span className="inline-block px-1.5 py-px rounded text-[10px] md:text-[11px] font-semibold bg-amber-100 text-amber-700">
+                {zeyilLabel.toLocaleUpperCase('tr-TR')}
+              </span>
+            </div>
+          )}
+        </div>
       </td>
 
       {/* Poliçe No (üst) / Sigortalı (alt) */}
       <td className="py-1.5 px-2 md:px-3 text-slate-700">
-        <div className="flex items-center gap-1">
-          <span className="font-medium">{policeNo}</span>
-          {zeyilNo !== '' && zeyilNo != null && <span className="text-slate-700 font-medium">Z:{zeyilNo}</span>}
+        <div className="flex flex-col justify-between h-full min-h-[2.5rem]">
+          <div className="flex items-center gap-1">
+            <span className="font-medium">{policeNo}</span>
+            {zeyilNo !== '' && zeyilNo != null && <span className="text-slate-700 font-medium">Z:{zeyilNo}</span>}
+          </div>
+          <div className="text-slate-700 font-medium">{sigortali}</div>
         </div>
-        <div className="text-slate-700 font-medium mt-0.5">{sigortali}</div>
       </td>
 
       {/* Tanzim (üst) / Başlangıç (alt) */}
       <td className="py-1.5 px-2 md:px-3 text-slate-700 font-medium">
-        <div className="leading-tight">
+        <div className="flex flex-col justify-between h-full min-h-[2.5rem]">
           <div>Tanzim: {fmtData(tanzimStr)}</div>
-          <div className="mt-0.5">Başl.: {fmtData(baslangicStr)}</div>
+          <div>Başl.: {fmtData(baslangicStr)}</div>
         </div>
       </td>
 

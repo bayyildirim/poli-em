@@ -235,7 +235,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           </div>
         )}
 
-        <div className="flex justify-end">
+        <div className="flex justify-start">
           <Button onClick={handleUpload} disabled={uploading || checking || files.length === 0} className="gap-2">
             {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
             {files.length > 0 ? `${files.length} Dosya Yükle` : 'Yükle'}

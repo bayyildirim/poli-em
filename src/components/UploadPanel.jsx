@@ -189,7 +189,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           )}
 
           <div
-            className={`border-2 border-dashed border-border rounded-xl p-10 min-h-[180px] flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+            className={`border-2 border-dashed border-border rounded-xl p-10 min-h-[280px] flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
               checking ? 'border-primary/50 bg-primary/5' : 'hover:border-primary/50 hover:bg-primary/5'
             }`}
             onDrop={handleDrop}

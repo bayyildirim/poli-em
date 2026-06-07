@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import WatcherSyncProgress from '@/components/WatcherSyncProgress';
 import DiskDuplicatesPanel from '@/components/watcher/DiskDuplicatesPanel';
+import WorkingModeCard from '@/components/watcher/WorkingModeCard';
 
 const Step = ({ number, title, children }) => (
   <div className="flex gap-4">
@@ -53,6 +54,13 @@ export default function WatcherSetup() {
   const [selectedBranch, setSelectedBranch] = useState(null);
   const [syncLoading, setSyncLoading] = useState(false);
   const [syncResult, setSyncResult] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    base44.auth.me().then(u => { if (mounted) setIsAdmin(u?.role === 'admin'); }).catch(() => {});
+    return () => { mounted = false; };
+  }, []);
 
   // Sürüm artık sabit, localStorage kullanılmıyor
 
@@ -178,6 +186,8 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
           </div>
         </div>
       </div>
+
+      {isAdmin && <WorkingModeCard />}
 
       <div className="flex items-center gap-3">
         <h2 className="text-lg font-semibold">Kurulum Adımları</h2>

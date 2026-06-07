@@ -63,6 +63,21 @@ Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
 
   try {
+    // Sistem çalışma modu kontrolü — "manual" ise Watcher'dan gelen dosyaları reddet
+    try {
+      const modeSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'working_mode' });
+      const workingMode = modeSettings?.[0]?.value;
+      if (workingMode === 'manual') {
+        return Response.json({
+          success: false,
+          blocked: true,
+          message: 'Sistem şu an "Sadece El ile Yükleme" modundadır. Otomatik gönderim devre dışı.',
+        }, { status: 200 });
+      }
+    } catch (e) {
+      console.warn('working_mode okunamadı, otomatik mod varsayılıyor:', e.message);
+    }
+
     const contentType = req.headers.get('content-type') || '';
     let branchId = '';
     let file = null;

@@ -40,6 +40,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
   const [plaka, setPlaka] = useState('');
   const [documentType, setDocumentType] = useState('');
   const [zeyilType, setZeyilType] = useState('');
+  const [duplicateFiles, setDuplicateFiles] = useState([]);
   const fileRef = useRef();
 
   const selectedCompany = companies?.find(c => c.id === companyId);
@@ -87,7 +88,11 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
         return new Set(records?.map(r => r.file_name) || []);
       });
       const filtered = newFiles.filter(f => !existingRecords.has(f.name));
-      const duplicateCount = newFiles.length - filtered.length;
+      const dupNames = newFiles.filter(f => existingRecords.has(f.name)).map(f => f.name);
+      const duplicateCount = dupNames.length;
+      if (dupNames.length > 0) {
+        setDuplicateFiles(prev => Array.from(new Set([...prev, ...dupNames])));
+      }
       if (filtered.length === 0) {
         toast.error(`⚠️ MÜKERRER: Seçilen ${newFiles.length} dosyanın tümü sistemde zaten kayıtlı!`, {
           duration: 8000,
@@ -131,7 +136,11 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
       await Promise.all(batch.map(async (file) => {
         try {
           const existing = await withRateLimitRetry(() => base44.entities.PolicyRecord.filter({ file_name: file.name }));
-          if (existing && existing.length > 0) { skipped++; return; }
+          if (existing && existing.length > 0) {
+            skipped++;
+            setDuplicateFiles(prev => Array.from(new Set([...prev, file.name])));
+            return;
+          }
           const { file_url } = await withRateLimitRetry(() => base44.integrations.Core.UploadFile({ file }));
           const manualExtracted = {};
           if (sigortali.trim()) manualExtracted.adi_soyadi = sigortali.trim();
@@ -216,6 +225,31 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
               <div className="p-3 bg-muted/40 rounded-lg">
                 <p className="text-xs text-muted-foreground">Şube</p>
                 <p className="font-medium">{selectedBranch?.name || 'Atanmamış'}</p>
+              </div>
+            )}
+
+            {duplicateFiles.length > 0 && (
+              <div className="rounded-lg border-2 border-red-400 bg-red-50 p-3 shadow-sm">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                    <span className="text-sm font-bold text-red-700">
+                      🚫 {duplicateFiles.length} Mükerrer Dosya Atlandı
+                    </span>
+                  </div>
+                  <button onClick={() => setDuplicateFiles([])} title="Temizle">
+                    <X className="w-4 h-4 text-red-400 hover:text-red-600" />
+                  </button>
+                </div>
+                <p className="text-xs text-red-600 mb-2">Bu dosyalar zaten sistemde kayıtlı olduğu için yüklenmedi:</p>
+                <div className="space-y-1 max-h-32 overflow-y-auto">
+                  {duplicateFiles.map((name, i) => (
+                    <div key={i} className="flex items-center gap-1.5 text-xs text-red-800 bg-white/60 rounded px-2 py-1">
+                      <FileText className="w-3 h-3 shrink-0" />
+                      <span className="truncate" title={name}>{name}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

@@ -373,6 +373,27 @@ Deno.serve(async (req) => {
       zeyilResult.zeyil_type = extractedData.brüt_prim === 0 ? 'zero' : extractedData.brüt_prim < 0 ? 'minus' : 'plus';
     }
 
+    // 6.5. POLİÇE NO BAZLI MÜKERRER KONTROLÜ
+    // Aynı poliçe numarasına sahip (ve aynı belge türü/zeyil no) başka bir kayıt varsa bunu 'duplicate' işaretle.
+    const policeNoRaw = extractedData.police_no || extractedData.policeno || '';
+    const policeNo = String(policeNoRaw).replace(/\s/g, '').trim();
+    const zeyilNoRaw = extractedData.zeyil_no ?? '';
+    const zeyilNo = String(zeyilNoRaw).replace(/\s/g, '').trim();
+    let isDuplicate = false;
+    if (policeNo) {
+      const sameNoRecords = await withRateLimitRetry(() =>
+        base44.asServiceRole.entities.PolicyRecord.filter({ 'extracted_data.police_no': policeNo }, null, 50)
+      ).catch(() => []);
+      const conflict = (sameNoRecords || []).find(r => {
+        if (r.id === record_id) return false;
+        if (r.extraction_status === 'duplicate' || r.extraction_status === 'failed') return false;
+        const rZeyil = String(r.extracted_data?.zeyil_no ?? '').replace(/\s/g, '').trim();
+        // Aynı poliçe no + aynı zeyil no (ikisi de boşsa da eşleşir) = mükerrer
+        return rZeyil === zeyilNo;
+      });
+      if (conflict) isDuplicate = true;
+    }
+
     // 7. Sonuçları kaydet (şablon alanları olmadan)
     const updatePayload = {
       extracted_data: extractedData,
@@ -382,8 +403,8 @@ Deno.serve(async (req) => {
       policy_type_name: policyTypeName,
       document_type: zeyilResult.document_type,
       zeyil_type: zeyilResult.zeyil_type,
-      extraction_status: 'completed',
-      extraction_error: null
+      extraction_status: isDuplicate ? 'duplicate' : 'completed',
+      extraction_error: isDuplicate ? `Aynı poliçe no (${policeNo}) ile başka kayıt mevcut.` : null
     };
 
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, updatePayload);

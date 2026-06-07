@@ -394,24 +394,33 @@ Deno.serve(async (req) => {
       if (conflict) isDuplicate = true;
     }
 
-    // 6.6. MÜKERRER İSE: kaydı sakla(ma) - logla ve sil
+    // 6.6. MÜKERRER İSE: SİLME — 'duplicate' olarak işaretle ki kullanıcı görebilsin
     if (isDuplicate) {
-      // Önce log bırak (silmeden önce, tüm bilgiler elimizdeyken)
       await base44.asServiceRole.entities.StatusChangeLog.create({
         record_id: record_id,
         old_status: record.extraction_status || 'processing',
-        new_status: 'duplicate_deleted',
+        new_status: 'duplicate',
         file_name: record.file_name || '',
         company_name: companyName || record.company_name || '',
         branch_name: record.branch_name || '',
         trigger_source: `extractPdfData (mükerrer poliçe no: ${policeNo})`
       }).catch((e) => console.error('StatusChangeLog yazılamadı:', e.message));
 
-      // Kaydı tamamen sil
-      await base44.asServiceRole.entities.PolicyRecord.delete(record_id).catch((e) => console.error('Mükerrer kayıt silinemedi:', e.message));
+      // Kaydı silme — verileri ve mükerrer durumunu kaydet
+      await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+        extracted_data: extractedData,
+        company_id: companyId,
+        company_name: companyName,
+        policy_type_id: policyTypeId,
+        policy_type_name: policyTypeName,
+        document_type: zeyilResult.document_type,
+        zeyil_type: zeyilResult.zeyil_type,
+        extraction_status: 'duplicate',
+        extraction_error: `Mükerrer: aynı poliçe no (${policeNo}) ile başka bir kayıt mevcut.`
+      }).catch((e) => console.error('Mükerrer kayıt işaretlenemedi:', e.message));
 
-      console.log('Mükerrer kayıt silindi:', { record_id, file_name: record.file_name, police_no: policeNo });
-      return Response.json({ success: true, deleted_duplicate: true, police_no: policeNo });
+      console.log('Mükerrer kayıt işaretlendi (silinmedi):', { record_id, file_name: record.file_name, police_no: policeNo });
+      return Response.json({ success: true, marked_duplicate: true, police_no: policeNo });
     }
 
     // 7. Sonuçları kaydet (şablon alanları olmadan)

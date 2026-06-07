@@ -104,6 +104,7 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
     let done = 0;
     let skipped = 0;
     const errors = [];
+    const createdIds = [];
     const CONCURRENCY_LIMIT = 2; // Daha güvenli olması için 2'şerli gruplar
 
     for (let i = 0; i < files.length; i += CONCURRENCY_LIMIT) {
@@ -138,7 +139,8 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
             if (pt) recordData.policy_type_name = pt.name;
           }
 
-          await withRateLimitRetry(() => base44.entities.PolicyRecord.create(recordData));
+          const created = await withRateLimitRetry(() => base44.entities.PolicyRecord.create(recordData));
+          if (created?.id) createdIds.push(created.id);
         } catch (e) {
           errors.push(`${file.name}: ${e.message}`);
         } finally {
@@ -166,7 +168,15 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
     if (skipped > 0) {
       toast.info(`${skipped} dosya zaten sistemde bulunduğu için atlandı`);
     }
-    
+
+    // Yeni kayıtların veri çıkarma işlemini hemen tetikle (kuyruğu beklemeden)
+    if (createdIds.length > 0) {
+      for (const id of createdIds) {
+        base44.functions.invoke('runPendingPolicyExtraction', { record_id: id }).catch(() => {});
+        await wait(300);
+      }
+    }
+
     setUploading(false);
     onClose();
   };

@@ -102,6 +102,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
     setProgress(0);
     let done = 0, skipped = 0;
     const errors = [];
+    const createdIds = [];
     const CONCURRENCY_LIMIT = 2;
 
     for (let i = 0; i < files.length; i += CONCURRENCY_LIMIT) {
@@ -114,7 +115,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           const manualExtracted = {};
           if (sigortali.trim()) manualExtracted.adi_soyadi = sigortali.trim();
           if (plaka.trim()) manualExtracted.plaka = plaka.trim().toLocaleUpperCase('tr-TR');
-          await withRateLimitRetry(() => base44.entities.PolicyRecord.create({
+          const created = await withRateLimitRetry(() => base44.entities.PolicyRecord.create({
             branch_id: branchId,
             branch_name: selectedBranch?.name,
             file_name: file.name,
@@ -125,6 +126,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
             ...(documentType ? { document_type: documentType } : {}),
             ...(documentType === 'Zeyil' && zeyilType ? { zeyil_type: zeyilType } : {}),
           }));
+          if (created?.id) createdIds.push(created.id);
         } catch (e) {
           errors.push(`${file.name}: ${e.message}`);
         } finally {
@@ -139,6 +141,14 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
     const success = done - errors.length - skipped;
     if (success > 0) toast.success(`${success} dosya başarıyla yüklendi ve işleme alındı`);
     if (skipped > 0) toast.info(`${skipped} dosya zaten sistemde bulunduğu için atlandı`);
+
+    // Yeni kayıtların veri çıkarma işlemini hemen tetikle (kuyruğu beklemeden)
+    if (createdIds.length > 0) {
+      for (const id of createdIds) {
+        base44.functions.invoke('runPendingPolicyExtraction', { record_id: id }).catch(() => {});
+        await wait(300);
+      }
+    }
 
     setUploading(false);
     setFiles([]);

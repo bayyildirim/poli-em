@@ -126,13 +126,13 @@ export default function PolicyDualRow({
       </td>
 
       {/* Poliçe No (üst) / Sigortalı (alt) */}
-      <td className="py-1.5 px-2 md:px-3 text-slate-700">
+      <td className="py-1.5 px-2 md:px-3 text-slate-700 max-w-[130px]">
         <div className="flex flex-col justify-between h-full min-h-[3.25rem]">
-          <div className="flex items-center gap-1">
-            <span className="font-medium">{policeNo}</span>
-            {zeyilNo !== '' && zeyilNo != null && <span className="text-slate-700 font-medium">Z:{zeyilNo}</span>}
+          <div className="flex items-center gap-1 min-w-0">
+            <span className="font-medium truncate" title={policeNo}>{policeNo}</span>
+            {zeyilNo !== '' && zeyilNo != null && <span className="text-slate-700 font-medium shrink-0">Z:{zeyilNo}</span>}
           </div>
-          <div className="text-slate-700 font-medium">{sigortali}</div>
+          <div className="text-slate-700 font-medium truncate" title={sigortali}>{sigortali}</div>
         </div>
       </td>
 

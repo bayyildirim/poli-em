@@ -94,7 +94,7 @@ export default function PolicyDualRow({
           <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <span className="text-slate-900 font-semibold truncate" title={r.file_name}>{fileName}</span>
         </div>
-        <div className="text-slate-500 text-[9px] md:text-[10px] mt-0.5 pl-5">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
+        <div className="text-slate-900 font-semibold mt-0.5 pl-5">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
       </td>
 
       {/* Şirket (üst) / Ana Tür (alt) */}

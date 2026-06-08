@@ -173,6 +173,8 @@ export default function QuotaMatrix() {
 
   // Filter records by date, branch, company
   const filteredRecords = useMemo(() => {
+    // Kullanıcı yüklenmeden filtreleme yapma — yoksa kısa süre tüm veriler görünür
+    if (!userLoaded) return [];
     return records.filter(r => {
       if (r.extraction_status !== 'completed') return false;
       if (hiddenBranchIds.has(r.branch_id)) return false;
@@ -183,7 +185,7 @@ export default function QuotaMatrix() {
       if (endDate) { if (!rd) return false; const e = new Date(endDate); e.setHours(23,59,59,999); if (rd > e) return false; }
       return true;
     });
-  }, [records, selectedBranches, companyFilter, startDate, endDate, hiddenBranchIds]);
+  }, [records, selectedBranches, companyFilter, startDate, endDate, hiddenBranchIds, userLoaded]);
 
   // Filtered branches/companies for display
   const displayBranches = useMemo(() => {

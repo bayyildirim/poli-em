@@ -1721,7 +1721,7 @@ export default function Policies() {
                     onRetry={handleRetry}
                     onDelete={setRecordToDelete}
                     user={user}
-                    uploaderName={r.uploaded_by ? (userNameByEmail[String(r.uploaded_by).toLowerCase()] || r.uploaded_by) : ''}
+                    uploaderName={/^\d{3}[YAEZ]/i.test(r.file_name || '') && r.uploaded_by ? (userNameByEmail[String(r.uploaded_by).toLowerCase()] || r.uploaded_by) : ''}
                     processingIds={processingIds}
                     typeGroups={typeGroups}
                     getPrimTRY={getPrimTRY}

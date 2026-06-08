@@ -65,7 +65,7 @@ export default function PolicyDualRow({
     ? (primTRY < 0 ? `−${formatWholeNumber(Math.abs(primTRY))} TL` : `${formatWholeNumber(primTRY)} TL`)
     : '—';
 
-  const zebraBg = (rowNumber % 2 === 0) ? 'bg-slate-50/70' : 'bg-white';
+  const zebraBg = (rowNumber % 2 === 0) ? 'bg-slate-200/70' : 'bg-white';
   const rowBg = isSelected ? 'bg-blue-100/50' : isSuspicious ? 'bg-amber-50/70' : zebraBg;
   const docBadge = r.document_type === 'Zeyil'
     ? 'text-purple-700'

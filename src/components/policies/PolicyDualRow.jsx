@@ -104,8 +104,8 @@ export default function PolicyDualRow({
           <div className="flex items-center gap-1.5 pt-0.5 min-w-0">
             <span className="text-slate-800 font-semibold shrink-0">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</span>
             {uploaderName && (
-              <span className="text-[10px] md:text-[11px] text-slate-500 font-medium normal-case truncate" title={uploaderName}>
-                · {uploaderName}
+              <span className="text-[10px] md:text-[11px] text-slate-500 font-medium truncate" title={uploaderName}>
+                · {String(uploaderName).toLocaleUpperCase('tr-TR')}
               </span>
             )}
           </div>

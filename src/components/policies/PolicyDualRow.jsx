@@ -66,7 +66,8 @@ export default function PolicyDualRow({
     : '—';
 
   const zebraBg = (rowNumber % 2 === 0) ? 'bg-slate-200/70' : 'bg-white';
-  const rowBg = isSelected ? 'bg-blue-100/50' : isSuspicious ? 'bg-amber-50/70' : zebraBg;
+  const isProcessing = r.extraction_status === 'processing';
+  const rowBg = isProcessing ? 'bg-blue-100/70 animate-pulse' : isSelected ? 'bg-blue-100/50' : isSuspicious ? 'bg-amber-50/70' : zebraBg;
   const docBadge = r.document_type === 'Zeyil'
     ? 'text-purple-700'
     : 'text-emerald-600';

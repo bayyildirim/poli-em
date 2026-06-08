@@ -673,12 +673,12 @@ export default function Dashboard() {
              </SelectContent>
            </Select>
 
-           {(filterYear !== 'all' || filterMonth !== 'all' || selectedBranch !== 'all') && (
+           {(filterYear !== 'all' || filterMonth !== 'all' || (!branchLocked && selectedBranch !== 'all')) && (
              <Button
                variant="outline"
                size="sm"
                className="h-8 md:h-9 text-xs"
-               onClick={() => { setFilterYear('all'); setFilterMonth('all'); setSelectedBranch('all'); }}
+               onClick={() => { setFilterYear('all'); setFilterMonth('all'); if (!branchLocked) setSelectedBranch('all'); }}
              >
                Sıfırla
              </Button>

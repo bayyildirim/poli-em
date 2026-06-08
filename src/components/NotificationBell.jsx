@@ -78,10 +78,14 @@ export default function NotificationBell() {
   const muteUntilRef = useRef(muteUntil);
   const selectedSoundRef = useRef(selectedSound);
   const userRef = useRef(null);
+  const [userLoaded, setUserLoaded] = useState(false);
 
   // Kullanıcıyı yükle (şube filtreleme için)
   useEffect(() => {
-    base44.auth.me().then(u => { userRef.current = u; }).catch(() => {});
+    base44.auth.me()
+      .then(u => { userRef.current = u; })
+      .catch(() => {})
+      .finally(() => setUserLoaded(true));
   }, []);
 
   // Bu bildirim bu kullanıcıya gösterilmeli mi?
@@ -89,8 +93,11 @@ export default function NotificationBell() {
     const u = userRef.current;
     if (!u) return false;
     if (u.role === 'admin') return true;
-    const allowed = [u.branch_id, ...(u.extra_branch_ids || [])].filter(Boolean);
-    return allowed.includes(record.branch_id);
+    const allowedIds = [u.branch_id, ...(u.extra_branch_ids || [])].filter(Boolean);
+    const allowedNames = [u.branch_name, ...(u.extra_branch_names || [])].filter(Boolean);
+    if (record.branch_id && allowedIds.includes(record.branch_id)) return true;
+    if (record.branch_name && allowedNames.includes(record.branch_name)) return true;
+    return false;
   };
 
   const isMuted = muteUntil && Date.now() < muteUntil;
@@ -121,8 +128,9 @@ export default function NotificationBell() {
     playSound(id);
   };
 
-  // Real-time subscription — tek seferlik, ref'ler üzerinden güncel değerlere erişir
+  // Real-time subscription — kullanıcı yüklendikten sonra kurulur, ref'ler üzerinden güncel değerlere erişir
   useEffect(() => {
+    if (!userLoaded) return;
     const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
       if (event.type === 'create') {
         const record = event.data;
@@ -142,7 +150,7 @@ export default function NotificationBell() {
       }
     });
     return unsubscribe;
-  }, []);
+  }, [userLoaded]);
 
   // Dışarı tıklayınca kapat
   useEffect(() => {

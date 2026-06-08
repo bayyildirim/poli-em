@@ -137,7 +137,7 @@ export default function NotificationBell() {
         setNotifications(prev => [notif, ...prev].slice(0, MAX_NOTIFICATIONS));
         setUnreadCount(c => c + 1);
         const currentlyMuted = muteUntilRef.current && Date.now() < muteUntilRef.current;
-        if (!currentlyMuted) playSound(selectedSoundRef.current);
+        if (!currentlyMuted && userRef.current?.role === 'admin') playSound(selectedSoundRef.current);
         showBrowserNotification('Yeni Poliçe Yüklendi', `${record.branch_name || ''} · ${record.company_name || ''} · ${record.file_name || ''}`);
       }
     });

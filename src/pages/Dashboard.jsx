@@ -991,6 +991,7 @@ export default function Dashboard() {
        </Dialog>
 
       {/* Mobile: Son Eklenen Poliçeler - sadece mobilde en üstte */}
+      {showTotals && (
       <div className="md:hidden">
         <RecentPolicies
           records={records}
@@ -1001,6 +1002,7 @@ export default function Dashboard() {
           getDashboardTypeName={getDashboardTypeName}
         />
       </div>
+      )}
 
       {/* KPI Cards */}
       {showTotals && (
@@ -1087,6 +1089,7 @@ export default function Dashboard() {
       )}
 
       {/* Son Eklenen Poliçeler - desktop */}
+      {showTotals && (
       <div className="hidden md:block">
         <RecentPolicies
           records={records}
@@ -1097,6 +1100,7 @@ export default function Dashboard() {
           getDashboardTypeName={getDashboardTypeName}
         />
       </div>
+      )}
 
       {/* Günlük / Aylık / Yıllık Üretim Kartları */}
       {showTotals && (

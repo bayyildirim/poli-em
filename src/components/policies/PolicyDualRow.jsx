@@ -92,17 +92,17 @@ export default function PolicyDualRow({
 
       {/* Dosya (üst) / Şube (alt) */}
       <td className="py-1.5 px-2 md:px-3 max-w-[200px]">
-        <div className="flex flex-col justify-center gap-0.5">
-          <div className="text-slate-800 font-semibold truncate" title={r.file_name}>{fileName}</div>
-          <div className="text-slate-800 font-semibold">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
+        <div className="flex flex-col justify-center divide-y divide-slate-300/70">
+          <div className="text-slate-800 font-semibold truncate pb-0.5" title={r.file_name}>{fileName}</div>
+          <div className="text-slate-800 font-semibold pt-0.5">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
         </div>
       </td>
 
       {/* Sigortalı (üst) / Poliçe No (alt) */}
       <td className="py-1.5 px-2 md:px-3 max-w-[160px]">
-        <div className="flex flex-col justify-center gap-0.5">
-          <div className="text-slate-800 font-semibold truncate" title={sigortali}>{sigortali}</div>
-          <div className="flex items-center gap-1 min-w-0">
+        <div className="flex flex-col justify-center divide-y divide-slate-300/70">
+          <div className="text-slate-800 font-semibold truncate pb-0.5" title={sigortali}>{sigortali}</div>
+          <div className="flex items-center gap-1 min-w-0 pt-0.5">
             <span className="text-slate-800 font-semibold truncate" title={policeNo}>{policeNo}</span>
             {zeyilNo !== '' && zeyilNo != null && <span className="text-slate-800 font-semibold shrink-0">Z:{zeyilNo}</span>}
           </div>
@@ -111,22 +111,22 @@ export default function PolicyDualRow({
 
       {/* Şirket (üst) / Ana Tür (alt) */}
       <td className="py-1.5 px-2 md:px-3">
-        <div className="flex flex-col justify-center gap-0.5">
-          <span className="text-slate-800 font-semibold block">{(r.company_name || '-').toLocaleUpperCase('tr-TR')}</span>
-          <span className="text-slate-800 font-semibold">{typeLabel}</span>
+        <div className="flex flex-col justify-center divide-y divide-slate-300/70">
+          <span className="text-slate-800 font-semibold block pb-0.5">{(r.company_name || '-').toLocaleUpperCase('tr-TR')}</span>
+          <span className="text-slate-800 font-semibold pt-0.5">{typeLabel}</span>
         </div>
       </td>
 
       {/* Belge Türü (üst) / Zeyil Türü (alt) */}
       <td className="py-1.5 px-2 md:px-3">
-        <div className="flex flex-col justify-center gap-0.5">
-          <div>
+        <div className="flex flex-col justify-center divide-y divide-slate-300/70">
+          <div className={zeyilLabel ? 'pb-0.5' : ''}>
             <span className={`inline-block text-[11px] md:text-xs font-bold ${docBadge}`}>
               {(r.document_type || '—').toLocaleUpperCase('tr-TR')}
             </span>
           </div>
           {zeyilLabel && (
-            <div>
+            <div className="pt-0.5">
               <span className={`inline-block text-[11px] md:text-xs font-bold ${zeyilTextColor}`}>
                 {zeyilLabel.toLocaleUpperCase('tr-TR')}
               </span>
@@ -137,9 +137,9 @@ export default function PolicyDualRow({
 
       {/* Tanzim (üst) / Başlangıç (alt) */}
       <td className="py-1.5 px-2 md:px-3 text-slate-800 font-semibold">
-        <div className="flex flex-col justify-center gap-0.5">
-          <div className="flex"><span className="w-14 shrink-0">Tanzim:</span><span>{fmtData(tanzimStr)}</span></div>
-          <div className="flex"><span className="w-14 shrink-0">Başl.:</span><span>{fmtData(baslangicStr)}</span></div>
+        <div className="flex flex-col justify-center divide-y divide-slate-300/70">
+          <div className="flex pb-0.5"><span className="w-14 shrink-0">Tanzim:</span><span>{fmtData(tanzimStr)}</span></div>
+          <div className="flex pt-0.5"><span className="w-14 shrink-0">Başl.:</span><span>{fmtData(baslangicStr)}</span></div>
         </div>
       </td>
 

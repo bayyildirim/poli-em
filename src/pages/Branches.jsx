@@ -12,7 +12,6 @@ import { toast } from 'sonner';
 
 export default function Branches() {
   const [branches, setBranches] = useState([]);
-  const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
 
@@ -27,12 +26,8 @@ export default function Branches() {
     if (attempt === 0) setLoading(true);
 
     try {
-      const [b, r] = await Promise.all([
-        base44.entities.Branch.list(),
-        base44.entities.PolicyRecord.list('-created_date', 500),
-      ]);
+      const b = await base44.entities.Branch.list();
       setBranches(b);
-      setRecords(r);
       setLoading(false);
     } catch (error) {
       if (error?.status === 429 && attempt < 2) {
@@ -166,10 +161,6 @@ export default function Branches() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {branches.map(b => {
-            const branchRecords = records.filter(r => r.branch_id === b.id);
-            const completed = branchRecords.filter(r => r.extraction_status === 'completed').length;
-            const pending = branchRecords.filter(r => ['pending', 'processing'].includes(r.extraction_status)).length;
-            const failed = branchRecords.filter(r => r.extraction_status === 'failed').length;
             return (
               <Card key={b.id} className="border-0 shadow-sm">
                 <CardContent className="p-3 md:p-5">
@@ -229,24 +220,6 @@ export default function Branches() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-4 gap-2 text-center">
-                    <div className="p-2 bg-muted/30 rounded-lg">
-                      <p className="text-lg font-bold">{branchRecords.length}</p>
-                      <p className="text-xs text-muted-foreground">Toplam</p>
-                    </div>
-                    <div className="p-2 bg-green-50 rounded-lg">
-                      <p className="text-lg font-bold text-green-600">{completed}</p>
-                      <p className="text-xs text-green-600/70">Tamam</p>
-                    </div>
-                    <div className="p-2 bg-amber-50 rounded-lg">
-                      <p className="text-lg font-bold text-amber-500">{pending}</p>
-                      <p className="text-xs text-amber-500/70">Bekliyor</p>
-                    </div>
-                    <div className="p-2 bg-red-50 rounded-lg">
-                      <p className="text-lg font-bold text-red-500">{failed}</p>
-                      <p className="text-xs text-red-500/70">Hata</p>
-                    </div>
-                  </div>
                 </CardContent>
               </Card>
             );

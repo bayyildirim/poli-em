@@ -861,7 +861,14 @@ export default function Policies() {
   const endIndex = startIndex + pageSize;
   const filteredAndSorted = allFilteredAndSorted.slice(startIndex, endIndex);
 
-  // Şube + tanzim ayı bazlı sıra numarası: her şube/ay içinde ilk eklenen (en eski) = 1
+  // Dosya adının başındaki numaramızı çıkar (örn: "044-MAKMÜLE...", "055Z-DİLAN..." -> 44, 55)
+  const getFileNumber = (fileName) => {
+    const m = String(fileName || '').match(/^(\d{3})/);
+    return m ? parseInt(m[1], 10) : null;
+  };
+
+  // Sıra numarası: dosya adı bizim numaralandırma sistemimize uyuyorsa onu kullan,
+  // uymuyorsa şube + tanzim ayı bazlı otomatik sayaç (en eski = 1)
   const branchRowNumberMap = (() => {
     const map = {};
     const counters = {};
@@ -874,9 +881,11 @@ export default function Policies() {
     // Liste created_date azalan; en eski'yi 1 yapmak için sondan başa say
     for (let i = allFilteredAndSorted.length - 1; i >= 0; i--) {
       const rec = allFilteredAndSorted[i];
+      const fileNum = getFileNumber(rec.file_name);
       const key = `${rec.branch_id || '__none__'}|${getTanzimMonthKey(rec)}`;
       counters[key] = (counters[key] || 0) + 1;
-      map[rec.id] = counters[key];
+      // Öncelik dosya adındaki numarada; yoksa otomatik sayaç
+      map[rec.id] = fileNum != null ? fileNum : counters[key];
     }
     return map;
   })();

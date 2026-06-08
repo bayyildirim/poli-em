@@ -4,9 +4,7 @@
 // Admin veya tek şubeye atanmış kullanıcılar evet; ek şube yetkisi olanlar hayır.
 export function canSeeTotals(user) {
   if (!user) return false;
-  if (user.role === 'admin') return true;
-  const extra = user.extra_branch_ids || user.data?.extra_branch_ids || [];
-  return !(Array.isArray(extra) && extra.length > 0);
+  return user.role === 'admin';
 }
 
 // Toplamlar yalnızca bu kullanıcının kendi (birincil) şubesine filtrelenmeli mi?

@@ -68,7 +68,7 @@ export default function PolicyDualRow({
   const rowBg = isSelected ? 'bg-blue-100/50' : isSuspicious ? 'bg-amber-50/70' : '';
   const docBadge = r.document_type === 'Zeyil'
     ? 'text-purple-700'
-    : 'text-slate-600';
+    : 'text-emerald-600';
   const zeyilTextColor = r.zeyil_type === 'plus' ? 'text-emerald-600' : r.zeyil_type === 'minus' ? 'text-red-600' : 'text-amber-600';
   const zeyilLabel = r.zeyil_type === 'plus' ? 'Artı Primli' : r.zeyil_type === 'minus' ? 'Eksi Primli' : r.zeyil_type === 'zero' ? 'Pirimsiz' : '';
 

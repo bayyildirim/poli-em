@@ -632,9 +632,6 @@ export default function Dashboard() {
            <p className="text-muted-foreground text-xs md:text-sm mt-0.5">Şube üretim özeti ve performans analizi</p>
          </div>
          <div className="flex items-center gap-2 flex-wrap">
-           <WatcherStatusCard />
-
-
            <Button variant="outline" size="icon" className="h-8 w-8 md:h-9 md:w-9" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
              {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
            </Button>

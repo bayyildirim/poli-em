@@ -1418,7 +1418,9 @@ export default function Dashboard() {
       <StatusChangeAnalytics mask={mask} />
 
       {/* LLM Kredi Kullanımı */}
-      <LLMUsageCard records={records} loading={loading} mask={mask} />
+      {user?.role === 'admin' && (
+        <LLMUsageCard records={records} loading={loading} mask={mask} />
+      )}
 
       {/* Email Bildirim Ayarı */}
       <NotificationEmailSetting />

@@ -30,6 +30,7 @@ const getMainPolicyTypeName = (typeName = '') => {
 export default function ProductionShare() {
   const [hideNumbers, setHideNumbers] = useState(false);
   const [lockedBranchId, setLockedBranchId] = useState(null);
+  const [userLoaded, setUserLoaded] = useState(false);
 
   const { data: quotas = {} } = useQuery({ queryKey: ['trafficQuotas'], queryFn: () => loadQuotasFromDB() });
 
@@ -37,19 +38,21 @@ export default function ProductionShare() {
   const { data: companies = [], isLoading: loadingCompanies } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
   const { data: allRecords = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
 
-  const loading = loadingBranches || loadingCompanies || loadingRecords;
+  // Kullanıcı yüklenene kadar yükleme durumunda kal — yoksa kısa süre tüm şubelerin verileri görünür
+  const loading = loadingBranches || loadingCompanies || loadingRecords || !userLoaded;
 
   // Admin olmayan kullanıcıları kendi şubelerine kilitle (MERKEZ hariç)
   useEffect(() => {
     let cancelled = false;
     base44.auth.me().then(u => {
-      if (cancelled || !u) return;
-      if (u.role !== 'admin') {
+      if (cancelled) return;
+      if (u && u.role !== 'admin') {
         const userBranch = u.branch_name || u.data?.branch_name || '';
         const userBranchId = u.branch_id || u.data?.branch_id;
         if (userBranch !== 'MERKEZ' && userBranchId) setLockedBranchId(userBranchId);
       }
-    }).catch(() => {});
+      setUserLoaded(true);
+    }).catch(() => { setUserLoaded(true); });
     return () => { cancelled = true; };
   }, []);
 
@@ -58,8 +61,11 @@ export default function ProductionShare() {
     [allBranches, lockedBranchId]
   );
   const records = useMemo(
-    () => lockedBranchId ? allRecords.filter(r => r.branch_id === lockedBranchId) : allRecords,
-    [allRecords, lockedBranchId]
+    () => {
+      if (!userLoaded) return [];
+      return lockedBranchId ? allRecords.filter(r => r.branch_id === lockedBranchId) : allRecords;
+    },
+    [allRecords, lockedBranchId, userLoaded]
   );
 
   const [typeGroupsStr, setTypeGroupsStr] = useState(() => {

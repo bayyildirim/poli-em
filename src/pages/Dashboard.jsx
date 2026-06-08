@@ -58,6 +58,7 @@ const getMainPolicyTypeName = (typeName = '') => {
 
 export default function Dashboard() {
   const [user, setUser] = useState(null);
+  const [userLoaded, setUserLoaded] = useState(false);
   const [branchLocked, setBranchLocked] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState('all');
   const [filterYear, setFilterYear] = useState('all');
@@ -279,28 +280,35 @@ export default function Dashboard() {
     [allBranches, lockedBranchId]
   );
   const records = useMemo(
-    () => lockedBranchId ? allRecords.filter(r => r.branch_id === lockedBranchId) : allRecords,
-    [allRecords, lockedBranchId]
+    () => {
+      if (!userLoaded) return [];
+      return lockedBranchId ? allRecords.filter(r => r.branch_id === lockedBranchId) : allRecords;
+    },
+    [allRecords, lockedBranchId, userLoaded]
   );
 
-  const loading = loadingBranches || loadingCompanies || loadingRecords;
+  // Kullanıcı yüklenene kadar yükleme durumunda kal — yoksa kısa süre tüm şubelerin verileri görünür
+  const loading = loadingBranches || loadingCompanies || loadingRecords || !userLoaded;
 
   // Admin olmayan kullanıcıları kendi şubelerine kilitle (MERKEZ hariç)
   useEffect(() => {
     let cancelled = false;
     base44.auth.me().then(u => {
-      if (cancelled || !u) return;
-      setUser(u);
-      if (u.role !== 'admin') {
-        const userBranch = u.branch_name || u.data?.branch_name || '';
-        const userBranchId = u.branch_id || u.data?.branch_id;
-        if (userBranch !== 'MERKEZ' && userBranchId) {
-          setSelectedBranch(userBranchId);
-          setChartBranch(userBranchId);
-          setBranchLocked(true);
+      if (cancelled) return;
+      if (u) {
+        setUser(u);
+        if (u.role !== 'admin') {
+          const userBranch = u.branch_name || u.data?.branch_name || '';
+          const userBranchId = u.branch_id || u.data?.branch_id;
+          if (userBranch !== 'MERKEZ' && userBranchId) {
+            setSelectedBranch(userBranchId);
+            setChartBranch(userBranchId);
+            setBranchLocked(true);
+          }
         }
       }
-    }).catch(() => {});
+      setUserLoaded(true);
+    }).catch(() => { setUserLoaded(true); });
     return () => { cancelled = true; };
   }, []);
 

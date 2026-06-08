@@ -55,8 +55,10 @@ export default function Policies() {
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list(null, 1000) });
   const { data: records = [], isLoading: recordsLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
   const [user, setUser] = useState(null);
+  const [userLoaded, setUserLoaded] = useState(false);
   const totalsBranchScopeId = getTotalsBranchScopeId(user);
-  const loading = recordsLoading && records.length === 0;
+  // Kullanıcı yüklenene kadar yükleme durumunda kal — yoksa kısa süre tüm şubelerin verileri görünür
+  const loading = (recordsLoading && records.length === 0) || !userLoaded;
 
   // Cache'i güncellemek için yardımcı (optimistic update'ler için)
   const updateRecordsCache = (updater) => {
@@ -161,19 +163,22 @@ export default function Policies() {
   useEffect(() => {
     let cancelled = false;
     base44.auth.me().then(u => {
-      if (cancelled || !u) return;
-      setUser(u);
-      if (u.role !== 'admin') {
-        const userBranch = u.branch_name || u.data?.branch_name || '';
-        const userBranchId = u.branch_id || u.data?.branch_id;
-        const extraIds = u.extra_branch_ids || u.data?.extra_branch_ids || [];
-        // MERKEZ veya ek şubesi olanlar: birden fazla şubeyi görebildiği için filtreyi "all" bırak.
-        // Sadece tek şubeli kullanıcılarda filtreyi kendi şubesine sabitle.
-        if (userBranch !== 'MERKEZ' && extraIds.length === 0 && userBranchId && filterBranch === 'all') {
-          setFilterBranch(userBranchId);
+      if (cancelled) return;
+      if (u) {
+        setUser(u);
+        if (u.role !== 'admin') {
+          const userBranch = u.branch_name || u.data?.branch_name || '';
+          const userBranchId = u.branch_id || u.data?.branch_id;
+          const extraIds = u.extra_branch_ids || u.data?.extra_branch_ids || [];
+          // MERKEZ veya ek şubesi olanlar: birden fazla şubeyi görebildiği için filtreyi "all" bırak.
+          // Sadece tek şubeli kullanıcılarda filtreyi kendi şubesine sabitle.
+          if (userBranch !== 'MERKEZ' && extraIds.length === 0 && userBranchId && filterBranch === 'all') {
+            setFilterBranch(userBranchId);
+          }
         }
       }
-    }).catch(() => {});
+      setUserLoaded(true);
+    }).catch(() => { setUserLoaded(true); });
     return () => { cancelled = true; };
   }, []);
 

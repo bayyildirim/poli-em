@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Plus, GitBranch, Pencil, Trash2, FolderOpen, X, Eye, Hand } from 'lucide-react';
+import { Plus, GitBranch, Pencil, Trash2, FolderOpen, X, Eye, Hand, GripVertical } from 'lucide-react';
+import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -27,7 +28,13 @@ export default function Branches() {
 
     try {
       const b = await base44.entities.Branch.list();
-      setBranches(b);
+      const sorted = [...b].sort((a, c) => {
+        const ao = typeof a.sort_order === 'number' ? a.sort_order : Infinity;
+        const co = typeof c.sort_order === 'number' ? c.sort_order : Infinity;
+        if (ao !== co) return ao - co;
+        return (a.name || '').localeCompare(c.name || '', 'tr');
+      });
+      setBranches(sorted);
       setLoading(false);
     } catch (error) {
       if (error?.status === 429 && attempt < 2) {
@@ -101,6 +108,23 @@ export default function Branches() {
     loadData();
   };
 
+  const handleDragEnd = async (result) => {
+    if (!result.destination || result.destination.index === result.source.index) return;
+    const reordered = Array.from(branches);
+    const [moved] = reordered.splice(result.source.index, 1);
+    reordered.splice(result.destination.index, 0, moved);
+    setBranches(reordered);
+    try {
+      await Promise.all(reordered.map((b, i) =>
+        b.sort_order === i ? null : base44.entities.Branch.update(b.id, { sort_order: i })
+      ));
+      toast.success('Sıralama kaydedildi');
+    } catch (error) {
+      toast.error('Sıralama kaydedilemedi');
+      loadData();
+    }
+  };
+
   const deleteBranch = async (id) => {
     if (!confirm('Şubeyi silmek istediğinize emin misiniz?')) return;
     await base44.entities.Branch.delete(id);
@@ -146,7 +170,7 @@ export default function Branches() {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-lg md:text-2xl font-bold">Şubeler</h1>
-          <p className="text-muted-foreground text-xs md:text-sm mt-0.5 md:mt-1">Şube yönetimi ve klasör yapılandırması</p>
+          <p className="text-muted-foreground text-xs md:text-sm mt-0.5 md:mt-1">Şube yönetimi · sıralamak için sürükleyin</p>
         </div>
         <Button size="sm" onClick={() => openModal()}>
           <Plus className="w-4 h-4 mr-1 md:mr-2" /> <span className="hidden sm:inline">Şube Ekle</span><span className="sm:hidden">Ekle</span>
@@ -159,17 +183,25 @@ export default function Branches() {
           <p>Henüz şube eklenmemiş</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {branches.map(b => {
-            const isWatcher = (b.processing_mode || 'watcher') === 'watcher';
-            const ModeIcon = isWatcher ? Eye : Hand;
-            const active = b.is_active !== false;
-            return (
-              <Card key={b.id} className="border border-border/60 shadow-none">
-                <CardContent className="p-2.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <GitBranch className={`w-4 h-4 shrink-0 ${active ? 'text-primary' : 'text-muted-foreground'}`} />
-                    <div className="min-w-0 flex-1">
+        <DragDropContext onDragEnd={handleDragEnd}>
+          <Droppable droppableId="branches" direction="vertical">
+            {(provided) => (
+              <div ref={provided.innerRef} {...provided.droppableProps} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {branches.map((b, index) => {
+                  const isWatcher = (b.processing_mode || 'watcher') === 'watcher';
+                  const ModeIcon = isWatcher ? Eye : Hand;
+                  const active = b.is_active !== false;
+                  return (
+                    <Draggable key={b.id} draggableId={b.id} index={index}>
+                      {(prov, snapshot) => (
+                        <Card ref={prov.innerRef} {...prov.draggableProps} className={`border border-border/60 shadow-none ${snapshot.isDragging ? 'ring-2 ring-primary shadow-lg' : ''}`}>
+                          <CardContent className="p-2.5">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span {...prov.dragHandleProps} className="shrink-0 cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground" title="Sürükleyerek sırala">
+                                <GripVertical className="w-4 h-4" />
+                              </span>
+                              <GitBranch className={`w-4 h-4 shrink-0 ${active ? 'text-primary' : 'text-muted-foreground'}`} />
+                              <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <p className={`font-semibold text-sm truncate ${!active ? 'text-muted-foreground line-through' : ''}`}>{b.name}</p>
                         {b.code && <span className="text-[10px] text-muted-foreground shrink-0">{b.code}</span>}
@@ -199,18 +231,24 @@ export default function Branches() {
                       <ModeIcon className="w-3 h-3" />
                       {isWatcher ? 'Watcher' : 'Manuel'}
                     </button>
-                    {isWatcher && b.folder_paths?.length > 0 && (
-                      <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground font-mono truncate max-w-full" title={b.folder_paths.join('\n')}>
-                        <FolderOpen className="w-3 h-3 shrink-0" />
-                        <span className="truncate">{b.folder_paths[0]}{b.folder_paths.length > 1 ? ` +${b.folder_paths.length - 1}` : ''}</span>
-                      </span>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+                              {isWatcher && b.folder_paths?.length > 0 && (
+                                <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground font-mono truncate max-w-full" title={b.folder_paths.join('\n')}>
+                                  <FolderOpen className="w-3 h-3 shrink-0" />
+                                  <span className="truncate">{b.folder_paths[0]}{b.folder_paths.length > 1 ? ` +${b.folder_paths.length - 1}` : ''}</span>
+                                </span>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </Draggable>
+                  );
+                })}
+                {provided.placeholder}
+              </div>
+            )}
+          </Droppable>
+        </DragDropContext>
       )}
 
       <Dialog open={showModal} onOpenChange={setShowModal}>

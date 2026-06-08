@@ -34,6 +34,10 @@
     "extra_quota_percent": {
       "type": "number",
       "description": "Bu \u015fubenin t\u00fcm \u015firket kotalar\u0131na eklenecek ek y\u00fczde (\u00f6rn: 5 \u2192 kota +%5 olur)"
+    },
+    "sort_order": {
+      "type": "number",
+      "description": "\u015eubenin g\u00f6r\u00fcnt\u00fclenme s\u0131ras\u0131 (k\u00fc\u00e7\u00fckten b\u00fcy\u00fc\u011fe)"
     }
   },
   "required": [

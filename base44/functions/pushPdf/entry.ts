@@ -241,6 +241,17 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, skipped: true, message: 'Dosya sistemde zaten mevcut, atlandı.' });
     }
 
+    // Dosya adının başındaki 3 haneli sayıdan sonra gelen harfe göre ekleyeni belirle (örn: 029Y -> Yağız)
+    let uploadedBy = 'watcher-agent';
+    const creatorMatch = String(fileName).match(/^\d{3}([YAEZ])/i);
+    if (creatorMatch) {
+      const char = creatorMatch[1].toUpperCase();
+      if (char === 'Y') uploadedBy = 'yagiz@tsy.com.tr';
+      else if (char === 'A') uploadedBy = 'ahmet@tsy.com.tr';
+      else if (char === 'E') uploadedBy = 'erkan@tsy.com.tr';
+      else if (char === 'Z') uploadedBy = 'azra@tsy.com.tr';
+    }
+
     const record = await withRateLimitRetry(
       () => base44.asServiceRole.entities.PolicyRecord.create({
         branch_id: branchId,
@@ -249,7 +260,7 @@ Deno.serve(async (req) => {
         folder_path: shortFolderPath,
         file_url,
         extraction_status: 'pending',
-        uploaded_by: 'watcher-agent',
+        uploaded_by: uploadedBy,
       }),
       'Policy record create'
     );

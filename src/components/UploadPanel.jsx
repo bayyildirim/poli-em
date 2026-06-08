@@ -176,13 +176,23 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           const manualExtracted = {};
           if (sigortali.trim()) manualExtracted.adi_soyadi = sigortali.trim();
           if (plaka.trim()) manualExtracted.plaka = plaka.trim().toLocaleUpperCase('tr-TR');
+          // Dosya adının başındaki 3 haneli sayıdan sonra gelen harfe göre ekleyeni belirle (örn: 029Y -> Yağız)
+          let fileUploadedBy = user?.email;
+          const creatorMatch = String(file.name).match(/^\d{3}([YAEZ])/i);
+          if (creatorMatch) {
+            const ch = creatorMatch[1].toUpperCase();
+            if (ch === 'Y') fileUploadedBy = 'yagiz@tsy.com.tr';
+            else if (ch === 'A') fileUploadedBy = 'ahmet@tsy.com.tr';
+            else if (ch === 'E') fileUploadedBy = 'erkan@tsy.com.tr';
+            else if (ch === 'Z') fileUploadedBy = 'azra@tsy.com.tr';
+          }
           const created = await withRateLimitRetry(() => base44.entities.PolicyRecord.create({
             branch_id: branchId,
             branch_name: selectedBranch?.name,
             file_name: file.name,
             file_url,
             extraction_status: 'pending',
-            uploaded_by: user?.email,
+            uploaded_by: fileUploadedBy,
             ...(Object.keys(manualExtracted).length > 0 ? { extracted_data: manualExtracted } : {}),
             ...(documentType ? { document_type: documentType } : {}),
             ...(documentType === 'Zeyil' && zeyilType ? { zeyil_type: zeyilType } : {}),

@@ -144,6 +144,7 @@ export default function BranchDailyMonthlyTracker({ branches, records, getPrimTR
                 </tr>
               ))}
             </tbody>
+            {branchData.length > 1 && (
             <tfoot>
               <tr className="border-t-2 border-border">
                 <td className="py-3.5 px-5 font-extrabold text-base bg-muted/30">Toplam</td>
@@ -153,6 +154,7 @@ export default function BranchDailyMonthlyTracker({ branches, records, getPrimTR
                 <td className="py-3.5 px-3 text-right font-extrabold text-base tabular-nums text-violet-700 bg-violet-100/50">{mask(formatPrim(totals.monthlyPrim))}</td>
               </tr>
             </tfoot>
+            )}
           </table>
         </div>
       </CardContent>

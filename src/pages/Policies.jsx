@@ -22,6 +22,7 @@ import PullToRefresh from '@/components/mobile/PullToRefresh';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 import { usePolicyRecordsSync } from '@/hooks/usePolicyRecordsSync';
+import { canSeeTotals } from '@/lib/permissions';
 import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
 import DuplicateCleanupModal from '@/components/policies/DuplicateCleanupModal';
 import DuplicateRecordsPanel from '@/components/policies/DuplicateRecordsPanel';
@@ -54,6 +55,7 @@ export default function Policies() {
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list(null, 1000) });
   const { data: records = [], isLoading: recordsLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
   const [user, setUser] = useState(null);
+  const showTotals = canSeeTotals(user);
   const loading = recordsLoading && records.length === 0;
 
   // Cache'i güncellemek için yardımcı (optimistic update'ler için)
@@ -1173,6 +1175,7 @@ export default function Policies() {
       {/* Total Premium */}
       <Card className="border-0 shadow-sm bg-gradient-to-r from-primary/5 to-primary/10">
         <CardContent className="p-4">
+          {showTotals && (
           <div className="flex items-center justify-between">
             <div>
               <p className="text-muted-foreground text-[10px] md:text-sm">Toplam Brüt Prim</p>
@@ -1192,8 +1195,9 @@ export default function Policies() {
               <div className="text-lg md:text-2xl font-semibold text-foreground mt-0.5 flex justify-end">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : allFilteredAndSorted.length}</div>
             </div>
           </div>
+          )}
 
-          <div className="flex flex-wrap gap-2 md:gap-4 mt-3 pt-3 md:mt-4 md:pt-4 border-t border-primary/10">
+          <div className={`flex flex-wrap gap-2 md:gap-4 ${showTotals ? 'mt-3 pt-3 md:mt-4 md:pt-4 border-t border-primary/10' : ''}`}>
             {[
               { status: 'completed', label: 'Ok', count: statusCounts.completed, icon: CheckCircle, bg: 'bg-green-100/50', activeBg: 'bg-green-200 ring-2 ring-green-400', text: 'text-green-700' },
               { status: 'pending', label: 'Bek', count: statusCounts.pending, icon: Clock, bg: 'bg-amber-100/50', activeBg: 'bg-amber-200 ring-2 ring-amber-400', text: 'text-amber-600' },

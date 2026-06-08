@@ -159,67 +159,53 @@ export default function Branches() {
           <p>Henüz şube eklenmemiş</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {branches.map(b => {
+            const isWatcher = (b.processing_mode || 'watcher') === 'watcher';
+            const ModeIcon = isWatcher ? Eye : Hand;
+            const active = b.is_active !== false;
             return (
-              <Card key={b.id} className="border-0 shadow-sm">
-                <CardContent className="p-3 md:p-5">
-                  <div className="flex items-start justify-between mb-3 md:mb-4 gap-2">
-                    <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1">
-                      <div className={`w-9 h-9 md:w-10 md:h-10 rounded-xl flex items-center justify-center shrink-0 ${b.is_active !== false ? 'bg-primary/10' : 'bg-muted/50'}`}>
-                        <GitBranch className={`w-4 h-4 md:w-5 md:h-5 ${b.is_active !== false ? 'text-primary' : 'text-muted-foreground'}`} />
-                      </div>
-                      <div className="min-w-0">
-                        <p className={`font-semibold text-sm md:text-base truncate ${b.is_active === false ? 'text-muted-foreground line-through' : ''}`}>{b.name}</p>
-                        <div className="flex items-center gap-2 mt-1 flex-wrap">
-                          {b.code && <p className="text-[10px] md:text-xs text-muted-foreground">{b.code}</p>}
-                          {typeof b.extra_quota_percent === 'number' && b.extra_quota_percent !== 0 && (
-                            <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-[9px] md:text-[10px] px-1 md:px-1.5 py-0 h-4">
-                              +%{b.extra_quota_percent}
-                            </Badge>
-                          )}
-                          {(() => {
-                            const isWatcher = (b.processing_mode || 'watcher') === 'watcher';
-                            const ModeIcon = isWatcher ? Eye : Hand;
-                            return (
-                              <button
-                                onClick={() => toggleMode(b)}
-                                title={isWatcher ? 'Otomatik klasör izleme — Manuele çevirmek için tıklayın' : 'Elle yükleme — Watcher\'a çevirmek için tıklayın'}
-                                className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] md:text-[10px] font-semibold border transition-colors ${isWatcher ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100' : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'}`}
-                              >
-                                <ModeIcon className="w-3 h-3" />
-                                {isWatcher ? 'Watcher' : 'Manuel'}
-                              </button>
-                            );
-                          })()}
-                        </div>
+              <Card key={b.id} className="border border-border/60 shadow-none">
+                <CardContent className="p-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <GitBranch className={`w-4 h-4 shrink-0 ${active ? 'text-primary' : 'text-muted-foreground'}`} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <p className={`font-semibold text-sm truncate ${!active ? 'text-muted-foreground line-through' : ''}`}>{b.name}</p>
+                        {b.code && <span className="text-[10px] text-muted-foreground shrink-0">{b.code}</span>}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 md:gap-3 shrink-0">
-                      <Switch 
-                        checked={b.is_active !== false} 
-                        onCheckedChange={() => toggleActive(b)}
-                      />
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openModal(b)}>
-                        <Pencil className="w-4 h-4" />
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <Switch checked={active} onCheckedChange={() => toggleActive(b)} className="scale-90" />
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openModal(b)}>
+                        <Pencil className="w-3.5 h-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500" onClick={() => deleteBranch(b.id)}>
-                        <Trash2 className="w-4 h-4" />
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => deleteBranch(b.id)}>
+                        <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </div>
                   </div>
-
-                  {b.folder_paths && b.folder_paths.length > 0 && (
-                    <div className="mb-3 space-y-1">
-                      {b.folder_paths.map((path, idx) => (
-                        <div key={idx} className="flex items-center gap-2 p-2 bg-muted/40 rounded-lg">
-                          <FolderOpen className="w-4 h-4 text-muted-foreground" />
-                          <span className="text-xs text-muted-foreground font-mono truncate">{path}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
+                  <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                    {typeof b.extra_quota_percent === 'number' && b.extra_quota_percent !== 0 && (
+                      <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-[9px] px-1 py-0 h-4">
+                        +%{b.extra_quota_percent}
+                      </Badge>
+                    )}
+                    <button
+                      onClick={() => toggleMode(b)}
+                      title={isWatcher ? 'Otomatik klasör izleme — Manuele çevirmek için tıklayın' : 'Elle yükleme — Watcher\'a çevirmek için tıklayın'}
+                      className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-semibold border transition-colors ${isWatcher ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100' : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'}`}
+                    >
+                      <ModeIcon className="w-3 h-3" />
+                      {isWatcher ? 'Watcher' : 'Manuel'}
+                    </button>
+                    {isWatcher && b.folder_paths?.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground font-mono truncate max-w-full" title={b.folder_paths.join('\n')}>
+                        <FolderOpen className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{b.folder_paths[0]}{b.folder_paths.length > 1 ? ` +${b.folder_paths.length - 1}` : ''}</span>
+                      </span>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             );

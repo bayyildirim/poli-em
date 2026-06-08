@@ -41,12 +41,13 @@ export default function QuotaMatrix() {
   useEffect(() => {
     base44.auth.me().then(u => {
       setUser(u);
-      // Non-admin, non-MERKEZ kullanıcıları otomatik olarak kendi şubelerine filtrele
+      // Non-admin, non-MERKEZ kullanıcıları otomatik olarak kendi + ek şubelerine filtrele
       if (u && u.role !== 'admin') {
         const userBranch = u.branch_name || u.data?.branch_name || '';
         const userBranchId = u.branch_id || u.data?.branch_id;
+        const extraIds = u.extra_branch_ids || u.data?.extra_branch_ids || [];
         if (userBranch !== 'MERKEZ' && userBranchId) {
-          setSelectedBranches([userBranchId]);
+          setSelectedBranches([userBranchId, ...(Array.isArray(extraIds) ? extraIds : [])]);
         }
       }
       setUserLoaded(true);
@@ -55,6 +56,17 @@ export default function QuotaMatrix() {
   const isAdmin = user?.role === 'admin';
   const userBranchName = user?.branch_name || user?.data?.branch_name || '';
   const canSeeAdminBranches = isAdmin || userBranchName === 'MERKEZ';
+  const userExtraBranchIds = useMemo(() => {
+    const e = user?.extra_branch_ids || user?.data?.extra_branch_ids || [];
+    return Array.isArray(e) ? e : [];
+  }, [user]);
+  const hasExtraBranches = userExtraBranchIds.length > 0;
+  // Bu kullanıcının görebileceği şube id'leri (kendi + ek), admin/MERKEZ ise null = sınırsız
+  const allowedBranchIds = useMemo(() => {
+    if (canSeeAdminBranches) return null;
+    const own = user?.branch_id || user?.data?.branch_id;
+    return new Set([own, ...userExtraBranchIds].filter(Boolean));
+  }, [canSeeAdminBranches, user, userExtraBranchIds]);
 
   const [hideNumbers, setHideNumbers] = useState(false);
   const [hideCompanyNames, setHideCompanyNames] = useState(false);
@@ -201,7 +213,7 @@ export default function QuotaMatrix() {
           <span className="text-xs md:text-sm font-bold text-foreground">Kota Matrisi</span>
         </div>
         <div className="h-5 w-px bg-border hidden sm:block" />
-        {(isAdmin || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ') ? (
+        {(isAdmin || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ' || hasExtraBranches) ? (
           <Popover open={branchPopoverOpen} onOpenChange={setBranchPopoverOpen}>
             <PopoverTrigger asChild>
               <Button variant="outline" className="h-7 text-xs min-w-[130px] justify-between gap-1">
@@ -212,12 +224,13 @@ export default function QuotaMatrix() {
               <button
                 type="button"
                 className="w-full text-left px-2 py-1.5 text-xs font-semibold text-primary hover:bg-muted rounded-md mb-1"
-                onClick={() => setSelectedBranches([])}
+                onClick={() => setSelectedBranches(allowedBranchIds ? Array.from(allowedBranchIds) : [])}
               >
-                Tüm Şubeler
+                {allowedBranchIds ? 'Tüm Şubelerim' : 'Tüm Şubeler'}
               </button>
               {branches
                 .filter(b => canSeeAdminBranches || !ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h)))
+                .filter(b => !allowedBranchIds || allowedBranchIds.has(b.id))
                 .map(b => {
                   const checked = selectedBranches.includes(b.id);
                   return (

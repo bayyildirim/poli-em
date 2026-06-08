@@ -166,10 +166,16 @@ export default function QuotaMatrix() {
   const formatPrim = (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
 
   // Build set of hidden branch IDs (admin ve MERKEZ kullanıcıları MERKEZ + EĞİTİM şubelerini de görebilir)
+  // Kullanıcının izinli şubeleri (kendi + ek şubeler) gizleme listesinden muaf tutulur
   const hiddenBranchIds = useMemo(() => {
     if (canSeeAdminBranches) return new Set();
-    return new Set(branches.filter(b => ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h))).map(b => b.id));
-  }, [branches, canSeeAdminBranches]);
+    return new Set(
+      branches
+        .filter(b => ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h)))
+        .filter(b => !allowedBranchIds || !allowedBranchIds.has(b.id))
+        .map(b => b.id)
+    );
+  }, [branches, canSeeAdminBranches, allowedBranchIds]);
 
   // Filter records by date, branch, company
   const filteredRecords = useMemo(() => {
@@ -189,11 +195,10 @@ export default function QuotaMatrix() {
 
   // Filtered branches/companies for display
   const displayBranches = useMemo(() => {
-    const isHiddenBranch = (name) => !canSeeAdminBranches && ADMIN_ONLY_BRANCHES.some(h => String(name).toLocaleLowerCase('tr-TR').includes(h));
     if (selectedBranches.length > 0) return branches.filter(b => selectedBranches.includes(b.id));
     const branchIds = new Set(filteredRecords.map(r => r.branch_id));
-    return branches.filter(b => branchIds.has(b.id) && !isHiddenBranch(b.name));
-  }, [branches, selectedBranches, filteredRecords, canSeeAdminBranches]);
+    return branches.filter(b => branchIds.has(b.id) && !hiddenBranchIds.has(b.id));
+  }, [branches, selectedBranches, filteredRecords, hiddenBranchIds]);
 
   const displayCompanies = useMemo(() => {
     const isHidden = (name) => HIDDEN_COMPANIES.some(h => String(name).toLocaleLowerCase('tr-TR').includes(h));
@@ -231,8 +236,8 @@ export default function QuotaMatrix() {
                 {allowedBranchIds ? 'Tüm Şubelerim' : 'Tüm Şubeler'}
               </button>
               {branches
-                .filter(b => canSeeAdminBranches || !ADMIN_ONLY_BRANCHES.some(h => String(b.name).toLocaleLowerCase('tr-TR').includes(h)))
                 .filter(b => !allowedBranchIds || allowedBranchIds.has(b.id))
+                .filter(b => canSeeAdminBranches || !hiddenBranchIds.has(b.id))
                 .map(b => {
                   const checked = selectedBranches.includes(b.id);
                   return (

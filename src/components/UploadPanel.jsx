@@ -33,7 +33,14 @@ const withRateLimitRetry = async (operation) => {
 };
 
 export default function UploadPanel({ branches, companies, policyTypes, user, onUploaded }) {
-  const [branchId, setBranchId] = useState(user?.branch_id || user?.data?.branch_id || '');
+  // Ana şube yoksa ama tek bir ek şube varsa onu varsayılan seç
+  const initialBranchId = (() => {
+    const main = user?.branch_id || user?.data?.branch_id || '';
+    if (main) return main;
+    const extras = user?.extra_branch_ids || user?.data?.extra_branch_ids || [];
+    return extras.length === 1 ? extras[0] : '';
+  })();
+  const [branchId, setBranchId] = useState(initialBranchId);
   const [companyId] = useState('');
   const [policyTypeId] = useState('');
   const [files, setFiles] = useState([]);

@@ -63,9 +63,12 @@ Deno.serve(async (req) => {
       console.warn('AppSettings watcher_version okunamadı, varsayılan kullanılıyor:', e.message);
     }
 
+    // Sadece "watcher" modundaki şubeleri izle (manuel modundakileri watcher'a gönderme)
+    const watcherBranches = activeBranches.filter(b => (b.processing_mode || 'watcher') === 'watcher');
+
     const config = {
       latest_version: latestVersion,
-      branches: activeBranches.map(b => ({
+      branches: watcherBranches.map(b => ({
         id: b.id,
         name: b.name,
         code: b.code,

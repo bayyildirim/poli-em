@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Plus, GitBranch, Pencil, Trash2, FolderOpen, X } from 'lucide-react';
+import { Plus, GitBranch, Pencil, Trash2, FolderOpen, X, Eye, Hand } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -49,7 +49,7 @@ export default function Branches() {
 
   const openModal = (branch = null) => {
     setEditing(branch);
-    setForm(branch ? { name: branch.name, code: branch.code || '', folder_paths: branch.folder_paths || [], is_active: branch.is_active !== false, extra_quota_percent: branch.extra_quota_percent ?? '' } : { name: '', code: '', folder_paths: [], is_active: true, extra_quota_percent: '' });
+    setForm(branch ? { name: branch.name, code: branch.code || '', folder_paths: branch.folder_paths || [], is_active: branch.is_active !== false, extra_quota_percent: branch.extra_quota_percent ?? '', processing_mode: branch.processing_mode || 'watcher' } : { name: '', code: '', folder_paths: [], is_active: true, extra_quota_percent: '', processing_mode: 'watcher' });
     setNewFolderPath('');
     setShowModal(true);
   };
@@ -58,6 +58,17 @@ export default function Branches() {
     try {
       await base44.entities.Branch.update(branch.id, { is_active: !branch.is_active });
       toast.success(branch.is_active ? 'Şube deaktif edildi' : 'Şube aktif edildi');
+      loadData();
+    } catch (error) {
+      toast.error('Hata: ' + error.message);
+    }
+  };
+
+  const toggleMode = async (branch) => {
+    const newMode = (branch.processing_mode || 'watcher') === 'watcher' ? 'manual' : 'watcher';
+    try {
+      await base44.entities.Branch.update(branch.id, { processing_mode: newMode });
+      toast.success(newMode === 'watcher' ? 'Watcher (otomatik) moduna geçildi' : 'Manuel moda geçildi');
       loadData();
     } catch (error) {
       toast.error('Hata: ' + error.message);
@@ -81,6 +92,7 @@ export default function Branches() {
       code: currentForm.code || '',
       folder_paths: finalPaths,
       is_active: currentForm.is_active !== false,
+      processing_mode: currentForm.processing_mode || 'watcher',
       extra_quota_percent: (extraQuotaParsed != null && !isNaN(extraQuotaParsed)) ? extraQuotaParsed : null,
     };
     if (editing) {
@@ -168,13 +180,27 @@ export default function Branches() {
                       </div>
                       <div className="min-w-0">
                         <p className={`font-semibold text-sm md:text-base truncate ${b.is_active === false ? 'text-muted-foreground line-through' : ''}`}>{b.name}</p>
-                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
                           {b.code && <p className="text-[10px] md:text-xs text-muted-foreground">{b.code}</p>}
                           {typeof b.extra_quota_percent === 'number' && b.extra_quota_percent !== 0 && (
                             <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-[9px] md:text-[10px] px-1 md:px-1.5 py-0 h-4">
                               +%{b.extra_quota_percent}
                             </Badge>
                           )}
+                          {(() => {
+                            const isWatcher = (b.processing_mode || 'watcher') === 'watcher';
+                            const ModeIcon = isWatcher ? Eye : Hand;
+                            return (
+                              <button
+                                onClick={() => toggleMode(b)}
+                                title={isWatcher ? 'Otomatik klasör izleme — Manuele çevirmek için tıklayın' : 'Elle yükleme — Watcher\'a çevirmek için tıklayın'}
+                                className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] md:text-[10px] font-semibold border transition-colors ${isWatcher ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100' : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'}`}
+                              >
+                                <ModeIcon className="w-3 h-3" />
+                                {isWatcher ? 'Watcher' : 'Manuel'}
+                              </button>
+                            );
+                          })()}
                         </div>
                       </div>
                     </div>
@@ -255,7 +281,34 @@ export default function Branches() {
               />
             </div>
             <div>
-              <Label>Klasör Yolları</Label>
+              <Label>İşleme Modu</Label>
+              <p className="text-xs text-muted-foreground mt-0.5 mb-1.5">Poliçeler nasıl alınsın?</p>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { val: 'watcher', icon: Eye, title: 'Watcher (Otomatik)', desc: 'Klasör izlenir, dosyalar otomatik işlenir' },
+                  { val: 'manual', icon: Hand, title: 'Manuel', desc: 'Sadece elle yüklenir, izlenmez' },
+                ].map(opt => {
+                  const Icon = opt.icon;
+                  const selected = (form.processing_mode || 'watcher') === opt.val;
+                  return (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      onClick={() => setForm(f => ({ ...f, processing_mode: opt.val }))}
+                      className={`flex flex-col items-start gap-1 p-2.5 rounded-lg border text-left transition-colors ${selected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-input hover:bg-muted/50'}`}
+                    >
+                      <span className="flex items-center gap-1.5 font-semibold text-sm">
+                        <Icon className={`w-4 h-4 ${selected ? 'text-primary' : 'text-muted-foreground'}`} />
+                        {opt.title}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground leading-tight">{opt.desc}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className={(form.processing_mode || 'watcher') === 'manual' ? 'opacity-50 pointer-events-none' : ''}>
+              <Label>Klasör Yolları {(form.processing_mode || 'watcher') === 'manual' && <span className="text-[11px] font-normal text-muted-foreground">(Manuel modda kullanılmaz)</span>}</Label>
               <p className="text-xs text-muted-foreground mt-0.5 mb-1">Tam yolu elle yazın, örn: <span className="font-mono bg-muted px-1 rounded">C:\Policeler\Balkan\Mart2026</span></p>
               <p className="text-[11px] text-amber-700 bg-amber-50 p-1.5 rounded border border-amber-200 mb-2">
                 💡 Yandex Disk gibi farklı PC'lerde kullanıcı adına göre değişen yollar için <span className="font-mono font-bold">C:\Users\Ayse</span> kısmını silip yerine <span className="font-mono font-bold">~\</span> yazın. 

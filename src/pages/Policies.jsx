@@ -1604,6 +1604,7 @@ export default function Policies() {
                 <th className="text-left py-2 px-2 md:px-3">Plaka</th>
                 <th className="text-left py-2 px-2 md:px-3 w-[200px]">Açıklama</th>
                 <th className="text-right py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('prim')}>Prim</th>
+                <th className="py-2 px-2 md:px-3 w-16 text-center">Durum</th>
                 <th className="py-2 px-2 md:px-3 w-24">İşlem</th>
               </tr>
             </thead>

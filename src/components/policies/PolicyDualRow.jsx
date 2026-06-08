@@ -161,8 +161,18 @@ export default function PolicyDualRow({
         {isDovizli && primDisplay !== '—' && <span className="text-slate-700 font-medium ml-1">{paraBirimi}</span>}
       </td>
 
-      {/* İşlemler + Durum */}
-      <td className="py-1.5 px-1 md:px-2 border-l border-slate-100">
+      {/* Durum */}
+      <td className="py-1.5 px-1 md:px-2 border-l border-slate-100 align-middle">
+        <div className="flex justify-center">
+          <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] md:text-[10px] font-semibold tracking-wide ${status.bg} ${status.color}`}>
+            <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
+            {status.label}
+          </div>
+        </div>
+      </td>
+
+      {/* İşlemler */}
+      <td className="py-1.5 px-1 md:px-2 border-l border-slate-100 align-middle">
         <div className="flex items-center justify-center gap-0.5">
           <button onClick={() => onView(r)} title="Detayları Gör" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-600">
             <Eye className="w-3.5 h-3.5" />
@@ -177,12 +187,6 @@ export default function PolicyDualRow({
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           )}
-        </div>
-        <div className="flex justify-center mt-1">
-          <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] md:text-[10px] font-semibold tracking-wide ${status.bg} ${status.color}`}>
-            <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
-            {status.label}
-          </div>
         </div>
       </td>
     </tr>

@@ -1722,11 +1722,10 @@ export default function Policies() {
                     onDelete={setRecordToDelete}
                     user={user}
                     uploaderName={(() => {
-                      const ub = String(r.uploaded_by || '').toLowerCase();
-                      if (!ub || ub === 'watcher-agent') return '';
-                      const name = userNameByEmail[ub] || r.uploaded_by;
-                      if (String(name).toLocaleLowerCase('tr-TR').includes('selim')) return '';
-                      return name;
+                      const m = String(r.file_name || '').match(/^\d{3}([YAEZ])/i);
+                      if (!m) return '';
+                      const email = { Y: 'yagiz@tsy.com.tr', A: 'ahmet@tsy.com.tr', E: 'erkan@tsy.com.tr', Z: 'azra@tsy.com.tr' }[m[1].toUpperCase()];
+                      return email ? (userNameByEmail[email] || email) : '';
                     })()}
                     processingIds={processingIds}
                     typeGroups={typeGroups}

@@ -51,6 +51,12 @@ export default function Policies() {
   const queryClient = useQueryClient();
   const isRetryingRef = useRef(false);
   const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list(null, 1000) });
+  const { data: allUsers = [] } = useQuery({ queryKey: ['allUsers'], queryFn: () => base44.entities.User.list(null, 1000) });
+  const userNameByEmail = (() => {
+    const map = {};
+    allUsers.forEach(u => { if (u.email) map[u.email.toLowerCase()] = u.full_name || u.email; });
+    return map;
+  })();
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list(null, 1000) });
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list(null, 1000) });
   const { data: records = [], isLoading: recordsLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
@@ -1669,6 +1675,7 @@ export default function Policies() {
                     onRetry={handleRetry}
                     onDelete={setRecordToDelete}
                     user={user}
+                    uploaderName={r.uploaded_by ? (userNameByEmail[String(r.uploaded_by).toLowerCase()] || r.uploaded_by) : ''}
                     processingIds={processingIds}
                     typeGroups={typeGroups}
                     getPrimTRY={getPrimTRY}

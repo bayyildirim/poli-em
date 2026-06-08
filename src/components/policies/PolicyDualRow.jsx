@@ -67,8 +67,9 @@ export default function PolicyDualRow({
 
   const rowBg = isSelected ? 'bg-blue-100/50' : isSuspicious ? 'bg-amber-50/70' : '';
   const docBadge = r.document_type === 'Zeyil'
-    ? 'bg-purple-100 text-purple-700'
-    : 'bg-slate-100 text-slate-600';
+    ? 'text-purple-700'
+    : 'text-slate-600';
+  const zeyilTextColor = r.zeyil_type === 'plus' ? 'text-emerald-600' : r.zeyil_type === 'minus' ? 'text-red-600' : 'text-amber-600';
   const zeyilLabel = r.zeyil_type === 'plus' ? 'Artı Primli' : r.zeyil_type === 'minus' ? 'Eksi Primli' : r.zeyil_type === 'zero' ? 'Pirimsiz' : '';
 
   return (
@@ -119,13 +120,13 @@ export default function PolicyDualRow({
       <td className="py-1.5 px-2 md:px-3">
         <div className="flex flex-col justify-between h-full min-h-[3.25rem]">
           <div>
-            <span className={`inline-block px-1.5 py-px rounded text-[10px] md:text-[11px] font-semibold ${docBadge}`}>
+            <span className={`inline-block text-[10px] md:text-[11px] font-semibold ${docBadge}`}>
               {(r.document_type || '—').toLocaleUpperCase('tr-TR')}
             </span>
           </div>
           {zeyilLabel && (
             <div>
-              <span className="inline-block px-1.5 py-px rounded text-[10px] md:text-[11px] font-semibold bg-amber-100 text-amber-700">
+              <span className={`inline-block text-[10px] md:text-[11px] font-semibold ${zeyilTextColor}`}>
                 {zeyilLabel.toLocaleUpperCase('tr-TR')}
               </span>
             </div>

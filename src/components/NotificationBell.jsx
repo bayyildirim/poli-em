@@ -77,6 +77,21 @@ export default function NotificationBell() {
   const ref = useRef(null);
   const muteUntilRef = useRef(muteUntil);
   const selectedSoundRef = useRef(selectedSound);
+  const userRef = useRef(null);
+
+  // Kullanıcıyı yükle (şube filtreleme için)
+  useEffect(() => {
+    base44.auth.me().then(u => { userRef.current = u; }).catch(() => {});
+  }, []);
+
+  // Bu bildirim bu kullanıcıya gösterilmeli mi?
+  const shouldNotify = (record) => {
+    const u = userRef.current;
+    if (!u) return false;
+    if (u.role === 'admin') return true;
+    const allowed = [u.branch_id, ...(u.extra_branch_ids || [])].filter(Boolean);
+    return allowed.includes(record.branch_id);
+  };
 
   const isMuted = muteUntil && Date.now() < muteUntil;
 
@@ -111,6 +126,7 @@ export default function NotificationBell() {
     const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
       if (event.type === 'create') {
         const record = event.data;
+        if (!shouldNotify(record)) return;
         const notif = {
           id: event.id,
           title: 'Yeni Poliçe Yüklendi',

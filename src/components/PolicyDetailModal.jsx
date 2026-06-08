@@ -93,6 +93,12 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [newZeyilDefName, setNewZeyilDefName] = useState('');
   const [matchingZeyilAi, setMatchingZeyilAi] = useState(false);
   const pdfPaneRef = useRef(null);
+  const [currentUser, setCurrentUser] = useState(null);
+  const isAdmin = currentUser?.role === 'admin';
+
+  useEffect(() => {
+    base44.auth.me().then(setCurrentUser).catch(() => {});
+  }, []);
 
   const handleSearchInPdf = (text) => {
     setPdfSearchText(text);
@@ -1006,14 +1012,18 @@ Sadece JSON döndür.`,
           <div className="flex flex-col gap-2 mb-3">
             <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Temel Veriler</h3>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 text-purple-600 border-purple-200 hover:bg-purple-50" onClick={handleReextractAll} disabled={isAnalyzing}>
-                {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
-                {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Baştan Çıkar'}
-              </Button>
-              <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 text-primary border-primary/20 hover:bg-primary/10" onClick={handleAutoAnalyze} disabled={isAnalyzing}>
-                {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
-                {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Eksikleri Bul'}
-              </Button>
+              {isAdmin && (
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 text-purple-600 border-purple-200 hover:bg-purple-50" onClick={handleReextractAll} disabled={isAnalyzing}>
+                  {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+                  {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Baştan Çıkar'}
+                </Button>
+              )}
+              {isAdmin && (
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 text-primary border-primary/20 hover:bg-primary/10" onClick={handleAutoAnalyze} disabled={isAnalyzing}>
+                  {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+                  {isAnalyzing ? 'Analiz Ediliyor...' : 'YZ ile Eksikleri Bul'}
+                </Button>
+              )}
               <Button size="sm" className="h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700 text-white" onClick={handleSaveAll}>
                 <Check className="w-3.5 h-3.5" />
                 Tümünü Kaydet

@@ -1115,6 +1115,7 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 gap-4 md:gap-6">
         {/* Branch Production Chart */}
+        {showTotals && (
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2 gap-3">
             <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Şube Bazlı Üretim</CardTitle>
@@ -1169,6 +1170,7 @@ export default function Dashboard() {
             )}
           </CardContent>
         </Card>
+        )}
 
         {/* Monthly Branch Production Chart */}
         <Card className="border-0 shadow-sm">

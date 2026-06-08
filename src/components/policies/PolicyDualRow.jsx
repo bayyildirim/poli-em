@@ -182,11 +182,9 @@ export default function PolicyDualRow({
               <RefreshCw className={`w-3.5 h-3.5 ${processingIds.has(r.id) ? 'animate-spin' : ''}`} />
             </button>
           )}
-          {user?.role === 'admin' && (
-            <button onClick={() => onDelete(r)} title="Kaydı Sil" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-red-50 text-red-500 hover:text-red-600">
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          )}
+          <button onClick={() => onDelete(r)} title="Kaydı Sil" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-red-50 text-red-500 hover:text-red-600">
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
         </div>
       </td>
     </tr>

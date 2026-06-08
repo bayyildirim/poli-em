@@ -197,11 +197,9 @@ export default function MobilePolicyCard({
               <RefreshCw className={`w-4 h-4 ${processingIds.has(r.id) ? 'animate-spin' : ''}`} />
             </Button>
           )}
-          {user?.role === 'admin' && (
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500" onClick={() => onDelete(r)}>
-              <Trash2 className="w-4 h-4" />
-            </Button>
-          )}
+          <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500" onClick={() => onDelete(r)}>
+            <Trash2 className="w-4 h-4" />
+          </Button>
         </div>
       </div>
     </div>

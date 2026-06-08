@@ -186,7 +186,7 @@ export default function MobilePolicyCard({
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onView(r)}>
             <Eye className="w-4 h-4" />
           </Button>
-          {(user?.role === 'admin' || user?.role === 'operator') && (
+          {user?.role === 'admin' && (
             <Button
               variant="ghost"
               size="icon"

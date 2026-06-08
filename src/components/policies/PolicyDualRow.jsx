@@ -165,7 +165,7 @@ export default function PolicyDualRow({
           <button onClick={() => onView(r)} title="Detayları Gör" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-600">
             <Eye className="w-3.5 h-3.5" />
           </button>
-          {(user?.role === 'admin' || user?.role === 'operator') && (
+          {user?.role === 'admin' && (
             <button onClick={() => onRetry(r)} disabled={processingIds.has(r.id)} title="Yeniden Çıkar" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-600 disabled:opacity-50">
               <RefreshCw className={`w-3.5 h-3.5 ${processingIds.has(r.id) ? 'animate-spin' : ''}`} />
             </button>

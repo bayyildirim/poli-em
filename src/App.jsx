@@ -20,7 +20,6 @@ import ChangeLog from './pages/ChangeLog';
 import QuotaTracking from './pages/QuotaTracking';
 import QuotaWidget from './pages/QuotaWidget';
 import ProductionShare from './pages/ProductionShare';
-import EmailAnalysis from './pages/EmailAnalysis';
 import QuotaMatrix from './pages/QuotaMatrix';
 import QuotaAlerts from './pages/QuotaAlerts';
 
@@ -65,7 +64,6 @@ const AuthenticatedApp = () => {
           <Route path="/quota-tracking" element={<QuotaTracking />} />
           <Route path="/production-share" element={<ProductionShare />} />
           <Route path="/watcher" element={<WatcherSetup />} />
-          <Route path="/email-analysis" element={<EmailAnalysis />} />
           <Route path="/upload-policy" element={<UploadPolicy />} />
           <Route path="/quota-matrix" element={<QuotaMatrix />} />
           <Route path="/quota-alerts" element={<QuotaAlerts />} />

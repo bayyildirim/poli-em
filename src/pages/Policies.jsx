@@ -167,12 +167,35 @@ export default function Policies() {
       if (u) {
         setUser(u);
         if (u.role !== 'admin') {
+          // Admin olmayan kullanıcılarda sayfa her zaman sıfırlanmış filtrelerle açılır
+          // (URL paramı yoksa kaydedilmiş filtreleri yok say)
+          const hasUrlParams = new URLSearchParams(window.location.search).toString().length > 0;
+          if (!hasUrlParams) {
+            setSearch('');
+            setFilterBranch('all');
+            setFilterCompany('all');
+            setFilterType('all');
+            setFilterStatus('all');
+            setFilterYear('all');
+            setFilterMonth('all');
+            setFilterDocumentType('all');
+            setFilterZeyil('all');
+            setFilterAudit('all');
+            setFilterStartDate('');
+            setFilterEndDate('');
+            setFilterFolder('all');
+            setFilterZeyilNo('all');
+            setFilterDescription('all');
+            setFilterDateField('created');
+            setFilterDatePreset('all');
+          }
+
           const userBranch = u.branch_name || u.data?.branch_name || '';
           const userBranchId = u.branch_id || u.data?.branch_id;
           const extraIds = u.extra_branch_ids || u.data?.extra_branch_ids || [];
           // MERKEZ veya ek şubesi olanlar: birden fazla şubeyi görebildiği için filtreyi "all" bırak.
           // Sadece tek şubeli kullanıcılarda filtreyi kendi şubesine sabitle.
-          if (userBranch !== 'MERKEZ' && extraIds.length === 0 && userBranchId && filterBranch === 'all') {
+          if (userBranch !== 'MERKEZ' && extraIds.length === 0 && userBranchId && !hasUrlParams) {
             setFilterBranch(userBranchId);
           }
         }
@@ -1664,21 +1687,6 @@ export default function Policies() {
           <table>
             <thead>
               <tr>
-                <th className="py-1 px-1 md:py-3 md:px-3 w-10">
-                  <input 
-                    type="checkbox" 
-                    className="w-4 h-4 cursor-pointer"
-                    checked={selectedIds.size > 0 && selectedIds.size === filteredAndSorted.length}
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        setSelectedIds(new Set(filteredAndSorted.map(r => r.id)));
-                      } else {
-                        setSelectedIds(new Set());
-                      }
-                    }}
-                    title="Tümünü seç"
-                  />
-                </th>
                 {visibleColumns.find(c => c === 'file_name') && (
                   <th className="text-center py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-[10px] lg:text-[11px]" style={{ width: '12%' }} onClick={() => handleSort('file_name')}>
                     <div className="flex items-center justify-center gap-0.5">DOSYA <SortIcon field="file_name" /></div>

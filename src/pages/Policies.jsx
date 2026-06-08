@@ -1721,7 +1721,13 @@ export default function Policies() {
                     onRetry={handleRetry}
                     onDelete={setRecordToDelete}
                     user={user}
-                    uploaderName={r.uploaded_by && String(r.uploaded_by).toLowerCase() !== 'watcher-agent' ? (userNameByEmail[String(r.uploaded_by).toLowerCase()] || r.uploaded_by) : ''}
+                    uploaderName={(() => {
+                      const ub = String(r.uploaded_by || '').toLowerCase();
+                      if (!ub || ub === 'watcher-agent') return '';
+                      const name = userNameByEmail[ub] || r.uploaded_by;
+                      if (String(name).toLocaleLowerCase('tr-TR').includes('selim')) return '';
+                      return name;
+                    })()}
                     processingIds={processingIds}
                     typeGroups={typeGroups}
                     getPrimTRY={getPrimTRY}

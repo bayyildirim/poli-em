@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import MonthlyCategoryCard from '@/components/reports/MonthlyCategoryCard';
 import MonthlySummaryCards from '@/components/reports/MonthlySummaryCards';
 import { useReportHeaders } from '@/components/reports/useReportHeaders';
+import { canSeeTotals } from '@/lib/permissions';
 
 const MONTHS = [
   'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
@@ -37,12 +38,18 @@ export default function MonthlyReports() {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
   const [totalRecords, setTotalRecords] = useState(0);
+  const [showTotals, setShowTotals] = useState(true);
   const { headers } = useReportHeaders();
+
+  useEffect(() => {
+    base44.auth.me().then(u => setShowTotals(canSeeTotals(u))).catch(() => {});
+  }, []);
 
   const years = [];
   for (let y = now.getFullYear(); y >= now.getFullYear() - 5; y--) years.push(y);
 
   const fetchStats = async () => {
+    if (!showTotals) return;
     setLoading(true);
     setData(null);
     try {
@@ -69,7 +76,7 @@ export default function MonthlyReports() {
   useEffect(() => {
     fetchStats();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [month, year]);
+  }, [month, year, showTotals]);
 
   return (
     <div className="p-3 md:p-6 max-w-7xl mx-auto space-y-4 md:space-y-6">
@@ -85,6 +92,14 @@ export default function MonthlyReports() {
         </div>
       </div>
 
+      {!showTotals ? (
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-8 text-center text-muted-foreground text-sm">
+            Bu rapora erişim yetkiniz bulunmuyor. Toplam/özet rakamlar yalnızca tek şubeye atanmış kullanıcılar ve yöneticiler tarafından görüntülenebilir.
+          </CardContent>
+        </Card>
+      ) : (
+      <>
       <Card className="border-0 shadow-sm">
         <CardContent className="p-4 flex flex-wrap items-end gap-3">
           <div className="space-y-1">
@@ -136,6 +151,8 @@ export default function MonthlyReports() {
             Seçilen dönem için kayıt bulunamadı.
           </CardContent>
         </Card>
+      )}
+      </>
       )}
     </div>
   );

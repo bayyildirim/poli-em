@@ -20,6 +20,7 @@ import PullToRefresh from '@/components/mobile/PullToRefresh';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
+import { canSeeTotals } from '@/lib/permissions';
 
 
 
@@ -83,6 +84,7 @@ export default function Dashboard() {
   const [showPolicyModal, setShowPolicyModal] = useState(false);
 
   const mask = (val) => hideNumbers ? '•••••' : val;
+  const showTotals = canSeeTotals(user);
 
   const handleResetAllExtractions = () => {
     if (!window.confirm('Tüm kayıtların extracted_data alanını silecek ve yeniden işlemeye alacaksınız. Devam etmek istediğinize emin misiniz?')) return;
@@ -994,6 +996,7 @@ export default function Dashboard() {
       </div>
 
       {/* KPI Cards */}
+      {showTotals && (
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 md:gap-4">
         <Card className="border-0 shadow-sm overflow-hidden">
           <CardContent className="p-3 md:p-5 relative">
@@ -1074,6 +1077,7 @@ export default function Dashboard() {
 
 
       </div>
+      )}
 
       {/* Son Eklenen Poliçeler - desktop */}
       <div className="hidden md:block">
@@ -1087,13 +1091,15 @@ export default function Dashboard() {
       </div>
 
       {/* Günlük / Aylık / Yıllık Üretim Kartları */}
-      <ProductionSummaryCards
-        records={records}
-        getPrimTRY={getPrimTRY}
-        formatPrim={formatPrim}
-        mask={mask}
-        loading={loading}
-      />
+      {showTotals && (
+        <ProductionSummaryCards
+          records={records}
+          getPrimTRY={getPrimTRY}
+          formatPrim={formatPrim}
+          mask={mask}
+          loading={loading}
+        />
+      )}
 
       <div className="grid grid-cols-1 gap-4 md:gap-6">
         {/* Branch Production Chart */}
@@ -1389,6 +1395,7 @@ export default function Dashboard() {
                   </tr>
                 ))}
               </tbody>
+              {showTotals && (
               <tfoot>
                 <tr className="border-t-2 border-border bg-muted/30">
                   <td className="py-2.5 px-2 md:py-4 md:px-5 font-extrabold text-[11px] md:text-sm">Toplam</td>
@@ -1399,6 +1406,7 @@ export default function Dashboard() {
                   <td className="py-2.5 px-2 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-primary whitespace-nowrap">{mask(formatPrim(totalPremium))}</td>
                 </tr>
               </tfoot>
+              )}
             </table>
           </div>
         </CardContent>

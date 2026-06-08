@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
 import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
+import { canSeeTotals } from '@/lib/permissions';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
@@ -30,6 +31,7 @@ const getMainPolicyTypeName = (typeName = '') => {
 export default function ProductionShare() {
   const [hideNumbers, setHideNumbers] = useState(false);
   const [lockedBranchId, setLockedBranchId] = useState(null);
+  const [showTotals, setShowTotals] = useState(true);
 
   const { data: quotas = {} } = useQuery({ queryKey: ['trafficQuotas'], queryFn: () => loadQuotasFromDB() });
 
@@ -44,6 +46,7 @@ export default function ProductionShare() {
     let cancelled = false;
     base44.auth.me().then(u => {
       if (cancelled || !u) return;
+      setShowTotals(canSeeTotals(u));
       if (u.role !== 'admin') {
         const userBranch = u.branch_name || u.data?.branch_name || '';
         const userBranchId = u.branch_id || u.data?.branch_id;
@@ -134,19 +137,25 @@ export default function ProductionShare() {
         </Button>
       </div>
 
-      <ProductionShareTable
-        records={records}
-        branches={branches}
-        companies={companies}
-        loading={loading}
-        getDashboardTypeName={getDashboardTypeName}
-        getPrimTRY={getPrimTRY}
-        formatPrim={formatPrim}
-        hideNumbers={hideNumbers}
-        getRecordDate={getRecordDate}
-        trafficQuotas={quotas}
-        fixedMainType="Trafik"
-      />
+      {!showTotals ? (
+        <div className="bg-card rounded-lg border border-border p-8 text-center text-muted-foreground text-sm">
+          Bu sayfaya erişim yetkiniz bulunmuyor. Toplam/özet rakamlar yalnızca tek şubeye atanmış kullanıcılar ve yöneticiler tarafından görüntülenebilir.
+        </div>
+      ) : (
+        <ProductionShareTable
+          records={records}
+          branches={branches}
+          companies={companies}
+          loading={loading}
+          getDashboardTypeName={getDashboardTypeName}
+          getPrimTRY={getPrimTRY}
+          formatPrim={formatPrim}
+          hideNumbers={hideNumbers}
+          getRecordDate={getRecordDate}
+          trafficQuotas={quotas}
+          fixedMainType="Trafik"
+        />
+      )}
     </div>
   );
 }

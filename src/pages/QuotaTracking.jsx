@@ -5,6 +5,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import CompanyTrafficQuota, { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
+import { canSeeTotals } from '@/lib/permissions';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
@@ -29,7 +30,12 @@ const getMainPolicyTypeName = (typeName = '') => {
 
 export default function QuotaTracking() {
   const [hideNumbers, setHideNumbers] = useState(false);
+  const [showTotals, setShowTotals] = useState(true);
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    base44.auth.me().then(u => setShowTotals(canSeeTotals(u))).catch(() => {});
+  }, []);
 
   const { data: quotas = {} } = useQuery({ queryKey: ['trafficQuotas'], queryFn: () => loadQuotasFromDB() });
 
@@ -118,18 +124,24 @@ export default function QuotaTracking() {
         </Button>
       </div>
 
-      <CompanyTrafficQuota
-        companies={companies}
-        records={records}
-        getDashboardTypeName={getDashboardTypeName}
-        getPrimTRY={getPrimTRY}
-        loading={loading}
-        formatPrim={formatPrim}
-        hideNumbers={hideNumbers}
-        quotas={quotas}
-        onQuotasChange={handleQuotasChange}
-        getRecordDate={getRecordDate}
-      />
+      {!showTotals ? (
+        <div className="bg-card rounded-lg border border-border p-8 text-center text-muted-foreground text-sm">
+          Bu sayfaya erişim yetkiniz bulunmuyor. Toplam/özet rakamlar yalnızca tek şubeye atanmış kullanıcılar ve yöneticiler tarafından görüntülenebilir.
+        </div>
+      ) : (
+        <CompanyTrafficQuota
+          companies={companies}
+          records={records}
+          getDashboardTypeName={getDashboardTypeName}
+          getPrimTRY={getPrimTRY}
+          loading={loading}
+          formatPrim={formatPrim}
+          hideNumbers={hideNumbers}
+          quotas={quotas}
+          onQuotasChange={handleQuotasChange}
+          getRecordDate={getRecordDate}
+        />
+      )}
     </div>
   );
 }

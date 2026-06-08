@@ -42,7 +42,12 @@ const STANDARD_EXTRACTION_FIELDS = [
 
 // --- 2. EKSİK ALANLARI ÇIKARMA (LLM) ---
 async function extractMissingFields(base44, existingData, fields, fileUrl, aiPrompt, zeyilTypeGroups, companies = null, policyTypes = null) {
-  const missingFields = fields.filter(f => existingData[f.key] === undefined || existingData[f.key] === null || existingData[f.key] === '');
+  // Elle girilen alanları yeniden çıkarma — koru
+  const manualFields = Array.isArray(existingData._manual_fields) ? existingData._manual_fields : [];
+  const missingFields = fields.filter(f => {
+    if (manualFields.includes(f.key)) return false;
+    return existingData[f.key] === undefined || existingData[f.key] === null || existingData[f.key] === '';
+  });
   const needsDetection = Array.isArray(companies) && Array.isArray(policyTypes);
   if (missingFields.length === 0 && !needsDetection) return { extracted_data: existingData };
 

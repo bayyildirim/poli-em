@@ -307,7 +307,13 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const handleReextractAll = async () => {
     setIsAnalyzing(true);
     try {
+      const manualFields = Array.isArray(record.extracted_data?._manual_fields) ? record.extracted_data._manual_fields : [];
       const preservedData = record.extracted_data?.description ? { description: record.extracted_data.description } : {};
+      // Elle girilen alanları yeniden çıkarmadan koru
+      manualFields.forEach(k => {
+        if (record.extracted_data?.[k] !== undefined) preservedData[k] = record.extracted_data[k];
+      });
+      if (manualFields.length > 0) preservedData._manual_fields = manualFields;
       const resetPayload = {
         extraction_status: 'processing',
         extracted_data: preservedData,
@@ -385,7 +391,9 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   };
 
   const handleSaveFieldValue = async (key) => {
-    const newData = { ...record.extracted_data, [key]: fieldValues[key] };
+    const manualFields = Array.isArray(record.extracted_data?._manual_fields) ? record.extracted_data._manual_fields : [];
+    const newManualFields = manualFields.includes(key) ? manualFields : [...manualFields, key];
+    const newData = { ...record.extracted_data, [key]: fieldValues[key], _manual_fields: newManualFields };
     // Optimistic update: reflect immediately in UI
     setRecord(prev => ({ ...prev, extracted_data: newData }));
     setEditingField(null);

@@ -74,7 +74,7 @@ export default function PolicyDualRow({
   const zeyilLabel = r.zeyil_type === 'plus' ? 'Artı Primli' : r.zeyil_type === 'minus' ? 'Eksi Primli' : r.zeyil_type === 'zero' ? 'Pirimsiz' : '';
 
   return (
-    <tr className={`border-t border-slate-200 hover:bg-slate-50/80 transition-colors ${rowBg} text-[11px] md:text-xs lg:text-[13px] uppercase`}>
+    <tr className={`border-t-2 border-slate-300 hover:bg-slate-50/80 transition-colors ${rowBg} text-[11px] md:text-xs lg:text-[13px] uppercase`}>
       {/* Seçim */}
       <td className="py-1.5 px-1 md:px-2 text-center border-r border-slate-100">
         <input

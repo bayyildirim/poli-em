@@ -33,6 +33,8 @@ export default function Users() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [invitations, setInvitations] = useState([]);
+  const [newEmail, setNewEmail] = useState('');
+  const [emailChanging, setEmailChanging] = useState(false);
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -122,7 +124,59 @@ export default function Users() {
       extra_branch_ids: Array.isArray(user.extra_branch_ids) ? user.extra_branch_ids : [],
       notes: user.notes || '',
     });
+    setNewEmail('');
     setShowEdit(true);
+  };
+
+  const handleChangeEmail = async () => {
+    const target = (newEmail || '').trim().toLowerCase();
+    if (!target) return toast.error('Yeni e-posta gerekli');
+    if (target === (editingUser.email || '').toLowerCase()) return toast.error('Yeni e-posta mevcut adresle aynı');
+    setEmailChanging(true);
+    try {
+      // 1) Davet et (yeni adrese), 2) eski kullanıcıyı sil, 3) rol/şube ayarlarını yeni kullanıcıya taşı
+      const role = editForm.role || editingUser.role || 'viewer';
+      const baseRole = role === 'admin' ? 'admin' : 'user';
+      await base44.users.inviteUser(target, baseRole);
+
+      // Eski kullanıcıyı sil
+      await base44.entities.User.delete(editingUser.id);
+
+      // Davet kaydı oluştur
+      await base44.entities.Invitation.create({
+        email: target,
+        role,
+        status: 'pending',
+        invited_by: (await base44.auth.me())?.email || '',
+      });
+
+      // Yeni kullanıcı kaydı oluştuysa rol/şube ayarlarını taşı
+      setTimeout(async () => {
+        try {
+          const allUsers = await base44.entities.User.list();
+          const created = allUsers.find(x => x.email?.toLowerCase() === target);
+          if (created) {
+            await base44.entities.User.update(created.id, {
+              role,
+              branch_id: editForm.branch_id || '',
+              branch_name: branches.find(b => b.id === editForm.branch_id)?.name || '',
+              extra_branch_ids: (editForm.extra_branch_ids || []).filter(id => id && id !== editForm.branch_id),
+              extra_branch_names: (editForm.extra_branch_ids || []).filter(id => id && id !== editForm.branch_id).map(id => branches.find(b => b.id === id)?.name).filter(Boolean),
+              notes: editForm.notes || '',
+            });
+          }
+          loadData();
+        } catch {}
+      }, 1500);
+
+      toast.success('Eski kullanıcı silindi, ' + target + ' adresine davet gönderildi');
+      setShowEdit(false);
+      loadData();
+    } catch (err) {
+      toast.error('İşlem başarısız: ' + (err?.response?.data?.message || err?.message || 'Hata'));
+    } finally {
+      setEmailChanging(false);
+    }
   };
 
   const toggleExtraBranch = (branchId) => {
@@ -314,9 +368,18 @@ export default function Users() {
           </DialogHeader>
           <div className="space-y-3">
             <div>
-              <Label>E-posta Adresi</Label>
+              <Label>Mevcut E-posta</Label>
               <Input className="mt-1 bg-muted/50" type="email" value={editForm.email || ''} disabled readOnly />
-              <p className="text-xs text-muted-foreground mt-1">E-posta adresi sistem tarafından kilitlidir ve değiştirilemez.</p>
+            </div>
+            <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 space-y-2">
+              <Label className="text-amber-800">E-postayı Değiştir</Label>
+              <p className="text-xs text-muted-foreground">E-posta doğrudan değiştirilemez. Yeni adres girip onayladığınızda eski kullanıcı silinir ve aynı rol/şube ayarlarıyla yeni adrese davet gönderilir.</p>
+              <div className="flex gap-2">
+                <Input type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)} placeholder="yeni@email.com" />
+                <Button variant="outline" onClick={handleChangeEmail} disabled={emailChanging} className="shrink-0">
+                  {emailChanging ? 'İşleniyor...' : 'Değiştir'}
+                </Button>
+              </div>
             </div>
             <div>
               <Label>Rol</Label>

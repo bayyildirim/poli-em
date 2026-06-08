@@ -67,7 +67,12 @@ export default function PolicyDualRow({
 
   const zebraBg = (rowNumber % 2 === 0) ? 'bg-slate-200/70' : 'bg-white';
   const isProcessing = r.extraction_status === 'processing';
-  const rowBg = isProcessing ? 'bg-blue-100/70 animate-pulse' : isSelected ? 'bg-blue-100/50' : isSuspicious ? 'bg-amber-50/70' : zebraBg;
+  const isPending = ['pending', 'pending_template', 'pending_type'].includes(r.extraction_status);
+  const rowBg = isProcessing
+    ? 'bg-blue-200/80 ring-2 ring-inset ring-blue-400 animate-pulse'
+    : isPending
+    ? 'bg-amber-200/70 ring-2 ring-inset ring-amber-400'
+    : isSelected ? 'bg-blue-100/50' : isSuspicious ? 'bg-amber-50/70' : zebraBg;
   const docBadge = r.document_type === 'Zeyil'
     ? 'text-purple-700'
     : 'text-emerald-600';

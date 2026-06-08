@@ -230,9 +230,9 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
                 )}
               </div>
             ) : (
-              <div className="p-3 bg-muted/40 rounded-lg">
-                <p className="text-xs text-muted-foreground">Şube</p>
-                <p className="font-medium">{selectedBranch?.name || 'Atanmamış'}</p>
+              <div className="p-3 bg-red-50 border border-red-300 rounded-lg">
+                <p className="text-xs text-red-600 font-semibold">Şube</p>
+                <p className="font-bold text-red-700">{selectedBranch?.name || 'Atanmamış'}</p>
               </div>
             )}
 
@@ -275,8 +275,8 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
               !branchId
                 ? 'border-red-400 bg-red-50 cursor-not-allowed'
                 : checking
-                  ? 'border-blue-600 bg-blue-100 cursor-pointer'
-                  : 'border-blue-600 bg-blue-50 hover:bg-blue-100 cursor-pointer'
+                  ? 'border-red-500 bg-red-100 cursor-pointer'
+                  : 'border-red-500 bg-red-50 hover:bg-red-100 cursor-pointer'
             }`}
             onDrop={handleDrop}
             onDragOver={e => e.preventDefault()}
@@ -296,13 +296,13 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
               </>
             ) : checking ? (
               <>
-                <Loader2 className="w-14 h-14 text-blue-600 mx-auto mb-3 animate-spin" />
-                <p className="text-base font-semibold text-slate-700">Dosyalar kontrol ediliyor...</p>
+                <Loader2 className="w-14 h-14 text-red-600 mx-auto mb-3 animate-spin" />
+                <p className="text-base font-semibold text-red-700">Dosyalar kontrol ediliyor...</p>
               </>
             ) : (
               <>
-                <Upload className="w-14 h-14 text-blue-600 mx-auto mb-3" strokeWidth={2.25} />
-                <p className="text-base font-semibold text-slate-700">PDF dosyaları sürükleyip bırakın; veya tıklayarak seçin</p>
+                <Upload className="w-14 h-14 text-red-600 mx-auto mb-3" strokeWidth={2.25} />
+                <p className="text-base font-semibold text-red-700">PDF dosyaları sürükleyip bırakın; veya tıklayarak seçin</p>
               </>
             )}
             <input ref={fileRef} type="file" accept=".pdf" multiple hidden onChange={handleFiles} disabled={checking} />

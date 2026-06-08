@@ -113,7 +113,7 @@ export default function Policies() {
   const [filterDocumentType, setFilterDocumentType] = useState(initialFilters.documentType);
   const [filterZeyil, setFilterZeyil] = useState(initialFilters.zeyil);
   const [filterAudit, setFilterAudit] = useState(initialFilters.audit);
-  const [sortField, setSortField] = useState('created_date');
+  const [sortField, setSortField] = useState('row_number');
   const [sortDir, setSortDir] = useState('desc');
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [showUpload, setShowUpload] = useState(false);
@@ -649,7 +649,15 @@ export default function Policies() {
 
 
 
+  const getFileNumberForSort = (fileName) => {
+    const m = String(fileName || '').match(/^(\d{3})/);
+    return m ? parseInt(m[1], 10) : null;
+  };
+
   const getSortValue = (record, field) => {
+    if (field === 'row_number') {
+      return getFileNumberForSort(record.file_name);
+    }
     if (field === 'extracted_prim' || field === 'prim') {
       const primVal = getPrimTRY(record);
       return typeof primVal === 'number' ? primVal : 0;
@@ -1672,7 +1680,9 @@ export default function Policies() {
                     title="Tümünü seç"
                   />
                 </th>
-                <th className="py-2 px-1 md:px-2 w-10 text-center">No</th>
+                <th className="py-2 px-1 md:px-2 w-10 text-center cursor-pointer hover:text-slate-900" onClick={() => handleSort('row_number')}>
+                  <span className="inline-flex items-center gap-0.5">No <SortIcon field="row_number" /></span>
+                </th>
                 <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('file_name')}>Dosya / Şube</th>
                 <th className="text-left py-2 px-2 md:px-3">Sigortalı / Poliçe No</th>
                 <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('company_name')}>Şirket / Ana Tür</th>

@@ -74,11 +74,22 @@ export default function MobilePolicyCard({
 
   const folderName = r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '';
 
+  const isProcessing = r.extraction_status === 'processing';
+  const isPending = ['pending', 'pending_template', 'pending_type'].includes(r.extraction_status);
+
+  const cardStateClass = isProcessing
+    ? 'border-blue-600 border-l-4 bg-blue-300 animate-pulse'
+    : isPending
+    ? 'border-amber-600 border-l-4 bg-amber-300'
+    : isSelected
+    ? 'border-blue-400 bg-blue-50/40'
+    : isSuspicious
+    ? 'border-amber-300 bg-amber-50/50'
+    : 'border-slate-200';
+
   return (
     <div
-      className={`rounded-lg border bg-white p-3 transition-colors ${
-        isSelected ? 'border-blue-400 bg-blue-50/40' : isSuspicious ? 'border-amber-300 bg-amber-50/50' : 'border-slate-200'
-      } ${r.extraction_status === 'processing' ? 'animate-pulse' : ''}`}
+      className={`rounded-lg border p-3 transition-colors ${cardStateClass}`}
     >
       {/* Header: checkbox + filename + status */}
       <div className="flex items-start gap-2 mb-2">

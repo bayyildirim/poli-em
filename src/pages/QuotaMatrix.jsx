@@ -12,7 +12,6 @@ import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import QuotaMatrixTable from '@/components/quota/QuotaMatrixTable';
 import QuotaStatusChanges from '@/components/quota/QuotaStatusChanges';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
-import { canSeeTotals } from '@/lib/permissions';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
@@ -56,7 +55,6 @@ export default function QuotaMatrix() {
   const isAdmin = user?.role === 'admin';
   const userBranchName = user?.branch_name || user?.data?.branch_name || '';
   const canSeeAdminBranches = isAdmin || userBranchName === 'MERKEZ';
-  const showTotals = canSeeTotals(user);
 
   const [hideNumbers, setHideNumbers] = useState(false);
   const [hideCompanyNames, setHideCompanyNames] = useState(false);
@@ -262,11 +260,6 @@ export default function QuotaMatrix() {
         </Button>
       </div>
 
-      {!showTotals ? (
-        <div className="flex-1 min-h-0 rounded-md border border-border bg-card flex items-center justify-center p-8 text-center text-muted-foreground text-sm">
-          Bu sayfaya erişim yetkiniz bulunmuyor. Toplam/özet rakamlar yalnızca tek şubeye atanmış kullanıcılar ve yöneticiler tarafından görüntülenebilir.
-        </div>
-      ) : (
       <div className="flex-1 min-h-0 rounded-md border border-border bg-card overflow-auto">
         <QuotaMatrixTable
           filteredRecords={filteredRecords}
@@ -282,9 +275,8 @@ export default function QuotaMatrix() {
           isFilterMode={selectedBranches.length > 0 || companyFilter !== 'all'}
         />
       </div>
-      )}
 
-      {showTotals && !loading && (
+      {!loading && (
         <div className="shrink-0 mt-2 rounded-lg border border-border bg-card px-3 py-2 max-h-[200px] overflow-auto">
           <QuotaStatusChanges
             filteredRecords={filteredRecords}

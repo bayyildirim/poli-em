@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import {
-  AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 
@@ -46,6 +46,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
   const [zeyilType, setZeyilType] = useState('');
   const [duplicateFiles, setDuplicateFiles] = useState([]);
   const [dupDialog, setDupDialog] = useState(null); // { dupNames: [], filtered: [] }
+  const [confirmDialog, setConfirmDialog] = useState(null); // { filesToUpload: [] }
   const fileRef = useRef();
 
   const selectedCompany = companies?.find(c => c.id === companyId);
@@ -103,12 +104,12 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
 
       if (filtered.length > 0) {
         setFiles(prev => [...prev, ...filtered]);
-        handleUpload(filtered);
+        startUpload(filtered);
       }
     } catch {
       toast.error('Dosya kontrol edilirken hata oluştu, yine de ekleniyor');
       setFiles(prev => [...prev, ...newFiles]);
-      handleUpload(newFiles);
+      startUpload(newFiles);
     } finally {
       setChecking(false);
     }
@@ -122,8 +123,23 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
     }
     if (filtered?.length > 0) {
       setFiles(prev => [...prev, ...filtered]);
-      handleUpload(filtered);
+      startUpload(filtered);
     }
+  };
+
+  // Şube seçebilen kullanıcılara yüklemeden önce "şu şubeye kaydedilecek" onayı göster
+  const startUpload = (filesToUpload) => {
+    if (canSelectBranch) {
+      setConfirmDialog({ filesToUpload });
+      return;
+    }
+    handleUpload(filesToUpload);
+  };
+
+  const confirmUpload = () => {
+    const list = confirmDialog?.filesToUpload;
+    setConfirmDialog(null);
+    if (list?.length > 0) handleUpload(list);
   };
 
   const handleUpload = async (filesToUpload) => {
@@ -309,6 +325,36 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           </div>
         </div>
       </CardContent>
+
+      <AlertDialog open={!!confirmDialog} onOpenChange={(open) => { if (!open) setConfirmDialog(null); }}>
+        <AlertDialogContent className="border-4 border-blue-500">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-blue-700">
+              <AlertCircle className="w-6 h-6 shrink-0" strokeWidth={2.5} />
+              Şube Onayı
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="text-sm text-slate-600">
+                <p className="mb-2">
+                  {confirmDialog?.filesToUpload?.length} dosya aşağıdaki şubeye kaydedilecek:
+                </p>
+                <p className="text-lg font-bold text-blue-700 bg-blue-50 rounded-lg px-3 py-2 border border-blue-200 text-center">
+                  {selectedBranch?.name || '—'}
+                </p>
+                <p className="text-amber-700 font-medium mt-2">
+                  Doğru şubeyi seçtiğinizden emin olun. Yanlışsa iptal edip şubeyi değiştirin.
+                </p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => { setConfirmDialog(null); setFiles([]); }}>İptal</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmUpload} className="bg-blue-600 hover:bg-blue-700">
+              Evet, Bu Şubeye Kaydet
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!dupDialog} onOpenChange={(open) => { if (!open) setDupDialog(null); }}>
         <AlertDialogContent className="border-4 border-red-500">

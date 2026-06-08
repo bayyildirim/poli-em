@@ -115,6 +115,7 @@ export default function Users() {
   const openEdit = (user) => {
     setEditingUser(user);
     setEditForm({
+      email: user.email || '',
       role: user.role || 'viewer',
       branch_id: user.branch_id || '',
       branch_name: user.branch_name || '',
@@ -138,16 +139,26 @@ export default function Users() {
     const selectedBranch = branches.find(b => b.id === editForm.branch_id);
     const extraIds = (editForm.extra_branch_ids || []).filter(id => id && id !== editForm.branch_id);
     const extraNames = extraIds.map(id => branches.find(b => b.id === id)?.name).filter(Boolean);
-    await base44.entities.User.update(editingUser.id, {
-      ...editForm,
+    const { email, ...rest } = editForm;
+    const updatePayload = {
+      ...rest,
       branch_name: selectedBranch?.name || '',
       extra_branch_ids: extraIds,
       extra_branch_names: extraNames,
       notes: editForm.notes || '',
-    });
-    toast.success('Kullanıcı güncellendi');
-    setShowEdit(false);
-    loadData();
+    };
+    const newEmail = (email || '').trim().toLowerCase();
+    if (newEmail && newEmail !== (editingUser.email || '').toLowerCase()) {
+      updatePayload.email = newEmail;
+    }
+    try {
+      await base44.entities.User.update(editingUser.id, updatePayload);
+      toast.success('Kullanıcı güncellendi');
+      setShowEdit(false);
+      loadData();
+    } catch (err) {
+      toast.error('Güncelleme başarısız: ' + (err?.response?.data?.message || err?.message || 'E-posta değiştirilemiyor olabilir'));
+    }
   };
 
   if (loading) return (
@@ -306,6 +317,10 @@ export default function Users() {
             <DialogTitle>Kullanıcı Düzenle</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
+            <div>
+              <Label>E-posta Adresi</Label>
+              <Input className="mt-1" type="email" value={editForm.email || ''} onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))} placeholder="ornek@email.com" />
+            </div>
             <div>
               <Label>Rol</Label>
               <Select value={editForm.role || 'viewer'} onValueChange={v => setEditForm(f => ({ ...f, role: v }))}>

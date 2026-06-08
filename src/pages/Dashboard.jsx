@@ -1378,6 +1378,7 @@ export default function Dashboard() {
       />
 
       {/* Branch Summary Table */}
+      {showTotals && (
       <Card className="border-0 shadow-sm overflow-hidden">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Şube Detay Tablosu</CardTitle>
@@ -1425,10 +1426,11 @@ export default function Dashboard() {
           </div>
         </CardContent>
       </Card>
+      )}
 
 
       {/* İşlem Analizi */}
-      <StatusChangeAnalytics mask={mask} />
+      {showTotals && <StatusChangeAnalytics mask={mask} />}
 
       {/* LLM Kredi Kullanımı */}
       {user?.role === 'admin' && (
@@ -1436,7 +1438,7 @@ export default function Dashboard() {
       )}
 
       {/* Email Bildirim Ayarı */}
-      <NotificationEmailSetting />
+      {showTotals && <NotificationEmailSetting />}
 
       {/* Poliçe Detay Modal */}
       {showPolicyModal && selectedRecord && (

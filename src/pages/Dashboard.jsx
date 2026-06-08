@@ -296,6 +296,7 @@ export default function Dashboard() {
         const userBranchId = u.branch_id || u.data?.branch_id;
         if (userBranch !== 'MERKEZ' && userBranchId) {
           setSelectedBranch(userBranchId);
+          setChartBranch(userBranchId);
           setBranchLocked(true);
         }
       }
@@ -1191,7 +1192,7 @@ export default function Dashboard() {
                   <SelectValue placeholder="Şube" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tüm Şubeler</SelectItem>
+                  {!branchLocked && <SelectItem value="all">Tüm Şubeler</SelectItem>}
                   {branches.map(b => (
                     <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
                   ))}

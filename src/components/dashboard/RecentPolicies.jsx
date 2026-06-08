@@ -1,55 +1,23 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, FileText } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
 
-export default function RecentPolicies({ formatPrim, mask, loading, getPrimTRY, getDashboardTypeName }) {
-  const [records, setRecords] = useState([]);
-  const [initialLoaded, setInitialLoaded] = useState(false);
-
-  const getTodayStr = () => {
+export default function RecentPolicies({ records = [], formatPrim, mask, loading, getPrimTRY, getDashboardTypeName }) {
+  // Bugün oluşturulan kayıtları, Dashboard'tan gelen (kullanıcı şubesine göre filtrelenmiş) kayıtlardan türet
+  const recentRecords = useMemo(() => {
     const today = new Date();
-    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  };
-
-  const isCreatedToday = (createdDate) => {
-    if (!createdDate) return false;
-    const d = new Date(createdDate);
-    const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    return dStr === getTodayStr();
-  };
-
-  // Bugün oluşturulan kayıtları yükle
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const all = await base44.entities.PolicyRecord.list('-created_date', 200);
-        const filtered = all.filter(r => isCreatedToday(r.created_date));
-        setRecords(filtered);
-        setInitialLoaded(true);
-      } catch (e) {
-        console.error('RecentPolicies load error:', e);
-        setInitialLoaded(true);
-      }
-    };
-    load();
-  }, []);
-
-  // Real-time subscription
-  useEffect(() => {
-    const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
-      if (event.type === 'create' && isCreatedToday(event.data.created_date)) {
-        setRecords(prev => [event.data, ...prev]);
-      } else if (event.type === 'update') {
-        setRecords(prev => prev.map(r => r.id === event.id ? { ...r, ...event.data } : r));
-      }
-    });
-    return unsubscribe;
-  }, []);
-
-  // Tüm kayıtları göster (İptal ve Satış zeyilleri dahil)
-  const recentRecords = records.slice(0, 15);
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    return records
+      .filter(r => {
+        if (!r.created_date) return false;
+        const d = new Date(r.created_date);
+        const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return dStr === todayStr;
+      })
+      .sort((a, b) => new Date(b.created_date) - new Date(a.created_date))
+      .slice(0, 15);
+  }, [records]);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '-';

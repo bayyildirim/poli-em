@@ -993,6 +993,7 @@ export default function Dashboard() {
       {/* Mobile: Son Eklenen Poliçeler - sadece mobilde en üstte */}
       <div className="md:hidden">
         <RecentPolicies
+          records={records}
           formatPrim={formatPrim}
           mask={mask}
           loading={loading}
@@ -1088,6 +1089,7 @@ export default function Dashboard() {
       {/* Son Eklenen Poliçeler - desktop */}
       <div className="hidden md:block">
         <RecentPolicies
+          records={records}
           formatPrim={formatPrim}
           mask={mask}
           loading={loading}

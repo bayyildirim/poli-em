@@ -69,9 +69,9 @@ export default function PolicyDualRow({
   const isProcessing = r.extraction_status === 'processing';
   const isPending = ['pending', 'pending_template', 'pending_type'].includes(r.extraction_status);
   const rowBg = isProcessing
-    ? 'bg-blue-200/80 ring-2 ring-inset ring-blue-400 animate-pulse'
+    ? 'bg-blue-300 border-l-4 border-l-blue-600 animate-pulse'
     : isPending
-    ? 'bg-amber-200/70 ring-2 ring-inset ring-amber-400'
+    ? 'bg-amber-300 border-l-4 border-l-amber-600'
     : isSelected ? 'bg-blue-100/50' : isSuspicious ? 'bg-amber-50/70' : zebraBg;
   const docBadge = r.document_type === 'Zeyil'
     ? 'text-purple-700'

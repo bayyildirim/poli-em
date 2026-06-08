@@ -1723,9 +1723,15 @@ export default function Policies() {
                     user={user}
                     uploaderName={(() => {
                       const m = String(r.file_name || '').match(/^\d{3}([YAEZ])/i);
-                      if (!m) return '';
-                      const email = { Y: 'yagiz@tsy.com.tr', A: 'ahmet@tsy.com.tr', E: 'erkan@tsy.com.tr', Z: 'azra@tsy.com.tr' }[m[1].toUpperCase()];
-                      return email ? (userNameByEmail[email] || email) : '';
+                      if (m) {
+                        const email = { Y: 'yagiz@tsy.com.tr', A: 'ahmet@tsy.com.tr', E: 'erkan@tsy.com.tr', Z: 'azra@tsy.com.tr' }[m[1].toUpperCase()];
+                        return email ? (userNameByEmail[email] || email) : '';
+                      }
+                      const ub = String(r.uploaded_by || '').toLowerCase();
+                      if (!ub || ub === 'watcher-agent') return '';
+                      const name = userNameByEmail[ub] || r.uploaded_by;
+                      if (String(name).toLocaleLowerCase('tr-TR').includes('selim')) return '';
+                      return name;
                     })()}
                     processingIds={processingIds}
                     typeGroups={typeGroups}

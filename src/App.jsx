@@ -26,7 +26,6 @@ import QuotaAlerts from './pages/QuotaAlerts';
 import Maintenance from './pages/Maintenance';
 import Duplicates from './pages/Duplicates';
 import MonthlyReports from './pages/MonthlyReports';
-import UploadPolicy from './pages/UploadPolicy';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -64,7 +63,6 @@ const AuthenticatedApp = () => {
           <Route path="/quota-tracking" element={<QuotaTracking />} />
           <Route path="/production-share" element={<ProductionShare />} />
           <Route path="/watcher" element={<WatcherSetup />} />
-          <Route path="/upload-policy" element={<UploadPolicy />} />
           <Route path="/quota-matrix" element={<QuotaMatrix />} />
           <Route path="/quota-alerts" element={<QuotaAlerts />} />
           

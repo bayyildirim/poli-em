@@ -41,7 +41,6 @@ const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'operator', 'user', 'viewer'] },
   { to: '/policies', label: 'Poliçeler', icon: FileText, roles: ['admin', 'operator', 'user', 'viewer'] },
   { to: '/duplicates', label: 'Mükerrer Kayıtlar', icon: Copy, roles: ['admin'] },
-  { to: '/upload-policy', label: 'Poliçe Yükle', icon: Upload, roles: ['operator', 'user', 'viewer'] },
 
   // Tanımlamalar
   { to: '/branches', label: 'Şubeler', icon: GitBranch, roles: ['admin'] },

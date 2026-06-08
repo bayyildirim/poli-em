@@ -100,7 +100,14 @@ export default function PolicyDualRow({
       <td className="py-1.5 px-2 md:px-3 max-w-[200px]">
         <div className="flex flex-col justify-center divide-y divide-slate-300/70">
           <div className="text-slate-800 font-semibold truncate pb-0.5" title={r.file_name}>{fileName}</div>
-          <div className="text-slate-800 font-semibold pt-0.5">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
+          <div className="pt-0.5">
+            <div className="text-slate-800 font-semibold">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</div>
+            {r.uploaded_by && (
+              <div className="text-[10px] md:text-[11px] text-slate-500 font-medium normal-case truncate" title={r.uploaded_by}>
+                {r.uploaded_by}
+              </div>
+            )}
+          </div>
         </div>
       </td>
 

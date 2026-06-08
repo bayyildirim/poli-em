@@ -96,6 +96,7 @@ export default function Policies() {
       folder: get('folder', 'all'),
       zeyilNo: get('zeyilNo', 'all'),
       description: get('description', 'all'),
+      uploader: get('uploader', 'all'),
       dateField: get('dateField', 'created'),
       datePreset: get('datePreset', 'all'),
     };
@@ -142,6 +143,7 @@ export default function Policies() {
   const [filterFolder, setFilterFolder] = useState(initialFilters.folder || 'all');
   const [filterZeyilNo, setFilterZeyilNo] = useState(initialFilters.zeyilNo || 'all');
   const [filterDescription, setFilterDescription] = useState(initialFilters.description || 'all');
+  const [filterUploader, setFilterUploader] = useState(initialFilters.uploader || 'all');
   const [filterDatePreset, setFilterDatePreset] = useState(() => {
     if (initialFilters.datePreset && initialFilters.datePreset !== 'all') return initialFilters.datePreset;
     if (!initialFilters.startDate) return 'all';
@@ -583,6 +585,14 @@ export default function Policies() {
     return Array.from(folders).sort((a, b) => a.localeCompare(b, 'tr'));
   })();
 
+  const availableUploaders = (() => {
+    const emails = new Set();
+    records.forEach(r => { if (r.uploaded_by) emails.add(String(r.uploaded_by).toLowerCase()); });
+    return Array.from(emails)
+      .map(email => ({ email, name: userNameByEmail[email] || email }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+  })();
+
   const suspiciousZeyilRecords = findSuspiciousZeyilRecords(records);
   const suspiciousZeyilIds = new Set(suspiciousZeyilRecords.map(record => record.id));
 
@@ -768,6 +778,11 @@ export default function Policies() {
         if (filterDescription === '__empty__' && descVal !== '') return false;
         if (filterDescription === '__filled__' && descVal === '') return false;
       }
+      if (filterUploader !== 'all') {
+        const up = String(r.uploaded_by || '').toLowerCase();
+        if (filterUploader === '__empty__') { if (up) return false; }
+        else if (up !== filterUploader.toLowerCase()) return false;
+      }
       if (filterAudit === 'suspicious_zeyil' && !suspiciousZeyilIds.has(r.id)) return false;
       // Yıl/Ay filtreleri HER ZAMAN tanzim tarihine göre çalışır
       if (filterYear !== 'all' || filterMonth !== 'all') {
@@ -874,7 +889,7 @@ export default function Policies() {
       documentType: filterDocumentType, zeyil: filterZeyil, audit: filterAudit,
       startDate: filterStartDate, endDate: filterEndDate, folder: filterFolder,
       zeyilNo: filterZeyilNo, dateField: filterDateField, datePreset: filterDatePreset,
-      description: filterDescription,
+      description: filterDescription, uploader: filterUploader,
     };
     try { localStorage.setItem('policiesFilters', JSON.stringify(filterState)); } catch {}
 
@@ -894,15 +909,16 @@ export default function Policies() {
     if (filterFolder !== 'all') params.set('folder', filterFolder);
     if (filterZeyilNo !== 'all') params.set('zeyilNo', filterZeyilNo);
     if (filterDescription !== 'all') params.set('description', filterDescription);
+    if (filterUploader !== 'all') params.set('uploader', filterUploader);
     if (filterDateField !== 'created') params.set('dateField', filterDateField);
     const qs = params.toString();
     const newUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
     window.history.replaceState(null, '', newUrl);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDatePreset, filterDescription]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDatePreset, filterDescription, filterUploader]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDescription]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDescription, filterUploader]);
 
   // Sayfa değişince seçimleri temizle
   useEffect(() => {
@@ -1463,6 +1479,16 @@ export default function Policies() {
                 <SelectItem value="__empty__">Boş Olanlar</SelectItem>
               </SelectContent>
             </Select>
+            <Select value={filterUploader} onValueChange={setFilterUploader}>
+              <SelectTrigger className="w-full md:w-44 h-8 md:h-9 text-xs md:text-sm">
+                <SelectValue placeholder="Ekleyen Kişi" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Ekleyenler</SelectItem>
+                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
+                {availableUploaders.map(u => <SelectItem key={u.email} value={u.email}>{u.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
             <Button
               variant="outline"
               size="sm"
@@ -1482,6 +1508,7 @@ export default function Policies() {
                 setFilterFolder('all');
                 setFilterZeyilNo('all');
                 setFilterDescription('all');
+                setFilterUploader('all');
                 setFilterDateField('created');
                 setFilterDatePreset('all');
               }}
@@ -1688,279 +1715,7 @@ export default function Policies() {
             </tbody>
           </table>
         </div>
-        {/* eski tek-satır tablo (kaldırıldı) */}
-        {false && (
-        <div className="hidden">
-          <table>
-            <thead>
-              <tr>
-                {visibleColumns.find(c => c === 'file_name') && (
-                  <th className="text-center py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-[10px] lg:text-[11px]" style={{ width: '12%' }} onClick={() => handleSort('file_name')}>
-                    <div className="flex items-center justify-center gap-0.5">DOSYA <SortIcon field="file_name" /></div>
-                  </th>
-                )}
-                {visibleColumns.find(c => c === 'folder_name') && (
-                  <th className="text-center py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-[10px] lg:text-[11px]" style={{ width: '10%' }} onClick={() => handleSort('folder_path')}>
-                    <div className="flex items-center justify-center gap-0.5">KLASÖR <SortIcon field="folder_path" /></div>
-                  </th>
-                )}
-                {visibleColumns.find(c => c === 'branch_name') && (
-                  <th className="text-center py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-[10px] lg:text-[11px]" style={{ width: '8%' }} onClick={() => handleSort('branch_name')}>
-                    <div className="flex items-center justify-center gap-0.5">ŞUBE <SortIcon field="branch_name" /></div>
-                  </th>
-                )}
-                {visibleColumns.find(c => c === 'company_name') && (
-                  <th className="text-center py-1 px-0 md:py-3 md:px-1 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-[10px] lg:text-[11px]" style={{ width: '9%' }} onClick={() => handleSort('company_name')}>
-                    <div className="flex items-center justify-center gap-0.5">ŞİRKET <SortIcon field="company_name" /></div>
-                  </th>
-                )}
-                 {visibleColumns.find(c => c === 'policy_type_name') && (
-                   <th className="text-center py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-[10px] lg:text-[11px]" style={{ width: '6%' }} onClick={() => handleSort('policy_type_name')}>
-                     <div className="flex items-center justify-center gap-0.5">ANA TÜR <SortIcon field="policy_type_name" /></div>
-                   </th>
-                 )}
 
-                 {visibleColumns.filter(col => typeof col === 'object').map(col => {
-                   const label = col.label.trim().toLocaleLowerCase('tr-TR');
-                   const isPrim = label.includes('prim') || label.includes('brüt');
-                   const isPlaka = label.includes('plaka');
-                   const isSigortali = label.includes('sigortalı') || label.includes('sigortali') || label.includes('ad');
-                   const isAciklama = label.includes('açıklama') || label.includes('aciklama');
-                   const isZeyilNo = label === 'z.no';
-                   const width = isZeyilNo ? '4%' : isPrim ? '8%' : isPlaka ? '8%' : isSigortali ? '12%' : isAciklama ? '22%' : '8%';
-                   const sortKey = isPrim ? 'prim' : col.subColumns?.[0] ? `extracted_${col.subColumns[0]}` : '';
-                   return (
-                     <th 
-                       key={col.label} 
-                       className={`py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-[10px] lg:text-[11px] ${isPrim ? 'text-center md:text-right' : 'text-center'}`} 
-                       style={{ width }}
-                       onClick={() => sortKey && handleSort(sortKey)}
-                       >
-                       <div className={`flex items-center gap-1 ${isPrim ? 'md:justify-end' : 'justify-center'}`}>
-                         {col.label.trim()}
-                         {sortKey && <SortIcon field={sortKey} />}
-                       </div>
-                     </th>
-                   );
-                 })}
-
-                <th className="text-center py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-[10px] lg:text-[11px]" style={{ width: '7%' }} onClick={() => handleSort('extraction_status')}>
-                  <div className="flex items-center justify-center gap-0.5">DURUM <SortIcon field="extraction_status" /></div>
-                </th>
-                <th className="text-center py-1 px-1 md:py-3 md:px-3 font-semibold text-slate-600 cursor-pointer hover:text-slate-900 uppercase tracking-wider text-[6px] md:text-[10px] lg:text-[11px]" style={{ width: '7%' }} onClick={() => handleSort('created_date')}>
-                  <div className="flex items-center justify-center gap-0.5">TARİH <SortIcon field="created_date" /></div>
-                </th>
-                <th className="py-1 px-1 md:py-3 md:px-3" style={{ width: '9%' }}></th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={100} className="py-16 text-center text-muted-foreground">
-                    <Loader2 className="w-8 h-8 animate-spin mx-auto mb-3 text-primary" />
-                    <p>Veriler yükleniyor...</p>
-                  </td>
-                </tr>
-              ) : filteredAndSorted.length === 0 ? (
-                <tr>
-                  <td colSpan={100} className="py-16 text-center text-muted-foreground">
-                    <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                    <p>Kayıt bulunamadı</p>
-                  </td>
-                </tr>
-              ) : filteredAndSorted.map(r => {
-                const status = STATUS_CONFIG[r.extraction_status] || STATUS_CONFIG.pending;
-                const StatusIcon = status.icon;
-                const isSelected = selectedIds.has(r.id);
-                return (
-                  <tr key={r.id} className={`border-b border-slate-200 hover:bg-slate-50/80 transition-colors ${isSelected ? 'bg-blue-100/50' : ''} ${suspiciousZeyilIds.has(r.id) ? 'bg-amber-50/80' : ''} ${r.extraction_status === 'processing' ? 'animate-pulse bg-blue-50/50' : r.extraction_status === 'pending' ? 'bg-amber-50/30' : ''} text-[10px] md:text-[11px] lg:text-xs`}>
-                    <td className="py-1.5 px-1 md:py-2 md:px-2 w-10">
-                      <input 
-                        type="checkbox" 
-                        className="w-4 h-4 cursor-pointer"
-                        checked={isSelected}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedIds(new Set([...selectedIds, r.id]));
-                          } else {
-                            const newSet = new Set(selectedIds);
-                            newSet.delete(r.id);
-                            setSelectedIds(newSet);
-                          }
-                        }}
-                      />
-                    </td>
-                    {visibleColumns.find(c => c === 'file_name') && (
-                       <td className="py-1.5 px-1 md:py-2 md:px-2 max-w-[250px]">
-                         <div className="flex items-center gap-1">
-                           <FileText className="w-3 h-3 text-slate-400 shrink-0" />
-                           <span className="text-slate-800 font-medium truncate text-[10px] md:text-[11px] lg:text-xs" title={r.file_name}>
-                             {(r.file_name || 'Adsız').split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ')}
-                           </span>
-                         </div>
-                       </td>
-                     )}
-                    {visibleColumns.find(c => c === 'folder_name') && (
-                       <td className="py-1.5 px-1 md:py-2 md:px-2">
-                         <span className="text-slate-600 break-words line-clamp-2 text-[10px] md:text-[11px] lg:text-xs" title={r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : ''}>
-                           {r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '—'}
-                         </span>
-                       </td>
-                     )}
-                    {visibleColumns.find(c => c === 'branch_name') && (
-                     <td className="py-1.5 px-1 md:py-2 md:px-2">
-                       <span className="text-slate-700 break-words line-clamp-2 block">{r.branch_name || '-'}</span>
-                      </td>
-                    )}
-                    {visibleColumns.find(c => c === 'company_name') && (
-                       <td className="py-1.5 px-0 md:py-2 md:px-1 text-left text-slate-600"><span className="break-words line-clamp-2 block">{r.company_name || '-'}</span></td>
-                     )}
-                     {visibleColumns.find(c => c === 'policy_type_name') && (
-                       <td className="py-1.5 px-1 md:py-2 md:px-2">
-                         <span className={`text-[10px] md:text-[11px] lg:text-xs font-semibold break-words line-clamp-2 block ${getPolicyTypeTextClass(r.policy_type_name)}`}>
-                           {(Object.entries(typeGroups || {}).find(([, types]) => {
-                             const rName = String(r.policy_type_name || '').trim().toLocaleLowerCase('tr-TR');
-                             if (!rName) return false;
-                             return types.some(t => {
-                               const tName = String(t || '').trim().toLocaleLowerCase('tr-TR');
-                               if (!tName) return false;
-                               return tName === rName || rName.includes(tName) || tName.includes(rName);
-                             });
-                           })?.[0] || r.policy_type_name || '-').toLocaleUpperCase('tr-TR')}
-                         </span>
-                       </td>
-                     )}
-
-                     {visibleColumns.filter(col => typeof col === 'object').map(group => {
-                        const isPrimGroup = group.subColumns.some(sc => sc.includes('prim') || sc.includes('brut'));
-                        const values = group.subColumns.map(subCol => {
-                          if (subCol === 'document_type') return r.document_type;
-                            if (subCol === 'zeyil_type') {
-                              if (!r.zeyil_type || !['plus', 'minus', 'zero'].includes(r.zeyil_type)) return r.extracted_data?.police_zeyil_adi || '—';
-                              const catLabel = r.zeyil_type === 'plus' ? 'Artı Primli' : r.zeyil_type === 'minus' ? 'Eksi Primli' : 'Pirimsiz';
-                              return catLabel;
-                            }
-                          return r.extracted_data?.[subCol];
-                        }).filter(v => v != null);
-                        let displayValue = values.length > 0 ? String(values[0]) : "—";
-                        let isNumber = false;
-
-                        const isAutoAssigned = group.subColumns.includes('document_type') && r.extracted_data?._auto_assigned_document_type;
-
-                        if (isPrimGroup) {
-                          const primTRY = getPrimTRY(r);
-                          const paraBirimi = r.extracted_data?.['para_birimi'];
-                          const rawPrim = r.extracted_data?.['brüt_prim'];
-                          const hasPrimData = rawPrim !== null && rawPrim !== undefined && rawPrim !== '';
-                          if (hasPrimData) {
-                            displayValue = primTRY < 0 
-                              ? `−${formatWholeNumber(Math.abs(primTRY))} TL`
-                              : formatWholeNumber(primTRY) + ' TL';
-                          } else {
-                            displayValue = "—";
-                          }
-                          isNumber = true;
-                        } else if (values.length > 0 && typeof values[0] === 'number') {
-                          displayValue = formatWholeNumber(values[0]);
-                          isNumber = true;
-                        } else if (values.length > 0 && typeof values[0] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(values[0])) {
-                          try {
-                            const date = new Date(values[0]);
-                            const day = String(date.getDate()).padStart(2, '0');
-                            const month = String(date.getMonth() + 1).padStart(2, '0');
-                            const year = date.getFullYear();
-                            displayValue = `${day}-${month}-${year}`;
-                          } catch {
-                            displayValue = displayValue.substring(0, 50);
-                          }
-                        } else {
-                          displayValue = values.length > 0 ? displayValue.substring(0, 50) : "—";
-                        }
-
-                        const paraBirimi = isPrimGroup ? String(r.extracted_data?.['para_birimi'] || 'TRY').trim().toUpperCase() : 'TRY';
-                        const isDovizli = isPrimGroup && !['TRY', 'TL', 'TR'].includes(paraBirimi);
-
-                        const isTanzimColumn = group.subColumns.some(sc => sc.includes('tanzim'));
-                        const isBaslangicColumn = !isTanzimColumn && group.subColumns.some(sc => sc.includes('baslangic') || sc.includes('başlang'));
-                        const isZeyilNoColumn = !isTanzimColumn && !isBaslangicColumn && group.subColumns.some(sc => sc.includes('zeyil_no'));
-                        const isPlakaColumn = group.subColumns.some(sc => sc.includes('plaka'));
-                        const isWideColumn = isTanzimColumn || isZeyilNoColumn;
-
-                        // Normalize plaka: strip all whitespace
-                        if (isPlakaColumn && displayValue !== '—' && values.length > 0) {
-                          displayValue = String(values[0]).replace(/[\s-]+/g, '').toUpperCase();
-                        }
-                        return (
-                          <td key={group.label} className={`py-1.5 px-1 md:py-2 md:px-2 ${isPlakaColumn ? '' : 'overflow-hidden'} ${isPrimGroup ? 'text-left md:text-right' : 'text-left'} ${isZeyilNoColumn ? 'max-w-[30px]' : ''} ${isAutoAssigned ? 'bg-yellow-50' : ''}`}>
-                            <span
-                              className={`block pr-0.5 ${isPlakaColumn ? 'font-inter text-base font-extrabold tracking-wider whitespace-nowrap' : 'break-words line-clamp-2 leading-[1.45] py-px'} ${isPrimGroup && displayValue !== '—' ? `font-semibold text-[11px] md:text-xs lg:text-sm md:text-right ${getPrimTRY(r) < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-slate-900'}` : 'text-[10px] md:text-[11px] lg:text-xs'} ${isAutoAssigned ? 'text-yellow-700 font-semibold' : !isPrimGroup && values.length === 0 ? "text-slate-400" : !isPrimGroup ? "text-slate-700" : ""}`}
-                              title={isAutoAssigned ? 'Otomatik atandı — kontrol edin' : values.length > 0 ? String(values[0]) : undefined}
-                            >
-                              {isAutoAssigned && '⚠️ '}{displayValue}
-                              
-                            </span>
-                          </td>
-                        );
-                      })}
-
-                    <td className="py-1.5 px-1 md:py-2 md:px-2">
-                      <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] md:text-[10px] lg:text-[11px] font-semibold tracking-wide ${status.bg} ${status.color}`}>
-                        <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
-                        {status.label}
-                      </div>
-                    </td>
-                    <td className="py-1.5 px-1 md:py-2 md:px-2 text-slate-600">
-                      {formatDateTR(r.created_date)}
-                    </td>
-                    <td className="py-1.5 px-1 md:py-2 md:px-2">
-                      <div className="flex items-center gap-0.5">
-                        {suspiciousZeyilIds.has(r.id) && (
-                          <span className="inline-flex h-7 items-center rounded-md bg-amber-100 px-2 text-[10px] font-semibold text-amber-800 mr-1">
-                            Şüpheli
-                          </span>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7"
-                          onClick={() => setSelectedRecord(r)}
-                          title="Detayları Gör"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </Button>
-                        {(user?.role === 'admin' || user?.role === 'operator') && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7"
-                            onClick={() => handleRetry(r)}
-                            disabled={processingIds.has(r.id)}
-                            title="Yeniden Çıkar"
-                          >
-                            <RefreshCw className={`w-3.5 h-3.5 ${processingIds.has(r.id) ? 'animate-spin' : ''}`} />
-                          </Button>
-                        )}
-                        {user?.role === 'admin' && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-red-500 hover:text-red-600"
-                            onClick={() => setRecordToDelete(r)}
-                            title="Kaydı Sil"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        )}
-        
         {/* Pagination (Bottom) */}
         <PaginationBar currentPage={currentPage} totalPages={totalPages} totalCount={allFilteredAndSorted.length} startIndex={startIndex} endIndex={endIndex} onPageChange={setCurrentPage} />
       </Card>

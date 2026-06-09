@@ -52,8 +52,16 @@ export default function Policies() {
   const isRetryingRef = useRef(false);
   const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list(null, 1000) });
   const { data: allUsers = [] } = useQuery({ queryKey: ['allUsers'], queryFn: () => base44.entities.User.list(null, 1000) });
+  // Bilinen yükleyiciler için statik isim eşlemesi — admin olmayanlar User listesini çekemediğinden
+  // (yalnızca admin tüm kullanıcıları görebilir) e-posta yerine isim göstermek için kullanılır.
+  const STATIC_NAME_BY_EMAIL = {
+    'yagiz@tsy.com.tr': 'Yağız',
+    'ahmet@tsy.com.tr': 'Ahmet',
+    'erkan@tsy.com.tr': 'Erkan',
+    'azra@tsy.com.tr': 'Azra',
+  };
   const userNameByEmail = (() => {
-    const map = {};
+    const map = { ...STATIC_NAME_BY_EMAIL };
     allUsers.forEach(u => { if (u.email) map[u.email.toLowerCase()] = u.full_name || u.email; });
     return map;
   })();
@@ -1729,7 +1737,9 @@ export default function Policies() {
                       }
                       const ub = String(r.uploaded_by || '').toLowerCase();
                       if (!ub || ub === 'watcher-agent') return '';
-                      const name = userNameByEmail[ub] || r.uploaded_by;
+                      // İsim bulunamazsa: admin ham e-postayı görebilir, diğerleri boş görür
+                      const mapped = userNameByEmail[ub];
+                      const name = mapped || (user?.role === 'admin' ? r.uploaded_by : '');
                       if (String(name).toLocaleLowerCase('tr-TR').includes('selim')) return '';
                       return name;
                     })()}

@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import Layout from './components/Layout';
 import AnimatedRoutes from './components/AnimatedRoutes';
+import InitialRedirect from './components/InitialRedirect';
 import Dashboard from './pages/Dashboard';
 import Policies from './pages/Policies';
 import Companies from './pages/Companies';
@@ -51,7 +52,7 @@ const AuthenticatedApp = () => {
     <AnimatedRoutes>
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/" element={user && user.role !== 'admin' ? <Navigate to="/policies" replace /> : <Dashboard />} />
+          <Route path="/" element={<InitialRedirect user={user}><Dashboard /></InitialRedirect>} />
           <Route path="/policies" element={<Policies />} />
           <Route path="/companies" element={<Companies />} />
           <Route path="/main-categories" element={<MainCategories />} />

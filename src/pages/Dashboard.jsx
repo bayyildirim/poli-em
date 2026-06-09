@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
@@ -58,7 +57,6 @@ const getMainPolicyTypeName = (typeName = '') => {
 };
 
 export default function Dashboard() {
-  const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [userLoaded, setUserLoaded] = useState(false);
   const [branchLocked, setBranchLocked] = useState(false);
@@ -300,7 +298,6 @@ export default function Dashboard() {
       if (u) {
         setUser(u);
         if (u.role !== 'admin') {
-          navigate('/policies', { replace: true });
           const userBranch = u.branch_name || u.data?.branch_name || '';
           const userBranchId = u.branch_id || u.data?.branch_id;
           if (userBranch !== 'MERKEZ' && userBranchId) {

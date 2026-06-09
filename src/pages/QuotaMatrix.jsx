@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Checkbox } from '@/components/ui/checkbox';
 import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import QuotaMatrixTable from '@/components/quota/QuotaMatrixTable';
+import QuotaCardView from '@/components/quota/QuotaCardView';
 import QuotaStatusChanges from '@/components/quota/QuotaStatusChanges';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 
@@ -120,6 +121,9 @@ export default function QuotaMatrix() {
   const { data: records = [], isLoading: lr } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
 
   const loading = lb || lc || lr || !userLoaded;
+
+  // Tek şubeye kilitli (admin/MERKEZ değil, ek şubesi olmayan) kullanıcılar için kart görünümü
+  const isSingleBranchUser = userLoaded && !canSeeAdminBranches && !hasExtraBranches;
 
   const [typeGroupsStr, setTypeGroupsStr] = useState(() => {
     try { return localStorage.getItem('policiesTypeGroups') || '{}'; } catch { return '{}'; }
@@ -281,19 +285,34 @@ export default function QuotaMatrix() {
       </div>
 
       <div className="flex-1 min-h-0 rounded-md border border-border bg-card overflow-auto">
-        <QuotaMatrixTable
-          filteredRecords={filteredRecords}
-          displayBranches={displayBranches}
-          displayCompanies={displayCompanies}
-          quotas={quotas}
-          getDashboardTypeName={getDashboardTypeName}
-          getPrimTRY={getPrimTRY}
-          formatPrim={formatPrim}
-          hideNumbers={hideNumbers}
-          hideCompanyNames={hideCompanyNames}
-          loading={loading}
-          isFilterMode={selectedBranches.length > 0 || companyFilter !== 'all'}
-        />
+        {isSingleBranchUser ? (
+          <QuotaCardView
+            filteredRecords={filteredRecords}
+            branch={displayBranches[0]}
+            displayCompanies={displayCompanies}
+            quotas={quotas}
+            getDashboardTypeName={getDashboardTypeName}
+            getPrimTRY={getPrimTRY}
+            formatPrim={formatPrim}
+            hideNumbers={hideNumbers}
+            hideCompanyNames={hideCompanyNames}
+            loading={loading}
+          />
+        ) : (
+          <QuotaMatrixTable
+            filteredRecords={filteredRecords}
+            displayBranches={displayBranches}
+            displayCompanies={displayCompanies}
+            quotas={quotas}
+            getDashboardTypeName={getDashboardTypeName}
+            getPrimTRY={getPrimTRY}
+            formatPrim={formatPrim}
+            hideNumbers={hideNumbers}
+            hideCompanyNames={hideCompanyNames}
+            loading={loading}
+            isFilterMode={selectedBranches.length > 0 || companyFilter !== 'all'}
+          />
+        )}
       </div>
 
       {!loading && (

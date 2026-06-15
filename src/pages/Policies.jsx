@@ -1142,14 +1142,14 @@ export default function Policies() {
             <>
               <BulkDownloadButton records={allFilteredAndSorted.filter(r => selectedIds.has(r.id))} />
               <Button 
-                variant="destructive" 
+                variant="outline" 
                 size="sm" 
                 onClick={handleDeleteSelected}
                 disabled={deletingSelected}
-                className="gap-2"
+                className="gap-1.5 h-8 px-2.5 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
               >
-                <Trash2 className="w-4 h-4" />
-                {deletingSelected ? `Siliniyor (${selectedIds.size})...` : `Seçilenleri Sil (${selectedIds.size})`}
+                <Trash2 className="w-3.5 h-3.5" />
+                {deletingSelected ? `Siliniyor (${selectedIds.size})` : `Sil (${selectedIds.size})`}
               </Button>
             </>
           )}

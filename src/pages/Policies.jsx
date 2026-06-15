@@ -29,6 +29,7 @@ import DuplicateRecordsPanel from '@/components/policies/DuplicateRecordsPanel';
 import PaginationBar from '@/components/policies/PaginationBar';
 import PolicyDualRow from '@/components/policies/PolicyDualRow';
 import PendingDuplicatesPanel from '@/components/policies/PendingDuplicatesPanel';
+import BulkDownloadButton from '@/components/policies/BulkDownloadButton';
 
 import { DEFAULT_COLUMN_GROUPS, DEFAULT_VISIBLE_COLUMNS } from '@/lib/policiesConfig';
 
@@ -1138,16 +1139,19 @@ export default function Policies() {
           </div>
         <div className="flex gap-2 items-center flex-wrap">
           {selectedIds.size > 0 && (
-            <Button 
-              variant="destructive" 
-              size="sm" 
-              onClick={handleDeleteSelected}
-              disabled={deletingSelected}
-              className="gap-2"
-            >
-              <Trash2 className="w-4 h-4" />
-              {deletingSelected ? `Siliniyor (${selectedIds.size})...` : `Seçilenleri Sil (${selectedIds.size})`}
-            </Button>
+            <>
+              <BulkDownloadButton records={allFilteredAndSorted.filter(r => selectedIds.has(r.id))} />
+              <Button 
+                variant="destructive" 
+                size="sm" 
+                onClick={handleDeleteSelected}
+                disabled={deletingSelected}
+                className="gap-2"
+              >
+                <Trash2 className="w-4 h-4" />
+                {deletingSelected ? `Siliniyor (${selectedIds.size})...` : `Seçilenleri Sil (${selectedIds.size})`}
+              </Button>
+            </>
           )}
           <Select value={String(pageSize)} onValueChange={(val) => {
             setPageSize(Number(val));

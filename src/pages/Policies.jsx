@@ -1396,9 +1396,14 @@ export default function Policies() {
                         .filter(b => isAdminOrMerkez ? true : allowedIds.has(b.id))
                         .slice()
                         .sort((a, b) => {
-                          const aTsy = String(a.name || '').toLocaleUpperCase('tr-TR').startsWith('TSY');
-                          const bTsy = String(b.name || '').toLocaleUpperCase('tr-TR').startsWith('TSY');
-                          if (aTsy !== bTsy) return aTsy ? -1 : 1;
+                          const rank = (name) => {
+                            const n = String(name || '').toLocaleUpperCase('tr-TR');
+                            if (n.startsWith('TSY')) return 0;
+                            if (n.includes('ŞUBE')) return 1;
+                            return 2;
+                          };
+                          const ra = rank(a.name), rb = rank(b.name);
+                          if (ra !== rb) return ra - rb;
                           return String(a.name || '').localeCompare(String(b.name || ''), 'tr');
                         })
                         .map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}

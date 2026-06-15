@@ -1398,9 +1398,10 @@ export default function Policies() {
                         .sort((a, b) => {
                           const rank = (name) => {
                             const n = String(name || '').toLocaleUpperCase('tr-TR');
-                            if (n.startsWith('TSY')) return 0;
-                            if (n.includes('ŞUBE')) return 1;
-                            return 2;
+                            if (n === 'MERKEZ') return 0;
+                            if (n.startsWith('TSY')) return 1;
+                            if (n.includes('ŞUBE')) return 2;
+                            return 3;
                           };
                           const ra = rank(a.name), rb = rank(b.name);
                           if (ra !== rb) return ra - rb;

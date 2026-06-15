@@ -1394,6 +1394,13 @@ export default function Policies() {
                       )}
                       {branches
                         .filter(b => isAdminOrMerkez ? true : allowedIds.has(b.id))
+                        .slice()
+                        .sort((a, b) => {
+                          const aTsy = String(a.name || '').toLocaleUpperCase('tr-TR').startsWith('TSY');
+                          const bTsy = String(b.name || '').toLocaleUpperCase('tr-TR').startsWith('TSY');
+                          if (aTsy !== bTsy) return aTsy ? -1 : 1;
+                          return String(a.name || '').localeCompare(String(b.name || ''), 'tr');
+                        })
                         .map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
                     </>
                   );

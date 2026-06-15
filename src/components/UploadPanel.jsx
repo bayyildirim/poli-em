@@ -13,6 +13,13 @@ import {
 } from '@/components/ui/alert-dialog';
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+// pushPdf (watcher) ile aynı format: dosya adı büyük harfle saklanır
+const toUpperName = (name) => String(name || '').trim().toUpperCase();
+// Harf duyarsız + Türkçe İ/I/ı eşitlemeli + uzantısız karşılaştırma anahtarı
+const normNameKey = (name) => String(name || '').trim()
+  .replace(/\.pdf$/i, '')
+  .replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i')
+  .toLocaleLowerCase('tr-TR');
 const isRateLimitError = (error) => {
   const errStr = String(error?.response?.data?.error || error?.response?.data?.message || error?.response?.data?.detail || error?.message || '').toLowerCase();
   return errStr.includes('rate limit') || error?.response?.status === 429;
@@ -93,15 +100,15 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
     if (newFiles.length === 0) return;
     setChecking(true);
     try {
-      const fileNamesSet = new Set(newFiles.map(f => f.name));
-      const existingRecords = await withRateLimitRetry(async () => {
+      // Seçilen şubedeki kayıtları çek, harf duyarsız (uzantı dahil) karşılaştır
+      const existingKeys = await withRateLimitRetry(async () => {
         const records = await base44.entities.PolicyRecord.filter(
-          { file_name: Array.from(fileNamesSet) }, null, Math.min(newFiles.length, 1000)
+          { branch_id: branchId }, null, 5000
         ).catch(() => []);
-        return new Set(records?.map(r => r.file_name) || []);
+        return new Set((records || []).map(r => normNameKey(r.file_name)));
       });
-      const filtered = newFiles.filter(f => !existingRecords.has(f.name));
-      const dupNames = newFiles.filter(f => existingRecords.has(f.name)).map(f => f.name);
+      const filtered = newFiles.filter(f => !existingKeys.has(normNameKey(f.name)));
+      const dupNames = newFiles.filter(f => existingKeys.has(normNameKey(f.name))).map(f => f.name);
 
       // Mükerrer varsa: kullanıcıya sor (atlanacak/silinecek), Tamam'a basınca devam et
       if (dupNames.length > 0) {
@@ -166,7 +173,10 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
       const batch = uploadList.slice(i, i + CONCURRENCY_LIMIT);
       await Promise.all(batch.map(async (file) => {
         try {
-          const existing = await withRateLimitRetry(() => base44.entities.PolicyRecord.filter({ file_name: file.name }));
+          // Harf duyarsız mükerrer kontrolü (uzantı .pdf/.PDF farkı dahil)
+          const branchRecords = await withRateLimitRetry(() => base44.entities.PolicyRecord.filter({ branch_id: branchId }, null, 5000).catch(() => []));
+          const fileKey = normNameKey(file.name);
+          const existing = (branchRecords || []).filter(r => normNameKey(r.file_name) === fileKey);
           if (existing && existing.length > 0) {
             skipped++;
             setDuplicateFiles(prev => Array.from(new Set([...prev, file.name])));
@@ -189,7 +199,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           const created = await withRateLimitRetry(() => base44.entities.PolicyRecord.create({
             branch_id: branchId,
             branch_name: selectedBranch?.name,
-            file_name: file.name,
+            file_name: toUpperName(file.name),
             file_url,
             extraction_status: 'pending',
             uploaded_by: fileUploadedBy,

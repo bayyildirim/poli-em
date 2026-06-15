@@ -11,6 +11,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import UploadResultSummary from '@/components/policies/UploadResultSummary';
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 // pushPdf (watcher) ile aynı format: dosya adı büyük harfle saklanır
@@ -61,6 +62,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
   const [duplicateFiles, setDuplicateFiles] = useState([]);
   const [dupDialog, setDupDialog] = useState(null); // { dupNames: [], filtered: [] }
   const [confirmDialog, setConfirmDialog] = useState(null); // { filesToUpload: [] }
+  const [uploadResult, setUploadResult] = useState(null); // yükleme sonrası kalıcı özet
   const fileRef = useRef();
 
   const selectedCompany = companies?.find(c => c.id === companyId);
@@ -98,6 +100,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
 
   const filterDuplicates = async (newFiles) => {
     if (newFiles.length === 0) return;
+    setUploadResult(null);
     setChecking(true);
     try {
       // Seçilen şubedeki kayıtları çek, harf duyarsız (uzantı dahil) karşılaştır
@@ -164,9 +167,12 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
     }
     setUploading(true);
     setProgress(0);
+    setUploadResult(null);
     let done = 0, skipped = 0;
     const errors = [];
     const createdIds = [];
+    const addedNames = [];
+    const skippedNames = [];
     const CONCURRENCY_LIMIT = 2;
 
     for (let i = 0; i < uploadList.length; i += CONCURRENCY_LIMIT) {
@@ -179,6 +185,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           const existing = (branchRecords || []).filter(r => normNameKey(r.file_name) === fileKey);
           if (existing && existing.length > 0) {
             skipped++;
+            skippedNames.push(file.name);
             setDuplicateFiles(prev => Array.from(new Set([...prev, file.name])));
             return;
           }
@@ -207,7 +214,10 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
             ...(documentType ? { document_type: documentType } : {}),
             ...(documentType === 'Zeyil' && zeyilType ? { zeyil_type: zeyilType } : {}),
           }));
-          if (created?.id) createdIds.push(created.id);
+          if (created?.id) {
+            createdIds.push(created.id);
+            addedNames.push(toUpperName(file.name));
+          }
         } catch (e) {
           errors.push(`${file.name}: ${e.message}`);
         } finally {
@@ -222,6 +232,17 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
     const success = done - errors.length - skipped;
     if (success > 0) toast.success(`${success} dosya başarıyla yüklendi ve işleme alındı`);
     if (skipped > 0) toast.info(`${skipped} dosya zaten sistemde bulunduğu için atlandı`);
+
+    // Kalıcı sonuç özeti (kullanıcı kapatana kadar ekranda kalır)
+    setUploadResult({
+      total: done,
+      success,
+      skipped,
+      errors,
+      branchName: selectedBranch?.name,
+      addedNames,
+      skippedNames,
+    });
 
     // Yeni kayıtların veri çıkarma işlemini hemen tetikle (kuyruğu beklemeden)
     if (createdIds.length > 0) {
@@ -351,6 +372,10 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
             <input ref={fileRef} type="file" accept=".pdf" multiple hidden onChange={handleFiles} disabled={checking} />
           </div>
         </div>
+
+        {uploadResult && (
+          <UploadResultSummary result={uploadResult} onClose={() => setUploadResult(null)} />
+        )}
       </CardContent>
 
       <AlertDialog open={!!confirmDialog} onOpenChange={(open) => { if (!open) setConfirmDialog(null); }}>

@@ -242,6 +242,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
       branchName: selectedBranch?.name,
       addedNames,
       skippedNames,
+      createdIds: [...createdIds],
     });
 
     // Yeni kayıtların veri çıkarma işlemini hemen tetikle (kuyruğu beklemeden)

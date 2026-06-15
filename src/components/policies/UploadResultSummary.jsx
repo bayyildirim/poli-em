@@ -1,8 +1,9 @@
 import { CheckCircle2, SkipForward, AlertCircle, X, FileText } from 'lucide-react';
+import ExtractionProgress from '@/components/policies/ExtractionProgress';
 
 export default function UploadResultSummary({ result, onClose }) {
   if (!result) return null;
-  const { success = 0, skipped = 0, errors = [], total = 0, branchName, addedNames = [], skippedNames = [] } = result;
+  const { success = 0, skipped = 0, errors = [], total = 0, branchName, addedNames = [], skippedNames = [], createdIds = [] } = result;
 
   return (
     <div className="rounded-xl border-2 border-emerald-300 bg-emerald-50/70 p-4 space-y-3">
@@ -35,6 +36,8 @@ export default function UploadResultSummary({ result, onClose }) {
           <p className="text-[11px] font-medium text-slate-600">Hatalı</p>
         </div>
       </div>
+
+      {createdIds.length > 0 && <ExtractionProgress recordIds={createdIds} />}
 
       {addedNames.length > 0 && (
         <div className="space-y-1">

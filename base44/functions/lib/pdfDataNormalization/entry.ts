@@ -24,7 +24,14 @@ export const normalizeDate = (dateStr) => {
       
       const isoDate = `${year}-${String(parseInt(month)).padStart(2, '0')}-${String(parseInt(day)).padStart(2, '0')}`;
       const date = new Date(isoDate);
-      if (!isNaN(date.getTime())) return isoDate;
+      // Geçerli tarih VE gün/ay gerçekten eşleşiyorsa kabul et (örn. 32.03 -> Date "düzeltir", reddet)
+      if (!isNaN(date.getTime()) &&
+          date.getUTCDate() === parseInt(day) &&
+          (date.getUTCMonth() + 1) === parseInt(month)) {
+        return isoDate;
+      }
+      // Geçersiz tarih (örn. 32.03.2026): veriyi atma, PDF'deki ham değeri koru
+      return raw;
     }
   }
   

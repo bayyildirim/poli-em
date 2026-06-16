@@ -30,7 +30,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Sigorta kapsamının başladığı tarih (YYYY-MM-DD formatı).', is_required: true },
   { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı kişinin tam adı ve soyadı.', is_required: true },
   { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe numarası (sadece rakamlar ve çizgi, başında sıfır varsa koru).', is_required: true },
-  { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123, 06DE2025).', is_required: true },
+  { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123, 06DE2025).', is_required: false },
   { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt sigorta primi (negatif ise İADE/İPTAL zeyilidir).', is_required: true },
   { key: 'para_birimi', label: 'PARA BİRİMİ', type: 'text', extraction_hint: 'Para birimi kodu (TRY, USD, EUR vb).', is_required: true },
   { key: 'kur', label: 'DÖVİZ KURU', type: 'number', extraction_hint: 'Döviz kuru (sayısal, örn: 1.5, 32.5).', is_required: true },
@@ -420,6 +420,12 @@ Deno.serve(async (req) => {
     const requiredFieldKeys = STANDARD_EXTRACTION_FIELDS.filter(f => f.is_required).map(f => f.key);
     const isEmptyVal = (v) => v === undefined || v === null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
     const missingRequired = requiredFieldKeys.filter(k => isEmptyVal(extractedData[k]));
+    // Araç sigortası ise (Trafik, Kasko, İMM, Koltuk vb.) Plaka da zorunlu olsun
+    const typeNorm = normalizeText(policyTypeName || '');
+    const isVehiclePolicy = ['trafik', 'kasko', 'imm', 'koltuk', 'arac', 'motorlutasit', 'zmms'].some(k => typeNorm.includes(k));
+    if (isVehiclePolicy && isEmptyVal(extractedData.plaka) && !missingRequired.includes('plaka')) {
+      missingRequired.push('plaka');
+    }
     // Kayıt seviyesindeki zorunlu alanlar (Şirket, Ana Tür) da eksikse Bekliyor'da kalsın
     const missingLabelsExtra = [];
     if (isEmptyVal(companyId)) missingLabelsExtra.push('ŞİRKET');

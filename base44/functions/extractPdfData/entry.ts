@@ -426,10 +426,15 @@ Deno.serve(async (req) => {
     if (isVehiclePolicy && isEmptyVal(extractedData.plaka) && !missingRequired.includes('plaka')) {
       missingRequired.push('plaka');
     }
-    // Kayıt seviyesindeki zorunlu alanlar (Şirket, Ana Tür) da eksikse Bekliyor'da kalsın
+    // Belge Zeyil ise Zeyil No da zorunlu olsun
+    if (zeyilResult.document_type === 'Zeyil' && isEmptyVal(extractedData.zeyil_no) && !missingRequired.includes('zeyil_no')) {
+      missingRequired.push('zeyil_no');
+    }
+    // Kayıt seviyesindeki zorunlu alanlar (Şirket, Ana Tür, Belge Türü) da eksikse Bekliyor'da kalsın
     const missingLabelsExtra = [];
     if (isEmptyVal(companyId)) missingLabelsExtra.push('ŞİRKET');
     if (isEmptyVal(policyTypeId)) missingLabelsExtra.push('ANA TÜR');
+    if (isEmptyVal(zeyilResult.document_type)) missingLabelsExtra.push('BELGE TÜRÜ');
     if (missingRequired.length > 0 || missingLabelsExtra.length > 0) {
       const missingLabels = [
         ...STANDARD_EXTRACTION_FIELDS

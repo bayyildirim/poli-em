@@ -420,10 +420,17 @@ Deno.serve(async (req) => {
     const requiredFieldKeys = STANDARD_EXTRACTION_FIELDS.filter(f => f.is_required).map(f => f.key);
     const isEmptyVal = (v) => v === undefined || v === null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
     const missingRequired = requiredFieldKeys.filter(k => isEmptyVal(extractedData[k]));
-    if (missingRequired.length > 0) {
-      const missingLabels = STANDARD_EXTRACTION_FIELDS
-        .filter(f => missingRequired.includes(f.key))
-        .map(f => f.label)
+    // Kayıt seviyesindeki zorunlu alanlar (Şirket, Ana Tür) da eksikse Bekliyor'da kalsın
+    const missingLabelsExtra = [];
+    if (isEmptyVal(companyId)) missingLabelsExtra.push('ŞİRKET');
+    if (isEmptyVal(policyTypeId)) missingLabelsExtra.push('ANA TÜR');
+    if (missingRequired.length > 0 || missingLabelsExtra.length > 0) {
+      const missingLabels = [
+        ...STANDARD_EXTRACTION_FIELDS
+          .filter(f => missingRequired.includes(f.key))
+          .map(f => f.label),
+        ...missingLabelsExtra
+      ]
         .join(', ');
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         extracted_data: extractedData,

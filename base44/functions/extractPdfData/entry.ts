@@ -24,18 +24,18 @@ const normalizeText = (val = '') => String(val).trim().toLowerCase()
 const isDefinitelyPolice = (normVal) => ['police', 'poliçe', 'yenileme', 'anapolice'].some(k => normVal.includes(k));
 
 const STANDARD_EXTRACTION_FIELDS = [
-  { key: 'police_zeyil_adi', label: 'POLİÇE/ZEYİL', type: 'text', extraction_hint: 'Bu belge "Poliçe" mi yoksa "Zeyil/Ek Belge" mi?', is_required: false },
-  { key: 'zeyil_konusu', label: 'ZEYİL KONUSU', type: 'text', extraction_hint: 'Zeyilname/ek belgenin nedeni (örn: "Prim Artışı", "Şoför Değişikliği").', is_required: false },
-  { key: 'description', label: 'AÇIKLAMA', type: 'text', extraction_hint: 'Poliçenin başlık/açıklaması (örn: "Karayolu Motorlu Araçlar Zorunlu Mali Sorumluluk Sigortası"))', is_required: false },
+  { key: 'police_zeyil_adi', label: 'POLİÇE/ZEYİL', type: 'text', extraction_hint: 'Bu belge "Poliçe" mi yoksa "Zeyil/Ek Belge" mi?', is_required: true },
+  { key: 'description', label: 'AÇIKLAMA', type: 'text', extraction_hint: 'Poliçenin başlık/açıklaması (örn: "Karayolu Motorlu Araçlar Zorunlu Mali Sorumluluk Sigortası"))', is_required: true },
   { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Poliçenin yazılış/düzenleme tarihi (YYYY-MM-DD formatı).', is_required: true },
-  { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Sigorta kapsamının başladığı tarih (YYYY-MM-DD formatı).', is_required: false },
-  { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı kişinin tam adı ve soyadı.', is_required: false },
-  { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe numarası (sadece rakamlar ve çizgi, başında sıfır varsa koru).', is_required: false },
-  { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123, 06DE2025).', is_required: false },
-  { key: 'zeyil_no', label: 'ZEYİL NO', type: 'text', extraction_hint: 'Zeyil/ek belge numarası (zeyillerde 0 olamaz).', is_required: false },
-  { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt sigorta primi (negatif ise İADE/İPTAL zeyilidir).', is_required: false },
+  { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Sigorta kapsamının başladığı tarih (YYYY-MM-DD formatı).', is_required: true },
+  { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı kişinin tam adı ve soyadı.', is_required: true },
+  { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe numarası (sadece rakamlar ve çizgi, başında sıfır varsa koru).', is_required: true },
+  { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123, 06DE2025).', is_required: true },
+  { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt sigorta primi (negatif ise İADE/İPTAL zeyilidir).', is_required: true },
   { key: 'para_birimi', label: 'PARA BİRİMİ', type: 'text', extraction_hint: 'Para birimi kodu (TRY, USD, EUR vb).', is_required: true },
-  { key: 'kur', label: 'DÖVİZ KURU', type: 'number', extraction_hint: 'Döviz kuru (sayısal, örn: 1.5, 32.5).', is_required: true }
+  { key: 'kur', label: 'DÖVİZ KURU', type: 'number', extraction_hint: 'Döviz kuru (sayısal, örn: 1.5, 32.5).', is_required: true },
+  { key: 'zeyil_konusu', label: 'ZEYİL KONUSU', type: 'text', extraction_hint: 'Zeyilname/ek belgenin nedeni (örn: "Prim Artışı", "Şoför Değişikliği").', is_required: false },
+  { key: 'zeyil_no', label: 'ZEYİL NO', type: 'text', extraction_hint: 'Zeyil/ek belge numarası (zeyillerde 0 olamaz).', is_required: false }
 ];
 
 // --- 1. ŞABLON EŞLEŞME KONTROLÜ KALDIRILDI - DOĞRUDAN LLM İLE ÇIKARIM ---

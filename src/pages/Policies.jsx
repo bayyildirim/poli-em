@@ -1139,19 +1139,7 @@ export default function Policies() {
           </div>
         <div className="flex gap-2 items-center flex-wrap">
           {selectedIds.size > 0 && (
-            <>
-              <BulkDownloadButton records={allFilteredAndSorted.filter(r => selectedIds.has(r.id))} />
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={handleDeleteSelected}
-                disabled={deletingSelected}
-                className="gap-1.5 h-8 px-2.5 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                {deletingSelected ? `Siliniyor (${selectedIds.size})` : `Sil (${selectedIds.size})`}
-              </Button>
-            </>
+            <BulkDownloadButton records={allFilteredAndSorted.filter(r => selectedIds.has(r.id))} />
           )}
           <Select value={String(pageSize)} onValueChange={(val) => {
             setPageSize(Number(val));
@@ -1193,6 +1181,18 @@ export default function Policies() {
             <Button variant="outline" size="sm" onClick={() => loadData(0, false)}>
               <RefreshCw className="w-4 h-4 mr-2" />
               Yenile
+            </Button>
+          )}
+          {selectedIds.size > 0 && (
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={handleDeleteSelected}
+              disabled={deletingSelected}
+              className="gap-1.5 h-8 px-2.5 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              {deletingSelected ? `Siliniyor (${selectedIds.size})` : `Sil (${selectedIds.size})`}
             </Button>
           )}
         </div>

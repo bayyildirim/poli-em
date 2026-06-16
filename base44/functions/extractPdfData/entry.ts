@@ -415,6 +415,30 @@ Deno.serve(async (req) => {
       extractedData._duplicate_police_no = policeNo;
     }
 
+    // 6.7. ZORUNLU ALAN KONTROLÜ — herhangi bir zorunlu alan çıkarılamadıysa
+    // kaydı "completed" yapma, "pending" (Bekliyor) durumunda bırak ki tamamlansın.
+    const requiredFieldKeys = STANDARD_EXTRACTION_FIELDS.filter(f => f.is_required).map(f => f.key);
+    const isEmptyVal = (v) => v === undefined || v === null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
+    const missingRequired = requiredFieldKeys.filter(k => isEmptyVal(extractedData[k]));
+    if (missingRequired.length > 0) {
+      const missingLabels = STANDARD_EXTRACTION_FIELDS
+        .filter(f => missingRequired.includes(f.key))
+        .map(f => f.label)
+        .join(', ');
+      await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+        extracted_data: extractedData,
+        company_id: companyId,
+        company_name: companyName,
+        policy_type_id: policyTypeId,
+        policy_type_name: policyTypeName,
+        document_type: zeyilResult.document_type,
+        zeyil_type: zeyilResult.zeyil_type,
+        extraction_status: 'pending',
+        extraction_error: `Eksik zorunlu alan(lar): ${missingLabels}`
+      });
+      return Response.json({ success: true, message: `Eksik veri: ${missingLabels}`, missing_fields: missingRequired });
+    }
+
     // 7. Sonuçları kaydet (şablon alanları olmadan)
     const updatePayload = {
       extracted_data: extractedData,

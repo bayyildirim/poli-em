@@ -34,14 +34,14 @@ import BulkDownloadButton from '@/components/policies/BulkDownloadButton';
 import { DEFAULT_COLUMN_GROUPS, DEFAULT_VISIBLE_COLUMNS } from '@/lib/policiesConfig';
 
 const STATUS_CONFIG = {
-  completed: { label: 'Ok', icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
-  processing: { label: 'İşleniyor', icon: Loader2, color: 'text-blue-600', bg: 'bg-blue-100', spin: true },
-  pending: { label: 'Bekliyor', icon: Clock, color: 'text-amber-500', bg: 'bg-amber-100' },
-  pending_type: { label: 'Tür Bek', icon: Clock, color: 'text-purple-500', bg: 'bg-purple-100' },
-  pending_save: { label: 'Kaydedilecek', icon: Clock, color: 'text-teal-600', bg: 'bg-teal-100' },
-  incomplete_data: { label: 'Veri Eksik', icon: AlertCircle, color: 'text-orange-600', bg: 'bg-orange-100' },
-  failed: { label: 'Hatalı', icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-100' },
-  duplicate: { label: 'Mükerrer', icon: AlertCircle, color: 'text-slate-500', bg: 'bg-slate-200' },
+  completed: { label: 'Ok', icon: CheckCircle, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-100 dark:bg-green-500/15' },
+  processing: { label: 'İşleniyor', icon: Loader2, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-100 dark:bg-blue-500/15', spin: true },
+  pending: { label: 'Bekliyor', icon: Clock, color: 'text-amber-500 dark:text-amber-400', bg: 'bg-amber-100 dark:bg-amber-500/15' },
+  pending_type: { label: 'Tür Bek', icon: Clock, color: 'text-purple-500 dark:text-purple-400', bg: 'bg-purple-100 dark:bg-purple-500/15' },
+  pending_save: { label: 'Kaydedilecek', icon: Clock, color: 'text-teal-600 dark:text-teal-400', bg: 'bg-teal-100 dark:bg-teal-500/15' },
+  incomplete_data: { label: 'Veri Eksik', icon: AlertCircle, color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-100 dark:bg-orange-500/15' },
+  failed: { label: 'Hatalı', icon: AlertCircle, color: 'text-red-500 dark:text-red-400', bg: 'bg-red-100 dark:bg-red-500/15' },
+  duplicate: { label: 'Mükerrer', icon: AlertCircle, color: 'text-slate-500 dark:text-slate-400', bg: 'bg-slate-200 dark:bg-slate-500/20' },
 };
 
 export default function Policies() {
@@ -1230,12 +1230,12 @@ export default function Policies() {
       />
 
       {suspiciousZeyilRecords.length > 0 && (
-        <Card className="border border-amber-200 bg-amber-50/60 shadow-sm">
+        <Card className="border border-amber-200 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/10 shadow-sm">
           <CardContent className="p-4">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div>
-                <h2 className="text-sm font-semibold text-amber-900">Şüpheli Poliçe/Zeyil Kayıtları</h2>
-                <p className="text-xs text-amber-700 mt-1">Bu listedekileri tek tek açıp kontrol edebilirsin.</p>
+                <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-300">Şüpheli Poliçe/Zeyil Kayıtları</h2>
+                <p className="text-xs text-amber-700 dark:text-amber-400/80 mt-1">Bu listedekileri tek tek açıp kontrol edebilirsin.</p>
               </div>
               <Button
                 variant={filterAudit === 'suspicious_zeyil' ? 'default' : 'outline'}
@@ -1253,12 +1253,12 @@ export default function Policies() {
                     key={record.id}
                     type="button"
                     onClick={() => fullRecord && setSelectedRecord(fullRecord)}
-                    className="rounded-lg border border-amber-200 bg-white p-3 text-left hover:bg-amber-50 transition-colors"
+                    className="rounded-lg border border-amber-200 dark:border-amber-500/25 bg-card p-3 text-left hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors"
                   >
-                    <div className="text-xs font-semibold text-amber-800">{record.company_name}</div>
-                    <div className="mt-1 text-sm font-medium text-slate-900">{record.file_name}</div>
-                    <div className="mt-1 text-xs text-slate-600">{record.branch_name} • {record.policy_type_name}</div>
-                    <div className="mt-2 text-xs text-slate-700">{record.description}</div>
+                    <div className="text-xs font-semibold text-amber-800 dark:text-amber-300">{record.company_name}</div>
+                    <div className="mt-1 text-sm font-medium text-foreground">{record.file_name}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">{record.branch_name} • {record.policy_type_name}</div>
+                    <div className="mt-2 text-xs text-muted-foreground">{record.description}</div>
                   </button>
                 );
               })}

@@ -75,24 +75,11 @@ function BranchRow({ target, records, isAdmin, onEdit, onDelete }) {
   );
 }
 
-const cardBgMap = {
-  emerald: 'bg-emerald-50/60 dark:bg-emerald-500/10 border-emerald-200/70 dark:border-emerald-500/25',
-  blue: 'bg-blue-50/60 dark:bg-blue-500/10 border-blue-200/70 dark:border-blue-500/25',
-  amber: 'bg-amber-50/60 dark:bg-amber-500/10 border-amber-200/70 dark:border-amber-500/25',
-  red: 'bg-red-50/60 dark:bg-red-500/10 border-red-200/70 dark:border-red-500/25',
-  slate: 'bg-card border-border/60',
-};
-
 export default function TargetGroupCard({ group, records, isAdmin, onEdit, onDelete }) {
   const { title, company_name, main_category, product_code, start_date, end_date, targets } = group;
 
-  // Grubun genel durumu: şubelerin ortalama ilerlemesine göre
-  const avgPct = targets.reduce((s, t) => s + calcTargetProgress(t, records).overallPct, 0) / (targets.length || 1);
-  const groupStatus = getTargetStatus(avgPct, end_date);
-  const cardBg = cardBgMap[groupStatus.color] || 'bg-card border-border/60';
-
   return (
-    <Card className={`border shadow-sm overflow-hidden ${cardBg}`}>
+    <Card className="border border-border/60 shadow-sm bg-card overflow-hidden">
       <div className="px-4 pt-4 pb-3">
         <div className="flex items-center gap-2 mb-2">
           <Target className="w-4 h-4 text-primary shrink-0" />

@@ -420,9 +420,17 @@ Deno.serve(async (req) => {
     const requiredFieldKeys = STANDARD_EXTRACTION_FIELDS.filter(f => f.is_required).map(f => f.key);
     const isEmptyVal = (v) => v === undefined || v === null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
     const missingRequired = requiredFieldKeys.filter(k => isEmptyVal(extractedData[k]));
-    // NOT: Plaka ve Zeyil No artık zorunlu değil. LLM bunları PDF'den çıkaramadığında
-    // (örn. plaka okunamadı) kayıt sonsuza dek "Bekliyor"da kalıyordu. Çekirdek alanlar
-    // doluysa kayıt tamamlanır; plaka/zeyil_no eksik kalabilir ve sonradan elle eklenebilir.
+    // KOŞULLU ZORUNLU ALANLAR:
+    // - Plaka: yalnızca araç poliçelerinde (Trafik, Kasko, İMM, Koltuk vb.) zorunlu
+    // - Zeyil No: yalnızca belge "Zeyil" ise zorunlu
+    const typeNorm = normalizeText(policyTypeName || '');
+    const isVehiclePolicy = ['trafik', 'kasko', 'imm', 'koltuk', 'arac', 'motorlutasit', 'zmms'].some(k => typeNorm.includes(k));
+    if (isVehiclePolicy && isEmptyVal(extractedData.plaka) && !missingRequired.includes('plaka')) {
+      missingRequired.push('plaka');
+    }
+    if (zeyilResult.document_type === 'Zeyil' && isEmptyVal(extractedData.zeyil_no) && !missingRequired.includes('zeyil_no')) {
+      missingRequired.push('zeyil_no');
+    }
     // Kayıt seviyesindeki zorunlu alanlar (Şirket, Ana Tür, Belge Türü) da eksikse Bekliyor'da kalsın
     const missingLabelsExtra = [];
     if (isEmptyVal(companyId)) missingLabelsExtra.push('ŞİRKET');

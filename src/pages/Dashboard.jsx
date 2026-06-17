@@ -1005,7 +1005,7 @@ export default function Dashboard() {
       {/* KPI Cards */}
       {showTotals && (
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 md:gap-4">
-        <Card className="border-0 shadow-sm overflow-hidden">
+        <Card className="border border-border shadow-sm overflow-hidden">
           <CardContent className="p-3 md:p-5 relative">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-blue-600" />
             <div className="flex items-start justify-between pt-1">
@@ -1020,7 +1020,7 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm overflow-hidden">
+        <Card className="border border-border shadow-sm overflow-hidden">
           <CardContent className="p-3 md:p-5 relative">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-indigo-500" />
             <div className="flex items-start justify-between pt-1">
@@ -1037,7 +1037,7 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm overflow-hidden">
+        <Card className="border border-border shadow-sm overflow-hidden">
           <CardContent className="p-3 md:p-5 relative">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-400 to-green-500" />
             <div className="flex items-start justify-between pt-1">
@@ -1052,7 +1052,7 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm overflow-hidden">
+        <Card className="border border-border shadow-sm overflow-hidden">
           <CardContent className="p-3 md:p-5 relative">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-400 to-orange-500" />
             <div className="flex items-start justify-between pt-1">
@@ -1067,7 +1067,7 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm overflow-hidden">
+        <Card className="border border-border shadow-sm overflow-hidden">
           <CardContent className="p-3 md:p-5 relative">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-rose-400 to-red-500" />
             <div className="flex items-start justify-between pt-1">
@@ -1114,7 +1114,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-4 md:gap-6">
         {/* Branch Production Chart */}
         {showTotals && (
-        <Card className="border-0 shadow-sm">
+        <Card className="border border-border shadow-sm bg-muted/30">
           <CardHeader className="pb-2 gap-3">
             <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Şube Bazlı Üretim</CardTitle>
             <div className="flex flex-wrap gap-2">
@@ -1171,7 +1171,7 @@ export default function Dashboard() {
         )}
 
         {/* Monthly Branch Production Chart */}
-        <Card className="border-0 shadow-sm">
+        <Card className="border border-border shadow-sm bg-muted/30">
           <CardHeader className="pb-2 gap-3">
             <div className="flex flex-row items-center justify-between">
               <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Aylık Şube Üretim Grafiği</CardTitle>
@@ -1331,7 +1331,7 @@ export default function Dashboard() {
         </Card>
 
         {/* Policy Type Chart */}
-        <Card className="border-0 shadow-sm">
+        <Card className="border border-border shadow-sm bg-muted/30">
           <CardHeader className="pb-2 flex items-center justify-between">
             <CardTitle className="text-sm md:text-lg font-bold tracking-tight">
               {selectedBranch === 'all' ? 'Ana Tür Dağılımı' : `Ana Tür - ${branches.find(b => b.id === selectedBranch)?.name}`}
@@ -1377,7 +1377,7 @@ export default function Dashboard() {
 
       {/* Branch Summary Table */}
       {showTotals && (
-      <Card className="border-0 shadow-sm overflow-hidden">
+      <Card className="border border-border shadow-sm bg-muted/30 overflow-hidden">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Şube Detay Tablosu</CardTitle>
         </CardHeader>

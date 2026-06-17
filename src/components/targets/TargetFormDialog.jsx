@@ -36,6 +36,7 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
   // Sadece "ŞUBE" geçen veya "TSY" ile başlayan şubeler
   const eligibleBranches = (branches || []).filter(b => {
     const n = (b.name || '').toLocaleUpperCase('tr-TR');
+    if (n.includes('EĞİTİM')) return false;
     return n.includes('ŞUBE') || n.startsWith('TSY');
   });
 

@@ -55,9 +55,9 @@ function BranchCell({ data, quotaNum, hideNumbers, formatPrim, branchName }) {
             </div>
           </div>
         </TooltipTrigger>
-        <TooltipContent side="top" className="max-w-xs text-xs bg-black text-white border-black">
+        <TooltipContent side="top" className="max-w-xs text-xs bg-popover text-popover-foreground border-border shadow-lg">
           <div className="space-y-0.5 py-0.5">
-            <div className="font-bold pb-0.5">{branchName}</div>
+            <div className="font-bold pb-0.5 text-foreground">{branchName}</div>
             <div className="flex justify-between gap-3"><span className="text-muted-foreground">Trafik Oranı:</span><span className="font-bold">%{data.trafikOran.toFixed(1)}</span></div>
             <div className="flex justify-between gap-3"><span className="text-muted-foreground">Trafik Primi:</span><span className="font-bold">{formatPrim(data.trafikPrim)}</span></div>
             <div className="flex justify-between gap-3"><span className="text-muted-foreground">Toplam Prim:</span><span className="font-bold">{formatPrim(data.totalPrim)}</span></div>

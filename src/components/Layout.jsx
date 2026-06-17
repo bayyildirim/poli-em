@@ -97,7 +97,7 @@ export default function Layout() {
     : [];
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden">
+    <div className="flex h-screen bg-transparent overflow-hidden">
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
@@ -186,7 +186,7 @@ export default function Layout() {
         <GlobalHeader />
 
         {/* Desktop Top bar */}
-        <header className="hidden md:flex items-center gap-3 px-4 py-3 bg-card border-b border-border lg:justify-end">
+        <header className="hidden md:flex items-center gap-3 px-4 py-3 bg-card/40 backdrop-blur-md border-b border-white/10 lg:justify-end">
           <Button
             variant="ghost"
             size="icon"

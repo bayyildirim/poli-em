@@ -42,33 +42,62 @@
   }
 
   .dark {
-    --background: 222 47% 8%;
+    --background: 222 60% 5%;
     --foreground: 210 40% 96%;
-    --card: 222 47% 11%;
+    --card: 220 45% 12%;
     --card-foreground: 210 40% 96%;
-    --popover: 222 47% 11%;
+    --popover: 220 48% 10%;
     --popover-foreground: 210 40% 96%;
-    --primary: 221 83% 60%;
+    --primary: 217 91% 60%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 222 40% 18%;
+    --secondary: 220 40% 16%;
     --secondary-foreground: 210 40% 96%;
-    --muted: 222 40% 18%;
-    --muted-foreground: 215 20% 60%;
-    --accent: 222 40% 22%;
-    --accent-foreground: 221 83% 70%;
-    --destructive: 0 62% 40%;
+    --muted: 220 38% 16%;
+    --muted-foreground: 215 25% 65%;
+    --accent: 217 60% 20%;
+    --accent-foreground: 217 91% 75%;
+    --destructive: 0 62% 45%;
     --destructive-foreground: 0 0% 98%;
-    --border: 222 40% 18%;
-    --input: 222 40% 18%;
-    --ring: 221 83% 60%;
-    --sidebar-background: 222 47% 6%;
-    --sidebar-foreground: 215 20% 75%;
-    --sidebar-primary: 221 83% 60%;
+    --border: 217 40% 22%;
+    --input: 220 40% 18%;
+    --ring: 217 91% 60%;
+    --sidebar-background: 222 55% 7%;
+    --sidebar-foreground: 215 25% 78%;
+    --sidebar-primary: 217 91% 60%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222 40% 14%;
-    --sidebar-accent-foreground: 215 20% 90%;
-    --sidebar-border: 222 40% 14%;
-    --sidebar-ring: 221 83% 60%;
+    --sidebar-accent: 217 50% 16%;
+    --sidebar-accent-foreground: 215 25% 92%;
+    --sidebar-border: 217 40% 18%;
+    --sidebar-ring: 217 91% 60%;
+  }
+}
+
+/* Liquid glass dark theme background */
+.dark body {
+  background-color: #070d1a;
+  background-image:
+    radial-gradient(1200px 600px at 75% -10%, rgba(59, 130, 246, 0.18), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, rgba(37, 99, 235, 0.12), transparent 55%),
+    url('https://media.base44.com/images/public/69c2ce2cf8e636f77b0b3d3d/be21b7632_generated_image.png');
+  background-size: cover, cover, cover;
+  background-position: center, center, center;
+  background-attachment: fixed;
+}
+
+@layer components {
+  /* Frosted glass surfaces — applied to cards/panels automatically in dark mode */
+  .dark .bg-card {
+    background-color: rgba(20, 30, 54, 0.55) !important;
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  }
+  .dark .bg-sidebar {
+    background-color: rgba(11, 18, 36, 0.7) !important;
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
   }
 }
 

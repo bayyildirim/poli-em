@@ -372,6 +372,7 @@ export default function Policies() {
     setProcessingIds(prev => new Set([...prev, ...ids]));
     try {
       await base44.functions.invoke('queuePolicyReruns', { record_ids: ids, force_requeue_pending: true });
+      base44.functions.invoke('processPendingQueue', {}).catch(() => {});
       const pendingCount = incompleteRecords.filter(r => r.extraction_status === 'pending').length;
       const incompleteDoneCount = incompleteRecords.length - pendingCount;
       toast.success(`${incompleteRecords.length} kayıt kuyruğa alındı (${pendingCount} bekleyen + ${incompleteDoneCount} eksik)`);
@@ -424,7 +425,7 @@ export default function Policies() {
     setProcessingIds(prev => new Set([...prev, ...retryableIds]));
     updateRecordsCache(prev => prev.map(record =>
       retryableIds.includes(record.id)
-        ? { ...record, extraction_status: 'processing', extraction_error: null }
+        ? { ...record, extraction_status: 'pending', extraction_error: null }
         : record
     ));
     setSelectedIds(new Set());
@@ -433,7 +434,9 @@ export default function Policies() {
       await base44.functions.invoke('queuePolicyReruns', {
         record_ids: retryableIds
       });
-      toast.success(`${retryableRecords.length} kayıt arka planda yeniden başlatıldı`);
+      // Kuyruğu hemen tetikle — 5 dakikalık otomasyonu beklemeden işlenmeye başlasın
+      base44.functions.invoke('processPendingQueue', {}).catch(() => {});
+      toast.success(`${retryableRecords.length} kayıt kuyruğa alındı, işleniyor`);
       await wait(1500);
       await loadData();
     } catch (e) {

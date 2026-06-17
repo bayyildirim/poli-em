@@ -242,6 +242,14 @@ export default function QuotaMatrix() {
               {branches
                 .filter(b => !allowedBranchIds || allowedBranchIds.has(b.id))
                 .filter(b => canSeeAdminBranches || !hiddenBranchIds.has(b.id))
+                .sort((a, b) => {
+                  const na = (a.name || '').toLocaleUpperCase('tr-TR');
+                  const nb = (b.name || '').toLocaleUpperCase('tr-TR');
+                  const sa = na.includes('ŞUBE') ? 0 : 1;
+                  const sb = nb.includes('ŞUBE') ? 0 : 1;
+                  if (sa !== sb) return sa - sb;
+                  return na.localeCompare(nb, 'tr');
+                })
                 .map(b => {
                   const checked = selectedBranches.includes(b.id);
                   return (

@@ -28,7 +28,7 @@ function BranchRow({ target, records, isAdmin, onEdit, onDelete }) {
   const status = getTargetStatus(prog.overallPct, target.end_date);
 
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5 border-t-2 border-slate-300 dark:border-slate-600 hover:bg-muted/30 transition-colors">
+    <div className="flex items-center gap-3 px-4 py-2.5 border-t-2 border-slate-400 dark:border-slate-500 hover:bg-muted/30 transition-colors">
       <div className="w-32 shrink-0 min-w-0">
         <p className="text-sm font-semibold text-foreground truncate">{target.branch_name}</p>
         <Badge className={`${badgeMap[status.color]} text-[10px] px-1.5 py-0 mt-0.5 rounded-none`}>{status.label}</Badge>

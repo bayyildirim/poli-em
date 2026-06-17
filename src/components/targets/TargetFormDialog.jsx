@@ -4,12 +4,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { QUICK_RANGES, getQuickRange } from '@/lib/targetUtils';
 import { toast } from 'sonner';
 
 const emptyForm = {
-  branch_id: '', title: '', company_id: '', main_category: '', product_code: '',
+  branch_ids: [], title: '', company_id: '', main_category: '', product_code: '',
   target_count: '', target_premium: '', start_date: '', end_date: '',
   allow_comparison: false, is_active: true,
 };
@@ -23,6 +24,7 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
       setForm({
         ...emptyForm,
         ...editing,
+        branch_ids: editing.branch_id ? [editing.branch_id] : [],
         target_count: editing.target_count || '',
         target_premium: editing.target_premium || '',
       });
@@ -40,13 +42,31 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
     return n.includes('ŞUBE') || n.startsWith('TSY');
   });
 
+  const allSelected = eligibleBranches.length > 0 && form.branch_ids.length === eligibleBranches.length;
+
+  const toggleBranch = (id) => {
+    setForm(prev => ({
+      ...prev,
+      branch_ids: prev.branch_ids.includes(id)
+        ? prev.branch_ids.filter(x => x !== id)
+        : [...prev.branch_ids, id],
+    }));
+  };
+
+  const toggleAll = () => {
+    setForm(prev => ({
+      ...prev,
+      branch_ids: allSelected ? [] : eligibleBranches.map(b => b.id),
+    }));
+  };
+
   const applyQuick = (key) => {
     const r = getQuickRange(key);
     if (r) setForm(prev => ({ ...prev, start_date: r.start, end_date: r.end }));
   };
 
   const handleSave = async () => {
-    if (!form.branch_id) return toast.error('Şube seçin');
+    if (!form.branch_ids.length) return toast.error('En az bir şube seçin');
     if (!form.start_date || !form.end_date) return toast.error('Tarih aralığı seçin');
     if (!form.target_count && !form.target_premium) return toast.error('En az bir hedef (adet veya prim) girin');
 
@@ -67,10 +87,8 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
       created_by_email: editing?.created_by_email || currentUserEmail,
     };
 
-    // "Tümü" seçilirse uygun her şube için ayrı hedef oluştur
-    const targetBranches = form.branch_id === '__all__'
-      ? eligibleBranches
-      : eligibleBranches.filter(b => b.id === form.branch_id);
+    // Seçilen her şube için ayrı hedef oluştur
+    const targetBranches = eligibleBranches.filter(b => form.branch_ids.includes(b.id));
 
     for (const branch of targetBranches) {
       await onSave({ ...common, branch_id: branch.id, branch_name: branch.name || '' }, editing?.id);
@@ -88,14 +106,28 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
 
         <div className="space-y-4 py-2">
           <div>
-            <Label className="text-xs mb-1.5 block">Şube <span className="text-red-500">*</span></Label>
-            <Select value={form.branch_id} onValueChange={(v) => set('branch_id', v)}>
-              <SelectTrigger><SelectValue placeholder="Şube seçin" /></SelectTrigger>
-              <SelectContent>
-                {!editing && <SelectItem value="__all__">Tümü (Şube + TSY)</SelectItem>}
-                {eligibleBranches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <Label className="text-xs mb-1.5 block">
+              Şube <span className="text-red-500">*</span>
+              {form.branch_ids.length > 0 && <span className="ml-1 text-muted-foreground font-normal">({form.branch_ids.length} seçili)</span>}
+            </Label>
+            <div className="border rounded-md max-h-44 overflow-y-auto divide-y">
+              {!editing && (
+                <label className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-muted/50 font-medium">
+                  <Checkbox checked={allSelected} onCheckedChange={toggleAll} />
+                  <span>Tümü (Şube + TSY)</span>
+                </label>
+              )}
+              {eligibleBranches.map(b => (
+                <label key={b.id} className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-muted/50">
+                  <Checkbox
+                    checked={form.branch_ids.includes(b.id)}
+                    onCheckedChange={() => toggleBranch(b.id)}
+                    disabled={editing && !form.branch_ids.includes(b.id)}
+                  />
+                  <span>{b.name}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
           <div>

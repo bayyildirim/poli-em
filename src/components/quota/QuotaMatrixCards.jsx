@@ -48,10 +48,10 @@ function BranchCell({ data, quotaNum, hideNumbers, formatPrim, branchName }) {
       <Tooltip>
         <TooltipTrigger asChild>
           <div className={`flex flex-col items-center justify-center rounded-md border border-border/40 ${bg} py-1 min-h-[34px] cursor-default`}>
-            <span className="text-[9px] font-semibold text-muted-foreground truncate w-full text-center px-0.5">{abbrev(branchName)}</span>
+            <span className="text-[9px] font-bold text-foreground/80 truncate w-full text-center px-0.5">{abbrev(branchName)}</span>
             <div className="flex items-baseline gap-[2px] leading-none">
               <span className="text-[13px] font-bold tabular-nums text-foreground">{hideNumbers ? '••' : data.trafikOran.toFixed(1)}</span>
-              <span className="text-[8px] text-muted-foreground tabular-nums">{hideNumbers ? '' : `(${data.trafikCount})`}</span>
+              <span className="text-[8px] text-foreground/60 tabular-nums">{hideNumbers ? '' : `(${data.trafikCount})`}</span>
             </div>
           </div>
         </TooltipTrigger>

@@ -14,7 +14,7 @@ const withRetry = async (op, maxAttempts = 5) => {
   throw lastErr;
 };
 
-const MAX_CONCURRENT = 6;
+const MAX_CONCURRENT = 3;
 
 // Bekleyen (pending) kayıtları, kapasite kadar doğrudan işleme alır.
 // Her 5 dakikada bir otomasyon ile çalışır; entity-automation tetiklenmese bile

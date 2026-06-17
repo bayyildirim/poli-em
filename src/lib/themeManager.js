@@ -1,0 +1,243 @@
+import { base44 } from '@/api/base44Client';
+
+// Hazır tema setleri — her biri ana vurgu rengi (primary/accent) + arka plan tonu içerir.
+// Değerler HSL "H S% L%" formatında (Tailwind token uyumlu).
+export const THEME_PRESETS = {
+  purple: {
+    label: 'Mor Glassmorphism',
+    swatch: '#a855f7',
+    vars: {
+      '--background': '250 45% 8%',
+      '--card': '255 40% 16%',
+      '--popover': '255 42% 13%',
+      '--primary': '270 91% 65%',
+      '--secondary': '255 35% 22%',
+      '--muted': '255 32% 22%',
+      '--accent': '280 60% 30%',
+      '--accent-foreground': '280 90% 85%',
+      '--border': '265 40% 32%',
+      '--input': '255 35% 24%',
+      '--ring': '270 91% 65%',
+      '--sidebar-background': '252 48% 10%',
+      '--sidebar-primary': '270 91% 65%',
+      '--sidebar-accent': '280 50% 26%',
+      '--sidebar-ring': '270 91% 65%',
+    },
+    body: {
+      color: '#0f0a1f',
+      glow1: 'rgba(168, 85, 247, 0.28)',
+      glow2: 'rgba(236, 72, 153, 0.18)',
+      glow3: 'rgba(99, 102, 241, 0.12)',
+      cardBg: 'rgba(40, 28, 72, 0.5)',
+      cardBorder: 'rgba(168, 85, 247, 0.22)',
+      cardShadow: 'rgba(124, 58, 237, 0.22)',
+      sidebarBg: 'rgba(20, 14, 40, 0.72)',
+      sidebarBorder: 'rgba(168, 85, 247, 0.18)',
+    },
+  },
+  navy: {
+    label: 'Lacivert',
+    swatch: '#3b82f6',
+    vars: {
+      '--background': '222 47% 11%',
+      '--card': '220 42% 18%',
+      '--popover': '220 44% 15%',
+      '--primary': '217 91% 64%',
+      '--secondary': '220 38% 24%',
+      '--muted': '220 36% 24%',
+      '--accent': '217 55% 30%',
+      '--accent-foreground': '217 91% 82%',
+      '--border': '217 35% 28%',
+      '--input': '220 38% 26%',
+      '--ring': '217 91% 64%',
+      '--sidebar-background': '222 50% 9%',
+      '--sidebar-primary': '217 91% 64%',
+      '--sidebar-accent': '217 48% 26%',
+      '--sidebar-ring': '217 91% 64%',
+    },
+    body: {
+      color: '#0b1430',
+      glow1: 'rgba(96, 165, 250, 0.24)',
+      glow2: 'rgba(59, 130, 246, 0.16)',
+      glow3: 'rgba(37, 99, 235, 0.10)',
+      cardBg: 'rgba(28, 42, 84, 0.5)',
+      cardBorder: 'rgba(96, 165, 250, 0.18)',
+      cardShadow: 'rgba(37, 99, 235, 0.22)',
+      sidebarBg: 'rgba(12, 22, 52, 0.72)',
+      sidebarBorder: 'rgba(96, 165, 250, 0.16)',
+    },
+  },
+  emerald: {
+    label: 'Zümrüt Yeşili',
+    swatch: '#10b981',
+    vars: {
+      '--background': '170 40% 7%',
+      '--card': '168 35% 15%',
+      '--popover': '168 38% 12%',
+      '--primary': '160 84% 45%',
+      '--secondary': '168 30% 20%',
+      '--muted': '168 28% 20%',
+      '--accent': '160 50% 26%',
+      '--accent-foreground': '155 80% 82%',
+      '--border': '165 35% 28%',
+      '--input': '168 30% 22%',
+      '--ring': '160 84% 45%',
+      '--sidebar-background': '170 44% 8%',
+      '--sidebar-primary': '160 84% 45%',
+      '--sidebar-accent': '160 45% 22%',
+      '--sidebar-ring': '160 84% 45%',
+    },
+    body: {
+      color: '#06160f',
+      glow1: 'rgba(16, 185, 129, 0.24)',
+      glow2: 'rgba(5, 150, 105, 0.16)',
+      glow3: 'rgba(45, 212, 191, 0.10)',
+      cardBg: 'rgba(20, 56, 44, 0.5)',
+      cardBorder: 'rgba(16, 185, 129, 0.2)',
+      cardShadow: 'rgba(5, 150, 105, 0.22)',
+      sidebarBg: 'rgba(8, 32, 24, 0.72)',
+      sidebarBorder: 'rgba(16, 185, 129, 0.16)',
+    },
+  },
+  rose: {
+    label: 'Gül Pembe',
+    swatch: '#f43f5e',
+    vars: {
+      '--background': '340 40% 8%',
+      '--card': '340 35% 16%',
+      '--popover': '340 38% 13%',
+      '--primary': '345 85% 60%',
+      '--secondary': '340 32% 22%',
+      '--muted': '340 30% 22%',
+      '--accent': '345 55% 28%',
+      '--accent-foreground': '345 90% 85%',
+      '--border': '342 38% 30%',
+      '--input': '340 32% 24%',
+      '--ring': '345 85% 60%',
+      '--sidebar-background': '342 44% 9%',
+      '--sidebar-primary': '345 85% 60%',
+      '--sidebar-accent': '345 50% 24%',
+      '--sidebar-ring': '345 85% 60%',
+    },
+    body: {
+      color: '#1a0710',
+      glow1: 'rgba(244, 63, 94, 0.26)',
+      glow2: 'rgba(236, 72, 153, 0.16)',
+      glow3: 'rgba(251, 113, 133, 0.10)',
+      cardBg: 'rgba(64, 24, 40, 0.5)',
+      cardBorder: 'rgba(244, 63, 94, 0.2)',
+      cardShadow: 'rgba(244, 63, 94, 0.2)',
+      sidebarBg: 'rgba(36, 12, 22, 0.72)',
+      sidebarBorder: 'rgba(244, 63, 94, 0.16)',
+    },
+  },
+  amber: {
+    label: 'Altın / Amber',
+    swatch: '#f59e0b',
+    vars: {
+      '--background': '30 35% 8%',
+      '--card': '28 30% 16%',
+      '--popover': '28 33% 13%',
+      '--primary': '38 92% 55%',
+      '--secondary': '28 28% 22%',
+      '--muted': '28 26% 22%',
+      '--accent': '35 55% 28%',
+      '--accent-foreground': '40 90% 82%',
+      '--border': '30 33% 30%',
+      '--input': '28 28% 24%',
+      '--ring': '38 92% 55%',
+      '--sidebar-background': '30 40% 9%',
+      '--sidebar-primary': '38 92% 55%',
+      '--sidebar-accent': '35 50% 24%',
+      '--sidebar-ring': '38 92% 55%',
+    },
+    body: {
+      color: '#16100494',
+      glow1: 'rgba(245, 158, 11, 0.24)',
+      glow2: 'rgba(217, 119, 6, 0.16)',
+      glow3: 'rgba(251, 191, 36, 0.10)',
+      cardBg: 'rgba(60, 44, 20, 0.5)',
+      cardBorder: 'rgba(245, 158, 11, 0.2)',
+      cardShadow: 'rgba(217, 119, 6, 0.2)',
+      sidebarBg: 'rgba(34, 24, 8, 0.72)',
+      sidebarBorder: 'rgba(245, 158, 11, 0.16)',
+    },
+  },
+};
+
+const THEME_KEY = 'app_theme_preset';
+let styleEl = null;
+
+// Seçilen temayı DOM'a (CSS değişkenleri + body/cam stilleri) anlık uygular.
+export function applyTheme(presetKey) {
+  const preset = THEME_PRESETS[presetKey] || THEME_PRESETS.purple;
+  const root = document.documentElement;
+  root.classList.add('dark');
+
+  Object.entries(preset.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+
+  const b = preset.body;
+  const css = `
+    .dark body {
+      background-color: ${b.color} !important;
+      background-image:
+        radial-gradient(1200px 600px at 80% -10%, ${b.glow1}, transparent 60%),
+        radial-gradient(900px 500px at 5% 110%, ${b.glow2}, transparent 55%),
+        radial-gradient(800px 500px at 50% 50%, ${b.glow3}, transparent 60%) !important;
+      background-size: cover, cover, cover !important;
+      background-position: center, center, center !important;
+      background-attachment: fixed !important;
+    }
+    .dark .bg-card {
+      background-color: ${b.cardBg} !important;
+      border: 1px solid ${b.cardBorder} !important;
+      box-shadow: 0 8px 32px ${b.cardShadow} !important;
+    }
+    .dark .bg-sidebar {
+      background-color: ${b.sidebarBg} !important;
+      border-right: 1px solid ${b.sidebarBorder} !important;
+    }
+  `;
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = 'dynamic-theme';
+    document.head.appendChild(styleEl);
+  }
+  styleEl.textContent = css;
+}
+
+// Açılışta kayıtlı temayı yükle (önce localStorage, sonra DB).
+export async function loadSavedTheme() {
+  const local = localStorage.getItem(THEME_KEY);
+  if (local && THEME_PRESETS[local]) {
+    applyTheme(local);
+  }
+  try {
+    const rows = await base44.entities.AppSettings.filter({ key: THEME_KEY });
+    const saved = rows?.[0]?.value;
+    if (saved && THEME_PRESETS[saved]) {
+      localStorage.setItem(THEME_KEY, saved);
+      applyTheme(saved);
+      return saved;
+    }
+  } catch (_) {}
+  return local && THEME_PRESETS[local] ? local : 'purple';
+}
+
+// Temayı hem DB'ye hem localStorage'a kaydet ve anında uygula.
+export async function saveTheme(presetKey) {
+  applyTheme(presetKey);
+  localStorage.setItem(THEME_KEY, presetKey);
+  try {
+    const rows = await base44.entities.AppSettings.filter({ key: THEME_KEY });
+    if (rows?.[0]) {
+      await base44.entities.AppSettings.update(rows[0].id, { value: presetKey });
+    } else {
+      await base44.entities.AppSettings.create({ key: THEME_KEY, value: presetKey });
+    }
+  } catch (_) {}
+}
+
+export function getCurrentTheme() {
+  return localStorage.getItem(THEME_KEY) || 'purple';
+}

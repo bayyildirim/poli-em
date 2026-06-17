@@ -27,7 +27,8 @@ import {
   Shield,
   Wrench,
   Copy,
-  Upload
+  Upload,
+  Palette
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -62,6 +63,7 @@ const navItems = [
   { to: '/watcher', label: 'Klasör İzleme', icon: FolderOpen, roles: ['admin'] },
   { to: '/users', label: 'Kullanıcılar', icon: ShieldCheck, roles: ['admin'] },
   { to: '/maintenance', label: 'Bakım', icon: Wrench, roles: ['admin'] },
+  { to: '/theme-settings', label: 'Tema Ayarları', icon: Palette, roles: ['admin'] },
 ];
 
 export default function Layout() {

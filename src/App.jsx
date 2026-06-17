@@ -25,6 +25,7 @@ import QuotaMatrix from './pages/QuotaMatrix';
 import QuotaAlerts from './pages/QuotaAlerts';
 
 import Maintenance from './pages/Maintenance';
+import ThemeSettings from './pages/ThemeSettings';
 import Duplicates from './pages/Duplicates';
 import MonthlyReports from './pages/MonthlyReports';
 
@@ -68,6 +69,7 @@ const AuthenticatedApp = () => {
           <Route path="/quota-alerts" element={<QuotaAlerts />} />
           
           <Route path="/maintenance" element={<Maintenance />} />
+          <Route path="/theme-settings" element={<ThemeSettings />} />
           <Route path="/duplicates" element={<Duplicates />} />
         </Route>
         <Route path="/quota-widget" element={<QuotaWidget />} />

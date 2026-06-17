@@ -284,6 +284,26 @@ export function applyTheme(presetKey) {
           radial-gradient(800px 500px at 50% 50%, ${b.glow3}, transparent 60%) !important;
         background-attachment: fixed !important;
       }
+      /* Açık temada koyu-tema için yazılmış soluk gri yazıları okunur koyu tonlara çevir.
+         Sidebar koyu kaldığı için onun içindeki yazılara dokunma. */
+      :root:not(.dark) :not(.bg-sidebar):not([class*="sidebar"]) > .text-white,
+      :root:not(.dark) .text-slate-100,
+      :root:not(.dark) .text-slate-200,
+      :root:not(.dark) .text-slate-300 {
+        color: #1e293b !important;
+      }
+      :root:not(.dark) .text-slate-400,
+      :root:not(.dark) .text-slate-500 {
+        color: #64748b !important;
+      }
+      /* Açık zeminde beyaz üstü açık çizgiler görünmez — koyulaştır */
+      :root:not(.dark) .border-white\\/10,
+      :root:not(.dark) .border-white\\/5 {
+        border-color: rgba(15, 23, 42, 0.10) !important;
+      }
+      :root:not(.dark) .bg-white\\/5 {
+        background-color: rgba(15, 23, 42, 0.04) !important;
+      }
     `;
   } else {
     // Koyu cam tema

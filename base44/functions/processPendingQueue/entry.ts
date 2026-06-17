@@ -58,15 +58,8 @@ Deno.serve(async (req) => {
       await wait(200);
     }
 
-    const pending = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, 'created_date', capacity * 2));
-    const toProcess = pending.filter(r => r.file_url).slice(0, capacity);
-
-    if (toProcess.length === 0) {
-      return Response.json({ success: true, message: 'Bekleyen kayıt yok', queued: 0, saved: savedCount });
-    }
-
-    // Tüm kayıtları PARALEL işle — biri bitmeden diğeri başlasın (gerçek eşzamanlılık).
-    const results = await Promise.all(toProcess.map(async (record) => {
+    // Tek bir kaydı baştan sona işleyen yardımcı.
+    const processOne = async (record) => {
       try {
         await withRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
           extraction_status: 'processing',
@@ -82,7 +75,7 @@ Deno.serve(async (req) => {
         return { id: record.id, status: 'processed' };
       } catch (e) {
         // 403/yetki ya da geçici hata: kaydı "failed" yapma, "pending"e geri al ki
-        // bir sonraki tetiklemede tekrar denensin (kayıt kaybolmasın).
+        // tekrar denensin (kayıt kaybolmasın).
         const msg = String(e?.message || '').toLowerCase();
         const isAuthOrTransient = e?.status === 403 || e?.status === 429 || e?.status === 502 ||
           msg.includes('403') || msg.includes('rate limit') || msg.includes('429') || msg.includes('502');
@@ -92,18 +85,35 @@ Deno.serve(async (req) => {
         }).catch(() => {});
         return { id: record.id, error: e.message };
       }
-    }));
+    };
 
-    // Bu turdan sonra hâlâ bekleyen kayıt var mı? Varsa kuyruğu HEMEN tekrar tetikle
-    // (5 dakikalık otomasyonu beklemeden zincirleme devam etsin).
-    const remaining = await base44.asServiceRole.entities.PolicyRecord
-      .filter({ extraction_status: 'pending' }, 'created_date', 1)
-      .catch(() => []);
-    if ((remaining || []).length > 0) {
-      base44.functions.invoke('processPendingQueue', {
-        internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
-      }).catch(() => {});
-    }
+    // İşlenen poliçe numaralarını takip et — eşzamanlı kuyruk tetiklemelerinde
+    // aynı kaydı iki kez almamak için.
+    const taken = new Set();
+    const results = [];
+    let slotsAvailable = capacity;
+
+    // Kayan pencere (sliding window): her zaman MAX_CONCURRENT kadar kayıt
+    // eşzamanlı işlensin. Biri biter bitmez yenisi alınır; hep dolu kalır.
+    const pullNext = async () => {
+      const batch = await withRetry(() =>
+        base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, 'created_date', 20)
+      ).catch(() => []);
+      return (batch || []).find(r => r.file_url && !taken.has(r.id)) || null;
+    };
+
+    const runner = async () => {
+      while (true) {
+        const next = await pullNext();
+        if (!next) break;
+        taken.add(next.id);
+        const res = await processOne(next);
+        results.push(res);
+      }
+    };
+
+    // capacity kadar paralel "runner" başlat; her biri bir slot temsil eder.
+    await Promise.all(Array.from({ length: Math.max(1, slotsAvailable) }, () => runner()));
 
     return Response.json({ success: true, active_processing: activeProcessing, processed: results.length, saved: savedCount, results });
   } catch (error) {

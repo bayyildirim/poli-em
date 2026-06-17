@@ -101,7 +101,7 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
             </Button>
           </div>
         </div>
-        <p className="text-xs md:text-sm text-amber-700 mb-3">
+        <p className="text-xs md:text-sm text-amber-700 dark:text-amber-400/80 mb-3">
           Aşağıdaki dosyalar farklı isimde olsa da aynı poliçe numarasına sahip başka bir kayıtla eşleşiyor.
           Kontrol edip mükerrer olduğundan eminseniz silebilirsiniz.
         </p>
@@ -109,7 +109,7 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
           {pending.map((r) => {
             const original = findOriginal(r);
             return (
-            <div key={r.id} className="bg-white rounded-lg px-3 py-2 border border-amber-200">
+            <div key={r.id} className="bg-card rounded-lg px-3 py-2 border border-amber-200 dark:border-amber-500/25">
               <div className="flex items-center gap-2">
                 <Checkbox
                   checked={selectedIds.has(r.id)}
@@ -117,8 +117,8 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
                   className="shrink-0"
                 />
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-slate-800 truncate" title={r.file_name}>{r.file_name}</div>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-sm font-medium text-foreground truncate" title={r.file_name}>{r.file_name}</div>
+                  <div className="text-xs text-muted-foreground">
                     {r.branch_name} • Poliçe No: <span className="font-semibold">{r.extracted_data?._duplicate_police_no || r.extracted_data?.police_no || '-'}</span>
                   </div>
                 </div>
@@ -134,19 +134,19 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
                   <Trash2 className="w-4 h-4" />
                 </Button>
               </div>
-              <div className="mt-1.5 pt-1.5 border-t border-dashed border-amber-200 flex items-center gap-2 text-xs">
-                <span className="text-slate-400 shrink-0">↳ Aynısı:</span>
+              <div className="mt-1.5 pt-1.5 border-t border-dashed border-amber-200 dark:border-amber-500/25 flex items-center gap-2 text-xs">
+                <span className="text-muted-foreground shrink-0">↳ Aynısı:</span>
                 {original ? (
                   <button
                     onClick={() => onView(original)}
-                    className="flex items-center gap-1.5 min-w-0 text-left text-blue-600 hover:underline"
+                    className="flex items-center gap-1.5 min-w-0 text-left text-blue-600 dark:text-blue-400 hover:underline"
                     title={original.file_name}
                   >
                     <span className="font-medium truncate">{original.file_name}</span>
-                    <span className="text-slate-400 shrink-0">({original.branch_name})</span>
+                    <span className="text-muted-foreground shrink-0">({original.branch_name})</span>
                   </button>
                 ) : (
-                  <span className="text-slate-400 italic">Eşleşen kayıt bulunamadı (silinmiş olabilir)</span>
+                  <span className="text-muted-foreground italic">Eşleşen kayıt bulunamadı (silinmiş olabilir)</span>
                 )}
               </div>
             </div>

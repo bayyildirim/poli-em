@@ -26,8 +26,8 @@ Deno.serve(async (req) => {
     // Otomasyon (no auth) veya admin tarafından çağrılabilir
     const processing = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 20));
 
-    // Takılı processing kayıtları (2 dk+) tekrar pending'e çevir, böylece kapasite serbest kalır
-    const staleCutoff = Date.now() - 2 * 60 * 1000;
+    // Takılı processing kayıtları (90 sn+) tekrar pending'e çevir, böylece kapasite serbest kalır
+    const staleCutoff = Date.now() - 90 * 1000;
     let activeProcessing = 0;
     for (const p of processing) {
       const updatedAt = new Date(p.updated_date || p.created_date || 0).getTime();
@@ -43,6 +43,15 @@ Deno.serve(async (req) => {
 
     const capacity = MAX_CONCURRENT - activeProcessing;
     if (capacity <= 0) {
+      // Kapasite dolu ama hâlâ bekleyen varsa, kısa süre sonra tekrar tetikle ki
+      // slotlar boşaldıkça (stale temizliği / tamamlanma) devam etsin.
+      const pendingNow = await base44.asServiceRole.entities.PolicyRecord
+        .filter({ extraction_status: 'pending' }, 'created_date', 1).catch(() => []);
+      if ((pendingNow || []).length > 0) {
+        wait(15000).then(() => base44.functions.invoke('processPendingQueue', {
+          internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
+        })).catch(() => {});
+      }
       return Response.json({ success: true, message: 'Kapasite dolu', active_processing: activeProcessing, queued: 0 });
     }
 
@@ -65,7 +74,7 @@ Deno.serve(async (req) => {
           extraction_status: 'processing',
           extraction_error: null
         }));
-        await withRetry(() => base44.functions.invoke('extractPdfData', {
+        await withRetry(() => base44.asServiceRole.functions.invoke('extractPdfData', {
           record_id: record.id,
           file_url: record.file_url,
           policy_type_id: record.policy_type_id,

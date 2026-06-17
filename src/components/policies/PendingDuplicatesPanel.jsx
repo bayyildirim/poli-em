@@ -78,15 +78,15 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
   };
 
   return (
-    <Card className="border-2 border-amber-300 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-500/10 shadow-sm">
+    <Card className="border-2 border-border bg-muted/40 shadow-sm">
       <CardContent className="p-4 md:p-5">
         <div className="flex items-center gap-2 mb-3 flex-wrap">
-          <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
-          <h2 className="text-sm md:text-base font-bold text-amber-800 dark:text-amber-300 flex-1">
+          <AlertTriangle className="w-5 h-5 text-muted-foreground shrink-0" />
+          <h2 className="text-sm md:text-base font-bold text-foreground flex-1">
             {pending.length} Olası Mükerrer Kayıt — Onayınız Bekleniyor
           </h2>
           <div className="flex items-center gap-2">
-            <label className="flex items-center gap-1.5 text-xs text-amber-800 dark:text-amber-300 cursor-pointer">
+            <label className="flex items-center gap-1.5 text-xs text-foreground cursor-pointer">
               <Checkbox checked={allSelected} onCheckedChange={toggleAll} />
               Tümünü Seç
             </label>
@@ -101,7 +101,7 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
             </Button>
           </div>
         </div>
-        <p className="text-xs md:text-sm text-amber-700 dark:text-amber-400/80 mb-3">
+        <p className="text-xs md:text-sm text-muted-foreground mb-3">
           Aşağıdaki dosyalar farklı isimde olsa da aynı poliçe numarasına sahip başka bir kayıtla eşleşiyor.
           Kontrol edip mükerrer olduğundan eminseniz silebilirsiniz.
         </p>
@@ -109,7 +109,7 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
           {pending.map((r) => {
             const original = findOriginal(r);
             return (
-            <div key={r.id} className="bg-amber-50 dark:bg-amber-500/5 rounded-lg px-3 py-2 border border-amber-200 dark:border-amber-500/25">
+            <div key={r.id} className="bg-card rounded-lg px-3 py-2 border border-border">
               <div className="flex items-center gap-2">
                 <Checkbox
                   checked={selectedIds.has(r.id)}
@@ -134,7 +134,7 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
                   <Trash2 className="w-4 h-4" />
                 </Button>
               </div>
-              <div className="mt-1.5 pt-1.5 border-t border-dashed border-amber-200 dark:border-amber-500/25 flex items-center gap-2 text-xs">
+              <div className="mt-1.5 pt-1.5 border-t border-dashed border-border flex items-center gap-2 text-xs">
                 <span className="text-muted-foreground shrink-0">↳ Aynısı:</span>
                 {original ? (
                   <button

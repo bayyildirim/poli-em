@@ -1220,7 +1220,7 @@ export default function Policies() {
       )}
 
       <PendingDuplicatesPanel
-        records={records}
+        records={allowedBranchIds ? records.filter(r => allowedBranchIds.has(r.branch_id)) : records}
         onView={setSelectedRecord}
         onDelete={async (rec) => {
           await base44.entities.PolicyRecord.delete(rec.id);

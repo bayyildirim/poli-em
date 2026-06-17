@@ -226,16 +226,16 @@ export default function QuotaMatrix() {
 
   return (
     <div className="p-2 md:p-3 flex flex-col h-[calc(100vh-160px)] md:h-[calc(100vh-52px)] overflow-hidden">
-      <div className="flex items-center gap-1.5 md:gap-2 mb-2 shrink-0 flex-wrap bg-card rounded-xl border-0 shadow-sm px-2 md:px-3 py-1.5 md:py-2">
-        <div className="flex items-center gap-1.5 mr-1 md:mr-2">
+      <div className="flex items-center gap-1.5 md:gap-2 mb-2 shrink-0 flex-wrap bg-card rounded-xl border border-primary/20 shadow-md px-2 md:px-3 py-2 md:py-2.5 ring-1 ring-primary/5">
+        <div className="flex items-center gap-1.5 mr-1 md:mr-2 bg-primary/10 rounded-lg px-2 py-1">
           <Grid3X3 className="w-4 h-4 text-primary" />
-          <span className="text-xs md:text-sm font-bold text-foreground tracking-tight">Kota Matrisi</span>
+          <span className="text-xs md:text-sm font-bold text-primary tracking-tight">Kota Matrisi</span>
         </div>
         <div className="h-5 w-px bg-border hidden sm:block" />
         {(isAdmin || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ' || hasExtraBranches) ? (
           <Popover open={branchPopoverOpen} onOpenChange={setBranchPopoverOpen}>
             <PopoverTrigger asChild>
-              <Button variant="outline" className="h-7 text-xs min-w-[130px] justify-between gap-1">
+              <Button variant="outline" className="h-8 text-xs min-w-[130px] justify-between gap-1 border-primary/30 font-medium hover:bg-primary/5 hover:border-primary/50">
                 {selectedBranches.length === 0 ? 'Tüm Şubeler' : selectedBranches.length === 1 ? branches.find(b => b.id === selectedBranches[0])?.name || '1 şube' : `${selectedBranches.length} şube`}
               </Button>
             </PopoverTrigger>
@@ -331,16 +331,16 @@ export default function QuotaMatrix() {
             else if (allowedBranchIds) setSelectedBranches(Array.from(allowedBranchIds));
           }
         }}>
-          <SelectTrigger className="w-[130px] h-7 text-xs"><SelectValue placeholder="Şirket" /></SelectTrigger>
+          <SelectTrigger className="w-[130px] h-8 text-xs border-primary/30 font-medium"><SelectValue placeholder="Şirket" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tüm Şirketler</SelectItem>
             {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
           </SelectContent>
         </Select>
         <div className="h-5 w-px bg-border hidden sm:block" />
-        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[120px] md:w-[140px] h-7 text-xs" />
+        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[120px] md:w-[140px] h-8 text-xs border-primary/30" />
         <span className="text-xs text-muted-foreground hidden sm:inline">—</span>
-        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[120px] md:w-[140px] h-7 text-xs" />
+        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[120px] md:w-[140px] h-8 text-xs border-primary/30" />
         {!isAdmin && (
           <Button variant="outline" size="sm" className="h-7 text-xs shrink-0 gap-1" onClick={() => setHideCompanyNames(h => !h)}>
             {hideCompanyNames ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}

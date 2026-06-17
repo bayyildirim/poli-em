@@ -120,15 +120,33 @@
     z-index: 1;
   }
 
-  /* Tables: gradient header underline + gradient row dividers */
+  /* Tables: gradient header underline + clear horizontal & vertical grid lines */
   table thead tr {
     border-bottom: 2px solid transparent !important;
     border-image: var(--theme-gradient) 1;
   }
-  table tbody tr:not(:last-child) {
-    border-bottom: 1px solid transparent;
-    border-image: var(--theme-gradient) 1;
-    opacity: 1;
+  table tbody tr {
+    border-bottom: 1px solid hsl(152 18% 82%);
+  }
+  .dark table tbody tr {
+    border-bottom: 1px solid rgba(168, 85, 247, 0.18);
+  }
+  /* Vertical column separators */
+  table thead th,
+  table tbody td {
+    border-right: 1px solid hsl(152 18% 82%);
+  }
+  table thead th:last-child,
+  table tbody td:last-child {
+    border-right: none;
+  }
+  .dark table thead th,
+  .dark table tbody td {
+    border-right: 1px solid rgba(168, 85, 247, 0.14);
+  }
+  .dark table thead th:last-child,
+  .dark table tbody td:last-child {
+    border-right: none;
   }
 
   /* Frosted glass surfaces — applied to cards/panels automatically in dark mode */

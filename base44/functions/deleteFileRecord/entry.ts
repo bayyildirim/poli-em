@@ -55,9 +55,10 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'file_name gerekli' }, { status: 400 });
     }
 
-    // İsim normalizasyonu: büyük/küçük harf + Türkçe karakter (İ/I/ı) farklarını yok say
+    // İsim normalizasyonu: büyük/küçük harf + Türkçe karakter (İ/I/ı) + uzantı (.PDF/.pdf) farklarını yok say
     const normalizeName = (name = '') => String(name)
       .replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i')
+      .replace(/\.pdf$/i, '')
       .trim().toLowerCase();
 
     // Dosya adıyla kaydı bul — şube bazlı (branch_id varsa)
@@ -75,10 +76,11 @@ Deno.serve(async (req) => {
       const target = normalizeName(file_name);
       const branchQuery = branch_id ? { branch_id } : {};
       const candidates = await withRateLimitRetry(
-        () => base44ServiceRole.entities.PolicyRecord.filter(branchQuery, null, 5000),
+        () => base44ServiceRole.entities.PolicyRecord.list('-created_date', 10000),
         'File fuzzy lookup'
       );
-      records = candidates.filter(r => normalizeName(r.file_name) === target);
+      const branchFiltered = branch_id ? candidates.filter(r => r.branch_id === branch_id) : candidates;
+      records = branchFiltered.filter(r => normalizeName(r.file_name) === target);
     }
 
     if (records.length === 0) {

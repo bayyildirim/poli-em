@@ -78,15 +78,15 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
   };
 
   return (
-    <Card className="border-2 border-amber-300 bg-amber-50/70 shadow-sm">
+    <Card className="border-2 border-amber-300 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-500/10 shadow-sm">
       <CardContent className="p-4 md:p-5">
         <div className="flex items-center gap-2 mb-3 flex-wrap">
-          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
-          <h2 className="text-sm md:text-base font-bold text-amber-800 flex-1">
+          <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+          <h2 className="text-sm md:text-base font-bold text-amber-800 dark:text-amber-300 flex-1">
             {pending.length} Olası Mükerrer Kayıt — Onayınız Bekleniyor
           </h2>
           <div className="flex items-center gap-2">
-            <label className="flex items-center gap-1.5 text-xs text-amber-800 cursor-pointer">
+            <label className="flex items-center gap-1.5 text-xs text-amber-800 dark:text-amber-300 cursor-pointer">
               <Checkbox checked={allSelected} onCheckedChange={toggleAll} />
               Tümünü Seç
             </label>

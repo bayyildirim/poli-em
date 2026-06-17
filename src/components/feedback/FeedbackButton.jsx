@@ -32,9 +32,17 @@ export default function FeedbackButton() {
 
   return (
     <>
-      <div className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 flex flex-col items-end gap-2">
+      <div className="fixed top-3 right-4 md:top-4 md:right-6 z-50 flex flex-col items-end gap-2">
+        <button
+          onClick={() => setMenuOpen(o => !o)}
+          title="Geri Bildirim Gönder"
+          className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl hover:scale-105 transition-all"
+        >
+          <MessageSquarePlus className="w-5 h-5" />
+          <span className="hidden md:inline text-sm font-medium">Geri Bildirim</span>
+        </button>
         {menuOpen && (
-          <div className="flex flex-col gap-2 mb-1">
+          <div className="flex flex-col gap-2 mt-1">
             <button
               onClick={openWithCapture}
               disabled={capturing}
@@ -52,14 +60,6 @@ export default function FeedbackButton() {
             </button>
           </div>
         )}
-        <button
-          onClick={() => setMenuOpen(o => !o)}
-          title="Geri Bildirim Gönder"
-          className="flex items-center gap-2 px-4 py-3 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl hover:scale-105 transition-all"
-        >
-          <MessageSquarePlus className="w-5 h-5" />
-          <span className="hidden md:inline text-sm font-medium">Geri Bildirim</span>
-        </button>
       </div>
 
       <FeedbackDialog

@@ -85,10 +85,50 @@
 }
 
 @layer components {
+  /* Theme gradient used for accent bars & dividers across the whole app */
+  :root {
+    --theme-gradient: linear-gradient(90deg, hsl(152 71% 45%), hsl(217 91% 55%));
+  }
+  .dark {
+    --theme-gradient: linear-gradient(90deg, hsl(270 91% 65%), hsl(330 80% 60%));
+  }
+
   /* Light mode: theme-tinted (green) card surface so cards blend with the themed background */
   .bg-card {
     background-color: hsl(152 30% 94%) !important;
     border-color: hsl(152 22% 84%);
+  }
+
+  /* Gradient top accent bar on every Card */
+  .app-card {
+    position: relative;
+    border: 1px solid hsl(152 22% 84%);
+  }
+  .dark .app-card {
+    border-color: rgba(168, 85, 247, 0.22);
+  }
+  .app-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--theme-gradient);
+    border-top-left-radius: var(--radius);
+    border-top-right-radius: var(--radius);
+    z-index: 1;
+  }
+
+  /* Tables: gradient header underline + gradient row dividers */
+  table thead tr {
+    border-bottom: 2px solid transparent !important;
+    border-image: var(--theme-gradient) 1;
+  }
+  table tbody tr:not(:last-child) {
+    border-bottom: 1px solid transparent;
+    border-image: var(--theme-gradient) 1;
+    opacity: 1;
   }
 
   /* Frosted glass surfaces — applied to cards/panels automatically in dark mode */

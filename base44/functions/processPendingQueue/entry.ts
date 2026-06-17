@@ -94,6 +94,17 @@ Deno.serve(async (req) => {
       }
     }));
 
+    // Bu turdan sonra hâlâ bekleyen kayıt var mı? Varsa kuyruğu HEMEN tekrar tetikle
+    // (5 dakikalık otomasyonu beklemeden zincirleme devam etsin).
+    const remaining = await base44.asServiceRole.entities.PolicyRecord
+      .filter({ extraction_status: 'pending' }, 'created_date', 1)
+      .catch(() => []);
+    if ((remaining || []).length > 0) {
+      base44.functions.invoke('processPendingQueue', {
+        internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
+      }).catch(() => {});
+    }
+
     return Response.json({ success: true, active_processing: activeProcessing, processed: results.length, saved: savedCount, results });
   } catch (error) {
     console.error('processPendingQueue error:', error);

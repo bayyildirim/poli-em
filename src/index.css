@@ -119,25 +119,22 @@
     z-index: 1;
   }
 
-  /* Tables: kalın tema-gradyan grid çizgileri (accent bar stili) */
+  /* Tables: kalın tema renkli grid çizgileri */
   table thead tr {
-    border-bottom: 3px solid transparent !important;
-    border-image: var(--theme-gradient) 1 !important;
+    border-bottom: 3px solid hsl(var(--primary)) !important;
   }
   table tbody tr {
-    border-bottom: 2px solid transparent !important;
+    border-bottom: 2px solid hsl(var(--primary) / 0.45) !important;
     border-top: none !important;
-    border-image: var(--theme-gradient) 1 !important;
   }
   /* Vertical column separators */
   table thead th,
   table tbody td {
-    border-right: 2px solid transparent;
-    border-image: var(--theme-gradient) 1;
+    border-right: 2px solid hsl(var(--primary) / 0.45) !important;
   }
   table thead th:last-child,
   table tbody td:last-child {
-    border-right: none;
+    border-right: none !important;
   }
 
   /* Frosted glass surfaces — applied to cards/panels automatically in dark mode */
@@ -217,12 +214,10 @@
 @layer components {
   .policies-table th,
   .policies-table td {
-    border-right: 2px solid transparent;
-    border-image: var(--theme-gradient) 1;
+    border-right: 2px solid hsl(var(--primary) / 0.45) !important;
   }
   .policies-table tbody tr {
-    border-bottom: 2px solid transparent;
-    border-image: var(--theme-gradient) 1;
+    border-bottom: 2px solid hsl(var(--primary) / 0.45) !important;
   }
   
   .policies-table td,

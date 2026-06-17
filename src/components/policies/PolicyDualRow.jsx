@@ -81,9 +81,9 @@ export default function PolicyDualRow({
     ? 'bg-amber-500/15 border-l-4 border-l-amber-400'
     : isSelected ? 'bg-blue-500/20' : isSuspicious ? 'bg-amber-500/10' : zebraBg;
   const docBadge = r.document_type === 'Zeyil'
-    ? 'text-purple-400'
-    : 'text-emerald-400';
-  const zeyilTextColor = r.zeyil_type === 'plus' ? 'text-emerald-400' : r.zeyil_type === 'minus' ? 'text-red-400' : 'text-amber-400';
+    ? 'text-purple-500 dark:text-purple-400'
+    : 'text-emerald-600 dark:text-emerald-400';
+  const zeyilTextColor = r.zeyil_type === 'plus' ? 'text-emerald-600 dark:text-emerald-400' : r.zeyil_type === 'minus' ? 'text-red-500 dark:text-red-400' : 'text-amber-600 dark:text-amber-400';
   const zeyilLabel = r.zeyil_type === 'plus' ? 'Artı Primli' : r.zeyil_type === 'minus' ? 'Eksi Primli' : r.zeyil_type === 'zero' ? 'Pirimsiz' : '';
 
   return (
@@ -99,16 +99,16 @@ export default function PolicyDualRow({
       </td>
 
       {/* Sıra No */}
-      <td className="py-1.5 px-1 md:px-2 text-center border-r border-white/5 text-slate-400 font-normal tabular-nums">
+      <td className="py-1.5 px-1 md:px-2 text-center border-r border-white/5 text-muted-foreground font-normal tabular-nums">
         {rowNumber}
       </td>
 
       {/* Dosya (üst) / Şube (alt) */}
       <td className="py-1.5 px-2 md:px-3 max-w-[200px]">
         <div className="flex flex-col justify-center divide-y divide-white/10">
-          <div className="text-slate-100 font-normal truncate pb-0.5" title={r.file_name}>{fileName}</div>
+          <div className="text-foreground font-normal truncate pb-0.5" title={r.file_name}>{fileName}</div>
           <div className="flex items-center gap-1.5 pt-0.5 min-w-0">
-            <span className="text-slate-300 font-normal shrink-0">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</span>
+            <span className="text-muted-foreground font-normal shrink-0">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</span>
             {uploaderName && (
               <span className="text-[10px] md:text-[11px] text-slate-500 font-medium truncate" title={uploaderName}>
                 · {String(uploaderName).toLocaleUpperCase('tr-TR')}
@@ -121,10 +121,10 @@ export default function PolicyDualRow({
       {/* Sigortalı (üst) / Poliçe No (alt) */}
       <td className="py-1.5 px-2 md:px-3 max-w-[160px]">
         <div className="flex flex-col justify-center divide-y divide-white/10">
-          <div className={`font-normal truncate pb-0.5 ${sigortaliAuto ? 'text-sky-400 italic' : 'text-slate-100'}`} title={sigortaliAuto ? 'Sistem tarafından atandı' : sigortali}>{sigortali}</div>
+          <div className={`font-normal truncate pb-0.5 ${sigortaliAuto ? 'text-sky-500 italic' : 'text-foreground'}`} title={sigortaliAuto ? 'Sistem tarafından atandı' : sigortali}>{sigortali}</div>
           <div className="flex items-center gap-1 min-w-0 pt-0.5">
-            <span className="text-slate-300 font-normal truncate" title={policeNo}>{policeNo}</span>
-            {zeyilNo !== '' && zeyilNo != null && <span className={`font-normal shrink-0 ${zeyilNoAuto ? 'text-sky-400 italic' : 'text-slate-300'}`} title={zeyilNoAuto ? 'Sistem tarafından atandı' : undefined}>Z:{zeyilNo}</span>}
+            <span className="text-muted-foreground font-normal truncate" title={policeNo}>{policeNo}</span>
+            {zeyilNo !== '' && zeyilNo != null && <span className={`font-normal shrink-0 ${zeyilNoAuto ? 'text-sky-500 italic' : 'text-muted-foreground'}`} title={zeyilNoAuto ? 'Sistem tarafından atandı' : undefined}>Z:{zeyilNo}</span>}
           </div>
         </div>
       </td>
@@ -132,8 +132,8 @@ export default function PolicyDualRow({
       {/* Şirket (üst) / Ana Tür (alt) */}
       <td className="py-1.5 px-2 md:px-3">
         <div className="flex flex-col justify-center divide-y divide-white/10">
-          <span className="text-slate-100 font-normal block pb-0.5">{(r.company_name || '-').toLocaleUpperCase('tr-TR')}</span>
-          <span className="text-slate-300 font-normal pt-0.5">{typeLabel}</span>
+          <span className="text-foreground font-normal block pb-0.5">{(r.company_name || '-').toLocaleUpperCase('tr-TR')}</span>
+          <span className="text-muted-foreground font-normal pt-0.5">{typeLabel}</span>
         </div>
       </td>
 
@@ -156,30 +156,30 @@ export default function PolicyDualRow({
       </td>
 
       {/* Tanzim (üst) / Başlangıç (alt) */}
-      <td className="py-1.5 px-2 md:px-3 text-slate-200 font-normal">
+      <td className="py-1.5 px-2 md:px-3 text-foreground font-normal">
         <div className="flex flex-col justify-center divide-y divide-white/10">
-          <div className="flex pb-0.5"><span className="w-14 shrink-0 text-slate-400">Tanzim:</span><span>{fmtData(tanzimStr)}</span></div>
-          <div className="flex pt-0.5"><span className="w-14 shrink-0 text-slate-400">Başl.:</span><span>{fmtData(baslangicStr)}</span></div>
+          <div className="flex pb-0.5"><span className="w-14 shrink-0 text-muted-foreground">Tanzim:</span><span>{fmtData(tanzimStr)}</span></div>
+          <div className="flex pt-0.5"><span className="w-14 shrink-0 text-muted-foreground">Başl.:</span><span>{fmtData(baslangicStr)}</span></div>
         </div>
       </td>
 
       {/* Plaka */}
       <td className="py-1.5 px-2 md:px-3 text-slate-700">
-        {plaka ? <span className={`font-normal whitespace-nowrap ${plakaAuto ? 'text-sky-400 italic' : 'text-slate-200'}`} title={plakaAuto ? 'Sistem tarafından atandı' : undefined}>{plaka}</span> : <span className="text-slate-500">—</span>}
+        {plaka ? <span className={`font-normal whitespace-nowrap ${plakaAuto ? 'text-sky-500 italic' : 'text-foreground'}`} title={plakaAuto ? 'Sistem tarafından atandı' : undefined}>{plaka}</span> : <span className="text-muted-foreground">—</span>}
       </td>
 
       {/* Açıklama */}
       <td className="py-1.5 px-2 md:px-3 max-w-[200px] align-middle">
-        {description ? <span className="text-slate-300 font-normal line-clamp-3 break-words" title={description}>{description}</span> : <span className="text-slate-500">—</span>}
+        {description ? <span className="text-muted-foreground font-normal line-clamp-3 break-words" title={description}>{description}</span> : <span className="text-muted-foreground">—</span>}
       </td>
 
       {/* Brüt Prim */}
       <td className="py-1.5 px-2 md:px-3 text-right align-middle whitespace-nowrap">
         <div className="flex flex-col items-end leading-tight">
-          <span className={`font-bold text-[12px] md:text-sm lg:text-base tabular-nums ${primAuto ? 'text-sky-400 italic' : primDisplay === '—' ? 'text-slate-500' : primTRY < 0 ? 'text-red-400' : isDovizli ? 'text-blue-400' : 'text-white'}`} title={primAuto ? 'Sistem tarafından atandı' : undefined}>
+          <span className={`font-bold text-[12px] md:text-sm lg:text-base tabular-nums ${primAuto ? 'text-sky-500 italic' : primDisplay === '—' ? 'text-muted-foreground' : primTRY < 0 ? 'text-red-500' : isDovizli ? 'text-blue-500' : 'text-foreground'}`} title={primAuto ? 'Sistem tarafından atandı' : undefined}>
             {primDisplay}
           </span>
-          {isDovizli && primDisplay !== '—' && <span className="text-[10px] md:text-xs text-slate-300 font-bold">{paraBirimi}</span>}
+          {isDovizli && primDisplay !== '—' && <span className="text-[10px] md:text-xs text-muted-foreground font-bold">{paraBirimi}</span>}
         </div>
       </td>
 
@@ -196,11 +196,11 @@ export default function PolicyDualRow({
       {/* İşlemler */}
       <td className="py-1.5 px-1 md:px-2 border-l border-white/5 align-middle">
         <div className="flex items-center justify-center gap-0.5">
-          <button onClick={() => onView(r)} title="Detayları Gör" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-white/10 text-slate-300">
+          <button onClick={() => onView(r)} title="Detayları Gör" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground">
             <Eye className="w-3.5 h-3.5" />
           </button>
           {user?.role === 'admin' && (
-            <button onClick={() => onRetry(r)} disabled={processingIds.has(r.id)} title="Yeniden Çıkar" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-white/10 text-slate-300 disabled:opacity-50">
+            <button onClick={() => onRetry(r)} disabled={processingIds.has(r.id)} title="Yeniden Çıkar" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground disabled:opacity-50">
               <RefreshCw className={`w-3.5 h-3.5 ${processingIds.has(r.id) ? 'animate-spin' : ''}`} />
             </button>
           )}

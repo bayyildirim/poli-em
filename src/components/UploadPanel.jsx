@@ -340,8 +340,8 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
               !branchId
                 ? 'border-red-400 bg-red-50 cursor-not-allowed'
                 : checking
-                  ? 'border-red-500 bg-red-100 cursor-pointer'
-                  : 'border-red-500 bg-red-50 hover:bg-red-100 cursor-pointer'
+                  ? 'border-primary bg-primary/10 cursor-pointer'
+                  : 'border-primary bg-primary/5 hover:bg-primary/10 cursor-pointer'
             }`}
             onDrop={handleDrop}
             onDragOver={e => e.preventDefault()}
@@ -361,13 +361,13 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
               </>
             ) : checking ? (
               <>
-                <Loader2 className="w-14 h-14 text-red-600 mx-auto mb-3 animate-spin" />
-                <p className="text-base font-semibold text-red-700">Dosyalar kontrol ediliyor...</p>
+                <Loader2 className="w-14 h-14 text-primary mx-auto mb-3 animate-spin" />
+                <p className="text-base font-semibold text-foreground">Dosyalar kontrol ediliyor...</p>
               </>
             ) : (
               <>
-                <Upload className="w-14 h-14 text-red-600 mx-auto mb-3" strokeWidth={2.25} />
-                <p className="text-base font-semibold text-red-700">PDF dosyaları sürükleyip bırakın; veya tıklayarak seçin</p>
+                <Upload className="w-14 h-14 text-primary mx-auto mb-3" strokeWidth={2.25} />
+                <p className="text-base font-semibold text-foreground">PDF dosyaları sürükleyip bırakın; veya tıklayarak seçin</p>
               </>
             )}
             <input ref={fileRef} type="file" accept=".pdf" multiple hidden onChange={handleFiles} disabled={checking} />

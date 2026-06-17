@@ -46,7 +46,8 @@ export default function QuotaCardView({
       const isOver = hasQuota && trafikOran > effectiveQuota;
 
       return { company, totalPrim, trafikPrim, trafikCount, trafikOran, trafikPayOrani, effectiveQuota, hasQuota, isOver };
-    }).filter(c => c.totalPrim !== 0 || c.trafikCount !== 0);
+    }).filter(c => c.totalPrim !== 0 || c.trafikCount !== 0)
+      .sort((a, b) => b.trafikOran - a.trafikOran);
   }, [sortedCompanies, filteredRecords, getPrimTRY, getDashboardTypeName, quotas, branch, branchTotalPrim]);
 
   if (loading) {

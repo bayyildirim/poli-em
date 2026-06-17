@@ -428,6 +428,11 @@ export function applyTheme(presetKey) {
           radial-gradient(800px 500px at 50% 50%, ${b.glow3}, transparent 60%) !important;
         background-attachment: fixed !important;
       }
+      /* Kart yüzeyi saf beyaz değil — temanın primary rengiyle hafif tonlanır ki
+         arka planla uyumlu, hafif renkli dursun. */
+      :root:not(.dark) .bg-card {
+        background-color: color-mix(in srgb, hsl(${primary}) 7%, #ffffff) !important;
+      }
       /* Açık temada koyu-tema için yazılmış soluk gri yazıları okunur koyu tonlara çevir.
          Sidebar koyu kaldığı için onun içindeki yazılara dokunma. */
       :root:not(.dark) :not(.bg-sidebar):not([class*="sidebar"]) > .text-white,

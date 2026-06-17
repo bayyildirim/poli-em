@@ -124,19 +124,19 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
                   <span>Tümü (Şube + TSY)</span>
                 </div>
               )}
-              {eligibleBranches.map(b => {
-                const isDisabled = editing && !form.branch_ids.includes(b.id);
-                return (
-                  <div
-                    key={b.id}
-                    onClick={() => !isDisabled && toggleBranch(b.id)}
-                    className={`flex items-center gap-2 px-3 py-2 hover:bg-muted/50 ${isDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-                  >
-                    <Checkbox checked={form.branch_ids.includes(b.id)} className="pointer-events-none" />
-                    <span>{b.name}</span>
-                  </div>
-                );
-              })}
+              {(editing
+                ? (branches || []).filter(b => b.id === editing.branch_id)
+                : eligibleBranches
+              ).map(b => (
+                <div
+                  key={b.id}
+                  onClick={() => !editing && toggleBranch(b.id)}
+                  className={`flex items-center gap-2 px-3 py-2 ${editing ? 'bg-muted/40' : 'cursor-pointer hover:bg-muted/50'}`}
+                >
+                  <Checkbox checked={form.branch_ids.includes(b.id)} className="pointer-events-none" />
+                  <span>{b.name}</span>
+                </div>
+              ))}
             </div>
           </div>
 

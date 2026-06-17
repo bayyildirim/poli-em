@@ -1334,7 +1334,7 @@ export default function Policies() {
       </Card>
 
       {/* Filters & Column Manager */}
-      <Card className="border-0 shadow-sm">
+      <Card className="border border-border shadow-sm bg-muted/30">
         <CardContent className="p-2 md:p-4">
           <div className="grid grid-cols-2 gap-1.5 md:flex md:flex-wrap md:gap-3 md:items-end">
             <div className="relative col-span-2 md:col-span-1 md:flex-1 md:min-w-48">
@@ -1660,7 +1660,7 @@ export default function Policies() {
             )}
 
       {/* Table */}
-      <Card className="border-0 shadow-sm overflow-hidden flex flex-col">
+      <Card className="border border-border shadow-sm overflow-hidden flex flex-col bg-muted/30">
         {/* Pagination (Top) */}
         <PaginationBar currentPage={currentPage} totalPages={totalPages} totalCount={allFilteredAndSorted.length} startIndex={startIndex} endIndex={endIndex} onPageChange={setCurrentPage} />
 

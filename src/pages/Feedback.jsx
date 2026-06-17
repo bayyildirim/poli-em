@@ -10,9 +10,9 @@ import { MessageSquare, Loader2, Trash2, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 
 const TYPE_LABEL = { hata: 'Hata', eksik: 'Eksik', oneri: 'Öneri', diger: 'Diğer' };
-const TYPE_COLOR = { hata: 'bg-red-100 text-red-700', eksik: 'bg-amber-100 text-amber-700', oneri: 'bg-blue-100 text-blue-700', diger: 'bg-slate-100 text-slate-600' };
+const TYPE_COLOR = { hata: 'bg-red-100 text-red-700', eksik: 'bg-amber-100 text-amber-700', oneri: 'bg-blue-100 text-blue-700', diger: 'bg-muted/40 text-slate-600' };
 const STATUS_LABEL = { acik: 'Açık', inceleniyor: 'İnceleniyor', cozuldu: 'Çözüldü', kapandi: 'Kapandı' };
-const STATUS_COLOR = { acik: 'bg-red-100 text-red-700', inceleniyor: 'bg-amber-100 text-amber-700', cozuldu: 'bg-emerald-100 text-emerald-700', kapandi: 'bg-slate-100 text-slate-600' };
+const STATUS_COLOR = { acik: 'bg-red-100 text-red-700', inceleniyor: 'bg-amber-100 text-amber-700', cozuldu: 'bg-emerald-100 text-emerald-700', kapandi: 'bg-muted/40 text-slate-600' };
 
 export default function Feedback() {
   const queryClient = useQueryClient();

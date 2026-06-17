@@ -494,7 +494,7 @@ export default function ProductionShareTable({
                     <tr className="group border-b-2 border-border/60 hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => toggleType(type.label)}>
                       <td className="py-1.5 px-3 border-l-4 border-l-blue-500">
                         <div className="flex items-center gap-2">
-                          <div className="flex items-center justify-center w-5 h-5 rounded bg-blue-50 text-blue-600">
+                          <div className="flex items-center justify-center w-5 h-5 rounded bg-muted/40 text-blue-600">
                             {isTypeExpanded(type.label) ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                           </div>
                           <span className="font-bold text-foreground text-base">{type.label.toLocaleUpperCase('tr-TR')}</span>
@@ -553,7 +553,7 @@ export default function ProductionShareTable({
                             const isLowProd = isTrafikType && (isLowShare || isLowCount);
                             const isHardOver = isOverQuota && !isLowProd;
                             const isSoftOver = isOverQuota && isLowProd;
-                            const rowBg = isHardOver ? 'bg-red-50/40 hover:bg-red-50/70' : isSoftOver ? 'bg-amber-50/40 hover:bg-amber-50/60' : 'hover:bg-slate-50/60';
+                            const rowBg = isHardOver ? 'bg-muted/40 hover:bg-red-50/70' : isSoftOver ? 'bg-muted/40 hover:bg-amber-50/60' : 'hover:bg-slate-50/60';
                             const nameColor = isHardOver ? 'font-semibold text-red-700' : isSoftOver ? 'font-semibold text-amber-700' : 'text-foreground/70';
                             return (
                             <tr key={`${branchKey}__${company.id}`} className={`group transition-colors ${rowBg}`}>

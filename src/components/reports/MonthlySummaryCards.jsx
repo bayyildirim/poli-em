@@ -24,8 +24,8 @@ export default function MonthlySummaryCards({ data }) {
     .sort((a, b) => b.count - a.count);
 
   const cards = [
-    { label: 'Toplam Poliçe', value: totalPolicies.toLocaleString('tr-TR'), icon: FileText, color: 'text-blue-600', bg: 'bg-blue-50', bar: 'from-blue-500 to-blue-600' },
-    { label: 'Toplam İptal', value: totalCancels.toLocaleString('tr-TR'), icon: XCircle, color: 'text-red-600', bg: 'bg-red-50', bar: 'from-red-500 to-red-600' },
+    { label: 'Toplam Poliçe', value: totalPolicies.toLocaleString('tr-TR'), icon: FileText, color: 'text-blue-600', bg: 'bg-muted/40', bar: 'from-blue-500 to-blue-600' },
+    { label: 'Toplam İptal', value: totalCancels.toLocaleString('tr-TR'), icon: XCircle, color: 'text-red-600', bg: 'bg-muted/40', bar: 'from-red-500 to-red-600' },
     { label: 'Net Prim', value: formatCurrency(totalPremium), icon: TrendingUp, color: 'text-primary', bg: 'bg-primary/10', bar: 'from-primary to-indigo-500' },
   ];
 

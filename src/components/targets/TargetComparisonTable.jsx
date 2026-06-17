@@ -47,7 +47,7 @@ export default function TargetComparisonTable({ target, allTargets, records }) {
                 <tr key={r.id} className={r.isMe ? 'bg-primary/5 font-semibold' : ''}>
                   <td className="text-center py-2.5 px-4">
                     <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
-                      r.rank === 1 ? 'bg-amber-100 text-amber-700' : r.rank === 2 ? 'bg-slate-100 text-slate-600' : r.rank === 3 ? 'bg-orange-100 text-orange-700' : 'text-muted-foreground'
+                      r.rank === 1 ? 'bg-amber-100 text-amber-700' : r.rank === 2 ? 'bg-muted/40 text-slate-600' : r.rank === 3 ? 'bg-orange-100 text-orange-700' : 'text-muted-foreground'
                     }`}>{r.rank}</span>
                   </td>
                   <td className="py-2.5 px-4">{r.name}{r.isMe && <span className="text-primary ml-1">(Siz)</span>}</td>

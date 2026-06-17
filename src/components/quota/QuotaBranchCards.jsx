@@ -102,8 +102,8 @@ export default function QuotaBranchCards({
           let bg = 'bg-card';
           let ring = 'border-border/60';
           if (!d.empty) {
-            if (d.hasEffQuota && !d.isOver) { bg = 'bg-emerald-50 dark:bg-emerald-500/15'; ring = 'border-emerald-200 dark:border-emerald-500/30'; }
-            else if (d.isSoftOver) { bg = 'bg-amber-50 dark:bg-amber-500/15'; ring = 'border-amber-200 dark:border-amber-500/30'; }
+            if (d.hasEffQuota && !d.isOver) { bg = 'bg-muted/40 dark:bg-emerald-500/15'; ring = 'border-emerald-200 dark:border-emerald-500/30'; }
+            else if (d.isSoftOver) { bg = 'bg-muted/40 dark:bg-amber-500/15'; ring = 'border-amber-200 dark:border-amber-500/30'; }
             else if (d.isHardOver) { bg = 'bg-rose-50 dark:bg-rose-500/15'; ring = 'border-rose-200 dark:border-rose-500/30'; }
           }
           return (

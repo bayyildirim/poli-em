@@ -226,7 +226,7 @@ export default function Branches() {
                     <button
                       onClick={() => toggleMode(b)}
                       title={isWatcher ? 'Otomatik klasör izleme — Manuele çevirmek için tıklayın' : 'Elle yükleme — Watcher\'a çevirmek için tıklayın'}
-                      className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-semibold border transition-colors ${isWatcher ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100' : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'}`}
+                      className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-semibold border transition-colors ${isWatcher ? 'bg-muted/40 text-blue-700 border-blue-200 hover:bg-blue-100' : 'bg-muted/40 text-amber-700 border-amber-200 hover:bg-amber-100'}`}
                     >
                       <ModeIcon className="w-3 h-3" />
                       {isWatcher ? 'Watcher' : 'Manuel'}
@@ -307,7 +307,7 @@ export default function Branches() {
             <div className={(form.processing_mode || 'watcher') === 'manual' ? 'opacity-50 pointer-events-none' : ''}>
               <Label>Klasör Yolları {(form.processing_mode || 'watcher') === 'manual' && <span className="text-[11px] font-normal text-muted-foreground">(Manuel modda kullanılmaz)</span>}</Label>
               <p className="text-xs text-muted-foreground mt-0.5 mb-1">Tam yolu elle yazın, örn: <span className="font-mono bg-muted px-1 rounded">C:\Policeler\Balkan\Mart2026</span></p>
-              <p className="text-[11px] text-amber-700 bg-amber-50 p-1.5 rounded border border-amber-200 mb-2">
+              <p className="text-[11px] text-amber-700 bg-muted/40 p-1.5 rounded border border-amber-200 mb-2">
                 💡 Yandex Disk gibi farklı PC'lerde kullanıcı adına göre değişen yollar için <span className="font-mono font-bold">C:\Users\Ayse</span> kısmını silip yerine <span className="font-mono font-bold">~\</span> yazın. 
                 <br/>Örn: <span className="font-mono bg-amber-100 px-1 rounded">~\Yandex.Disk\Poliçeler</span>
               </p>

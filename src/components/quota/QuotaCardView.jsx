@@ -67,7 +67,7 @@ export default function QuotaCardView({
           let cardBg = 'bg-card';
           if (c.hasQuota) {
             if (c.isOver) { ring = 'border-rose-300'; oranColor = 'text-rose-600'; cardBg = 'bg-rose-50 dark:bg-rose-500/10'; }
-            else { ring = 'border-emerald-300'; oranColor = 'text-emerald-600'; cardBg = 'bg-emerald-50 dark:bg-emerald-500/10'; }
+            else { ring = 'border-emerald-300'; oranColor = 'text-emerald-600'; cardBg = 'bg-muted/40 dark:bg-emerald-500/10'; }
           }
           return (
             <div key={c.company.id} className={`rounded-xl border ${ring} ${cardBg} shadow-sm p-2.5 flex flex-col`}>

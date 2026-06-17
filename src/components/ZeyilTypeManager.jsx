@@ -7,9 +7,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
 const CATEGORIES = {
-  plus: { label: 'Artı Primli', color: 'bg-green-50 text-green-700 border-green-200' },
-  minus: { label: 'Eksi Primli', color: 'bg-red-50 text-red-700 border-red-200' },
-  zero: { label: 'Pirimsiz', color: 'bg-slate-50 text-slate-700 border-slate-200' }
+  plus: { label: 'Artı Primli', color: 'bg-muted/40 text-green-700 border-green-200' },
+  minus: { label: 'Eksi Primli', color: 'bg-muted/40 text-red-700 border-red-200' },
+  zero: { label: 'Pirimsiz', color: 'bg-muted/40 text-slate-700 border-slate-200' }
 };
 
 export default function ZeyilTypeManager({ 
@@ -117,7 +117,7 @@ export default function ZeyilTypeManager({
                     const isEditing = editingCanonical === canonicalName;
 
                     return (
-                      <div key={canonicalName} className="border rounded-lg p-3 bg-slate-50/50">
+                      <div key={canonicalName} className="border rounded-lg p-3 bg-muted/40">
                         <div className="flex items-center justify-between mb-2">
                           {isEditing ? (
                             <div className="flex items-center gap-2 flex-1">

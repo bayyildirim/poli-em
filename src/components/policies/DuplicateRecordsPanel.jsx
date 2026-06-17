@@ -24,7 +24,7 @@ export default function DuplicateRecordsPanel({ records, allRecords = [], onView
   };
 
   return (
-    <Card className="border border-slate-300 bg-slate-100/50 shadow-sm">
+    <Card className="border border-slate-300 bg-muted/40 shadow-sm">
       <CardContent className="p-4 space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
@@ -34,7 +34,7 @@ export default function DuplicateRecordsPanel({ records, allRecords = [], onView
           <Button
             size="sm"
             variant="outline"
-            className="bg-white border-slate-300 text-slate-700 hover:bg-slate-50"
+            className="bg-card border-slate-300 text-slate-700 hover:bg-slate-50"
             onClick={() => {
               const text = records.map(r => {
                 const original = recordMap.get(getOriginalId(r));
@@ -49,7 +49,7 @@ export default function DuplicateRecordsPanel({ records, allRecords = [], onView
             Tümünü Kopyala
           </Button>
         </div>
-        <div className="max-h-[28rem] overflow-y-auto bg-white border border-slate-200 rounded-md divide-y divide-slate-100">
+        <div className="max-h-[28rem] overflow-y-auto bg-card border border-slate-200 rounded-md divide-y divide-slate-100">
           {records.map(r => {
             const fullPath = buildFullPath(r);
             const originalId = getOriginalId(r);

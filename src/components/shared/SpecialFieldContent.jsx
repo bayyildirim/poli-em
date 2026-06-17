@@ -81,9 +81,9 @@ export function formatSpecialContent(value, color = 'amber', onSearchInPdf = nul
   if (value === null || value === undefined) return null;
 
   const colorMap = {
-    amber: { text: 'text-amber-900', bullet: 'bg-amber-400', exBg: 'bg-red-50', exBorder: 'border-red-200', exText: 'text-red-800', exBullet: 'bg-red-400' },
-    blue: { text: 'text-blue-900', bullet: 'bg-blue-400', exBg: 'bg-red-50', exBorder: 'border-red-200', exText: 'text-red-800', exBullet: 'bg-red-400' },
-    emerald: { text: 'text-emerald-900', bullet: 'bg-emerald-400', exBg: 'bg-red-50', exBorder: 'border-red-200', exText: 'text-red-800', exBullet: 'bg-red-400' },
+    amber: { text: 'text-amber-900', bullet: 'bg-amber-400', exBg: 'bg-muted/40', exBorder: 'border-red-200', exText: 'text-red-800', exBullet: 'bg-red-400' },
+    blue: { text: 'text-blue-900', bullet: 'bg-blue-400', exBg: 'bg-muted/40', exBorder: 'border-red-200', exText: 'text-red-800', exBullet: 'bg-red-400' },
+    emerald: { text: 'text-emerald-900', bullet: 'bg-emerald-400', exBg: 'bg-muted/40', exBorder: 'border-red-200', exText: 'text-red-800', exBullet: 'bg-red-400' },
   };
   const c = colorMap[color] || colorMap.amber;
 
@@ -186,7 +186,7 @@ export function formatSpecialContent(value, color = 'amber', onSearchInPdf = nul
                   <div key={idx} onClick={() => handleItemClick(item, onSearchInPdf)} className={`flex items-start gap-2 rounded-md border p-2 md:p-3 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group min-w-0 ${
                     exception
                       ? `${c.exBg} ${c.exBorder}`
-                      : `bg-white/60 border-current/10`
+                      : `bg-muted/40 border-current/10`
                   }`}>
                     <span className={`w-2 h-2 rounded-full ${exception ? c.exBullet : c.bullet} mt-1.5 shrink-0`} />
                     <p className={`text-xs md:text-sm leading-relaxed flex-1 min-w-0 break-words ${exception ? `${c.exText} font-medium` : c.text}`}>{item}</p>
@@ -241,9 +241,9 @@ function renderKVTable(items, c, onSearchInPdf) {
             const rowText = `${row.label} ${row.value}`;
             const exception = isExceptionText(rowText);
             return (
-              <div key={ri} onClick={() => handleItemClick(row.label, onSearchInPdf)} className={`rounded-md border px-2.5 py-2 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group min-w-0 ${exception ? `${c.exBg} ${c.exBorder}` : 'bg-white/60 border-current/10'}`}>
+              <div key={ri} onClick={() => handleItemClick(row.label, onSearchInPdf)} className={`rounded-md border px-2.5 py-2 cursor-pointer hover:opacity-80 active:scale-[0.99] transition-all group min-w-0 ${exception ? `${c.exBg} ${c.exBorder}` : 'bg-card border-current/10'}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-[10px] md:text-xs font-bold uppercase tracking-wide mb-0.5 text-black break-words min-w-0 flex-1">{row.label}</div>
+                  <div className="text-[10px] md:text-xs font-bold uppercase tracking-wide mb-0.5 text-foreground break-words min-w-0 flex-1">{row.label}</div>
                   {onSearchInPdf
                     ? <Search className="w-3 h-3 text-primary opacity-0 group-hover:opacity-80 shrink-0 transition-opacity" />
                     : <Copy className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-60 shrink-0 transition-opacity" />
@@ -274,7 +274,7 @@ function renderTable(lines, c) {
     <div className="rounded-md border border-current/10 overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="bg-black/5">
+          <tr className="bg-muted/40">
             {headerRow.map((cell, i) => (
               <th key={i} className={`px-2 py-1.5 text-left font-semibold ${c.text}`}>{cell}</th>
             ))}
@@ -285,7 +285,7 @@ function renderTable(lines, c) {
             const rowText = row.join(' ');
             const exception = isExceptionText(rowText);
             return (
-              <tr key={ri} className={exception ? `${c.exBg}` : (ri % 2 === 0 ? 'bg-white/50' : '')}>
+              <tr key={ri} className={exception ? `${c.exBg}` : (ri % 2 === 0 ? 'bg-card' : '')}>
                 {row.map((cell, ci) => (
                   <td key={ci} className={`px-2 py-1.5 break-words ${exception ? c.exText + ' font-medium' : c.text}`}>{cell}</td>
                 ))}

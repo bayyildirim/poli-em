@@ -195,7 +195,7 @@ export default function ColumnManagerTable({
                     {orderedGroups.map(([groupName, subColumns], index) => (
                       <Draggable key={groupName} draggableId={groupName} index={index}>
                         {(provided) => (
-                          <div ref={provided.innerRef} {...provided.draggableProps} className="border border-border rounded-lg bg-white overflow-hidden">
+                          <div ref={provided.innerRef} {...provided.draggableProps} className="border border-border rounded-lg bg-card overflow-hidden">
                             <div className="flex items-stretch">
                               <div {...provided.dragHandleProps} className="flex items-center px-3 bg-muted/50 cursor-grab active:cursor-grabbing border-r border-border">
                                 <GripVertical className="w-4 h-4 text-muted-foreground" />
@@ -221,7 +221,7 @@ export default function ColumnManagerTable({
                                   </div>
                                 )}
                               </div>
-                              <div className="flex-1 p-3 bg-red-50 min-h-[52px]" onDragOver={handleDragOver} onDrop={() => handleDropOnGroup(groupName)}>
+                              <div className="flex-1 p-3 bg-muted/40 min-h-[52px]" onDragOver={handleDragOver} onDrop={() => handleDropOnGroup(groupName)}>
                                 <div className="flex flex-wrap gap-2">
                                   {subColumns.length === 0 ? (
                                     <span className="text-muted-foreground text-xs italic">Sütun eklemek için sürükleyin</span>
@@ -263,7 +263,7 @@ export default function ColumnManagerTable({
                 const isUsed = usedCols.has(key.key);
                 return (
                   <div key={key.key} draggable={!isUsed} onDragStart={() => setDraggingItem(key.key)}
-                    className={`p-3 rounded border text-xs text-center transition-all ${isUsed ? 'bg-muted/30 border-border opacity-50 cursor-not-allowed' : 'bg-white border-border hover:bg-primary/5 hover:border-primary cursor-move'}`}>
+                    className={`p-3 rounded border text-xs text-center transition-all ${isUsed ? 'bg-muted/30 border-border opacity-50 cursor-not-allowed' : 'bg-card border-border hover:bg-primary/5 hover:border-primary cursor-move'}`}>
                     <p className="font-medium truncate">{key.key}</p>
                     <p className={`text-xs mt-1 ${isUsed ? 'text-muted-foreground' : 'text-muted-foreground'}`}>{isUsed ? 'Kullanılıyor' : 'Sürükle'}</p>
                   </div>
@@ -282,14 +282,14 @@ export default function ColumnManagerTable({
               <p className="text-xs text-muted-foreground mb-3">Bütün şirketlerde kullanılacak ana türleri tanımlayın.</p>
               <div className="space-y-2 max-h-[28vh] overflow-y-auto pr-1">
                 {Object.entries(typeGroups || {}).map(([groupName, types]) => (
-                  <div key={groupName} className="border border-border rounded-lg bg-white overflow-hidden">
+                  <div key={groupName} className="border border-border rounded-lg bg-card overflow-hidden">
                     <div className="flex items-center gap-2 p-3 bg-muted/50 border-b border-border">
                       <span className="font-semibold text-sm flex-1">{groupName}</span>
                       <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-500" onClick={() => handleDeleteTypeGroup(groupName)}>
                         <Trash2 className="w-3 h-3" />
                       </Button>
                     </div>
-                    <div className="p-3 bg-blue-50 min-h-[50px]" onDragOver={handleDragOver} onDrop={() => handleDropOnTypeGroup(groupName)}>
+                    <div className="p-3 bg-muted/40 min-h-[50px]" onDragOver={handleDragOver} onDrop={() => handleDropOnTypeGroup(groupName)}>
                       <div className="flex flex-wrap gap-2">
                         {types.length === 0 ? (
                           <span className="text-muted-foreground text-xs italic">Tür eklemek için sürükleyin</span>
@@ -340,7 +340,7 @@ export default function ColumnManagerTable({
                 const isUsed = usedTypes.has(pt.name.toLowerCase());
                 return (
                   <div key={pt.id} draggable={!isUsed} onDragStart={() => setDraggingType(pt.name)}
-                    className={`p-3 rounded border text-xs text-left transition-all ${isUsed ? 'bg-muted/30 border-border opacity-50 cursor-not-allowed' : 'bg-white border-border hover:bg-blue-50 hover:border-blue-400 cursor-move'}`}>
+                    className={`p-3 rounded border text-xs text-left transition-all ${isUsed ? 'bg-muted/30 border-border opacity-50 cursor-not-allowed' : 'bg-card border-border hover:bg-blue-50 hover:border-blue-400 cursor-move'}`}>
                     <p className="font-medium whitespace-normal break-words leading-5" title={pt.name}>{pt.name}</p>
                     {pt.company_name && <p className="text-muted-foreground text-xs mt-1 whitespace-normal break-words leading-4" title={pt.company_name}>{pt.company_name}</p>}
                     <p className={`text-xs mt-2 ${isUsed ? 'text-green-600' : 'text-muted-foreground'}`}>{isUsed ? 'Kullanılıyor' : 'Sürükle'}</p>

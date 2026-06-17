@@ -109,7 +109,7 @@ export default function RecentPolicies({ records = [], formatPrim, mask, loading
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-white/10 bg-white/5">
+                  <tr className="border-b border-white/10 bg-card">
                     <th className="text-left py-3 px-5 text-xs font-bold text-slate-400 uppercase tracking-wider">Dosya</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">Şube</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">Klasör</th>

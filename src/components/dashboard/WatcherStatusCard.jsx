@@ -26,7 +26,7 @@ export default function WatcherStatusCard() {
           <Popover key={hb.id}>
             <PopoverTrigger asChild>
               <button
-                className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium transition-colors ${isOnline ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}
+                className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium transition-colors ${isOnline ? 'bg-muted/40 text-emerald-700 hover:bg-emerald-100' : 'bg-muted/40 text-red-600 hover:bg-red-100'}`}
               >
                 {isOnline
                   ? <Wifi className="w-4 h-4" />
@@ -97,7 +97,7 @@ export default function WatcherStatusCard() {
                       <span>Klasörler: <strong>{ys.yandex_folders_accessible}/{ys.yandex_folders_total}</strong> erişilebilir{ys.yandex_folders_empty > 0 ? ` (${ys.yandex_folders_empty} boş)` : ''}</span>
                     </div>
                     {ys.message && (
-                      <p className={`mt-1.5 p-1.5 rounded text-[11px] ${yandexOk ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                      <p className={`mt-1.5 p-1.5 rounded text-[11px] ${yandexOk ? 'bg-muted/40 text-emerald-700' : 'bg-muted/40 text-amber-700'}`}>
                         {ys.message}
                       </p>
                     )}

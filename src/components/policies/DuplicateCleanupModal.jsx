@@ -30,7 +30,7 @@ export default function DuplicateCleanupModal({ duplicateResult, onClose }) {
               Listeyi Kopyala
             </Button>
           </div>
-          <div className="bg-slate-50 border rounded-lg p-3 max-h-[400px] overflow-y-auto font-mono text-xs space-y-2">
+          <div className="bg-muted/40 border rounded-lg p-3 max-h-[400px] overflow-y-auto font-mono text-xs space-y-2">
             {(duplicateResult.details || []).length === 0 ? (
               <p className="text-muted-foreground">Detay bulunamadı.</p>
             ) : (

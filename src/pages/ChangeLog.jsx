@@ -175,7 +175,7 @@ export default function ChangeLog() {
       <Card className="hidden md:block border-0 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200">
+            <thead className="bg-muted/40 border-b border-slate-200">
               <tr>
                 <th className="text-left py-3 px-4 font-semibold text-slate-600 text-xs uppercase tracking-wider">Tarih</th>
                 <th className="text-left py-3 px-4 font-semibold text-slate-600 text-xs uppercase tracking-wider">Tür</th>

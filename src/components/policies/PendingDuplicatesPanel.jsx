@@ -174,7 +174,7 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
                 <button
                   disabled={!!deletingId}
                   onClick={() => handleConfirmDelete(confirmRecord)}
-                  className="w-full text-left rounded-lg border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 px-3 py-2.5 transition-colors disabled:opacity-50"
+                  className="w-full text-left rounded-lg border border-amber-300 dark:border-amber-500/40 bg-muted/40 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 px-3 py-2.5 transition-colors disabled:opacity-50"
                 >
                   <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 uppercase tracking-wide">Yeni Kayıt (bu)</div>
                   <div className="text-sm font-medium text-foreground truncate" title={confirmRecord?.file_name}>{confirmRecord?.file_name}</div>

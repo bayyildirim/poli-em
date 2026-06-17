@@ -100,7 +100,7 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
                     <div className="text-2xl font-extrabold text-foreground mt-1 tabular-nums">{mask(data.total.toLocaleString('tr-TR'))}</div>
                   </div>
-                  <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/15 flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-xl bg-muted/40 dark:bg-blue-500/15 flex items-center justify-center">
                     <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   </div>
                 </div>

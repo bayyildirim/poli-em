@@ -185,9 +185,9 @@ export default function AiInsightsPanel({ record, isTemplateMode = false, onReco
   ];
 
   const colorMap = {
-    amber: { border: 'border-amber-300', bg: 'bg-amber-50', icon: 'text-amber-700', title: 'text-amber-800' },
-    blue: { border: 'border-blue-300', bg: 'bg-blue-50', icon: 'text-blue-700', title: 'text-blue-800' },
-    emerald: { border: 'border-emerald-300', bg: 'bg-emerald-50', icon: 'text-emerald-700', title: 'text-emerald-800' },
+    amber: { border: 'border-amber-400/40', bg: 'bg-amber-500/10', icon: 'text-amber-600 dark:text-amber-400', title: 'text-amber-700 dark:text-amber-300' },
+    blue: { border: 'border-blue-400/40', bg: 'bg-blue-500/10', icon: 'text-blue-600 dark:text-blue-400', title: 'text-blue-700 dark:text-blue-300' },
+    emerald: { border: 'border-emerald-400/40', bg: 'bg-emerald-500/10', icon: 'text-emerald-600 dark:text-emerald-400', title: 'text-emerald-700 dark:text-emerald-300' },
   };
 
   const hasAnySpecial = SPECIAL_SECTIONS.some(s => getSpecialValue(s.id));

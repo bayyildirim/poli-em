@@ -27,7 +27,7 @@ export default function MonthlyCategoryCard({ category, headers = DEFAULT_HEADER
           <div className="flex items-center gap-2 flex-wrap">
             <Badge variant="outline">{category.totalPolicyCount} poliçe</Badge>
             {category.totalCancelCount > 0 && (
-              <Badge className="bg-red-50 text-red-600 hover:bg-red-50">
+              <Badge className="bg-muted/40 text-red-600 hover:bg-red-50">
                 {category.totalCancelCount} iptal
               </Badge>
             )}

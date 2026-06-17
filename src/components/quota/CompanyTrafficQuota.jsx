@@ -247,11 +247,11 @@ export default function CompanyTrafficQuota({ companies, records, getDashboardTy
                 const hasQuota = !isNaN(quotaNum) && quotaNum > 0;
                 const isHardOver = c.isOverQuota && !c.isLowProduction;
                 const isSoftOver = c.isOverQuota && c.isLowProduction;
-                const rowBg = isHardOver ? 'bg-red-50/70 hover:bg-red-50' : isSoftOver ? 'bg-amber-50/50 hover:bg-amber-50/70' : 'hover:bg-muted/30';
+                const rowBg = isHardOver ? 'bg-muted/40 hover:bg-red-50' : isSoftOver ? 'bg-muted/40 hover:bg-amber-50/70' : 'hover:bg-muted/30';
                 const barColor = isHardOver ? 'bg-gradient-to-r from-red-400 to-red-500' : isSoftOver ? 'bg-gradient-to-r from-amber-400 to-amber-500' : 'bg-gradient-to-r from-blue-400 to-blue-500';
                 const textColor = isHardOver ? 'text-red-600' : isSoftOver ? 'text-amber-600' : c.trafikOran > 0 ? 'text-foreground' : 'text-muted-foreground';
                 const nameColor = isHardOver ? 'text-red-700' : isSoftOver ? 'text-amber-700' : 'text-foreground';
-                const inputCls = isHardOver ? 'border-red-300 bg-red-50 text-red-700 focus-visible:ring-red-400' : isSoftOver ? 'border-amber-300 bg-amber-50 text-amber-700 focus-visible:ring-amber-400' : '';
+                const inputCls = isHardOver ? 'border-red-300 bg-muted/40 text-red-700 focus-visible:ring-red-400' : isSoftOver ? 'border-amber-300 bg-muted/40 text-amber-700 focus-visible:ring-amber-400' : '';
                 return (
                   <tr
                     key={c.id}

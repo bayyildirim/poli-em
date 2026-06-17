@@ -52,7 +52,7 @@ export default function ExtractionProgress({ recordIds }) {
   const allDone = finished === total;
 
   return (
-    <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3 space-y-2">
+    <div className="rounded-lg border border-blue-200 bg-muted/40 p-3 space-y-2">
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-blue-800 flex items-center gap-1.5">
           {allDone ? (

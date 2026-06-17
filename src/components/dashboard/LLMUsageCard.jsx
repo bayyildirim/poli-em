@@ -65,7 +65,7 @@ export default function LLMUsageCard({ records = [], loading, mask }) {
       detail: `${stats.extractedCount} poliçe × 1`,
       icon: FileText,
       color: 'text-blue-600',
-      bg: 'bg-blue-50',
+      bg: 'bg-muted/40',
     },
     {
       label: 'Detaylı Analiz',
@@ -81,7 +81,7 @@ export default function LLMUsageCard({ records = [], loading, mask }) {
       detail: 'Bağımsız öneri çağrıları',
       icon: Mail,
       color: 'text-amber-600',
-      bg: 'bg-amber-50',
+      bg: 'bg-muted/40',
     },
   ];
 
@@ -137,7 +137,7 @@ export default function LLMUsageCard({ records = [], loading, mask }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
-                <tr className="bg-blue-50/50">
+                <tr className="bg-muted/40">
                   <td className="py-2 px-3 font-mono font-semibold text-blue-700">extractPdfData</td>
                   <td className="py-2 px-3">Watcher upload / Yeniden Çalıştır</td>
                   <td className="py-2 px-3 text-center font-extrabold text-blue-700">1</td>
@@ -149,7 +149,7 @@ export default function LLMUsageCard({ records = [], loading, mask }) {
                   <td className="py-2 px-3 text-center font-extrabold text-purple-700">0~1</td>
                   <td className="py-2 px-3 text-muted-foreground">Özel alanlar extractPdfData'dan geldiyse sadece öneri üretir (PDF göndermez). Eksik alan varsa 1 çağrı yapar.</td>
                 </tr>
-                <tr className="bg-amber-50/50">
+                <tr className="bg-muted/40">
                   <td className="py-2 px-3 font-mono font-semibold text-amber-700">extractSpecialField</td>
                   <td className="py-2 px-3">"PDF'den Çek" butonu</td>
                   <td className="py-2 px-3 text-center font-extrabold text-amber-700">1</td>

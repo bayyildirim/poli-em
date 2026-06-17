@@ -280,7 +280,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
                   Poliçe Hangi Şubeye Kesildi? <span className="text-red-500 font-semibold">*</span>
                 </Label>
                 <Select value={branchId} onValueChange={setBranchId}>
-                  <SelectTrigger className={!branchId ? 'border-red-400 ring-1 ring-red-300 bg-red-50' : ''}>
+                  <SelectTrigger className={!branchId ? 'border-red-400 ring-1 ring-red-300 bg-muted/40' : ''}>
                     <SelectValue placeholder="Şube seçin" />
                   </SelectTrigger>
                   <SelectContent>
@@ -295,7 +295,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
                 )}
               </div>
             ) : (
-              <div className="p-3 bg-red-50 border border-red-300 rounded-lg">
+              <div className="p-3 bg-muted/40 border border-red-300 rounded-lg">
                 <p className="text-xs text-red-600 font-semibold">Şube</p>
                 <p className="font-bold text-red-700">{selectedBranch?.name || 'Atanmamış'}</p>
               </div>
@@ -338,7 +338,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
           <div
             className={`border-[3px] border-dashed rounded-xl p-10 min-h-[280px] h-full flex flex-col items-center justify-center text-center transition-all ${
               !branchId
-                ? 'border-red-400 bg-red-50 cursor-not-allowed'
+                ? 'border-red-400 bg-muted/40 cursor-not-allowed'
                 : checking
                   ? 'border-primary bg-primary/10 cursor-pointer'
                   : 'border-primary bg-primary/5 hover:bg-primary/10 cursor-pointer'
@@ -391,7 +391,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
                 <p className="mb-2">
                   {confirmDialog?.filesToUpload?.length} dosya aşağıdaki şubeye kaydedilecek:
                 </p>
-                <p className="text-lg font-bold text-blue-700 bg-blue-50 rounded-lg px-3 py-2 border border-blue-200 text-center">
+                <p className="text-lg font-bold text-blue-700 bg-muted/40 rounded-lg px-3 py-2 border border-blue-200 text-center">
                   {selectedBranch?.name || '—'}
                 </p>
                 <p className="text-amber-700 font-medium mt-2">
@@ -423,7 +423,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
                 </p>
                 <div className="space-y-1.5 max-h-48 overflow-y-auto my-2">
                   {dupDialog?.dupNames?.map((name, i) => (
-                    <div key={i} className="flex items-center gap-2 text-sm font-medium text-red-900 bg-red-50 rounded-lg px-3 py-2 border border-red-200">
+                    <div key={i} className="flex items-center gap-2 text-sm font-medium text-red-900 bg-muted/40 rounded-lg px-3 py-2 border border-red-200">
                       <FileText className="w-4 h-4 shrink-0 text-red-500" />
                       <span className="truncate" title={name}>{name}</span>
                     </div>

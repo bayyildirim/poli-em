@@ -230,7 +230,7 @@ export default function NotificationBell() {
             )}
           </div>
           {notifPermission !== 'granted' && notifPermission !== 'unsupported' && (
-            <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-100 flex items-center justify-between gap-2">
+            <div className="px-4 py-2.5 bg-muted/40 border-b border-amber-100 flex items-center justify-between gap-2">
               <span className="text-xs text-amber-700">Tarayıcı bildirimleri kapalı</span>
               <button
                 className="text-xs font-semibold text-amber-700 underline"

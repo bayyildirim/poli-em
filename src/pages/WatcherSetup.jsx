@@ -175,7 +175,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
         </p>
       </div>
 
-      <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-xl">
+      <div className="flex items-start gap-3 p-4 bg-muted/40 border border-amber-200 rounded-xl">
         <AlertCircle className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
         <div className="text-sm text-amber-800">
           <p className="font-medium mb-1">Nasıl çalışır?</p>
@@ -234,7 +234,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
                 <Download className="w-4 h-4" />
                 {watcherVersion} indir
               </Button>
-              <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              <p className="text-sm text-amber-700 bg-muted/40 border border-amber-200 rounded-lg px-3 py-2">
                 Eski watcher.py dosyasını silin ve bu butondan yeniden indirdiğiniz yeni dosyayı çalıştırın.
               </p>
             </div>
@@ -273,7 +273,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
               Script çalışırken belirlediğiniz klasöre PDF attığınızda otomatik işlenecektir.
             </p>
 
-            <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
+            <div className="mt-4 p-3 bg-muted/40 border border-blue-200 rounded-lg space-y-2">
               <p className="text-sm font-medium text-blue-900">💡 Konsol penceresi kapanıyor mu? Arka planda çalıştırın:</p>
               <p className="text-xs text-blue-800">
                 Aşağıdaki .bat dosyasını indirip <code className="bg-blue-100 px-1 py-0.5 rounded">watcher.py</code> ile aynı klasöre koyun.

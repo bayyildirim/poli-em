@@ -853,14 +853,14 @@ Sadece JSON döndür.`,
   }
 
   const fieldColors = [
-    'bg-slate-50/80 border-slate-200/60 hover:border-slate-300 text-slate-900',
-    'bg-slate-50/60 border-slate-200/50 hover:border-slate-300 text-slate-900',
-    'bg-gray-50/70 border-gray-200/50 hover:border-gray-300 text-gray-900',
+    'bg-muted/40 border-slate-200/60 hover:border-slate-300 text-slate-900',
+    'bg-muted/40 border-slate-200/50 hover:border-slate-300 text-slate-900',
+    'bg-muted/40 border-gray-200/50 hover:border-gray-300 text-gray-900',
     'bg-zinc-50/60 border-zinc-200/50 hover:border-zinc-300 text-zinc-900',
     'bg-neutral-50/70 border-neutral-200/50 hover:border-neutral-300 text-neutral-900',
     'bg-stone-50/60 border-stone-200/50 hover:border-stone-300 text-stone-900',
-    'bg-slate-50/50 border-slate-200/40 hover:border-slate-300 text-slate-900',
-    'bg-gray-50/60 border-gray-200/40 hover:border-gray-300 text-gray-900'
+    'bg-muted/40 border-slate-200/40 hover:border-slate-300 text-slate-900',
+    'bg-muted/40 border-gray-200/40 hover:border-gray-300 text-gray-900'
   ];
 
   const getColorForKey = (key) => {
@@ -886,7 +886,7 @@ Sadece JSON döndür.`,
     const isAutoFilled = autoFilledKeys.includes(key);
     const colorClass = isAutoFilled
       ? 'bg-sky-50 border-sky-300 hover:border-sky-400 text-sky-950 ring-1 ring-sky-200'
-      : (applyColor ? getColorForKey(key) : 'bg-slate-50 border-slate-200');
+      : (applyColor ? getColorForKey(key) : 'bg-muted/40 border-slate-200');
 
     return (
       <div key={key} className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${colorClass}`}>
@@ -901,7 +901,7 @@ Sadece JSON döndür.`,
             <Input
               value={fieldValues[key] || ''}
               onChange={e => setFieldValues(prev => ({ ...prev, [key]: e.target.value }))}
-              className="h-7 text-xs bg-white"
+              className="h-7 text-xs bg-card"
               autoFocus
               onKeyDown={e => {
                 if (e.key === 'Enter') handleSaveFieldValue(key);
@@ -1097,7 +1097,7 @@ Sadece JSON döndür.`,
               </Select>
             </div>
 
-            <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${record.extracted_data?._auto_assigned_document_type ? 'bg-yellow-50 border-yellow-400 hover:border-yellow-500 text-yellow-950 ring-2 ring-yellow-300' : getColorForKey('document_type')}`}>
+            <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${record.extracted_data?._auto_assigned_document_type ? 'bg-muted/40 border-yellow-400 hover:border-yellow-500 text-yellow-950 ring-2 ring-yellow-300' : getColorForKey('document_type')}`}>
               <div className="flex items-center justify-between mb-1">
                 <p className="text-[11px] font-semibold opacity-60">BELGE TÜRÜ</p>
                 {record.extracted_data?._auto_assigned_document_type && (
@@ -1206,7 +1206,7 @@ Sadece JSON döndür.`,
                 </div>
 
                 {/* ZEYİL TÜRÜ (Kategori) - Dropdown Seçim */}
-                <div className="mb-3 p-2.5 bg-blue-50 rounded-lg border border-blue-200">
+                <div className="mb-3 p-2.5 bg-muted/40 rounded-lg border border-blue-200">
                   <Select
                     value={record.zeyil_type || ''}
                     disabled={savingZeyil}
@@ -1226,7 +1226,7 @@ Sadece JSON döndür.`,
                       }
                     }}
                   >
-                    <SelectTrigger className="h-8 text-xs bg-white border-blue-200">
+                    <SelectTrigger className="h-8 text-xs bg-card border-blue-200">
                       <SelectValue placeholder="Seçiniz..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -1263,7 +1263,7 @@ Sadece JSON döndür.`,
                         }
                       }}
                     >
-                      <SelectTrigger className="h-8 text-xs bg-white border-slate-200">
+                      <SelectTrigger className="h-8 text-xs bg-card border-slate-200">
                         <SelectValue placeholder="Alt türü seçiniz..." />
                       </SelectTrigger>
                       <SelectContent>
@@ -1337,7 +1337,7 @@ Sadece JSON döndür.`,
           </DialogHeader>
 
           {(record.extraction_status === 'failed' || record.extraction_status === 'incomplete_data') && (
-            <div className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs shrink-0 ${record.extraction_status === 'failed' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-orange-50 border-orange-200 text-orange-800'}`}>
+            <div className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs shrink-0 ${record.extraction_status === 'failed' ? 'bg-muted/40 border-red-200 text-red-800' : 'bg-orange-50 border-orange-200 text-orange-800'}`}>
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">{record.extraction_status === 'failed' ? 'Bu kayıt neden hatalıya düştü?' : 'Bu kayıt neden eksik?'}</p>
@@ -1389,7 +1389,7 @@ Sadece JSON döndür.`,
                           ? `${pdfViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}&phrase=true&highlightAll=true`
                           : `${pdfViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}`)
                       : (isMobile ? `${pdfViewerUrl}#zoom=page-width` : `${pdfViewerUrl}#view=FitH`)}
-                    className="w-full h-full rounded-lg border border-border bg-white"
+                    className="w-full h-full rounded-lg border border-border bg-card"
                     title="Poliçe PDF"
                   />
                 </div>
@@ -1403,7 +1403,7 @@ Sadece JSON döndür.`,
                     <BrainCircuit className="w-4 h-4" />
                     <h3 className="font-semibold text-sm">Yapay Zekaya Özel Not</h3>
                   </div>
-                  <Textarea value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} placeholder="Yapay zeka için özel talimat..." className="text-xs min-h-[80px] bg-white border-purple-200 resize-y" />
+                  <Textarea value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} placeholder="Yapay zeka için özel talimat..." className="text-xs min-h-[80px] bg-card border-purple-200 resize-y" />
                   <div className="flex justify-end">
                     <Button size="sm" variant="outline" onClick={handleSaveAiPrompt} disabled={savingPrompt || aiPrompt === (record.ai_prompt || '')} className="h-7 text-xs bg-purple-600 hover:bg-purple-700 text-white border-transparent">
                       {savingPrompt ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}

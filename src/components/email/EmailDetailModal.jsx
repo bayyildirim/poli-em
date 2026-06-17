@@ -236,7 +236,7 @@ JSON formatında döndür.`,
         ) : (
           <div className="space-y-3 mt-2">
             {/* Regular fields first — panel style matching special groups */}
-            <div className="border-2 border-slate-300 bg-slate-50 rounded-lg p-4 space-y-3">
+            <div className="border-2 border-slate-300 bg-muted/40 rounded-lg p-4 space-y-3">
               <div className="flex items-center gap-2 mb-1">
                 <FileText className="w-4 h-4 text-slate-700" />
                 <span className="text-sm font-bold text-slate-800">Poliçe Bilgileri</span>
@@ -262,7 +262,7 @@ JSON formatında döndür.`,
                           const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
                           const displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
                           return (
-                            <tr key={key} className={idx % 2 === 0 ? 'bg-white/50' : 'bg-black/[0.02]'}>
+                            <tr key={key} className={idx % 2 === 0 ? 'bg-card' : 'bg-black/[0.02]'}>
                               <td className="px-3 py-1.5 text-slate-600 font-medium break-words whitespace-nowrap w-0">{label}</td>
                               <td className="px-3 py-1.5 font-medium text-slate-900 break-words">{displayVal.length > 300 ? displayVal.slice(0, 300) + '...' : displayVal}</td>
                             </tr>
@@ -284,7 +284,7 @@ JSON formatında döndür.`,
 
               if (groupEntries.length === 0) {
                 return (
-                  <div key={group.id} className="border-2 border-red-200 bg-red-50 rounded-lg p-4">
+                  <div key={group.id} className="border-2 border-red-200 bg-muted/40 rounded-lg p-4">
                     <div className="flex items-center gap-2">
                       <Icon className="w-4 h-4 text-red-500" />
                       <span className="text-sm font-bold text-red-700">{group.label}</span>
@@ -326,9 +326,9 @@ JSON formatında döndür.`,
                 );
               }
               const colorMap = {
-                muafiyet: { border: 'border-amber-300', bg: 'bg-amber-50', title: 'text-amber-800', icon: 'text-amber-700' },
-                ozel_sartlar: { border: 'border-blue-300', bg: 'bg-blue-50', title: 'text-blue-800', icon: 'text-blue-700' },
-                teminatlar: { border: 'border-emerald-300', bg: 'bg-emerald-50', title: 'text-emerald-800', icon: 'text-emerald-700' },
+                muafiyet: { border: 'border-amber-300', bg: 'bg-muted/40', title: 'text-amber-800', icon: 'text-amber-700' },
+                ozel_sartlar: { border: 'border-blue-300', bg: 'bg-muted/40', title: 'text-blue-800', icon: 'text-blue-700' },
+                teminatlar: { border: 'border-emerald-300', bg: 'bg-muted/40', title: 'text-emerald-800', icon: 'text-emerald-700' },
               };
               const colors = colorMap[group.id] || colorMap.muafiyet;
 
@@ -377,9 +377,9 @@ JSON formatında döndür.`,
                       'yüksek': 'bg-red-100 text-red-700 border-red-200',
                       'orta': 'bg-amber-100 text-amber-700 border-amber-200',
                       'düşük': 'bg-green-100 text-green-700 border-green-200',
-                    }[s.priority] || 'bg-gray-100 text-gray-700 border-gray-200';
+                    }[s.priority] || 'bg-muted/40 text-gray-700 border-gray-200';
                     return (
-                      <li key={i} className="bg-white/70 rounded-md p-3 border border-purple-200">
+                      <li key={i} className="bg-card rounded-md p-3 border border-purple-200">
                         <div className="flex items-center gap-2 mb-1">
                           <span className="font-semibold text-sm text-purple-900">{s.title}</span>
                           <span className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${priorityStyle}`}>

@@ -110,8 +110,8 @@ export default function BranchDailyMonthlyTracker({ branches, records, getPrimTR
           <table className="w-full text-sm border-collapse">
             <thead>
               <tr>
-                <th className="text-left py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider bg-white" rowSpan={2}></th>
-                <th className="text-center py-2.5 px-3 text-xs font-bold text-blue-700 uppercase tracking-wider bg-blue-50 border-b border-blue-200 rounded-tl-lg" colSpan={2}>
+                <th className="text-left py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider bg-card" rowSpan={2}></th>
+                <th className="text-center py-2.5 px-3 text-xs font-bold text-blue-700 uppercase tracking-wider bg-muted/40 border-b border-blue-200 rounded-tl-lg" colSpan={2}>
                   <div className="flex items-center justify-center gap-1.5">
                     <CalendarDays className="w-4 h-4" />
                     <span className="text-sm">📅 BUGÜN</span>
@@ -125,8 +125,8 @@ export default function BranchDailyMonthlyTracker({ branches, records, getPrimTR
                 </th>
               </tr>
               <tr className="border-b-2 border-border">
-                <th className="text-right py-2 px-3 text-xs font-semibold text-blue-500 bg-blue-50/60">Adet</th>
-                <th className="text-right py-2 px-3 text-xs font-semibold text-blue-500 bg-blue-50/60">Prim</th>
+                <th className="text-right py-2 px-3 text-xs font-semibold text-blue-500 bg-muted/40">Adet</th>
+                <th className="text-right py-2 px-3 text-xs font-semibold text-blue-500 bg-muted/40">Prim</th>
                 <th className="text-right py-2 px-3 text-xs font-semibold text-violet-500 bg-violet-50/60 border-l-2 border-l-violet-200">Adet</th>
                 <th className="text-right py-2 px-3 text-xs font-semibold text-violet-500 bg-violet-50/60">Prim</th>
               </tr>
@@ -137,8 +137,8 @@ export default function BranchDailyMonthlyTracker({ branches, records, getPrimTR
               ) : branchData.map(b => (
                 <tr key={b.id} className="hover:bg-muted/30 transition-colors">
                   <td className="py-3 px-5 font-bold text-base">{b.name}</td>
-                   <td className="py-3 px-3 text-right tabular-nums font-bold text-base text-blue-600 bg-blue-50/30">{mask(b.dailyCount.toLocaleString('tr-TR'))}</td>
-                   <td className="py-3 px-3 text-right tabular-nums font-bold text-base text-blue-600 bg-blue-50/30">{mask(formatPrim(b.dailyPrim))}</td>
+                   <td className="py-3 px-3 text-right tabular-nums font-bold text-base text-blue-600 bg-muted/40">{mask(b.dailyCount.toLocaleString('tr-TR'))}</td>
+                   <td className="py-3 px-3 text-right tabular-nums font-bold text-base text-blue-600 bg-muted/40">{mask(formatPrim(b.dailyPrim))}</td>
                    <td className="py-3 px-3 text-right tabular-nums font-bold text-base text-violet-600 bg-violet-50/30 border-l-2 border-l-violet-100">{mask(b.monthlyCount.toLocaleString('tr-TR'))}</td>
                    <td className="py-3 px-3 text-right tabular-nums font-bold text-base text-violet-600 bg-violet-50/30">{mask(formatPrim(b.monthlyPrim))}</td>
                 </tr>

@@ -1230,7 +1230,7 @@ export default function Policies() {
       />
 
       {suspiciousZeyilRecords.length > 0 && (
-        <Card className="border border-amber-200 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/10 shadow-sm">
+        <Card className="border border-amber-200 dark:border-amber-500/30 bg-muted/40 dark:bg-amber-500/10 shadow-sm">
           <CardContent className="p-4">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div>
@@ -1300,7 +1300,7 @@ export default function Policies() {
               { status: 'pending_type', label: 'Tür', count: statusCounts.pending_type, icon: Clock, bg: 'bg-purple-100/50', activeBg: 'bg-purple-200 ring-2 ring-purple-400', text: 'text-purple-600' },
               { status: 'pending_save', label: 'Kayıt', count: statusCounts.pending_save, icon: Clock, bg: 'bg-teal-100/50', activeBg: 'bg-teal-200 ring-2 ring-teal-400', text: 'text-teal-600' },
               { status: 'incomplete_data', label: 'Veri Eksik', count: statusCounts.incomplete_data, icon: AlertCircle, bg: 'bg-orange-100/50', activeBg: 'bg-orange-200 ring-2 ring-orange-400', text: 'text-orange-600' },
-              { status: 'incomplete', label: 'Eksik', count: statusCounts.incomplete, icon: AlertCircle, bg: 'bg-slate-100', activeBg: 'bg-slate-200 ring-2 ring-slate-400', text: 'text-slate-700' },
+              { status: 'incomplete', label: 'Eksik', count: statusCounts.incomplete, icon: AlertCircle, bg: 'bg-muted/40', activeBg: 'bg-slate-200 ring-2 ring-slate-400', text: 'text-slate-700' },
             ].map((item) => {
               const Icon = item.icon;
               const isActive = filterStatus === item.status;
@@ -1707,7 +1707,7 @@ export default function Policies() {
         {/* Desktop table view */}
         <div className="hidden md:block overflow-x-auto rounded-md border border-slate-300 dark:border-white/10">
           <table className="w-full text-[10px] md:text-[11px] lg:text-xs policies-table">
-            <thead className="bg-muted dark:bg-white/5 backdrop-blur-md border-b-2 border-slate-300 dark:border-white/10 sticky top-0 z-10">
+            <thead className="bg-muted backdrop-blur-md border-b-2 border-slate-300 dark:border-white/10 sticky top-0 z-10">
               <tr className="uppercase tracking-wider text-[8px] md:text-[10px] text-slate-600 dark:text-slate-300 font-semibold">
                 <th className="py-2 px-1 md:px-2 w-10">
                   <input

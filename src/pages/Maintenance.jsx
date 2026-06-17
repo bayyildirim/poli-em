@@ -390,7 +390,7 @@ export default function Maintenance() {
                 İşlem devam ediyor: {zeyilProgress.processed}/{zeyilProgress.total}
               </Badge>
             ) : (
-              <Badge variant="outline" className="bg-slate-100 text-slate-600 border-slate-200 text-xs">
+              <Badge variant="outline" className="bg-muted/40 text-slate-600 border-slate-200 text-xs">
                 ✓ İşlem yok
               </Badge>
             )}
@@ -570,7 +570,7 @@ export default function Maintenance() {
               ) : (
                 <div className="space-y-3 max-h-96 overflow-y-auto">
                   {diskDuplicates.duplicates?.map((dup, idx) => (
-                    <div key={idx} className="border border-border rounded-lg p-3 bg-red-50/30">
+                    <div key={idx} className="border border-border rounded-lg p-3 bg-muted/40">
                       <div className="flex items-start justify-between mb-2">
                         <div className="flex-1">
                           <p className="font-semibold text-sm">{dup.records[0]?.company_name}</p>
@@ -580,7 +580,7 @@ export default function Maintenance() {
                       </div>
                       <div className="space-y-1.5">
                         {dup.records.map((rec, recIdx) => (
-                          <div key={recIdx} className="p-2 bg-white rounded text-xs border border-red-100 flex items-start justify-between gap-2">
+                          <div key={recIdx} className="p-2 bg-card rounded text-xs border border-red-100 flex items-start justify-between gap-2">
                             <div className="flex-1 min-w-0">
                               <p className="font-medium truncate" title={rec.file_name}>{rec.file_name}</p>
                               <div className="text-muted-foreground text-[11px] mt-0.5">

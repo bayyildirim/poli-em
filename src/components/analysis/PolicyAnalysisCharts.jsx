@@ -26,7 +26,7 @@ const CountPrimTooltip = ({ active, payload }) => {
   if (!active || !payload || !payload.length) return null;
   const item = payload[0].payload;
   return (
-    <div className="bg-white border border-border rounded-md shadow-md px-3 py-2 text-xs">
+    <div className="bg-card border border-border rounded-md shadow-md px-3 py-2 text-xs">
       <div className="font-semibold mb-1">{item.name}</div>
       <div className="text-muted-foreground">Adet: <span className="font-bold text-foreground">{item.count}</span></div>
       <div className="text-muted-foreground">Toplam Prim: <span className="font-bold text-primary">{formatPrim(item.totalPrim)}</span></div>

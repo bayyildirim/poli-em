@@ -71,7 +71,7 @@ export default function PolicyDualRow({
     ? (primTRY < 0 ? `−${formatWholeNumber(Math.abs(primTRY))} TL` : `${formatWholeNumber(primTRY)} TL`)
     : '—';
 
-  const zebraBg = (rowNumber % 2 === 0) ? 'bg-white/[0.02]' : 'bg-transparent';
+  const zebraBg = (rowNumber % 2 === 0) ? 'bg-foreground/[0.02]' : 'bg-transparent';
   const isProcessing = r.extraction_status === 'processing';
   const isIncompleteData = r.extraction_status === 'incomplete_data';
   const isPending = ['pending', 'pending_template', 'pending_type', 'pending_save'].includes(r.extraction_status);

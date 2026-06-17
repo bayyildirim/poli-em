@@ -15,7 +15,7 @@ const ROLE_CONFIG = {
   admin: { label: 'Admin', icon: ShieldCheck, color: 'bg-purple-100 text-purple-700' },
   user: { label: 'Kullanıcı', icon: Eye, color: 'bg-green-100 text-green-700' },
   operator: { label: 'Operatör', icon: Wrench, color: 'bg-blue-100 text-blue-700' },
-  viewer: { label: 'Okuyucu', icon: Eye, color: 'bg-gray-100 text-gray-600' },
+  viewer: { label: 'Okuyucu', icon: Eye, color: 'bg-muted/40 text-gray-600' },
 };
 
 const DEFAULT_ROLE = ROLE_CONFIG.viewer;
@@ -239,7 +239,7 @@ export default function Users() {
             const role = ROLE_CONFIG[inv.role] || DEFAULT_ROLE;
             const RoleIcon = role.icon;
             return (
-              <Card key={inv.id} className="border-0 shadow-sm bg-amber-50/50">
+              <Card key={inv.id} className="border-0 shadow-sm bg-muted/40">
                 <CardContent className="p-4 flex items-center gap-4">
                   <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
                     <Clock className="w-4 h-4 text-amber-600" />
@@ -287,7 +287,7 @@ export default function Users() {
                       <Badge variant="outline" className="text-[10px] md:text-xs">{u.branch_name}</Badge>
                     )}
                     {Array.isArray(u.extra_branch_names) && u.extra_branch_names.map(name => (
-                      <Badge key={name} variant="outline" className="text-[10px] md:text-xs bg-blue-50 text-blue-700 border-blue-200">+ {name}</Badge>
+                      <Badge key={name} variant="outline" className="text-[10px] md:text-xs bg-muted/40 text-blue-700 border-blue-200">+ {name}</Badge>
                     ))}
                     <div className={`inline-flex items-center gap-1 px-1.5 md:px-2.5 py-0.5 md:py-1 rounded-sm text-[10px] md:text-xs font-medium ${role.color}`}>
                       <RoleIcon className="w-3 h-3" />
@@ -371,7 +371,7 @@ export default function Users() {
               <Label>Mevcut E-posta</Label>
               <Input className="mt-1 bg-muted/50" type="email" value={editForm.email || ''} disabled readOnly />
             </div>
-            <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 space-y-2">
+            <div className="rounded-lg border border-amber-200 bg-muted/40 p-3 space-y-2">
               <Label className="text-amber-800">E-postayı Değiştir</Label>
               <p className="text-xs text-muted-foreground">E-posta doğrudan değiştirilemez. Yeni adres girip onayladığınızda eski kullanıcı silinir ve aynı rol/şube ayarlarıyla yeni adrese davet gönderilir.</p>
               <div className="flex gap-2">

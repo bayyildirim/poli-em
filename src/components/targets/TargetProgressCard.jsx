@@ -18,7 +18,7 @@ const badgeMap = {
   blue: 'bg-blue-100 text-blue-700',
   amber: 'bg-amber-100 text-amber-700',
   red: 'bg-red-100 text-red-700',
-  slate: 'bg-slate-100 text-slate-600',
+  slate: 'bg-muted/40 text-slate-600',
 };
 
 export default function TargetProgressCard({ target, records, isAdmin, onEdit, onDelete }) {
@@ -63,7 +63,7 @@ export default function TargetProgressCard({ target, records, isAdmin, onEdit, o
             <Calendar className="w-3 h-3" /> {fmtDate(target.start_date)} – {fmtDate(target.end_date)}
           </span>
           {target.allow_comparison && (
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-50 text-blue-600">
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-muted/40 text-blue-600">
               <Users className="w-3 h-3" /> Kıyas açık
             </span>
           )}

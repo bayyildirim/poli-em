@@ -793,7 +793,7 @@ export default function Dashboard() {
                        </div>
                      ))}
                    </div>
-                   <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded p-2">
+                   <p className="text-xs text-amber-700 bg-muted/40 border border-amber-100 rounded p-2">
                      ⚠️ Bu işlem geri alınamaz. Silinen türlere ait tüm poliçe kayıtları korunan türe aktarılır.
                    </p>
                  </>
@@ -855,7 +855,7 @@ export default function Dashboard() {
                ) : (
                  <div className="space-y-3 max-h-96 overflow-y-auto">
                    {diskDuplicates.duplicates?.map((dup, idx) => (
-                     <div key={idx} className="border border-border rounded-lg p-3 bg-red-50/30">
+                     <div key={idx} className="border border-border rounded-lg p-3 bg-muted/40">
                        <div className="flex items-start justify-between mb-2">
                          <div className="flex-1">
                            <p className="font-semibold text-sm">{dup.records[0]?.company_name}</p>
@@ -868,7 +868,7 @@ export default function Dashboard() {
                        </div>
                        <div className="space-y-1.5">
                          {dup.records.map((rec, recIdx) => (
-                           <div key={recIdx} className="p-2 bg-white rounded text-xs border border-red-100 flex items-start justify-between gap-2">
+                           <div key={recIdx} className="p-2 bg-card rounded text-xs border border-red-100 flex items-start justify-between gap-2">
                              <div className="flex-1 min-w-0">
                                <p className="font-medium truncate" title={rec.file_name}>{rec.file_name}</p>
                                <div className="text-muted-foreground text-[11px] mt-0.5">
@@ -1013,7 +1013,7 @@ export default function Dashboard() {
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
                  <div className="text-xl md:text-3xl font-extrabold text-foreground mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(filteredRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-blue-50 dark:bg-blue-500/15 flex items-center justify-center">
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-muted/40 dark:bg-blue-500/15 flex items-center justify-center">
                 <FileText className="w-4 h-4 md:w-5 md:h-5 text-blue-600 dark:text-blue-400" />
               </div>
             </div>
@@ -1045,7 +1045,7 @@ export default function Dashboard() {
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tamamlanan</p>
                  <div className="text-xl md:text-3xl font-extrabold text-emerald-600 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(completedRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 flex items-center justify-center">
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-muted/40 dark:bg-emerald-500/15 flex items-center justify-center">
                 <CheckCircle className="w-4 h-4 md:w-5 md:h-5 text-emerald-600 dark:text-emerald-400" />
               </div>
             </div>
@@ -1060,7 +1060,7 @@ export default function Dashboard() {
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Bekleyen</p>
                  <div className="text-xl md:text-3xl font-extrabold text-amber-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(pendingRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-amber-50 dark:bg-amber-500/15 flex items-center justify-center">
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-muted/40 dark:bg-amber-500/15 flex items-center justify-center">
                 <Clock className="w-4 h-4 md:w-5 md:h-5 text-amber-500 dark:text-amber-400" />
               </div>
             </div>
@@ -1075,7 +1075,7 @@ export default function Dashboard() {
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Hatalı</p>
                  <div className="text-xl md:text-3xl font-extrabold text-red-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(failedRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-red-50 dark:bg-red-500/15 flex items-center justify-center">
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-muted/40 dark:bg-red-500/15 flex items-center justify-center">
                 <AlertCircle className="w-4 h-4 md:w-5 md:h-5 text-red-500 dark:text-red-400" />
               </div>
             </div>
@@ -1293,7 +1293,7 @@ export default function Dashboard() {
                             })
                             .sort((a, b) => b.value - a.value);
                           return (
-                            <div className="bg-white border border-border rounded-lg shadow-lg p-3 text-xs">
+                            <div className="bg-card border border-border rounded-lg shadow-lg p-3 text-xs">
                               <p className="font-bold mb-2">{label}</p>
                               {items.map((item, i) => (
                                 <div key={i} className="flex items-center gap-2 py-0.5">

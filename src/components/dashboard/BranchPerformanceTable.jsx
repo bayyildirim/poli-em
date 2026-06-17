@@ -333,7 +333,7 @@ function ComparisonTable({ rankings, grandTotal, loading, hideNumbers }) {
                     {row.rank <= 3 ? (
                       <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold ${
                         row.rank === 1 ? 'bg-amber-100 text-amber-700' :
-                        row.rank === 2 ? 'bg-slate-100 text-slate-600' :
+                        row.rank === 2 ? 'bg-muted/40 text-slate-600' :
                         'bg-orange-100 text-orange-700'
                       }`}>{row.rank}</span>
                     ) : (

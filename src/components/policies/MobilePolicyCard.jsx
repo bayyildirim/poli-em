@@ -82,9 +82,9 @@ export default function MobilePolicyCard({
     : isPending
     ? 'border-amber-600 border-l-4 bg-amber-300'
     : isSelected
-    ? 'border-blue-400 bg-blue-50/40'
+    ? 'border-blue-400 bg-muted/40'
     : isSuspicious
-    ? 'border-amber-300 bg-amber-50/50'
+    ? 'border-amber-300 bg-muted/40'
     : 'border-slate-200';
 
   return (
@@ -136,7 +136,7 @@ export default function MobilePolicyCard({
           </span>
         )}
         {r.document_type && (
-          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted/40 text-slate-700 font-medium">
             {r.document_type}
           </span>
         )}

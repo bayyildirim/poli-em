@@ -20,7 +20,7 @@ const STATUS_BADGE = {
 function FileRow({ f, isNewest }) {
   const status = STATUS_BADGE[f.extraction_status] || { label: f.extraction_status, cls: 'bg-muted text-muted-foreground' };
   return (
-    <div className={`flex items-start gap-2 p-2 rounded border ${isNewest ? 'border-blue-200 bg-blue-50/40' : 'border-slate-200 bg-slate-50/40'}`}>
+    <div className={`flex items-start gap-2 p-2 rounded border ${isNewest ? 'border-blue-200 bg-muted/40' : 'border-slate-200 bg-muted/40'}`}>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-mono text-xs font-medium text-foreground truncate">📄 {f.file_name}</span>
@@ -106,7 +106,7 @@ export default function DiskDuplicatesPanel() {
           </div>
 
           {data.duplicate_record_count === 0 && data.same_filename_count === 0 ? (
-            <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 text-center">
+            <div className="bg-muted/40 border border-emerald-200 rounded-lg p-4 text-center">
               <p className="text-sm text-emerald-700 font-medium">✓ Hiç duplikat bulunamadı.</p>
             </div>
           ) : (
@@ -126,7 +126,7 @@ export default function DiskDuplicatesPanel() {
                 <p className="text-xs text-muted-foreground">
                   Aynı şirket + poliçe no + şablon no'ya sahip birden çok kayıt — büyük olasılıkla gerçek çift kayıt.
                 </p>
-                <div className="bg-white rounded-lg border border-amber-200 max-h-[600px] overflow-y-auto">
+                <div className="bg-card rounded-lg border border-amber-200 max-h-[600px] overflow-y-auto">
                   {data.duplicate_records.length === 0 ? (
                     <p className="p-4 text-sm text-muted-foreground text-center">Çift kayıt bulunamadı ✓</p>
                   ) : (
@@ -152,7 +152,7 @@ export default function DiskDuplicatesPanel() {
                     ))
                   )}
                 </div>
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
+                <div className="bg-muted/40 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
                   <p className="font-medium mb-1">⚠️ Çözüm:</p>
                   <p>Her gruptaki <strong>EN YENİ</strong> kaydı bırakın, eski kopyaları veritabanından silebilirsiniz.</p>
                 </div>
@@ -162,7 +162,7 @@ export default function DiskDuplicatesPanel() {
                 <p className="text-xs text-muted-foreground">
                   Aynı dosya ismi birden çok kayıtta görünüyor — bu bir sistem sorununa işaret eder (watcher hatalı yükleme yapmış olabilir).
                 </p>
-                <div className="bg-white rounded-lg border border-orange-200 max-h-[600px] overflow-y-auto">
+                <div className="bg-card rounded-lg border border-orange-200 max-h-[600px] overflow-y-auto">
                   {data.same_filename_groups.length === 0 ? (
                     <p className="p-4 text-sm text-muted-foreground text-center">Aynı isimli dosya bulunamadı ✓</p>
                   ) : (

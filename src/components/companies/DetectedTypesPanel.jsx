@@ -24,7 +24,7 @@ export default function DetectedTypesPanel({ types, mainTypes = [], onAssignType
           </div>
         ) : (
           types.map((item) => (
-            <div key={item.id} className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-3">
+            <div key={item.id} className="rounded-xl border border-amber-200 bg-muted/40 p-3 space-y-3">
               <div>
                 <p className="font-medium text-sm break-words uppercase">{item.value}</p>
                 <p className="text-xs text-muted-foreground mt-1">{item.count} kayıt</p>
@@ -41,7 +41,7 @@ export default function DetectedTypesPanel({ types, mainTypes = [], onAssignType
                         href={file.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100"
+                        className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-card px-2 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100"
                       >
                         <ExternalLink className="w-3 h-3" />
                         {file.name}
@@ -56,7 +56,7 @@ export default function DetectedTypesPanel({ types, mainTypes = [], onAssignType
                   value={selectedTargets[item.id] || ''}
                   onValueChange={(value) => setSelectedTargets((prev) => ({ ...prev, [item.id]: value }))}
                 >
-                  <SelectTrigger className="h-8 text-xs bg-white">
+                  <SelectTrigger className="h-8 text-xs bg-card">
                     <SelectValue placeholder="Ana zeyil türü seç" />
                   </SelectTrigger>
                   <SelectContent>

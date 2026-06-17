@@ -17,10 +17,10 @@ const STATUS_LABELS = {
 };
 
 const STATUS_COLORS = {
-  pending: 'text-amber-600 bg-amber-50',
-  processing: 'text-blue-600 bg-blue-50',
-  completed: 'text-emerald-600 bg-emerald-50',
-  failed: 'text-red-600 bg-red-50',
+  pending: 'text-amber-600 bg-muted/40',
+  processing: 'text-blue-600 bg-muted/40',
+  completed: 'text-emerald-600 bg-muted/40',
+  failed: 'text-red-600 bg-muted/40',
   pending_template: 'text-purple-600 bg-purple-50',
   pending_type: 'text-cyan-600 bg-cyan-50',
 };
@@ -174,15 +174,15 @@ export default function StatusChangeAnalytics({ mask }) {
                   <p className="text-[10px] font-semibold text-indigo-600 uppercase">Toplam İşlem</p>
                   <p className="text-lg font-extrabold text-indigo-700 tabular-nums">{mask(stats.totalChanges.toLocaleString('tr-TR'))}</p>
                 </div>
-                <div className="bg-emerald-50 rounded-lg p-2.5 text-center">
+                <div className="bg-muted/40 rounded-lg p-2.5 text-center">
                   <p className="text-[10px] font-semibold text-emerald-600 uppercase">Tamamlanan</p>
                   <p className="text-lg font-extrabold text-emerald-700 tabular-nums">{mask(stats.completedCount.toLocaleString('tr-TR'))}</p>
                 </div>
-                <div className="bg-red-50 rounded-lg p-2.5 text-center">
+                <div className="bg-muted/40 rounded-lg p-2.5 text-center">
                   <p className="text-[10px] font-semibold text-red-600 uppercase">Hatalı</p>
                   <p className="text-lg font-extrabold text-red-700 tabular-nums">{mask(stats.failedCount.toLocaleString('tr-TR'))}</p>
                 </div>
-                <div className="bg-amber-50 rounded-lg p-2.5 text-center">
+                <div className="bg-muted/40 rounded-lg p-2.5 text-center">
                   <p className="text-[10px] font-semibold text-amber-600 uppercase">Takılan Reset</p>
                   <p className="text-lg font-extrabold text-amber-700 tabular-nums">{mask(stats.resetCount.toLocaleString('tr-TR'))}</p>
                 </div>
@@ -194,7 +194,7 @@ export default function StatusChangeAnalytics({ mask }) {
 
               {/* Alert if wasted credits detected */}
               {stats.retryCount > 0 && (
-                <div className="flex items-start gap-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg">
+                <div className="flex items-start gap-2 p-2.5 bg-muted/40 border border-amber-200 rounded-lg">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div className="text-xs text-amber-800">
                     <strong>{stats.retryCount}</strong> kez failed/pending_template → pending geçişi tespit edildi.
@@ -209,8 +209,8 @@ export default function StatusChangeAnalytics({ mask }) {
                 <div className="space-y-1">
                   {stats.sortedTransitions.map(([transition, count], i) => {
                     const [from, to] = transition.split(' → ');
-                    const fromColor = STATUS_COLORS[from] || 'text-gray-600 bg-gray-50';
-                    const toColor = STATUS_COLORS[to] || 'text-gray-600 bg-gray-50';
+                    const fromColor = STATUS_COLORS[from] || 'text-gray-600 bg-muted/40';
+                    const toColor = STATUS_COLORS[to] || 'text-gray-600 bg-muted/40';
                     return (
                       <div key={i} className="flex items-center gap-2 text-xs py-1">
                         <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${fromColor}`}>

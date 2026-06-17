@@ -18,15 +18,15 @@ export default function QuotaIndicator({ trafikOran, quota, companyName, count, 
     // Aşım var ama düşük üretim payı veya az poliçe — sarı uyarı
     barColor = 'bg-amber-500';
     textColor = 'text-amber-600';
-    bgTint = 'bg-amber-50/50';
+    bgTint = 'bg-muted/40';
   } else if (!noQuota && ratio >= 1) {
     barColor = 'bg-red-500';
     textColor = 'text-red-600';
-    bgTint = 'bg-red-50';
+    bgTint = 'bg-muted/40';
   } else if (!noQuota && ratio >= 0.85) {
     barColor = 'bg-amber-500';
     textColor = 'text-amber-600';
-    bgTint = 'bg-amber-50/50';
+    bgTint = 'bg-muted/40';
   }
 
   return (
@@ -67,7 +67,7 @@ export default function QuotaIndicator({ trafikOran, quota, companyName, count, 
               <span className="text-xs font-bold">%{quota}</span>
             </div>
             {/* Visual bar in tooltip */}
-            <div className="relative w-full h-2.5 rounded-full bg-slate-100 overflow-hidden mt-1">
+            <div className="relative w-full h-2.5 rounded-full bg-muted/40 overflow-hidden mt-1">
               <div
                 className={`h-full rounded-full ${barColor} transition-all`}
                 style={{ width: `${Math.min((trafikOran / Math.max(quota * 1.5, trafikOran * 1.2)) * 100, 100)}%` }}

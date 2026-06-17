@@ -127,6 +127,7 @@ export default function TargetManagement() {
         companies={companies}
         mainCategories={mainCategories}
         editing={editing}
+        allTargets={targets}
         currentUserEmail={user?.email}
       />
 

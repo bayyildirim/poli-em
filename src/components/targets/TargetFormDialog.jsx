@@ -21,9 +21,10 @@ const isHealthCategory = (cat = '') => {
   return c.includes('sağlık') || c.includes('saglik') || c.includes('tss');
 };
 
-export default function TargetFormDialog({ open, onClose, onSave, branches, companies, mainCategories, editing, currentUserEmail }) {
+export default function TargetFormDialog({ open, onClose, onSave, branches, companies, mainCategories, editing, allTargets = [], currentUserEmail }) {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [applyToGroup, setApplyToGroup] = useState(false);
 
   useEffect(() => {
     if (editing) {
@@ -37,7 +38,21 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
     } else {
       setForm(emptyForm);
     }
+    setApplyToGroup(false);
   }, [editing, open]);
+
+  // Düzenlenen hedefle aynı tanıma (şirket + ana tür + ürün kodu + tarih) sahip diğer şube hedefleri
+  const siblingTargets = React.useMemo(() => {
+    if (!editing) return [];
+    return (allTargets || []).filter(t =>
+      t.id !== editing.id &&
+      (t.company_id || '') === (editing.company_id || '') &&
+      (t.main_category || '') === (editing.main_category || '') &&
+      (t.product_code || '') === (editing.product_code || '') &&
+      t.start_date === editing.start_date &&
+      t.end_date === editing.end_date
+    );
+  }, [editing, allTargets]);
 
   const set = (k, v) => setForm(prev => ({ ...prev, [k]: v }));
 
@@ -95,8 +110,14 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
     };
 
     if (editing) {
-      // Düzenleme: yalnızca mevcut hedefi güncelle (şube değişmez)
+      // Düzenleme: mevcut hedefi güncelle (şube değişmez)
       await onSave({ ...common, branch_id: editing.branch_id, branch_name: editing.branch_name || '' }, editing.id);
+      // Toplu düzenleme: aynı tanımdaki diğer şube hedeflerini de güncelle
+      if (applyToGroup && siblingTargets.length > 0) {
+        for (const sib of siblingTargets) {
+          await onSave({ ...common, branch_id: sib.branch_id, branch_name: sib.branch_name || '' }, sib.id);
+        }
+      }
     } else {
       // Yeni: seçilen her şube için ayrı hedef oluştur
       const targetBranches = (branches || []).filter(b => form.branch_ids.includes(b.id));
@@ -225,6 +246,16 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
               <Input type="date" value={form.end_date} onChange={(e) => set('end_date', e.target.value)} />
             </div>
           </div>
+
+          {editing && siblingTargets.length > 0 && (
+            <div className="flex items-center justify-between p-3 rounded-lg bg-primary/10 border border-primary/20">
+              <div>
+                <Label className="text-sm font-medium">Tüm şubelere uygula</Label>
+                <p className="text-xs text-muted-foreground mt-0.5">Aynı tanımdaki {siblingTargets.length + 1} şube hedefini birlikte güncelle</p>
+              </div>
+              <Switch checked={applyToGroup} onCheckedChange={setApplyToGroup} />
+            </div>
+          )}
 
           <div className="flex items-center justify-between p-3 rounded-lg bg-muted/40">
             <div>

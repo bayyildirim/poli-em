@@ -152,7 +152,7 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
                 <SelectTrigger><SelectValue placeholder="Tüm şirketler" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tüm şirketler</SelectItem>
-                  {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                  {[...companies].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'tr')).map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

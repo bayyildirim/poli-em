@@ -1007,7 +1007,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 md:gap-4">
         <Card className="border border-border shadow-sm overflow-hidden">
           <CardContent className="p-3 md:p-5 relative">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-blue-600" />
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-primary/70" />
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
@@ -1022,7 +1022,7 @@ export default function Dashboard() {
 
         <Card className="border border-border shadow-sm overflow-hidden">
           <CardContent className="p-3 md:p-5 relative">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-indigo-500" />
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-primary/70" />
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Prim</p>
@@ -1039,7 +1039,7 @@ export default function Dashboard() {
 
         <Card className="border border-border shadow-sm overflow-hidden">
           <CardContent className="p-3 md:p-5 relative">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-400 to-green-500" />
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-primary/70" />
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tamamlanan</p>
@@ -1054,7 +1054,7 @@ export default function Dashboard() {
 
         <Card className="border border-border shadow-sm overflow-hidden">
           <CardContent className="p-3 md:p-5 relative">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-400 to-orange-500" />
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-primary/70" />
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Bekleyen</p>
@@ -1069,7 +1069,7 @@ export default function Dashboard() {
 
         <Card className="border border-border shadow-sm overflow-hidden">
           <CardContent className="p-3 md:p-5 relative">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-rose-400 to-red-500" />
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-primary/70" />
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Hatalı</p>

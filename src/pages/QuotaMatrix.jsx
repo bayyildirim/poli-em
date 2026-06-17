@@ -11,6 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import QuotaMatrixTable from '@/components/quota/QuotaMatrixTable';
 import QuotaCardView from '@/components/quota/QuotaCardView';
+import QuotaBranchCards from '@/components/quota/QuotaBranchCards';
 import QuotaStatusChanges from '@/components/quota/QuotaStatusChanges';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 
@@ -350,6 +351,18 @@ export default function QuotaMatrix() {
             formatPrim={formatPrim}
             hideNumbers={hideNumbers}
             hideCompanyNames={hideCompanyNames}
+            loading={loading}
+          />
+        ) : companyFilter !== 'all' && displayCompanies.length === 1 ? (
+          <QuotaBranchCards
+            filteredRecords={filteredRecords}
+            displayBranches={displayBranches}
+            company={displayCompanies[0]}
+            quota={quotas[displayCompanies[0].id]}
+            getDashboardTypeName={getDashboardTypeName}
+            getPrimTRY={getPrimTRY}
+            formatPrim={formatPrim}
+            hideNumbers={hideNumbers}
             loading={loading}
           />
         ) : (

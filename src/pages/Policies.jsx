@@ -408,7 +408,10 @@ export default function Policies() {
       return;
     }
 
-    const retryableRecords = getRetryableRecords();
+    // Seçili kayıt varsa sadece onları yeniden çalıştır; yoksa tüm uygun kayıtları
+    const retryableRecords = selectedIds.size > 0
+      ? allFilteredAndSorted.filter(r => selectedIds.has(r.id) && !processingIds.has(r.id))
+      : getRetryableRecords();
 
     if (retryableRecords.length === 0) {
       toast.error('Yeniden çalıştırılacak uygun kayıt yok');
@@ -1585,7 +1588,8 @@ export default function Policies() {
                </SelectContent>
              </Select>
             {(user?.role === 'admin' || user?.role === 'operator') && (() => {
-              const retryableCount = getRetryableRecords().length;
+              const retryableCount = selectedIds.size > 0 ? selectedIds.size : getRetryableRecords().length;
+              const usingSelection = selectedIds.size > 0;
               return (
                 <>
                   <Button
@@ -1594,10 +1598,10 @@ export default function Policies() {
                   onClick={handleBulkRetry}
                   disabled={bulkRetrying || retryableCount === 0}
                   className="gap-2"
-                  title={retryableCount === 0 ? 'Yeniden çalıştırılacak hatalı/işleniyor kayıt yok' : `${retryableCount} kayıt yeniden çalıştırılacak`}
+                  title={retryableCount === 0 ? 'Yeniden çalıştırılacak kayıt yok' : `${retryableCount} kayıt yeniden çalıştırılacak`}
                 >
                   <RefreshCw className={`w-4 h-4 ${bulkRetrying ? 'animate-spin' : ''}`} />
-                  {bulkRetrying ? 'Toplu Yeniden Çalıştırılıyor...' : `Toplu Yeniden Çalıştır${retryableCount > 0 ? ` (${retryableCount})` : ''}`}
+                  {bulkRetrying ? 'Toplu Yeniden Çalıştırılıyor...' : `${usingSelection ? 'Seçilenleri Yeniden Çalıştır' : 'Toplu Yeniden Çalıştır'}${retryableCount > 0 ? ` (${retryableCount})` : ''}`}
                 </Button>
                 <Button
                   variant="outline"

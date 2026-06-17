@@ -180,6 +180,15 @@
   .dark .text-slate-400 {
     color: hsl(265 18% 70%) !important;
   }
+
+  /* Koyu temada koyu renkli (600/700/800) durum/tutar yazılarını okunur açık tonlara çevir */
+  .dark .text-red-800, .dark .text-red-700, .dark .text-red-600 { color: #f87171 !important; }
+  .dark .text-green-800, .dark .text-green-700, .dark .text-green-600,
+  .dark .text-emerald-800, .dark .text-emerald-700, .dark .text-emerald-600 { color: #4ade80 !important; }
+  .dark .text-blue-800, .dark .text-blue-700, .dark .text-blue-600 { color: #60a5fa !important; }
+  .dark .text-amber-800, .dark .text-amber-700, .dark .text-amber-600,
+  .dark .text-orange-800, .dark .text-orange-700, .dark .text-orange-600 { color: #fbbf24 !important; }
+  .dark .text-purple-800, .dark .text-purple-700, .dark .text-purple-600 { color: #c084fc !important; }
 }
 
 @layer base {

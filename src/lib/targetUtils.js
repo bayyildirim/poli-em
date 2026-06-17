@@ -9,12 +9,11 @@ function recordMatchesTarget(record, target, startDate, endDate) {
   // Şirket filtresi
   if (target.company_id && record.company_id !== target.company_id) return false;
 
-  // Ana tür / ürün filtresi (poliçe türünün ana kategorisi ile karşılaştırılır)
+  // Ana tür / ürün filtresi: poliçe türü adı (TRAFİK, KASKO...) ile tam eşleşme
   if (target.main_category) {
-    const recCat = String(record.policy_type_name || '').toLocaleLowerCase('tr-TR');
-    const recMain = String(record.extracted_data?.ana_tur || '').toLocaleLowerCase('tr-TR');
-    const wanted = String(target.main_category).toLocaleLowerCase('tr-TR');
-    if (!recCat.includes(wanted) && !recMain.includes(wanted)) return false;
+    const recCat = String(record.policy_type_name || '').trim().toLocaleLowerCase('tr-TR');
+    const wanted = String(target.main_category).trim().toLocaleLowerCase('tr-TR');
+    if (recCat !== wanted) return false;
   }
 
   // Tarih aralığı

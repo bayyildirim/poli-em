@@ -29,14 +29,14 @@ export default function TargetManagement() {
   });
   const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
-  const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
   const { data: records = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
 
+  // Ana tür listesi sistemdeki gerçek poliçe türü adlarından (TRAFİK, KASKO, DASK...) türetilir
   const mainCategories = useMemo(() => {
     const set = new Set();
-    policyTypes.forEach(p => { if (p.main_category) set.add(p.main_category); });
-    return Array.from(set).sort();
-  }, [policyTypes]);
+    records.forEach(r => { if (r.policy_type_name) set.add(r.policy_type_name); });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'tr'));
+  }, [records]);
 
   const filteredTargets = useMemo(() => {
     if (branchFilter === 'all') return targets;

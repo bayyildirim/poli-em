@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
           extraction_error: null
         }));
         // Çıkarımı arka planda başlat (await ederek hata yakalanır ama sıralı gider)
-        await withRetry(() => base44.asServiceRole.functions.invoke('extractPdfData', {
+        await withRetry(() => base44.functions.invoke('extractPdfData', {
           record_id: record.id,
           file_url: record.file_url,
           policy_type_id: record.policy_type_id,
@@ -82,9 +82,14 @@ Deno.serve(async (req) => {
         }), 3);
         results.push({ id: record.id, status: 'processed' });
       } catch (e) {
+        // 403/yetki ya da geçici hata: kaydı "failed" yapma, "pending"e geri al ki
+        // bir sonraki tetiklemede tekrar denensin (kayıt kaybolmasın).
+        const msg = String(e?.message || '').toLowerCase();
+        const isAuthOrTransient = e?.status === 403 || e?.status === 429 || e?.status === 502 ||
+          msg.includes('403') || msg.includes('rate limit') || msg.includes('429') || msg.includes('502');
         await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
-          extraction_status: 'failed',
-          extraction_error: e.message
+          extraction_status: isAuthOrTransient ? 'pending' : 'failed',
+          extraction_error: isAuthOrTransient ? null : e.message
         }).catch(() => {});
         results.push({ id: record.id, error: e.message });
       }

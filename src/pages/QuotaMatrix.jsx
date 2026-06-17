@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, EyeOff, Grid3X3, Check, X } from 'lucide-react';
+import { Eye, EyeOff, Grid3X3, Check, X, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
@@ -74,6 +74,7 @@ export default function QuotaMatrix() {
   const [quotas, setQuotas] = useState({});
   const [selectedBranches, setSelectedBranches] = useState([]);
   const [branchPopoverOpen, setBranchPopoverOpen] = useState(false);
+  const [branchSearch, setBranchSearch] = useState('');
   const [companyFilter, setCompanyFilter] = useState('all');
   const [startDate, setStartDate] = useState(() => `${new Date().getFullYear()}-01-01`);
   const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -231,48 +232,85 @@ export default function QuotaMatrix() {
                 {selectedBranches.length === 0 ? 'Tüm Şubeler' : selectedBranches.length === 1 ? branches.find(b => b.id === selectedBranches[0])?.name || '1 şube' : `${selectedBranches.length} şube`}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-56 p-2 max-h-72 overflow-auto" align="start">
-              <button
-                type="button"
-                className="w-full text-left px-2 py-1.5 text-xs font-semibold text-primary hover:bg-muted rounded-md mb-1"
-                onClick={() => setSelectedBranches(allowedBranchIds ? Array.from(allowedBranchIds) : [])}
-              >
-                {allowedBranchIds ? 'Tüm Şubelerim' : 'Tüm Şubeler'}
-              </button>
-              {branches
-                .filter(b => !allowedBranchIds || allowedBranchIds.has(b.id))
-                .filter(b => canSeeAdminBranches || !hiddenBranchIds.has(b.id))
-                .sort((a, b) => {
-                  const na = (a.name || '').toLocaleUpperCase('tr-TR');
-                  const nb = (b.name || '').toLocaleUpperCase('tr-TR');
-                  const rank = (n) => n.includes('ŞUBE') ? 0 : (n.startsWith('TSY') ? 1 : 2);
-                  const ra = rank(na);
-                  const rb = rank(nb);
-                  if (ra !== rb) return ra - rb;
-                  return na.localeCompare(nb, 'tr');
-                })
-                .map(b => {
-                  const checked = selectedBranches.includes(b.id);
-                  return (
-                    <div key={b.id} className="group flex items-center gap-2 px-2 py-1.5 hover:bg-muted rounded-md">
-                      <Checkbox
-                        checked={checked}
-                        onCheckedChange={(val) => {
-                          if (val) setSelectedBranches(prev => [...prev, b.id]);
-                          else setSelectedBranches(prev => prev.filter(id => id !== b.id));
-                        }}
-                      />
-                      <span className="text-xs flex-1 cursor-pointer" onClick={() => setSelectedBranches([b.id])}>{b.name}</span>
-                      <button
-                        type="button"
-                        className="text-[10px] font-medium text-primary opacity-0 group-hover:opacity-100 hover:underline px-1 shrink-0"
-                        onClick={() => setSelectedBranches([b.id])}
-                      >
-                        yalnız bu
-                      </button>
+            <PopoverContent className="w-64 p-0 overflow-hidden" align="start">
+              {(() => {
+                const visibleBranches = branches
+                  .filter(b => !allowedBranchIds || allowedBranchIds.has(b.id))
+                  .filter(b => canSeeAdminBranches || !hiddenBranchIds.has(b.id))
+                  .filter(b => !branchSearch || String(b.name || '').toLocaleLowerCase('tr-TR').includes(branchSearch.toLocaleLowerCase('tr-TR')))
+                  .sort((a, b) => {
+                    const na = (a.name || '').toLocaleUpperCase('tr-TR');
+                    const nb = (b.name || '').toLocaleUpperCase('tr-TR');
+                    const rank = (n) => n.includes('ŞUBE') ? 0 : (n.startsWith('TSY') ? 1 : 2);
+                    const ra = rank(na); const rb = rank(nb);
+                    if (ra !== rb) return ra - rb;
+                    return na.localeCompare(nb, 'tr');
+                  });
+                return (
+                  <>
+                    <div className="flex items-center justify-between px-3 py-2 border-b">
+                      <span className="text-xs font-bold text-foreground">Şube Seç</span>
+                      {selectedBranches.length > 0 && (
+                        <button
+                          type="button"
+                          className="text-[10px] font-semibold text-primary hover:underline"
+                          onClick={() => setSelectedBranches([])}
+                        >
+                          Temizle
+                        </button>
+                      )}
                     </div>
-                  );
-                })}
+                    <div className="p-2 border-b">
+                      <div className="relative">
+                        <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                        <Input
+                          autoFocus
+                          value={branchSearch}
+                          onChange={e => setBranchSearch(e.target.value)}
+                          placeholder="Şube ara..."
+                          className="h-7 text-xs pl-7"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-primary hover:bg-accent border-b"
+                      onClick={() => { setSelectedBranches(allowedBranchIds ? Array.from(allowedBranchIds) : []); setBranchPopoverOpen(false); }}
+                    >
+                      <Grid3X3 className="w-3.5 h-3.5" />
+                      {allowedBranchIds ? 'Tüm Şubelerim' : 'Tüm Şubeler'}
+                    </button>
+                    <div className="max-h-60 overflow-auto py-1">
+                      {visibleBranches.length === 0 && (
+                        <div className="px-3 py-4 text-center text-xs text-muted-foreground">Şube bulunamadı</div>
+                      )}
+                      {visibleBranches.map(b => {
+                        const checked = selectedBranches.includes(b.id);
+                        return (
+                          <div
+                            key={b.id}
+                            className={`group flex items-center gap-2 px-3 py-1.5 mx-1 rounded-md cursor-pointer transition-colors ${checked ? 'bg-accent' : 'hover:bg-muted'}`}
+                            onClick={() => {
+                              if (checked) setSelectedBranches(prev => prev.filter(id => id !== b.id));
+                              else setSelectedBranches(prev => [...prev, b.id]);
+                            }}
+                          >
+                            <Checkbox checked={checked} className="pointer-events-none" />
+                            <span className={`text-xs flex-1 truncate ${checked ? 'font-semibold text-accent-foreground' : 'text-foreground'}`}>{b.name}</span>
+                            <button
+                              type="button"
+                              className="text-[10px] font-medium text-primary opacity-0 group-hover:opacity-100 hover:underline px-1 shrink-0"
+                              onClick={(e) => { e.stopPropagation(); setSelectedBranches([b.id]); setBranchPopoverOpen(false); }}
+                            >
+                              yalnız bu
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                );
+              })()}
             </PopoverContent>
           </Popover>
         ) : (

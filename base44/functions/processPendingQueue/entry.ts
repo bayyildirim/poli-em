@@ -65,14 +65,13 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, message: 'Bekleyen kayıt yok', queued: 0, saved: savedCount });
     }
 
-    const results = [];
-    for (const record of toProcess) {
+    // Tüm kayıtları PARALEL işle — biri bitmeden diğeri başlasın (gerçek eşzamanlılık).
+    const results = await Promise.all(toProcess.map(async (record) => {
       try {
         await withRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
           extraction_status: 'processing',
           extraction_error: null
         }));
-        // Çıkarımı arka planda başlat (await ederek hata yakalanır ama sıralı gider)
         await withRetry(() => base44.functions.invoke('extractPdfData', {
           record_id: record.id,
           file_url: record.file_url,
@@ -80,7 +79,7 @@ Deno.serve(async (req) => {
           rerun_batch_id: record.rerun_batch_id || null,
           internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
         }), 3);
-        results.push({ id: record.id, status: 'processed' });
+        return { id: record.id, status: 'processed' };
       } catch (e) {
         // 403/yetki ya da geçici hata: kaydı "failed" yapma, "pending"e geri al ki
         // bir sonraki tetiklemede tekrar denensin (kayıt kaybolmasın).
@@ -91,10 +90,9 @@ Deno.serve(async (req) => {
           extraction_status: isAuthOrTransient ? 'pending' : 'failed',
           extraction_error: isAuthOrTransient ? null : e.message
         }).catch(() => {});
-        results.push({ id: record.id, error: e.message });
+        return { id: record.id, error: e.message };
       }
-      await wait(300);
-    }
+    }));
 
     return Response.json({ success: true, active_processing: activeProcessing, processed: results.length, saved: savedCount, results });
   } catch (error) {

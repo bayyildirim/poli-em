@@ -109,7 +109,7 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
           {pending.map((r) => {
             const original = findOriginal(r);
             return (
-            <div key={r.id} className="bg-card rounded-lg px-3 py-2 border border-border">
+            <div key={r.id} className="bg-muted/30 rounded-lg px-3 py-2 border border-border">
               <div className="flex items-center gap-2">
                 <Checkbox
                   checked={selectedIds.has(r.id)}

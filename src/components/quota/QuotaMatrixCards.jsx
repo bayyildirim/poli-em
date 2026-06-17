@@ -27,9 +27,9 @@ const abbrev = (name) => {
 function BranchCell({ data, quotaNum, hideNumbers, formatPrim, branchName }) {
   if (!data || (data.trafikCount === 0 && data.totalPrim === 0)) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-md bg-muted/20 py-1 min-h-[34px]">
-        <span className="text-[9px] font-semibold text-muted-foreground/60 truncate w-full text-center px-0.5">{abbrev(branchName)}</span>
-        <span className="text-muted-foreground/30 text-[11px] leading-none">—</span>
+      <div className="flex flex-col items-center justify-center rounded-md bg-muted/30 py-1 min-h-[34px]">
+        <span className="text-[9px] font-semibold text-muted-foreground truncate w-full text-center px-0.5">{abbrev(branchName)}</span>
+        <span className="text-muted-foreground/50 text-[11px] leading-none">—</span>
       </div>
     );
   }

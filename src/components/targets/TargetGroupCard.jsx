@@ -28,7 +28,7 @@ function BranchRow({ target, records, isAdmin, onEdit, onDelete }) {
   const status = getTargetStatus(prog.overallPct, target.end_date);
 
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5 border-t border-border/60 hover:bg-muted/30 transition-colors">
+    <div className="flex items-center gap-3 px-4 py-2.5 border-t border-border hover:bg-muted/30 transition-colors">
       <div className="w-32 shrink-0 min-w-0">
         <p className="text-sm font-semibold text-foreground truncate">{target.branch_name}</p>
         <Badge className={`${badgeMap[status.color]} text-[10px] px-1.5 py-0 mt-0.5`}>{status.label}</Badge>
@@ -79,8 +79,8 @@ export default function TargetGroupCard({ group, records, isAdmin, onEdit, onDel
   const { title, company_name, main_category, product_code, start_date, end_date, targets } = group;
 
   return (
-    <Card className="border border-border/60 shadow-sm bg-muted/40 overflow-hidden">
-      <div className="px-4 pt-4 pb-3">
+    <Card className="border border-border shadow-sm bg-muted/40 overflow-hidden">
+      <div className="px-4 pt-4 pb-3 border-b border-border bg-card/40">
         <div className="flex items-center gap-2 mb-2">
           <Target className="w-4 h-4 text-primary shrink-0" />
           <h3 className="font-bold text-foreground truncate">{title}</h3>

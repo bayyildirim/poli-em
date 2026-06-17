@@ -111,8 +111,12 @@ Deno.serve(async (req) => {
       return (batch || []).find(r => r.file_url && !taken.has(r.id)) || null;
     };
 
+    // Tek çağrıda işlenecek MAKSİMUM kayıt — fonksiyonun timeout/500 olmasını önler.
+    // Daha fazla bekleyen varsa fonksiyon kendini tekrar tetikler (chain).
+    const MAX_PER_INVOCATION = 9;
+
     const runner = async () => {
-      while (true) {
+      while (results.length < MAX_PER_INVOCATION) {
         const next = await pullNext();
         if (!next) break;
         taken.add(next.id);
@@ -123,6 +127,15 @@ Deno.serve(async (req) => {
 
     // capacity kadar paralel "runner" başlat; her biri bir slot temsil eder.
     await Promise.all(Array.from({ length: Math.max(1, slotsAvailable) }, () => runner()));
+
+    // Hâlâ bekleyen kayıt varsa kendini tekrar tetikle (yeni çağrı = taze süre limiti).
+    const stillPending = await base44.asServiceRole.entities.PolicyRecord
+      .filter({ extraction_status: 'pending' }, 'created_date', 1).catch(() => []);
+    if ((stillPending || []).length > 0) {
+      base44.functions.invoke('processPendingQueue', {
+        internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
+      }).catch(() => {});
+    }
 
     return Response.json({ success: true, active_processing: activeProcessing, processed: results.length, saved: savedCount, results });
   } catch (error) {

@@ -1,4 +1,5 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import html2canvas from 'html2canvas';
 import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -6,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ImagePlus, X, Loader2, Bug } from 'lucide-react';
+import { ImagePlus, X, Loader2, Bug, Camera } from 'lucide-react';
 import { toast } from 'sonner';
 
 const TYPE_OPTIONS = [
@@ -16,7 +17,7 @@ const TYPE_OPTIONS = [
   { value: 'diger', label: 'Diğer' },
 ];
 
-export default function FeedbackDialog({ open, onClose, user }) {
+export default function FeedbackDialog({ open, onClose, user, capturedBlob, onConsumeCapture }) {
   const [type, setType] = useState('hata');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -29,6 +30,16 @@ export default function FeedbackDialog({ open, onClose, user }) {
     setType('hata'); setTitle(''); setDescription(''); setScreenshotUrl('');
   };
 
+  // Dışarıdan (FeedbackButton) yakalanan ekran görüntüsünü otomatik yükle
+  useEffect(() => {
+    if (open && capturedBlob) {
+      const file = new File([capturedBlob], 'ekran-goruntusu.png', { type: 'image/png' });
+      handleFile(file);
+      onConsumeCapture?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, capturedBlob]);
+
   const handleFile = async (file) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) return toast.error('Lütfen bir görsel seçin');
@@ -40,6 +51,20 @@ export default function FeedbackDialog({ open, onClose, user }) {
       toast.error('Görsel yüklenemedi');
     }
     setUploading(false);
+  };
+
+  const captureScreen = async () => {
+    setUploading(true);
+    try {
+      const canvas = await html2canvas(document.body, { useCORS: true, logging: false, scale: window.devicePixelRatio || 1 });
+      canvas.toBlob(async (blob) => {
+        if (!blob) { setUploading(false); return toast.error('Ekran yakalanamadı'); }
+        await handleFile(new File([blob], 'ekran-goruntusu.png', { type: 'image/png' }));
+      }, 'image/png');
+    } catch {
+      toast.error('Ekran yakalanamadı');
+      setUploading(false);
+    }
   };
 
   const handlePaste = (e) => {
@@ -110,11 +135,18 @@ export default function FeedbackDialog({ open, onClose, user }) {
                 </button>
               </div>
             ) : (
-              <Button type="button" variant="outline" className="w-full gap-2" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
-                {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
-                {uploading ? 'Yükleniyor...' : 'Görsel ekle veya yapıştır (Ctrl+V)'}
-              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button type="button" variant="outline" className="gap-2" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                  {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
+                  Görsel ekle
+                </Button>
+                <Button type="button" variant="outline" className="gap-2" onClick={captureScreen} disabled={uploading}>
+                  {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
+                  Ekranı yakala
+                </Button>
+              </div>
             )}
+            {!screenshotUrl && <p className="text-[11px] text-muted-foreground mt-1">İpucu: Ctrl+V ile pano görselini de yapıştırabilirsiniz.</p>}
           </div>
         </div>
 

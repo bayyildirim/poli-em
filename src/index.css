@@ -121,16 +121,16 @@
 
   /* Tables: kalın tema renkli grid çizgileri */
   table thead tr {
-    border-bottom: 3px solid hsl(var(--primary)) !important;
+    border-bottom: 5px solid hsl(var(--primary)) !important;
   }
   table tbody tr {
-    border-bottom: 2px solid hsl(var(--primary) / 0.45) !important;
+    border-bottom: 4px solid hsl(var(--primary) / 0.6) !important;
     border-top: none !important;
   }
   /* Vertical column separators */
   table thead th,
   table tbody td {
-    border-right: 2px solid hsl(var(--primary) / 0.45) !important;
+    border-right: 4px solid hsl(var(--primary) / 0.6) !important;
   }
   table thead th:last-child,
   table tbody td:last-child {
@@ -214,10 +214,10 @@
 @layer components {
   .policies-table th,
   .policies-table td {
-    border-right: 2px solid hsl(var(--primary) / 0.45) !important;
+    border-right: 4px solid hsl(var(--primary) / 0.6) !important;
   }
   .policies-table tbody tr {
-    border-bottom: 2px solid hsl(var(--primary) / 0.45) !important;
+    border-bottom: 4px solid hsl(var(--primary) / 0.6) !important;
   }
   
   .policies-table td,

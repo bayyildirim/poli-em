@@ -245,9 +245,10 @@ export default function QuotaMatrix() {
                 .sort((a, b) => {
                   const na = (a.name || '').toLocaleUpperCase('tr-TR');
                   const nb = (b.name || '').toLocaleUpperCase('tr-TR');
-                  const sa = na.includes('ŞUBE') ? 0 : 1;
-                  const sb = nb.includes('ŞUBE') ? 0 : 1;
-                  if (sa !== sb) return sa - sb;
+                  const rank = (n) => n.includes('ŞUBE') ? 0 : (n.startsWith('TSY') ? 1 : 2);
+                  const ra = rank(na);
+                  const rb = rank(nb);
+                  if (ra !== rb) return ra - rb;
                   return na.localeCompare(nb, 'tr');
                 })
                 .map(b => {

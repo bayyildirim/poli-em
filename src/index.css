@@ -99,6 +99,11 @@
     border-color: hsl(152 22% 84%);
   }
 
+  /* Reusable theme-colored accent bar (for KPI/summary cards) */
+  .theme-accent-bar {
+    background: var(--theme-gradient) !important;
+  }
+
   /* Gradient top accent bar on every Card */
   .app-card {
     position: relative;

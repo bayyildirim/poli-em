@@ -409,6 +409,12 @@ export function applyTheme(presetKey) {
 
   Object.entries(preset.vars).forEach(([k, v]) => root.style.setProperty(k, v));
 
+  // Tema vurgu çubukları (kart üst şeritleri, tablo başlıkları) primary renge göre değişsin
+  const primary = preset.vars['--primary'];
+  if (primary) {
+    root.style.setProperty('--theme-gradient', `linear-gradient(90deg, hsl(${primary}), hsl(${primary} / 0.6))`);
+  }
+
   let css;
   if (preset.light) {
     // Açık tema: dark sınıfını kaldır, cam efektsiz açık arka plan + beyaz kartlar

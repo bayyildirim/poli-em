@@ -94,7 +94,7 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Card className="border-0 shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate(`/policies${getDateParams(period)}`)}>
               <CardContent className="p-4 relative">
-                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-blue-600" />
+                <div className="absolute top-0 left-0 w-full h-1 theme-accent-bar" />
                 <div className="flex items-start justify-between pt-1">
                   <div>
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
@@ -109,7 +109,7 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
 
             <Card className="border-0 shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate(`/policies${getDateParams(period)}`)}>
               <CardContent className="p-4 relative">
-                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-indigo-500" />
+                <div className="absolute top-0 left-0 w-full h-1 theme-accent-bar" />
                 <div className="flex items-start justify-between pt-1">
                   <div>
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Prim</p>

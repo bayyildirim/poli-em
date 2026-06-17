@@ -85,12 +85,11 @@
 }
 
 @layer components {
-  /* Frosted glass surfaces — light mode: subtle translucency instead of flat white */
+  /* Light mode: theme-tinted card surface that sits above the bluish-gray background */
   .bg-card {
-    background-color: hsl(215 25% 91%) !important;
-    backdrop-filter: blur(12px) saturate(120%);
-    -webkit-backdrop-filter: blur(12px) saturate(120%);
-    border: 1px solid hsl(215 20% 82%);
+    background-color: hsl(216 40% 98%) !important;
+    border: 1px solid hsl(216 30% 88%);
+    box-shadow: 0 1px 3px hsl(217 30% 60% / 0.08);
   }
 
   /* Frosted glass surfaces — applied to cards/panels automatically in dark mode */

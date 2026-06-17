@@ -16,6 +16,13 @@ function recordMatchesTarget(record, target, startDate, endDate) {
     if (recCat !== wanted) return false;
   }
 
+  // Ürün kodu filtresi: poliçe açıklamasında (description) kod geçiyor mu
+  if (target.product_code) {
+    const desc = String(record.extracted_data?.description || '').toLocaleLowerCase('tr-TR');
+    const code = String(target.product_code).trim().toLocaleLowerCase('tr-TR');
+    if (!desc.includes(code)) return false;
+  }
+
   // Tarih aralığı
   const d = getRecordDateObj(record);
   if (!d) return false;

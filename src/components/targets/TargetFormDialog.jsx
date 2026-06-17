@@ -9,7 +9,7 @@ import { QUICK_RANGES, getQuickRange } from '@/lib/targetUtils';
 import { toast } from 'sonner';
 
 const emptyForm = {
-  branch_id: '', title: '', company_id: '', main_category: '',
+  branch_id: '', title: '', company_id: '', main_category: '', product_code: '',
   target_count: '', target_premium: '', start_date: '', end_date: '',
   allow_comparison: false, is_active: true,
 };
@@ -53,6 +53,7 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
       company_id: form.company_id || '',
       company_name: company?.name || '',
       main_category: form.main_category || '',
+      product_code: form.product_code?.trim() || '',
       target_count: form.target_count ? Number(form.target_count) : 0,
       target_premium: form.target_premium ? Number(form.target_premium) : 0,
       start_date: form.start_date,
@@ -110,6 +111,11 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
                 </SelectContent>
               </Select>
             </div>
+          </div>
+
+          <div>
+            <Label className="text-xs mb-1.5 block">Ürün Kodu (opsiyonel)</Label>
+            <Input value={form.product_code} onChange={(e) => set('product_code', e.target.value)} placeholder="örn: 340 — poliçe açıklamasında aranır" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">

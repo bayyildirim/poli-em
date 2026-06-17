@@ -26,6 +26,10 @@
       "type": "string",
       "description": "Opsiyonel: belirli bir ana t\u00fcr/\u00fcr\u00fcn (bo\u015fsa t\u00fcm t\u00fcrler)"
     },
+    "product_code": {
+      "type": "string",
+      "description": "Opsiyonel: \u00fcr\u00fcn kodu (bo\u015fsa t\u00fcm \u00fcr\u00fcnler). Poli\u00e7e a\u00e7\u0131klamas\u0131nda ge\u00e7en kodla e\u015fle\u015fir"
+    },
     "target_count": {
       "type": "number",
       "description": "Hedeflenen poli\u00e7e adedi (0/bo\u015f ise adet hedefi yok)"

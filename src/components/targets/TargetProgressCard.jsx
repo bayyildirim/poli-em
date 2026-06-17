@@ -54,6 +54,11 @@ export default function TargetProgressCard({ target, records, isAdmin, onEdit, o
               <Tag className="w-3 h-3" /> {target.main_category}
             </span>
           )}
+          {target.product_code && (
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-muted/60 text-muted-foreground">
+              <Tag className="w-3 h-3" /> Kod: {target.product_code}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-muted/60 text-muted-foreground">
             <Calendar className="w-3 h-3" /> {fmtDate(target.start_date)} – {fmtDate(target.end_date)}
           </span>

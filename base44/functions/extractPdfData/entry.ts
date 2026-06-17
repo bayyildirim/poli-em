@@ -439,6 +439,17 @@ Deno.serve(async (req) => {
       if (!af.includes('adi_soyadi')) af.push('adi_soyadi');
       extractedData._auto_filled = af;
     }
+    // TANZİM TARİHİ OTOMATİK ATAMA: Poliçede tanzim tarihi yoksa başlangıç tarihini
+    // tanzim tarihi olarak kullan ve sistem verisi olarak işaretle.
+    if (isEmptyVal(extractedData.tanzim_tarihi)) {
+      const baslangic = extractedData.baslangic_tarihi || extractedData.başlangıç_tarihi || extractedData.baslangıc_tarihi;
+      if (!isEmptyVal(baslangic)) {
+        extractedData.tanzim_tarihi = baslangic;
+        const afTanzim = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
+        if (!afTanzim.includes('tanzim_tarihi')) afTanzim.push('tanzim_tarihi');
+        extractedData._auto_filled = afTanzim;
+      }
+    }
     const missingRequired = requiredFieldKeys.filter(k => isEmptyVal(extractedData[k]));
     // KOŞULLU ZORUNLU ALANLAR:
     // - Plaka: yalnızca araç poliçelerinde (Trafik, Kasko, İMM, Koltuk vb.) zorunlu

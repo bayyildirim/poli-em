@@ -109,41 +109,41 @@ export default function RecentPolicies({ records = [], formatPrim, mask, loading
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-white/10 bg-card">
-                    <th className="text-left py-3 px-5 text-xs font-bold text-slate-400 uppercase tracking-wider">Dosya</th>
-                    <th className="text-left py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">Şube</th>
-                    <th className="text-left py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">Klasör</th>
-                    <th className="text-left py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">Şirket</th>
-                    <th className="text-left py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">Tür</th>
-                    <th className="text-left py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">Poliçe/Zeyil</th>
-                    <th className="text-left py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">Zeyil Türü</th>
-                    <th className="text-right py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">Prim</th>
-                    <th className="text-center py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">Durum</th>
-                    <th className="text-right py-3 px-5 text-xs font-bold text-slate-400 uppercase tracking-wider">Eklenme</th>
+                  <tr className="border-b border-border bg-muted/40">
+                    <th className="text-left py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Dosya</th>
+                    <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
+                    <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Klasör</th>
+                    <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şirket</th>
+                    <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Tür</th>
+                    <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Poliçe/Zeyil</th>
+                    <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Zeyil Türü</th>
+                    <th className="text-right py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Prim</th>
+                    <th className="text-center py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Durum</th>
+                    <th className="text-right py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Eklenme</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-border/50">
                   {recentRecords.map(r => {
                     const status = statusConfig[r.extraction_status] || statusConfig.pending;
                     const prim = r.extraction_status === 'completed' ? getPrimTRY(r) : 0;
                     return (
-                      <tr key={r.id} className="hover:bg-white/5 transition-colors">
+                      <tr key={r.id} className="hover:bg-muted/40 transition-colors">
                         <td className="py-2.5 px-5 max-w-[180px]">
                           <div className="flex items-center gap-1.5">
-                            <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span className="truncate text-slate-200 text-xs" title={r.file_name}>{r.file_name || 'Adsız'}</span>
+                            <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                            <span className="truncate text-foreground text-xs" title={r.file_name}>{r.file_name || 'Adsız'}</span>
                             {r.branch_name && <span className="text-[10px] font-semibold text-primary shrink-0">({r.branch_name})</span>}
                           </div>
                         </td>
-                        <td className="py-2.5 px-4 font-medium text-xs text-slate-200">{r.branch_name || '-'}</td>
-                        <td className="py-2.5 px-4 text-xs text-slate-400 max-w-[120px] truncate" title={r.folder_path || ''}>{r.folder_path || '-'}</td>
-                        <td className="py-2.5 px-4 text-xs text-slate-300">{r.company_name || '-'}</td>
-                        <td className="py-2.5 px-4 text-xs font-medium text-slate-200">{((getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name || '-').toLocaleUpperCase('tr-TR')}</td>
-                        <td className="py-2.5 px-4 text-xs text-slate-400 max-w-[120px] truncate" title={r.document_type || r.extracted_data?.police_zeyil_adi || ''}>{r.document_type || r.extracted_data?.police_zeyil_adi || '-'}</td>
-                        <td className="py-2.5 px-4 text-xs text-slate-400 max-w-[120px] truncate" title={r.zeyil_type || ''}>
+                        <td className="py-2.5 px-4 font-medium text-xs text-foreground">{r.branch_name || '-'}</td>
+                        <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.folder_path || ''}>{r.folder_path || '-'}</td>
+                        <td className="py-2.5 px-4 text-xs text-foreground/80">{r.company_name || '-'}</td>
+                        <td className="py-2.5 px-4 text-xs font-medium text-foreground">{((getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name || '-').toLocaleUpperCase('tr-TR')}</td>
+                        <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.document_type || r.extracted_data?.police_zeyil_adi || ''}>{r.document_type || r.extracted_data?.police_zeyil_adi || '-'}</td>
+                        <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.zeyil_type || ''}>
                           {r.zeyil_type === 'plus' ? 'Artı Primli' : r.zeyil_type === 'minus' ? 'Eksi Primli' : r.zeyil_type === 'zero' ? 'Pirimsiz' : r.zeyil_type || '-'}
                         </td>
-                        <td className={`py-2.5 px-4 text-right tabular-nums text-xs font-bold ${prim < 0 ? 'text-red-400' : 'text-white'}`}>
+                        <td className={`py-2.5 px-4 text-right tabular-nums text-xs font-bold ${prim < 0 ? 'text-red-500' : 'text-foreground'}`}>
                           {mask(formatPrim(prim))}
                         </td>
                         <td className="py-2.5 px-4 text-center">
@@ -151,7 +151,7 @@ export default function RecentPolicies({ records = [], formatPrim, mask, loading
                             {status.label}
                           </Badge>
                         </td>
-                        <td className="py-2.5 px-5 text-right text-xs text-slate-400 whitespace-nowrap">
+                        <td className="py-2.5 px-5 text-right text-xs text-muted-foreground whitespace-nowrap">
                           {formatDate(r.created_date)}
                         </td>
                       </tr>

@@ -170,8 +170,8 @@ export default function QuotaMatrixTable({
     return short.length > 14 ? short.slice(0, 13) + '.' : short;
   };
 
-  const cellStyle = { padding: '4px 4px', borderRight: '1px solid hsl(var(--border))', borderBottom: '1px solid hsl(var(--border) / 0.5)' };
-  const headerCellStyle = { ...cellStyle, padding: '6px 4px', borderBottom: '2px solid hsl(var(--border))' };
+  const cellStyle = { padding: '6px 6px', borderRight: '1px solid hsl(var(--border) / 0.4)', borderBottom: '1px solid hsl(var(--border) / 0.4)' };
+  const headerCellStyle = { ...cellStyle, padding: '10px 6px', borderBottom: '2px solid hsl(var(--border))' };
 
   return (
     <div className="h-full w-full overflow-auto">

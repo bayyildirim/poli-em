@@ -218,10 +218,10 @@ export default function QuotaMatrix() {
 
   return (
     <div className="p-2 md:p-3 flex flex-col h-[calc(100vh-160px)] md:h-[calc(100vh-52px)] overflow-hidden">
-      <div className="flex items-center gap-1.5 md:gap-2 mb-2 shrink-0 flex-wrap bg-card rounded-lg border border-border px-2 md:px-3 py-1.5 md:py-2">
+      <div className="flex items-center gap-1.5 md:gap-2 mb-2 shrink-0 flex-wrap bg-card rounded-xl border-0 shadow-sm px-2 md:px-3 py-1.5 md:py-2">
         <div className="flex items-center gap-1.5 mr-1 md:mr-2">
           <Grid3X3 className="w-4 h-4 text-primary" />
-          <span className="text-xs md:text-sm font-bold text-foreground">Kota Matrisi</span>
+          <span className="text-xs md:text-sm font-bold text-foreground tracking-tight">Kota Matrisi</span>
         </div>
         <div className="h-5 w-px bg-border hidden sm:block" />
         {(isAdmin || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ' || hasExtraBranches) ? (
@@ -299,7 +299,7 @@ export default function QuotaMatrix() {
         </Button>
       </div>
 
-      <div className="flex-1 min-h-0 rounded-md border border-border bg-card overflow-auto">
+      <div className="flex-1 min-h-0 rounded-xl border-0 shadow-sm bg-card overflow-auto">
         <QuotaMatrixTable
           filteredRecords={filteredRecords}
           displayBranches={displayBranches}
@@ -316,7 +316,7 @@ export default function QuotaMatrix() {
       </div>
 
       {!loading && (
-        <div className="shrink-0 mt-2 rounded-lg border border-border bg-card px-3 py-2 max-h-[200px] overflow-auto">
+        <div className="shrink-0 mt-2 rounded-xl border-0 shadow-sm bg-card px-3 py-2 max-h-[200px] overflow-auto">
           <QuotaStatusChanges
             filteredRecords={filteredRecords}
             displayBranches={displayBranches}

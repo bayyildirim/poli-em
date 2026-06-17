@@ -245,7 +245,7 @@ export default function QuotaMatrix() {
                 .map(b => {
                   const checked = selectedBranches.includes(b.id);
                   return (
-                    <label key={b.id} className="flex items-center gap-2 px-2 py-1.5 hover:bg-muted rounded-md cursor-pointer">
+                    <div key={b.id} className="group flex items-center gap-2 px-2 py-1.5 hover:bg-muted rounded-md">
                       <Checkbox
                         checked={checked}
                         onCheckedChange={(val) => {
@@ -253,8 +253,15 @@ export default function QuotaMatrix() {
                           else setSelectedBranches(prev => prev.filter(id => id !== b.id));
                         }}
                       />
-                      <span className="text-xs">{b.name}</span>
-                    </label>
+                      <span className="text-xs flex-1 cursor-pointer" onClick={() => setSelectedBranches([b.id])}>{b.name}</span>
+                      <button
+                        type="button"
+                        className="text-[10px] font-medium text-primary opacity-0 group-hover:opacity-100 hover:underline px-1 shrink-0"
+                        onClick={() => setSelectedBranches([b.id])}
+                      >
+                        yalnız bu
+                      </button>
+                    </div>
                   );
                 })}
             </PopoverContent>

@@ -93,12 +93,6 @@
     --theme-gradient: linear-gradient(90deg, hsl(270 91% 65%), hsl(330 80% 60%));
   }
 
-  /* Light mode: theme-tinted (green) card surface so cards blend with the themed background */
-  .bg-card {
-    background-color: hsl(152 30% 94%) !important;
-    border-color: hsl(152 22% 84%);
-  }
-
   /* Reusable theme-colored accent bar (for KPI/summary cards) */
   .theme-accent-bar {
     background: var(--theme-gradient) !important;
@@ -107,7 +101,7 @@
   /* Gradient top accent bar on every Card */
   .app-card {
     position: relative;
-    border: 1px solid hsl(152 22% 84%);
+    border: 1px solid hsl(var(--border));
   }
   .dark .app-card {
     border-color: rgba(168, 85, 247, 0.22);
@@ -131,7 +125,7 @@
     border-image: var(--theme-gradient) 1;
   }
   table tbody tr {
-    border-bottom: 1px solid hsl(152 18% 82%);
+    border-bottom: 1px solid hsl(var(--border));
   }
   .dark table tbody tr {
     border-bottom: 1px solid rgba(168, 85, 247, 0.18);
@@ -139,7 +133,7 @@
   /* Vertical column separators */
   table thead th,
   table tbody td {
-    border-right: 1px solid hsl(152 18% 82%);
+    border-right: 1px solid hsl(var(--border));
   }
   table thead th:last-child,
   table tbody td:last-child {

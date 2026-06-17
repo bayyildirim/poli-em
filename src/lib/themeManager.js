@@ -163,6 +163,101 @@ export const THEME_PRESETS = {
       sidebarBorder: 'rgba(245, 158, 11, 0.16)',
     },
   },
+
+  // ——— Açık (Light) temalar ———
+  lightBlue: {
+    label: 'Açık Mavi',
+    light: true,
+    swatch: '#3b82f6',
+    vars: {
+      '--background': '215 30% 96%',
+      '--foreground': '222 33% 20%',
+      '--card': '0 0% 100%',
+      '--card-foreground': '222 33% 20%',
+      '--popover': '0 0% 100%',
+      '--popover-foreground': '222 33% 20%',
+      '--primary': '217 91% 55%',
+      '--primary-foreground': '0 0% 100%',
+      '--secondary': '215 25% 92%',
+      '--secondary-foreground': '222 33% 22%',
+      '--muted': '215 25% 92%',
+      '--muted-foreground': '215 16% 47%',
+      '--accent': '217 90% 95%',
+      '--accent-foreground': '217 80% 38%',
+      '--border': '215 20% 86%',
+      '--input': '215 20% 86%',
+      '--ring': '217 91% 55%',
+      '--sidebar-background': '222 33% 17%',
+      '--sidebar-foreground': '215 20% 82%',
+      '--sidebar-primary': '217 91% 60%',
+      '--sidebar-accent': '222 28% 24%',
+      '--sidebar-accent-foreground': '215 20% 92%',
+      '--sidebar-ring': '217 91% 60%',
+    },
+    body: { color: '#eef2f7', glow1: 'rgba(59, 130, 246, 0.10)', glow2: 'rgba(99, 102, 241, 0.06)', glow3: 'rgba(37, 99, 235, 0.05)' },
+  },
+  lightWarm: {
+    label: 'Açık Krem',
+    light: true,
+    swatch: '#f59e0b',
+    vars: {
+      '--background': '40 40% 96%',
+      '--foreground': '30 25% 20%',
+      '--card': '0 0% 100%',
+      '--card-foreground': '30 25% 20%',
+      '--popover': '0 0% 100%',
+      '--popover-foreground': '30 25% 20%',
+      '--primary': '38 92% 50%',
+      '--primary-foreground': '0 0% 100%',
+      '--secondary': '40 35% 91%',
+      '--secondary-foreground': '30 25% 22%',
+      '--muted': '40 35% 91%',
+      '--muted-foreground': '35 16% 47%',
+      '--accent': '38 90% 92%',
+      '--accent-foreground': '32 80% 36%',
+      '--border': '40 25% 85%',
+      '--input': '40 25% 85%',
+      '--ring': '38 92% 50%',
+      '--sidebar-background': '30 25% 18%',
+      '--sidebar-foreground': '40 20% 82%',
+      '--sidebar-primary': '38 92% 55%',
+      '--sidebar-accent': '30 22% 26%',
+      '--sidebar-accent-foreground': '40 30% 92%',
+      '--sidebar-ring': '38 92% 55%',
+    },
+    body: { color: '#f7f3ea', glow1: 'rgba(245, 158, 11, 0.10)', glow2: 'rgba(217, 119, 6, 0.06)', glow3: 'rgba(251, 191, 36, 0.05)' },
+  },
+  lightMint: {
+    label: 'Açık Yeşil',
+    light: true,
+    swatch: '#10b981',
+    vars: {
+      '--background': '160 30% 96%',
+      '--foreground': '170 30% 18%',
+      '--card': '0 0% 100%',
+      '--card-foreground': '170 30% 18%',
+      '--popover': '0 0% 100%',
+      '--popover-foreground': '170 30% 18%',
+      '--primary': '160 84% 39%',
+      '--primary-foreground': '0 0% 100%',
+      '--secondary': '160 25% 91%',
+      '--secondary-foreground': '170 30% 22%',
+      '--muted': '160 25% 91%',
+      '--muted-foreground': '165 14% 45%',
+      '--accent': '160 60% 92%',
+      '--accent-foreground': '160 80% 28%',
+      '--border': '160 20% 84%',
+      '--input': '160 20% 84%',
+      '--ring': '160 84% 39%',
+      '--sidebar-background': '170 30% 16%',
+      '--sidebar-foreground': '160 20% 82%',
+      '--sidebar-primary': '160 84% 45%',
+      '--sidebar-accent': '165 28% 24%',
+      '--sidebar-accent-foreground': '155 40% 92%',
+      '--sidebar-ring': '160 84% 45%',
+    },
+    body: { color: '#eef6f2', glow1: 'rgba(16, 185, 129, 0.10)', glow2: 'rgba(5, 150, 105, 0.06)', glow3: 'rgba(45, 212, 191, 0.05)' },
+  },
 };
 
 const THEME_KEY = 'app_theme_preset';
@@ -172,32 +267,49 @@ let styleEl = null;
 export function applyTheme(presetKey) {
   const preset = THEME_PRESETS[presetKey] || THEME_PRESETS.purple;
   const root = document.documentElement;
-  root.classList.add('dark');
+  const b = preset.body;
 
   Object.entries(preset.vars).forEach(([k, v]) => root.style.setProperty(k, v));
 
-  const b = preset.body;
-  const css = `
-    .dark body {
-      background-color: ${b.color} !important;
-      background-image:
-        radial-gradient(1200px 600px at 80% -10%, ${b.glow1}, transparent 60%),
-        radial-gradient(900px 500px at 5% 110%, ${b.glow2}, transparent 55%),
-        radial-gradient(800px 500px at 50% 50%, ${b.glow3}, transparent 60%) !important;
-      background-size: cover, cover, cover !important;
-      background-position: center, center, center !important;
-      background-attachment: fixed !important;
-    }
-    .dark .bg-card {
-      background-color: ${b.cardBg} !important;
-      border: 1px solid ${b.cardBorder} !important;
-      box-shadow: 0 8px 32px ${b.cardShadow} !important;
-    }
-    .dark .bg-sidebar {
-      background-color: ${b.sidebarBg} !important;
-      border-right: 1px solid ${b.sidebarBorder} !important;
-    }
-  `;
+  let css;
+  if (preset.light) {
+    // Açık tema: dark sınıfını kaldır, cam efektsiz açık arka plan + beyaz kartlar
+    root.classList.remove('dark');
+    css = `
+      body {
+        background-color: ${b.color} !important;
+        background-image:
+          radial-gradient(1200px 600px at 80% -10%, ${b.glow1}, transparent 60%),
+          radial-gradient(900px 500px at 5% 110%, ${b.glow2}, transparent 55%),
+          radial-gradient(800px 500px at 50% 50%, ${b.glow3}, transparent 60%) !important;
+        background-attachment: fixed !important;
+      }
+    `;
+  } else {
+    // Koyu cam tema
+    root.classList.add('dark');
+    css = `
+      .dark body {
+        background-color: ${b.color} !important;
+        background-image:
+          radial-gradient(1200px 600px at 80% -10%, ${b.glow1}, transparent 60%),
+          radial-gradient(900px 500px at 5% 110%, ${b.glow2}, transparent 55%),
+          radial-gradient(800px 500px at 50% 50%, ${b.glow3}, transparent 60%) !important;
+        background-size: cover, cover, cover !important;
+        background-position: center, center, center !important;
+        background-attachment: fixed !important;
+      }
+      .dark .bg-card {
+        background-color: ${b.cardBg} !important;
+        border: 1px solid ${b.cardBorder} !important;
+        box-shadow: 0 8px 32px ${b.cardShadow} !important;
+      }
+      .dark .bg-sidebar {
+        background-color: ${b.sidebarBg} !important;
+        border-right: 1px solid ${b.sidebarBorder} !important;
+      }
+    `;
+  }
   if (!styleEl) {
     styleEl = document.createElement('style');
     styleEl.id = 'dynamic-theme';

@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Checkbox } from '@/components/ui/checkbox';
 import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import QuotaMatrixTable from '@/components/quota/QuotaMatrixTable';
+import QuotaMatrixCards from '@/components/quota/QuotaMatrixCards';
 import QuotaCardView from '@/components/quota/QuotaCardView';
 import QuotaBranchCards from '@/components/quota/QuotaBranchCards';
 import QuotaStatusChanges from '@/components/quota/QuotaStatusChanges';
@@ -379,7 +380,7 @@ export default function QuotaMatrix() {
             loading={loading}
           />
         ) : (
-          <QuotaMatrixTable
+          <QuotaMatrixCards
             filteredRecords={filteredRecords}
             displayBranches={displayBranches}
             displayCompanies={displayCompanies}
@@ -390,7 +391,6 @@ export default function QuotaMatrix() {
             hideNumbers={hideNumbers}
             hideCompanyNames={hideCompanyNames}
             loading={loading}
-            isFilterMode={selectedBranches.length > 0 || companyFilter !== 'all'}
           />
         )}
       </div>

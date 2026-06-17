@@ -424,9 +424,10 @@ export default function Policies() {
     setProcessingIds(prev => new Set([...prev, ...retryableIds]));
     updateRecordsCache(prev => prev.map(record =>
       retryableIds.includes(record.id)
-        ? { ...record, extraction_status: 'pending', extraction_error: null }
+        ? { ...record, extraction_status: 'processing', extraction_error: null }
         : record
     ));
+    setSelectedIds(new Set());
 
     try {
       await base44.functions.invoke('queuePolicyReruns', {

@@ -64,14 +64,26 @@ export default function TargetManagement() {
 
   return (
     <div className="p-4 md:p-6 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2 order-1">
+          <Select value={branchFilter} onValueChange={setBranchFilter}>
+            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Şubeler</SelectItem>
+              {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Button className="gap-2" onClick={() => { setEditing(null); setDialogOpen(true); }}>
+            <Plus className="w-4 h-4" /> Yeni Hedef
+          </Button>
+        </div>
+        <div className="order-2 ml-auto text-right">
+          <h1 className="text-2xl font-bold tracking-tight flex items-center justify-end gap-2">
             <TargetIcon className="w-6 h-6 text-primary" /> Hedef Yönetimi
           </h1>
           <p className="text-sm text-muted-foreground mt-1">Şubelere adet veya prim hedefleri tanımlayın ve takip edin</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="hidden">
           <Select value={branchFilter} onValueChange={setBranchFilter}>
             <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
             <SelectContent>

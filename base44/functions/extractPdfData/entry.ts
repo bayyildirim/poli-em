@@ -487,10 +487,15 @@ Deno.serve(async (req) => {
     return Response.json({ success: true, extracted_data: extractedData });
   } catch (error) {
     console.error('Extraction error:', error.message);
+    // Geçici hız limiti / sunucu hataları (429, 502, rate limit) kaydı bozmuyor —
+    // bu durumda "Hatalı" yapma, "Bekliyor"a al ki otomatik kuyruk tekrar denesin.
+    const msg = String(error?.message || '').toLowerCase();
+    const isTransient = error?.status === 429 || error?.status === 502 ||
+      msg.includes('rate limit') || msg.includes('429') || msg.includes('502');
     if (record_id) {
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-        extraction_status: 'failed',
-        extraction_error: error.message
+        extraction_status: isTransient ? 'pending' : 'failed',
+        extraction_error: isTransient ? null : error.message
       }).catch(() => {});
     }
     return Response.json({ error: error.message }, { status: 500 });

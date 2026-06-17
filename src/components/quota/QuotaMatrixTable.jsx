@@ -30,10 +30,10 @@ function QuotaCell({ trafikOran, trafikCount, trafikPrim, totalPrim, quota, hide
 
   let bg = '';
   const isQuota100 = hasQuota && quotaNum >= 100;
-  if (isQuota100) { bg = 'bg-emerald-200/70'; }
-  else if (!isOver && hasQuota) { bg = 'bg-emerald-200/70'; }
-  else if (isSoftOver) { bg = 'bg-amber-100/80'; }
-  else if (isHardOver) { bg = 'bg-rose-200/80'; }
+  if (isQuota100) { bg = 'bg-emerald-200/70 dark:bg-emerald-500/25'; }
+  else if (!isOver && hasQuota) { bg = 'bg-emerald-200/70 dark:bg-emerald-500/25'; }
+  else if (isSoftOver) { bg = 'bg-amber-100/80 dark:bg-amber-500/25'; }
+  else if (isHardOver) { bg = 'bg-rose-200/80 dark:bg-rose-500/30'; }
 
   return (
     <td style={cellStyle} className={`text-center ${bg}`}>
@@ -208,20 +208,21 @@ export default function QuotaMatrixTable({
             const isSoftOver = isOver && compLowShare && compLowCount;
             const isHardOver = isOver && !isSoftOver;
 
-            let nameBg = i % 2 === 0 ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.15)';
+            let nameBgStyle = i % 2 === 0 ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.15)';
+            let nameBgCls = '';
             let nameTextCls = 'text-foreground';
             if (isFilterMode) {
               const isQuota100 = hasQuota && quotaNum >= 100;
-              if (isQuota100) { nameBg = 'rgb(167 243 208 / 0.7)'; }
-              else if (!isOver && hasQuota) { nameBg = 'rgb(167 243 208 / 0.7)'; }
-              else if (isSoftOver) { nameBg = 'rgb(254 243 199 / 0.8)'; }
-              else if (isHardOver) { nameBg = 'rgb(254 205 211 / 0.8)'; }
+              if (isQuota100) { nameBgCls = 'bg-emerald-200/70 dark:bg-emerald-500/25'; nameBgStyle = undefined; }
+              else if (!isOver && hasQuota) { nameBgCls = 'bg-emerald-200/70 dark:bg-emerald-500/25'; nameBgStyle = undefined; }
+              else if (isSoftOver) { nameBgCls = 'bg-amber-100/80 dark:bg-amber-500/25'; nameBgStyle = undefined; }
+              else if (isHardOver) { nameBgCls = 'bg-rose-200/80 dark:bg-rose-500/30'; nameBgStyle = undefined; }
             }
 
             const rowBg = i % 2 === 0 ? '' : 'bg-muted/15';
             return (
               <tr key={company.id} className={`${rowBg} hover:bg-muted/30`}>
-                <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 1, background: nameBg }} className={`text-[11px] font-bold ${nameTextCls} truncate whitespace-nowrap`}>
+                <td style={{ ...cellStyle, position: 'sticky', left: 0, zIndex: 1, background: nameBgStyle || 'hsl(var(--card))' }} className={`text-[11px] font-bold ${nameBgCls} ${nameTextCls} truncate whitespace-nowrap`}>
                   <div className="flex items-center justify-between gap-1">
                     <span className="truncate">{hideCompanyNames ? `Şirket ${i + 1}` : company.name}</span>
                     {quotas[company.id] && <span className="text-[13px] font-bold shrink-0 tabular-nums text-foreground">%{quotas[company.id]}</span>}

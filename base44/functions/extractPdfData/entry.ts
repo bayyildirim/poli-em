@@ -474,7 +474,9 @@ Deno.serve(async (req) => {
       extraction_error: null
     };
 
-    await base44.asServiceRole.entities.PolicyRecord.update(record_id, updatePayload);
+    await withRateLimitRetry(() =>
+      base44.asServiceRole.entities.PolicyRecord.update(record_id, updatePayload)
+    );
 
     console.log('Şablonsuz çıkarma tamamlandı:', { 
       company: companyName, 

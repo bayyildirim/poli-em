@@ -169,10 +169,12 @@ export default function PolicyDualRow({
 
       {/* Brüt Prim */}
       <td className="py-1.5 px-2 md:px-3 text-right align-middle whitespace-nowrap">
-        <span className={`font-bold text-[12px] md:text-sm lg:text-base tabular-nums ${primDisplay === '—' ? 'text-slate-300' : primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-slate-900'}`}>
-          {primDisplay}
-        </span>
-        {isDovizli && primDisplay !== '—' && <span className="text-slate-700 font-bold ml-1">{paraBirimi}</span>}
+        <div className="flex flex-col items-end leading-tight">
+          <span className={`font-bold text-[12px] md:text-sm lg:text-base tabular-nums ${primDisplay === '—' ? 'text-slate-300' : primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-slate-900'}`}>
+            {primDisplay}
+          </span>
+          {isDovizli && primDisplay !== '—' && <span className="text-[10px] md:text-xs text-slate-700 font-bold">{paraBirimi}</span>}
+        </div>
       </td>
 
       {/* Durum */}

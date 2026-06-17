@@ -85,6 +85,12 @@
 }
 
 @layer components {
+  /* Light mode: theme-tinted card surface so cards blend with the bluish-gray background */
+  .bg-card {
+    background-color: hsl(215 27% 93%) !important;
+    border-color: hsl(215 20% 84%);
+  }
+
   /* Frosted glass surfaces — applied to cards/panels automatically in dark mode */
   .dark .bg-card {
     background-color: rgba(40, 28, 72, 0.5) !important;

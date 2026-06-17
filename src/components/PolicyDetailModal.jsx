@@ -1336,6 +1336,16 @@ Sadece JSON döndür.`,
             </DialogTitle>
           </DialogHeader>
 
+          {(record.extraction_status === 'failed' || record.extraction_status === 'incomplete_data') && (
+            <div className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs shrink-0 ${record.extraction_status === 'failed' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-orange-50 border-orange-200 text-orange-800'}`}>
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">{record.extraction_status === 'failed' ? 'Bu kayıt neden hatalıya düştü?' : 'Bu kayıt neden eksik?'}</p>
+                <p className="mt-0.5 opacity-90">{record.extraction_error || 'Sebep belirtilmemiş.'}</p>
+              </div>
+            </div>
+          )}
+
           <div className={showPdf ? 'flex flex-col md:flex-row gap-3 md:gap-4 overflow-hidden flex-1 min-h-0 w-full' : 'space-y-5'}>
             {showPdf && (
               <div ref={pdfPaneRef} className="flex-1 min-w-0 h-[60vh] md:h-full relative flex flex-col overflow-hidden">

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Target, Calendar, Building2, Tag, Pencil, Trash2, Users } from 'lucide-react';
 import { calcTargetProgress, getTargetStatus, formatPrimTRY } from '@/lib/targetUtils';
+import DaysRemainingBadge from '@/components/targets/DaysRemainingBadge';
 
 const colorMap = {
   emerald: 'bg-emerald-500',
@@ -39,7 +40,10 @@ export default function TargetProgressCard({ target, records, isAdmin, onEdit, o
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">{target.branch_name}</p>
           </div>
-          <Badge className={`${badgeMap[status.color]} shrink-0`}>{status.label}</Badge>
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            <Badge className={`${badgeMap[status.color]}`}>{status.label}</Badge>
+            <DaysRemainingBadge endDate={target.end_date} />
+          </div>
         </div>
 
         {/* Kapsam */}

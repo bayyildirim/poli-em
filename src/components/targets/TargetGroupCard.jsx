@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Target, Calendar, Building2, Tag, Pencil, Trash2 } from 'lucide-react';
 import { calcTargetProgress, getTargetStatus, formatPrimTRY } from '@/lib/targetUtils';
+import DaysRemainingBadge from '@/components/targets/DaysRemainingBadge';
 
 const colorMap = {
   emerald: 'bg-emerald-500',
@@ -84,7 +85,8 @@ export default function TargetGroupCard({ group, records, isAdmin, onEdit, onDel
         <div className="flex items-center gap-2 mb-2">
           <Target className="w-4 h-4 text-primary shrink-0" />
           <h3 className="font-bold text-foreground truncate">{title}</h3>
-          <span className="ml-auto text-xs text-muted-foreground shrink-0">{targets.length} şube</span>
+          <DaysRemainingBadge endDate={end_date} className="ml-auto shrink-0" />
+          <span className="text-xs text-muted-foreground shrink-0">{targets.length} şube</span>
         </div>
         <div className="flex flex-wrap gap-2 text-xs">
           {company_name && (

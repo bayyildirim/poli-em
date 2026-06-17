@@ -79,8 +79,8 @@ export default function TargetGroupCard({ group, records, isAdmin, onEdit, onDel
   const { title, company_name, main_category, product_code, start_date, end_date, targets } = group;
 
   return (
-    <Card className="border border-border shadow-sm bg-muted/40 overflow-hidden">
-      <div className="px-4 pt-4 pb-3 border-b border-border bg-card/40">
+    <Card className="border-2 border-slate-400 dark:border-slate-500 shadow-md bg-muted/40 overflow-hidden">
+      <div className="px-4 pt-4 pb-3 border-b-2 border-slate-400 dark:border-slate-500 bg-card/40">
         <div className="flex items-center gap-2 mb-2">
           <Target className="w-4 h-4 text-primary shrink-0" />
           <h3 className="font-bold text-foreground truncate">{title}</h3>

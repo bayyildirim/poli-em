@@ -31,7 +31,7 @@ function BranchRow({ target, records, isAdmin, onEdit, onDelete }) {
     <div className="flex items-center gap-3 px-4 py-2.5 border-t border-border hover:bg-muted/30 transition-colors">
       <div className="w-32 shrink-0 min-w-0">
         <p className="text-sm font-semibold text-foreground truncate">{target.branch_name}</p>
-        <Badge className={`${badgeMap[status.color]} text-[10px] px-1.5 py-0 mt-0.5`}>{status.label}</Badge>
+        <Badge className={`${badgeMap[status.color]} text-[10px] px-1.5 py-0 mt-0.5 rounded-none`}>{status.label}</Badge>
       </div>
 
       <div className="flex-1 min-w-0 space-y-1.5">

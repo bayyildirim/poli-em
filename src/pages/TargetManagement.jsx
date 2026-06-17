@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Target as TargetIcon, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import TargetProgressCard from '@/components/targets/TargetProgressCard';
+import TargetGroupCard from '@/components/targets/TargetGroupCard';
 import TargetFormDialog from '@/components/targets/TargetFormDialog';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -42,6 +42,33 @@ export default function TargetManagement() {
     if (branchFilter === 'all') return targets;
     return targets.filter(t => t.branch_id === branchFilter);
   }, [targets, branchFilter]);
+
+  // Aynı tanıma (başlık + şirket + tür + ürün kodu + teminat + tarih) sahip hedefleri tek kart altında topla
+  const groupedTargets = useMemo(() => {
+    const map = new Map();
+    filteredTargets.forEach(t => {
+      const key = [
+        t.title || '', t.company_id || '', t.main_category || '',
+        t.product_code || '', t.coverage_type || '', t.start_date || '', t.end_date || '',
+      ].join('||');
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          title: t.title || t.branch_name,
+          company_name: t.company_name,
+          main_category: t.main_category,
+          product_code: t.product_code,
+          start_date: t.start_date,
+          end_date: t.end_date,
+          targets: [],
+        });
+      }
+      map.get(key).targets.push(t);
+    });
+    const groups = Array.from(map.values());
+    groups.forEach(g => g.targets.sort((a, b) => String(a.branch_name || '').localeCompare(String(b.branch_name || ''), 'tr')));
+    return groups;
+  }, [filteredTargets]);
 
   const handleSave = async (payload, id) => {
     try {
@@ -106,10 +133,10 @@ export default function TargetManagement() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredTargets.map(t => (
-            <TargetProgressCard
-              key={t.id}
-              target={t}
+          {groupedTargets.map(g => (
+            <TargetGroupCard
+              key={g.key}
+              group={g}
               records={records}
               isAdmin
               onEdit={(tg) => { setEditing(tg); setDialogOpen(true); }}

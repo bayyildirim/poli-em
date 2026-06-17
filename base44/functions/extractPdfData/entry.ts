@@ -444,6 +444,9 @@ Deno.serve(async (req) => {
         ...missingLabelsExtra
       ]
         .join(', ');
+      // PDF okuma hatası: LLM zorunlu alanları çıkaramadı. "Bekliyor"da bırakıp
+      // sonsuz döngüye sokmak yerine "Hatalı" (failed) durumuna at ki listeden görülüp
+      // düzeltilebilsin (otomatik retry bunu tekrar tekrar denemez).
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         extracted_data: extractedData,
         company_id: companyId,
@@ -452,10 +455,10 @@ Deno.serve(async (req) => {
         policy_type_name: policyTypeName,
         document_type: zeyilResult.document_type,
         zeyil_type: zeyilResult.zeyil_type,
-        extraction_status: 'pending',
-        extraction_error: `Eksik zorunlu alan(lar): ${missingLabels}`
+        extraction_status: 'failed',
+        extraction_error: `Okuma hatası - eksik alan(lar): ${missingLabels}`
       });
-      return Response.json({ success: true, message: `Eksik veri: ${missingLabels}`, missing_fields: missingRequired });
+      return Response.json({ success: true, message: `Okuma hatası: ${missingLabels}`, missing_fields: missingRequired });
     }
 
     // 7. Sonuçları kaydet (şablon alanları olmadan)

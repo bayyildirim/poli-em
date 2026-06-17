@@ -2,7 +2,6 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { useAuth } from '@/lib/AuthContext';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import {
@@ -74,7 +73,7 @@ const navItems = [
 ];
 
 export default function Layout() {
-  const { user } = useAuth();
+  const [user, setUser] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -82,21 +81,24 @@ export default function Layout() {
   // Uygulama genelinde gerçek zamanlı kayıt senkronizasyonu — tüm sayfalar otomatik güncellenir
   usePolicyRecordsSync();
 
-  // Auth hazır olunca temel verileri arka planda önceden yükle (prefetch)
-  // Böylece kullanıcı hangi sayfaya geçerse geçsin veriler anında hazır olur
   useEffect(() => {
-    if (!user) return;
-    // Hafif tanımlama verilerini önce çek
-    queryClient.prefetchQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
-    queryClient.prefetchQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
-    queryClient.prefetchQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
-    queryClient.prefetchQuery({ queryKey: ['trafficQuotas'], queryFn: () => loadQuotasFromDB() });
-    // Ağır kayıt verisini biraz geciktir — aynı anda istek yığılıp rate limit (429) yememesi için
-    const t = setTimeout(() => {
-      queryClient.prefetchQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
-    }, 600);
-    return () => clearTimeout(t);
-  }, [user, queryClient]);
+    base44.auth.me().then((u) => {
+      setUser(u);
+      // Tüm sayfaların paylaştığı temel verileri arka planda önceden yükle (prefetch)
+      // Böylece kullanıcı hangi sayfaya geçerse geçsin veriler anında hazır olur
+      if (u) {
+        // Hafif tanımlama verilerini önce çek
+        queryClient.prefetchQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
+        queryClient.prefetchQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
+        queryClient.prefetchQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
+        queryClient.prefetchQuery({ queryKey: ['trafficQuotas'], queryFn: () => loadQuotasFromDB() });
+        // Ağır kayıt verisini biraz geciktir — aynı anda istek yığılıp rate limit (429) yememesi için
+        setTimeout(() => {
+          queryClient.prefetchQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
+        }, 600);
+      }
+    }).catch(() => {});
+  }, []);
 
   const handleLogout = () => {
     base44.auth.logout('/');

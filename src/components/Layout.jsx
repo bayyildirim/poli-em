@@ -38,6 +38,7 @@ import NotificationBell from '@/components/NotificationBell';
 import BottomTabBar from '@/components/mobile/BottomTabBar';
 import GlobalHeader from '@/components/mobile/GlobalHeader';
 import FeedbackButton from '@/components/feedback/FeedbackButton';
+import TargetReminderDialog from '@/components/targets/TargetReminderDialog';
 import { usePolicyRecordsSync } from '@/hooks/usePolicyRecordsSync';
 
 const navItems = [
@@ -223,6 +224,9 @@ export default function Layout() {
 
       {/* Global Geri Bildirim Butonu */}
       <FeedbackButton />
+
+      {/* Şube hedef hatırlatıcısı — açılışta ve belli aralıklarla */}
+      <TargetReminderDialog user={user} />
     </div>
   );
 }

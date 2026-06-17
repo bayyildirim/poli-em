@@ -121,6 +121,9 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
                   <div className="text-xs text-muted-foreground">
                     {r.branch_name} • Poliçe No: <span className="font-semibold">{r.extracted_data?._duplicate_police_no || r.extracted_data?.police_no || '-'}</span>
                   </div>
+                  {r.folder_path && (
+                    <div className="text-xs text-muted-foreground truncate font-mono" title={r.folder_path}>📁 {r.folder_path}</div>
+                  )}
                 </div>
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onView(r)} title="Görüntüle">
                   <Eye className="w-4 h-4" />
@@ -144,6 +147,9 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
                   >
                     <span className="font-medium truncate">{original.file_name}</span>
                     <span className="text-muted-foreground shrink-0">({original.branch_name})</span>
+                    {original.folder_path && (
+                      <span className="text-muted-foreground shrink-0 font-mono truncate" title={original.folder_path}>📁 {original.folder_path}</span>
+                    )}
                   </button>
                 ) : (
                   <span className="text-muted-foreground italic">Eşleşen kayıt bulunamadı (silinmiş olabilir)</span>

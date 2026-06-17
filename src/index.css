@@ -119,36 +119,24 @@
     z-index: 1;
   }
 
-  /* Tables: kart çizgileri gibi ince, hafif renkli grid çizgileri (gradient yok) */
+  /* Tables: kalın tema-gradyan grid çizgileri (accent bar stili) */
   table thead tr {
-    border-bottom: 1px solid color-mix(in srgb, hsl(var(--primary)) 35%, hsl(var(--border))) !important;
-    border-image: none !important;
+    border-bottom: 3px solid transparent !important;
+    border-image: var(--theme-gradient) 1 !important;
   }
   table tbody tr {
-    border-bottom: 1px solid color-mix(in srgb, hsl(var(--primary)) 22%, hsl(var(--border))) !important;
+    border-bottom: 2px solid transparent !important;
     border-top: none !important;
-  }
-  .dark table thead tr {
-    border-bottom: 1px solid rgba(168, 85, 247, 0.28) !important;
-  }
-  .dark table tbody tr {
-    border-bottom: 1px solid rgba(168, 85, 247, 0.12);
+    border-image: var(--theme-gradient) 1 !important;
   }
   /* Vertical column separators */
   table thead th,
   table tbody td {
-    border-right: 1px solid color-mix(in srgb, hsl(var(--primary)) 20%, hsl(var(--border)));
+    border-right: 2px solid transparent;
+    border-image: var(--theme-gradient) 1;
   }
   table thead th:last-child,
   table tbody td:last-child {
-    border-right: none;
-  }
-  .dark table thead th,
-  .dark table tbody td {
-    border-right: 1px solid rgba(168, 85, 247, 0.16);
-  }
-  .dark table thead th:last-child,
-  .dark table tbody td:last-child {
     border-right: none;
   }
 
@@ -229,17 +217,12 @@
 @layer components {
   .policies-table th,
   .policies-table td {
-    border-right: 1px solid color-mix(in srgb, hsl(var(--primary)) 10%, hsl(var(--border)));
-  }
-  .dark .policies-table th,
-  .dark .policies-table td {
-    border-right: 1px solid rgba(168, 85, 247, 0.10);
+    border-right: 2px solid transparent;
+    border-image: var(--theme-gradient) 1;
   }
   .policies-table tbody tr {
-    border-bottom: 1px solid color-mix(in srgb, hsl(var(--primary)) 12%, hsl(var(--border)));
-  }
-  .dark .policies-table tbody tr {
-    border-bottom: 1px solid rgba(168, 85, 247, 0.12);
+    border-bottom: 2px solid transparent;
+    border-image: var(--theme-gradient) 1;
   }
   
   .policies-table td,

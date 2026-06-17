@@ -33,6 +33,12 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
 
   const set = (k, v) => setForm(prev => ({ ...prev, [k]: v }));
 
+  // Sadece "ŞUBE" geçen veya "TSY" ile başlayan şubeler
+  const eligibleBranches = (branches || []).filter(b => {
+    const n = (b.name || '').toLocaleUpperCase('tr-TR');
+    return n.includes('ŞUBE') || n.startsWith('TSY');
+  });
+
   const applyQuick = (key) => {
     const r = getQuickRange(key);
     if (r) setForm(prev => ({ ...prev, start_date: r.start, end_date: r.end }));
@@ -44,11 +50,8 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
     if (!form.target_count && !form.target_premium) return toast.error('En az bir hedef (adet veya prim) girin');
 
     setSaving(true);
-    const branch = branches.find(b => b.id === form.branch_id);
     const company = companies.find(c => c.id === form.company_id);
-    const payload = {
-      branch_id: form.branch_id,
-      branch_name: branch?.name || '',
+    const common = {
       title: form.title?.trim() || '',
       company_id: form.company_id || '',
       company_name: company?.name || '',
@@ -62,7 +65,15 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
       is_active: form.is_active !== false,
       created_by_email: editing?.created_by_email || currentUserEmail,
     };
-    await onSave(payload, editing?.id);
+
+    // "Tümü" seçilirse uygun her şube için ayrı hedef oluştur
+    const targetBranches = form.branch_id === '__all__'
+      ? eligibleBranches
+      : eligibleBranches.filter(b => b.id === form.branch_id);
+
+    for (const branch of targetBranches) {
+      await onSave({ ...common, branch_id: branch.id, branch_name: branch.name || '' }, editing?.id);
+    }
     setSaving(false);
     onClose();
   };
@@ -80,7 +91,8 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
             <Select value={form.branch_id} onValueChange={(v) => set('branch_id', v)}>
               <SelectTrigger><SelectValue placeholder="Şube seçin" /></SelectTrigger>
               <SelectContent>
-                {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                {!editing && <SelectItem value="__all__">Tümü (Şube + TSY)</SelectItem>}
+                {eligibleBranches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>

@@ -148,6 +148,12 @@
     border-right: none;
   }
 
+  /* Açık temada kartların saf beyaz görünmesini engelle — kart yüzeyini tema
+     arka planına doğru hafifçe karıştır ki her temada uyumlu, hafif tonlu dursun. */
+  .bg-card {
+    background-color: color-mix(in srgb, hsl(var(--card)) 78%, hsl(var(--background))) !important;
+  }
+
   /* Frosted glass surfaces — applied to cards/panels automatically in dark mode */
   .dark .bg-card {
     background-color: rgba(40, 28, 72, 0.5) !important;

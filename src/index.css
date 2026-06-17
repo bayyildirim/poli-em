@@ -168,6 +168,18 @@
     -webkit-backdrop-filter: blur(22px) saturate(150%);
     border-right: 1px solid rgba(168, 85, 247, 0.18);
   }
+
+  /* Koyu temada açık tema için yazılmış koyu sabit metin renklerini okunur açık tonlara çevir */
+  .dark .text-slate-900,
+  .dark .text-slate-800,
+  .dark .text-slate-700,
+  .dark .text-slate-600 {
+    color: hsl(265 20% 88%) !important;
+  }
+  .dark .text-slate-500,
+  .dark .text-slate-400 {
+    color: hsl(265 18% 70%) !important;
+  }
 }
 
 @layer base {

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, Trash2, Eye, X, Loader2 } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { AlertTriangle, Trash2, Eye, Loader2 } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -17,6 +18,7 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkProgress, setBulkProgress] = useState(0);
+  const [selectedIds, setSelectedIds] = useState(new Set());
 
   const byId = new Map(records.map(r => [r.id, r]));
   const findOriginal = (r) => {
@@ -35,6 +37,18 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
   const pending = records.filter(r => r.extracted_data?._duplicate_of || r.extracted_data?._duplicate_police_no);
   if (pending.length === 0) return null;
 
+  const allSelected = pending.length > 0 && selectedIds.size === pending.length;
+  const toggleAll = () => {
+    setSelectedIds(allSelected ? new Set() : new Set(pending.map(r => r.id)));
+  };
+  const toggleOne = (id) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+
   const handleConfirmDelete = async () => {
     if (!confirmRecord) return;
     setDeletingId(confirmRecord.id);
@@ -46,14 +60,46 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
     }
   };
 
+  const handleBulkDelete = async () => {
+    const toDelete = pending.filter(r => selectedIds.has(r.id));
+    setBulkDeleting(true);
+    setBulkProgress(0);
+    try {
+      for (let i = 0; i < toDelete.length; i++) {
+        await onDelete(toDelete[i]);
+        setBulkProgress(i + 1);
+      }
+    } finally {
+      setBulkDeleting(false);
+      setBulkProgress(0);
+      setSelectedIds(new Set());
+      setConfirmBulk(false);
+    }
+  };
+
   return (
     <Card className="border-2 border-amber-300 bg-amber-50/70 shadow-sm">
       <CardContent className="p-4 md:p-5">
-        <div className="flex items-center gap-2 mb-3">
+        <div className="flex items-center gap-2 mb-3 flex-wrap">
           <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
-          <h2 className="text-sm md:text-base font-bold text-amber-800">
+          <h2 className="text-sm md:text-base font-bold text-amber-800 flex-1">
             {pending.length} Olası Mükerrer Kayıt — Onayınız Bekleniyor
           </h2>
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-1.5 text-xs text-amber-800 cursor-pointer">
+              <Checkbox checked={allSelected} onCheckedChange={toggleAll} />
+              Tümünü Seç
+            </label>
+            <Button
+              variant="destructive" size="sm" className="h-7 text-xs"
+              disabled={selectedIds.size === 0 || bulkDeleting}
+              onClick={() => setConfirmBulk(true)}
+            >
+              {bulkDeleting
+                ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> {bulkProgress}/{selectedIds.size}</>
+                : <><Trash2 className="w-3.5 h-3.5" /> Seçilenleri Sil ({selectedIds.size})</>}
+            </Button>
+          </div>
         </div>
         <p className="text-xs md:text-sm text-amber-700 mb-3">
           Aşağıdaki dosyalar farklı isimde olsa da aynı poliçe numarasına sahip başka bir kayıtla eşleşiyor.
@@ -65,6 +111,11 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
             return (
             <div key={r.id} className="bg-white rounded-lg px-3 py-2 border border-amber-200">
               <div className="flex items-center gap-2">
+                <Checkbox
+                  checked={selectedIds.has(r.id)}
+                  onCheckedChange={() => toggleOne(r.id)}
+                  className="shrink-0"
+                />
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium text-slate-800 truncate" title={r.file_name}>{r.file_name}</div>
                   <div className="text-xs text-slate-500">
@@ -120,6 +171,27 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
             <AlertDialogCancel>İptal</AlertDialogCancel>
             <AlertDialogAction onClick={handleConfirmDelete} className="bg-red-600 hover:bg-red-700">
               {deletingId ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Evet, Sil'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmBulk} onOpenChange={(open) => !open && !bulkDeleting && setConfirmBulk(false)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-red-700">
+              <AlertTriangle className="w-5 h-5" />
+              Seçili Mükerrer Kayıtları Sil
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Seçili <span className="font-medium">{selectedIds.size}</span> kaydı silmek istediğinize emin misiniz?
+              Bu işlem geri alınamaz.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkDeleting}>İptal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBulkDelete} className="bg-red-600 hover:bg-red-700" disabled={bulkDeleting}>
+              {bulkDeleting ? <><Loader2 className="w-4 h-4 animate-spin" /> {bulkProgress}/{selectedIds.size}</> : 'Evet, Sil'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

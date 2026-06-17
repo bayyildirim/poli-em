@@ -87,11 +87,15 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
       created_by_email: editing?.created_by_email || currentUserEmail,
     };
 
-    // Seçilen her şube için ayrı hedef oluştur
-    const targetBranches = eligibleBranches.filter(b => form.branch_ids.includes(b.id));
-
-    for (const branch of targetBranches) {
-      await onSave({ ...common, branch_id: branch.id, branch_name: branch.name || '' }, editing?.id);
+    if (editing) {
+      // Düzenleme: yalnızca mevcut hedefi güncelle (şube değişmez)
+      await onSave({ ...common, branch_id: editing.branch_id, branch_name: editing.branch_name || '' }, editing.id);
+    } else {
+      // Yeni: seçilen her şube için ayrı hedef oluştur
+      const targetBranches = (branches || []).filter(b => form.branch_ids.includes(b.id));
+      for (const branch of targetBranches) {
+        await onSave({ ...common, branch_id: branch.id, branch_name: branch.name || '' });
+      }
     }
     setSaving(false);
     onClose();

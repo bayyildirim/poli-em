@@ -542,7 +542,8 @@ Deno.serve(async (req) => {
     // bu durumda "Hatalı" yapma, "Bekliyor"a al ki otomatik kuyruk tekrar denesin.
     const msg = String(error?.message || '').toLowerCase();
     const isTransient = error?.status === 429 || error?.status === 502 ||
-      msg.includes('rate limit') || msg.includes('429') || msg.includes('502');
+      msg.includes('rate limit') || msg.includes('429') || msg.includes('502') ||
+      msg.includes('invalid file attachment') || msg.includes('timeout') || msg.includes('fetch');
     if (record_id) {
       // Geçici hata + veri zaten çıkarılmışsa: "pending_save" (Kaydedilecek) — sadece
       // yazma adımı kaldı, baştan işlemeye gerek yok. Veri yoksa normal "pending".

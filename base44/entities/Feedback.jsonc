@@ -1,0 +1,63 @@
+{
+  "name": "Feedback",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "hata",
+        "eksik",
+        "oneri",
+        "diger"
+      ],
+      "default": "hata",
+      "description": "Geri bildirim t\u00fcr\u00fc"
+    },
+    "title": {
+      "type": "string",
+      "description": "K\u0131sa ba\u015fl\u0131k"
+    },
+    "description": {
+      "type": "string",
+      "description": "Detayl\u0131 a\u00e7\u0131klama"
+    },
+    "screenshot_url": {
+      "type": "string",
+      "description": "Eklenen ekran g\u00f6r\u00fcnt\u00fcs\u00fc URL'i"
+    },
+    "page_path": {
+      "type": "string",
+      "description": "Bildirimin g\u00f6nderildi\u011fi sayfa yolu"
+    },
+    "user_email": {
+      "type": "string",
+      "description": "G\u00f6nderen kullan\u0131c\u0131 email"
+    },
+    "user_name": {
+      "type": "string",
+      "description": "G\u00f6nderen kullan\u0131c\u0131 ad\u0131"
+    },
+    "branch_name": {
+      "type": "string",
+      "description": "G\u00f6nderenin \u015fubesi"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "acik",
+        "inceleniyor",
+        "cozuldu",
+        "kapandi"
+      ],
+      "default": "acik",
+      "description": "Bildirim durumu"
+    },
+    "admin_note": {
+      "type": "string",
+      "description": "Admin notu / yan\u0131t\u0131"
+    }
+  },
+  "required": [
+    "description"
+  ]
+}

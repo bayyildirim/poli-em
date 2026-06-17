@@ -29,13 +29,15 @@ import {
   Copy,
   Upload,
   Palette,
-  Goal
+  Goal,
+  MessageSquare
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import NotificationBell from '@/components/NotificationBell';
 import BottomTabBar from '@/components/mobile/BottomTabBar';
 import GlobalHeader from '@/components/mobile/GlobalHeader';
+import FeedbackButton from '@/components/feedback/FeedbackButton';
 import { usePolicyRecordsSync } from '@/hooks/usePolicyRecordsSync';
 
 const navItems = [
@@ -67,6 +69,7 @@ const navItems = [
   { to: '/users', label: 'Kullanıcılar', icon: ShieldCheck, roles: ['admin'] },
   { to: '/maintenance', label: 'Bakım', icon: Wrench, roles: ['admin'] },
   { to: '/theme-settings', label: 'Tema Ayarları', icon: Palette, roles: ['admin'] },
+  { to: '/feedback', label: 'Geri Bildirimler', icon: MessageSquare, roles: ['admin'] },
 ];
 
 export default function Layout() {
@@ -213,6 +216,9 @@ export default function Layout() {
 
       {/* Mobile Bottom Tab Bar */}
       <BottomTabBar user={user} allNavItems={allowedNav} onLogout={handleLogout} />
+
+      {/* Global Geri Bildirim Butonu */}
+      <FeedbackButton />
     </div>
   );
 }

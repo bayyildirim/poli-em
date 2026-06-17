@@ -109,7 +109,7 @@ export default function RecentPolicies({ records = [], formatPrim, mask, loading
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-border bg-muted/40">
+                  <tr className="bg-muted/40">
                     <th className="text-left py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Dosya</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Klasör</th>
@@ -122,7 +122,7 @@ export default function RecentPolicies({ records = [], formatPrim, mask, loading
                     <th className="text-right py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Eklenme</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/50">
+                <tbody>
                   {recentRecords.map(r => {
                     const status = statusConfig[r.extraction_status] || statusConfig.pending;
                     const prim = r.extraction_status === 'completed' ? getPrimTRY(r) : 0;

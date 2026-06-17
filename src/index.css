@@ -141,7 +141,7 @@
 @layer components {
   .policies-table th,
   .policies-table td {
-    @apply border-r border-slate-100;
+    @apply border-r border-slate-200 dark:border-white/5;
   }
   
   .policies-table td,

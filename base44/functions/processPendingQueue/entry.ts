@@ -1,0 +1,87 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const isRateLimitError = (err) => err?.status === 429 || String(err?.message || '').toLowerCase().includes('rate limit');
+const withRetry = async (op, maxAttempts = 5) => {
+  let lastErr;
+  for (let i = 0; i < maxAttempts; i++) {
+    try { return await op(); } catch (e) {
+      lastErr = e;
+      if (!isRateLimitError(e) || i === maxAttempts - 1) throw e;
+      await wait(Math.min(20000, 2000 * (i + 1)));
+    }
+  }
+  throw lastErr;
+};
+
+const MAX_CONCURRENT = 6;
+
+// Bekleyen (pending) kayıtları, kapasite kadar doğrudan işleme alır.
+// Her 5 dakikada bir otomasyon ile çalışır; entity-automation tetiklenmese bile
+// pending kuyruğunun ilerlemesini garanti eder.
+Deno.serve(async (req) => {
+  try {
+    const base44 = createClientFromRequest(req);
+
+    // Otomasyon (no auth) veya admin tarafından çağrılabilir
+    const processing = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 20));
+
+    // Takılı processing kayıtları (2 dk+) tekrar pending'e çevir, böylece kapasite serbest kalır
+    const staleCutoff = Date.now() - 2 * 60 * 1000;
+    let activeProcessing = 0;
+    for (const p of processing) {
+      const updatedAt = new Date(p.updated_date || p.created_date || 0).getTime();
+      if (updatedAt && updatedAt < staleCutoff) {
+        await withRetry(() => base44.asServiceRole.entities.PolicyRecord.update(p.id, {
+          extraction_status: 'pending',
+          extraction_error: 'Takılı işlem tekrar kuyruğa alındı.'
+        })).catch(() => {});
+      } else {
+        activeProcessing += 1;
+      }
+    }
+
+    const capacity = MAX_CONCURRENT - activeProcessing;
+    if (capacity <= 0) {
+      return Response.json({ success: true, message: 'Kapasite dolu', active_processing: activeProcessing, queued: 0 });
+    }
+
+    const pending = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, 'created_date', capacity * 2));
+    const toProcess = pending.filter(r => r.file_url).slice(0, capacity);
+
+    if (toProcess.length === 0) {
+      return Response.json({ success: true, message: 'Bekleyen kayıt yok', queued: 0 });
+    }
+
+    const results = [];
+    for (const record of toProcess) {
+      try {
+        await withRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+          extraction_status: 'processing',
+          extraction_error: null
+        }));
+        // Çıkarımı arka planda başlat (await ederek hata yakalanır ama sıralı gider)
+        await withRetry(() => base44.asServiceRole.functions.invoke('extractPdfData', {
+          record_id: record.id,
+          file_url: record.file_url,
+          policy_type_id: record.policy_type_id,
+          rerun_batch_id: record.rerun_batch_id || null,
+          internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
+        }), 3);
+        results.push({ id: record.id, status: 'processed' });
+      } catch (e) {
+        await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
+          extraction_status: 'failed',
+          extraction_error: e.message
+        }).catch(() => {});
+        results.push({ id: record.id, error: e.message });
+      }
+      await wait(300);
+    }
+
+    return Response.json({ success: true, active_processing: activeProcessing, processed: results.length, results });
+  } catch (error) {
+    console.error('processPendingQueue error:', error);
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+});

@@ -14,6 +14,9 @@ import {
 export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
   const [confirmRecord, setConfirmRecord] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const [confirmBulk, setConfirmBulk] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState(0);
 
   const byId = new Map(records.map(r => [r.id, r]));
   const findOriginal = (r) => {

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.05.28-15'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.06.17-16'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -466,8 +466,7 @@ def run_heartbeat_loop(watcher_id, watched_folders, stop_event):
     """Periyodik olarak Yandex durumunu kontrol edip heartbeat gönderir."""
     while not stop_event.is_set():
         try:
-            ys = check_yandex_disk_status(watched_folders) if watched_folders else None
-            send_heartbeat(watcher_id, len(watched_folders), ys)
+            send_heartbeat(watcher_id, len(watched_folders), None)
         except Exception as err:
             print(f"[WARN] Heartbeat döngüsü hatası: {err}", flush=True)
         if stop_event.wait(HEARTBEAT_INTERVAL_SECONDS):
@@ -1394,50 +1393,17 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
 
 def is_yandex_ready_for_scan(watched_folders):
-    """
-    Watcher işlem yapmadan önce Yandex Disk durumunu kontrol eder.
-    Sadece sync_status='idle' (her şey eşitlenmiş) ise True döner.
-    Yandex klasörü hiç yoksa (local-only kullanıcı) True döner.
-    """
-    has_yandex = any('yandex' in str(f).lower() or 'yandexdisk' in str(f).lower() for f in watched_folders)
-    if not has_yandex:
-        return True, "Yandex klasörü yok, devam ediliyor"
-
-    ys = check_yandex_disk_status(watched_folders)
-    sync_status = ys.get('sync_status', 'unknown')
-    process_running = ys.get('process_running', False)
-
-    # Eşitleme devam ediyor — bekle
-    if sync_status in ('busy', 'index'):
-        return False, f"Yandex eşitleme devam ediyor ({sync_status}), tarama erteleniyor"
-
-    # Duraklatıldı veya hata — bekle
-    if sync_status in ('paused', 'error'):
-        return False, f"Yandex {sync_status} durumda, tarama erteleniyor"
-
-    # Process çalışmıyor VE status.dat'tan idle teyidi de yoksa — bekle
-    if not process_running and sync_status != 'idle':
-        # Klasörler dolu ve erişilebilirse devam et (UWP sürümleri için)
-        if ys.get('yandex_folders_accessible', 0) > 0 and ys.get('yandex_folders_empty', 0) == 0:
-            return True, "Process tespit edilemedi ama klasörler erişilebilir"
-        return False, "Yandex Disk çalışmıyor, tarama erteleniyor"
-
-    return True, "Yandex hazır" + (" (idle)" if sync_status == 'idle' else "")
+    """Yandex Disk kontrolü kaldırıldı — her zaman tarama yapılır."""
+    return True, "Yandex kontrolü devre dışı"
 
 
 def run_periodic_scan(watched_folders, folder_branch_map, branch_name_map, stop_event):
     global _periodic_scan_counter
     while not stop_event.wait(PERIODIC_SCAN_INTERVAL_SECONDS):
-        # Önce Yandex Disk'in hazır olup olmadığını kontrol et
-        ready, reason = is_yandex_ready_for_scan(watched_folders)
-        if not ready:
-            print(f"[BEKLE] {reason}. Sonraki kontrolde tekrar denenecek.", flush=True)
-            continue
-
         _periodic_scan_counter += 1
         should_verify = (_periodic_scan_counter % CACHE_VERIFY_EVERY_N_SCANS == 0)
         should_reverse_sync = (_periodic_scan_counter % REVERSE_SYNC_EVERY_N_SCANS == 0)
-        print(f"[INFO] Periyodik mini tarama başlatılıyor... (#{_periodic_scan_counter}){' [REVERSE-SYNC]' if should_reverse_sync else ''} — {reason}", flush=True)
+        print(f"[INFO] Periyodik mini tarama başlatılıyor... (#{_periodic_scan_counter}){' [REVERSE-SYNC]' if should_reverse_sync else ''}", flush=True)
         scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=should_reverse_sync, verify_cache=should_verify)
 
 
@@ -1508,21 +1474,9 @@ def main():
             pass
         sys.exit(1)
 
-    # Yandex Disk'in çalıştığını ve senkronize olduğunu teyit et (başlangıç heartbeat'i de gönderilir)
     import socket as _socket
     watcher_id = _socket.gethostname()
-    initial_yandex_status = check_yandex_disk_status(watched_folders)
-    send_heartbeat(watcher_id, len(watched_folders), initial_yandex_status)
-
-    # Başlangıçta Yandex Disk eşitlenmemişse uyarı ver ama yine de devam et.
-    # Periyodik tarama zaten her seferinde Yandex durumunu kontrol edip gerekirse erteliyor.
-    has_yandex = any('yandex' in str(f).lower() or 'yandexdisk' in str(f).lower() for f in watched_folders)
-    if has_yandex:
-        ready, reason = is_yandex_ready_for_scan(watched_folders)
-        if ready:
-            print(f"[OK] Yandex Disk hazır: {reason}", flush=True)
-        else:
-            print(f"[UYARI] {reason}. İlk tarama yine de başlatılacak — Yandex eşitlenene kadar bazı dosyalar eksik görünebilir.", flush=True)
+    send_heartbeat(watcher_id, len(watched_folders), None)
 
     scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=True)
 

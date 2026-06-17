@@ -239,6 +239,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch (_) {}
 
   const { record_id, file_url, force_extract, ai_prompt } = body;
+  let extractedData = null;
 
   try {
     if (!record_id || !file_url) {
@@ -285,7 +286,7 @@ Deno.serve(async (req) => {
       needsDetection ? companiesForDetection : null,
       needsDetection ? policyTypesForDetection : null
     );
-    const extractedData = extractionResult.extracted_data;
+    extractedData = extractionResult.extracted_data;
     const documentTitle = extractedData.description || null;
 
     // 2. Şirket tespiti (aynı çağrıdan gelen sonuç)
@@ -495,8 +496,19 @@ Deno.serve(async (req) => {
     const isTransient = error?.status === 429 || error?.status === 502 ||
       msg.includes('rate limit') || msg.includes('429') || msg.includes('502');
     if (record_id) {
+      // Geçici hata + veri zaten çıkarılmışsa: "pending_save" (Kaydedilecek) — sadece
+      // yazma adımı kaldı, baştan işlemeye gerek yok. Veri yoksa normal "pending".
+      let transientStatus = 'pending';
+      if (isTransient && typeof extractedData === 'object' && extractedData) {
+        const realKeys = Object.keys(extractedData).filter(k => !k.startsWith('_'));
+        const hasData = realKeys.some(k => {
+          const v = extractedData[k];
+          return v != null && v !== '' && String(v).toUpperCase() !== 'NULL';
+        });
+        if (hasData) transientStatus = 'pending_save';
+      }
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-        extraction_status: isTransient ? 'pending' : 'failed',
+        extraction_status: isTransient ? transientStatus : 'failed',
         extraction_error: isTransient ? null : error.message
       }).catch(() => {});
     }

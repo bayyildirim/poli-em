@@ -46,11 +46,23 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, message: 'Kapasite dolu', active_processing: activeProcessing, queued: 0 });
     }
 
+    // "pending_save": veri zaten çıkarılmış, sadece kaydetme adımı kaldı.
+    // LLM'i tekrar çalıştırmadan doğrudan "completed" yap (kredi/zaman tasarrufu).
+    const pendingSave = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending_save' }, 'created_date', 50)).catch(() => []);
+    let savedCount = 0;
+    for (const rec of (pendingSave || [])) {
+      await withRetry(() => base44.asServiceRole.entities.PolicyRecord.update(rec.id, {
+        extraction_status: 'completed',
+        extraction_error: null
+      })).then(() => { savedCount += 1; }).catch(() => {});
+      await wait(200);
+    }
+
     const pending = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, 'created_date', capacity * 2));
     const toProcess = pending.filter(r => r.file_url).slice(0, capacity);
 
     if (toProcess.length === 0) {
-      return Response.json({ success: true, message: 'Bekleyen kayıt yok', queued: 0 });
+      return Response.json({ success: true, message: 'Bekleyen kayıt yok', queued: 0, saved: savedCount });
     }
 
     const results = [];
@@ -79,7 +91,7 @@ Deno.serve(async (req) => {
       await wait(300);
     }
 
-    return Response.json({ success: true, active_processing: activeProcessing, processed: results.length, results });
+    return Response.json({ success: true, active_processing: activeProcessing, processed: results.length, saved: savedCount, results });
   } catch (error) {
     console.error('processPendingQueue error:', error);
     return Response.json({ error: error.message }, { status: 500 });

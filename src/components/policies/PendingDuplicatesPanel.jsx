@@ -49,11 +49,11 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
     });
   };
 
-  const handleConfirmDelete = async () => {
-    if (!confirmRecord) return;
-    setDeletingId(confirmRecord.id);
+  const handleConfirmDelete = async (recordToDelete) => {
+    if (!recordToDelete) return;
+    setDeletingId(recordToDelete.id);
     try {
-      await onDelete(confirmRecord);
+      await onDelete(recordToDelete);
     } finally {
       setDeletingId(null);
       setConfirmRecord(null);
@@ -154,24 +154,50 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
         </div>
       </CardContent>
 
-      <AlertDialog open={!!confirmRecord} onOpenChange={(open) => !open && setConfirmRecord(null)}>
+      <AlertDialog open={!!confirmRecord} onOpenChange={(open) => !open && !deletingId && setConfirmRecord(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2 text-red-700">
               <AlertTriangle className="w-5 h-5" />
-              Mükerrer Kaydı Sil
+              Hangi Kayıt Silinsin?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              <span className="font-medium">{confirmRecord?.file_name}</span> dosyası aynı poliçe numarasına
+              Aynı poliçe numarasına
               ({confirmRecord?.extracted_data?._duplicate_police_no || confirmRecord?.extracted_data?.police_no}) sahip
-              başka bir kayıtla mükerrer görünüyor. Bu kaydı silmek istediğinize emin misiniz? Bu işlem geri alınamaz.
+              iki kayıt var. Silmek istediğinizi seçin. Bu işlem geri alınamaz.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {(() => {
+            const original = confirmRecord ? findOriginal(confirmRecord) : null;
+            return (
+              <div className="space-y-2 py-1">
+                <button
+                  disabled={!!deletingId}
+                  onClick={() => handleConfirmDelete(confirmRecord)}
+                  className="w-full text-left rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3 py-2.5 transition-colors disabled:opacity-50"
+                >
+                  <div className="text-[11px] font-semibold text-amber-700 uppercase tracking-wide">Yeni Kayıt (bu)</div>
+                  <div className="text-sm font-medium text-slate-800 truncate" title={confirmRecord?.file_name}>{confirmRecord?.file_name}</div>
+                  <div className="text-xs text-slate-500">{confirmRecord?.branch_name}</div>
+                </button>
+                {original ? (
+                  <button
+                    disabled={!!deletingId}
+                    onClick={() => handleConfirmDelete(original)}
+                    className="w-full text-left rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 py-2.5 transition-colors disabled:opacity-50"
+                  >
+                    <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Eski Kayıt (eşleşen)</div>
+                    <div className="text-sm font-medium text-slate-800 truncate" title={original.file_name}>{original.file_name}</div>
+                    <div className="text-xs text-slate-500">{original.branch_name}</div>
+                  </button>
+                ) : (
+                  <div className="text-xs text-slate-400 italic px-1">Eşleşen eski kayıt bulunamadı (silinmiş olabilir).</div>
+                )}
+              </div>
+            );
+          })()}
           <AlertDialogFooter>
-            <AlertDialogCancel>İptal</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmDelete} className="bg-red-600 hover:bg-red-700">
-              {deletingId ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Evet, Sil'}
-            </AlertDialogAction>
+            <AlertDialogCancel disabled={!!deletingId}>İptal</AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

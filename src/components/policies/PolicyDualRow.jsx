@@ -41,6 +41,9 @@ export default function PolicyDualRow({
     });
   })?.[0] || r.policy_type_name || '-').toLocaleUpperCase('tr-TR');
 
+  const autoFilled = Array.isArray(ed._auto_filled) ? ed._auto_filled : [];
+  const sigortaliAuto = autoFilled.includes('adi_soyadi');
+  const zeyilNoAuto = autoFilled.includes('zeyil_no');
   const sigortali = String(ed.sigortali_adi || ed.adi_soyadi || ed.ad_soyad || '—').toLocaleUpperCase('tr-TR');
   const policeNo = String(ed.police_no || ed.policeno || ed.yenileme_no || '—').toLocaleUpperCase('tr-TR');
   const zeyilNo = ed.zeyil_no ?? '';
@@ -116,10 +119,10 @@ export default function PolicyDualRow({
       {/* Sigortalı (üst) / Poliçe No (alt) */}
       <td className="py-1.5 px-2 md:px-3 max-w-[160px]">
         <div className="flex flex-col justify-center divide-y divide-slate-300/70">
-          <div className="text-slate-800 font-normal truncate pb-0.5" title={sigortali}>{sigortali}</div>
+          <div className={`font-normal truncate pb-0.5 ${sigortaliAuto ? 'text-sky-600 italic' : 'text-slate-800'}`} title={sigortaliAuto ? 'Sistem tarafından atandı' : sigortali}>{sigortali}</div>
           <div className="flex items-center gap-1 min-w-0 pt-0.5">
             <span className="text-slate-800 font-normal truncate" title={policeNo}>{policeNo}</span>
-            {zeyilNo !== '' && zeyilNo != null && <span className="text-slate-800 font-normal shrink-0">Z:{zeyilNo}</span>}
+            {zeyilNo !== '' && zeyilNo != null && <span className={`font-normal shrink-0 ${zeyilNoAuto ? 'text-sky-600 italic' : 'text-slate-800'}`} title={zeyilNoAuto ? 'Sistem tarafından atandı' : undefined}>Z:{zeyilNo}</span>}
           </div>
         </div>
       </td>

@@ -426,6 +426,9 @@ Deno.serve(async (req) => {
     const isFerdiKaza = ['ferdikaza', 'fk'].some(k => typeNormEarly === k || typeNormEarly.includes('ferdikaza'));
     if (isFerdiKaza && isEmptyVal(extractedData.adi_soyadi)) {
       extractedData.adi_soyadi = 'POLİÇEDE YAZMIYOR';
+      const af = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
+      if (!af.includes('adi_soyadi')) af.push('adi_soyadi');
+      extractedData._auto_filled = af;
     }
     const missingRequired = requiredFieldKeys.filter(k => isEmptyVal(extractedData[k]));
     // KOŞULLU ZORUNLU ALANLAR:
@@ -436,8 +439,26 @@ Deno.serve(async (req) => {
     if (isVehiclePolicy && isEmptyVal(extractedData.plaka) && !missingRequired.includes('plaka')) {
       missingRequired.push('plaka');
     }
-    if (zeyilResult.document_type === 'Zeyil' && isEmptyVal(extractedData.zeyil_no) && !missingRequired.includes('zeyil_no')) {
-      missingRequired.push('zeyil_no');
+    // ZEYİL NO OTOMATİK ATAMA: Belge kesin Zeyil ama zeyil_no boşsa, aynı poliçe
+    // numarasında daha önce kullanılan en yüksek zeyil_no'yu bul → +1 ver. Hiç yoksa 1.
+    // Bizim atadığımızı işaretle (UI farklı renkte gösterir).
+    if (zeyilResult.document_type === 'Zeyil' && isEmptyVal(extractedData.zeyil_no)) {
+      const policeNoForZeyil = String(extractedData.police_no || extractedData.policeno || '').replace(/\s/g, '').trim();
+      let nextZeyilNo = 1;
+      if (policeNoForZeyil) {
+        const sameNo = await withRateLimitRetry(() =>
+          base44.asServiceRole.entities.PolicyRecord.filter({ 'extracted_data.police_no': policeNoForZeyil }, null, 100)
+        ).catch(() => []);
+        const usedNos = (sameNo || [])
+          .filter(r => r.id !== record_id)
+          .map(r => parseInt(String(r.extracted_data?.zeyil_no ?? '').trim(), 10))
+          .filter(n => !isNaN(n) && n > 0);
+        if (usedNos.length > 0) nextZeyilNo = Math.max(...usedNos) + 1;
+      }
+      extractedData.zeyil_no = nextZeyilNo;
+      const autoFilled = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
+      if (!autoFilled.includes('zeyil_no')) autoFilled.push('zeyil_no');
+      extractedData._auto_filled = autoFilled;
     }
     // Kayıt seviyesindeki zorunlu alanlar (Şirket, Ana Tür, Belge Türü) da eksikse Bekliyor'da kalsın
     const missingLabelsExtra = [];

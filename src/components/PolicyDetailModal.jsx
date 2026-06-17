@@ -882,13 +882,19 @@ Sadece JSON döndür.`,
 
   const renderField = ({ key, label, applyColor = true }) => {
     const value = record.extracted_data?.[key];
-    const colorClass = applyColor ? getColorForKey(key) : 'bg-slate-50 border-slate-200';
+    const autoFilledKeys = Array.isArray(record.extracted_data?._auto_filled) ? record.extracted_data._auto_filled : [];
+    const isAutoFilled = autoFilledKeys.includes(key);
+    const colorClass = isAutoFilled
+      ? 'bg-sky-50 border-sky-300 hover:border-sky-400 text-sky-950 ring-1 ring-sky-200'
+      : (applyColor ? getColorForKey(key) : 'bg-slate-50 border-slate-200');
 
     return (
       <div key={key} className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${colorClass}`}>
         <div className="flex justify-between items-start mb-1">
           <p className="text-[11px] font-semibold opacity-60 mt-0.5">{label}</p>
-          {/* ŞABLON BİLGİSİ KALDIRILDI */}
+          {isAutoFilled && (
+            <span className="text-[9px] font-semibold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded border border-sky-300">Sistem Verisi</span>
+          )}
         </div>
         {editingField === key ? (
           <div className="flex gap-1">

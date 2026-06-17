@@ -1612,7 +1612,7 @@ export default function Policies() {
                   size="sm"
                   onClick={handleStopAll}
                   disabled={stopping}
-                  className="gap-2 border-red-200 text-red-700 hover:bg-red-50"
+                  className="gap-2 border-destructive/30 text-destructive hover:bg-destructive/10"
                 >
                   <StopCircle className={`w-4 h-4 ${stopping ? 'animate-spin' : ''}`} />
                   {stopping ? 'Durduruluyor...' : 'Durdur'}

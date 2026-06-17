@@ -1,7 +1,21 @@
 import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 
+// Sağlık poliçesinin teminat tipini açıklamadan çıkarır:
+// 'yatarak_ayakta' (hem yatarak hem ayakta) | 'yatarak' (sadece yatarak) | null (belirsiz)
+export function getCoverageType(record) {
+  const d = record.extracted_data || {};
+  const text = [d.description, d.police_zeyil_adi, record.policy_type_name]
+    .filter(Boolean).join(' ').toLocaleLowerCase('tr-TR');
+  const hasYatarak = text.includes('yatarak');
+  const hasAyakta = text.includes('ayakta');
+  if (!hasYatarak && !hasAyakta) return null;
+  if (hasYatarak && hasAyakta) return 'yatarak_ayakta';
+  if (hasYatarak) return 'yatarak';
+  return null;
+}
+
 // Bir kaydın belirli bir hedefin kapsamına girip girmediğini kontrol eder
-// (şube + opsiyonel şirket + opsiyonel ana tür + tarih aralığı).
+// (şube + opsiyonel şirket + opsiyonel ana tür + opsiyonel teminat tipi + tarih aralığı).
 function recordMatchesTarget(record, target, startDate, endDate) {
   if (record.extraction_status !== 'completed') return false;
   if (record.branch_id !== target.branch_id) return false;
@@ -21,6 +35,11 @@ function recordMatchesTarget(record, target, startDate, endDate) {
     const desc = String(record.extracted_data?.description || '').toLocaleLowerCase('tr-TR');
     const code = String(target.product_code).trim().toLocaleLowerCase('tr-TR');
     if (!desc.includes(code)) return false;
+  }
+
+  // Teminat tipi filtresi (sağlık): yatarak / yatarak+ayakta
+  if (target.coverage_type) {
+    if (getCoverageType(record) !== target.coverage_type) return false;
   }
 
   // Tarih aralığı

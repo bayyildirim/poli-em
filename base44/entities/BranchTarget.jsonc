@@ -30,6 +30,14 @@
       "type": "string",
       "description": "Opsiyonel: \u00fcr\u00fcn kodu (bo\u015fsa t\u00fcm \u00fcr\u00fcnler). Poli\u00e7e a\u00e7\u0131klamas\u0131nda ge\u00e7en kodla e\u015fle\u015fir"
     },
+    "coverage_type": {
+      "type": "string",
+      "enum": [
+        "yatarak",
+        "yatarak_ayakta"
+      ],
+      "description": "Opsiyonel sa\u011fl\u0131k teminat tipi filtresi: yatarak=sadece yatarak, yatarak_ayakta=yatarak+ayakta. Bo\u015fsa teminat tipi ayr\u0131m\u0131 yap\u0131lmaz"
+    },
     "target_count": {
       "type": "number",
       "description": "Hedeflenen poli\u00e7e adedi (0/bo\u015f ise adet hedefi yok)"

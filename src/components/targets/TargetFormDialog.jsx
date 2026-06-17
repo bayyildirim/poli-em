@@ -11,8 +11,14 @@ import { toast } from 'sonner';
 
 const emptyForm = {
   branch_ids: [], title: '', company_id: '', main_category: '', product_code: '',
-  target_count: '', target_premium: '', start_date: '', end_date: '',
+  coverage_type: '', target_count: '', target_premium: '', start_date: '', end_date: '',
   allow_comparison: false, is_active: true,
+};
+
+// Sağlık türü mü? (teminat tipi filtresi sadece sağlıkta gösterilir)
+const isHealthCategory = (cat = '') => {
+  const c = String(cat).toLocaleLowerCase('tr-TR');
+  return c.includes('sağlık') || c.includes('saglik') || c.includes('tss');
 };
 
 export default function TargetFormDialog({ open, onClose, onSave, branches, companies, mainCategories, editing, currentUserEmail }) {
@@ -78,6 +84,7 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
       company_name: company?.name || '',
       main_category: form.main_category || '',
       product_code: form.product_code?.trim() || '',
+      coverage_type: isHealthCategory(form.main_category) ? (form.coverage_type || '') : '',
       target_count: form.target_count ? Number(form.target_count) : 0,
       target_premium: form.target_premium ? Number(form.target_premium) : 0,
       start_date: form.start_date,
@@ -172,6 +179,21 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
             <Label className="text-xs mb-1.5 block">Ürün Kodu (opsiyonel)</Label>
             <Input value={form.product_code} onChange={(e) => set('product_code', e.target.value)} placeholder="örn: 340 — poliçe açıklamasında aranır" />
           </div>
+
+          {isHealthCategory(form.main_category) && (
+            <div>
+              <Label className="text-xs mb-1.5 block">Teminat Tipi (sağlık)</Label>
+              <Select value={form.coverage_type || 'all'} onValueChange={(v) => set('coverage_type', v === 'all' ? '' : v)}>
+                <SelectTrigger><SelectValue placeholder="Tümü" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tümü (ayrım yok)</SelectItem>
+                  <SelectItem value="yatarak">Sadece Yatarak</SelectItem>
+                  <SelectItem value="yatarak_ayakta">Yatarak + Ayakta</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground mt-1">Poliçe açıklamasındaki "yatarak"/"ayakta" ifadelerine göre eşleşir.</p>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>

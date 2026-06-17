@@ -323,7 +323,14 @@ export default function QuotaMatrix() {
         ) : (
           <span className="text-xs font-medium text-muted-foreground px-2">{user?.branch_name || user?.data?.branch_name || ''}</span>
         )}
-        <Select value={companyFilter} onValueChange={setCompanyFilter}>
+        <Select value={companyFilter} onValueChange={(v) => {
+          setCompanyFilter(v);
+          // Bir şirket seçilince, yetkisi varsa tüm şubeler seçili gelsin (filtre temizlenir = tümü)
+          if (v !== 'all') {
+            if (canSeeAdminBranches) setSelectedBranches([]);
+            else if (allowedBranchIds) setSelectedBranches(Array.from(allowedBranchIds));
+          }
+        }}>
           <SelectTrigger className="w-[130px] h-7 text-xs"><SelectValue placeholder="Şirket" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tüm Şirketler</SelectItem>

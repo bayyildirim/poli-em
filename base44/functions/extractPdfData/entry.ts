@@ -420,6 +420,13 @@ Deno.serve(async (req) => {
     // kaydı "completed" yapma, "pending" (Bekliyor) durumunda bırak ki tamamlansın.
     const requiredFieldKeys = STANDARD_EXTRACTION_FIELDS.filter(f => f.is_required).map(f => f.key);
     const isEmptyVal = (v) => v === undefined || v === null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
+    // FERDİ KAZA (FK) poliçelerinde PDF'de sigortalı adı yazmaz — boşsa
+    // "POLİÇEDE YAZMIYOR" ile doldur ve zorunlu kabul etme.
+    const typeNormEarly = normalizeText(policyTypeName || '');
+    const isFerdiKaza = ['ferdikaza', 'fk'].some(k => typeNormEarly === k || typeNormEarly.includes('ferdikaza'));
+    if (isFerdiKaza && isEmptyVal(extractedData.adi_soyadi)) {
+      extractedData.adi_soyadi = 'POLİÇEDE YAZMIYOR';
+    }
     const missingRequired = requiredFieldKeys.filter(k => isEmptyVal(extractedData[k]));
     // KOŞULLU ZORUNLU ALANLAR:
     // - Plaka: yalnızca araç poliçelerinde (Trafik, Kasko, İMM, Koltuk vb.) zorunlu

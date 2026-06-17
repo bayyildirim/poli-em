@@ -87,11 +87,15 @@ export default function Layout() {
       // Tüm sayfaların paylaştığı temel verileri arka planda önceden yükle (prefetch)
       // Böylece kullanıcı hangi sayfaya geçerse geçsin veriler anında hazır olur
       if (u) {
+        // Hafif tanımlama verilerini önce çek
         queryClient.prefetchQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
         queryClient.prefetchQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
         queryClient.prefetchQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
-        queryClient.prefetchQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
         queryClient.prefetchQuery({ queryKey: ['trafficQuotas'], queryFn: () => loadQuotasFromDB() });
+        // Ağır kayıt verisini biraz geciktir — aynı anda istek yığılıp rate limit (429) yememesi için
+        setTimeout(() => {
+          queryClient.prefetchQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
+        }, 600);
       }
     }).catch(() => {});
   }, []);

@@ -1114,7 +1114,7 @@ export default function Policies() {
                 <Button
                   size="sm"
                   onClick={() => setShowUpload(v => !v)}
-                  className="gap-2 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 text-white shadow-md shadow-blue-500/30 h-9 md:h-10 px-4 font-semibold"
+                  className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-md shadow-primary/30 h-9 md:h-10 px-4 font-semibold"
                 >
                   {showUpload ? <X className="w-4 h-4" /> : <Upload className="w-4 h-4" />}
                   {showUpload ? 'Kapat' : 'PDF Yükle'}

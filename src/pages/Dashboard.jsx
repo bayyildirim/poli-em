@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
 import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight, BadgeEuro, Copy, Download } from 'lucide-react';
 import { DialogFooter } from '@/components/ui/dialog';
@@ -57,6 +57,7 @@ const getMainPolicyTypeName = (typeName = '') => {
 };
 
 export default function Dashboard() {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState(null);
   const [userLoaded, setUserLoaded] = useState(false);
   const [branchLocked, setBranchLocked] = useState(false);
@@ -614,13 +615,10 @@ export default function Dashboard() {
   }, [companies, selectedCompany]);
 
   const handlePullRefresh = async () => {
-    // Trigger react-query refetch by invalidating — but simpler: just reload data
-    await Promise.all([
-      base44.entities.Branch.list(),
-      base44.entities.Company.list(),
-      base44.entities.PolicyRecord.list('-created_date'),
-    ]);
-    window.location.reload();
+    // Sayfayı yenilemeden arka planda verileri tazele
+    await queryClient.invalidateQueries({ queryKey: ['policyRecords'] });
+    await queryClient.invalidateQueries({ queryKey: ['branches'] });
+    await queryClient.invalidateQueries({ queryKey: ['companies'] });
   };
 
   return (

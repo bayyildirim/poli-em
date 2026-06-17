@@ -112,21 +112,27 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
             </Label>
             <div className="border rounded-md max-h-44 overflow-y-auto divide-y">
               {!editing && (
-                <label className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-muted/50 font-medium">
-                  <Checkbox checked={allSelected} onCheckedChange={toggleAll} />
+                <div
+                  onClick={toggleAll}
+                  className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-muted/50 font-medium"
+                >
+                  <Checkbox checked={allSelected} className="pointer-events-none" />
                   <span>Tümü (Şube + TSY)</span>
-                </label>
+                </div>
               )}
-              {eligibleBranches.map(b => (
-                <label key={b.id} className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-muted/50">
-                  <Checkbox
-                    checked={form.branch_ids.includes(b.id)}
-                    onCheckedChange={() => toggleBranch(b.id)}
-                    disabled={editing && !form.branch_ids.includes(b.id)}
-                  />
-                  <span>{b.name}</span>
-                </label>
-              ))}
+              {eligibleBranches.map(b => {
+                const isDisabled = editing && !form.branch_ids.includes(b.id);
+                return (
+                  <div
+                    key={b.id}
+                    onClick={() => !isDisabled && toggleBranch(b.id)}
+                    className={`flex items-center gap-2 px-3 py-2 hover:bg-muted/50 ${isDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                  >
+                    <Checkbox checked={form.branch_ids.includes(b.id)} className="pointer-events-none" />
+                    <span>{b.name}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

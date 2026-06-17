@@ -450,6 +450,16 @@ Deno.serve(async (req) => {
         extractedData._auto_filled = afTanzim;
       }
     }
+    // PARA BİRİMİ OTOMATİK ATAMA: PDF'den para birimi çıkarılamadıysa ve prim 0
+    // (Pirimsiz zeyil) ise TRY kabul et ve sistem verisi olarak işaretle.
+    if (isEmptyVal(extractedData.para_birimi) && totalPrim === 0) {
+      extractedData.para_birimi = 'TRY';
+      if (isEmptyVal(extractedData.kur)) extractedData.kur = 1;
+      const afPb = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
+      if (!afPb.includes('para_birimi')) afPb.push('para_birimi');
+      extractedData._auto_filled = afPb;
+    }
+
     const missingRequired = requiredFieldKeys.filter(k => isEmptyVal(extractedData[k]));
     // KOŞULLU ZORUNLU ALANLAR:
     // - Plaka: yalnızca araç poliçelerinde (Trafik, Kasko, İMM, Koltuk vb.) zorunlu

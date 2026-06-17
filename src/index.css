@@ -228,7 +228,17 @@
 @layer components {
   .policies-table th,
   .policies-table td {
-    @apply border-r border-slate-200 dark:border-white/5;
+    border-right: 1px solid color-mix(in srgb, hsl(var(--primary)) 10%, hsl(var(--border)));
+  }
+  .dark .policies-table th,
+  .dark .policies-table td {
+    border-right: 1px solid rgba(168, 85, 247, 0.10);
+  }
+  .policies-table tbody tr {
+    border-bottom: 1px solid color-mix(in srgb, hsl(var(--primary)) 12%, hsl(var(--border)));
+  }
+  .dark .policies-table tbody tr {
+    border-bottom: 1px solid rgba(168, 85, 247, 0.12);
   }
   
   .policies-table td,

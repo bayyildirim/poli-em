@@ -292,34 +292,19 @@ export default function QuotaMatrix() {
       </div>
 
       <div className="flex-1 min-h-0 rounded-md border border-border bg-card overflow-auto">
-        {isSingleBranchUser ? (
-          <QuotaCardView
-            filteredRecords={filteredRecords}
-            branch={displayBranches[0]}
-            displayCompanies={displayCompanies}
-            quotas={quotas}
-            getDashboardTypeName={getDashboardTypeName}
-            getPrimTRY={getPrimTRY}
-            formatPrim={formatPrim}
-            hideNumbers={hideNumbers}
-            hideCompanyNames={hideCompanyNames}
-            loading={loading}
-          />
-        ) : (
-          <QuotaMatrixTable
-            filteredRecords={filteredRecords}
-            displayBranches={displayBranches}
-            displayCompanies={displayCompanies}
-            quotas={quotas}
-            getDashboardTypeName={getDashboardTypeName}
-            getPrimTRY={getPrimTRY}
-            formatPrim={formatPrim}
-            hideNumbers={hideNumbers}
-            hideCompanyNames={hideCompanyNames}
-            loading={loading}
-            isFilterMode={selectedBranches.length > 0 || companyFilter !== 'all'}
-          />
-        )}
+        <QuotaMatrixTable
+          filteredRecords={filteredRecords}
+          displayBranches={displayBranches}
+          displayCompanies={displayCompanies}
+          quotas={quotas}
+          getDashboardTypeName={getDashboardTypeName}
+          getPrimTRY={getPrimTRY}
+          formatPrim={formatPrim}
+          hideNumbers={hideNumbers}
+          hideCompanyNames={hideCompanyNames}
+          loading={loading}
+          isFilterMode={selectedBranches.length > 0 || companyFilter !== 'all'}
+        />
       </div>
 
       {!loading && (

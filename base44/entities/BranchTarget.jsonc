@@ -1,0 +1,67 @@
+{
+  "name": "BranchTarget",
+  "type": "object",
+  "properties": {
+    "branch_id": {
+      "type": "string",
+      "description": "Hedefin atand\u0131\u011f\u0131 \u015fube ID"
+    },
+    "branch_name": {
+      "type": "string",
+      "description": "\u015eube ad\u0131 (denormalize)"
+    },
+    "title": {
+      "type": "string",
+      "description": "Hedef ba\u015fl\u0131\u011f\u0131 (\u00f6rn: Do\u011fa Sigorta Kasko Hedefi)"
+    },
+    "company_id": {
+      "type": "string",
+      "description": "Opsiyonel: belirli bir sigorta \u015firketi ID (bo\u015fsa t\u00fcm \u015firketler)"
+    },
+    "company_name": {
+      "type": "string",
+      "description": "\u015eirket ad\u0131 (denormalize)"
+    },
+    "main_category": {
+      "type": "string",
+      "description": "Opsiyonel: belirli bir ana t\u00fcr/\u00fcr\u00fcn (bo\u015fsa t\u00fcm t\u00fcrler)"
+    },
+    "target_count": {
+      "type": "number",
+      "description": "Hedeflenen poli\u00e7e adedi (0/bo\u015f ise adet hedefi yok)"
+    },
+    "target_premium": {
+      "type": "number",
+      "description": "Hedeflenen br\u00fct prim (TRY) (0/bo\u015f ise prim hedefi yok)"
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Hedef ba\u015flang\u0131\u00e7 tarihi (YYYY-MM-DD)"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Hedef biti\u015f tarihi (YYYY-MM-DD)"
+    },
+    "allow_comparison": {
+      "type": "boolean",
+      "default": false,
+      "description": "\u015eube bu hedefte di\u011fer \u015fubelerle k\u0131yas g\u00f6rebilsin mi (admin onay\u0131)"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Hedef aktif mi"
+    },
+    "created_by_email": {
+      "type": "string",
+      "description": "Hedefi olu\u015fturan admin"
+    }
+  },
+  "required": [
+    "branch_id",
+    "start_date",
+    "end_date"
+  ]
+}

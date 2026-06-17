@@ -28,7 +28,8 @@ import {
   Wrench,
   Copy,
   Upload,
-  Palette
+  Palette,
+  Goal
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,8 @@ const navItems = [
   // Ana sayfalar
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'operator', 'user', 'viewer'] },
   { to: '/policies', label: 'Poliçeler', icon: FileText, roles: ['admin', 'operator', 'user', 'viewer'] },
+  { to: '/my-targets', label: 'Hedeflerim', icon: Goal, roles: ['admin', 'operator', 'user', 'viewer'] },
+  { to: '/target-management', label: 'Hedef Yönetimi', icon: Target, roles: ['admin'] },
   { to: '/duplicates', label: 'Mükerrer Kayıtlar', icon: Copy, roles: ['admin'] },
 
   // Tanımlamalar

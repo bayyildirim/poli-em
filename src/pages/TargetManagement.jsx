@@ -1,0 +1,137 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
+import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Plus, Target as TargetIcon, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import TargetProgressCard from '@/components/targets/TargetProgressCard';
+import TargetFormDialog from '@/components/targets/TargetFormDialog';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+
+export default function TargetManagement() {
+  const queryClient = useQueryClient();
+  const [user, setUser] = useState(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const [branchFilter, setBranchFilter] = useState('all');
+
+  useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); }, []);
+
+  const { data: targets = [], isLoading: loadingTargets } = useQuery({
+    queryKey: ['branchTargets'],
+    queryFn: () => base44.entities.BranchTarget.list('-created_date', 500),
+  });
+  const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
+  const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
+  const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
+  const { data: records = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
+
+  const mainCategories = useMemo(() => {
+    const set = new Set();
+    policyTypes.forEach(p => { if (p.main_category) set.add(p.main_category); });
+    return Array.from(set).sort();
+  }, [policyTypes]);
+
+  const filteredTargets = useMemo(() => {
+    if (branchFilter === 'all') return targets;
+    return targets.filter(t => t.branch_id === branchFilter);
+  }, [targets, branchFilter]);
+
+  const handleSave = async (payload, id) => {
+    try {
+      if (id) await base44.entities.BranchTarget.update(id, payload);
+      else await base44.entities.BranchTarget.create(payload);
+      toast.success(id ? 'Hedef güncellendi' : 'Hedef oluşturuldu');
+      queryClient.invalidateQueries({ queryKey: ['branchTargets'] });
+    } catch (e) {
+      toast.error('Kaydedilemedi: ' + e.message);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    await base44.entities.BranchTarget.delete(deleting.id);
+    toast.success('Hedef silindi');
+    setDeleting(null);
+    queryClient.invalidateQueries({ queryKey: ['branchTargets'] });
+  };
+
+  return (
+    <div className="p-4 md:p-6 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+            <TargetIcon className="w-6 h-6 text-primary" /> Hedef Yönetimi
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">Şubelere adet veya prim hedefleri tanımlayın ve takip edin</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Select value={branchFilter} onValueChange={setBranchFilter}>
+            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Şubeler</SelectItem>
+              {branches.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Button className="gap-2" onClick={() => { setEditing(null); setDialogOpen(true); }}>
+            <Plus className="w-4 h-4" /> Yeni Hedef
+          </Button>
+        </div>
+      </div>
+
+      {(loadingTargets || loadingRecords) ? (
+        <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
+      ) : filteredTargets.length === 0 ? (
+        <div className="text-center py-20 text-muted-foreground">
+          <TargetIcon className="w-12 h-12 mx-auto mb-3 opacity-30" />
+          <p>Henüz hedef tanımlanmadı</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredTargets.map(t => (
+            <TargetProgressCard
+              key={t.id}
+              target={t}
+              records={records}
+              isAdmin
+              onEdit={(tg) => { setEditing(tg); setDialogOpen(true); }}
+              onDelete={(tg) => setDeleting(tg)}
+            />
+          ))}
+        </div>
+      )}
+
+      <TargetFormDialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        onSave={handleSave}
+        branches={branches}
+        companies={companies}
+        mainCategories={mainCategories}
+        editing={editing}
+        currentUserEmail={user?.email}
+      />
+
+      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hedefi sil?</AlertDialogTitle>
+            <AlertDialogDescription>
+              "{deleting?.title || deleting?.branch_name}" hedefi kalıcı olarak silinecek.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>İptal</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete} className="bg-destructive hover:bg-destructive/90">Sil</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

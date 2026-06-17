@@ -1,0 +1,114 @@
+import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
+
+// Bir kaydın belirli bir hedefin kapsamına girip girmediğini kontrol eder
+// (şube + opsiyonel şirket + opsiyonel ana tür + tarih aralığı).
+function recordMatchesTarget(record, target, startDate, endDate) {
+  if (record.extraction_status !== 'completed') return false;
+  if (record.branch_id !== target.branch_id) return false;
+
+  // Şirket filtresi
+  if (target.company_id && record.company_id !== target.company_id) return false;
+
+  // Ana tür / ürün filtresi (poliçe türünün ana kategorisi ile karşılaştırılır)
+  if (target.main_category) {
+    const recCat = String(record.policy_type_name || '').toLocaleLowerCase('tr-TR');
+    const recMain = String(record.extracted_data?.ana_tur || '').toLocaleLowerCase('tr-TR');
+    const wanted = String(target.main_category).toLocaleLowerCase('tr-TR');
+    if (!recCat.includes(wanted) && !recMain.includes(wanted)) return false;
+  }
+
+  // Tarih aralığı
+  const d = getRecordDateObj(record);
+  if (!d) return false;
+  if (startDate && d < startDate) return false;
+  if (endDate && d > endDate) return false;
+
+  return true;
+}
+
+// Bir hedefin gerçekleşmesini hesaplar: { actualCount, actualPremium, countPct, premiumPct }
+export function calcTargetProgress(target, records) {
+  const startDate = target.start_date ? new Date(target.start_date + 'T00:00:00') : null;
+  const endDate = target.end_date ? new Date(target.end_date + 'T23:59:59') : null;
+
+  let actualCount = 0;
+  let actualPremium = 0;
+
+  for (const r of records) {
+    if (!recordMatchesTarget(r, target, startDate, endDate)) continue;
+    actualCount += 1;
+    actualPremium += getPrimTRY(r);
+  }
+
+  const countPct = target.target_count > 0 ? (actualCount / target.target_count) * 100 : null;
+  const premiumPct = target.target_premium > 0 ? (actualPremium / target.target_premium) * 100 : null;
+
+  // Genel ilerleme: tanımlı olan ölçütlerin ortalaması
+  const pcts = [countPct, premiumPct].filter(p => p !== null);
+  const overallPct = pcts.length > 0 ? pcts.reduce((s, p) => s + p, 0) / pcts.length : 0;
+
+  return { actualCount, actualPremium, countPct, premiumPct, overallPct };
+}
+
+// Hedef durum etiketi
+export function getTargetStatus(overallPct, endDate) {
+  const now = new Date();
+  const expired = endDate && new Date(endDate + 'T23:59:59') < now;
+
+  if (overallPct >= 100) return { label: 'Tamamlandı', color: 'emerald' };
+  if (expired) return { label: 'Süresi Doldu', color: 'red' };
+  if (overallPct >= 75) return { label: 'İyi Gidiyor', color: 'blue' };
+  if (overallPct >= 40) return { label: 'Devam Ediyor', color: 'amber' };
+  return { label: 'Başlangıç', color: 'slate' };
+}
+
+// Hızlı tarih aralığı seçenekleri (YYYY-MM-DD döner)
+export function getQuickRange(key) {
+  const now = new Date();
+  const fmt = (d) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  switch (key) {
+    case 'today':
+      return { start: fmt(now), end: fmt(now) };
+    case 'thisWeek': {
+      const day = now.getDay() === 0 ? 6 : now.getDay() - 1; // Pazartesi başlangıç
+      const start = new Date(now); start.setDate(now.getDate() - day);
+      const end = new Date(start); end.setDate(start.getDate() + 6);
+      return { start: fmt(start), end: fmt(end) };
+    }
+    case 'thisMonth': {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      return { start: fmt(start), end: fmt(end) };
+    }
+    case 'thisQuarter': {
+      const q = Math.floor(now.getMonth() / 3);
+      const start = new Date(now.getFullYear(), q * 3, 1);
+      const end = new Date(now.getFullYear(), q * 3 + 3, 0);
+      return { start: fmt(start), end: fmt(end) };
+    }
+    case 'thisYear': {
+      const start = new Date(now.getFullYear(), 0, 1);
+      const end = new Date(now.getFullYear(), 11, 31);
+      return { start: fmt(start), end: fmt(end) };
+    }
+    default:
+      return null;
+  }
+}
+
+export const QUICK_RANGES = [
+  { key: 'today', label: 'Bugün' },
+  { key: 'thisWeek', label: 'Bu Hafta' },
+  { key: 'thisMonth', label: 'Bu Ay' },
+  { key: 'thisQuarter', label: 'Bu Çeyrek' },
+  { key: 'thisYear', label: 'Bu Yıl' },
+];
+
+export const formatPrimTRY = (val) =>
+  new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val || 0) + ' ₺';

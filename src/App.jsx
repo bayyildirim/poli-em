@@ -28,6 +28,8 @@ import Maintenance from './pages/Maintenance';
 import ThemeSettings from './pages/ThemeSettings';
 import Duplicates from './pages/Duplicates';
 import MonthlyReports from './pages/MonthlyReports';
+import TargetManagement from './pages/TargetManagement';
+import MyTargets from './pages/MyTargets';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, user } = useAuth();
@@ -71,6 +73,8 @@ const AuthenticatedApp = () => {
           <Route path="/maintenance" element={<Maintenance />} />
           <Route path="/theme-settings" element={<ThemeSettings />} />
           <Route path="/duplicates" element={<Duplicates />} />
+          <Route path="/target-management" element={<TargetManagement />} />
+          <Route path="/my-targets" element={<MyTargets />} />
         </Route>
         <Route path="/quota-widget" element={<QuotaWidget />} />
         <Route path="*" element={<PageNotFound />} />

@@ -51,6 +51,12 @@ export default function QuotaMatrix() {
         if (userBranch !== 'MERKEZ' && userBranchId) {
           setSelectedBranches([userBranchId, ...(Array.isArray(extraIds) ? extraIds : [])]);
         }
+      } else if (u) {
+        // Admin / MERKEZ: kendi şubesi tanımlıysa varsayılan olarak kendi şubesi seçili gelsin
+        const ownBranchId = u.branch_id || u.data?.branch_id;
+        if (ownBranchId) {
+          setSelectedBranches([ownBranchId]);
+        }
       }
       setUserLoaded(true);
     }).catch(() => { setUserLoaded(true); });

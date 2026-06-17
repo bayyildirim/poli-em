@@ -44,6 +44,8 @@ export default function PolicyDualRow({
   const autoFilled = Array.isArray(ed._auto_filled) ? ed._auto_filled : [];
   const sigortaliAuto = autoFilled.includes('adi_soyadi');
   const zeyilNoAuto = autoFilled.includes('zeyil_no');
+  const primAuto = autoFilled.includes('brüt_prim');
+  const plakaAuto = autoFilled.includes('plaka');
   const sigortali = String(ed.sigortali_adi || ed.adi_soyadi || ed.ad_soyad || '—').toLocaleUpperCase('tr-TR');
   const policeNo = String(ed.police_no || ed.policeno || ed.yenileme_no || '—').toLocaleUpperCase('tr-TR');
   const zeyilNo = ed.zeyil_no ?? '';
@@ -163,7 +165,7 @@ export default function PolicyDualRow({
 
       {/* Plaka */}
       <td className="py-1.5 px-2 md:px-3 text-slate-700">
-        {plaka ? <span className="text-slate-800 font-normal whitespace-nowrap">{plaka}</span> : <span className="text-slate-300">—</span>}
+        {plaka ? <span className={`font-normal whitespace-nowrap ${plakaAuto ? 'text-sky-600 italic' : 'text-slate-800'}`} title={plakaAuto ? 'Sistem tarafından atandı' : undefined}>{plaka}</span> : <span className="text-slate-300">—</span>}
       </td>
 
       {/* Açıklama */}
@@ -174,7 +176,7 @@ export default function PolicyDualRow({
       {/* Brüt Prim */}
       <td className="py-1.5 px-2 md:px-3 text-right align-middle whitespace-nowrap">
         <div className="flex flex-col items-end leading-tight">
-          <span className={`font-bold text-[12px] md:text-sm lg:text-base tabular-nums ${primDisplay === '—' ? 'text-slate-300' : primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-slate-900'}`}>
+          <span className={`font-bold text-[12px] md:text-sm lg:text-base tabular-nums ${primAuto ? 'text-sky-600 italic' : primDisplay === '—' ? 'text-slate-300' : primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-slate-900'}`} title={primAuto ? 'Sistem tarafından atandı' : undefined}>
             {primDisplay}
           </span>
           {isDovizli && primDisplay !== '—' && <span className="text-[10px] md:text-xs text-slate-700 font-bold">{paraBirimi}</span>}

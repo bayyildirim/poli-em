@@ -363,18 +363,27 @@ Deno.serve(async (req) => {
     const totalPrim = _primVal ?? 0;
     const isNegativePrim = totalPrim < 0;
     
+    // Sistemin varsaydığı (PDF'de olmayıp bizim değiştirdiğimiz) alanı işaretle
+    const markAutoFilled = (key) => {
+      const af = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
+      if (!af.includes(key)) af.push(key);
+      extractedData._auto_filled = af;
+    };
+
     // İptal/iade belgesi veya negatif prim → Zeyil olarak işaretle
     if ((isRefundDoc || isNegativePrim) && zeyilResult.document_type !== 'Zeyil') {
       zeyilResult = { document_type: 'Zeyil', zeyil_type: 'minus' };
       // Prim pozitifse negatife çevir
       if (totalPrim > 0) {
         extractedData.brüt_prim = -Math.abs(totalPrim);
+        markAutoFilled('brüt_prim');
       }
     } else if (isRefundDoc && zeyilResult.document_type === 'Zeyil') {
       // Zaten Zeyil ise sadece prim kontrolü yap
       const currentPrim = parseFloat(extractedData.brüt_prim || extractedData.prim || 0);
       if (currentPrim > 0) {
         extractedData.brüt_prim = -Math.abs(currentPrim);
+        markAutoFilled('brüt_prim');
       }
       zeyilResult.zeyil_type = extractedData.brüt_prim === 0 ? 'zero' : extractedData.brüt_prim < 0 ? 'minus' : 'plus';
     }

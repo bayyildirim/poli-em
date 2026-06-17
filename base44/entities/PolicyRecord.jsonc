@@ -73,6 +73,7 @@
         "pending_template",
         "pending_type",
         "pending_save",
+        "incomplete_data",
         "duplicate"
       ],
       "default": "pending",

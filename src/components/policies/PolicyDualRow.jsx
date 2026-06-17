@@ -68,6 +68,7 @@ export default function PolicyDualRow({
 
   const zebraBg = (rowNumber % 2 === 0) ? 'bg-slate-200/70' : 'bg-white';
   const isProcessing = r.extraction_status === 'processing';
+  const isIncompleteData = r.extraction_status === 'incomplete_data';
   const isPending = ['pending', 'pending_template', 'pending_type', 'pending_save'].includes(r.extraction_status);
   const rowBg = isProcessing
     ? 'bg-blue-300 border-l-4 border-l-blue-600 animate-pulse'

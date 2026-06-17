@@ -39,6 +39,7 @@ const STATUS_CONFIG = {
   pending: { label: 'Bekliyor', icon: Clock, color: 'text-amber-500', bg: 'bg-amber-100' },
   pending_type: { label: 'Tür Bek', icon: Clock, color: 'text-purple-500', bg: 'bg-purple-100' },
   pending_save: { label: 'Kaydedilecek', icon: Clock, color: 'text-teal-600', bg: 'bg-teal-100' },
+  incomplete_data: { label: 'Veri Eksik', icon: AlertCircle, color: 'text-orange-600', bg: 'bg-orange-100' },
   failed: { label: 'Hatalı', icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-100' },
   duplicate: { label: 'Mükerrer', icon: AlertCircle, color: 'text-slate-500', bg: 'bg-slate-200' },
 };
@@ -1086,6 +1087,7 @@ export default function Policies() {
 
     pending_type: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'pending_type').length,
     pending_save: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'pending_save').length,
+    incomplete_data: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'incomplete_data').length,
     duplicate: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'duplicate').length,
     incomplete: recordsWithoutStatusFilter.filter(r => r.extraction_status !== 'completed' && r.extraction_status !== 'duplicate').length,
   };
@@ -1290,6 +1292,7 @@ export default function Policies() {
 
               { status: 'pending_type', label: 'Tür', count: statusCounts.pending_type, icon: Clock, bg: 'bg-purple-100/50', activeBg: 'bg-purple-200 ring-2 ring-purple-400', text: 'text-purple-600' },
               { status: 'pending_save', label: 'Kayıt', count: statusCounts.pending_save, icon: Clock, bg: 'bg-teal-100/50', activeBg: 'bg-teal-200 ring-2 ring-teal-400', text: 'text-teal-600' },
+              { status: 'incomplete_data', label: 'Veri Eksik', count: statusCounts.incomplete_data, icon: AlertCircle, bg: 'bg-orange-100/50', activeBg: 'bg-orange-200 ring-2 ring-orange-400', text: 'text-orange-600' },
               { status: 'incomplete', label: 'Eksik', count: statusCounts.incomplete, icon: AlertCircle, bg: 'bg-slate-100', activeBg: 'bg-slate-200 ring-2 ring-slate-400', text: 'text-slate-700' },
             ].map((item) => {
               const Icon = item.icon;
@@ -1575,6 +1578,7 @@ export default function Policies() {
                  <SelectItem value="pending">Bekliyor</SelectItem>
                  <SelectItem value="pending_type">Tür Bek</SelectItem>
                  <SelectItem value="pending_save">Kaydedilecek</SelectItem>
+                 <SelectItem value="incomplete_data">Veri Eksik</SelectItem>
                  <SelectItem value="processing">İşleniyor</SelectItem>
                  <SelectItem value="failed">Hatalı</SelectItem>
                  <SelectItem value="duplicate">Mükerrer</SelectItem>

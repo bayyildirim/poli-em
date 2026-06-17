@@ -1013,8 +1013,8 @@ export default function Dashboard() {
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
                  <div className="text-xl md:text-3xl font-extrabold text-foreground mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(filteredRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-blue-50 flex items-center justify-center">
-                <FileText className="w-4 h-4 md:w-5 md:h-5 text-blue-600" />
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-blue-50 dark:bg-blue-500/15 flex items-center justify-center">
+                <FileText className="w-4 h-4 md:w-5 md:h-5 text-blue-600 dark:text-blue-400" />
               </div>
             </div>
           </CardContent>
@@ -1045,8 +1045,8 @@ export default function Dashboard() {
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tamamlanan</p>
                  <div className="text-xl md:text-3xl font-extrabold text-emerald-600 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(completedRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-emerald-50 flex items-center justify-center">
-                <CheckCircle className="w-4 h-4 md:w-5 md:h-5 text-emerald-600" />
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 flex items-center justify-center">
+                <CheckCircle className="w-4 h-4 md:w-5 md:h-5 text-emerald-600 dark:text-emerald-400" />
               </div>
             </div>
           </CardContent>
@@ -1060,8 +1060,8 @@ export default function Dashboard() {
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Bekleyen</p>
                  <div className="text-xl md:text-3xl font-extrabold text-amber-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(pendingRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-amber-50 flex items-center justify-center">
-                <Clock className="w-4 h-4 md:w-5 md:h-5 text-amber-500" />
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-amber-50 dark:bg-amber-500/15 flex items-center justify-center">
+                <Clock className="w-4 h-4 md:w-5 md:h-5 text-amber-500 dark:text-amber-400" />
               </div>
             </div>
           </CardContent>
@@ -1075,8 +1075,8 @@ export default function Dashboard() {
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Hatalı</p>
                  <div className="text-xl md:text-3xl font-extrabold text-red-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(failedRecords.length.toLocaleString('tr-TR'))}</div>
               </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-red-50 flex items-center justify-center">
-                <AlertCircle className="w-4 h-4 md:w-5 md:h-5 text-red-500" />
+              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-red-50 dark:bg-red-500/15 flex items-center justify-center">
+                <AlertCircle className="w-4 h-4 md:w-5 md:h-5 text-red-500 dark:text-red-400" />
               </div>
             </div>
           </CardContent>

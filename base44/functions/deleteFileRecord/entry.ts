@@ -55,14 +55,31 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'file_name gerekli' }, { status: 400 });
     }
 
+    // İsim normalizasyonu: büyük/küçük harf + Türkçe karakter (İ/I/ı) farklarını yok say
+    const normalizeName = (name = '') => String(name)
+      .replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i')
+      .trim().toLowerCase();
+
     // Dosya adıyla kaydı bul — şube bazlı (branch_id varsa)
     const filterQuery = { file_name };
     if (branch_id) filterQuery.branch_id = branch_id;
-    
-    const records = await withRateLimitRetry(
+
+    let records = await withRateLimitRetry(
       () => base44ServiceRole.entities.PolicyRecord.filter(filterQuery),
       'File lookup'
     );
+
+    // Tam eşleşme yoksa: normalize edilmiş isimle tüm kayıtlarda ara
+    // (büyük/küçük harf veya Türkçe karakter uyuşmazlığı nedeniyle exact filtre kaçırmış olabilir)
+    if (records.length === 0) {
+      const target = normalizeName(file_name);
+      const branchQuery = branch_id ? { branch_id } : {};
+      const candidates = await withRateLimitRetry(
+        () => base44ServiceRole.entities.PolicyRecord.filter(branchQuery, null, 5000),
+        'File fuzzy lookup'
+      );
+      records = candidates.filter(r => normalizeName(r.file_name) === target);
+    }
 
     if (records.length === 0) {
       return Response.json({ message: 'Kayıt bulunamadı', deleted: false });

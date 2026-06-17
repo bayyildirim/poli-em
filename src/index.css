@@ -125,7 +125,8 @@
     border-image: none !important;
   }
   table tbody tr {
-    border-bottom: 1px solid color-mix(in srgb, hsl(var(--primary)) 12%, hsl(var(--border)));
+    border-bottom: 1px solid color-mix(in srgb, hsl(var(--primary)) 22%, hsl(var(--border))) !important;
+    border-top: none !important;
   }
   .dark table thead tr {
     border-bottom: 1px solid rgba(168, 85, 247, 0.28) !important;
@@ -136,7 +137,7 @@
   /* Vertical column separators */
   table thead th,
   table tbody td {
-    border-right: 1px solid color-mix(in srgb, hsl(var(--primary)) 10%, hsl(var(--border)));
+    border-right: 1px solid color-mix(in srgb, hsl(var(--primary)) 20%, hsl(var(--border)));
   }
   table thead th:last-child,
   table tbody td:last-child {
@@ -144,7 +145,7 @@
   }
   .dark table thead th,
   .dark table tbody td {
-    border-right: 1px solid rgba(168, 85, 247, 0.10);
+    border-right: 1px solid rgba(168, 85, 247, 0.16);
   }
   .dark table thead th:last-child,
   .dark table tbody td:last-child {

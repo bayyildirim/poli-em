@@ -8,7 +8,7 @@
   :root {
     --background: 215 28% 95%;
     --foreground: 222 33% 20%;
-    --card: 215 27% 93%;
+    --card: 152 30% 94%;
     --card-foreground: 222 33% 20%;
     --popover: 215 30% 99%;
     --popover-foreground: 222 33% 20%;
@@ -85,10 +85,10 @@
 }
 
 @layer components {
-  /* Light mode: theme-tinted card surface so cards blend with the bluish-gray background */
+  /* Light mode: theme-tinted (green) card surface so cards blend with the themed background */
   .bg-card {
-    background-color: hsl(215 27% 93%) !important;
-    border-color: hsl(215 20% 84%);
+    background-color: hsl(152 30% 94%) !important;
+    border-color: hsl(152 22% 84%);
   }
 
   /* Frosted glass surfaces — applied to cards/panels automatically in dark mode */

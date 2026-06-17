@@ -264,7 +264,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
   };
 
   return (
-    <Card className="border border-primary/20 shadow-sm bg-primary/[0.03]">
+    <Card className="border border-primary/20 shadow-sm bg-card">
       <CardContent className="p-4 md:p-5 space-y-4">
         <div className="flex items-center gap-2">
           <Upload className="w-5 h-5 text-primary" />

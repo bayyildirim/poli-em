@@ -71,25 +71,25 @@ export default function PolicyDualRow({
     ? (primTRY < 0 ? `−${formatWholeNumber(Math.abs(primTRY))} TL` : `${formatWholeNumber(primTRY)} TL`)
     : '—';
 
-  const zebraBg = (rowNumber % 2 === 0) ? 'bg-slate-200/70' : 'bg-white';
+  const zebraBg = (rowNumber % 2 === 0) ? 'bg-white/[0.02]' : 'bg-transparent';
   const isProcessing = r.extraction_status === 'processing';
   const isIncompleteData = r.extraction_status === 'incomplete_data';
   const isPending = ['pending', 'pending_template', 'pending_type', 'pending_save'].includes(r.extraction_status);
   const rowBg = isProcessing
-    ? 'bg-blue-300 border-l-4 border-l-blue-600 animate-pulse'
+    ? 'bg-blue-500/20 border-l-4 border-l-blue-400 animate-pulse'
     : isPending
-    ? 'bg-amber-300 border-l-4 border-l-amber-600'
-    : isSelected ? 'bg-blue-100/50' : isSuspicious ? 'bg-amber-50/70' : zebraBg;
+    ? 'bg-amber-500/15 border-l-4 border-l-amber-400'
+    : isSelected ? 'bg-blue-500/20' : isSuspicious ? 'bg-amber-500/10' : zebraBg;
   const docBadge = r.document_type === 'Zeyil'
-    ? 'text-purple-700'
-    : 'text-emerald-600';
-  const zeyilTextColor = r.zeyil_type === 'plus' ? 'text-emerald-600' : r.zeyil_type === 'minus' ? 'text-red-600' : 'text-amber-600';
+    ? 'text-purple-400'
+    : 'text-emerald-400';
+  const zeyilTextColor = r.zeyil_type === 'plus' ? 'text-emerald-400' : r.zeyil_type === 'minus' ? 'text-red-400' : 'text-amber-400';
   const zeyilLabel = r.zeyil_type === 'plus' ? 'Artı Primli' : r.zeyil_type === 'minus' ? 'Eksi Primli' : r.zeyil_type === 'zero' ? 'Pirimsiz' : '';
 
   return (
-    <tr className={`border-t-4 border-slate-400 hover:bg-slate-50/80 transition-colors ${rowBg} text-[11px] md:text-xs lg:text-[13px] uppercase`}>
+    <tr className={`border-t border-white/10 hover:bg-white/5 transition-colors ${rowBg} text-[11px] md:text-xs lg:text-[13px] uppercase`}>
       {/* Seçim */}
-      <td className="py-1.5 px-1 md:px-2 text-center border-r border-slate-100">
+      <td className="py-1.5 px-1 md:px-2 text-center border-r border-white/5">
         <input
           type="checkbox"
           className="w-4 h-4 cursor-pointer"
@@ -99,16 +99,16 @@ export default function PolicyDualRow({
       </td>
 
       {/* Sıra No */}
-      <td className="py-1.5 px-1 md:px-2 text-center border-r border-slate-100 text-slate-500 font-normal tabular-nums">
+      <td className="py-1.5 px-1 md:px-2 text-center border-r border-white/5 text-slate-400 font-normal tabular-nums">
         {rowNumber}
       </td>
 
       {/* Dosya (üst) / Şube (alt) */}
       <td className="py-1.5 px-2 md:px-3 max-w-[200px]">
-        <div className="flex flex-col justify-center divide-y divide-slate-300/70">
-          <div className="text-slate-800 font-normal truncate pb-0.5" title={r.file_name}>{fileName}</div>
+        <div className="flex flex-col justify-center divide-y divide-white/10">
+          <div className="text-slate-100 font-normal truncate pb-0.5" title={r.file_name}>{fileName}</div>
           <div className="flex items-center gap-1.5 pt-0.5 min-w-0">
-            <span className="text-slate-800 font-normal shrink-0">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</span>
+            <span className="text-slate-300 font-normal shrink-0">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</span>
             {uploaderName && (
               <span className="text-[10px] md:text-[11px] text-slate-500 font-medium truncate" title={uploaderName}>
                 · {String(uploaderName).toLocaleUpperCase('tr-TR')}
@@ -120,26 +120,26 @@ export default function PolicyDualRow({
 
       {/* Sigortalı (üst) / Poliçe No (alt) */}
       <td className="py-1.5 px-2 md:px-3 max-w-[160px]">
-        <div className="flex flex-col justify-center divide-y divide-slate-300/70">
-          <div className={`font-normal truncate pb-0.5 ${sigortaliAuto ? 'text-sky-600 italic' : 'text-slate-800'}`} title={sigortaliAuto ? 'Sistem tarafından atandı' : sigortali}>{sigortali}</div>
+        <div className="flex flex-col justify-center divide-y divide-white/10">
+          <div className={`font-normal truncate pb-0.5 ${sigortaliAuto ? 'text-sky-400 italic' : 'text-slate-100'}`} title={sigortaliAuto ? 'Sistem tarafından atandı' : sigortali}>{sigortali}</div>
           <div className="flex items-center gap-1 min-w-0 pt-0.5">
-            <span className="text-slate-800 font-normal truncate" title={policeNo}>{policeNo}</span>
-            {zeyilNo !== '' && zeyilNo != null && <span className={`font-normal shrink-0 ${zeyilNoAuto ? 'text-sky-600 italic' : 'text-slate-800'}`} title={zeyilNoAuto ? 'Sistem tarafından atandı' : undefined}>Z:{zeyilNo}</span>}
+            <span className="text-slate-300 font-normal truncate" title={policeNo}>{policeNo}</span>
+            {zeyilNo !== '' && zeyilNo != null && <span className={`font-normal shrink-0 ${zeyilNoAuto ? 'text-sky-400 italic' : 'text-slate-300'}`} title={zeyilNoAuto ? 'Sistem tarafından atandı' : undefined}>Z:{zeyilNo}</span>}
           </div>
         </div>
       </td>
 
       {/* Şirket (üst) / Ana Tür (alt) */}
       <td className="py-1.5 px-2 md:px-3">
-        <div className="flex flex-col justify-center divide-y divide-slate-300/70">
-          <span className="text-slate-800 font-normal block pb-0.5">{(r.company_name || '-').toLocaleUpperCase('tr-TR')}</span>
-          <span className="text-slate-800 font-normal pt-0.5">{typeLabel}</span>
+        <div className="flex flex-col justify-center divide-y divide-white/10">
+          <span className="text-slate-100 font-normal block pb-0.5">{(r.company_name || '-').toLocaleUpperCase('tr-TR')}</span>
+          <span className="text-slate-300 font-normal pt-0.5">{typeLabel}</span>
         </div>
       </td>
 
       {/* Belge Türü (üst) / Zeyil Türü (alt) */}
       <td className="py-1.5 px-2 md:px-3">
-        <div className="flex flex-col justify-center divide-y divide-slate-300/70">
+        <div className="flex flex-col justify-center divide-y divide-white/10">
           <div className={zeyilLabel ? 'pb-0.5' : ''}>
             <span className={`inline-block text-[11px] md:text-xs font-normal ${docBadge}`}>
               {(r.document_type || '—').toLocaleUpperCase('tr-TR')}
@@ -156,35 +156,35 @@ export default function PolicyDualRow({
       </td>
 
       {/* Tanzim (üst) / Başlangıç (alt) */}
-      <td className="py-1.5 px-2 md:px-3 text-slate-800 font-normal">
-        <div className="flex flex-col justify-center divide-y divide-slate-300/70">
-          <div className="flex pb-0.5"><span className="w-14 shrink-0">Tanzim:</span><span>{fmtData(tanzimStr)}</span></div>
-          <div className="flex pt-0.5"><span className="w-14 shrink-0">Başl.:</span><span>{fmtData(baslangicStr)}</span></div>
+      <td className="py-1.5 px-2 md:px-3 text-slate-200 font-normal">
+        <div className="flex flex-col justify-center divide-y divide-white/10">
+          <div className="flex pb-0.5"><span className="w-14 shrink-0 text-slate-400">Tanzim:</span><span>{fmtData(tanzimStr)}</span></div>
+          <div className="flex pt-0.5"><span className="w-14 shrink-0 text-slate-400">Başl.:</span><span>{fmtData(baslangicStr)}</span></div>
         </div>
       </td>
 
       {/* Plaka */}
       <td className="py-1.5 px-2 md:px-3 text-slate-700">
-        {plaka ? <span className={`font-normal whitespace-nowrap ${plakaAuto ? 'text-sky-600 italic' : 'text-slate-800'}`} title={plakaAuto ? 'Sistem tarafından atandı' : undefined}>{plaka}</span> : <span className="text-slate-300">—</span>}
+        {plaka ? <span className={`font-normal whitespace-nowrap ${plakaAuto ? 'text-sky-400 italic' : 'text-slate-200'}`} title={plakaAuto ? 'Sistem tarafından atandı' : undefined}>{plaka}</span> : <span className="text-slate-500">—</span>}
       </td>
 
       {/* Açıklama */}
-      <td className="py-1.5 px-2 md:px-3 text-slate-700 max-w-[200px] align-middle">
-        {description ? <span className="text-slate-800 font-normal line-clamp-3 break-words" title={description}>{description}</span> : <span className="text-slate-300">—</span>}
+      <td className="py-1.5 px-2 md:px-3 max-w-[200px] align-middle">
+        {description ? <span className="text-slate-300 font-normal line-clamp-3 break-words" title={description}>{description}</span> : <span className="text-slate-500">—</span>}
       </td>
 
       {/* Brüt Prim */}
       <td className="py-1.5 px-2 md:px-3 text-right align-middle whitespace-nowrap">
         <div className="flex flex-col items-end leading-tight">
-          <span className={`font-bold text-[12px] md:text-sm lg:text-base tabular-nums ${primAuto ? 'text-sky-600 italic' : primDisplay === '—' ? 'text-slate-300' : primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-slate-900'}`} title={primAuto ? 'Sistem tarafından atandı' : undefined}>
+          <span className={`font-bold text-[12px] md:text-sm lg:text-base tabular-nums ${primAuto ? 'text-sky-400 italic' : primDisplay === '—' ? 'text-slate-500' : primTRY < 0 ? 'text-red-400' : isDovizli ? 'text-blue-400' : 'text-white'}`} title={primAuto ? 'Sistem tarafından atandı' : undefined}>
             {primDisplay}
           </span>
-          {isDovizli && primDisplay !== '—' && <span className="text-[10px] md:text-xs text-slate-700 font-bold">{paraBirimi}</span>}
+          {isDovizli && primDisplay !== '—' && <span className="text-[10px] md:text-xs text-slate-300 font-bold">{paraBirimi}</span>}
         </div>
       </td>
 
       {/* Durum */}
-      <td className="py-1.5 px-1 md:px-2 border-l border-slate-100 align-middle">
+      <td className="py-1.5 px-1 md:px-2 border-l border-white/5 align-middle">
         <div className="flex justify-center">
           <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] md:text-[10px] font-semibold tracking-wide ${status.bg} ${status.color}`}>
             <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
@@ -194,13 +194,13 @@ export default function PolicyDualRow({
       </td>
 
       {/* İşlemler */}
-      <td className="py-1.5 px-1 md:px-2 border-l border-slate-100 align-middle">
+      <td className="py-1.5 px-1 md:px-2 border-l border-white/5 align-middle">
         <div className="flex items-center justify-center gap-0.5">
-          <button onClick={() => onView(r)} title="Detayları Gör" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-600">
+          <button onClick={() => onView(r)} title="Detayları Gör" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-white/10 text-slate-300">
             <Eye className="w-3.5 h-3.5" />
           </button>
           {user?.role === 'admin' && (
-            <button onClick={() => onRetry(r)} disabled={processingIds.has(r.id)} title="Yeniden Çıkar" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-600 disabled:opacity-50">
+            <button onClick={() => onRetry(r)} disabled={processingIds.has(r.id)} title="Yeniden Çıkar" className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-white/10 text-slate-300 disabled:opacity-50">
               <RefreshCw className={`w-3.5 h-3.5 ${processingIds.has(r.id) ? 'animate-spin' : ''}`} />
             </button>
           )}

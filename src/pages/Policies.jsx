@@ -1705,10 +1705,10 @@ export default function Policies() {
         </div>
 
         {/* Desktop table view */}
-        <div className="hidden md:block overflow-x-auto rounded-md border border-slate-200">
+        <div className="hidden md:block overflow-x-auto rounded-md border border-white/10">
           <table className="w-full text-[10px] md:text-[11px] lg:text-xs policies-table">
-            <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
-              <tr className="uppercase tracking-wider text-[8px] md:text-[10px] text-slate-600 font-semibold">
+            <thead className="bg-white/5 backdrop-blur-md border-b border-white/10 sticky top-0 z-10">
+              <tr className="uppercase tracking-wider text-[8px] md:text-[10px] text-slate-300 font-semibold">
                 <th className="py-2 px-1 md:px-2 w-10">
                   <input
                     type="checkbox"

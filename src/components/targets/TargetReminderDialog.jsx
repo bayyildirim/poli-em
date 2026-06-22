@@ -23,13 +23,11 @@ const badgeMap = {
 export default function TargetReminderDialog({ user }) {
   const [open, setOpen] = useState(false);
 
-  // TSY kullanıcıları (şube adı / e-posta / ad içinde "tsy" geçen) için gösterilmez
+  // Şube adı "tsy" ile başlayan kullanıcılar için gösterilmez
   const branchName = user?.branch_name || user?.data?.branch_name || '';
   const isTsyUser = !!(
     user &&
-    (String(branchName).toLocaleLowerCase('tr-TR').includes('tsy') ||
-      String(user.full_name || '').toLocaleLowerCase('tr-TR').includes('tsy') ||
-      String(user.email || '').toLocaleLowerCase('tr-TR').includes('tsy'))
+    String(branchName).trim().toLocaleLowerCase('tr-TR').startsWith('tsy')
   );
   const isBranchUser = user && user.role !== 'admin' && !isTsyUser;
   const userBranchId = user?.branch_id || user?.data?.branch_id;

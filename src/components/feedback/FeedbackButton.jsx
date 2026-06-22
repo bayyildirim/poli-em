@@ -32,7 +32,7 @@ export default function FeedbackButton() {
 
   return (
     <>
-      <div className="fixed top-3 right-4 md:top-4 md:right-6 z-50 flex flex-col items-end gap-2">
+      <div className="fixed top-3 right-4 md:right-32 md:top-3.5 z-50 flex flex-col items-end gap-2">
         <button
           onClick={() => setMenuOpen(o => !o)}
           title="Geri Bildirim Gönder"

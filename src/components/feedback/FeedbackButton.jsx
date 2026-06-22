@@ -42,7 +42,7 @@ export default function FeedbackButton() {
           <span className="hidden md:inline text-sm font-medium">Geri Bildirim</span>
         </button>
         {menuOpen && (
-          <div className="flex flex-col gap-2 mt-1">
+          <div className="flex flex-col gap-2 mt-2">
             <button
               onClick={openWithCapture}
               disabled={capturing}

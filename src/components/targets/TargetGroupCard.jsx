@@ -26,7 +26,7 @@ const fmtDate = (s) => (s ? new Date(s + 'T00:00:00').toLocaleDateString('tr-TR'
 
 function BranchRow({ target, records, isAdmin, onEdit, onDelete }) {
   const prog = calcTargetProgress(target, records);
-  const status = getTargetStatus(prog.overallPct, target.end_date);
+  const status = getTargetStatus(prog.overallPct, target.end_date, prog.allComplete);
 
   return (
     <div className="flex items-center gap-3 px-4 py-2.5 border-t-2 border-slate-400 dark:border-slate-500 hover:bg-muted/30 transition-colors">

@@ -83,16 +83,20 @@ export function calcTargetProgress(target, records) {
   // Genel ilerleme: tanımlı olan ölçütlerin ortalaması
   const pcts = [countPct, premiumPct].filter(p => p !== null);
   const overallPct = pcts.length > 0 ? pcts.reduce((s, p) => s + p, 0) / pcts.length : 0;
+  // Tüm tanımlı ölçütler %100'e ulaştı mı (tamamlandı sayılması için hepsi dolmalı)
+  const allComplete = pcts.length > 0 && pcts.every(p => p >= 100);
 
-  return { actualCount, actualPremium, countPct, premiumPct, overallPct };
+  return { actualCount, actualPremium, countPct, premiumPct, overallPct, allComplete };
 }
 
 // Hedef durum etiketi
-export function getTargetStatus(overallPct, endDate) {
+// allComplete: tanımlı tüm ölçütler (adet ve/veya prim) %100'e ulaştıysa true.
+// Yalnızca hepsi tamamlandığında "Tamamlandı" (yeşil) olur; yarım kalanlar yeşil olmaz.
+export function getTargetStatus(overallPct, endDate, allComplete = overallPct >= 100) {
   const now = new Date();
   const expired = endDate && new Date(endDate + 'T23:59:59') < now;
 
-  if (overallPct >= 100) return { label: 'Tamamlandı', color: 'emerald' };
+  if (allComplete) return { label: 'Tamamlandı', color: 'emerald' };
   if (expired) return { label: 'Süresi Doldu', color: 'red' };
   if (overallPct >= 75) return { label: 'İyi Gidiyor', color: 'blue' };
   if (overallPct >= 40) return { label: 'Devam Ediyor', color: 'amber' };

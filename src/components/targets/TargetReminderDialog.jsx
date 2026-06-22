@@ -98,7 +98,7 @@ export default function TargetReminderDialog({ user }) {
         <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
           {myTargets.map(t => {
             const prog = calcTargetProgress(t, records);
-            const status = getTargetStatus(prog.overallPct, t.end_date);
+            const status = getTargetStatus(prog.overallPct, t.end_date, prog.allComplete);
             return (
               <div key={t.id} className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
                 <div className="flex items-start justify-between gap-2">

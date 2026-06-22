@@ -24,7 +24,7 @@ const badgeMap = {
 
 export default function TargetProgressCard({ target, records, isAdmin, onEdit, onDelete }) {
   const prog = calcTargetProgress(target, records);
-  const status = getTargetStatus(prog.overallPct, target.end_date);
+  const status = getTargetStatus(prog.overallPct, target.end_date, prog.allComplete);
 
   const fmtDate = (s) => s ? new Date(s + 'T00:00:00').toLocaleDateString('tr-TR') : '—';
 

@@ -14,6 +14,14 @@ const colorMap = {
   red: 'bg-red-500',
   slate: 'bg-slate-400',
 };
+// İlerleme çubuğu dolgu rengi (durum rengine göre)
+const barMap = {
+  emerald: '[&>div]:bg-emerald-500',
+  blue: '[&>div]:bg-blue-500',
+  amber: '[&>div]:bg-amber-500',
+  red: '[&>div]:bg-red-500',
+  slate: '[&>div]:bg-slate-400',
+};
 const badgeMap = {
   emerald: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
   blue: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300',
@@ -45,7 +53,7 @@ function BranchRow({ target, records, isAdmin, onEdit, onDelete }) {
                 <span className="text-muted-foreground ml-1">(%{(prog.countPct || 0).toFixed(0)})</span>
               </span>
             </div>
-            <Progress value={Math.min(prog.countPct || 0, 100)} className="h-1.5" />
+            <Progress value={Math.min(prog.countPct || 0, 100)} className={`h-1.5 ${barMap[status.color]}`} />
           </div>
         )}
         {target.target_premium > 0 && (
@@ -57,7 +65,7 @@ function BranchRow({ target, records, isAdmin, onEdit, onDelete }) {
                 <span className="text-muted-foreground ml-1">(%{(prog.premiumPct || 0).toFixed(0)})</span>
               </span>
             </div>
-            <Progress value={Math.min(prog.premiumPct || 0, 100)} className="h-1.5" />
+            <Progress value={Math.min(prog.premiumPct || 0, 100)} className={`h-1.5 ${barMap[status.color]}`} />
           </div>
         )}
       </div>

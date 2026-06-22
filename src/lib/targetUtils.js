@@ -1,9 +1,21 @@
 import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 
-// Sağlık poliçesinin teminat tipini açıklamadan çıkarır:
+// Sağlık poliçesinin teminat tipini belirler:
 // 'yatarak_ayakta' (hem yatarak hem ayakta) | 'yatarak' (sadece yatarak) | null (belirsiz)
+// Birincil kural: PDF'den çıkarılan "Yatışsız Tedavi" (ayakta) yıllık hak sayısı.
+//   hak sayısı > 0  → ayakta teminatı da var → 'yatarak_ayakta'
+//   hak sayısı = 0  → sadece yatarak → 'yatarak'
+// Hak sayısı verisi yoksa eski açıklama metni mantığına düşer.
 export function getCoverageType(record) {
   const d = record.extracted_data || {};
+
+  // Birincil: ayakta hak sayısı alanı
+  const hak = d.ayakta_hak_sayisi;
+  if (hak !== undefined && hak !== null && hak !== '') {
+    return Number(hak) > 0 ? 'yatarak_ayakta' : 'yatarak';
+  }
+
+  // Yedek: açıklama metninde yatarak/ayakta kelimesi
   const text = [d.description, d.police_zeyil_adi, record.policy_type_name]
     .filter(Boolean).join(' ').toLocaleLowerCase('tr-TR');
   const hasYatarak = text.includes('yatarak');

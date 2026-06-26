@@ -140,17 +140,22 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
               <div className="mt-1.5 pt-1.5 border-t border-dashed border-border flex items-center gap-2 text-xs">
                 <span className="text-muted-foreground shrink-0">↳ Aynısı:</span>
                 {original ? (
-                  <button
-                    onClick={() => onView(original)}
-                    className="flex items-center gap-1.5 min-w-0 text-left text-blue-600 dark:text-blue-400 hover:underline"
-                    title={original.file_name}
-                  >
-                    <span className="font-medium truncate">{original.file_name}</span>
-                    <span className="text-muted-foreground shrink-0">({original.branch_name})</span>
-                    {original.folder_path && (
-                      <span className="text-muted-foreground shrink-0 font-mono truncate" title={original.folder_path}>📁 {original.folder_path}</span>
-                    )}
-                  </button>
+                  <>
+                    <button
+                      onClick={() => onView(original)}
+                      className="flex items-center gap-1.5 min-w-0 text-left text-blue-600 dark:text-blue-400 hover:underline"
+                      title={original.file_name}
+                    >
+                      <span className="font-medium truncate">{original.file_name}</span>
+                      <span className="text-muted-foreground shrink-0">({original.branch_name})</span>
+                      {original.folder_path && (
+                        <span className="text-muted-foreground shrink-0 font-mono truncate" title={original.folder_path}>📁 {original.folder_path}</span>
+                      )}
+                    </button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 ml-auto" onClick={() => onView(original)} title="Eşleşen kaydı görüntüle">
+                      <Eye className="w-4 h-4" />
+                    </Button>
+                  </>
                 ) : (
                   <span className="text-muted-foreground italic">Eşleşen kayıt bulunamadı (silinmiş olabilir)</span>
                 )}

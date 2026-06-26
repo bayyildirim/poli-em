@@ -84,7 +84,7 @@ function BranchRow({ target, records, isAdmin, onEdit, onDelete }) {
   );
 }
 
-export default function TargetGroupCard({ group, records, isAdmin, onEdit, onDelete }) {
+export default function TargetGroupCard({ group, records, isAdmin, onEdit, onEditGroup, onDelete }) {
   const { title, company_name, main_category, product_code, start_date, end_date, targets } = group;
 
   return (
@@ -95,6 +95,11 @@ export default function TargetGroupCard({ group, records, isAdmin, onEdit, onDel
           <h3 className="font-bold text-foreground truncate">{title}</h3>
           <DaysRemainingBadge endDate={end_date} className="ml-auto shrink-0" />
           <span className="text-xs text-muted-foreground shrink-0">{targets.length} şube</span>
+          {isAdmin && onEditGroup && (
+            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={onEditGroup} title="Hedefi düzenle">
+              <Pencil className="w-3.5 h-3.5" />
+            </Button>
+          )}
         </div>
         <div className="flex flex-wrap gap-2 text-xs">
           {company_name && (

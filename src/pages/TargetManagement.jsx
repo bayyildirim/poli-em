@@ -140,6 +140,7 @@ export default function TargetManagement() {
               records={records}
               isAdmin
               onEdit={(tg) => { setEditing(tg); setDialogOpen(true); }}
+              onEditGroup={() => { setEditing(g.targets[0]); setDialogOpen(true); }}
               onDelete={(tg) => setDeleting(tg)}
             />
           ))}

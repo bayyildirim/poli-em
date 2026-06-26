@@ -18,6 +18,7 @@ export default function TargetManagement() {
   const [user, setUser] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [groupEdit, setGroupEdit] = useState(false);
   const [deleting, setDeleting] = useState(null);
   const [branchFilter, setBranchFilter] = useState('all');
 
@@ -139,8 +140,8 @@ export default function TargetManagement() {
               group={g}
               records={records}
               isAdmin
-              onEdit={(tg) => { setEditing(tg); setDialogOpen(true); }}
-              onEditGroup={() => { setEditing(g.targets[0]); setDialogOpen(true); }}
+              onEdit={(tg) => { setGroupEdit(false); setEditing(tg); setDialogOpen(true); }}
+              onEditGroup={() => { setGroupEdit(true); setEditing(g.targets[0]); setDialogOpen(true); }}
               onDelete={(tg) => setDeleting(tg)}
             />
           ))}
@@ -155,6 +156,7 @@ export default function TargetManagement() {
         companies={companies}
         mainCategories={mainCategories}
         editing={editing}
+        isGroupEdit={groupEdit}
         allTargets={targets}
         currentUserEmail={user?.email}
       />

@@ -21,25 +21,10 @@ const isHealthCategory = (cat = '') => {
   return c.includes('sağlık') || c.includes('saglik') || c.includes('tss');
 };
 
-export default function TargetFormDialog({ open, onClose, onSave, branches, companies, mainCategories, editing, allTargets = [], currentUserEmail }) {
+export default function TargetFormDialog({ open, onClose, onSave, branches, companies, mainCategories, editing, isGroupEdit = false, allTargets = [], currentUserEmail }) {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [applyToGroup, setApplyToGroup] = useState(false);
-
-  useEffect(() => {
-    if (editing) {
-      setForm({
-        ...emptyForm,
-        ...editing,
-        branch_ids: editing.branch_id ? [editing.branch_id] : [],
-        target_count: editing.target_count || '',
-        target_premium: editing.target_premium || '',
-      });
-    } else {
-      setForm(emptyForm);
-    }
-    setApplyToGroup(false);
-  }, [editing, open]);
 
   // Düzenlenen hedefle aynı tanıma (şirket + ana tür + ürün kodu + tarih) sahip diğer şube hedefleri
   const siblingTargets = React.useMemo(() => {
@@ -53,6 +38,26 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
       t.end_date === editing.end_date
     );
   }, [editing, allTargets]);
+
+  useEffect(() => {
+    if (editing) {
+      // Grup düzenlemesinde aynı tanımdaki tüm şubeleri seçili getir
+      const groupBranchIds = isGroupEdit
+        ? [editing.branch_id, ...siblingTargets.map(s => s.branch_id)].filter(Boolean)
+        : (editing.branch_id ? [editing.branch_id] : []);
+      setForm({
+        ...emptyForm,
+        ...editing,
+        branch_ids: groupBranchIds,
+        target_count: editing.target_count || '',
+        target_premium: editing.target_premium || '',
+      });
+      setApplyToGroup(isGroupEdit);
+    } else {
+      setForm(emptyForm);
+      setApplyToGroup(false);
+    }
+  }, [editing, open, isGroupEdit]);
 
   const set = (k, v) => setForm(prev => ({ ...prev, [k]: v }));
 
@@ -109,8 +114,20 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
       created_by_email: editing?.created_by_email || currentUserEmail,
     };
 
-    if (editing) {
-      // Düzenleme: mevcut hedefi güncelle (şube değişmez)
+    if (editing && isGroupEdit) {
+      // Grup düzenleme: seçili her şube için güncelle veya oluştur
+      const groupTargets = [editing, ...siblingTargets];
+      const byBranch = new Map(groupTargets.map(t => [t.branch_id, t]));
+      for (const bid of form.branch_ids) {
+        const existing = byBranch.get(bid);
+        const branch = (branches || []).find(b => b.id === bid);
+        await onSave(
+          { ...common, branch_id: bid, branch_name: existing?.branch_name || branch?.name || '' },
+          existing?.id
+        );
+      }
+    } else if (editing) {
+      // Tek hedef düzenleme: mevcut hedefi güncelle (şube değişmez)
       await onSave({ ...common, branch_id: editing.branch_id, branch_name: editing.branch_name || '' }, editing.id);
       // Toplu düzenleme: aynı tanımdaki diğer şube hedeflerini de güncelle
       if (applyToGroup && siblingTargets.length > 0) {
@@ -133,7 +150,7 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{editing ? 'Hedefi Düzenle' : 'Yeni Hedef'}</DialogTitle>
+          <DialogTitle>{editing ? (isGroupEdit ? 'Hedef Grubunu Düzenle' : 'Hedefi Düzenle') : 'Yeni Hedef'}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
@@ -143,7 +160,7 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
               {form.branch_ids.length > 0 && <span className="ml-1 text-muted-foreground font-normal">({form.branch_ids.length} seçili)</span>}
             </Label>
             <div className="border rounded-md max-h-44 overflow-y-auto divide-y">
-              {!editing && (
+              {(!editing || isGroupEdit) && (
                 <div
                   onClick={toggleAll}
                   className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-muted/50 font-medium"
@@ -152,19 +169,22 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
                   <span>Tümü (Şube + TSY)</span>
                 </div>
               )}
-              {(editing
+              {(editing && !isGroupEdit
                 ? (branches || []).filter(b => b.id === editing.branch_id)
                 : eligibleBranches
-              ).map(b => (
-                <div
-                  key={b.id}
-                  onClick={() => !editing && toggleBranch(b.id)}
-                  className={`flex items-center gap-2 px-3 py-2 ${editing ? 'bg-muted/40' : 'cursor-pointer hover:bg-muted/50'}`}
-                >
-                  <Checkbox checked={form.branch_ids.includes(b.id)} className="pointer-events-none" />
-                  <span>{b.name}</span>
-                </div>
-              ))}
+              ).map(b => {
+                const locked = editing && !isGroupEdit;
+                return (
+                  <div
+                    key={b.id}
+                    onClick={() => !locked && toggleBranch(b.id)}
+                    className={`flex items-center gap-2 px-3 py-2 ${locked ? 'bg-muted/40' : 'cursor-pointer hover:bg-muted/50'}`}
+                  >
+                    <Checkbox checked={form.branch_ids.includes(b.id)} className="pointer-events-none" />
+                    <span>{b.name}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -247,7 +267,7 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
             </div>
           </div>
 
-          {editing && siblingTargets.length > 0 && (
+          {editing && !isGroupEdit && siblingTargets.length > 0 && (
             <div className="flex items-center justify-between p-3 rounded-lg bg-primary/10 border border-primary/20">
               <div>
                 <Label className="text-sm font-medium">Tüm şubelere uygula</Label>

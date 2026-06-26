@@ -70,6 +70,10 @@ export default function TargetManagement() {
     });
     const groups = Array.from(map.values());
     groups.forEach(g => g.targets.sort((a, b) => String(a.branch_name || '').localeCompare(String(b.branch_name || ''), 'tr')));
+    // Kalan güne göre sırala (en az kalan / süresi dolan en başta). Bitiş tarihi olmayanlar en sonda.
+    const FAR = Number.MAX_SAFE_INTEGER;
+    const endTime = (d) => (d ? new Date(d + 'T23:59:59').getTime() : FAR);
+    groups.sort((a, b) => endTime(a.end_date) - endTime(b.end_date));
     return groups;
   }, [filteredTargets]);
 

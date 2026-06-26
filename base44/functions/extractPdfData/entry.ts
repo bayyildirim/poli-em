@@ -23,6 +23,8 @@ const normalizeText = (val = '') => String(val).trim().toLowerCase()
 
 const isDefinitelyPolice = (normVal) => ['police', 'poliçe', 'yenileme', 'anapolice'].some(k => normVal.includes(k));
 
+const isEmptyVal = (v) => v === undefined || v === null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
+
 const STANDARD_EXTRACTION_FIELDS = [
   { key: 'police_zeyil_adi', label: 'POLİÇE/ZEYİL', type: 'text', extraction_hint: 'Bu belge "Poliçe" mi yoksa "Zeyil/Ek Belge" mi?', is_required: true },
   { key: 'description', label: 'AÇIKLAMA', type: 'text', extraction_hint: 'Poliçenin başlık/açıklaması (örn: "Karayolu Motorlu Araçlar Zorunlu Mali Sorumluluk Sigortası"))', is_required: true },
@@ -137,6 +139,11 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
         }
       }
     }
+  }
+
+  // LLM bazen plaka için literal "null" string'i döndürüyor → gerçek boş değere çevir
+  if (typeof result.plaka === 'string' && result.plaka.trim().toLowerCase() === 'null') {
+    result.plaka = null;
   }
 
   return { extracted_data: { ...existingData, ...result }, detected_company_id: detectedCompanyId, detected_policy_type_name: detectedPolicyTypeName };
@@ -287,6 +294,23 @@ Deno.serve(async (req) => {
       needsDetection ? policyTypesForDetection : null
     );
     extractedData = extractionResult.extracted_data;
+
+    // LLM bazen plaka için literal "null" string'i döndürüyor → gerçek boş değere çevir
+    if (typeof extractedData.plaka === 'string' && extractedData.plaka.trim().toLowerCase() === 'null') {
+      extractedData.plaka = null;
+    }
+    // Plaka boşsa dosya adından kurtarmayı dene (örn: "HALIL HENTES 16BFH523 TRF IPTAL.pdf")
+    if (isEmptyVal(extractedData.plaka)) {
+      const fnameUpper = String(record.file_name || '').toUpperCase().replace(/[İI]/g, 'I');
+      const plateMatch = fnameUpper.match(/\b(\d{2}[A-Z]{1,3}\d{2,4})\b/);
+      if (plateMatch) {
+        extractedData.plaka = plateMatch[1];
+        const afPlaka = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
+        if (!afPlaka.includes('plaka')) afPlaka.push('plaka');
+        extractedData._auto_filled = afPlaka;
+      }
+    }
+
     const documentTitle = extractedData.description || null;
 
     // 2. Şirket tespiti (aynı çağrıdan gelen sonuç)
@@ -428,7 +452,6 @@ Deno.serve(async (req) => {
     // 6.7. ZORUNLU ALAN KONTROLÜ — herhangi bir zorunlu alan çıkarılamadıysa
     // kaydı "completed" yapma, "pending" (Bekliyor) durumunda bırak ki tamamlansın.
     const requiredFieldKeys = STANDARD_EXTRACTION_FIELDS.filter(f => f.is_required).map(f => f.key);
-    const isEmptyVal = (v) => v === undefined || v === null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
     // FERDİ KAZA (FK) poliçelerinde PDF'de sigortalı adı yazmaz — boşsa
     // "POLİÇEDE YAZMIYOR" ile doldur ve zorunlu kabul etme.
     const typeNormEarly = normalizeText(policyTypeName || '');

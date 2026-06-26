@@ -30,7 +30,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Sigorta kapsamının başladığı tarih (YYYY-MM-DD formatı).', is_required: true },
   { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı kişinin tam adı ve soyadı.', is_required: true },
   { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe numarası (sadece rakamlar ve çizgi, başında sıfır varsa koru).', is_required: true },
-  { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123, 06DE2025).', is_required: false },
+  { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123, 06DE2025). PDF\'de plaka yıldızlı/maskeli yazıyorsa (örn: 3******6) yıldızlarıyla birlikte AYNEN al, ASLA null yapma.', is_required: false },
   { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt sigorta primi (negatif ise İADE/İPTAL zeyilidir).', is_required: true },
   { key: 'para_birimi', label: 'PARA BİRİMİ', type: 'text', extraction_hint: 'Para birimi kodu (TRY, USD, EUR vb).', is_required: true },
   { key: 'kur', label: 'DÖVİZ KURU', type: 'number', extraction_hint: 'Döviz kuru (sayısal, örn: 1.5, 32.5).', is_required: true },
@@ -69,7 +69,7 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
     detectionPromptPart = `\n\nAYRICA bu PDF için şirketi ve poliçe türünü de tespit et:\n\nŞirketler:\n${companiesList}\n\nPoliçe Türleri:\n${typesList}\n\n- detected_company_id: yukarıdaki listeden eşleşen şirketin ID'si\n- detected_policy_type_name: yukarıdaki listeden eşleşen poliçe türünün TAM adı`;
   }
 
-  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ARA VE ÇIKAR:\n\n${fieldList}\n\nKRİTİK KURALLAR:\n- Tarihler: YYYY-MM-DD formatı\n- Para: sadece rakam ve nokta (örn: 1500.50, 0.00)\n- Plaka: BÜYÜK harfler (örn: 34ABC123, 06DE2025)\n- Bulamazsan null yaz\n- Türkçe karakterleri düzelt\n- Boş string veya undefined yaz: null\n\n⚠️ İPTAL/İADE ZEYİLLERİ İÇİN ÖZEL KURAL:\nEğer belgede 'İptal', 'Fesih', 'İade', 'Tenzil', 'Devir', 'Satış' veya 'Pirimsiz' kelimelerinden BİRİ geçiyorsa:\n- Brüt prim değeri PDF'de pozitif yazsa bile (örn: 9088.11), onu MUTLAKA NEGATİF olarak çıkar (örn: -9088.11)\n- Prim = 0 ise 'Pirimsiz' olarak işaretle\n${detectionPromptPart}\n${aiPrompt ? '\nÖZEL TALİMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON nesne`;
+  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ARA VE ÇIKAR:\n\n${fieldList}\n\nKRİTİK KURALLAR:\n- Tarihler: YYYY-MM-DD formatı\n- Para: sadece rakam ve nokta (örn: 1500.50, 0.00)\n- Plaka: BÜYÜK harfler (örn: 34ABC123, 06DE2025). PLAKA YILDIZLI/MASKELİ ise (örn: 3******6) yıldızlarıyla AYNEN al, ASLA null yapma\n- Bulamazsan null yaz\n- Türkçe karakterleri düzelt\n- Boş string veya undefined yaz: null\n\n⚠️ İPTAL/İADE ZEYİLLERİ İÇİN ÖZEL KURAL:\nEğer belgede 'İptal', 'Fesih', 'İade', 'Tenzil', 'Devir', 'Satış' veya 'Pirimsiz' kelimelerinden BİRİ geçiyorsa:\n- Brüt prim değeri PDF'de pozitif yazsa bile (örn: 9088.11), onu MUTLAKA NEGATİF olarak çıkar (örn: -9088.11)\n- Prim = 0 ise 'Pirimsiz' olarak işaretle\n${detectionPromptPart}\n${aiPrompt ? '\nÖZEL TALİMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON nesne`;
 
   // Build comprehensive schema for all fields
   const schemaProps = {};

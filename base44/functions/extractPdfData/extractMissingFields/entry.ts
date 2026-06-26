@@ -70,7 +70,7 @@ const extractMissingFields = async (base44, existingData, fields, file_url, ai_p
 
   const customNote = ai_prompt ? `\n\n⚠️ ÖZEL TALİMAT: ${ai_prompt}` : '';
 
-  const prompt = `Sigorta poliçesi PDF'inden eksik alanları çıkar:\n\n${fieldDescriptions}${customNote}\n\nKurallar: Sayısal değerler sadece rakam, tarihler YYYY-MM-DD. Bulamazsan null. Kişisel verileri maskeleme. Bozuk Türkçe karakterleri düzelt.`;
+  const prompt = `Sigorta poliçesi PDF'inden eksik alanları çıkar:\n\n${fieldDescriptions}${customNote}\n\nKurallar: Sayısal değerler sadece rakam, tarihler YYYY-MM-DD. Bulamazsan null. Kişisel verileri maskeleme. PLAKA PDF'de yıldızlı/maskeli yazıyorsa (örn: 3******6) yıldızlarıyla AYNEN al, ASLA null yapma. Bozuk Türkçe karakterleri düzelt.`;
 
   const responseProperties = {};
   for (const field of missingFields) {

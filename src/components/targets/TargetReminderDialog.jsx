@@ -126,7 +126,7 @@ export default function TargetReminderDialog({ user }) {
           </DialogTitle>
         </DialogHeader>
 
-        <div className={`rounded-lg border px-3 py-2.5 text-sm font-medium leading-snug ${motivation.cls}`}>
+        <div className={`rounded-lg border px-3 py-2.5 text-sm font-medium leading-snug animate-pulse ${motivation.cls}`}>
           {motivation.text}
         </div>
 

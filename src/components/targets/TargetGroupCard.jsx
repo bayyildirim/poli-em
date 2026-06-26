@@ -32,54 +32,56 @@ const badgeMap = {
 
 const fmtDate = (s) => (s ? new Date(s + 'T00:00:00').toLocaleDateString('tr-TR') : '—');
 
-function BranchRow({ target, records, isAdmin, onEdit, onDelete }) {
+const dotMap = {
+  emerald: 'bg-emerald-500',
+  blue: 'bg-blue-500',
+  amber: 'bg-amber-500',
+  red: 'bg-red-500',
+  slate: 'bg-slate-400',
+};
+
+function MiniMetric({ label, actual, target, pct, color }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between text-[10px] leading-tight mb-0.5">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-semibold tabular-nums">
+          {actual}/{target} <span className="text-muted-foreground">%{(pct || 0).toFixed(0)}</span>
+        </span>
+      </div>
+      <Progress value={Math.min(pct || 0, 100)} className={`h-1 ${barMap[color]}`} />
+    </div>
+  );
+}
+
+function BranchCard({ target, records, isAdmin, onEdit, onDelete }) {
   const prog = calcTargetProgress(target, records);
   const status = getTargetStatus(prog.overallPct, target.end_date, prog.allComplete);
 
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5 border-t-2 border-slate-400 dark:border-slate-500 hover:bg-muted/30 transition-colors">
-      <div className="w-32 shrink-0 min-w-0">
-        <p className="text-sm font-semibold text-foreground truncate">{target.branch_name}</p>
-        <Badge className={`${badgeMap[status.color]} text-[10px] px-1.5 py-0 mt-0.5 rounded-none`}>{status.label}</Badge>
-      </div>
-
-      <div className="flex-1 min-w-0 space-y-1.5">
-        {target.target_count > 0 && (
-          <div>
-            <div className="flex items-center justify-between text-xs mb-0.5">
-              <span className="text-muted-foreground">Adet</span>
-              <span className="font-semibold tabular-nums">
-                {prog.actualCount} / {target.target_count}
-                <span className="text-muted-foreground ml-1">(%{(prog.countPct || 0).toFixed(0)})</span>
-              </span>
-            </div>
-            <Progress value={Math.min(prog.countPct || 0, 100)} className={`h-1.5 ${barMap[status.color]}`} />
+    <div className="rounded-md border border-border bg-card/50 p-2 hover:bg-muted/40 transition-colors">
+      <div className="flex items-center gap-1.5 mb-1.5">
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotMap[status.color]}`} />
+        <p className="text-xs font-semibold text-foreground truncate flex-1 min-w-0" title={target.branch_name}>{target.branch_name}</p>
+        {isAdmin && (
+          <div className="flex gap-0.5 shrink-0">
+            <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => onEdit(target)}>
+              <Pencil className="w-3 h-3" />
+            </Button>
+            <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive hover:bg-destructive/10" onClick={() => onDelete(target)}>
+              <Trash2 className="w-3 h-3" />
+            </Button>
           </div>
+        )}
+      </div>
+      <div className="space-y-1.5">
+        {target.target_count > 0 && (
+          <MiniMetric label="Adet" actual={prog.actualCount} target={target.target_count} pct={prog.countPct} color={status.color} />
         )}
         {target.target_premium > 0 && (
-          <div>
-            <div className="flex items-center justify-between text-xs mb-0.5">
-              <span className="text-muted-foreground">Brüt Prim</span>
-              <span className="font-semibold tabular-nums">
-                {formatPrimTRY(prog.actualPremium)} / {formatPrimTRY(target.target_premium)}
-                <span className="text-muted-foreground ml-1">(%{(prog.premiumPct || 0).toFixed(0)})</span>
-              </span>
-            </div>
-            <Progress value={Math.min(prog.premiumPct || 0, 100)} className={`h-1.5 ${barMap[status.color]}`} />
-          </div>
+          <MiniMetric label="Prim" actual={formatPrimTRY(prog.actualPremium)} target={formatPrimTRY(target.target_premium)} pct={prog.premiumPct} color={status.color} />
         )}
       </div>
-
-      {isAdmin && (
-        <div className="flex gap-1 shrink-0">
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(target)}>
-            <Pencil className="w-3.5 h-3.5" />
-          </Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:bg-destructive/10" onClick={() => onDelete(target)}>
-            <Trash2 className="w-3.5 h-3.5" />
-          </Button>
-        </div>
-      )}
     </div>
   );
 }
@@ -123,9 +125,9 @@ export default function TargetGroupCard({ group, records, isAdmin, onEdit, onEdi
         </div>
       </div>
 
-      <CardContent className="p-0 pb-1">
+      <CardContent className="p-2 grid grid-cols-2 gap-2">
         {targets.map(t => (
-          <BranchRow key={t.id} target={t} records={records} isAdmin={isAdmin} onEdit={onEdit} onDelete={onDelete} />
+          <BranchCard key={t.id} target={t} records={records} isAdmin={isAdmin} onEdit={onEdit} onDelete={onDelete} />
         ))}
       </CardContent>
     </Card>

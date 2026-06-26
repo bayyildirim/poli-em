@@ -20,6 +20,37 @@ const badgeMap = {
   slate: 'bg-muted text-muted-foreground border border-border',
 };
 
+// Şubenin toplam hedef gerçekleşme ortalamasına göre motive edici mesaj (TSY Sigorta vurgusuyla)
+const motivationMap = [
+  {
+    min: 100,
+    cls: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30',
+    text: '🎉 Muhteşem! Tüm hedeflerinizi tamamladınız. Bu başarı hem sizin hem de TSY Sigorta ailesi için çok değerli. Aynı azimle devam!',
+  },
+  {
+    min: 75,
+    cls: 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/30',
+    text: '💪 Harikasınız! Hedeflerinizin büyük kısmını tamamladınız. Son bir gayretle zirveyi yakalayın — TSY Sigorta size güveniyor!',
+  },
+  {
+    min: 50,
+    cls: 'bg-primary/10 text-primary border-primary/25',
+    text: '🚀 Yarı yolu geçtiniz! Bu tempoyu koruyun, hedefler artık çok yakın. Bu hedefler sizin ve TSY Sigorta için çok önemli!',
+  },
+  {
+    min: 25,
+    cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30',
+    text: '🌱 İyi bir başlangıç! İvmeyi artırma zamanı. Her yeni poliçe sizi hedeflere ve TSY Sigorta başarısına yaklaştırır.',
+  },
+  {
+    min: 0,
+    cls: 'bg-red-50 text-red-800 border-red-200 dark:bg-red-500/10 dark:text-red-300 dark:border-red-500/30',
+    text: '🔥 Şimdi tam zamanı! Hedeflerinize ilk adımı atın. Bu hedefler sizin ve TSY Sigorta için çok önemli — birlikte başaracağız!',
+  },
+];
+
+const getMotivation = (pct) => motivationMap.find(m => (pct || 0) >= m.min) || motivationMap[motivationMap.length - 1];
+
 export default function TargetReminderDialog({ user }) {
   const [open, setOpen] = useState(false);
 
@@ -79,6 +110,12 @@ export default function TargetReminderDialog({ user }) {
     ? Math.ceil((new Date(soonest + 'T00:00:00') - new Date(new Date().setHours(0, 0, 0, 0))) / 86400000)
     : null;
 
+  // Şubenin tüm hedeflerinin ortalama gerçekleşme yüzdesi
+  const overallAvgPct = myTargets.length
+    ? myTargets.reduce((sum, t) => sum + Math.min(calcTargetProgress(t, records).overallPct || 0, 100), 0) / myTargets.length
+    : 0;
+  const motivation = getMotivation(overallAvgPct);
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-w-lg">
@@ -88,6 +125,10 @@ export default function TargetReminderDialog({ user }) {
             Şube Hedefleriniz
           </DialogTitle>
         </DialogHeader>
+
+        <div className={`rounded-lg border px-3 py-2.5 text-sm font-medium leading-snug ${motivation.cls}`}>
+          {motivation.text}
+        </div>
 
         {daysLeft != null && daysLeft <= 7 && (
           <div className="rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 px-3 py-2 text-sm font-semibold text-red-700 dark:text-red-300">

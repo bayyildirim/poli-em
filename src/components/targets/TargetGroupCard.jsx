@@ -125,7 +125,7 @@ export default function TargetGroupCard({ group, records, isAdmin, onEdit, onEdi
         </div>
       </div>
 
-      <CardContent className="p-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+      <CardContent className="p-2 grid grid-cols-2 gap-2">
         {targets.map(t => (
           <BranchCard key={t.id} target={t} records={records} isAdmin={isAdmin} onEdit={onEdit} onDelete={onDelete} />
         ))}

@@ -53,9 +53,11 @@ export default function TargetManagement() {
         t.product_code || '', t.coverage_type || '', t.start_date || '', t.end_date || '',
       ].join('||');
       if (!map.has(key)) {
+        const autoTitle = [t.company_name, t.main_category, t.product_code]
+          .filter(Boolean).join(' · ') || 'Genel Hedef';
         map.set(key, {
           key,
-          title: t.title || t.branch_name,
+          title: t.title || autoTitle,
           company_name: t.company_name,
           main_category: t.main_category,
           product_code: t.product_code,

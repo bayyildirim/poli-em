@@ -13,10 +13,10 @@ import DaysRemainingBadge from '@/components/targets/DaysRemainingBadge';
 const REMIND_INTERVAL_MS = 60 * 60 * 1000;
 
 const badgeMap = {
-  emerald: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
-  blue: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300',
-  amber: 'bg-primary/10 text-primary border border-primary/25',
-  red: 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300',
+  emerald: 'bg-muted text-foreground border border-border',
+  blue: 'bg-muted text-foreground border border-border',
+  amber: 'bg-muted text-foreground border border-border',
+  red: 'bg-muted text-foreground border border-border',
   slate: 'bg-muted text-muted-foreground border border-border',
 };
 
@@ -119,25 +119,24 @@ export default function TargetReminderDialog({ user }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-w-lg p-0 overflow-hidden gap-0">
-        {/* Tema gradientli dikkat çekici başlık */}
-        <DialogHeader className="px-6 py-4" style={{ background: 'var(--theme-gradient)' }}>
-          <DialogTitle className="flex items-center gap-2.5 text-white drop-shadow-sm">
-            <span className="flex items-center justify-center w-9 h-9 rounded-full bg-white/20 backdrop-blur-sm ring-1 ring-white/30">
-              <Goal className="w-5 h-5 text-white" />
+        {/* Sade, klas başlık */}
+        <DialogHeader className="px-6 py-5 border-b border-border bg-muted/30">
+          <DialogTitle className="flex items-center gap-3 text-foreground">
+            <span className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary">
+              <Goal className="w-5 h-5" />
             </span>
-            <span className="text-lg font-bold tracking-tight">Şube Hedefleriniz</span>
+            <span className="text-lg font-semibold tracking-tight">Şube Hedefleriniz</span>
           </DialogTitle>
         </DialogHeader>
 
         <div className="px-6 py-5 space-y-4">
-          <div className={`relative overflow-hidden rounded-xl border-2 px-4 py-3 text-sm font-semibold leading-snug shadow-sm ${motivation.cls}`}>
-            <span className="absolute left-0 top-0 bottom-0 w-1.5" style={{ background: 'var(--theme-gradient)' }} />
-            <span className="pl-2 block animate-pulse">{motivation.text}</span>
+          <div className="rounded-xl bg-muted/40 border border-border px-4 py-3 text-sm text-muted-foreground leading-relaxed">
+            {motivation.text}
           </div>
 
           {daysLeft != null && daysLeft <= 7 && (
-            <div className="flex items-center gap-2 rounded-xl bg-red-50 dark:bg-red-500/10 border-2 border-red-300 dark:border-red-500/40 px-4 py-3 text-sm font-bold text-red-700 dark:text-red-300 shadow-sm">
-              <span className="text-lg leading-none animate-pulse">⚠️</span>
+            <div className="flex items-center gap-2 rounded-xl bg-muted/40 border border-border px-4 py-3 text-sm text-foreground">
+              <span className="text-base leading-none">⚠️</span>
               <span>Dikkat! En yakın hedefinizin bitmesine {daysLeft <= 0 ? 'bugün son gün' : `${daysLeft} gün kaldı`}.</span>
             </div>
           )}
@@ -147,11 +146,10 @@ export default function TargetReminderDialog({ user }) {
             const prog = calcTargetProgress(t, records);
             const status = getTargetStatus(prog.overallPct, t.end_date, prog.allComplete);
             return (
-              <div key={t.id} className="relative overflow-hidden rounded-xl border-2 border-border bg-card p-3.5 space-y-2.5 shadow-sm hover:border-primary/40 transition-colors">
-                <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: 'var(--theme-gradient)' }} />
-                <div className="flex items-start justify-between gap-2 pl-1.5">
+              <div key={t.id} className="rounded-xl border border-border bg-muted/30 p-4 space-y-3 hover:border-primary/40 transition-colors">
+                <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-bold text-foreground text-sm truncate">{t.title || t.branch_name}</p>
+                    <p className="font-semibold text-foreground text-sm truncate">{t.title || t.branch_name}</p>
                     <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                       <Building2 className="w-3 h-3" /> {t.branch_name}
                     </p>
@@ -163,7 +161,7 @@ export default function TargetReminderDialog({ user }) {
                 </div>
 
                 {t.target_count > 0 && (
-                  <div className="pl-1.5">
+                  <div>
                     <div className="flex items-center justify-between text-xs mb-0.5">
                       <span className="text-muted-foreground">Adet</span>
                       <span className="font-semibold tabular-nums">
@@ -175,7 +173,7 @@ export default function TargetReminderDialog({ user }) {
                   </div>
                 )}
                 {t.target_premium > 0 && (
-                  <div className="pl-1.5">
+                  <div>
                     <div className="flex items-center justify-between text-xs mb-0.5">
                       <span className="text-muted-foreground">Brüt Prim</span>
                       <span className="font-semibold tabular-nums">

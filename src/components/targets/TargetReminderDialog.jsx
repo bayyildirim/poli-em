@@ -24,27 +24,27 @@ const badgeMap = {
 const motivationMap = [
   {
     min: 100,
-    cls: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30',
+    cls: 'bg-primary/10 text-foreground border-primary/30',
     text: '🎉 Muhteşem! Tüm hedeflerinizi tamamladınız. Bu başarı hem sizin hem de TSY Sigorta ailesi için çok değerli. Aynı azimle devam!',
   },
   {
     min: 75,
-    cls: 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/30',
+    cls: 'bg-primary/10 text-foreground border-primary/30',
     text: '💪 Harikasınız! Hedeflerinizin büyük kısmını tamamladınız. Son bir gayretle zirveyi yakalayın — TSY Sigorta size güveniyor!',
   },
   {
     min: 50,
-    cls: 'bg-primary/10 text-primary border-primary/25',
+    cls: 'bg-primary/10 text-foreground border-primary/30',
     text: '🚀 Yarı yolu geçtiniz! Bu tempoyu koruyun, hedefler artık çok yakın. Bu hedefler sizin ve TSY Sigorta için çok önemli!',
   },
   {
     min: 25,
-    cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30',
+    cls: 'bg-primary/10 text-foreground border-primary/30',
     text: '🌱 İyi bir başlangıç! İvmeyi artırma zamanı. Her yeni poliçe sizi hedeflere ve TSY Sigorta başarısına yaklaştırır.',
   },
   {
     min: 0,
-    cls: 'bg-red-50 text-red-800 border-red-200 dark:bg-red-500/10 dark:text-red-300 dark:border-red-500/30',
+    cls: 'bg-primary/10 text-foreground border-primary/30',
     text: '🔥 Şimdi tam zamanı! Hedeflerinize ilk adımı atın. Bu hedefler sizin ve TSY Sigorta için çok önemli — birlikte başaracağız!',
   },
 ];

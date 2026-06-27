@@ -5,9 +5,8 @@ import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { Goal, Building2 } from 'lucide-react';
+import { Goal, Building2, AlertTriangle, Clock } from 'lucide-react';
 import { calcTargetProgress, getTargetStatus, formatPrimTRY } from '@/lib/targetUtils';
-import DaysRemainingBadge from '@/components/targets/DaysRemainingBadge';
 
 // Belli aralıklarla (varsayılan 60 dk) tekrar göster
 const REMIND_INTERVAL_MS = 60 * 60 * 1000;
@@ -130,13 +129,15 @@ export default function TargetReminderDialog({ user }) {
         </DialogHeader>
 
         <div className="px-6 py-5 space-y-4">
-          <div className="rounded-xl bg-muted/40 border border-border px-4 py-3 text-sm text-muted-foreground leading-relaxed">
-            {motivation.text}
+          <div className="relative overflow-hidden rounded-xl bg-primary/5 border border-primary/20 px-4 py-3.5 text-sm font-medium text-foreground leading-relaxed">
+            <span className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />
+            <span className="block pl-2">{motivation.text}</span>
           </div>
 
           {daysLeft != null && daysLeft <= 7 && (
-            <div className="flex items-center gap-2 rounded-xl bg-muted/40 border border-border px-4 py-3 text-sm text-foreground">
-              <span className="text-base leading-none">⚠️</span>
+            <div className="relative overflow-hidden flex items-center gap-2.5 rounded-xl bg-primary/10 border border-primary/30 px-4 py-3.5 text-sm font-semibold text-foreground">
+              <span className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />
+              <AlertTriangle className="w-4 h-4 text-primary shrink-0 ml-1" />
               <span>Dikkat! En yakın hedefinizin bitmesine {daysLeft <= 0 ? 'bugün son gün' : `${daysLeft} gün kaldı`}.</span>
             </div>
           )}
@@ -156,7 +157,18 @@ export default function TargetReminderDialog({ user }) {
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     <Badge className={`${badgeMap[status.color]} text-[10px]`}>{status.label}</Badge>
-                    <DaysRemainingBadge endDate={t.end_date} />
+                    {t.end_date && (() => {
+                      const today = new Date(); today.setHours(0, 0, 0, 0);
+                      const d = Math.ceil((new Date(t.end_date + 'T00:00:00') - today) / 86400000);
+                      if (d < 0) return null;
+                      const urgent = d <= 7;
+                      return (
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${urgent ? 'bg-primary/10 text-primary border-primary/30' : 'bg-muted text-muted-foreground border-border'}`}>
+                          <Clock className="w-3 h-3" />
+                          {d === 0 ? 'Son gün' : `${d} gün kaldı`}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
 

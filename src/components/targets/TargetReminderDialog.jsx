@@ -129,9 +129,11 @@ export default function TargetReminderDialog({ user }) {
         </DialogHeader>
 
         <div className="px-6 py-5 space-y-4">
-          <div className="relative overflow-hidden rounded-xl bg-primary/5 border border-primary/20 px-4 py-3.5 text-sm font-medium text-foreground leading-relaxed">
-            <span className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />
-            <span className="block pl-2">{motivation.text}</span>
+          <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-primary/15 via-primary/5 to-primary/15 border border-primary/30 px-4 py-4 text-sm font-semibold text-foreground leading-relaxed shadow-sm">
+            <span className="absolute left-0 top-0 bottom-0 w-1.5 bg-primary animate-pulse" />
+            {/* Kayan parıltı efekti */}
+            <span className="pointer-events-none absolute inset-0 -translate-x-full animate-[shimmer_2.5s_infinite] bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
+            <span className="relative block pl-2.5">{motivation.text}</span>
           </div>
 
           {daysLeft != null && daysLeft <= 7 && (

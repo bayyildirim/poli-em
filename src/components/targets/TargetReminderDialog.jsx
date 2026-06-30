@@ -145,7 +145,9 @@ export default function TargetReminderDialog({ user }) {
     ? Math.ceil((new Date(soonest + 'T00:00:00') - new Date(new Date().setHours(0, 0, 0, 0))) / 86400000)
     : null;
 
-  const currentMessage = motivationTexts[msgIndex % motivationTexts.length];
+  const currentMessage = motivationTexts.length
+    ? motivationTexts[msgIndex % motivationTexts.length]
+    : '';
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -161,7 +163,7 @@ export default function TargetReminderDialog({ user }) {
         </DialogHeader>
 
         <div className="px-6 py-5 space-y-4">
-          <div className="relative overflow-hidden rounded-2xl bg-[length:200%_200%] bg-gradient-to-r from-fuchsia-600 via-rose-500 via-orange-400 to-violet-600 px-6 py-6 text-center text-lg sm:text-xl font-extrabold text-white leading-snug tracking-tight shadow-2xl shadow-fuchsia-500/40 ring-2 ring-white/30 animate-[gradient-shift_4s_ease_infinite] [text-shadow:0_2px_8px_rgba(0,0,0,0.35)]">
+          <div className="relative overflow-hidden rounded-2xl bg-[length:200%_200%] bg-gradient-to-r from-fuchsia-600 via-rose-500 to-violet-600 px-6 py-6 text-center text-lg sm:text-xl font-extrabold text-white leading-snug tracking-tight shadow-2xl shadow-fuchsia-500/40 ring-2 ring-white/30 animate-[gradient-shift_4s_ease_infinite] [text-shadow:0_2px_8px_rgba(0,0,0,0.35)]">
             {/* Kayan parıltı efekti */}
             <span className="pointer-events-none absolute inset-0 -translate-x-full animate-[shimmer_2.2s_infinite] bg-gradient-to-r from-transparent via-white/40 to-transparent" />
             <span className={`relative block transition-all duration-500 ${fadeIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>{currentMessage}</span>

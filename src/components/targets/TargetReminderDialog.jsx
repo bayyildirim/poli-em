@@ -113,6 +113,26 @@ export default function TargetReminderDialog({ user }) {
     return () => clearInterval(interval);
   }, [isBranchUser, myTargets.length]);
 
+  // Şubenin ortalama gerçekleşme yüzdesine göre dönüşümlü motivasyon mesajları
+  const overallAvgPct = myTargets.length
+    ? myTargets.reduce((sum, t) => sum + Math.min(calcTargetProgress(t, records).overallPct || 0, 100), 0) / myTargets.length
+    : 0;
+  const motivationTexts = getMotivationTexts(overallAvgPct);
+
+  const [msgIndex, setMsgIndex] = useState(0);
+  const [fadeIn, setFadeIn] = useState(true);
+  useEffect(() => {
+    if (motivationTexts.length <= 1) return;
+    const interval = setInterval(() => {
+      setFadeIn(false);
+      setTimeout(() => {
+        setMsgIndex(i => (i + 1) % motivationTexts.length);
+        setFadeIn(true);
+      }, 400);
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [motivationTexts.length]);
+
   if (!isBranchUser || myTargets.length === 0) return null;
 
   // En yakın bitiş tarihine sahip hedefe göre acil uyarı metni
@@ -144,7 +164,7 @@ export default function TargetReminderDialog({ user }) {
           <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-primary via-primary/90 to-primary px-5 py-4 text-[15px] font-bold text-primary-foreground leading-relaxed shadow-lg shadow-primary/30 ring-1 ring-primary/40 animate-[pulse_2.5s_ease-in-out_infinite]">
             {/* Kayan parıltı efekti */}
             <span className="pointer-events-none absolute inset-0 -translate-x-full animate-[shimmer_2.2s_infinite] bg-gradient-to-r from-transparent via-white/30 to-transparent" />
-            <span className={`relative block transition-opacity duration-400 ${fadeIn ? 'opacity-100' : 'opacity-0'}`}>{currentMessage}</span>
+            <span className={`relative block transition-opacity duration-300 ${fadeIn ? 'opacity-100' : 'opacity-0'}`}>{currentMessage}</span>
           </div>
 
           {daysLeft != null && daysLeft <= 7 && (

@@ -129,18 +129,17 @@ export default function TargetReminderDialog({ user }) {
         </DialogHeader>
 
         <div className="px-6 py-5 space-y-4">
-          <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-primary/15 via-primary/5 to-primary/15 border border-primary/30 px-4 py-4 text-sm font-semibold text-foreground leading-relaxed shadow-sm">
-            <span className="absolute left-0 top-0 bottom-0 w-1.5 bg-primary animate-pulse" />
+          <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-primary via-primary/90 to-primary px-5 py-4 text-[15px] font-bold text-primary-foreground leading-relaxed shadow-lg shadow-primary/30 ring-1 ring-primary/40 animate-[pulse_2.5s_ease-in-out_infinite]">
             {/* Kayan parıltı efekti */}
-            <span className="pointer-events-none absolute inset-0 -translate-x-full animate-[shimmer_2.5s_infinite] bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
-            <span className="relative block pl-2.5">{motivation.text}</span>
+            <span className="pointer-events-none absolute inset-0 -translate-x-full animate-[shimmer_2.2s_infinite] bg-gradient-to-r from-transparent via-white/30 to-transparent" />
+            <span className="relative block">{motivation.text}</span>
           </div>
 
           {daysLeft != null && daysLeft <= 7 && (
-            <div className="relative overflow-hidden flex items-center gap-2.5 rounded-xl bg-primary/10 border border-primary/30 px-4 py-3.5 text-sm font-semibold text-foreground">
-              <span className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />
-              <AlertTriangle className="w-4 h-4 text-primary shrink-0 ml-1" />
-              <span>Dikkat! En yakın hedefinizin bitmesine {daysLeft <= 0 ? 'bugün son gün' : `${daysLeft} gün kaldı`}.</span>
+            <div className="relative overflow-hidden flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-red-500 to-red-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-red-500/30 ring-1 ring-red-400/50 animate-[pulse_1.8s_ease-in-out_infinite]">
+              <span className="pointer-events-none absolute inset-0 -translate-x-full animate-[shimmer_2s_infinite] bg-gradient-to-r from-transparent via-white/30 to-transparent" />
+              <AlertTriangle className="w-5 h-5 text-white shrink-0 relative" />
+              <span className="relative">Dikkat! En yakın hedefinizin bitmesine {daysLeft <= 0 ? 'bugün son gün' : `${daysLeft} gün kaldı`}.</span>
             </div>
           )}
 

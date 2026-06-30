@@ -19,36 +19,52 @@ const badgeMap = {
   slate: 'bg-muted text-muted-foreground border border-border',
 };
 
-// Şubenin toplam hedef gerçekleşme ortalamasına göre motive edici mesaj (TSY Sigorta vurgusuyla)
+// Şubenin toplam hedef gerçekleşme ortalamasına göre dönüşümlü motive edici mesajlar (TSY Sigorta vurgusuyla)
 const motivationMap = [
   {
     min: 100,
-    cls: 'bg-primary/10 text-foreground border-primary/30',
-    text: '🎉 Muhteşem! Tüm hedeflerinizi tamamladınız. Bu başarı hem sizin hem de TSY Sigorta ailesi için çok değerli. Aynı azimle devam!',
+    texts: [
+      '🎉 Muhteşem! Tüm hedeflerinizi tamamladınız. Bu başarı hem sizin hem de TSY Sigorta ailesi için çok değerli. Aynı azimle devam!',
+      '🏆 Zirvedesiniz! Tüm hedefler tamam. TSY Sigorta sizinle gurur duyuyor — bu ivmeyi koruyun!',
+      '⭐ Harika iş! Hedeflerin tamamını yakaladınız. Şimdi yeni rekorlara hazır olun!',
+    ],
   },
   {
     min: 75,
-    cls: 'bg-primary/10 text-foreground border-primary/30',
-    text: '💪 Harikasınız! Hedeflerinizin büyük kısmını tamamladınız. Son bir gayretle zirveyi yakalayın — TSY Sigorta size güveniyor!',
+    texts: [
+      '💪 Harikasınız! Hedeflerinizin büyük kısmını tamamladınız. Son bir gayretle zirveyi yakalayın — TSY Sigorta size güveniyor!',
+      '🔝 Çok az kaldı! Birkaç poliçe daha ile hedefin tamamını tamamlayacaksınız. Hadi devam!',
+      '✨ Muhteşem ilerleme! Bitiş çizgisi göründü, son sprinti atın — TSY Sigorta sizinle!',
+    ],
   },
   {
     min: 50,
-    cls: 'bg-primary/10 text-foreground border-primary/30',
-    text: '🚀 Yarı yolu geçtiniz! Bu tempoyu koruyun, hedefler artık çok yakın. Bu hedefler sizin ve TSY Sigorta için çok önemli!',
+    texts: [
+      '🚀 Yarı yolu geçtiniz! Bu tempoyu koruyun, hedefler artık çok yakın. Bu hedefler sizin ve TSY Sigorta için çok önemli!',
+      '📈 Güzel gidiyorsunuz! Yarıyı aştınız, ivmeyi artırın ve hedefe kilitlenin!',
+      '⚡ Yolun yarısındasınız! Her yeni poliçe sizi zirveye bir adım daha yaklaştırıyor.',
+    ],
   },
   {
     min: 25,
-    cls: 'bg-primary/10 text-foreground border-primary/30',
-    text: '🌱 İyi bir başlangıç! İvmeyi artırma zamanı. Her yeni poliçe sizi hedeflere ve TSY Sigorta başarısına yaklaştırır.',
+    texts: [
+      '🌱 İyi bir başlangıç! İvmeyi artırma zamanı. Her yeni poliçe sizi hedeflere ve TSY Sigorta başarısına yaklaştırır.',
+      '🌟 Güzel başladınız! Şimdi gaza basın, hedefler hayal değil — birlikte başaracağız!',
+      '🎯 İlk adımlar atıldı! Temponuzu yükseltin, fark yaratma zamanı geldi.',
+    ],
   },
   {
     min: 0,
-    cls: 'bg-primary/10 text-foreground border-primary/30',
-    text: '🔥 Şimdi tam zamanı! Hedeflerinize ilk adımı atın. Bu hedefler sizin ve TSY Sigorta için çok önemli — birlikte başaracağız!',
+    texts: [
+      '🔥 Şimdi tam zamanı! Hedeflerinize ilk adımı atın. Bu hedefler sizin ve TSY Sigorta için çok önemli — birlikte başaracağız!',
+      '💥 Hadi başlayalım! İlk poliçeyle ivmeyi yakalayın. TSY Sigorta size güveniyor!',
+      '🚦 Başlama vakti! Bugün atacağınız adım, yarının başarısını getirir. Hadi!',
+    ],
   },
 ];
 
-const getMotivation = (pct) => motivationMap.find(m => (pct || 0) >= m.min) || motivationMap[motivationMap.length - 1];
+const getMotivationTexts = (pct) =>
+  (motivationMap.find(m => (pct || 0) >= m.min) || motivationMap[motivationMap.length - 1]).texts;
 
 export default function TargetReminderDialog({ user }) {
   const [open, setOpen] = useState(false);
@@ -109,11 +125,7 @@ export default function TargetReminderDialog({ user }) {
     ? Math.ceil((new Date(soonest + 'T00:00:00') - new Date(new Date().setHours(0, 0, 0, 0))) / 86400000)
     : null;
 
-  // Şubenin tüm hedeflerinin ortalama gerçekleşme yüzdesi
-  const overallAvgPct = myTargets.length
-    ? myTargets.reduce((sum, t) => sum + Math.min(calcTargetProgress(t, records).overallPct || 0, 100), 0) / myTargets.length
-    : 0;
-  const motivation = getMotivation(overallAvgPct);
+  const currentMessage = motivationTexts[msgIndex % motivationTexts.length];
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -132,7 +144,7 @@ export default function TargetReminderDialog({ user }) {
           <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-primary via-primary/90 to-primary px-5 py-4 text-[15px] font-bold text-primary-foreground leading-relaxed shadow-lg shadow-primary/30 ring-1 ring-primary/40 animate-[pulse_2.5s_ease-in-out_infinite]">
             {/* Kayan parıltı efekti */}
             <span className="pointer-events-none absolute inset-0 -translate-x-full animate-[shimmer_2.2s_infinite] bg-gradient-to-r from-transparent via-white/30 to-transparent" />
-            <span className="relative block">{motivation.text}</span>
+            <span className={`relative block transition-opacity duration-400 ${fadeIn ? 'opacity-100' : 'opacity-0'}`}>{currentMessage}</span>
           </div>
 
           {daysLeft != null && daysLeft <= 7 && (

@@ -884,15 +884,36 @@ Sadece JSON döndür.`,
     const value = record.extracted_data?.[key];
     const autoFilledKeys = Array.isArray(record.extracted_data?._auto_filled) ? record.extracted_data._auto_filled : [];
     const isAutoFilled = autoFilledKeys.includes(key);
-    const colorClass = isAutoFilled
-      ? 'bg-sky-50 border-sky-300 hover:border-sky-400 text-sky-950 ring-1 ring-sky-200'
-      : (applyColor ? getColorForKey(key) : 'bg-muted/40 border-slate-200');
+
+    // KUR alanı için kaynak ayrımı: döviz poliçelerinde canlı kur (sarı) vs PDF'den gelen (mavi)
+    const currency = String(record.extracted_data?.para_birimi || '').trim().toUpperCase();
+    const isForeign = currency && !['TL', 'TRY', '₺', ''].includes(currency);
+    const isKurField = key === 'kur';
+    const isLiveKur = isKurField && isForeign && record.extracted_data?.kur_source === 'live';
+    const isPdfKur = isKurField && isForeign && record.extracted_data?.kur_source !== 'live' && value != null && value !== '';
+
+    let colorClass;
+    if (isLiveKur) {
+      colorClass = 'bg-amber-50 border-amber-300 hover:border-amber-400 text-amber-950 ring-1 ring-amber-200';
+    } else if (isPdfKur) {
+      colorClass = 'bg-blue-50 border-blue-300 hover:border-blue-400 text-blue-950 ring-1 ring-blue-200';
+    } else if (isAutoFilled) {
+      colorClass = 'bg-sky-50 border-sky-300 hover:border-sky-400 text-sky-950 ring-1 ring-sky-200';
+    } else {
+      colorClass = applyColor ? getColorForKey(key) : 'bg-muted/40 border-slate-200';
+    }
 
     return (
       <div key={key} className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${colorClass}`}>
         <div className="flex justify-between items-start mb-1">
           <p className="text-[11px] font-semibold opacity-60 mt-0.5">{label}</p>
-          {isAutoFilled && (
+          {isLiveKur && (
+            <span className="text-[9px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300">Canlı Kur</span>
+          )}
+          {isPdfKur && (
+            <span className="text-[9px] font-semibold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded border border-blue-300">Poliçeden</span>
+          )}
+          {isAutoFilled && !isKurField && (
             <span className="text-[9px] font-semibold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded border border-sky-300">Sistem Verisi</span>
           )}
         </div>

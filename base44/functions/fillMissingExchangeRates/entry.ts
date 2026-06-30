@@ -130,8 +130,8 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      // Kaydı güncelle
-      const updatedData = { ...data, kur: rate };
+      // Kaydı güncelle — canlı kurla dolduruldu, kaynağı işaretle (UI farklı renk gösterir)
+      const updatedData = { ...data, kur: rate, kur_source: 'live' };
       await withRetry(() =>
         base44.asServiceRole.entities.PolicyRecord.update(record.id, {
           extracted_data: updatedData

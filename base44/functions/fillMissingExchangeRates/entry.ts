@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
       const data = r.extracted_data || {};
       const currency = String(data.para_birimi || '').toUpperCase();
       const kur = data.kur;
-      if (!currency || currency === 'TRY' || currency === '') return false;
+      if (!currency || currency === 'TRY' || currency === 'TL' || currency === '₺' || currency === '') return false;
       // Kur eksik veya 1 (yanlış varsayılan)
       return !kur || kur === 1 || kur === 0;
     });

@@ -94,6 +94,15 @@ export default function TargetManagement() {
     }
   };
 
+  const handleDeleteTarget = async (id) => {
+    try {
+      await base44.entities.BranchTarget.delete(id);
+      queryClient.invalidateQueries({ queryKey: ['branchTargets'] });
+    } catch (e) {
+      toast.error('Silinemedi: ' + e.message);
+    }
+  };
+
   const confirmDelete = async () => {
     if (!deleting) return;
     await base44.entities.BranchTarget.delete(deleting.id);
@@ -164,6 +173,7 @@ export default function TargetManagement() {
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         onSave={handleSave}
+        onDeleteTarget={handleDeleteTarget}
         branches={branches}
         companies={companies}
         mainCategories={mainCategories}

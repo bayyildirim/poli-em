@@ -21,7 +21,7 @@ const isHealthCategory = (cat = '') => {
   return c.includes('sağlık') || c.includes('saglik') || c.includes('tss');
 };
 
-export default function TargetFormDialog({ open, onClose, onSave, branches, companies, mainCategories, editing, isGroupEdit = false, allTargets = [], currentUserEmail }) {
+export default function TargetFormDialog({ open, onClose, onSave, onDeleteTarget, branches, companies, mainCategories, editing, isGroupEdit = false, allTargets = [], currentUserEmail }) {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [applyToGroup, setApplyToGroup] = useState(false);
@@ -125,6 +125,14 @@ export default function TargetFormDialog({ open, onClose, onSave, branches, comp
           { ...common, branch_id: bid, branch_name: existing?.branch_name || branch?.name || '' },
           existing?.id
         );
+      }
+      // Seçimden çıkarılan şubelerin mevcut hedeflerini sil
+      if (onDeleteTarget) {
+        for (const t of groupTargets) {
+          if (t.id && !form.branch_ids.includes(t.branch_id)) {
+            await onDeleteTarget(t.id);
+          }
+        }
       }
     } else if (editing) {
       // Tek hedef düzenleme: mevcut hedefi güncelle (şube değişmez)

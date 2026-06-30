@@ -161,10 +161,10 @@ export default function TargetReminderDialog({ user }) {
         </DialogHeader>
 
         <div className="px-6 py-5 space-y-4">
-          <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-primary via-primary/90 to-primary px-5 py-4 text-[15px] font-bold text-primary-foreground leading-relaxed shadow-lg shadow-primary/30 ring-1 ring-primary/40 animate-[pulse_2.5s_ease-in-out_infinite]">
+          <div className="relative overflow-hidden rounded-2xl bg-[length:200%_200%] bg-gradient-to-r from-fuchsia-600 via-rose-500 via-orange-400 to-violet-600 px-6 py-6 text-center text-lg sm:text-xl font-extrabold text-white leading-snug tracking-tight shadow-2xl shadow-fuchsia-500/40 ring-2 ring-white/30 animate-[gradient-shift_4s_ease_infinite] [text-shadow:0_2px_8px_rgba(0,0,0,0.35)]">
             {/* Kayan parıltı efekti */}
-            <span className="pointer-events-none absolute inset-0 -translate-x-full animate-[shimmer_2.2s_infinite] bg-gradient-to-r from-transparent via-white/30 to-transparent" />
-            <span className={`relative block transition-opacity duration-300 ${fadeIn ? 'opacity-100' : 'opacity-0'}`}>{currentMessage}</span>
+            <span className="pointer-events-none absolute inset-0 -translate-x-full animate-[shimmer_2.2s_infinite] bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+            <span className={`relative block transition-all duration-500 ${fadeIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>{currentMessage}</span>
           </div>
 
           {daysLeft != null && daysLeft <= 7 && (

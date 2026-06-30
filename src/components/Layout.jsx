@@ -47,7 +47,7 @@ const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'operator', 'user', 'viewer'] },
   { to: '/policies', label: 'Poliçeler', icon: FileText, roles: ['admin', 'operator', 'user', 'viewer'] },
   { to: '/my-targets', label: 'Hedeflerim', icon: Goal, roles: ['operator', 'user', 'viewer'] },
-  { to: '/target-management', label: 'Hedef Yönetimi', icon: Target, roles: ['admin'] },
+  { to: '/target-management', label: 'Destek Yönetimi', icon: Target, roles: ['admin'] },
   { to: '/duplicates', label: 'Mükerrer Kayıtlar', icon: Copy, roles: ['admin'] },
 
   // Tanımlamalar

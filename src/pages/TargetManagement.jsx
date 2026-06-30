@@ -128,7 +128,7 @@ export default function TargetManagement() {
         </div>
         <div className="order-2 ml-auto text-right">
           <h1 className="text-2xl font-bold tracking-tight flex items-center justify-end gap-2">
-            <TargetIcon className="w-6 h-6 text-primary" /> Hedef Yönetimi
+            <TargetIcon className="w-6 h-6 text-primary" /> Destek Yönetimi
           </h1>
           <p className="text-sm text-muted-foreground mt-1">Şubelere adet veya prim hedefleri tanımlayın ve takip edin</p>
         </div>

@@ -74,13 +74,15 @@ export function getPrimTRY(r) {
   
   let kur = 1;
   const rawKur = data['kur'];
-  if (rawKur !== undefined && rawKur !== null && rawKur !== '') {
+  const hasKur = rawKur !== undefined && rawKur !== null && rawKur !== '';
+  if (hasKur) {
      const parsedKur = parseTurkishNumber(rawKur);
      if (parsedKur > 0) kur = parsedKur;
   }
   
-  // Poliçede kur yoksa (kur=1) güncel döviz kuru uygulanır
-  if (kur === 1 && data['para_birimi']) {
+  // Poliçede kur alanı HİÇ yoksa güncel döviz kuru uygulanır.
+  // Kur açıkça yazılmışsa (1 olsa bile) ona saygı duyulur — prim zaten o tutardadır.
+  if (!hasKur && data['para_birimi']) {
     const birimi = String(data['para_birimi'] || '').trim().toUpperCase();
     if (birimi === 'EUR') kur = LIVE_RATES.EUR;
     else if (birimi === 'USD') kur = LIVE_RATES.USD;

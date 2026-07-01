@@ -108,7 +108,7 @@ export default function Policies() {
       zeyilNo: get('zeyilNo', 'all'),
       description: get('description', 'all'),
       uploader: get('uploader', 'all'),
-      dateField: get('dateField', 'created'),
+      dateField: get('dateField', 'tanzim'),
       datePreset: get('datePreset', 'all'),
     };
   };
@@ -162,7 +162,7 @@ export default function Policies() {
     if (initialFilters.startDate === todayStr && initialFilters.endDate === todayStr) return 'today';
     return 'custom';
   });
-  const [filterDateField, setFilterDateField] = useState(initialFilters.dateField || 'created');
+  const [filterDateField, setFilterDateField] = useState(initialFilters.dateField || 'tanzim');
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
@@ -205,7 +205,7 @@ export default function Policies() {
             setFilterFolder('all');
             setFilterZeyilNo('all');
             setFilterDescription('all');
-            setFilterDateField('created');
+            setFilterDateField('tanzim');
             setFilterDatePreset('all');
           }
 
@@ -1564,7 +1564,7 @@ export default function Policies() {
                 setFilterZeyilNo('all');
                 setFilterDescription('all');
                 setFilterUploader('all');
-                setFilterDateField('created');
+                setFilterDateField('tanzim');
                 setFilterDatePreset('all');
               }}
               className="w-full md:w-auto gap-1 text-xs h-8 md:h-9 border-slate-300 text-slate-600 hover:bg-slate-100"

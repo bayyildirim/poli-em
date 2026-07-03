@@ -77,6 +77,7 @@ RETRY_INTERVAL_SECONDS = 300
 PERIODIC_SCAN_INTERVAL_SECONDS = 300
 _request_lock = threading.Lock()
 _last_request_at = 0.0
+_missing_folder_count = 0  # Yapılandırmada olup diskte bulunamayan klasör sayısı (silme güvenliği için)
 _upload_progress = {
     "total": 0,
     "current": 0,
@@ -897,6 +898,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     cache = load_scan_cache()
     updated_cache = dict(cache)
     failed_queue = load_failed_queue()
+    scan_had_errors = False  # Herhangi bir klasör okunamadıysa True — silme işlemleri güvenli değil
 
     for folder_path in watched_folders:
         try:
@@ -940,6 +942,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                         _scan_tree(retry_path)
 
             if failed_dirs:
+                scan_had_errors = True
                 print(f"", flush=True)
                 print(f"       {'!'*50}", flush=True)
                 print(f"       [KRİTİK] {len(failed_dirs)} klasör 3 denemeye rağmen OKUNAMADI!", flush=True)
@@ -952,6 +955,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
             print(f"       → {len(pdf_files)} PDF dosyası bulundu", flush=True)
             all_pdfs.extend(pdf_files)
         except Exception as error:
+            scan_had_errors = True
             print(f"[ERROR] {folder_path} taranırken hata: {error}", flush=True)
 
     # Diskte aynı isimli (2+ kez olan) dosyaları raporla
@@ -1083,13 +1087,17 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                         print(f"  ... ve {len(orphan_files) - 30} dosya daha", flush=True)
                     print(f"{'='*60}", flush=True)
 
-                    try:
-                        confirm = input(f"[ONAY] Bu {len(orphan_files)} yetim (orphan) kaydı sunucudan SİLMEK istiyor musunuz? (E/H): ").strip().lower()
-                    except (EOFError, KeyboardInterrupt):
-                        confirm = 'h'
-                        
-                    if confirm in ['e', 'evet', 'y', 'yes']:
-                        print("[REVERSE-SYNC] Silme işlemi başlatılıyor...", flush=True)
+                    # GÜVENLİK KİLİTLERİ: Klasörler sağlıklı okunduysa onay istemeden sil.
+                    # Okuma sorunu varsa dosyalar "diskte yok" gibi görünür — o durumda ASLA silme.
+                    orphan_ratio = len(orphan_files) / max(len(server_files_with_folders), 1)
+                    if scan_had_errors or _missing_folder_count > 0:
+                        print(f"[REVERSE-SYNC] ⛔ SİLME İPTAL: Bazı klasörler okunamadı/bulunamadı.", flush=True)
+                        print(f"               Dosyalar diskte olduğu halde 'yok' görünüyor olabilir. Güvenlik için silinmedi.", flush=True)
+                    elif orphan_ratio > 0.5:
+                        print(f"[REVERSE-SYNC] ⛔ SİLME İPTAL: Sunucudaki dosyaların %{orphan_ratio*100:.0f}'i diskte yok görünüyor!", flush=True)
+                        print(f"               Bu genelde disk/senkronizasyon sorunudur. Güvenlik için silinmedi.", flush=True)
+                    else:
+                        print(f"[REVERSE-SYNC] Klasörler sağlıklı okundu — {len(orphan_files)} yetim kayıt otomatik siliniyor...", flush=True)
                         deleted_count = 0
                         for item in orphan_files:
                             orphan_name = item["name"]
@@ -1110,8 +1118,6 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                             except Exception as err:
                                 print(f"[WARN] Silme hatası: {orphan_name} - {err}", flush=True)
                         print(f"[REVERSE-SYNC] {deleted_count}/{len(orphan_files)} dosya sunucudan silindi.", flush=True)
-                    else:
-                        print("[REVERSE-SYNC] Silme işlemi kullanıcı tarafından iptal edildi.", flush=True)
                 else:
                     print(f"[REVERSE-SYNC] Tüm sunucu dosyaları diskte mevcut. ✓", flush=True)
 
@@ -1502,6 +1508,8 @@ def main():
             folder_path = os.path.normpath(folder_path)
 
             if not os.path.exists(folder_path):
+                global _missing_folder_count
+                _missing_folder_count += 1
                 print(f"[WARN] Klasör bulunamadı: '{folder_path}'", flush=True)
                 print(f"       Girdiğiniz adres: '{raw_folder_path}'", flush=True)
                 print(f"       Lütfen girdiğiniz adresin bilgisayarınızda tam olarak bu klasör yoluna denk geldiğinden emin olun.", flush=True)

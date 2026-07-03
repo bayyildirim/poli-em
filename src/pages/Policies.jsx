@@ -904,11 +904,25 @@ export default function Policies() {
       const m = String(tanzimStr).match(/^(\d{4})-(\d{2})/);
       return m ? `${m[1]}-${m[2]}` : '__notanzim__';
     };
+    // TSY şubesinde POLİTASİS klasörü DIŞINDAKİ poliçeler: dosya adı numara kuralı uygulanmaz,
+    // ayrı sayaçla P1, P2... şeklinde numaralanır
+    const isTsyNonPolitasis = (rec) => {
+      const branchName = String(rec.branch_name || '').toLocaleUpperCase('tr-TR');
+      if (!branchName.startsWith('TSY')) return false;
+      const folderNorm = String(rec.folder_path || '').replace(/İ/g, 'I').replace(/ı/g, 'i').toUpperCase();
+      return !folderNorm.includes('POLITASIS');
+    };
     // Liste created_date azalan; en eski'yi 1 yapmak için sondan başa say
     for (let i = allFilteredAndSorted.length - 1; i >= 0; i--) {
       const rec = allFilteredAndSorted[i];
-      const fileNum = getFileNumber(rec.file_name);
       const key = `${rec.branch_id || '__none__'}|${getTanzimMonthKey(rec)}`;
+      if (isTsyNonPolitasis(rec)) {
+        const pKey = `P|${key}`;
+        counters[pKey] = (counters[pKey] || 0) + 1;
+        map[rec.id] = `P${counters[pKey]}`;
+        continue;
+      }
+      const fileNum = getFileNumber(rec.file_name);
       counters[key] = (counters[key] || 0) + 1;
       // Öncelik dosya adındaki numarada; yoksa otomatik sayaç
       map[rec.id] = fileNum != null ? fileNum : counters[key];

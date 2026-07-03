@@ -906,19 +906,48 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
             pdf_files = []
             dir_count = 0
             last_progress_at = time.time()
+            failed_dirs = []
 
             def _walk_error(err):
-                print(f"       [WARN] Alt klasör okunamadı, atlanıyor: {err}", flush=True)
+                failed_path = getattr(err, 'filename', None) or str(err)
+                failed_dirs.append(failed_path)
+                print(f"       [WARN] Alt klasör okunamadı (tekrar denenecek): {failed_path}", flush=True)
 
-            for root, dirs, files in os.walk(folder_path, onerror=_walk_error):
-                dir_count += 1
-                for fname in files:
-                    if fname.lower().endswith(".pdf"):
-                        pdf_files.append(Path(root) / fname)
-                # Her 15 saniyede bir ilerleme yaz — donmuş gibi görünmesin
-                if time.time() - last_progress_at >= 15:
-                    print(f"       ... taranıyor: {dir_count} klasör, {len(pdf_files)} PDF bulundu (devam ediyor)", flush=True)
-                    last_progress_at = time.time()
+            def _scan_tree(base_path):
+                nonlocal dir_count, last_progress_at
+                for root, dirs, files in os.walk(base_path, onerror=_walk_error):
+                    dir_count += 1
+                    for fname in files:
+                        if fname.lower().endswith(".pdf"):
+                            pdf_files.append(Path(root) / fname)
+                    # Her 15 saniyede bir ilerleme yaz — donmuş gibi görünmesin
+                    if time.time() - last_progress_at >= 15:
+                        print(f"       ... taranıyor: {dir_count} klasör, {len(pdf_files)} PDF bulundu (devam ediyor)", flush=True)
+                        last_progress_at = time.time()
+
+            _scan_tree(folder_path)
+
+            # Okunamayan klasörleri 3 kez yeniden dene (bulut sürücü geçici hatası olabilir)
+            retry_round = 0
+            while failed_dirs and retry_round < 3:
+                retry_round += 1
+                retry_list = failed_dirs
+                failed_dirs = []
+                print(f"       [RETRY {retry_round}/3] {len(retry_list)} okunamayan klasör 10s sonra tekrar denenecek...", flush=True)
+                time.sleep(10)
+                for retry_path in retry_list:
+                    if retry_path and os.path.isdir(retry_path):
+                        _scan_tree(retry_path)
+
+            if failed_dirs:
+                print(f"", flush=True)
+                print(f"       {'!'*50}", flush=True)
+                print(f"       [KRİTİK] {len(failed_dirs)} klasör 3 denemeye rağmen OKUNAMADI!", flush=True)
+                print(f"       Bu klasörlerdeki PDF'ler BU TARAMADA YÜKLENMEYECEK.", flush=True)
+                print(f"       (5 dakika sonraki periyodik taramada tekrar denenecek)", flush=True)
+                for fd in failed_dirs[:10]:
+                    print(f"         ✗ {fd}", flush=True)
+                print(f"       {'!'*50}", flush=True)
 
             print(f"       → {len(pdf_files)} PDF dosyası bulundu", flush=True)
             all_pdfs.extend(pdf_files)

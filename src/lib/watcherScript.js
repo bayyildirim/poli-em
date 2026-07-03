@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.06.17-16'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.03-17'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -900,8 +900,26 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
     for folder_path in watched_folders:
         try:
-            pdf_files = list(Path(folder_path).rglob("*.pdf"))
+            # [SCAN] satırını taramadan ÖNCE yaz — hangi klasörde olduğumuz görünsün
+            # (Google Drive / Yandex gibi bulut sürücülerde tarama uzun sürebilir)
             print(f"[SCAN] {folder_path}", flush=True)
+            pdf_files = []
+            dir_count = 0
+            last_progress_at = time.time()
+
+            def _walk_error(err):
+                print(f"       [WARN] Alt klasör okunamadı, atlanıyor: {err}", flush=True)
+
+            for root, dirs, files in os.walk(folder_path, onerror=_walk_error):
+                dir_count += 1
+                for fname in files:
+                    if fname.lower().endswith(".pdf"):
+                        pdf_files.append(Path(root) / fname)
+                # Her 15 saniyede bir ilerleme yaz — donmuş gibi görünmesin
+                if time.time() - last_progress_at >= 15:
+                    print(f"       ... taranıyor: {dir_count} klasör, {len(pdf_files)} PDF bulundu (devam ediyor)", flush=True)
+                    last_progress_at = time.time()
+
             print(f"       → {len(pdf_files)} PDF dosyası bulundu", flush=True)
             all_pdfs.extend(pdf_files)
         except Exception as error:

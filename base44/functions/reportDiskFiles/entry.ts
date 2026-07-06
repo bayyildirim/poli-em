@@ -80,7 +80,8 @@ Deno.serve(async (req) => {
     });
 
     // AppSettings'e orphan listesini kaydet (UI'dan görülebilsin)
-    const orphanData = orphans.map(r => ({
+    // Not: liste çok büyükse alan boyutu limitini aşmaması için ilk 500 kayıtla sınırla
+    const orphanData = orphans.slice(0, 500).map(r => ({
       id: r.id,
       file_name: r.file_name,
       branch_name: r.branch_name || '',

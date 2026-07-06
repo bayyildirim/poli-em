@@ -25,35 +25,25 @@ Deno.serve(async (req) => {
       diskFiles.map(f => String(f.name || '').trim().toLowerCase()).filter(Boolean)
     );
 
-    // Sunucudaki tüm kayıtları çek (10.000 limitini aşmak için 3 aşamalı strateji)
-    const BATCH = 5000;
-    const newestFirst = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', BATCH);
+    // SADECE bu watcher'ın raporladığı şubelerin kayıtlarını çek
+    // (Tüm DB'yi çekmek hem 500/timeout'a yol açıyordu hem de izlenmeyen
+    //  şubelerin dosyalarını yanlışlıkla "yetim" sayıyordu)
+    const branchIds = [...new Set(diskFiles.map(f => String(f.branch_id || '').trim()).filter(Boolean))];
+    if (branchIds.length === 0) {
+      return Response.json({ error: 'disk_files içinde branch_id yok' }, { status: 400 });
+    }
+
     const seenIds = new Set();
     const allRecords = [];
-    for (const r of newestFirst) {
-      if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
-    }
-    
-    if (newestFirst.length === BATCH) {
-      const oldestFirst = await base44.asServiceRole.entities.PolicyRecord.list('created_date', BATCH);
-      for (const r of oldestFirst) {
+    for (const branchId of branchIds) {
+      const batch = await base44.asServiceRole.entities.PolicyRecord.filter(
+        { branch_id: branchId }, '-created_date', 10000
+      );
+      for (const r of batch) {
         if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
       }
-      
-      const newestBatchOldestDate = newestFirst[newestFirst.length - 1]?.created_date;
-      const oldestBatchNewestDate = oldestFirst[oldestFirst.length - 1]?.created_date;
-      if (newestBatchOldestDate && oldestBatchNewestDate && oldestBatchNewestDate < newestBatchOldestDate) {
-        const middleBatch = await base44.asServiceRole.entities.PolicyRecord.filter(
-          { created_date: { $gte: oldestBatchNewestDate, $lte: newestBatchOldestDate } },
-          '-created_date',
-          BATCH
-        );
-        for (const r of middleBatch) {
-          if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
-        }
-      }
     }
-    console.log(`[REPORT-DISK] Sunucuda ${allRecords.length} kayıt`);
+    console.log(`[REPORT-DISK] ${branchIds.length} şubede ${allRecords.length} kayıt`);
 
     // Sunucuda olup diskte olmayanları bul
     const orphans = allRecords.filter(r => {

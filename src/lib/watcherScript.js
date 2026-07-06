@@ -1042,10 +1042,17 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                 # Eski format uyumluluğu: files_with_folders yoksa files kullan
                 if not server_files_with_folders:
                     server_files_with_folders = [{"name": f, "folder": ""} for f in server_data.get("files", [])]
-                print(f"[REVERSE-SYNC] Sunucuda {len(server_files_with_folders)} dosya, diskte {len(all_pdfs)} dosya.", flush=True)
+
+                # SADECE bu bilgisayarda izlenen şubelerin dosyalarını dikkate al
+                active_branch_ids = set(folder_branch_map.values())
+                total_server_count = len(server_files_with_folders)
+                server_files_with_folders = [
+                    item for item in server_files_with_folders
+                    if not (isinstance(item, dict) and item.get("branch_id", "") and item.get("branch_id") not in active_branch_ids)
+                ]
+                print(f"[REVERSE-SYNC] Sunucuda {len(server_files_with_folders)} dosya (izlenen şubeler, toplam: {total_server_count}), diskte {len(all_pdfs)} dosya.", flush=True)
 
                 # Sunucuda olup diskte olmayan dosyaları bul
-                active_branch_ids = set(folder_branch_map.values())
                 orphan_files = []
                 for item in server_files_with_folders:
                     server_name = item.get("name", "") if isinstance(item, dict) else item

@@ -74,3 +74,38 @@ export async function loadAllPolicyRecords() {
 
   return allRecords;
 }
+
+/**
+ * Belirli şube(ler)e ait tamamlanmış PolicyRecord kayıtlarını yükler.
+ * Hedeflerim sayfası gibi yalnızca kendi şubesinin verisine ihtiyaç duyan
+ * ekranlarda tüm veritabanını çekmek yerine kullanılır — çok daha hızlıdır.
+ */
+export async function loadPolicyRecordsForBranches(branchIds) {
+  const ids = (branchIds || []).filter(Boolean);
+  if (ids.length === 0) return [];
+
+  const seenIds = new Set();
+  const allRecords = [];
+
+  for (const branchId of ids) {
+    let hasMore = true;
+    let before = null;
+    // Şube başına sayfalayarak çek
+    while (hasMore) {
+      const query = before
+        ? { branch_id: branchId, extraction_status: 'completed', created_date: { $lt: before } }
+        : { branch_id: branchId, extraction_status: 'completed' };
+      const batch = await withRetry(
+        () => base44.entities.PolicyRecord.filter(query, '-created_date', BATCH_SIZE),
+        `branch ${branchId}`
+      );
+      for (const r of batch) {
+        if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+      }
+      hasMore = batch.length === BATCH_SIZE;
+      if (hasMore) before = batch[batch.length - 1]?.created_date;
+    }
+  }
+
+  return allRecords;
+}

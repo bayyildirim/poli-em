@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
+import { loadAllPolicyRecords, loadPolicyRecordsForBranches } from '@/lib/loadAllRecords';
 import { Target as TargetIcon, Loader2 } from 'lucide-react';
 import TargetProgressCard from '@/components/targets/TargetProgressCard';
 import TargetGroupCard from '@/components/targets/TargetGroupCard';
@@ -25,8 +25,9 @@ export default function MyTargets() {
     queryFn: () => base44.entities.BranchTarget.list('-created_date', 500),
   });
   const { data: records = [], isLoading: loadingRecords } = useQuery({
-    queryKey: ['policyRecords'],
-    queryFn: () => loadAllPolicyRecords(),
+    queryKey: isAdmin ? ['policyRecords'] : ['policyRecords', 'branches', ...myBranchIds],
+    queryFn: () => isAdmin ? loadAllPolicyRecords() : loadPolicyRecordsForBranches(myBranchIds),
+    enabled: !!user,
   });
 
   // Admin tüm hedefleri görür; şube yalnızca kendi şube(ler)inin aktif hedeflerini

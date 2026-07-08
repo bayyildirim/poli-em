@@ -7,6 +7,7 @@ import TargetProgressCard from '@/components/targets/TargetProgressCard';
 import TargetGroupCard from '@/components/targets/TargetGroupCard';
 import TargetComparisonTable from '@/components/targets/TargetComparisonTable';
 import BranchPerformanceTab from '@/components/targets/BranchPerformanceTab';
+import BranchPerformanceSummaryCard from '@/components/targets/BranchPerformanceSummaryCard';
 
 export default function MyTargets() {
   const [user, setUser] = useState(null);
@@ -140,6 +141,9 @@ export default function MyTargets() {
               : filteredTargets.map(t => (
                   <TargetProgressCard key={t.id} target={t} records={records} isAdmin={false} />
                 ))}
+            {!isMultiBranch && (
+              <BranchPerformanceSummaryCard targets={filteredTargets} records={records} />
+            )}
           </div>
 
           {/* Kıyas açık olan hedefler için karşılaştırma tabloları */}

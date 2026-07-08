@@ -101,7 +101,7 @@
   /* Gradient top accent bar on every Card */
   .app-card {
     position: relative;
-    border: 1px solid hsl(var(--border));
+    border: 2px solid hsl(var(--primary) / 0.45);
   }
   .dark .app-card {
     border-color: rgba(168, 85, 247, 0.22);
@@ -117,6 +117,11 @@
     border-top-left-radius: var(--radius);
     border-top-right-radius: var(--radius);
     z-index: 1;
+  }
+
+  /* Tablo dış çerçevesi belirgin olsun */
+  table {
+    border: 3px solid hsl(var(--primary) / 0.6) !important;
   }
 
   /* Tables: kalın tema renkli grid çizgileri */

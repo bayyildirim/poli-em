@@ -29,8 +29,10 @@ export default function Maintenance() {
 
   const [assigningZeyilTypes, setAssigningZeyilTypes] = useState(false);
   const [zeyilProgress, setZeyilProgress] = useState(() => {
-    const saved = localStorage.getItem('zeyilProgress');
-    return saved ? JSON.parse(saved) : null;
+    try {
+      const saved = localStorage.getItem('zeyilProgress');
+      return saved ? JSON.parse(saved) : null;
+    } catch { return null; }
   });
 
   useEffect(() => {
@@ -42,7 +44,8 @@ export default function Maintenance() {
   useEffect(() => {
     const savedProgress = localStorage.getItem('zeyilProgress');
     if (savedProgress && !assigningZeyilTypes && !initialContinueRun) {
-      const progress = JSON.parse(savedProgress);
+      let progress;
+      try { progress = JSON.parse(savedProgress); } catch { return; }
       if (!progress.done && progress._pending_ids?.length > 0) {
         setAssigningZeyilTypes(true);
         continueZeyilAssignment(progress);

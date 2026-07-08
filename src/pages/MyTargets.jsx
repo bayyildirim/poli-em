@@ -85,7 +85,7 @@ export default function MyTargets() {
           <p className="text-sm text-muted-foreground mt-1">Şubenizin hedefleri ve gerçekleşme durumu</p>
         </div>
         <div className="flex items-center gap-2">
-          {isMultiBranch && (
+          {(
             <div className="inline-flex rounded-md border border-border overflow-hidden">
               {[
                 { key: 'targets', label: 'Hedefler' },

@@ -22,6 +22,7 @@ export default function TargetManagement() {
   const [deleting, setDeleting] = useState(null);
   const [deletingGroup, setDeletingGroup] = useState(null);
   const [branchFilter, setBranchFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('active');
 
   useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); }, []);
 
@@ -81,8 +82,11 @@ export default function TargetManagement() {
       return end < now ? FAR - (FAR - end) / 1e6 : end;
     };
     groups.sort((a, b) => sortVal(a.end_date) - sortVal(b.end_date));
-    return groups;
-  }, [filteredTargets]);
+    if (statusFilter === 'all') return groups;
+    const nowTs = Date.now();
+    const isExpired = (d) => d && new Date(d + 'T23:59:59').getTime() < nowTs;
+    return groups.filter(g => statusFilter === 'expired' ? isExpired(g.end_date) : !isExpired(g.end_date));
+  }, [filteredTargets, statusFilter]);
 
   const handleSave = async (payload, id) => {
     try {
@@ -136,6 +140,21 @@ export default function TargetManagement() {
           <Button className="gap-2" onClick={() => { setEditing(null); setDialogOpen(true); }}>
             <Plus className="w-4 h-4" /> Yeni Hedef
           </Button>
+          <div className="inline-flex rounded-md border border-border overflow-hidden">
+            {[
+              { key: 'active', label: 'Aktif Olanlar' },
+              { key: 'expired', label: 'Süresi Dolanlar' },
+              { key: 'all', label: 'Hepsi' },
+            ].map(opt => (
+              <button
+                key={opt.key}
+                onClick={() => setStatusFilter(opt.key)}
+                className={`px-3 py-1.5 text-sm font-medium transition-colors ${statusFilter === opt.key ? 'bg-primary text-primary-foreground' : 'bg-transparent text-muted-foreground hover:bg-muted/50'}`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="order-2 ml-auto text-right">
           <h1 className="text-2xl font-bold tracking-tight flex items-center justify-end gap-2">
@@ -159,10 +178,10 @@ export default function TargetManagement() {
 
       {(loadingTargets || loadingRecords) ? (
         <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
-      ) : filteredTargets.length === 0 ? (
+      ) : groupedTargets.length === 0 ? (
         <div className="text-center py-20 text-muted-foreground">
           <TargetIcon className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p>Henüz hedef tanımlanmadı</p>
+          <p>{statusFilter === 'expired' ? 'Süresi dolan hedef yok' : statusFilter === 'active' ? 'Aktif hedef yok' : 'Henüz hedef tanımlanmadı'}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

@@ -8,6 +8,7 @@ import { Plus, Target as TargetIcon, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import TargetGroupCard from '@/components/targets/TargetGroupCard';
 import TargetFormDialog from '@/components/targets/TargetFormDialog';
+import BranchPerformanceTab from '@/components/targets/BranchPerformanceTab';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -23,6 +24,7 @@ export default function TargetManagement() {
   const [deletingGroup, setDeletingGroup] = useState(null);
   const [branchFilter, setBranchFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('active');
+  const [view, setView] = useState('targets');
 
   useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); }, []);
 
@@ -142,19 +144,35 @@ export default function TargetManagement() {
           </Button>
           <div className="inline-flex rounded-md border border-border overflow-hidden">
             {[
-              { key: 'active', label: 'Aktif Olanlar' },
-              { key: 'expired', label: 'Süresi Dolanlar' },
-              { key: 'all', label: 'Hepsi' },
+              { key: 'targets', label: 'Hedefler' },
+              { key: 'branches', label: 'Şube Performansı' },
             ].map(opt => (
               <button
                 key={opt.key}
-                onClick={() => setStatusFilter(opt.key)}
-                className={`px-3 py-1.5 text-sm font-medium transition-colors ${statusFilter === opt.key ? 'bg-primary text-primary-foreground' : 'bg-transparent text-muted-foreground hover:bg-muted/50'}`}
+                onClick={() => setView(opt.key)}
+                className={`px-3 py-1.5 text-sm font-medium transition-colors ${view === opt.key ? 'bg-primary text-primary-foreground' : 'bg-transparent text-muted-foreground hover:bg-muted/50'}`}
               >
                 {opt.label}
               </button>
             ))}
           </div>
+          {view === 'targets' && (
+            <div className="inline-flex rounded-md border border-border overflow-hidden">
+              {[
+                { key: 'active', label: 'Aktif Olanlar' },
+                { key: 'expired', label: 'Süresi Dolanlar' },
+                { key: 'all', label: 'Hepsi' },
+              ].map(opt => (
+                <button
+                  key={opt.key}
+                  onClick={() => setStatusFilter(opt.key)}
+                  className={`px-3 py-1.5 text-sm font-medium transition-colors ${statusFilter === opt.key ? 'bg-primary text-primary-foreground' : 'bg-transparent text-muted-foreground hover:bg-muted/50'}`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="order-2 ml-auto text-right">
           <h1 className="text-2xl font-bold tracking-tight flex items-center justify-end gap-2">
@@ -178,6 +196,8 @@ export default function TargetManagement() {
 
       {(loadingTargets || loadingRecords) ? (
         <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
+      ) : view === 'branches' ? (
+        <BranchPerformanceTab targets={filteredTargets} records={records} />
       ) : groupedTargets.length === 0 ? (
         <div className="text-center py-20 text-muted-foreground">
           <TargetIcon className="w-12 h-12 mx-auto mb-3 opacity-30" />

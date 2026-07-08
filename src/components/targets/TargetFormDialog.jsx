@@ -31,9 +31,11 @@ export default function TargetFormDialog({ open, onClose, onSave, onDeleteTarget
     if (!editing) return [];
     return (allTargets || []).filter(t =>
       t.id !== editing.id &&
+      (t.title || '') === (editing.title || '') &&
       (t.company_id || '') === (editing.company_id || '') &&
       (t.main_category || '') === (editing.main_category || '') &&
       (t.product_code || '') === (editing.product_code || '') &&
+      (t.coverage_type || '') === (editing.coverage_type || '') &&
       t.start_date === editing.start_date &&
       t.end_date === editing.end_date
     );

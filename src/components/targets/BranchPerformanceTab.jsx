@@ -36,10 +36,15 @@ export default function BranchPerformanceTab({ targets, records }) {
       }
       const row = map.get(t.branch_id);
       row.targetsN += 1;
-      row.targetCount += Number(t.target_count) || 0;
-      row.targetPremium += Number(t.target_premium) || 0;
-      row.actualCount += prog.actualCount;
-      row.actualPremium += prog.actualPremium;
+      // Sadece adet hedefi olanlar adet gerçekleşmesine, sadece prim hedefi olanlar prim gerçekleşmesine katkı verir
+      if (Number(t.target_count) > 0) {
+        row.targetCount += Number(t.target_count);
+        row.actualCount += prog.actualCount;
+      }
+      if (Number(t.target_premium) > 0) {
+        row.targetPremium += Number(t.target_premium);
+        row.actualPremium += prog.actualPremium;
+      }
     }
     const list = Array.from(map.values()).map(r => {
       const countPct = r.targetCount > 0 ? (r.actualCount / r.targetCount) * 100 : null;

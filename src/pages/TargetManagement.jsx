@@ -20,6 +20,7 @@ export default function TargetManagement() {
   const [editing, setEditing] = useState(null);
   const [groupEdit, setGroupEdit] = useState(false);
   const [deleting, setDeleting] = useState(null);
+  const [deletingGroup, setDeletingGroup] = useState(null);
   const [branchFilter, setBranchFilter] = useState('all');
 
   useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); }, []);
@@ -111,6 +112,16 @@ export default function TargetManagement() {
     queryClient.invalidateQueries({ queryKey: ['branchTargets'] });
   };
 
+  const confirmDeleteGroup = async () => {
+    if (!deletingGroup) return;
+    for (const t of deletingGroup.targets) {
+      await base44.entities.BranchTarget.delete(t.id);
+    }
+    toast.success('Hedef grubu silindi');
+    setDeletingGroup(null);
+    queryClient.invalidateQueries({ queryKey: ['branchTargets'] });
+  };
+
   return (
     <div className="p-4 md:p-6 space-y-5">
       <div className="flex flex-wrap items-center gap-3">
@@ -164,6 +175,7 @@ export default function TargetManagement() {
               onEdit={(tg) => { setGroupEdit(false); setEditing(tg); setDialogOpen(true); }}
               onEditGroup={() => { setGroupEdit(true); setEditing(g.targets[0]); setDialogOpen(true); }}
               onDelete={(tg) => setDeleting(tg)}
+              onDeleteGroup={() => setDeletingGroup(g)}
             />
           ))}
         </div>
@@ -194,6 +206,21 @@ export default function TargetManagement() {
           <AlertDialogFooter>
             <AlertDialogCancel>İptal</AlertDialogCancel>
             <AlertDialogAction onClick={confirmDelete} className="bg-destructive hover:bg-destructive/90">Sil</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!deletingGroup} onOpenChange={(o) => !o && setDeletingGroup(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hedef grubunu sil?</AlertDialogTitle>
+            <AlertDialogDescription>
+              "{deletingGroup?.title}" hedefine ait {deletingGroup?.targets?.length} şube hedefi kalıcı olarak silinecek.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>İptal</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDeleteGroup} className="bg-destructive hover:bg-destructive/90">Sil</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

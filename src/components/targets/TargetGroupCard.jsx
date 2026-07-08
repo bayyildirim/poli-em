@@ -86,7 +86,7 @@ function BranchCard({ target, records, isAdmin, onEdit, onDelete }) {
   );
 }
 
-export default function TargetGroupCard({ group, records, isAdmin, onEdit, onEditGroup, onDelete }) {
+export default function TargetGroupCard({ group, records, isAdmin, onEdit, onEditGroup, onDelete, onDeleteGroup }) {
   const { title, company_name, main_category, product_code, start_date, end_date, targets } = group;
 
   return (
@@ -100,6 +100,11 @@ export default function TargetGroupCard({ group, records, isAdmin, onEdit, onEdi
           {isAdmin && onEditGroup && (
             <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={onEditGroup} title="Hedefi düzenle">
               <Pencil className="w-3.5 h-3.5" />
+            </Button>
+          )}
+          {isAdmin && onDeleteGroup && (
+            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-destructive hover:bg-destructive/10" onClick={onDeleteGroup} title="Hedef grubunu sil">
+              <Trash2 className="w-3.5 h-3.5" />
             </Button>
           )}
         </div>

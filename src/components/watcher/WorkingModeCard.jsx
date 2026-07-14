@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Cpu, Hand, Loader2, Check } from 'lucide-react';
+import { Cpu, Loader2, Check } from 'lucide-react';
 import { toast } from 'sonner';
 
 const MODES = [
@@ -11,12 +11,6 @@ const MODES = [
     label: 'Otomatik + El ile (Hibrit)',
     desc: 'Hem Watcher klasörleri tarayıp poliçe çeker hem de personeller el ile yükleyebilir.',
     icon: Cpu,
-  },
-  {
-    value: 'manual',
-    label: 'Sadece El ile Yükleme',
-    desc: 'Watcher otomatik gönderimleri reddedilir. Poliçeler yalnızca personellerce el ile yüklenir.',
-    icon: Hand,
   },
 ];
 
@@ -67,7 +61,7 @@ export default function WorkingModeCard() {
             <Loader2 className="w-4 h-4 animate-spin" /> Yükleniyor...
           </div>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-3">
             {MODES.map(m => {
               const Icon = m.icon;
               const active = mode === m.value;

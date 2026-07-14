@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Cpu, Hand, Loader2, Check } from 'lucide-react';
+import { Cpu, Hand, Loader2, Check, Upload } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 
 const MODES = [
@@ -24,15 +25,44 @@ export default function WorkingModeCard() {
   const [mode, setMode] = useState('automatic');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadEnabled, setUploadEnabled] = useState(true);
+  const [uploadSaving, setUploadSaving] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-    base44.entities.AppSettings.filter({ key: 'working_mode' })
-      .then(s => { if (mounted) setMode(s?.[0]?.value || 'automatic'); })
+    Promise.all([
+      base44.entities.AppSettings.filter({ key: 'working_mode' }),
+      base44.entities.AppSettings.filter({ key: 'user_upload_enabled' }),
+    ])
+      .then(([modeS, uploadS]) => {
+        if (!mounted) return;
+        setMode(modeS?.[0]?.value || 'automatic');
+        setUploadEnabled((uploadS?.[0]?.value ?? 'true') !== 'false');
+      })
       .catch(() => {})
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
   }, []);
+
+  const handleToggleUpload = async (next) => {
+    if (uploadSaving) return;
+    setUploadSaving(true);
+    try {
+      const value = next ? 'true' : 'false';
+      const existing = await base44.entities.AppSettings.filter({ key: 'user_upload_enabled' });
+      if (existing?.[0]) {
+        await base44.entities.AppSettings.update(existing[0].id, { value });
+      } else {
+        await base44.entities.AppSettings.create({ key: 'user_upload_enabled', value });
+      }
+      setUploadEnabled(next);
+      toast.success(next ? 'Kullanıcı dosya yükleme açıldı' : 'Kullanıcı dosya yükleme kapatıldı');
+    } catch (e) {
+      toast.error('Ayar güncellenemedi: ' + e.message);
+    } finally {
+      setUploadSaving(false);
+    }
+  };
 
   const handleSelect = async (value) => {
     if (value === mode || saving) return;
@@ -95,6 +125,25 @@ export default function WorkingModeCard() {
                 </button>
               );
             })}
+          </div>
+        )}
+
+        {!loading && (
+          <div className="mt-4 flex items-center justify-between gap-3 p-4 border rounded-xl">
+            <div className="flex items-start gap-3">
+              <Upload className="w-5 h-5 text-primary mt-0.5" />
+              <div>
+                <p className="font-semibold text-sm">Kullanıcıların Dosya Yüklemesi</p>
+                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                  Kapatıldığında personeller Poliçeler sayfasından el ile PDF yükleyemez. Adminler her zaman yükleyebilir.
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={uploadEnabled}
+              onCheckedChange={handleToggleUpload}
+              disabled={uploadSaving}
+            />
           </div>
         )}
       </CardContent>

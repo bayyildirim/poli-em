@@ -71,9 +71,13 @@ export default function Policies() {
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list(null, 1000) });
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list(null, 1000) });
   const { data: records = [], isLoading: recordsLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
+  const { data: uploadSetting = [] } = useQuery({ queryKey: ['userUploadEnabled'], queryFn: () => base44.entities.AppSettings.filter({ key: 'user_upload_enabled' }) });
   const [user, setUser] = useState(null);
   const [userLoaded, setUserLoaded] = useState(false);
   const totalsBranchScopeId = getTotalsBranchScopeId(user);
+  // Admin her zaman yükleyebilir; kullanıcılar sadece ayar açıksa
+  const userUploadEnabled = (uploadSetting?.[0]?.value ?? 'true') !== 'false';
+  const canUpload = user?.role === 'admin' || userUploadEnabled;
   // Kullanıcı yüklenene kadar yükleme durumunda kal — yoksa kısa süre tüm şubelerin verileri görünür
   const loading = (recordsLoading && records.length === 0) || !userLoaded;
 
@@ -1124,7 +1128,7 @@ export default function Policies() {
         <div>
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-lg md:text-3xl lg:text-4xl font-bold text-foreground">Poliçeler</h1>
-              {user && (
+              {user && canUpload && (
                 <Button
                   size="sm"
                   onClick={() => setShowUpload(v => !v)}
@@ -1223,7 +1227,7 @@ export default function Policies() {
         </div>
       </div>
 
-      {showUpload && user && (
+      {showUpload && user && canUpload && (
         <UploadPanel
           branches={branches}
           companies={companies}

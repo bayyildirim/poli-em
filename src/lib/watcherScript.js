@@ -1520,6 +1520,38 @@ def main():
                 print(f"[WARN] Klasör bulunamadı: '{folder_path}'", flush=True)
                 print(f"       Girdiğiniz adres: '{raw_folder_path}'", flush=True)
                 print(f"       Lütfen girdiğiniz adresin bilgisayarınızda tam olarak bu klasör yoluna denk geldiğinden emin olun.", flush=True)
+                # TANI: Yolun hangi noktaya kadar mevcut olduğunu bul ve o klasörün içeriğini göster
+                try:
+                    probe = Path(folder_path)
+                    existing_parent = None
+                    for candidate in [probe, *probe.parents]:
+                        if candidate.exists():
+                            existing_parent = candidate
+                            break
+                    if existing_parent is not None and str(existing_parent) != folder_path:
+                        print(f"       ↳ Mevcut olan en yakın üst klasör: '{existing_parent}'", flush=True)
+                        try:
+                            entries = sorted([e.name for e in os.scandir(existing_parent) if e.is_dir()])
+                            if entries:
+                                shown = entries[:20]
+                                print(f"       ↳ Bu klasörün içindeki alt klasörler ({len(entries)} adet):", flush=True)
+                                for entry_name in shown:
+                                    print(f"           • {entry_name}", flush=True)
+                                if len(entries) > 20:
+                                    print(f"           ... ve {len(entries) - 20} klasör daha", flush=True)
+                                print(f"       ↳ Doğru klasör adını yukarıdaki listeden bulup şube ayarındaki yolu düzeltin.", flush=True)
+                            else:
+                                print(f"       ↳ Bu klasörün içinde hiç alt klasör yok.", flush=True)
+                        except Exception:
+                            pass
+                    else:
+                        # Yolun kökü bile yok — genelde yanlış sürücü harfi (örn: G: bu bilgisayarda yok)
+                        drive = os.path.splitdrive(folder_path)[0]
+                        if drive:
+                            print(f"       ↳ '{drive}' sürücüsü bu bilgisayarda bulunamadı. Google Drive/Yandex farklı bir harfte olabilir (örn: C:, D:, H:).", flush=True)
+                        print(f"       ↳ Kullanıcı-bağımsız yollar için başına ~\\ ekleyebilirsiniz (örn: ~\\Ortak Drive'lar\\...).", flush=True)
+                except Exception:
+                    pass
                 continue
 
             normalized_folder = normalize_path(folder_path)

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.07.03-17'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.15-20'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -1513,6 +1513,23 @@ def main():
             folder_path = os.path.expandvars(os.path.expanduser(raw_folder_path))
             # Slashes'ları Windows standartlarına uydur
             folder_path = os.path.normpath(folder_path)
+
+            # ~ ile başlayan yol kullanıcı klasöründe bulunamadıysa, göreli kısmı
+            # tüm sürücü harflerinde otomatik ara (Google Drive bir bilgisayarda C:\Users
+            # altında, başka bilgisayarda G:\ / H:\ gibi sürücü harfinde bağlı olabilir).
+            is_tilde = raw_folder_path.startswith("~/") or raw_folder_path.startswith("~\\\\")
+            if is_tilde and not os.path.exists(folder_path):
+                relative_part = os.path.normpath(raw_folder_path[2:])  # "~/" veya "~\\" sonrası
+                found_alt = None
+                # Önce yaygın sürücü harfleri, sonra tüm A-Z
+                for drive_letter in list("GHDECFIJKLMNOPQRSTUVWXYZ"):
+                    candidate = os.path.join(drive_letter + ":\\\\", relative_part)
+                    if os.path.exists(candidate):
+                        found_alt = candidate
+                        break
+                if found_alt:
+                    print(f"[INFO] '{raw_folder_path}' kullanıcı klasöründe yok; otomatik bulundu: '{found_alt}'", flush=True)
+                    folder_path = os.path.normpath(found_alt)
 
             if not os.path.exists(folder_path):
                 global _missing_folder_count

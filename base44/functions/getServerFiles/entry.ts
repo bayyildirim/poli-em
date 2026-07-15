@@ -86,11 +86,15 @@ Deno.serve(async (req) => {
       }
       // Watcher'ın normalize etttiği formata çevir: BÜYÜK HARF + trim
       const normalizedName = r.file_name.trim().toUpperCase();
+      // Elle yüklenen kayıtlar watcher'ın izlediği klasörlerde bulunmaz — folder_path boş olur.
+      // Bu kayıtları reverse-sync silme kontrolünden hariç tutmak için işaretle.
+      const isManual = !r.folder_path || String(r.folder_path).trim() === '';
       return {
         name: normalizedName,
         folder: folder,
         branch_name: r.branch_name || '',
-        branch_id: r.branch_id || ''
+        branch_id: r.branch_id || '',
+        is_manual: isManual
       };
     });
     const nullCount = records.filter(r => !r.file_name).length;
@@ -115,7 +119,7 @@ Deno.serve(async (req) => {
 
     return Response.json({ 
       files: files.map(f => f.name),
-      files_with_folders: files.map(f => ({ name: f.name, folder: f.folder, branch: f.branch_name, branch_id: f.branch_id })),
+      files_with_folders: files.map(f => ({ name: f.name, folder: f.folder, branch: f.branch_name, branch_id: f.branch_id, is_manual: f.is_manual })),
       count: files.length,
       unique_count: uniqueCount,
       duplicates: duplicates.slice(0, 50),

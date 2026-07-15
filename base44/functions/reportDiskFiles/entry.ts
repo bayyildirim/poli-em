@@ -46,8 +46,12 @@ Deno.serve(async (req) => {
     console.log(`[REPORT-DISK] ${branchIds.length} şubede ${allRecords.length} kayıt`);
 
     // Sunucuda olup diskte olmayanları bul
+    // Elle yüklenen kayıtları (folder_path boş) hariç tut — bunlar watcher'ın izlediği
+    // klasörlerde bulunmaz, diskte "yok" görünür ama orphan değildir.
     const orphans = allRecords.filter(r => {
       if (!r.file_name) return false;
+      const isManual = !r.folder_path || String(r.folder_path).trim() === '';
+      if (isManual) return false;
       return !diskNorm.has(String(r.file_name).trim().toLowerCase());
     });
 

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.07.15-20'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.15-21'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -1094,10 +1094,37 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                         print(f"  ... ve {len(orphan_files) - 30} dosya daha", flush=True)
                     print(f"{'='*60}", flush=True)
 
+                    # ŞUBE-BAZLI GÜVENLİK: Bir şubenin diskte HİÇ PDF'i yoksa ama sunucuda o şubeye
+                    # ait kayıt varsa, o şube neredeyse kesinlikle bir yol/senkronizasyon sorunu yaşıyor
+                    # (klasör bulunamadı, yanlış sürücü, boş geldi). O şubeye ait orphan'ları SİLME.
+                    disk_pdf_count_by_branch = {}
+                    for _pdf in all_pdfs:
+                        _bid = None
+                        for _parent in [_pdf.parent, *_pdf.parents]:
+                            _pk = normalize_path(str(_parent))
+                            if _pk in folder_branch_map:
+                                _bid = folder_branch_map[_pk]
+                                break
+                        if _bid:
+                            disk_pdf_count_by_branch[_bid] = disk_pdf_count_by_branch.get(_bid, 0) + 1
+                    unsafe_branch_ids = set()
+                    for item in orphan_files:
+                        obid = item.get("branch_id", "")
+                        if obid and disk_pdf_count_by_branch.get(obid, 0) == 0:
+                            unsafe_branch_ids.add(obid)
+                    if unsafe_branch_ids:
+                        blocked = [item for item in orphan_files if item.get("branch_id", "") in unsafe_branch_ids]
+                        orphan_files = [item for item in orphan_files if item.get("branch_id", "") not in unsafe_branch_ids]
+                        unsafe_names = ", ".join(sorted({branch_name_map.get(b, b) for b in unsafe_branch_ids}))
+                        print(f"[REVERSE-SYNC] ⛔ ŞUBE KİLİDİ: '{unsafe_names}' şubesinin diskte hiç dosyası yok ama sunucuda kaydı var.", flush=True)
+                        print(f"               Bu bir yol/senkronizasyon sorunudur. Bu şube(ler)deki {len(blocked)} kayıt SİLİNMEYECEK.", flush=True)
+
                     # GÜVENLİK KİLİTLERİ: Klasörler sağlıklı okunduysa onay istemeden sil.
                     # Okuma sorunu varsa dosyalar "diskte yok" gibi görünür — o durumda ASLA silme.
                     orphan_ratio = len(orphan_files) / max(len(server_files_with_folders), 1)
-                    if scan_had_errors or _missing_folder_count > 0:
+                    if not orphan_files:
+                        print(f"[REVERSE-SYNC] Silinecek güvenli yetim kayıt kalmadı.", flush=True)
+                    elif scan_had_errors or _missing_folder_count > 0:
                         print(f"[REVERSE-SYNC] ⛔ SİLME İPTAL: Bazı klasörler okunamadı/bulunamadı.", flush=True)
                         print(f"               Dosyalar diskte olduğu halde 'yok' görünüyor olabilir. Güvenlik için silinmedi.", flush=True)
                     elif orphan_ratio > 0.5:

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.07.15-23'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.15-22'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -1063,13 +1063,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                     # SADECE bu bilgisayarda izlenen şubelerin dosyalarını orphan kontrolüne sok!
                     if server_branch_id and server_branch_id not in active_branch_ids:
                         continue
-
-                    # ELLE YÜKLENEN kayıtları asla orphan sayma — bunlar watcher'ın izlediği
-                    # klasörlerde fiziksel olarak bulunmaz (folder_path boş), diskte "yok" görünür
-                    # ama silinmemeleri gerekir.
-                    if isinstance(item, dict) and item.get("is_manual"):
-                        continue
-
+                    
                     sn = str(server_name).strip()
                     server_variants = {
                         sn.lower(),

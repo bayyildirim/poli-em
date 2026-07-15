@@ -1549,7 +1549,7 @@ def main():
                         drive = os.path.splitdrive(folder_path)[0]
                         if drive:
                             print(f"       ↳ '{drive}' sürücüsü bu bilgisayarda bulunamadı. Google Drive/Yandex farklı bir harfte olabilir (örn: C:, D:, H:).", flush=True)
-                        print(f"       ↳ Kullanıcı-bağımsız yollar için başına ~\\ ekleyebilirsiniz (örn: ~\\Ortak Drive'lar\\...).", flush=True)
+                        print(r"       ↳ Kullanıcı-bağımsız yollar için başına ~\ ekleyebilirsiniz (örn: ~\Ortak Drive'lar\...).", flush=True)
                 except Exception:
                     pass
                 continue

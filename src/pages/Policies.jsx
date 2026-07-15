@@ -71,7 +71,12 @@ export default function Policies() {
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list(null, 1000) });
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list(null, 1000) });
   const { data: records = [], isLoading: recordsLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
-  const { data: uploadSetting = [] } = useQuery({ queryKey: ['userUploadEnabled'], queryFn: () => base44.entities.AppSettings.filter({ key: 'user_upload_enabled' }) });
+  const { data: uploadSetting = [] } = useQuery({
+    queryKey: ['userUploadEnabled'],
+    queryFn: () => base44.entities.AppSettings.filter({ key: 'user_upload_enabled' }),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
   const [user, setUser] = useState(null);
   const [userLoaded, setUserLoaded] = useState(false);
   const totalsBranchScopeId = getTotalsBranchScopeId(user);
@@ -254,10 +259,19 @@ export default function Policies() {
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         loadData();
+        queryClient.invalidateQueries({ queryKey: ['userUploadEnabled'] });
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, []);
+
+  // Admin dosya yükleme ayarını değiştirdiğinde açık olan kullanıcı sayfalarını anında güncelle
+  useEffect(() => {
+    const unsubscribe = base44.entities.AppSettings.subscribe(() => {
+      queryClient.invalidateQueries({ queryKey: ['userUploadEnabled'] });
+    });
+    return unsubscribe;
   }, []);
 
   const handleSort = (field) => {

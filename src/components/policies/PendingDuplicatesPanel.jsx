@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { AlertTriangle, Trash2, Eye, Loader2 } from 'lucide-react';
+import { AlertTriangle, Trash2, Eye, Loader2, Copy, Check } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -19,6 +19,7 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkProgress, setBulkProgress] = useState(0);
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const [copied, setCopied] = useState(false);
 
   const byId = new Map(records.map(r => [r.id, r]));
   const findOriginal = (r) => {
@@ -60,6 +61,26 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
     }
   };
 
+  const handleCopy = async () => {
+    const toCopy = selectedIds.size > 0 ? pending.filter(r => selectedIds.has(r.id)) : pending;
+    const lines = toCopy.map((r) => {
+      const original = findOriginal(r);
+      const pno = r.extracted_data?._duplicate_police_no || r.extracted_data?.police_no || '-';
+      let line = `${r.file_name}\t${r.branch_name || ''}\tPoliçe No: ${pno}`;
+      if (original) {
+        line += `\tAynısı: ${original.file_name} (${original.branch_name || ''})`;
+      }
+      return line;
+    });
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard erişimi yoksa sessizce geç
+    }
+  };
+
   const handleBulkDelete = async () => {
     const toDelete = pending.filter(r => selectedIds.has(r.id));
     setBulkDeleting(true);
@@ -90,6 +111,14 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
               <Checkbox checked={allSelected} onCheckedChange={toggleAll} />
               Tümünü Seç
             </label>
+            <Button
+              variant="outline" size="sm" className="h-7 text-xs"
+              onClick={handleCopy}
+            >
+              {copied
+                ? <><Check className="w-3.5 h-3.5 text-green-600" /> Kopyalandı</>
+                : <><Copy className="w-3.5 h-3.5" /> Kopyala {selectedIds.size > 0 ? `(${selectedIds.size})` : ''}</>}
+            </Button>
             <Button
               variant="destructive" size="sm" className="h-7 text-xs"
               disabled={selectedIds.size === 0 || bulkDeleting}

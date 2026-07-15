@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.07.15-21'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.15-22'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -1122,11 +1122,16 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                     # GÜVENLİK KİLİTLERİ: Klasörler sağlıklı okunduysa onay istemeden sil.
                     # Okuma sorunu varsa dosyalar "diskte yok" gibi görünür — o durumda ASLA silme.
                     orphan_ratio = len(orphan_files) / max(len(server_files_with_folders), 1)
+                    MAX_AUTO_DELETE = 40  # Tek taramada bundan fazla orphan = neredeyse kesin sync hatası
                     if not orphan_files:
                         print(f"[REVERSE-SYNC] Silinecek güvenli yetim kayıt kalmadı.", flush=True)
                     elif scan_had_errors or _missing_folder_count > 0:
                         print(f"[REVERSE-SYNC] ⛔ SİLME İPTAL: Bazı klasörler okunamadı/bulunamadı.", flush=True)
                         print(f"               Dosyalar diskte olduğu halde 'yok' görünüyor olabilir. Güvenlik için silinmedi.", flush=True)
+                    elif len(orphan_files) > MAX_AUTO_DELETE:
+                        print(f"[REVERSE-SYNC] ⛔ SİLME İPTAL: {len(orphan_files)} yetim kayıt tespit edildi (üst sınır: {MAX_AUTO_DELETE}).", flush=True)
+                        print(f"               Bu kadar çok kaydın aynı anda silinmesi neredeyse her zaman bir senkronizasyon/yol sorunudur.", flush=True)
+                        print(f"               Güvenlik için otomatik silinmedi. Gerçekten silmek istiyorsanız uygulamadan 'Orphan'ları Sil' butonunu kullanın.", flush=True)
                     elif orphan_ratio > 0.5:
                         print(f"[REVERSE-SYNC] ⛔ SİLME İPTAL: Sunucudaki dosyaların %{orphan_ratio*100:.0f}'i diskte yok görünüyor!", flush=True)
                         print(f"               Bu genelde disk/senkronizasyon sorunudur. Güvenlik için silinmedi.", flush=True)

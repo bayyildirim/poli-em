@@ -16,6 +16,7 @@ import WatcherStatusCard from '@/components/dashboard/WatcherStatusCard';
 import NotificationEmailSetting from '@/components/settings/NotificationEmailSetting';
 import LLMUsageCard from '@/components/dashboard/LLMUsageCard';
 import StatusChangeAnalytics from '@/components/dashboard/StatusChangeAnalytics';
+import BilgilendirmeMetniAlert from '@/components/dashboard/BilgilendirmeMetniAlert';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
@@ -1001,6 +1002,12 @@ export default function Dashboard() {
         />
       </div>
       )}
+
+      {/* ACİL: Bilgilendirme Metni olan kayıtlar */}
+      <BilgilendirmeMetniAlert
+        records={records}
+        onView={(r) => { setSelectedRecord(r); setShowPolicyModal(true); }}
+      />
 
       {/* KPI Cards */}
       {showTotals && (

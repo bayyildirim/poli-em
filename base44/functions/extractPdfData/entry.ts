@@ -317,6 +317,17 @@ Deno.serve(async (req) => {
 
     const documentTitle = extractedData.description || null;
 
+    // BİLGİLENDİRME METNİ TESPİTİ: Belge aslında poliçe değil, "Bilgilendirme Metni"
+    // (örn: "NEOVA GENİŞLETİLMİŞ KASKO SİGORTASI BİLGİLENDİRME METNİ") ise işaretle ki
+    // dashboard'da acil uyarı olarak gösterilsin.
+    const titleForCheck = String(documentTitle || '').toLocaleLowerCase('tr-TR');
+    const isBilgilendirme = /bilgilendirme\s*metni|bilgilendirme\s*formu/.test(titleForCheck);
+    if (isBilgilendirme) {
+      extractedData._is_bilgilendirme = true;
+    } else if (extractedData._is_bilgilendirme) {
+      delete extractedData._is_bilgilendirme;
+    }
+
     // 2. Şirket tespiti (aynı çağrıdan gelen sonuç)
     if (!companyId || force_extract) {
       if (!documentTitle) {

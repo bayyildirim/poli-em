@@ -706,7 +706,10 @@ class PDFEventHandler(FileSystemEventHandler):
             timer.daemon = True
             self._debounce_timers[resolved] = timer
             timer.start()
-            print(f"[DEBOUNCE] {wait_seconds}s bekleniyor: {os.path.basename(file_path)} ({reason})", flush=True)
+            _folder = os.path.basename(str(Path(file_path).parent)) or ""
+            _bp = " | ".join([p for p in [self.branch_name, _folder] if p])
+            _bp = f"[{_bp}] " if _bp else ""
+            print(f"[DEBOUNCE] {wait_seconds}s bekleniyor: {_bp}{os.path.basename(file_path)} ({reason})", flush=True)
 
     def process_file(self, file_path):
         normalized_file_path = str(Path(file_path).resolve())

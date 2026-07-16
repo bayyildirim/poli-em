@@ -1088,8 +1088,8 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                         if folder_display:
                             info_parts.append(f"Klasör: {folder_display}")
                         info_text = " | ".join(info_parts) if info_parts else "(bilgi yok)"
-                        print(f"  🗑️  {item['name']}", flush=True)
-                        print(f"      📁 {info_text}", flush=True)
+                        name_prefix = f"[{info_text}] " if info_parts else ""
+                        print(f"  🗑️  {name_prefix}{item['name']}", flush=True)
                     if len(orphan_files) > 30:
                         print(f"  ... ve {len(orphan_files) - 30} dosya daha", flush=True)
                     print(f"{'='*60}", flush=True)
@@ -1324,7 +1324,11 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                 if not server_variants.intersection(disk_file_names):
                     orphan_check_count += 1
                     if orphan_check_count <= 30:  # İlk 30'unu yazdır
-                        print(f"[CACHE-VERIFY-ORPHAN] Sunucuda var, diskte yok: {server_name}", flush=True)
+                        _ob = item.get("branch_name", item.get("branch", "")) if isinstance(item, dict) else ""
+                        _of = item.get("folder", "") if isinstance(item, dict) else ""
+                        _prefix = " | ".join([p for p in [_ob, _of] if p])
+                        _prefix = f"[{_prefix}] " if _prefix else ""
+                        print(f"[CACHE-VERIFY-ORPHAN] Sunucuda var, diskte yok: {_prefix}{server_name}", flush=True)
             if orphan_check_count > 30:
                 print(f"[CACHE-VERIFY-ORPHAN] ... ve {orphan_check_count - 30} dosya daha", flush=True)
         

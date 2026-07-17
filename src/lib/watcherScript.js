@@ -1474,17 +1474,30 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                     "branch_id": branch_id or "",
                 })
             print(f"[REPORT-DISK] {len(disk_report)} dosya sunucuya raporlanıyor...", flush=True)
-            resp = requests.post(
-                REPORT_DISK_FILES_URL,
-                json={"disk_files": disk_report},
-                headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                timeout=120,
-            )
+            # Ağ/DNS hatasına karşı 3 kez dene — bu rapor uygulamadaki 'Orphan'ları Sil'
+            # butonunun kullandığı listeyi oluşturur, başarısız olursa buton 0/0 der.
+            resp = None
+            for _rd_attempt in range(3):
+                try:
+                    resp = requests.post(
+                        REPORT_DISK_FILES_URL,
+                        json={"disk_files": disk_report},
+                        headers={"X-Watcher-Token": CONFIG["agent_token"]},
+                        timeout=120,
+                    )
+                    break
+                except Exception as _rd_err:
+                    print(f"[REPORT-DISK] Deneme {_rd_attempt + 1}/3 başarısız: {_rd_err}", flush=True)
+                    if _rd_attempt < 2:
+                        time.sleep(10)
+            if resp is None:
+                raise Exception("Sunucuya ulaşılamadı (3 deneme)")
             if resp.status_code == 200:
                 data = resp.json()
                 orphan_count = data.get("orphan_count", 0)
                 if orphan_count > 0:
-                    print(f"[REPORT-DISK] ⚠️  {orphan_count} orphan kayıt tespit edildi! Uygulamadan temizleyebilirsiniz.", flush=True)
+                    print(f"[REPORT-DISK] ⚠️  {orphan_count} orphan kayıt tespit edildi ve sunucuya kaydedildi.", flush=True)
+                    print(f"[REPORT-DISK] 👉 Uygulamadan 'Orphan'ları Sil' butonuyla temizleyebilirsiniz.", flush=True)
                     for orphan in data.get("orphans", [])[:20]:
                         print(f"  🗑️  {orphan.get('file_name', '?')} | Şube: {orphan.get('branch_name', '?')}", flush=True)
                 else:

@@ -20,9 +20,15 @@ Deno.serve(async (req) => {
 
     console.log(`[REPORT-DISK] Watcher'dan ${diskFiles.length} dosya raporu alındı`);
 
+    // Watcher ile AYNI normalizasyon: Türkçe İ/I/ı farklarını da eşitle,
+    // yoksa watcher'ın bulduğu orphan sayısı ile burası uyuşmaz.
+    const normName = (s) => String(s || '').trim()
+      .replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i')
+      .toLowerCase();
+
     // Disk dosya adlarını normalize et
     const diskNorm = new Set(
-      diskFiles.map(f => String(f.name || '').trim().toLowerCase()).filter(Boolean)
+      diskFiles.map(f => normName(f.name)).filter(Boolean)
     );
 
     // SADECE bu watcher'ın raporladığı şubelerin kayıtlarını çek
@@ -48,7 +54,7 @@ Deno.serve(async (req) => {
     // Sunucuda olup diskte olmayanları bul
     const orphans = allRecords.filter(r => {
       if (!r.file_name) return false;
-      return !diskNorm.has(String(r.file_name).trim().toLowerCase());
+      return !diskNorm.has(normName(r.file_name));
     });
 
     console.log(`[REPORT-DISK] ${orphans.length} orphan kayıt bulundu (sunucuda var, diskte yok)`);
@@ -58,10 +64,10 @@ Deno.serve(async (req) => {
 
     // Tersi: diskte olup sunucuda olmayanlar (gerçek eksikler)
     const serverNorm = new Set(
-      allRecords.filter(r => r.file_name).map(r => String(r.file_name).trim().toLowerCase())
+      allRecords.filter(r => r.file_name).map(r => normName(r.file_name))
     );
     const missingOnServer = diskFiles.filter(f => {
-      const n = String(f.name || '').trim().toLowerCase();
+      const n = normName(f.name);
       return n && !serverNorm.has(n);
     });
     console.log(`[REPORT-DISK] ${missingOnServer.length} dosya diskte var ama sunucuda YOK (gerçek eksikler)`);

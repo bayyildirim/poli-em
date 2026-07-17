@@ -1017,6 +1017,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     # (is_initial False olduğunda da aşağıda referans verildiği için UnboundLocalError'u önler)
     server_files_with_folders = []
     disk_file_names = set()
+    server_unreachable = False  # Sunucuya ulaşılamadıysa (DNS/ağ hatası) cache doğrulamasını atla
 
     # TERS SENKRONIZASYON: Sunucudaki dosyaları çek, diskte olmayanları tespit et
     # Bu adım watcher kapalıyken silinen dosyaları yakalar
@@ -1229,8 +1230,11 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                         save_scan_cache(updated_cache)
             else:
                 print(f"[WARN] Sunucu dosya listesi alınamadı: {resp.status_code}", flush=True)
+                server_unreachable = True
         except Exception as err:
             print(f"[WARN] Ters senkronizasyon hatası: {err}", flush=True)
+            print(f"[WARN] Sunucuya ulaşılamıyor — cache doğrulaması ve orphan kontrolü GÜVENLİK için atlanıyor.", flush=True)
+            server_unreachable = True
 
     # Cache'deki ve cache'de olmayan dosyaların sunucu durumunu kontrol et
     uncached_names = []
@@ -1257,7 +1261,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         uncached_name_to_paths[key].append(resolved_path)
 
     # Cache'de olmayan dosyaların sunucu kontrolü
-    if uncached_names:
+    if uncached_names and not server_unreachable:
         print(f"[SYNC] {cached_count} dosya cache'de mevcut, {len(uncached_names)} dosyanın sunucu durumu kontrol ediliyor...", flush=True)
         on_server = get_existing_file_names(uncached_names)
         not_on_server_count = 0
@@ -1291,7 +1295,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
     # Cache'deki dosyaların sunucu kontrolü (sunucudan silinmiş olabilir)
     # Sadece ilk başlangıçta veya her N taramada bir çalışır (performans için)
-    if (is_initial or verify_cache) and cached_names:
+    if (is_initial or verify_cache) and cached_names and not server_unreachable:
         print(f"[CACHE-VERIFY] Cache'deki {len(cached_names)} dosyanın sunucu durumu doğrulanıyor...", flush=True)
         cached_on_server = get_existing_file_names(cached_names)
         removed_from_cache = 0

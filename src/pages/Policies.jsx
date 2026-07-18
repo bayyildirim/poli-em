@@ -502,6 +502,37 @@ export default function Policies() {
   };
 
   const [backfillProgress, setBackfillProgress] = useState(null);
+  const [daskFixLoading, setDaskFixLoading] = useState(false);
+  const [daskFixProgress, setDaskFixProgress] = useState(null);
+
+  const handleFixDaskNumbers = async () => {
+    if (!window.confirm('Tüm DASK poliçelerinin poliçe numaraları, sigorta şirketinin kendi numarasıyla yeniden çıkarılacak. Bu işlem uzun sürebilir. Başlatılsın mı?')) return;
+    setDaskFixLoading(true);
+    setDaskFixProgress(null);
+    try {
+      let res = await base44.functions.invoke('fixDaskPolicyNumbers', { batch_size: 15 });
+      let data = res.data;
+      let totalUpdated = data.updated || 0;
+      const totalCount = (data.updated || 0) + (data.skipped || 0) + (data.remaining || 0);
+      setDaskFixProgress({ total: totalCount, remaining: data.remaining || 0, updated: totalUpdated });
+
+      while (!data.done && data._pending_ids?.length > 0) {
+        res = await base44.functions.invoke('fixDaskPolicyNumbers', { batch_size: 15, _pending_ids: data._pending_ids });
+        data = res.data;
+        totalUpdated += data.updated || 0;
+        setDaskFixProgress(prev => ({ total: prev?.total || totalCount, remaining: data.remaining || 0, updated: totalUpdated }));
+      }
+
+      toast.success(`Tamamlandı! ${totalUpdated} DASK poliçe numarası güncellendi.`);
+      setDaskFixProgress(null);
+      loadData();
+    } catch (e) {
+      toast.error('Hata: ' + (e?.message || 'Bilinmeyen hata'));
+      setDaskFixProgress(null);
+    } finally {
+      setDaskFixLoading(false);
+    }
+  };
 
   const handleBackfillFolders = async (mode = 'reset') => {
     setBackfillLoading(true);
@@ -1223,6 +1254,15 @@ export default function Policies() {
               {backfillProgress && (
                 <span className="text-xs text-blue-600 font-medium">
                   {backfillProgress.processed}/{backfillProgress.total} ({backfillProgress.updated} güncellendi)
+                </span>
+              )}
+              <Button variant="outline" size="sm" onClick={handleFixDaskNumbers} disabled={daskFixLoading} className="text-xs border-purple-200 text-purple-700 hover:bg-purple-50">
+                {daskFixLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Zap className="w-4 h-4 mr-1" />}
+                DASK No Düzelt
+              </Button>
+              {daskFixProgress && (
+                <span className="text-xs text-purple-600 font-medium">
+                  Kalan: {daskFixProgress.remaining} ({daskFixProgress.updated} güncellendi)
                 </span>
               )}
             </div>

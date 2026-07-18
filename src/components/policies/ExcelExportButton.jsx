@@ -37,7 +37,12 @@ export default function ExcelExportButton({ records, rowNumberMap, getPrimTRY, f
           r.file_name || '',
           r.branch_name || '',
           String(ed.sigortali_adi || ed.adi_soyadi || ed.ad_soyad || '').toLocaleUpperCase('tr-TR'),
-          String(ed.police_no || ed.policeno || ed.yenileme_no || '').toLocaleUpperCase('tr-TR'),
+(() => {
+            const pno = String(ed.police_no || ed.policeno || ed.yenileme_no || '').toLocaleUpperCase('tr-TR');
+            // İlk kısmı koru (harf öneki + numara), sonraki -0-0 gibi ekleri kaldır
+            const parts = pno.split('-');
+            return parts.length > 2 ? parts.slice(0, 2).join('-') : pno;
+          })(),
           r.company_name || '',
           r.policy_type_name || '',
           r.document_type || '',

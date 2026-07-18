@@ -724,7 +724,14 @@ export default function Policies() {
 
   const getSortValue = (record, field) => {
     if (field === 'row_number') {
-      return getFileNumberForSort(record.file_name);
+      // Önce tanzim yıl-ayına göre (en yeni ay üstte), sonra dosya numarasına göre sırala.
+      // Birleşik sayısal anahtar: YYYYMM * 100000 + dosyaNo
+      const data = record.extracted_data || {};
+      const tanzimStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || '';
+      const m = String(tanzimStr).match(/^(\d{4})-(\d{2})/);
+      const monthKey = m ? parseInt(m[1], 10) * 100 + parseInt(m[2], 10) : 0;
+      const fileNum = getFileNumberForSort(record.file_name) || 0;
+      return monthKey * 100000 + fileNum;
     }
     if (field === 'extracted_prim' || field === 'prim') {
       const primVal = getPrimTRY(record);

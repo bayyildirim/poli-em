@@ -133,7 +133,7 @@ export default function Policies() {
   const [filterDocumentType, setFilterDocumentType] = useState(initialFilters.documentType);
   const [filterZeyil, setFilterZeyil] = useState(initialFilters.zeyil);
   const [filterAudit, setFilterAudit] = useState(initialFilters.audit);
-  const [sortField, setSortField] = useState('created_date');
+  const [sortField, setSortField] = useState('row_number');
   const [sortDir, setSortDir] = useState('desc');
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [showUpload, setShowUpload] = useState(false);

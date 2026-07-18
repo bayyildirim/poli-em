@@ -109,11 +109,17 @@ export default function PolicyDualRow({
           <div className="text-foreground font-normal truncate pb-0.5" title={r.file_name}>{fileName}</div>
           <div className="flex items-center gap-1.5 pt-0.5 min-w-0">
             <span className="text-muted-foreground font-normal shrink-0">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</span>
-            {r.folder_path && (
-              <span className="text-[10px] md:text-[11px] text-primary/70 font-medium truncate" title={r.folder_path}>
-                · {String(r.folder_path.split(/[/\\]/).filter(Boolean).pop() || '').toLocaleUpperCase('tr-TR')}
-              </span>
-            )}
+            {r.folder_path && (() => {
+              const segs = r.folder_path.split(/[/\\]/).filter(Boolean);
+              const last = segs[segs.length - 1] || '';
+              const isPolitasis = last.replace(/İ/g, 'I').replace(/ı/g, 'i').toUpperCase().includes('POLITASIS');
+              const display = isPolitasis && segs.length >= 2 ? `${segs[segs.length - 2]}/${last}` : last;
+              return (
+                <span className="text-[10px] md:text-[11px] text-primary/70 font-medium truncate" title={r.folder_path}>
+                  · {display.toLocaleUpperCase('tr-TR')}
+                </span>
+              );
+            })()}
             {uploaderName && (
               <span className="text-[10px] md:text-[11px] text-slate-500 font-medium truncate" title={uploaderName}>
                 · {String(uploaderName).toLocaleUpperCase('tr-TR')}

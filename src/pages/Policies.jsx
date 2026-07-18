@@ -1526,7 +1526,7 @@ export default function Policies() {
               <SelectContent>
               <SelectItem value="all">Tüm Şirketler</SelectItem>
               <SelectItem value="__empty__">Boş Olanlar</SelectItem>
-              {companies.map(c => (
+              {companies.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'tr')).map(c => (
                 <SelectItem key={c.id} value={c.id}>
                   <div className="flex items-center gap-2">
                     <div className="w-5 h-5 rounded-lg bg-primary/5 flex items-center justify-center border border-primary/10 overflow-hidden shrink-0">

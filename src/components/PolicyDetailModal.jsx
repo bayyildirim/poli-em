@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Star, BrainCircuit, Shield, AlertTriangle, ChevronDown, ChevronRight, Download } from 'lucide-react';
+import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Star, BrainCircuit, Shield, AlertTriangle, ChevronDown, ChevronRight, Download, Maximize2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -93,6 +93,17 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [newZeyilDefName, setNewZeyilDefName] = useState('');
   const [matchingZeyilAi, setMatchingZeyilAi] = useState(false);
   const pdfPaneRef = useRef(null);
+  const pdfFrameRef = useRef(null);
+
+  const handleFullscreenPdf = () => {
+    const el = pdfFrameRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.();
+    } else {
+      (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el);
+    }
+  };
   const [currentUser, setCurrentUser] = useState(null);
   const isAdmin = currentUser?.role === 'admin';
 
@@ -1384,6 +1395,13 @@ Sadece JSON döndür.`,
                       >
                         <Download className="w-3.5 h-3.5" /> İndir
                       </button>
+                      <button
+                        type="button"
+                        onClick={handleFullscreenPdf}
+                        className="inline-flex items-center gap-1 font-medium text-primary hover:underline whitespace-nowrap"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5" /> Tam ekran
+                      </button>
                       <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={onClose}>
                         PDF'yi kapat
                       </Button>
@@ -1402,7 +1420,7 @@ Sadece JSON döndür.`,
                     </Button>
                   </div>
                 </div>
-                <div className="flex-1 min-h-0 mt-2 overflow-hidden">
+                <div ref={pdfFrameRef} className="flex-1 min-h-0 mt-2 overflow-hidden bg-card">
                   <iframe
                     key={`pdf-${currentRecordId}-${pdfSearchKey}`}
                     src={pdfSearchText.trim() && pdfSearchKey > 0

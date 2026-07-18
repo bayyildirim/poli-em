@@ -3,16 +3,16 @@ import { Button } from '@/components/ui/button';
 import { FileSpreadsheet, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
-// CSV hücresi güvenli hale getir (virgül, tırnak, yeni satır)
-const csvCell = (val) => {
+// HTML özel karakterlerini kaçır (Excel HTML tablosu için)
+const esc = (val) => {
   const s = val === null || val === undefined ? '' : String(val);
-  if (/[",\n;]/.test(s)) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 };
 
-// Filtrelenmiş poliçe kayıtlarını tablodaki sütunlarla Excel (CSV) olarak indirir
+// Filtrelenmiş poliçe kayıtlarını tablodaki sütunlarla gerçek Excel (.xls) tablosu olarak indirir
 export default function ExcelExportButton({ records, rowNumberMap, getPrimTRY, formatDateTR }) {
   const [exporting, setExporting] = useState(false);
 
@@ -51,16 +51,26 @@ export default function ExcelExportButton({ records, rowNumberMap, getPrimTRY, f
         ];
       });
 
-      const csvContent = '\uFEFF' + [headers, ...rows]
-        .map(row => row.map(csvCell).join(';'))
-        .join('\r\n');
+      const headerHtml = `<tr>${headers.map(h =>
+        `<th style="background:#1e40af;color:#fff;font-weight:bold;border:1px solid #94a3b8;padding:4px 8px;text-align:left;">${esc(h)}</th>`
+      ).join('')}</tr>`;
 
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const bodyHtml = rows.map(row =>
+        `<tr>${row.map(cell =>
+          `<td style="border:1px solid #cbd5e1;padding:3px 8px;mso-number-format:'\\@';">${esc(cell)}</td>`
+        ).join('')}</tr>`
+      ).join('');
+
+      const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"/><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Poliçeler</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head>
+<body><table border="1" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11px;">${headerHtml}${bodyHtml}</table></body></html>`;
+
+      const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       const dateStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
       a.href = url;
-      a.download = `policeler-${dateStr}.csv`;
+      a.download = `policeler-${dateStr}.xls`;
       document.body.appendChild(a);
       a.click();
       a.remove();

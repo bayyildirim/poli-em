@@ -35,7 +35,11 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
     ) || null;
   };
 
-  const pending = records.filter(r => r.extracted_data?._duplicate_of || r.extracted_data?._duplicate_police_no);
+  // Sadece eşleşen orijinal kaydı hâlâ mevcut olanları göster.
+  // Eşleşeni silinmişse artık mükerrer değildir, uyarı gösterme.
+  const pending = records.filter(r =>
+    (r.extracted_data?._duplicate_of || r.extracted_data?._duplicate_police_no) && findOriginal(r)
+  );
   if (pending.length === 0) return null;
 
   const allSelected = pending.length > 0 && selectedIds.size === pending.length;

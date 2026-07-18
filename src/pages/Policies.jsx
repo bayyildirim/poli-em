@@ -30,6 +30,7 @@ import PaginationBar from '@/components/policies/PaginationBar';
 import PolicyDualRow from '@/components/policies/PolicyDualRow';
 import PendingDuplicatesPanel from '@/components/policies/PendingDuplicatesPanel';
 import BulkDownloadButton from '@/components/policies/BulkDownloadButton';
+import ExcelExportButton from '@/components/policies/ExcelExportButton';
 
 import { DEFAULT_COLUMN_GROUPS, DEFAULT_VISIBLE_COLUMNS } from '@/lib/policiesConfig';
 
@@ -1184,6 +1185,12 @@ export default function Policies() {
           {selectedIds.size > 0 && (
             <BulkDownloadButton records={allFilteredAndSorted.filter(r => selectedIds.has(r.id))} />
           )}
+          <ExcelExportButton
+            records={selectedIds.size > 0 ? allFilteredAndSorted.filter(r => selectedIds.has(r.id)) : allFilteredAndSorted}
+            rowNumberMap={branchRowNumberMap}
+            getPrimTRY={getPrimTRY}
+            formatDateTR={formatDateTR}
+          />
           <Select value={String(pageSize)} onValueChange={(val) => {
             setPageSize(Number(val));
             try { localStorage.setItem('policiesPageSize', val); } catch {}

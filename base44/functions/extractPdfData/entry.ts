@@ -31,7 +31,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Poliçenin yazılış/düzenleme tarihi (YYYY-MM-DD formatı).', is_required: true },
   { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Sigorta kapsamının başladığı tarih (YYYY-MM-DD formatı).', is_required: true },
   { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı kişinin adı ve soyadı. PDF\'de yıldızlı/maskeli yazıyorsa (örn: İ*******N) yıldızlarıyla birlikte AYNEN al, ASLA null yapma.', is_required: true },
-  { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe numarası (sadece rakamlar ve çizgi, başında sıfır varsa koru).', is_required: true },
+  { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe numarası (sadece rakamlar ve çizgi, başında sıfır varsa koru). ⚠️ DASK / ZORUNLU DEPREM SİGORTASI belgelerinde "DASK Poliçe No" DEĞİL, sigorta şirketinin kendi "Sigorta Şirketi Poliçe No" alanındaki numarayı al.', is_required: true },
   { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123, 06DE2025). PDF\'de plaka yıldızlı/maskeli yazıyorsa (örn: 3******6) yıldızlarıyla birlikte AYNEN al, ASLA null yapma.', is_required: false },
   { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt sigorta primi (negatif ise İADE/İPTAL zeyilidir).', is_required: true },
   { key: 'para_birimi', label: 'PARA BİRİMİ', type: 'text', extraction_hint: 'Para birimi kodu (TRY, USD, EUR vb).', is_required: true },

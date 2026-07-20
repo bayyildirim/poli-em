@@ -805,8 +805,10 @@ export default function Policies() {
           r.document_type, r.zeyil_type,
           ed.adi_soyadi, ed.sigortali_adi, ed.ad_soyad,
           ed.police_no, ed.policeno, ed.yenileme_no,
+          ed.zeyil_no,
           ed.plaka, ed.arac_plaka,
-          ed.description
+          ed.description,
+          ed.tanzim_tarihi, ed.başlangıç_tarihi, ed.baslangic_tarihi,
         ];
         const match = searchFields.some(f => f && String(f).toLocaleLowerCase('tr-TR').includes(q));
         if (!match) return false;

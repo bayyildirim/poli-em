@@ -13,6 +13,24 @@ export default function RecentPolicies({ records = [], formatPrim, mask, loading
       .slice(0, 15);
   }, [records]);
 
+  // Klasör adını göster; POLİTASİS klasörleri için bir üst klasörü de (ay) ekle
+  const getFolderDisplay = (r) => {
+    if (!r.folder_path) return '';
+    const segs = r.folder_path.split(/[/\\]/).filter(Boolean);
+    const last = segs[segs.length - 1] || '';
+    if (!last) return '';
+    const isPolitasis = last.replace(/İ/g, 'I').replace(/ı/g, 'i').toUpperCase().includes('POLITASIS');
+    let parent = segs.length >= 2 ? segs[segs.length - 2] : '';
+    // POLİTASİS kayıtlarında üst klasör (ay) kaydedilmemişse dosya adındaki NNN-GG-AA deseninden türet
+    if (isPolitasis && !parent) {
+      const MONTHS = ['', 'OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
+      const m = String(r.file_name || '').match(/^\d+[-.]\d{1,2}[-.](\d{1,2})/);
+      if (m) { const mo = parseInt(m[1], 10); if (mo >= 1 && mo <= 12) parent = MONTHS[mo]; }
+    }
+    const display = isPolitasis && parent ? `${parent}/${last}` : last;
+    return display.toLocaleUpperCase('tr-TR');
+  };
+
   const formatDate = (dateStr) => {
     if (!dateStr) return '-';
     const isoStr = String(dateStr).includes('Z') ? dateStr : dateStr + 'Z';
@@ -122,10 +140,14 @@ export default function RecentPolicies({ records = [], formatPrim, mask, loading
                     const prim = r.extraction_status === 'completed' ? getPrimTRY(r) : 0;
                     return (
                       <tr key={r.id} className="hover:bg-muted/40 transition-colors">
-                        <td className="py-2.5 px-5 max-w-[180px]">
+                        <td className="py-2.5 px-5 max-w-[220px]">
                           <div className="flex items-center gap-1.5">
                             <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                             <span className="truncate text-foreground text-xs" title={r.file_name}>{r.file_name || 'Adsız'}</span>
+                            {(() => {
+                              const display = getFolderDisplay(r);
+                              return display ? <span className="text-[10px] font-medium text-primary/70 shrink-0" title={r.folder_path}>· {display}</span> : null;
+                            })()}
                             {r.branch_name && <span className="text-[10px] font-semibold text-primary shrink-0">({r.branch_name})</span>}
                           </div>
                         </td>

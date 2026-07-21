@@ -93,7 +93,7 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
   const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
     prompt,
     file_urls: [fileUrl],
-    model: 'automatic',
+    model: 'gemini_3_flash',
     response_json_schema: { 
       type: 'object', 
       properties: schemaProps,
@@ -163,7 +163,7 @@ async function detectCompanyAndType(base44, fileUrl, companies, policyTypes) {
   const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
     prompt,
     file_urls: [fileUrl],
-    model: 'automatic',
+    model: 'gemini_3_flash',
     response_json_schema: {
       type: 'object',
       properties: {

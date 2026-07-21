@@ -4,17 +4,11 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, FileText } from 'lucide-react';
 
 export default function RecentPolicies({ records = [], formatPrim, mask, loading, getPrimTRY, getDashboardTypeName }) {
-  // Bugün oluşturulan kayıtları, Dashboard'tan gelen (kullanıcı şubesine göre filtrelenmiş) kayıtlardan türet
+  // En son eklenen 15 kaydı göster (Dashboard'tan gelen, kullanıcı şubesine göre filtrelenmiş kayıtlardan).
+  // Tarih filtresi kaldırıldı — kayıtlar durum değişince veya gün dönünce aniden kaybolmasın.
   const recentRecords = useMemo(() => {
-    const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     return records
-      .filter(r => {
-        if (!r.created_date) return false;
-        const d = new Date(r.created_date);
-        const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        return dStr === todayStr;
-      })
+      .filter(r => r.created_date)
       .sort((a, b) => new Date(b.created_date) - new Date(a.created_date))
       .slice(0, 15);
   }, [records]);

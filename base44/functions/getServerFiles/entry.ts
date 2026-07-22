@@ -28,52 +28,34 @@ Deno.serve(async (req) => {
 
   try {
     const base44 = createClientFromRequest(req);
-    const BATCH = 5000;
 
-    // Strategy proven in loadAllPolicyRecords: newest-first + oldest-first + middle-range
-    const newestFirst = await withRetry(() =>
-      base44.asServiceRole.entities.PolicyRecord.list('-created_date', BATCH)
+    // TÜM kayıtları çek — şube bazlı çekim ile 10.000 genel listeleme sınırını aş.
+    // (created_date üzerinde $lt/$gt çalışmıyor; global list() 5000'de kesiliyor.)
+    // Her şube tek başına 5000'in altında olduğundan şube şube toplayınca tamamını alırız.
+    const branches = await withRetry(() =>
+      base44.asServiceRole.entities.Branch.list(null, 1000)
     );
     const seen = new Set();
     const records = [];
-    for (const r of newestFirst) {
-      if (!seen.has(r.id)) { seen.add(r.id); records.push(r); }
-    }
-    console.log(`[getServerFiles] Newest-first: ${newestFirst.length}`);
 
-    if (newestFirst.length === BATCH) {
-      await wait(1000);
-      const oldestFirst = await withRetry(() =>
-        base44.asServiceRole.entities.PolicyRecord.list('created_date', BATCH)
+    for (const b of branches) {
+      const branchRecs = await withRetry(() =>
+        base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: b.id }, '-created_date', 5000)
       );
-      let addedOld = 0;
-      for (const r of oldestFirst) {
-        if (!seen.has(r.id)) { seen.add(r.id); records.push(r); addedOld++; }
+      let added = 0;
+      for (const r of branchRecs) {
+        if (!seen.has(r.id)) { seen.add(r.id); records.push(r); added++; }
       }
-      console.log(`[getServerFiles] Oldest-first: ${oldestFirst.length} (${addedOld} new)`);
+      console.log(`[getServerFiles] Şube "${b.name}": ${branchRecs.length} kayıt (${added} yeni), toplam: ${records.length}`);
+      await wait(200);
+    }
 
-      // Middle range: newest+oldest 5000+5000 olsa bile aradaki kayıtlar boş olabilir
-      const newestBatchOldestDate = newestFirst[newestFirst.length - 1]?.created_date;
-      const oldestBatchNewestDate = oldestFirst[oldestFirst.length - 1]?.created_date;
-      if (newestBatchOldestDate && oldestBatchNewestDate && oldestBatchNewestDate < newestBatchOldestDate) {
-        await wait(1000);
-        try {
-          const middleBatch = await withRetry(() =>
-            base44.asServiceRole.entities.PolicyRecord.filter(
-              { created_date: { $gte: oldestBatchNewestDate, $lte: newestBatchOldestDate } },
-              '-created_date',
-              BATCH
-            )
-          );
-          let addedMid = 0;
-          for (const r of middleBatch) {
-            if (!seen.has(r.id)) { seen.add(r.id); records.push(r); addedMid++; }
-          }
-          console.log(`[getServerFiles] Middle-range: ${middleBatch.length} (${addedMid} new)`);
-        } catch (e) {
-          console.warn(`[getServerFiles] Middle range failed: ${e.message}`);
-        }
-      }
+    // Şubesi olmayan (branch_id boş) kayıtları da ekle
+    const noBranch = await withRetry(() =>
+      base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: '' }, '-created_date', 5000)
+    ).catch(() => []);
+    for (const r of noBranch) {
+      if (!seen.has(r.id)) { seen.add(r.id); records.push(r); }
     }
 
     console.log(`[getServerFiles] Total unique: ${records.length}`);

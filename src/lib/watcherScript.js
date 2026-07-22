@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.07.15-22'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.23-28'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -634,7 +634,7 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
                 data={"branch_id": branch_id, "folder_path": folder},
                 files={"file": (upload_name, file_handle, "application/pdf")},
                 headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                timeout=60,
+                timeout=180,
             )
 
         if response.status_code == 200:
@@ -645,6 +645,13 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
         print(f"[ERROR] {upload_name} yüklenemedi: {response.status_code}", flush=True)
         print(response.text[:200], flush=True)
         mark_failed_file(file_path, branch_id, f"http_{response.status_code}")
+        return False
+    except (requests.exceptions.Timeout, requests.exceptions.ReadTimeout) as timeout_err:
+        # Zaman aşımı: sunucu büyük ihtimalle yüklemeyi arka planda tamamladı.
+        # Kaydı "başarısız" işaretleme — bir sonraki taramada sunucu kontrolünde
+        # zaten mevcut bulunursa atlanacak; bulunmazsa tekrar denenecek.
+        print(f"[TIMEOUT] {upload_name} — sunucu yanıtı gecikti (muhtemelen yüklendi). Sonraki taramada doğrulanacak.", flush=True)
+        mark_failed_file(file_path, branch_id, "timeout")
         return False
     except Exception as error:
         print(f"[ERROR] {file_path} işlenirken hata: {error}", flush=True)

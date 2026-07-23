@@ -293,7 +293,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
               </p>
               <Button
                 onClick={() => {
-                  const batContent = `@echo off\r\nREM Watcher'i arka planda penceresiz baslat ve kapanirsa otomatik yeniden dene.\r\nREM Bu .bat kendini gizler ve sonsuz dongude python'u calistir; cikarsa 10sn sonra tekrar baslatir.\r\ncd /d "%~dp0"\r\nif not "%~1"=="loop" (\r\n  start "" /min cmd /c "%~f0" loop\r\n  exit /b\r\n)\r\n:watchloop\r\npythonw.exe "%~dp0watcher.py"\r\ntimeout /t 10 /nobreak >nul\r\ngoto watchloop\r\n`;
+                  const batContent = `@echo off\r\nREM Watcher'i kucultulmus bir pencerede calistirir, cokerse sebebini gosterir ve otomatik yeniden baslatir.\r\ncd /d "%~dp0"\r\nif not "%~1"=="loop" (\r\n  start "PoliceVeri Watcher" /min cmd /c "%~f0" loop\r\n  exit /b\r\n)\r\n:watchloop\r\necho ============================================================\r\necho  PoliceVeri Watcher baslatiliyor - %date% %time%\r\necho ============================================================\r\npython "%~dp0watcher.py"\r\necho.\r\necho [WATCHER DURDU] Cikis kodu: %errorlevel% - %date% %time%\r\necho 10 saniye icinde otomatik yeniden baslatilacak...\r\ntimeout /t 10 /nobreak >nul\r\ngoto watchloop\r\n`;
                   const blob = new Blob([batContent], { type: 'text/plain' });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement('a');

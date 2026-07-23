@@ -140,29 +140,13 @@ export default function WatcherSetup() {
     setSyncLoading(true);
     setSyncResult(null);
     try {
-      const res = await base44.functions.invoke('syncFolderWithDatabase', {});
-      setSyncResult(res.data);
-      if (res.data.success) {
-        toast.success(`Senkronizasyon tamamlandı: ${res.data.removed} kayıt silindi`);
-      }
-    } catch (e) {
-      toast.error('Senkronizasyon başarısız: ' + e.message);
-    } finally {
-      setSyncLoading(false);
-    }
-  };
-
-  const handleOrphanCleanup = async () => {
-    setSyncLoading(true);
-    setSyncResult(null);
-    try {
       const res = await base44.functions.invoke('reverseSyncOrphanFiles', {});
       setSyncResult(res.data);
       if (res.data.success) {
-        toast.success(`Orphan temizleme: ${res.data.deleted}/${res.data.orphan_count} silindi`);
+        toast.success(`Karşılaştırma tamamlandı: ${res.data.deleted}/${res.data.orphan_count} kayıt silindi`);
       }
     } catch (e) {
-      toast.error('Orphan temizleme başarısız: ' + e.message);
+      toast.error('Karşılaştırma başarısız: ' + e.message);
     } finally {
       setSyncLoading(false);
     }
@@ -352,7 +336,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Sistemde olan ama klasörde olmayan dosyaları kontrol edin. Silinmiş dosyaların kayıtlarını otomatik temizleyebilirsiniz.
+            Watcher'ın diskten raporladığı listeyle sunucudaki kayıtları karşılaştırır. Diskte olmayan (yetim) kayıtları otomatik temizler. Doğru sonuç için watcher'ın en az bir kez başlangıç taramasını tamamlamış olması gerekir.
           </p>
           <div className="flex gap-2">
             <Button 
@@ -363,30 +347,12 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
               {syncLoading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Senkronize Ediliyor...
+                  Karşılaştırılıyor...
                 </>
               ) : (
                 <>
                   <RefreshCw className="w-4 h-4" />
-                  Senkronizasyonu Başlat
-                </>
-              )}
-            </Button>
-            <Button 
-              onClick={handleOrphanCleanup} 
-              disabled={syncLoading}
-              variant="outline"
-              className="gap-2"
-            >
-              {syncLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Temizleniyor...
-                </>
-              ) : (
-                <>
-                  <Loader2 className="w-4 h-4" />
-                  Orphan'ları Sil
+                  Sunucu-Disk Karşılaştır ve Temizle
                 </>
               )}
             </Button>

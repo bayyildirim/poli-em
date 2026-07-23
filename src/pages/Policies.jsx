@@ -869,32 +869,42 @@ export default function Policies() {
         else if (up !== filterUploader.toLowerCase()) return false;
       }
       if (filterAudit === 'suspicious_zeyil' && !suspiciousZeyilIds.has(r.id)) return false;
-      // Yıl/Ay filtreleri HER ZAMAN tanzim tarihine göre çalışır
+      // Yıl/Ay filtreleri tanzim tarihine göre çalışır; henüz çıkarılmamışsa (bekleyen kayıtlar)
+      // eklenme tarihine düşülür — böylece yeni eklenen "Bekliyor" kayıtlar listeden kaybolmaz
       if (filterYear !== 'all' || filterMonth !== 'all') {
         const data = r.extracted_data || {};
         const tanzimStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || '';
-        if (!tanzimStr) return false;
+        let tYear = null, tMonth = null;
         const tanzimMatch = String(tanzimStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
-        if (!tanzimMatch) return false;
-        const tYear = parseInt(tanzimMatch[1]);
-        const tMonth = parseInt(tanzimMatch[2]) - 1;
+        if (tanzimMatch) {
+          tYear = parseInt(tanzimMatch[1]);
+          tMonth = parseInt(tanzimMatch[2]) - 1;
+        } else if (r.created_date) {
+          const cd = new Date(r.created_date);
+          if (!isNaN(cd.getTime())) { tYear = cd.getFullYear(); tMonth = cd.getMonth(); }
+        }
+        if (tYear === null) return false;
         if (filterYear !== 'all' && tYear !== Number(filterYear)) return false;
         if (filterMonth !== 'all' && tMonth !== Number(filterMonth)) return false;
       }
-      // Tarih aralığı filtresi dateField'e göre çalışır
+      // Tarih aralığı filtresi dateField'e göre çalışır; tanzim tarihi henüz çıkarılmamışsa
+      // (bekleyen kayıtlar) eklenme tarihine düşülür — filtreden kaybolmasın
       if (filterStartDate || filterEndDate) {
         let d = null;
+        let useIstanbulFormat = filterDateField !== 'tanzim';
         if (filterDateField === 'tanzim') {
           const data = r.extracted_data || {};
           const dateStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || '';
           if (dateStr) { const parsed = new Date(dateStr); if (!isNaN(parsed.getTime())) d = parsed; }
-        } else {
+        }
+        if (!d) {
           d = r.created_date ? new Date(r.created_date) : null;
+          useIstanbulFormat = true;
         }
         if (!d) return false;
-        const localDateStr = filterDateField === 'tanzim'
-          ? d.toISOString().split('T')[0]
-          : d.toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+        const localDateStr = useIstanbulFormat
+          ? d.toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' })
+          : d.toISOString().split('T')[0];
         if (filterStartDate && localDateStr < filterStartDate) return false;
         if (filterEndDate && localDateStr > filterEndDate) return false;
       }

@@ -10,14 +10,19 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
-    const settings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_script_content' });
+    const settings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_script_url' });
     const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_version' });
-    const script = settings[0]?.value;
+    const scriptUrl = settings[0]?.value;
     const version = versionSettings[0]?.value;
 
-    if (!script || !version) {
+    if (!scriptUrl || !version) {
       return Response.json({ error: 'Watcher update is not published yet' }, { status: 404 });
     }
+    const scriptResponse = await fetch(scriptUrl);
+    if (!scriptResponse.ok) {
+      return Response.json({ error: 'Watcher update file could not be loaded' }, { status: 502 });
+    }
+    const script = await scriptResponse.text();
 
     return new Response(script.replaceAll('__WATCHER_VERSION__', version), {
       headers: {

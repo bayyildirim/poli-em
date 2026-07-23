@@ -56,6 +56,12 @@ export default function WatcherSetup() {
   const [syncResult, setSyncResult] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
 
+  const publishWatcherScript = async (scriptContent = getWatcherScriptContent()) => {
+    const file = new File([scriptContent], 'watcher.py', { type: 'text/x-python' });
+    const upload = await base44.integrations.Core.UploadFile({ file });
+    return base44.functions.invoke('updateWatcherVersionIfChanged', { script_url: upload.file_url });
+  };
+
   useEffect(() => {
     let mounted = true;
     base44.auth.me().then(u => { if (mounted) setIsAdmin(u?.role === 'admin'); }).catch(() => {});
@@ -64,9 +70,7 @@ export default function WatcherSetup() {
 
   useEffect(() => {
     if (!isAdmin) return;
-    base44.functions.invoke('updateWatcherVersionIfChanged', {
-      script_content: getWatcherScriptContent()
-    }).then((res) => {
+    publishWatcherScript().then((res) => {
       const version = res.data?.new_version || res.data?.current_version;
       if (version) setWatcherVersion(version);
     }).catch(() => {});
@@ -106,9 +110,7 @@ export default function WatcherSetup() {
     // 2) Backend'e gönderip hash değişmişse versiyonu otomatik artır
     let version = watcherVersion;
     try {
-      const res = await base44.functions.invoke('updateWatcherVersionIfChanged', {
-        script_content: text
-      });
+      const res = await publishWatcherScript(text);
       const result = res.data;
       if (result.version_updated) {
         version = result.new_version;

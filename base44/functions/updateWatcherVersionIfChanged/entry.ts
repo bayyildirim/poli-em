@@ -15,10 +15,17 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const scriptContent = body.script_content;
-    
-    if (!scriptContent) {
-      return Response.json({ error: 'script_content gerekli' }, { status: 400 });
+    const scriptUrl = body.script_url;
+    if (!scriptUrl) {
+      return Response.json({ error: 'script_url gerekli' }, { status: 400 });
+    }
+    const scriptResponse = await fetch(scriptUrl);
+    if (!scriptResponse.ok) {
+      return Response.json({ error: 'Watcher dosyası indirilemedi' }, { status: 400 });
+    }
+    const scriptContent = await scriptResponse.text();
+    if (!scriptContent.startsWith('#!/usr/bin/env python3')) {
+      return Response.json({ error: 'Geçersiz watcher dosyası' }, { status: 400 });
     }
 
     // Mevcut hash'i AppSettings'ten al
@@ -31,14 +38,14 @@ Deno.serve(async (req) => {
     // Yeni hash'i hesapla
     const newHash = computeHash(scriptContent);
 
-    // Watcher'ların indireceği güncel scripti yayınla.
-    const contentSettings = await base44.asServiceRole.entities.AppSettings.filter({
-      key: 'watcher_script_content'
+    // Büyük script içeriğini ayar alanında tutmak yerine yüklenen dosyanın bağlantısını yayınla.
+    const urlSettings = await base44.asServiceRole.entities.AppSettings.filter({
+      key: 'watcher_script_url'
     });
-    if (contentSettings[0]) {
-      await base44.asServiceRole.entities.AppSettings.update(contentSettings[0].id, { value: scriptContent });
+    if (urlSettings[0]) {
+      await base44.asServiceRole.entities.AppSettings.update(urlSettings[0].id, { value: scriptUrl });
     } else {
-      await base44.asServiceRole.entities.AppSettings.create({ key: 'watcher_script_content', value: scriptContent });
+      await base44.asServiceRole.entities.AppSettings.create({ key: 'watcher_script_url', value: scriptUrl });
     }
 
     // Mevcut version'u al

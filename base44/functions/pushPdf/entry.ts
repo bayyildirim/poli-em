@@ -1,3 +1,4 @@
+// pushPdf: Watcher'dan gelen PDF'leri PolicyRecord olarak kaydeder
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 
 const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];

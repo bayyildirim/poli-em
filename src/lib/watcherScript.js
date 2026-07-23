@@ -498,7 +498,7 @@ def check_for_update():
 
         current_path = Path(__file__).resolve()
         update_path = current_path.with_suffix(".py.new")
-        with open(update_path, "w", encoding="utf-8", newline="\n") as update_file:
+        with open(update_path, "w", encoding="utf-8", newline="\\n") as update_file:
             update_file.write(script_content)
         # Dosyayı çalıştırmadan önce sözdizimini doğrula. Eksik veya bozuk güncelleme
         # mevcut watcher dosyasının üzerine asla yazılmaz.

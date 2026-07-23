@@ -291,7 +291,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
               </p>
               <Button
                 onClick={() => {
-                  const batContent = `@echo off\r\nREM Watcher'i arka planda penceresiz baslat\r\ncd /d "%~dp0"\r\nstart "" /B pythonw watcher.py\r\nexit\r\n`;
+                  const batContent = `@echo off\r\nREM Watcher'i arka planda penceresiz baslat ve kapanirsa yeniden dene\r\ncd /d "%~dp0"\r\nstart "" /B powershell -NoProfile -WindowStyle Hidden -Command "while ($true) { & pythonw.exe '%~dp0watcher.py'; Start-Sleep -Seconds 10 }"\r\nexit\r\n`;
                   const blob = new Blob([batContent], { type: 'text/plain' });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement('a');
@@ -336,7 +336,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
                 </Button>
               </div>
               <p className="text-[11px] text-blue-700 mt-1">
-                Durdurmak için: Görev Yöneticisi → Detaylar → <code className="bg-blue-100 px-1 rounded">pythonw.exe</code> → Görevi sonlandır
+                Durdurmak için: Görev Yöneticisi → Detaylar → <code className="bg-blue-100 px-1 rounded">powershell.exe</code> → Görevi sonlandır
               </p>
             </div>
           </Step>

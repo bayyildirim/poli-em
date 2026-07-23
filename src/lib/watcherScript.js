@@ -505,8 +505,8 @@ def check_for_update():
         py_compile.compile(str(update_path), doraise=True)
         os.replace(update_path, current_path)
         print(f"[UPDATE] Watcher güncellendi: {WATCHER_VERSION} → {latest_version}", flush=True)
-        print("[UPDATE] Yeni sürümle yeniden başlatılıyor...", flush=True)
-        os.execv(sys.executable, [sys.executable, str(current_path), *sys.argv[1:]])
+        print("[UPDATE] Güncel sürüm bir sonraki otomatik veya Windows başlangıcında çalışacak; mevcut izleme kesintisiz devam ediyor.", flush=True)
+        return True
     except Exception as error:
         print(f"[UPDATE] Güncelleme kontrolü başarısız: {error}", flush=True)
     return False

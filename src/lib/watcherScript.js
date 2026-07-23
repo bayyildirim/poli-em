@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.07.23-41'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.23-42'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -116,16 +116,19 @@ def normalize_filename(name):
 
 
 def norm_match_name(name):
-    """Sunucu-disk orphan karşılaştırması için TEK YÖNLÜ normalizasyon.
+    """Sunucu-disk orphan karşılaştırması için AGRESİF normalizasyon.
     reportDiskFiles fonksiyonundaki normName ile birebir aynı olmalı:
-    Türkçe İ/I/ı → i, fazla/baştaki/sondaki boşlukları tek boşluğa indir, küçük harf."""
+    - Türkçe İ/I/ı → i, küçük harf
+    - .PDF/.pdf ve fazla noktalar (tss..pdf) temizlenir
+    - Baştaki TÜM sıra numarası blokları (20-07a---, 282-24-05n--- gibi) tekrar tekrar atılır
+    - Kalan tüm tire ve boşluk grupları tek boşluğa indirilir (20-07A--- ≡ 20-07A- ≡ 07A )"""
     s = str(name or '').replace('İ', 'i').replace('I', 'i').replace('ı', 'i').lower()
     s = re.sub(r'\\.+pdf$', '', s)  # "tss..pdf" gibi fazla noktaları da temizle
-    # Baştaki sıra numarası ön-ekini kaldır (örn "041e-", "008y-", "12-").
-    # Diskte dosyalar yeniden numaralandırıldığında (041E → 083E) aynı poliçe
-    # farklı isim sanılıp hem orphan hem eksik listesine düşüyordu.
-    s = re.sub(r'^\\s*\\d{1,4}[a-zçğıöşü]?\\s*-\\s*', '', s)
-    s = re.sub(r'\\s+', ' ', s).strip()
+    prev = None
+    while prev != s:
+        prev = s
+        s = re.sub(r'^\\s*\\d{1,4}[a-zçğıöşü]?\\s*[-–—]+\\s*', '', s)
+    s = re.sub(r'[-–—\\s]+', ' ', s).strip()
     return s
 
 

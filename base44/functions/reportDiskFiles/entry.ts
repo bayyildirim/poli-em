@@ -20,25 +20,25 @@ Deno.serve(async (req) => {
 
     console.log(`[REPORT-DISK] Watcher'dan ${diskFiles.length} dosya raporu alındı`);
 
-    // Tek yönlü, simetrik normalizasyon. Diskteki dosya adı ile DB kaydı arasında
-    // sık görülen 3 uyuşmazlığı ortadan kaldırır:
+    // Agresif, simetrik normalizasyon. Diskteki dosya adı ile DB kaydı arasında
+    // sık görülen uyuşmazlıkları ortadan kaldırır:
     //  1) Türkçe İ/I/ı harf farkları → hepsi 'i'
-    //  2) Fazla/baştaki/sondaki boşluklar → tek boşluğa indir (çift boşluklu adlar var)
-    //  3) Uzantı harf düzeni (.PDF/.pdf) → toLowerCase ile eşitlenir
-    // İki-yönlü upper/lower varyasyon üretmiyoruz — toUpperCase()'in noktalı İ üretmesi
-    // asimetriye ve diskteki dosyaların yanlışlıkla orphan sanılmasına yol açıyordu.
-    const normName = (s) => String(s || '')
-      .replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i')
-      .toLowerCase()
-      .replace(/\.+pdf$/i, '')
-      // Uzantı öncesi fazladan noktaları da temizle (örn "tss..pdf" → "tss")
-      // Baştaki sıra numarası ön-ekini kaldır (örn "041e-", "008y-", "12-").
-      // Diskte dosyalar yeniden numaralandırıldığında (041E → 083E) aynı poliçe
-      // farklı isim sanılıp hem orphan hem eksik listesine düşüyordu. Ön-eki atarak
-      // isim gövdesiyle eşleştiriyoruz.
-      .replace(/^\s*\d{1,4}[a-zçğıöşü]?\s*-\s*/i, '')
-      .replace(/\s+/g, ' ')
-      .trim();
+    //  2) Uzantı harf düzeni (.PDF/.pdf) ve fazla noktalar (tss..pdf) → temizlenir
+    //  3) Baştaki tüm sıra numarası blokları → atılır. Diskte dosyalar yeniden
+    //     numaralandırıldığında (örn "20-07A---" → "21-07A---", hatta "282-24-05N---")
+    //     aynı poliçe farklı isim sanılıp hem orphan hem eksik listesine düşüyordu.
+    //     Birden fazla baştaki numara bloğu olabilir; hepsini tekrar tekrar atıyoruz.
+    //  4) Kalan tüm tire (-, --, ---) ve boşluk grupları tek boşluğa indirilir; böylece
+    //     "20-07A---VAHİT" ile "20-07A-VAHİT" veya "07A VAHİT" birebir eşleşir.
+    const normName = (s) => {
+      let v = String(s || '')
+        .replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i')
+        .toLowerCase()
+        .replace(/\.+pdf$/i, '');
+      let prev;
+      do { prev = v; v = v.replace(/^\s*\d{1,4}[a-zçğıöşü]?\s*[-–—]+\s*/i, ''); } while (v !== prev);
+      return v.replace(/[-–—\s]+/g, ' ').trim();
+    };
 
     const nameVariants = (s) => {
       const v = normName(s);

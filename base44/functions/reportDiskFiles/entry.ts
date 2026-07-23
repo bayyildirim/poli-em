@@ -26,10 +26,19 @@ Deno.serve(async (req) => {
       .replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i')
       .toLowerCase();
 
-    // Disk dosya adlarını normalize et
-    const diskNorm = new Set(
-      diskFiles.map(f => normName(f.name)).filter(Boolean)
-    );
+    // Watcher, dosyaları sunucuya to_upper_pdf_name() ile (büyük harfe çevrilmiş)
+    // raporluyor ama DB'deki kayıt farklı harf düzeninde olabilir. Bu yüzden hem
+    // normal hem de büyük-harf varyasyonunu üretip her ikisiyle de eşleştiriyoruz —
+    // watcher'ın kendi orphan taramasıyla aynı sonucu verir.
+    const nameVariants = (s) => {
+      const raw = String(s || '').trim();
+      const upper = raw.replace(/i/g, 'I').replace(/ı/g, 'I').toUpperCase();
+      return [normName(raw), normName(upper)].filter(Boolean);
+    };
+
+    // Disk dosya adlarını tüm varyasyonlarıyla normalize et
+    const diskNorm = new Set();
+    diskFiles.forEach(f => nameVariants(f.name).forEach(v => diskNorm.add(v)));
 
     // SADECE bu watcher'ın raporladığı şubelerin kayıtlarını çek
     // (Tüm DB'yi çekmek hem 500/timeout'a yol açıyordu hem de izlenmeyen
@@ -51,10 +60,11 @@ Deno.serve(async (req) => {
     }
     console.log(`[REPORT-DISK] ${branchIds.length} şubede ${allRecords.length} kayıt`);
 
-    // Sunucuda olup diskte olmayanları bul
+    // Sunucuda olup diskte olmayanları bul — kaydın adını da tüm
+    // varyasyonlarıyla kontrol et (hiçbir varyasyon diskte yoksa orphan'dır)
     const orphans = allRecords.filter(r => {
       if (!r.file_name) return false;
-      return !diskNorm.has(normName(r.file_name));
+      return !nameVariants(r.file_name).some(v => diskNorm.has(v));
     });
 
     console.log(`[REPORT-DISK] ${orphans.length} orphan kayıt bulundu (sunucuda var, diskte yok)`);
@@ -63,12 +73,11 @@ Deno.serve(async (req) => {
     });
 
     // Tersi: diskte olup sunucuda olmayanlar (gerçek eksikler)
-    const serverNorm = new Set(
-      allRecords.filter(r => r.file_name).map(r => normName(r.file_name))
-    );
+    const serverNorm = new Set();
+    allRecords.filter(r => r.file_name).forEach(r => nameVariants(r.file_name).forEach(v => serverNorm.add(v)));
     const missingOnServer = diskFiles.filter(f => {
-      const n = normName(f.name);
-      return n && !serverNorm.has(n);
+      const vs = nameVariants(f.name);
+      return vs.length > 0 && !vs.some(v => serverNorm.has(v));
     });
     console.log(`[REPORT-DISK] ${missingOnServer.length} dosya diskte var ama sunucuda YOK (gerçek eksikler)`);
     missingOnServer.slice(0, 50).forEach(f => {

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.07.23-47'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.23-52'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -714,28 +714,31 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
         folder_label = f" 📁 {folder_display}"
         print(f"[UPLOAD]{progress_label} {upload_name}{branch_label}{folder_label}", flush=True)
 
-        with open(file_path, "rb") as file_handle:
-            throttle_upload_request()
-            response = requests.post(
-                PUSH_URL,
-                data={"branch_id": branch_id, "folder_path": folder},
-                files={"file": (upload_name, file_handle, "application/pdf")},
-                headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                timeout=180,
-            )
-
-        # Ana adres platform hatası verirse (fonksiyon başlatılamadı vb.) yedek adresi dene
-        if response.status_code in (500, 502, 503, 504):
-            print(f"[FALLBACK] {upload_name} ana adres {response.status_code} verdi, yedek adres deneniyor...", flush=True)
+        # Fonksiyon cold-start (soğuk başlangıç) sırasında ilk isteğe 502/503/504 dönebilir.
+        # Hemen pes etmek yerine ana ve yedek adresi dönüşümlü olarak, artan beklemelerle
+        # birkaç kez dene. İlk 502 fonksiyonu uyandırır, sonraki deneme başarılı olur.
+        endpoints = [PUSH_URL, PUSH_FALLBACK_URL]
+        # 5 deneme: ana, yedek, ana, yedek, ana — aralarda 2/5/10/20 sn bekleme
+        gateway_backoffs = [2, 5, 10, 20]
+        response = None
+        for gw_attempt in range(5):
+            target_url = endpoints[gw_attempt % 2]
             with open(file_path, "rb") as file_handle:
                 throttle_upload_request()
                 response = requests.post(
-                    PUSH_FALLBACK_URL,
+                    target_url,
                     data={"branch_id": branch_id, "folder_path": folder},
                     files={"file": (upload_name, file_handle, "application/pdf")},
                     headers={"X-Watcher-Token": CONFIG["agent_token"]},
                     timeout=180,
                 )
+            if response.status_code not in (500, 502, 503, 504):
+                break
+            if gw_attempt < len(gateway_backoffs):
+                wait_s = gateway_backoffs[gw_attempt]
+                which = "yedek" if (gw_attempt % 2 == 0) else "ana"
+                print(f"[GATEWAY] {upload_name} {response.status_code} verdi, {wait_s}s sonra {which} adres denenecek... ({gw_attempt + 1}/5)", flush=True)
+                time.sleep(wait_s)
 
         if response.status_code == 200:
             print(f"[OK] {upload_name}{branch_label}{folder_label} başarıyla yüklendi", flush=True)

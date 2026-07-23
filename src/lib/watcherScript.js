@@ -204,6 +204,17 @@ def clear_failed_file(file_path):
         save_failed_queue(queue)
 
 
+def warm_up_push_endpoints():
+    """Yükleme fonksiyonlarını önceden uyandırır — ilk gerçek dosya isteği
+    soğuk başlangıç (502) yaşamasın diye. Yanıt kodu önemli değil (401 bile
+    fonksiyonun uyandığını gösterir)."""
+    for url in (PUSH_URL, PUSH_FALLBACK_URL):
+        try:
+            requests.get(url, timeout=15)
+        except Exception:
+            pass
+
+
 def throttle_upload_request():
     global _last_request_at
     with _request_lock:
@@ -488,6 +499,8 @@ def run_heartbeat_loop(watcher_id, watched_folders, stop_event):
     while not stop_event.is_set():
         try:
             send_heartbeat(watcher_id, len(watched_folders), None)
+            # Yükleme fonksiyonlarını sıcak tut — yeni dosya geldiğinde 502 yaşanmasın
+            warm_up_push_endpoints()
         except Exception as err:
             print(f"[WARN] Heartbeat döngüsü hatası: {err}", flush=True)
         if stop_event.wait(HEARTBEAT_INTERVAL_SECONDS):
@@ -1447,6 +1460,10 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         pending_upload_total += 1
 
     set_upload_progress(pending_upload_total, 0)
+
+    if pending_upload_total > 0:
+        print(f"[WARM-UP] Yükleme fonksiyonları uyandırılıyor ({pending_upload_total} dosya yüklenecek)...", flush=True)
+        warm_up_push_endpoints()
 
     unsynced_files = []
 

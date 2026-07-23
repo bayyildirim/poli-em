@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.07.23-28'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.23-40'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -120,6 +120,11 @@ def norm_match_name(name):
     reportDiskFiles fonksiyonundaki normName ile birebir aynı olmalı:
     Türkçe İ/I/ı → i, fazla/baştaki/sondaki boşlukları tek boşluğa indir, küçük harf."""
     s = str(name or '').replace('İ', 'i').replace('I', 'i').replace('ı', 'i').lower()
+    s = re.sub(r'\\.pdf$', '', s)
+    # Baştaki sıra numarası ön-ekini kaldır (örn "041e-", "008y-", "12-").
+    # Diskte dosyalar yeniden numaralandırıldığında (041E → 083E) aynı poliçe
+    # farklı isim sanılıp hem orphan hem eksik listesine düşüyordu.
+    s = re.sub(r'^\\s*\\d{1,4}[a-zçğıöşü]?\\s*-\\s*', '', s)
     s = re.sub(r'\\s+', ' ', s).strip()
     return s
 

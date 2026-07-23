@@ -30,6 +30,12 @@ Deno.serve(async (req) => {
     const normName = (s) => String(s || '')
       .replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i')
       .toLowerCase()
+      .replace(/\.pdf$/i, '')
+      // Baştaki sıra numarası ön-ekini kaldır (örn "041e-", "008y-", "12-").
+      // Diskte dosyalar yeniden numaralandırıldığında (041E → 083E) aynı poliçe
+      // farklı isim sanılıp hem orphan hem eksik listesine düşüyordu. Ön-eki atarak
+      // isim gövdesiyle eşleştiriyoruz.
+      .replace(/^\s*\d{1,4}[a-zçğıöşü]?\s*-\s*/i, '')
       .replace(/\s+/g, ' ')
       .trim();
 

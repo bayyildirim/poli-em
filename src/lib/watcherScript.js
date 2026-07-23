@@ -1289,7 +1289,12 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     cached_count = 0
     for pdf in all_pdfs:
         resolved_path = str(pdf.resolve())
-        signature = get_file_signature(str(pdf))
+        try:
+            signature = get_file_signature(str(pdf))
+        except (FileNotFoundError, OSError) as _sig_err:
+            # Bulut sürücü (Google Drive/Yandex) dosyayı tarama sırasında geçici kaldırmış olabilir — atla, çökme
+            print(f"[SKIP] Dosya erişilemedi, atlanıyor: {os.path.basename(str(pdf))} ({_sig_err})", flush=True)
+            continue
         upload_name = to_upper_pdf_name(str(pdf))
         key = normalize_filename(upload_name)
         if updated_cache.get(resolved_path) == signature:
@@ -1398,7 +1403,11 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
     for pdf in all_pdfs:
         resolved_path = str(pdf.resolve())
-        signature = get_file_signature(str(pdf))
+        try:
+            signature = get_file_signature(str(pdf))
+        except (FileNotFoundError, OSError) as _sig_err:
+            print(f"[SKIP] Dosya erişilemedi, atlanıyor: {os.path.basename(str(pdf))} ({_sig_err})", flush=True)
+            continue
         failed_info = failed_queue.get(resolved_path)
         should_retry_failed = failed_info and (now - int(failed_info.get("last_failed_at", 0)) >= RETRY_INTERVAL_SECONDS)
 
@@ -1567,7 +1576,10 @@ def run_periodic_scan(watched_folders, folder_branch_map, branch_name_map, stop_
         if _periodic_scan_counter % 12 == 0:
             check_for_update()
         print(f"[INFO] Periyodik mini tarama başlatılıyor... (#{_periodic_scan_counter}){' [REVERSE-SYNC]' if should_reverse_sync else ''}", flush=True)
-        scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=should_reverse_sync, verify_cache=should_verify)
+        try:
+            scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=should_reverse_sync, verify_cache=should_verify)
+        except Exception as _pscan_err:
+            print(f"[WARN] Periyodik tarama hata verdi ama watcher devam ediyor: {_pscan_err}", flush=True)
 
 
 def main():
@@ -1695,7 +1707,13 @@ def main():
     watcher_id = _socket.gethostname()
     send_heartbeat(watcher_id, len(watched_folders), None)
 
-    scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=True)
+    try:
+        scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=True)
+    except Exception as _scan_err:
+        # İlk tarama tek bir dosya/erişim hatasıyla çökmesin — logla ve izlemeye devam et
+        import traceback as _tb
+        print(f"[WARN] Başlangıç taraması hata verdi ama watcher devam ediyor: {_scan_err}", flush=True)
+        print(_tb.format_exc(), flush=True)
 
     # Initial scan tamamlandı — event handler'ları aktif et
     # 5 saniye gecikme: filesystem'in henüz tetiklediği geç event'leri de yok say

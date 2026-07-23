@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.07.23-44'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.23-45'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -675,14 +675,6 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
             return False
 
         upload_name = to_upper_pdf_name(file_path)
-        
-        # Son bir kontrol daha yap - belki isim değiştirilirken orijinal isminde/yeni isminde sunucuda zaten vardır
-        existing_check = get_existing_file_names([upload_name, os.path.basename(file_path)])
-        if normalize_filename(upload_name) in existing_check or normalize_filename(os.path.basename(file_path)) in existing_check:
-             print(f"[SKIP] {upload_name} sistemde zaten mevcut, yükleme iptal edildi.", flush=True)
-             clear_failed_file(file_path)
-             return True
-
         folder = str(Path(file_path).parent)
         folder_display = os.path.basename(folder) or folder
         current_index, total_count = increment_upload_progress()

@@ -718,10 +718,10 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
         # Hemen pes etmek yerine ana ve yedek adresi dönüşümlü olarak, artan beklemelerle
         # birkaç kez dene. İlk 502 fonksiyonu uyandırır, sonraki deneme başarılı olur.
         endpoints = [PUSH_URL, PUSH_FALLBACK_URL]
-        # 5 deneme: ana, yedek, ana, yedek, ana — aralarda 2/5/10/20 sn bekleme
-        gateway_backoffs = [2, 5, 10, 20]
+        # 8 deneme: ana/yedek dönüşümlü — aralarda 2/5/10/20/30/45/60 sn bekleme
+        gateway_backoffs = [2, 5, 10, 20, 30, 45, 60]
         response = None
-        for gw_attempt in range(5):
+        for gw_attempt in range(8):
             target_url = endpoints[gw_attempt % 2]
             with open(file_path, "rb") as file_handle:
                 throttle_upload_request()
@@ -737,7 +737,7 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
             if gw_attempt < len(gateway_backoffs):
                 wait_s = gateway_backoffs[gw_attempt]
                 which = "yedek" if (gw_attempt % 2 == 0) else "ana"
-                print(f"[GATEWAY] {upload_name} {response.status_code} verdi, {wait_s}s sonra {which} adres denenecek... ({gw_attempt + 1}/5)", flush=True)
+                print(f"[GATEWAY] {upload_name} {response.status_code} verdi, {wait_s}s sonra {which} adres denenecek... ({gw_attempt + 1}/8)", flush=True)
                 time.sleep(wait_s)
 
         if response.status_code == 200:

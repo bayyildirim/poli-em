@@ -62,6 +62,7 @@ CONFIG = {
 }
 
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
+PUSH_FALLBACK_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV2"
 DELETE_FILE_URL = "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord"
 WATCHER_UPDATE_URL = "https://pdf-pulse-track.base44.app/api/functions/getWatcherUpdate"
 LOG_CHANGE_URL = "https://pdf-pulse-track.base44.app/api/functions/logFileChange"
@@ -722,6 +723,19 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
                 headers={"X-Watcher-Token": CONFIG["agent_token"]},
                 timeout=180,
             )
+
+        # Ana adres platform hatası verirse (fonksiyon başlatılamadı vb.) yedek adresi dene
+        if response.status_code in (500, 502, 503, 504):
+            print(f"[FALLBACK] {upload_name} ana adres {response.status_code} verdi, yedek adres deneniyor...", flush=True)
+            with open(file_path, "rb") as file_handle:
+                throttle_upload_request()
+                response = requests.post(
+                    PUSH_FALLBACK_URL,
+                    data={"branch_id": branch_id, "folder_path": folder},
+                    files={"file": (upload_name, file_handle, "application/pdf")},
+                    headers={"X-Watcher-Token": CONFIG["agent_token"]},
+                    timeout=180,
+                )
 
         if response.status_code == 200:
             print(f"[OK] {upload_name}{branch_label}{folder_label} başarıyla yüklendi", flush=True)

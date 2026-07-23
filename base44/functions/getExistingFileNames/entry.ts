@@ -49,9 +49,10 @@ Deno.serve(async (req) => {
       return Response.json({ existing_file_names: [] });
     }
 
-    // Sunucudaki tüm dosya adlarını BATCH halinde çek (SDK 5000 limiti aşımı için)
+    // ESKİ YAKLAŞIM her çağrıda TÜM DB'yi (10.000 kayıt) yüklüyordu → 502.
+    // YENİ: sadece istenen dosya adlarını doğrudan file_name ile sorgula.
+    // Yük, DB boyutuyla değil, istenen dosya sayısıyla orantılı olur.
     const serverFileNames = new Map(); // normalized -> uppercase
-    const BATCH = 5000;
 
     const addRecords = (records) => {
       for (const record of (records || [])) {
@@ -60,7 +61,6 @@ Deno.serve(async (req) => {
           if (!serverFileNames.has(norm)) {
             serverFileNames.set(norm, toUpperCaseName(record.file_name));
           }
-          
           const upperNorm = normalizeFilename(toUpperCaseName(record.file_name));
           if (!serverFileNames.has(upperNorm)) {
             serverFileNames.set(upperNorm, toUpperCaseName(record.file_name));
@@ -69,48 +69,25 @@ Deno.serve(async (req) => {
       }
     };
 
-    // Strategy proven in loadAllPolicyRecords: newest-first + oldest-first + middle-range
-    const newestFirst = await withRetry(() =>
-      branchId
-        ? base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, '-created_date', BATCH)
-        : base44.asServiceRole.entities.PolicyRecord.list('-created_date', BATCH)
-    );
-    addRecords(newestFirst);
+    // İstenen adları hem orijinal hem UPPERCASE varyasyonuyla topla (watcher iki türlü gönderebilir)
+    const queryNames = [...new Set(
+      fileNames.flatMap((name) => [String(name || '').trim(), toUpperCaseName(name)]).filter(Boolean)
+    )];
 
-    // Sadece newest 5000 yetmiyorsa oldest çekiyoruz (DB > 5000 ise)
-    if (newestFirst.length === BATCH) {
-      await wait(500);
-      const oldestFirst = await withRetry(() =>
-        branchId
-          ? base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, 'created_date', BATCH)
-          : base44.asServiceRole.entities.PolicyRecord.list('created_date', BATCH)
+    // $in sorgusunu makul chunk'lara böl (çok uzun sorgu backend'i zorlayabilir)
+    const CHUNK = 200;
+    for (let i = 0; i < queryNames.length; i += CHUNK) {
+      const chunk = queryNames.slice(i, i + CHUNK);
+      const filter = { file_name: { $in: chunk } };
+      if (branchId) filter.branch_id = branchId;
+      const matched = await withRetry(() =>
+        base44.asServiceRole.entities.PolicyRecord.filter(filter, '-created_date', CHUNK * 3)
       );
-      addRecords(oldestFirst);
-
-      // Middle range: sadece newest + oldest birleşimi tüm DB'yi kapsamıyorsa gerekli
-      // (yani toplam kayıt > 10000 ise) — 5682 kayıt için bu adım gereksiz, atla
-      const totalUnique = serverFileNames.size;
-      if (totalUnique >= BATCH * 2 - 100) {
-        const newestBatchOldestDate = newestFirst[newestFirst.length - 1]?.created_date;
-        const oldestBatchNewestDate = oldestFirst[oldestFirst.length - 1]?.created_date;
-        if (newestBatchOldestDate && oldestBatchNewestDate && oldestBatchNewestDate < newestBatchOldestDate) {
-          await wait(500);
-          try {
-            const middleFilter = { created_date: { $gte: oldestBatchNewestDate, $lte: newestBatchOldestDate } };
-            if (branchId) middleFilter.branch_id = branchId;
-            const middleBatch = await withRetry(() =>
-              base44.asServiceRole.entities.PolicyRecord.filter(middleFilter, '-created_date', BATCH)
-            );
-            addRecords(middleBatch);
-            console.log(`[INFO] Middle-range: ${middleBatch.length}`);
-          } catch (e) {
-            console.warn(`[INFO] Middle range failed: ${e.message}`);
-          }
-        }
-      }
+      addRecords(matched);
+      if (i + CHUNK < queryNames.length) await wait(150);
     }
 
-    console.log(`[INFO] Sunucuda toplam ${serverFileNames.size} benzersiz dosya yüklendi`);
+    console.log(`[INFO] ${queryNames.length} isim sorgulandı, ${serverFileNames.size} eşleşme bulundu`);
 
     // İstenen dosya adlarını set üzerinden kontrol et
     const existingOriginal = [];

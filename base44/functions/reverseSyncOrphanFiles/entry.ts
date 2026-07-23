@@ -64,12 +64,19 @@ Deno.serve(async (req) => {
     const seenIds = new Set();
     const allRecords = [];
 
+    const PAGE = 5000;
     for (const b of branches) {
-      const branchRecs = await withRetry(() =>
-        base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: b.id }, '-created_date', 5000)
-      );
-      for (const r of branchRecs) {
-        if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+      let skip = 0;
+      while (true) {
+        const branchRecs = await withRetry(() =>
+          base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: b.id }, '-created_date', PAGE, skip)
+        );
+        for (const r of branchRecs) {
+          if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+        }
+        if (branchRecs.length < PAGE) break;
+        skip += PAGE;
+        await wait(150);
       }
       await wait(200);
     }

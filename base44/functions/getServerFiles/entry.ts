@@ -18,6 +18,25 @@ const withRetry = async (operation, maxAttempts = 4) => {
   throw lastError;
 };
 
+// Bir şubenin TÜM kayıtlarını sayfalama ile çeker (şube 5000'i aşsa bile eksiksiz).
+const fetchAllForBranch = async (base44, branchId) => {
+  const PAGE = 5000;
+  const all = [];
+  let skip = 0;
+  while (true) {
+    const batch = await withRetry(() =>
+      base44.asServiceRole.entities.PolicyRecord.filter(
+        { branch_id: branchId }, '-created_date', PAGE, skip
+      )
+    );
+    all.push(...batch);
+    if (batch.length < PAGE) break;
+    skip += PAGE;
+    await wait(150);
+  }
+  return all;
+};
+
 Deno.serve(async (req) => {
   const agentToken = Deno.env.get('AGENT_SECRET_TOKEN');
   const incoming = req.headers.get('x-watcher-token');
@@ -39,9 +58,7 @@ Deno.serve(async (req) => {
     const records = [];
 
     for (const b of branches) {
-      const branchRecs = await withRetry(() =>
-        base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: b.id }, '-created_date', 5000)
-      );
+      const branchRecs = await fetchAllForBranch(base44, b.id);
       let added = 0;
       for (const r of branchRecs) {
         if (!seen.has(r.id)) { seen.add(r.id); records.push(r); added++; }

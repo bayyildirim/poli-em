@@ -59,12 +59,18 @@ Deno.serve(async (req) => {
 
     const seenIds = new Set();
     const allRecords = [];
+    const PAGE = 5000;
     for (const branchId of branchIds) {
-      const batch = await base44.asServiceRole.entities.PolicyRecord.filter(
-        { branch_id: branchId }, '-created_date', 10000
-      );
-      for (const r of batch) {
-        if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+      let skip = 0;
+      while (true) {
+        const batch = await base44.asServiceRole.entities.PolicyRecord.filter(
+          { branch_id: branchId }, '-created_date', PAGE, skip
+        );
+        for (const r of batch) {
+          if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+        }
+        if (batch.length < PAGE) break;
+        skip += PAGE;
       }
     }
     console.log(`[REPORT-DISK] ${branchIds.length} şubede ${allRecords.length} kayıt`);

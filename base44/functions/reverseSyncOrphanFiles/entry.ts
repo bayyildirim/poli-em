@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
         server_records: 0,
         disk_files: 0,
         details: [],
-        message: 'Orphan listesi boş. Watcher yeni sürümle çalıştırılmalı.'
+        message: 'Orphan listesi boş. Watcher\'ı yeniden başlatın; ilk taramada diski raporlayıp orphan listesini dolduracak, sonra bu butona tekrar basın.'
       });
     }
 

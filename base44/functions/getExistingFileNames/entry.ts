@@ -1,4 +1,10 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+
+// Şube kayıtlarını fonksiyon "sıcak" kaldığı sürece bellek içinde tutar.
+// Watcher aynı şube için ardışık onlarca batch çağırdığında her seferinde
+// tüm veritabanını yeniden çekmek 502'ye yol açıyordu — bu cache onu önler.
+const BRANCH_CACHE = new Map(); // branchId -> { normSet, ts }
+const BRANCH_CACHE_TTL_MS = 90 * 1000; // 90 sn tazelik
 
 // reportDiskFiles içindeki normName ile BİREBİR aynı agresif normalizasyon:
 // - Türkçe İ/I/ı → i, küçük harf
@@ -92,7 +98,15 @@ Deno.serve(async (req) => {
     };
 
     if (branchId) {
-      addRecords(await fetchAllForBranch(base44, branchId));
+      // Önce cache'e bak — taze ise tüm DB'yi yeniden çekme
+      const cached = BRANCH_CACHE.get(branchId);
+      if (cached && (Date.now() - cached.ts) < BRANCH_CACHE_TTL_MS) {
+        for (const norm of cached.normSet) serverNormSet.add(norm);
+        console.log(`[CACHE] Şube ${branchId} cache'ten yüklendi (${cached.normSet.size} isim)`);
+      } else {
+        addRecords(await fetchAllForBranch(base44, branchId));
+        BRANCH_CACHE.set(branchId, { normSet: new Set(serverNormSet), ts: Date.now() });
+      }
     } else {
       const branches = await withRetry(() =>
         base44.asServiceRole.entities.Branch.list(null, 1000)

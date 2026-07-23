@@ -107,13 +107,42 @@ Deno.serve(async (req) => {
       addRecords(noBranch);
     }
 
-    console.log(`[INFO] Sunucuda ${serverNormSet.size} benzersiz normalize edilmiş isim var`);
+    console.log(`[INFO] Sunucuda ${serverNormSet.size} benzersiz normalize edilmiş isim var (şube bazlı)`);
 
     // İstenen dosyaları normalize edip eşleştir; bulunanların ORİJİNAL talebini geri dön
     const resultNames = [];
+    const notFound = [];
     for (const name of fileNames) {
       if (serverNormSet.has(normName(name))) {
         resultNames.push(name);
+      } else {
+        notFound.push(name);
+      }
+    }
+
+    // FALLBACK: Şubede bulunamayan dosyalar sunucuda BAŞKA bir şube altında kayıtlı olabilir
+    // (dosya taşınmış ya da geçmişte farklı klasör eşlemesiyle yüklenmiş). Tüm DB'yi
+    // yüklemeden, sadece bu isimleri file_name alanında upper-case $in ile hedefli sorgula.
+    if (branchId && notFound.length > 0) {
+      const upperNames = [...new Set(notFound.map(n => String(n).trim().toUpperCase()))];
+      const CHUNK = 200;
+      for (let i = 0; i < upperNames.length; i += CHUNK) {
+        const chunk = upperNames.slice(i, i + CHUNK);
+        const matches = await withRetry(() =>
+          base44.asServiceRole.entities.PolicyRecord.filter(
+            { file_name: { $in: chunk } }, '-created_date', 2000
+          )
+        ).catch(() => []);
+        for (const r of matches) {
+          if (r.file_name) serverNormSet.add(normName(r.file_name));
+        }
+        await wait(100);
+      }
+      // Fallback sonrası tekrar eşleştir
+      for (const name of notFound) {
+        if (serverNormSet.has(normName(name))) {
+          resultNames.push(name);
+        }
       }
     }
 

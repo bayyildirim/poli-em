@@ -128,23 +128,16 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
-    // GLOBAL duplikat kontrol — tüm şubelerde aynı dosya adını ara
+    // GLOBAL duplikat kontrol — indexed file_name sorgusu (tüm şubeler).
+    // NOT: Eskiden bulunamayınca şubenin TÜM 5000 kaydını çeken bir fallback vardı;
+    // her yüklemede 2 kez çağrıldığı için fonksiyonu aşırı yükleyip 502'ye sokuyordu.
+    // Dosya adları zaten upper-case saklandığından indexed sorgu yeterli ve doğru.
     const checkDuplicate = async () => {
       const matches = await withRateLimitRetry(
         () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: upperFileName }, null, 10),
         'Duplicate check by file_name'
       );
-      if (matches.length > 0) return matches[0];
-      // Case-insensitive fallback: şube bazlı tarama
-      const branchRecords = await withRateLimitRetry(
-        () => base44.asServiceRole.entities.PolicyRecord.filter({ branch_id: branchId }, null, 5000),
-        'Duplicate check branch records'
-      );
-      return branchRecords.find(r => {
-        const recordNameNorm = normalizeFilename(r.file_name);
-        const recordNameNormUpper = normalizeFilename(toUpperCaseName(r.file_name));
-        return recordNameNorm === normalizedFileName || recordNameNormUpper === normalizeFilename(upperFileName);
-      }) || null;
+      return matches.length > 0 ? matches[0] : null;
     };
 
     let duplicateRecord = await checkDuplicate();

@@ -1319,7 +1319,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         uncached_name_to_paths[key].append(resolved_path)
 
     # Cache'de olmayan dosyaların sunucu kontrolü
-    if uncached_names and not server_unreachable:
+    if uncached_names and not fast_startup and not server_unreachable:
         print(f"[SYNC] {cached_count} dosya cache'de mevcut, {len(uncached_names)} dosyanın sunucu durumu kontrol ediliyor...", flush=True)
         # Şube bazlı grupla: her upload_name'in ilk yolundan şubeyi çöz
         _uncached_pairs = [

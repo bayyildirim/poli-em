@@ -74,7 +74,7 @@ export default function WatcherSetup() {
       const version = res.data?.new_version || res.data?.current_version;
       if (version) setWatcherVersion(version);
     }).catch(() => {});
-  }, [isAdmin]);
+  }, [isAdmin, getWatcherScriptContent]);
 
   // Sürüm artık sabit, localStorage kullanılmıyor
 

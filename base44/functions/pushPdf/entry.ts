@@ -1,56 +1,82 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 
-const MONTHS_TR = ['OCAK','ŞUBAT','MART','NİSAN','MAYIS','HAZİRAN','TEMMUZ','AĞUSTOS','EYLÜL','EKİM','KASIM','ARALIK'];
+const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
 
 // "03-PELİN MART 2026" → "MART", "PELİN 2026" → null
-const extractMonthName = (folderName) => {
+function extractMonthName(folderName: string): string | null {
   if (!folderName) return null;
   const upper = folderName.toLocaleUpperCase('tr-TR');
   for (const m of MONTHS_TR) {
     if (upper.includes(m)) return m;
   }
   return null;
-};
+}
 
-const normalizeFilename = (name) => {
+function normalizeFilename(name: string): string {
   if (!name) return '';
-  // getExistingFileNames ile uyumlu
   return name.trim().replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i').toLowerCase();
-};
+}
 
-const toUpperCaseName = (name) => {
+function toUpperCaseName(name: string): string {
   if (!name) return '';
   return name.trim().toUpperCase();
-};
+}
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
-const isRateLimitError = (error) => {
+function isRateLimitError(error: any): boolean {
   const message = String(error?.response?.data?.message || error?.response?.data?.detail || error?.message || '').toLowerCase();
   return error?.response?.status === 429 || message.includes('rate limit');
-};
+}
 
-const withRateLimitRetry = async (operation, label) => {
-  let lastError;
-
+async function withRateLimitRetry<T>(operation: () => Promise<T>, label: string): Promise<T> {
+  let lastError: any;
   for (let attempt = 0; attempt < 8; attempt++) {
     try {
       return await operation();
     } catch (error) {
       lastError = error;
-
-      if (!isRateLimitError(error) || attempt === 7) {
-        throw error;
-      }
-
+      if (!isRateLimitError(error) || attempt === 7) throw error;
       const delay = 2000 * (attempt + 1);
       console.warn(`${label} rate limit, retrying in ${delay}ms`);
       await wait(delay);
     }
   }
-
   throw lastError;
-};
+}
+
+// folder_path'ten branch ana klasör yolunu çıkar, sadece alt klasör/ay adını sakla
+function computeShortFolderPath(folderPath: string, branchFolderPaths: string[]): string {
+  let shortFolderPath = folderPath;
+  if (folderPath && branchFolderPaths && branchFolderPaths.length > 0) {
+    for (const basePath of branchFolderPaths) {
+      const normalizedBase = basePath.replace(/[/\\]+$/, '').replace(/\\/g, '/');
+      const normalizedFolder = folderPath.replace(/\\/g, '/');
+      if (normalizedFolder.startsWith(normalizedBase + '/') || normalizedFolder.startsWith(normalizedBase + '\\')) {
+        const relative = normalizedFolder.slice(normalizedBase.length + 1);
+        shortFolderPath = relative || folderPath.split(/[/\\]/).filter(Boolean).pop() || folderPath;
+        break;
+      }
+      const baseParts = normalizedBase.split('/').filter(Boolean);
+      const folderParts = normalizedFolder.split('/').filter(Boolean);
+      const baseLastPart = baseParts[baseParts.length - 1]?.toLowerCase();
+      const baseIdx = folderParts.findIndex((p) => p.toLowerCase() === baseLastPart);
+      if (baseIdx >= 0 && baseIdx < folderParts.length - 1) {
+        shortFolderPath = folderParts.slice(baseIdx + 1).join('/');
+        break;
+      }
+    }
+  }
+  if (shortFolderPath.includes('\\') || shortFolderPath.includes('/')) {
+    const parts = shortFolderPath.split(/[/\\]/).filter(Boolean);
+    shortFolderPath = parts[parts.length - 1] || shortFolderPath;
+  }
+  const monthName = extractMonthName(shortFolderPath);
+  if (monthName) shortFolderPath = monthName;
+  return shortFolderPath;
+}
 
 Deno.serve(async (req) => {
   const secretToken = Deno.env.get('AGENT_SECRET_TOKEN');
@@ -80,9 +106,8 @@ Deno.serve(async (req) => {
 
     const contentType = req.headers.get('content-type') || '';
     let branchId = '';
-    let file = null;
+    let file: File | null = null;
     let fileName = '';
-
     let folderPath = '';
 
     if (contentType.includes('multipart/form-data')) {
@@ -100,7 +125,6 @@ Deno.serve(async (req) => {
       folderPath = String(body.folder_path || '').trim();
       fileName = String(body.file_name || '').trim();
       const fileBase64 = body.file_base64;
-
       if (fileBase64 && fileName) {
         const binaryStr = atob(fileBase64);
         const bytes = new Uint8Array(binaryStr.length);
@@ -123,15 +147,11 @@ Deno.serve(async (req) => {
       'Branch lookup'
     );
     const branch = branches[0];
-
     if (!branch) {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
-    // GLOBAL duplikat kontrol — indexed file_name sorgusu (tüm şubeler).
-    // NOT: Eskiden bulunamayınca şubenin TÜM 5000 kaydını çeken bir fallback vardı;
-    // her yüklemede 2 kez çağrıldığı için fonksiyonu aşırı yükleyip 502'ye sokuyordu.
-    // Dosya adları zaten upper-case saklandığından indexed sorgu yeterli ve doğru.
+    // GLOBAL duplikat kontrol — indexed file_name sorgusu (hızlı).
     const checkDuplicate = async () => {
       const matches = await withRateLimitRetry(
         () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: upperFileName }, null, 10),
@@ -140,55 +160,21 @@ Deno.serve(async (req) => {
       return matches.length > 0 ? matches[0] : null;
     };
 
-    let duplicateRecord = await checkDuplicate();
-    let isDuplicate = !!duplicateRecord;
-
-    if (isDuplicate) {
-      // Mevcut kayıtta folder_path boşsa veya tam yolsa güncelle
-      if (folderPath && duplicateRecord) {
-        const existingRecord = duplicateRecord;
-        const currentFP = existingRecord?.folder_path || '';
+    const duplicateRecord = await checkDuplicate();
+    if (duplicateRecord) {
+      // Mevcut kayıtta folder_path tam yol/boşsa ay adına güncelle
+      if (folderPath) {
+        const currentFP = duplicateRecord.folder_path || '';
         const isAlreadyMonth = MONTHS_TR.includes(currentFP.toLocaleUpperCase('tr-TR'));
-        const needsUpdate = existingRecord && !isAlreadyMonth;
-        if (needsUpdate) {
-          // Kısa folder path hesapla
-          let shortFP = folderPath;
-          if (branch.folder_paths && branch.folder_paths.length > 0) {
-            for (const basePath of branch.folder_paths) {
-              const normalizedBase = basePath.replace(/[/\\]+$/, '').replace(/\\/g, '/');
-              const normalizedFolder = folderPath.replace(/\\/g, '/');
-              if (normalizedFolder.startsWith(normalizedBase + '/') || normalizedFolder.startsWith(normalizedBase + '\\')) {
-                const relative = normalizedFolder.slice(normalizedBase.length + 1);
-                shortFP = relative || folderPath.split(/[/\\]/).filter(Boolean).pop() || folderPath;
-                break;
-              }
-              const baseParts = normalizedBase.split('/').filter(Boolean);
-              const folderParts = normalizedFolder.split('/').filter(Boolean);
-              const baseLastPart = baseParts[baseParts.length - 1]?.toLowerCase();
-              const baseIdx = folderParts.findIndex(p => p.toLowerCase() === baseLastPart);
-              if (baseIdx >= 0 && baseIdx < folderParts.length - 1) {
-                shortFP = folderParts.slice(baseIdx + 1).join('/');
-                break;
-              }
-            }
-          }
-          if (shortFP.includes('\\') || shortFP.includes('/')) {
-            const parts = shortFP.split(/[/\\]/).filter(Boolean);
-            shortFP = parts[parts.length - 1] || shortFP;
-          }
-          const monthFP = extractMonthName(shortFP);
-          if (monthFP) shortFP = monthFP;
+        if (!isAlreadyMonth) {
+          const shortFP = computeShortFolderPath(folderPath, branch.folder_paths || []);
           await withRateLimitRetry(
-            () => base44.asServiceRole.entities.PolicyRecord.update(existingRecord.id, { folder_path: shortFP }),
+            () => base44.asServiceRole.entities.PolicyRecord.update(duplicateRecord.id, { folder_path: shortFP }),
             'Update folder_path'
           ).catch(() => {});
         }
       }
-      return Response.json({
-        success: true,
-        skipped: true,
-        message: 'Dosya sistemde zaten mevcut, atlandı.',
-      });
+      return Response.json({ success: true, skipped: true, message: 'Dosya sistemde zaten mevcut, atlandı.' });
     }
 
     const { file_url } = await withRateLimitRetry(
@@ -196,36 +182,7 @@ Deno.serve(async (req) => {
       'File upload'
     );
 
-    // folder_path'ten branch ana klasör yolunu çıkar, sadece alt klasör adını sakla
-    let shortFolderPath = folderPath;
-    if (folderPath && branch.folder_paths && branch.folder_paths.length > 0) {
-      for (const basePath of branch.folder_paths) {
-        const normalizedBase = basePath.replace(/[/\\]+$/, '').replace(/\\/g, '/');
-        const normalizedFolder = folderPath.replace(/\\/g, '/');
-        if (normalizedFolder.startsWith(normalizedBase + '/') || normalizedFolder.startsWith(normalizedBase + '\\')) {
-          const relative = normalizedFolder.slice(normalizedBase.length + 1);
-          shortFolderPath = relative || folderPath.split(/[/\\]/).filter(Boolean).pop() || folderPath;
-          break;
-        }
-        // Aynı son parçayla eşleşme (case insensitive)
-        const baseParts = normalizedBase.split('/').filter(Boolean);
-        const folderParts = normalizedFolder.split('/').filter(Boolean);
-        const baseLastPart = baseParts[baseParts.length - 1]?.toLowerCase();
-        // Branch ana klasörünü folder parçalarında bul
-        const baseIdx = folderParts.findIndex(p => p.toLowerCase() === baseLastPart);
-        if (baseIdx >= 0 && baseIdx < folderParts.length - 1) {
-          shortFolderPath = folderParts.slice(baseIdx + 1).join('/');
-          break;
-        }
-      }
-    }
-    // Eğer hâlâ tam yol gibiyse, son parçayı al
-    if (shortFolderPath.includes('\\') || shortFolderPath.includes('/')) {
-      const parts = shortFolderPath.split(/[/\\]/).filter(Boolean);
-      shortFolderPath = parts[parts.length - 1] || shortFolderPath;
-    }
-    const monthName = extractMonthName(shortFolderPath);
-    if (monthName) shortFolderPath = monthName;
+    const shortFolderPath = computeShortFolderPath(folderPath, branch.folder_paths || []);
 
     // Race condition koruması: yükleme öncesi son bir kez daha kontrol et
     const lastCheck = await checkDuplicate();
@@ -234,7 +191,7 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, skipped: true, message: 'Dosya sistemde zaten mevcut, atlandı.' });
     }
 
-    // Dosya adının başındaki 3 haneli sayıdan sonra gelen harfe göre ekleyeni belirle (örn: 029Y -> Yağız)
+    // Dosya adının başındaki 3 haneli sayıdan sonra gelen harfe göre ekleyeni belirle
     let uploadedBy = 'watcher-agent';
     const creatorMatch = String(fileName).match(/^\d{3}([YAEZ])/i);
     if (creatorMatch) {
@@ -249,7 +206,7 @@ Deno.serve(async (req) => {
       () => base44.asServiceRole.entities.PolicyRecord.create({
         branch_id: branchId,
         branch_name: branch.name,
-        file_name: toUpperCaseName(fileName),
+        file_name: upperFileName,
         folder_path: shortFolderPath,
         file_url,
         extraction_status: 'pending',
@@ -258,21 +215,19 @@ Deno.serve(async (req) => {
       'Policy record create'
     );
 
-    // POST-CREATE GUARD: Eşzamanlı paralel istek başka bir kayıt oluşturduysa, en eski olanı tut, kendi yenimizi sil
+    // POST-CREATE GUARD: paralel istek başka bir kayıt oluşturduysa en eskiyi tut, yenimizi sil
     try {
       const allMatches = await withRateLimitRetry(
         () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: upperFileName, branch_id: branchId }, '-created_date', 10),
         'Post-create duplicate scan'
       );
-      const sameNameRecords = allMatches.filter(r => normalizeFilename(r.file_name) === normalizedFileName);
+      const sameNameRecords = allMatches.filter((r) => normalizeFilename(r.file_name) === normalizedFileName);
       if (sameNameRecords.length > 1) {
-        // En eski kaydı bul ve onu tut
-        const sorted = sameNameRecords.sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
+        const sorted = sameNameRecords.sort((a, b) => new Date(a.created_date).getTime() - new Date(b.created_date).getTime());
         const keeper = sorted[0];
         if (keeper.id !== record.id) {
-          // Bizim kaydımız yeni — sil
           await base44.asServiceRole.entities.PolicyRecord.delete(record.id).catch(() => {});
-          console.log(`[POST-GUARD] ${upperFileName} paralel kayıt tespit edildi, yeni kaydımız (${record.id}) silindi, keeper: ${keeper.id}`);
+          console.log(`[POST-GUARD] ${upperFileName} paralel kayıt, yenimiz (${record.id}) silindi, keeper: ${keeper.id}`);
           return Response.json({ success: true, skipped: true, message: 'Paralel istek nedeniyle atlandı.', record_id: keeper.id });
         }
       }

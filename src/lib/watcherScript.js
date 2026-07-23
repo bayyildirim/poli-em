@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.07.23-42'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.23-44'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -1183,44 +1183,13 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                         print(f"[REVERSE-SYNC] ⛔ ŞUBE KİLİDİ: '{unsafe_names}' şubesinin diskte hiç dosyası yok ama sunucuda kaydı var.", flush=True)
                         print(f"               Bu bir yol/senkronizasyon sorunudur. Bu şube(ler)deki {len(blocked)} kayıt SİLİNMEYECEK.", flush=True)
 
-                    # GÜVENLİK KİLİTLERİ: Klasörler sağlıklı okunduysa onay istemeden sil.
-                    # Okuma sorunu varsa dosyalar "diskte yok" gibi görünür — o durumda ASLA silme.
-                    orphan_ratio = len(orphan_files) / max(len(server_files_with_folders), 1)
-                    MAX_AUTO_DELETE = 40  # Tek taramada bundan fazla orphan = neredeyse kesin sync hatası
-                    if not orphan_files:
-                        print(f"[REVERSE-SYNC] Silinecek güvenli yetim kayıt kalmadı.", flush=True)
-                    elif scan_had_errors or _missing_folder_count > 0:
-                        print(f"[REVERSE-SYNC] ⛔ SİLME İPTAL: Bazı klasörler okunamadı/bulunamadı.", flush=True)
-                        print(f"               Dosyalar diskte olduğu halde 'yok' görünüyor olabilir. Güvenlik için silinmedi.", flush=True)
-                    elif len(orphan_files) > MAX_AUTO_DELETE:
-                        print(f"[REVERSE-SYNC] ⛔ SİLME İPTAL: {len(orphan_files)} yetim kayıt tespit edildi (üst sınır: {MAX_AUTO_DELETE}).", flush=True)
-                        print(f"               Bu kadar çok kaydın aynı anda silinmesi neredeyse her zaman bir senkronizasyon/yol sorunudur.", flush=True)
-                        print(f"               Güvenlik için otomatik silinmedi. Gerçekten silmek istiyorsanız uygulamadan 'Orphan'ları Sil' butonunu kullanın.", flush=True)
-                    elif orphan_ratio > 0.5:
-                        print(f"[REVERSE-SYNC] ⛔ SİLME İPTAL: Sunucudaki dosyaların %{orphan_ratio*100:.0f}'i diskte yok görünüyor!", flush=True)
-                        print(f"               Bu genelde disk/senkronizasyon sorunudur. Güvenlik için silinmedi.", flush=True)
-                    else:
-                        print(f"[REVERSE-SYNC] Klasörler sağlıklı okundu — {len(orphan_files)} yetim kayıt otomatik siliniyor...", flush=True)
-                        deleted_count = 0
-                        for item in orphan_files:
-                            orphan_name = item["name"]
-                            orphan_branch_id = item.get("branch_id", "")
-                            try:
-                                throttle_upload_request()
-                                del_resp = requests.post(
-                                    DELETE_FILE_URL,
-                                    json={"file_name": orphan_name, "branch_id": orphan_branch_id},
-                                    headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                                    timeout=30,
-                                )
-                                if del_resp.status_code == 200 and del_resp.json().get("deleted"):
-                                    print(f"[OK] Sunucudan silindi: {orphan_name}", flush=True)
-                                    deleted_count += 1
-                                else:
-                                    print(f"[INFO] Silinemedi veya bulunamadı: {orphan_name}", flush=True)
-                            except Exception as err:
-                                print(f"[WARN] Silme hatası: {orphan_name} - {err}", flush=True)
-                        print(f"[REVERSE-SYNC] {deleted_count}/{len(orphan_files)} dosya sunucudan silindi.", flush=True)
+                    # OTOMATİK SİLME KALDIRILDI: Watcher artık orphan kayıtları KENDİLİĞİNDEN SİLMEZ.
+                    # Gerçek/geçerli poliçelerin yanlışlıkla silinmesine yol açtığı için (aynı dosya
+                    # hem orphan hem "diskte var" listesine düşebiliyordu), silme yetkisi tamamen
+                    # kullanıcıya bırakıldı. Orphan listesi yalnızca RAPORLANIR; silmek için
+                    # uygulamadaki 'Orphan'ları Sil' butonu kullanılmalıdır.
+                    print(f"[REVERSE-SYNC] ℹ️  {len(orphan_files)} olası yetim kayıt tespit edildi — OTOMATİK SİLİNMEDİ.", flush=True)
+                    print(f"               Bu kayıtlar yalnızca raporlandı. Silmek istiyorsanız uygulamadaki 'Orphan'ları Sil' butonunu kullanın.", flush=True)
                 else:
                     print(f"[REVERSE-SYNC] Tüm sunucu dosyaları diskte mevcut. ✓", flush=True)
 

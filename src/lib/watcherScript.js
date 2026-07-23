@@ -62,6 +62,7 @@ CONFIG = {
 
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"
 DELETE_FILE_URL = "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord"
+WATCHER_UPDATE_URL = "https://pdf-pulse-track.base44.app/api/functions/getWatcherUpdate"
 LOG_CHANGE_URL = "https://pdf-pulse-track.base44.app/api/functions/logFileChange"
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
 GET_SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
@@ -472,6 +473,39 @@ def run_heartbeat_loop(watcher_id, watched_folders, stop_event):
             print(f"[WARN] Heartbeat döngüsü hatası: {err}", flush=True)
         if stop_event.wait(HEARTBEAT_INTERVAL_SECONDS):
             break
+
+
+def check_for_update():
+    """Sunucudaki yeni watcher sürümünü atomik olarak indirir ve işlemi yeniden başlatır."""
+    try:
+        response = requests.get(
+            WATCHER_UPDATE_URL,
+            headers={"X-Watcher-Token": CONFIG["agent_token"]},
+            timeout=60,
+        )
+        if response.status_code == 404:
+            return False
+        response.raise_for_status()
+        latest_version = response.headers.get("X-Watcher-Version", "").strip()
+        if not latest_version or latest_version == WATCHER_VERSION:
+            return False
+
+        script_content = response.text
+        if not script_content.startswith("#!/usr/bin/env python3"):
+            print("[UPDATE] Geçersiz güncelleme içeriği alındı; güncelleme iptal edildi.", flush=True)
+            return False
+
+        current_path = Path(__file__).resolve()
+        update_path = current_path.with_suffix(".py.new")
+        with open(update_path, "w", encoding="utf-8", newline="\n") as update_file:
+            update_file.write(script_content)
+        os.replace(update_path, current_path)
+        print(f"[UPDATE] Watcher güncellendi: {WATCHER_VERSION} → {latest_version}", flush=True)
+        print("[UPDATE] Yeni sürümle yeniden başlatılıyor...", flush=True)
+        os.execv(sys.executable, [sys.executable, str(current_path), *sys.argv[1:]])
+    except Exception as error:
+        print(f"[UPDATE] Güncelleme kontrolü başarısız: {error}", flush=True)
+    return False
 
 
 def load_config():
@@ -1526,6 +1560,8 @@ def run_periodic_scan(watched_folders, folder_branch_map, branch_name_map, stop_
         _periodic_scan_counter += 1
         should_verify = (_periodic_scan_counter % CACHE_VERIFY_EVERY_N_SCANS == 0)
         should_reverse_sync = (_periodic_scan_counter % REVERSE_SYNC_EVERY_N_SCANS == 0)
+        if _periodic_scan_counter % 12 == 0:
+            check_for_update()
         print(f"[INFO] Periyodik mini tarama başlatılıyor... (#{_periodic_scan_counter}){' [REVERSE-SYNC]' if should_reverse_sync else ''}", flush=True)
         scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=should_reverse_sync, verify_cache=should_verify)
 
@@ -1535,6 +1571,9 @@ def main():
     print("PoliçeVeri PDF Watcher - Başlatılıyor", flush=True)
     print(f"Sürüm: {WATCHER_VERSION}", flush=True)
     print("=" * 60, flush=True)
+
+    # Başlangıçta yeni bir sürüm varsa otomatik kur ve yeniden başlat.
+    check_for_update()
 
     config_data = load_config()
     if not config_data:

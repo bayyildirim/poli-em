@@ -62,6 +62,16 @@ export default function WatcherSetup() {
     return () => { mounted = false; };
   }, []);
 
+  useEffect(() => {
+    if (!isAdmin) return;
+    base44.functions.invoke('updateWatcherVersionIfChanged', {
+      script_content: getWatcherScriptContent()
+    }).then((res) => {
+      const version = res.data?.new_version || res.data?.current_version;
+      if (version) setWatcherVersion(version);
+    }).catch(() => {});
+  }, [isAdmin]);
+
   // Sürüm artık sabit, localStorage kullanılmıyor
 
   useEffect(() => {
@@ -235,8 +245,8 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
                 {watcherVersion} indir
               </Button>
               <p className="text-sm text-amber-700 bg-muted/40 border border-amber-200 rounded-lg px-3 py-2">
-                Eski watcher.py dosyasını silin ve bu butondan yeniden indirdiğiniz yeni dosyayı çalıştırın.
-              </p>
+                               Bu sürümü bir kez indirip çalıştırın. Sonraki watcher güncellemeleri otomatik indirilir ve script kendini yeniden başlatır.
+                             </p>
             </div>
           </Step>
 

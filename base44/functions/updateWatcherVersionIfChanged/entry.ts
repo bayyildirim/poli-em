@@ -9,6 +9,11 @@ Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   
   try {
+    const user = await base44.auth.me();
+    if (!user || user.role !== 'admin') {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const body = await req.json().catch(() => ({}));
     const scriptContent = body.script_content;
     
@@ -25,6 +30,16 @@ Deno.serve(async (req) => {
 
     // Yeni hash'i hesapla
     const newHash = computeHash(scriptContent);
+
+    // Watcher'ların indireceği güncel scripti yayınla.
+    const contentSettings = await base44.asServiceRole.entities.AppSettings.filter({
+      key: 'watcher_script_content'
+    });
+    if (contentSettings[0]) {
+      await base44.asServiceRole.entities.AppSettings.update(contentSettings[0].id, { value: scriptContent });
+    } else {
+      await base44.asServiceRole.entities.AppSettings.create({ key: 'watcher_script_content', value: scriptContent });
+    }
 
     // Mevcut version'u al
     const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ 

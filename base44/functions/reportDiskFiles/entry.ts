@@ -20,23 +20,25 @@ Deno.serve(async (req) => {
 
     console.log(`[REPORT-DISK] Watcher'dan ${diskFiles.length} dosya raporu alındı`);
 
-    // Watcher ile AYNI normalizasyon: Türkçe İ/I/ı farklarını da eşitle,
-    // yoksa watcher'ın bulduğu orphan sayısı ile burası uyuşmaz.
-    const normName = (s) => String(s || '').trim()
+    // Tek yönlü, simetrik normalizasyon. Diskteki dosya adı ile DB kaydı arasında
+    // sık görülen 3 uyuşmazlığı ortadan kaldırır:
+    //  1) Türkçe İ/I/ı harf farkları → hepsi 'i'
+    //  2) Fazla/baştaki/sondaki boşluklar → tek boşluğa indir (çift boşluklu adlar var)
+    //  3) Uzantı harf düzeni (.PDF/.pdf) → toLowerCase ile eşitlenir
+    // İki-yönlü upper/lower varyasyon üretmiyoruz — toUpperCase()'in noktalı İ üretmesi
+    // asimetriye ve diskteki dosyaların yanlışlıkla orphan sanılmasına yol açıyordu.
+    const normName = (s) => String(s || '')
       .replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i')
-      .toLowerCase();
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
 
-    // Watcher, dosyaları sunucuya to_upper_pdf_name() ile (büyük harfe çevrilmiş)
-    // raporluyor ama DB'deki kayıt farklı harf düzeninde olabilir. Bu yüzden hem
-    // normal hem de büyük-harf varyasyonunu üretip her ikisiyle de eşleştiriyoruz —
-    // watcher'ın kendi orphan taramasıyla aynı sonucu verir.
     const nameVariants = (s) => {
-      const raw = String(s || '').trim();
-      const upper = raw.replace(/i/g, 'I').replace(/ı/g, 'I').toUpperCase();
-      return [normName(raw), normName(upper)].filter(Boolean);
+      const v = normName(s);
+      return v ? [v] : [];
     };
 
-    // Disk dosya adlarını tüm varyasyonlarıyla normalize et
+    // Disk dosya adlarını normalize et
     const diskNorm = new Set();
     diskFiles.forEach(f => nameVariants(f.name).forEach(v => diskNorm.add(v)));
 

@@ -310,6 +310,31 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
                 <Download className="w-4 h-4" />
                 start_watcher_background.bat indir
               </Button>
+              <div className="pt-2 border-t border-blue-200">
+                <p className="text-sm font-medium text-blue-900">Windows açıldığında otomatik başlat</p>
+                <p className="text-xs text-blue-800 mt-1 mb-2">Bu dosyayı watcher.py ve başlangıç dosyasıyla aynı klasöre koyup bir kez çift tıklayın. Sonraki Windows oturumlarında watcher otomatik başlar.</p>
+                <Button
+                  onClick={() => {
+                    const installContent = `@echo off\r\nset "STARTUP=%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"\r\ncopy /Y "%~dp0start_watcher_background.bat" "%STARTUP%\\PoliçeVeri Watcher.bat" >nul\r\nif errorlevel 1 (\r\n  echo Baslangic kurulumu yapilamadi. Dosyalarin ayni klasorde oldugundan emin olun.\r\n) else (\r\n  echo Watcher Windows baslangicina eklendi.\r\n)\r\npause\r\n`;
+                    const blob = new Blob([installContent], { type: 'text/plain' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'install_watcher_autostart.bat';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    toast.success('Windows başlangıç kurulum dosyası indirildi');
+                  }}
+                  variant="outline"
+                  size="sm"
+                  className="gap-2"
+                >
+                  <Download className="w-4 h-4" />
+                  Windows açılışına ekle
+                </Button>
+              </div>
               <p className="text-[11px] text-blue-700 mt-1">
                 Durdurmak için: Görev Yöneticisi → Detaylar → <code className="bg-blue-100 px-1 rounded">pythonw.exe</code> → Görevi sonlandır
               </p>

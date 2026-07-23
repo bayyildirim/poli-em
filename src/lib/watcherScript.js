@@ -505,7 +505,16 @@ def check_for_update():
         py_compile.compile(str(update_path), doraise=True)
         os.replace(update_path, current_path)
         print(f"[UPDATE] Watcher güncellendi: {WATCHER_VERSION} → {latest_version}", flush=True)
-        print("[UPDATE] Güncel sürüm bir sonraki otomatik veya Windows başlangıcında çalışacak; mevcut izleme kesintisiz devam ediyor.", flush=True)
+        print("[UPDATE] Yeni sürümü etkinleştirmek için watcher kendini yeniden başlatıyor...", flush=True)
+        try:
+            # Çalışan process'i yeni sürümle değiştir. Aynı komut satırıyla (aynı .bat/loop
+            # içinde) yeniden başlar; böylece kullanıcı hiçbir şey yapmadan güncel sürüme geçilir.
+            sys.stdout.flush()
+            os.execv(sys.executable, [sys.executable, str(current_path)])
+        except Exception as restart_err:
+            # execv başarısız olursa (nadir) eski davranışa dön: dosya güncel,
+            # bir sonraki başlangıçta etkinleşir.
+            print(f"[UPDATE] Otomatik yeniden başlatma yapılamadı ({restart_err}); güncel sürüm bir sonraki başlangıçta çalışacak.", flush=True)
         return True
     except Exception as error:
         print(f"[UPDATE] Güncelleme kontrolü başarısız: {error}", flush=True)

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.07.23-46'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.23-47'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -561,17 +561,20 @@ def load_config():
         return None
 
 
-def get_existing_file_names(file_names):
+def get_existing_file_names(file_names, branch_id=None):
     if not file_names:
         return set()
 
     # Sunucuya HAM dosya adlarını gönder — sunucu (getExistingFileNames) artık
     # reportDiskFiles ile aynı agresif norm_match_name ile eşleştiriyor. Yanıt da
     # norm_match_name ile saklanır. Böylece prefix/boşluk/tire farkları eşleşmeyi bozmaz.
+    #
+    # ÖNEMLİ: branch_id verilirse sunucu SADECE o şubenin kayıtlarını çeker.
+    # branch_id verilmezse sunucu 21 şubenin TÜM kayıtlarını yükler → 502/timeout ve
+    # 0 eşleşme. Bu yüzden çağıranlar dosyaları şube bazlı gruplayıp branch_id ile çağırır.
     normalized_names = list(set(str(n).strip() for n in file_names if n))
     existing = set()
-    # Sunucu zaten tüm DB'yi tek seferde yüklüyor, batch'i büyük tutabiliriz
-    # ama timeout'a girmemek için 1500'e bölüyoruz
+    # Tek şubenin kayıtları çekildiği için batch'i küçük tutmaya gerek yok
     batch_size = 1500
 
     try:
@@ -584,9 +587,12 @@ def get_existing_file_names(file_names):
 
             while attempt < max_retries and not batch_success:
                 try:
+                    payload = {"file_names": batch}
+                    if branch_id:
+                        payload["branch_id"] = branch_id
                     response = requests.post(
                         GET_EXISTING_FILES_URL,
-                        json={"file_names": batch},
+                        json=payload,
                         headers={"X-Watcher-Token": CONFIG["agent_token"]},
                         timeout=60,
                     )
@@ -606,8 +612,8 @@ def get_existing_file_names(file_names):
                             sub_a = batch[:half]
                             sub_b = batch[half:]
                             # Recursive: küçük batch'lerle tekrar dene
-                            existing.update(get_existing_file_names(sub_a))
-                            existing.update(get_existing_file_names(sub_b))
+                            existing.update(get_existing_file_names(sub_a, branch_id))
+                            existing.update(get_existing_file_names(sub_b, branch_id))
                             batch_success = True
                             continue
                         if attempt < max_retries:
@@ -644,6 +650,33 @@ def get_existing_file_names(file_names):
     except Exception as error:
         print(f"[WARN] Dosya kontrol hatası: {error}", flush=True)
         return existing
+
+
+def resolve_branch_for_path(pdf_path, folder_branch_map):
+    """Bir PDF yolunun hangi şubeye ait olduğunu üst klasörlerine bakarak bulur."""
+    for parent in [pdf_path.parent, *pdf_path.parents]:
+        parent_key = normalize_path(str(parent))
+        if parent_key in folder_branch_map:
+            return folder_branch_map[parent_key]
+    return None
+
+
+def check_existing_grouped_by_branch(name_branch_pairs):
+    """Dosyaları şube bazlı gruplayıp sunucuyu HER ŞUBE İÇİN AYRI sorgular.
+    name_branch_pairs: [(upload_name, branch_id), ...]
+    Sunucu branch_id ile çağrılınca sadece o şubenin kayıtlarını çeker → hızlı,
+    502'ye girmez ve doğru eşleşme döner. Şubesi bilinmeyen dosyalar branch_id'siz
+    (tüm DB) sorgulanır ama bu grup genelde küçüktür.
+    Dönen: norm_match_name'lerin set'i."""
+    groups = {}
+    for upload_name, branch_id in name_branch_pairs:
+        groups.setdefault(branch_id or "", []).append(upload_name)
+
+    existing = set()
+    for branch_id, names in groups.items():
+        result = get_existing_file_names(names, branch_id=branch_id or None)
+        existing.update(result)
+    return existing
 
 
 def log_file_change(event_type, file_name, folder_path=None, branch_id=None, branch_name=None, old_file_name=None):
@@ -1271,7 +1304,12 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     # Cache'de olmayan dosyaların sunucu kontrolü
     if uncached_names and not server_unreachable:
         print(f"[SYNC] {cached_count} dosya cache'de mevcut, {len(uncached_names)} dosyanın sunucu durumu kontrol ediliyor...", flush=True)
-        on_server = get_existing_file_names(uncached_names)
+        # Şube bazlı grupla: her upload_name'in ilk yolundan şubeyi çöz
+        _uncached_pairs = [
+            (uname, resolve_branch_for_path(Path(uncached_name_to_paths[normalize_filename(uname)][0]), folder_branch_map))
+            for uname in uncached_names if uncached_name_to_paths.get(normalize_filename(uname))
+        ]
+        on_server = check_existing_grouped_by_branch(_uncached_pairs)
         not_on_server_count = 0
         backfilled_count = 0
         for upload_name in uncached_names:
@@ -1305,7 +1343,11 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     # Sadece ilk başlangıçta veya her N taramada bir çalışır (performans için)
     if (is_initial or verify_cache) and cached_names and not server_unreachable:
         print(f"[CACHE-VERIFY] Cache'deki {len(cached_names)} dosyanın sunucu durumu doğrulanıyor...", flush=True)
-        cached_on_server = get_existing_file_names(cached_names)
+        _cached_pairs = [
+            (uname, resolve_branch_for_path(Path(cached_name_to_paths[normalize_filename(uname)][0]), folder_branch_map))
+            for uname in cached_names if cached_name_to_paths.get(normalize_filename(uname))
+        ]
+        cached_on_server = check_existing_grouped_by_branch(_cached_pairs)
         removed_from_cache = 0
         for upload_name in cached_names:
             key = normalize_filename(upload_name)
@@ -1370,10 +1412,15 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         files_to_check.append((pdf, resolved_path, signature, bool(should_retry_failed)))
 
     existing_file_names = set()
-    names_for_server_check = [pdf.name for pdf, _, _, is_retry in files_to_check if not is_retry]
-    if names_for_server_check:
-        print(f"[INFO] Sunucudaki dosyalar toplu kontrol ediliyor: {len(names_for_server_check)}", flush=True)
-        existing_file_names = get_existing_file_names(names_for_server_check)
+    # Dosyaları ŞUBE BAZLI grupla ve sunucuyu her şube için ayrı sorgula.
+    # Böylece sunucu tüm DB'yi (21 şube) yüklemek zorunda kalmaz → 502 yok, doğru eşleşme.
+    name_branch_pairs = [
+        (pdf.name, resolve_branch_for_path(pdf, folder_branch_map))
+        for pdf, _, _, is_retry in files_to_check if not is_retry
+    ]
+    if name_branch_pairs:
+        print(f"[INFO] Sunucudaki dosyalar şube bazlı kontrol ediliyor: {len(name_branch_pairs)}", flush=True)
+        existing_file_names = check_existing_grouped_by_branch(name_branch_pairs)
         print(f"[INFO] Sunucuda bulunan eşleşme: {len(existing_file_names)}", flush=True)
 
     pending_upload_total = 0

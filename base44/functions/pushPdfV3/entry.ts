@@ -4,7 +4,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 
 const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
 
-function extractMonthName(folderName: string): string | null {
+function extractMonthName(folderName) {
   if (!folderName) return null;
   const upper = folderName.toLocaleUpperCase('tr-TR');
   for (const m of MONTHS_TR) {
@@ -13,27 +13,27 @@ function extractMonthName(folderName: string): string | null {
   return null;
 }
 
-function normalizeFilename(name: string): string {
+function normalizeFilename(name) {
   if (!name) return '';
   return name.trim().replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i').toLowerCase();
 }
 
-function toUpperCaseName(name: string): string {
+function toUpperCaseName(name) {
   if (!name) return '';
   return name.trim().toUpperCase();
 }
 
-function wait(ms: number): Promise<void> {
+function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function isRateLimitError(error: any): boolean {
+function isRateLimitError(error) {
   const message = String(error?.response?.data?.message || error?.response?.data?.detail || error?.message || '').toLowerCase();
   return error?.response?.status === 429 || message.includes('rate limit');
 }
 
-async function withRateLimitRetry<T>(operation: () => Promise<T>, label: string): Promise<T> {
-  let lastError: any;
+async function withRateLimitRetry(operation, label) {
+  let lastError;
   for (let attempt = 0; attempt < 8; attempt++) {
     try {
       return await operation();
@@ -49,7 +49,7 @@ async function withRateLimitRetry<T>(operation: () => Promise<T>, label: string)
 }
 
 // folder_path'ten branch ana klasör yolunu çıkar, sadece alt klasör/ay adını sakla
-function computeShortFolderPath(folderPath: string, branchFolderPaths: string[]): string {
+function computeShortFolderPath(folderPath, branchFolderPaths) {
   let shortFolderPath = folderPath;
   if (folderPath && branchFolderPaths && branchFolderPaths.length > 0) {
     for (const basePath of branchFolderPaths) {
@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
 
     const contentType = req.headers.get('content-type') || '';
     let branchId = '';
-    let file: File | null = null;
+    let file = null;
     let fileName = '';
     let folderPath = '';
 

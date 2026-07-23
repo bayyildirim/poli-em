@@ -20,6 +20,7 @@ import json
 import time
 import threading
 import re
+import py_compile
 from pathlib import Path
 
 # Windows: Konsol penceresinde "QuickEdit Mode" kapat — kullanıcı pencereye
@@ -499,6 +500,9 @@ def check_for_update():
         update_path = current_path.with_suffix(".py.new")
         with open(update_path, "w", encoding="utf-8", newline="\n") as update_file:
             update_file.write(script_content)
+        # Dosyayı çalıştırmadan önce sözdizimini doğrula. Eksik veya bozuk güncelleme
+        # mevcut watcher dosyasının üzerine asla yazılmaz.
+        py_compile.compile(str(update_path), doraise=True)
         os.replace(update_path, current_path)
         print(f"[UPDATE] Watcher güncellendi: {WATCHER_VERSION} → {latest_version}", flush=True)
         print("[UPDATE] Yeni sürümle yeniden başlatılıyor...", flush=True)

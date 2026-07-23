@@ -8,7 +8,7 @@ export const queryClientInstance = new QueryClient({
 			refetchOnWindowFocus: false,
 			retry: 1,
 			staleTime: 1000 * 60 * 5, // 5 dk boyunca önbellek taze sayılır, sayfalar anında açılır
-			gcTime: 1000 * 60 * 60 * 24, // 24 saat — kalıcı önbellekle uyumlu olması için uzun tutuldu
+			gcTime: 1000 * 60 * 15, // 15 dk — kullanılmayan sorgular RAM'den temizlensin (bellek tasarrufu)
 		},
 	},
 });

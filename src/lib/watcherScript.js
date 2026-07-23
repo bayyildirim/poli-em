@@ -205,12 +205,18 @@ def clear_failed_file(file_path):
 
 
 def warm_up_push_endpoints():
-    """Yükleme fonksiyonlarını önceden uyandırır — ilk gerçek dosya isteği
-    soğuk başlangıç (502) yaşamasın diye. Yanıt kodu önemli değil (401 bile
-    fonksiyonun uyandığını gösterir)."""
+    """Yükleme fonksiyonlarını GERÇEKTEN ısındırır — token'lı boş bir POST atar.
+    Böylece fonksiyon sadece uyanmakla kalmaz, veritabanı/yetki bağlantısını da
+    kurar (ilk gerçek dosya isteği 500/502 yaşamasın). Beklenen yanıt 400
+    'Eksik parametreler' — bu, tüm hattın hazır olduğunu gösterir."""
     for url in (PUSH_URL, PUSH_FALLBACK_URL):
         try:
-            requests.get(url, timeout=15)
+            requests.post(
+                url,
+                json={},
+                headers={"X-Watcher-Token": CONFIG["agent_token"]},
+                timeout=90,
+            )
         except Exception:
             pass
 

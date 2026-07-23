@@ -1000,7 +1000,7 @@ class PDFEventHandler(FileSystemEventHandler):
 _periodic_scan_counter = 0
 CACHE_VERIFY_EVERY_N_SCANS = 10
 
-def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_initial=False, verify_cache=False):
+def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_initial=False, verify_cache=False, fast_startup=False):
     if branch_name_map is None:
         branch_name_map = {}
     print("\\n" + "=" * 60, flush=True)
@@ -1132,7 +1132,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     # TERS SENKRONIZASYON: Sunucudaki dosyaları çek, diskte olmayanları tespit et
     # Bu adım watcher kapalıyken silinen dosyaları yakalar
     # Sadece ilk başlangıç taramasında çalışır (periyodik taramada çalışmaz)
-    if is_initial:
+    if is_initial and not fast_startup:
         # Disk dosya isimlerini TEK YÖNLÜ normalize et: Türkçe İ/I/ı → i, fazla boşlukları
         # tek boşluğa indir, küçük harfe çevir. Sunucu tarafıyla (reportDiskFiles) BİREBİR
         # aynı normalizasyon — upper/lower gidip gelme asimetrisi sahte orphan üretiyordu.
@@ -1358,7 +1358,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
     # Cache'deki dosyaların sunucu kontrolü (sunucudan silinmiş olabilir)
     # Sadece ilk başlangıçta veya her N taramada bir çalışır (performans için)
-    if (is_initial or verify_cache) and cached_names and not server_unreachable:
+    if (is_initial or verify_cache) and not fast_startup and cached_names and not server_unreachable:
         print(f"[CACHE-VERIFY] Cache'deki {len(cached_names)} dosyanın sunucu durumu doğrulanıyor...", flush=True)
         _cached_pairs = [
             (uname, resolve_branch_for_path(Path(cached_name_to_paths[normalize_filename(uname)][0]), folder_branch_map))
@@ -1435,7 +1435,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         (pdf.name, resolve_branch_for_path(pdf, folder_branch_map))
         for pdf, _, _, is_retry in files_to_check if not is_retry
     ]
-    if name_branch_pairs:
+    if name_branch_pairs and not fast_startup:
         print(f"[INFO] Sunucudaki dosyalar şube bazlı kontrol ediliyor: {len(name_branch_pairs)}", flush=True)
         existing_file_names = check_existing_grouped_by_branch(name_branch_pairs)
         print(f"[INFO] Sunucuda bulunan eşleşme: {len(existing_file_names)}", flush=True)
@@ -1719,7 +1719,8 @@ def main():
     send_heartbeat(watcher_id, len(watched_folders), None)
 
     try:
-        scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=True)
+        # Başlangıçta yeni dosyaları önce yükle; büyük önbellek/sunucu doğrulaması periyodik turda yapılır.
+        scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=True, fast_startup=True)
     except Exception as _scan_err:
         # İlk tarama tek bir dosya/erişim hatasıyla çökmesin — logla ve izlemeye devam et
         import traceback as _tb

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.07.23-45'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.23-46'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -565,12 +565,10 @@ def get_existing_file_names(file_names):
     if not file_names:
         return set()
 
-    # SADECE normalize edilmiş değil, TİTLE CASE / UPPER CASE edilmiş halini de kontrol etmeli
-    normalized_names = []
-    for name in file_names:
-        normalized_names.append(normalize_filename(name))
-        normalized_names.append(normalize_filename(to_upper_pdf_name(name)))
-    normalized_names = list(set(normalized_names))
+    # Sunucuya HAM dosya adlarını gönder — sunucu (getExistingFileNames) artık
+    # reportDiskFiles ile aynı agresif norm_match_name ile eşleştiriyor. Yanıt da
+    # norm_match_name ile saklanır. Böylece prefix/boşluk/tire farkları eşleşmeyi bozmaz.
+    normalized_names = list(set(str(n).strip() for n in file_names if n))
     existing = set()
     # Sunucu zaten tüm DB'yi tek seferde yüklüyor, batch'i büyük tutabiliriz
     # ama timeout'a girmemek için 1500'e bölüyoruz
@@ -595,10 +593,9 @@ def get_existing_file_names(file_names):
 
                     if response.status_code == 200:
                         data = response.json()
-                        # normalize_filename ve to_upper_pdf_name ile uyumlu olarak normalize edilmiş isimleri sakla
+                        # Yanıtı agresif norm_match_name ile sakla (sunucu ile aynı eşleştirme)
                         for name in data.get("existing_file_names", []):
-                            existing.add(normalize_filename(name))
-                            existing.add(normalize_filename(to_upper_pdf_name(name)))
+                            existing.add(norm_match_name(name))
                         batch_success = True
                     elif response.status_code in [429, 500, 502, 503, 504]:
                         attempt += 1
@@ -1280,7 +1277,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         for upload_name in uncached_names:
             key = normalize_filename(upload_name)
             paths = uncached_name_to_paths.get(key, [])
-            if key in on_server:
+            if norm_match_name(upload_name) in on_server:
                 # Sunucuda var ama cache'de yok — cache'e ekle (backfill)
                 for path in paths:
                     if path not in updated_cache:
@@ -1312,7 +1309,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         removed_from_cache = 0
         for upload_name in cached_names:
             key = normalize_filename(upload_name)
-            if key not in cached_on_server:
+            if norm_match_name(upload_name) not in cached_on_server:
                 paths = cached_name_to_paths.get(key, [])
                 for path in paths:
                     if path in updated_cache:
@@ -1381,9 +1378,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
     pending_upload_total = 0
     for pdf, _, _, is_retry in files_to_check:
-        normalized_name = normalize_filename(pdf.name)
-        upper_norm_name = normalize_filename(to_upper_pdf_name(str(pdf)))
-        if (normalized_name in existing_file_names or upper_norm_name in existing_file_names) and not is_retry:
+        if norm_match_name(pdf.name) in existing_file_names and not is_retry:
             continue
         pending_upload_total += 1
 
@@ -1393,9 +1388,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
     debounce_skipped_count = 0
     for pdf, resolved_path, signature, is_retry in files_to_check:
-        normalized_name = normalize_filename(pdf.name)
-        upper_norm_name = normalize_filename(to_upper_pdf_name(str(pdf)))
-        if (normalized_name in existing_file_names or upper_norm_name in existing_file_names) and not is_retry:
+        if norm_match_name(pdf.name) in existing_file_names and not is_retry:
             updated_cache[resolved_path] = signature
             skipped_count += 1
             continue
@@ -1441,8 +1434,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         if resolved_path not in updated_cache:
             try:
                 signature = get_file_signature(str(pdf))
-                norm_name = normalize_filename(to_upper_pdf_name(str(pdf)))
-                if norm_name in existing_file_names:
+                if norm_match_name(str(pdf.name)) in existing_file_names:
                     updated_cache[resolved_path] = signature
                     cache_backfill_count += 1
             except Exception:

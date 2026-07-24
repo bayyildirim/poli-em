@@ -1,9 +1,9 @@
 // pushPdfV5: Watcher'dan gelen PDF'leri PolicyRecord olarak kaydeder.
-// pushPdfV3 deploy slotu bozulduğu (deploy engine "error") için temiz bir slotta yeniden yazıldı.
-// ÇALIŞAN REÇETE: SDK 0.8.40 (bu slot 0.8.25'te boot'ta çöküyor) + dummyReq.
-// Doğrudan req private app'te SDK'yı app-user auth'a zorlayıp 403 "auth_required" üretiyordu;
-// dummyReq app-user auth'ı devre dışı bırakıp asServiceRole'ü temiz çalıştırıyor.
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+// KÖK NEDEN & DÜZELTME: Bu private app'te service-role, ÇALIŞAN getWatcherConfig ile
+// BİREBİR aynı reçeteyi gerektiriyor: SDK 0.8.25 + dummyReq. 0.8.40'ta (dummyReq veya
+// orijinal req farketmeksizin) asServiceRole 403 "auth_required" atıp isteği asıyordu;
+// 0.8.25 + dummyReq ise getWatcherConfig'te kanıtlandığı gibi service-role'ü temiz veriyor.
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
 
@@ -90,8 +90,8 @@ Deno.serve(async (req) => {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // Token auth geçti — temiz bir istek kopyasıyla SDK client oluştur (getWatcherConfig pattern).
-  // Orijinal req'i doğrudan vermek private app'te asServiceRole'ü 403 auth_required'a düşürüyor.
+  // Token auth geçti — getWatcherConfig ile birebir aynı pattern: dummyReq kopyası.
+  // 0.8.25 + dummyReq bu private app'te asServiceRole'ü doğru çalıştıran kanıtlı kombinasyon.
   const dummyReq = new Request(req.url, { headers: req.headers });
   const base44 = createClientFromRequest(dummyReq);
 

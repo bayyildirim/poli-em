@@ -1,4 +1,4 @@
-// pushPdfV3: Watcher'dan gelen PDF'leri PolicyRecord olarak kaydeder. (redeploy #3: dummyReq auth fix) (redeploy #2: dummyReq auth fix)
+// pushPdfV3: Watcher'dan gelen PDF'leri PolicyRecord olarak kaydeder. (redeploy #4: SDK 0.8.25 auth fix)
 // Tek, sağlıklı yükleme adresi (pushPdfV2/pushPdf bozulduğu için birincil adres bu yapıldı).
 // SDK 0.8.25: 0.8.40 private uygulamada dummyReq ile asServiceRole'e düşemiyordu (403), çalışan getWatcherConfig ile aynı sürüme sabitlendi. (deploy retry)
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';

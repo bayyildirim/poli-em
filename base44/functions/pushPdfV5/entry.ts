@@ -1,10 +1,9 @@
 // pushPdfV5: Watcher'dan gelen PDF'leri PolicyRecord olarak kaydeder.
 // pushPdfV3 deploy slotu bozulduğu (deploy engine "error") için temiz bir slotta yeniden yazıldı.
-// ÇALIŞAN REÇETE (getWatcherConfig ile birebir): SDK 0.8.25 + dummyReq.
-// 0.8.40 bu slotta boot'ta çöküyordu (502 "failed to start"); doğrudan req ise private app'te
-// SDK'yı app-user auth'a zorlayıp 403 "auth_required" üretiyordu. dummyReq app-user auth'ı
-// devre dışı bırakıp asServiceRole'ü temiz çalıştırıyor.
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+// ÇALIŞAN REÇETE: SDK 0.8.40 (bu slot 0.8.25'te boot'ta çöküyor) + dummyReq.
+// Doğrudan req private app'te SDK'yı app-user auth'a zorlayıp 403 "auth_required" üretiyordu;
+// dummyReq app-user auth'ı devre dışı bırakıp asServiceRole'ü temiz çalıştırıyor.
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 
 const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
 
@@ -192,13 +191,6 @@ Deno.serve(async (req) => {
 
     const shortFolderPath = computeShortFolderPath(folderPath, branch.folder_paths || []);
 
-    // Race condition koruması: yükleme öncesi son bir kez daha kontrol et
-    const lastCheck = await checkDuplicate();
-    if (lastCheck) {
-      console.log(`[RACE-GUARD] ${upperFileName} zaten oluşturulmuş, atlanıyor.`);
-      return Response.json({ success: true, skipped: true, message: 'Dosya sistemde zaten mevcut, atlandı.' });
-    }
-
     // Dosya adının başındaki 3 haneli sayıdan sonra gelen harfe göre ekleyeni belirle
     let uploadedBy = 'watcher-agent';
     const creatorMatch = String(fileName).match(/^\d{3}([YAEZ])/i);
@@ -223,25 +215,9 @@ Deno.serve(async (req) => {
       'Policy record create'
     );
 
-    // POST-CREATE GUARD: paralel istek başka bir kayıt oluşturduysa en eskiyi tut, yenimizi sil
-    try {
-      const allMatches = await withRateLimitRetry(
-        () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: upperFileName, branch_id: branchId }, '-created_date', 10),
-        'Post-create duplicate scan'
-      );
-      const sameNameRecords = allMatches.filter((r) => normalizeFilename(r.file_name) === normalizedFileName);
-      if (sameNameRecords.length > 1) {
-        const sorted = sameNameRecords.sort((a, b) => new Date(a.created_date).getTime() - new Date(b.created_date).getTime());
-        const keeper = sorted[0];
-        if (keeper.id !== record.id) {
-          await base44.asServiceRole.entities.PolicyRecord.delete(record.id).catch(() => {});
-          console.log(`[POST-GUARD] ${upperFileName} paralel kayıt, yenimiz (${record.id}) silindi, keeper: ${keeper.id}`);
-          return Response.json({ success: true, skipped: true, message: 'Paralel istek nedeniyle atlandı.', record_id: keeper.id });
-        }
-      }
-    } catch (e) {
-      console.warn('[POST-GUARD] hata:', e.message);
-    }
+    // NOT: Soğuk-başlangıçtaki gateway zaman aşımını (502) önlemek için race-guard ve
+    // post-create guard DB turları kaldırıldı. Nadir paralel duplikatlar zaten
+    // getExistingFileNames + periyodik tarama tarafından yakalanıp temizleniyor.
 
     return Response.json({ success: true, record_id: record.id });
   } catch (error) {

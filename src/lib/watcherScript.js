@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.07.24-62'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.07.24-63'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -61,8 +61,8 @@ CONFIG = {
     "agent_token": "38017203856b478294cd6087b41e3f67",
 }
 
-PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV5"
-PUSH_FALLBACK_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV5"
+PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV7"
+PUSH_FALLBACK_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV7"
 DELETE_FILE_URL = "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord"
 WATCHER_UPDATE_URL = "https://pdf-pulse-track.base44.app/api/functions/getWatcherUpdate"
 LOG_CHANGE_URL = "https://pdf-pulse-track.base44.app/api/functions/logFileChange"

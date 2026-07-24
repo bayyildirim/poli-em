@@ -1,7 +1,7 @@
 // pushPdfV5: Watcher'dan gelen PDF'leri PolicyRecord olarak kaydeder.
 // pushPdfV3 deploy slotu bozulduğu (deploy engine "error") için temiz bir slotta yeniden yazıldı.
-// SDK 0.8.25: private uygulamada dummyReq ile asServiceRole'e düşebiliyor (0.8.40 403 veriyordu).
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+// Standart SDK pattern'i: createClientFromRequest(req) doğrudan — dummyReq auth bağlamını sıyırıp 403 üretiyordu.
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 
 const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
 
@@ -88,10 +88,9 @@ Deno.serve(async (req) => {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // Token auth geçti — temiz bir istekle SDK client oluştur (getWatcherConfig ile aynı pattern).
-  // Orijinal `req`'i doğrudan vermek private uygulamada asServiceRole'ü 403'e düşürüyor.
-  const dummyReq = new Request(req.url, { headers: req.headers });
-  const base44 = createClientFromRequest(dummyReq);
+  // Token auth geçti — SDK client'ı doğrudan orijinal request ile oluştur.
+  // dummyReq kopyası header'ları taşısa da SDK'nın iç auth bağlamını bozup 403 üretiyordu.
+  const base44 = createClientFromRequest(req);
 
   try {
     // Sistem çalışma modu kontrolü — "manual" ise Watcher'dan gelen dosyaları reddet

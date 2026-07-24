@@ -1,4 +1,4 @@
-// pushPdfV3: Watcher'dan gelen PDF'leri PolicyRecord olarak kaydeder.
+// pushPdfV3: Watcher'dan gelen PDF'leri PolicyRecord olarak kaydeder. (redeploy #2: dummyReq auth fix)
 // Tek, sağlıklı yükleme adresi (pushPdfV2/pushPdf bozulduğu için birincil adres bu yapıldı).
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 
@@ -87,7 +87,10 @@ Deno.serve(async (req) => {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const base44 = createClientFromRequest(req);
+  // Token auth geçti — temiz bir istekle SDK client oluştur (getWatcherConfig ile aynı pattern).
+  // Orijinal `req`'i doğrudan vermek private uygulamada asServiceRole'ü 403'e düşürüyor.
+  const dummyReq = new Request(req.url, { headers: req.headers });
+  const base44 = createClientFromRequest(dummyReq);
 
   try {
     // Sistem çalışma modu kontrolü — "manual" ise Watcher'dan gelen dosyaları reddet

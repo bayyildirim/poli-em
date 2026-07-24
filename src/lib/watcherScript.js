@@ -61,8 +61,8 @@ CONFIG = {
     "agent_token": "38017203856b478294cd6087b41e3f67",
 }
 
-PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV3"
-PUSH_FALLBACK_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV3"
+PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV5"
+PUSH_FALLBACK_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV5"
 DELETE_FILE_URL = "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord"
 WATCHER_UPDATE_URL = "https://pdf-pulse-track.base44.app/api/functions/getWatcherUpdate"
 LOG_CHANGE_URL = "https://pdf-pulse-track.base44.app/api/functions/logFileChange"

@@ -20,9 +20,11 @@ const SOUND_OPTIONS = [
   { id: 'alert', label: 'Uyarı' },
 ];
 
-const playSound = (type) => {
+const playSound = async (type) => {
   try {
+    if (type === 'off') return;
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') await ctx.resume();
     const tone = (freq, start, dur, vol = 0.4, wave = 'sine') => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -37,8 +39,7 @@ const playSound = (type) => {
       osc.start(start);
       osc.stop(start + dur);
     };
-    const t = ctx.currentTime;
-    if (type === 'off') return;
+    const t = ctx.currentTime + (ctx.baseLatency || 0);
     if (type === 'ding') { tone(880, t, 0.6); }
     if (type === 'melody') { tone(880, t, 0.5); tone(1100, t + 0.55, 0.5); tone(1320, t + 1.1, 0.7); }
     if (type === 'double') { tone(1047, t, 0.3); tone(1047, t + 0.4, 0.3); }
@@ -127,6 +128,24 @@ export default function NotificationBell() {
     localStorage.setItem(SOUND_KEY, id);
     playSound(id);
   };
+
+  // İlk kullanıcı etkileşiminde AudioContext'i hazırla (autoplay policy)
+  useEffect(() => {
+    const unlock = () => {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+      } catch {}
+      document.removeEventListener('click', unlock);
+      document.removeEventListener('touchstart', unlock);
+    };
+    document.addEventListener('click', unlock);
+    document.addEventListener('touchstart', unlock);
+    return () => {
+      document.removeEventListener('click', unlock);
+      document.removeEventListener('touchstart', unlock);
+    };
+  }, []);
 
   // Real-time subscription — kullanıcı yüklendikten sonra kurulur, ref'ler üzerinden güncel değerlere erişir
   useEffect(() => {

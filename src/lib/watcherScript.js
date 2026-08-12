@@ -61,8 +61,9 @@ CONFIG = {
     "agent_token": "38017203856b478294cd6087b41e3f67",
 }
 
-PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV7"
-PUSH_FALLBACK_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV7"
+PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV10"
+PUSH_FALLBACK_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV10"
+CREATE_URL = "https://pdf-pulse-track.base44.app/api/functions/createPolicyRecord"
 DELETE_FILE_URL = "https://pdf-pulse-track.base44.app/api/functions/deleteFileRecord"
 WATCHER_UPDATE_URL = "https://pdf-pulse-track.base44.app/api/functions/getWatcherUpdate"
 LOG_CHANGE_URL = "https://pdf-pulse-track.base44.app/api/functions/logFileChange"
@@ -718,6 +719,36 @@ def log_file_change(event_type, file_name, folder_path=None, branch_id=None, bra
         print(f"[WARN] Log kaydı gönderilemedi: {err}", flush=True)
 
 
+def create_policy_record(upload_data):
+    """pushPdfV10 upload-only döndüğü için kayıt oluşturmayı ayrı çağrıda yap.
+    Erez önerisi: upload + create aynı istekte olunca yürütme süresi sınırını aşıyor.
+    Bu fonksiyon file_url + metadata alır, createPolicyRecord endpoint'ine gönderir."""
+    try:
+        throttle_upload_request()
+        resp = requests.post(
+            CREATE_URL,
+            json={
+                "file_url": upload_data.get("file_url"),
+                "branch_id": upload_data.get("branch_id"),
+                "branch_name": upload_data.get("branch_name", ""),
+                "file_name": upload_data.get("file_name", ""),
+                "folder_path": upload_data.get("folder_path", ""),
+                "uploaded_by": upload_data.get("uploaded_by", "watcher-agent"),
+            },
+            headers={"X-Watcher-Token": CONFIG["agent_token"]},
+            timeout=60,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            if data.get("record_id") or data.get("success"):
+                return True
+        print(f"[WARN] createPolicyRecord {resp.status_code}: {resp.text[:200]}", flush=True)
+        return False
+    except Exception as err:
+        print(f"[WARN] createPolicyRecord hatası: {err}", flush=True)
+        return False
+
+
 def upload_pdf_file(file_path, branch_id, branch_name=""):
     try:
         if os.path.getsize(file_path) == 0:
@@ -760,9 +791,27 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
                 time.sleep(wait_s)
 
         if response.status_code == 200:
-            print(f"[OK] {upload_name}{branch_label}{folder_label} başarıyla yüklendi", flush=True)
-            clear_failed_file(file_path)
-            return True
+            upload_data = response.json()
+            # pushPdfV10 upload-only: file_url döndürür, create ayrı çağrıda.
+            # Eski pushPdfV7 formatı (record_id direkt) ile geri uyumlu.
+            if upload_data.get("record_id"):
+                print(f"[OK] {upload_name}{branch_label}{folder_label} başarıyla yüklendi", flush=True)
+                clear_failed_file(file_path)
+                return True
+            # Yeni split format: file_url var, create ayrı çağrılacak.
+            if not upload_data.get("file_url"):
+                print(f"[ERROR] {upload_name} yüklendi ama file_url alınamadı", flush=True)
+                mark_failed_file(file_path, branch_id, "no_file_url")
+                return False
+            # Create adımı — createPolicyRecord'a çağır
+            if create_policy_record(upload_data):
+                print(f"[OK] {upload_name}{branch_label}{folder_label} başarıyla yüklendi", flush=True)
+                clear_failed_file(file_path)
+                return True
+            else:
+                print(f"[ERROR] {upload_name} yüklendi ama kayıt oluşturulamadı", flush=True)
+                mark_failed_file(file_path, branch_id, "create_failed")
+                return False
 
         print(f"[ERROR] {upload_name} yüklenemedi: {response.status_code}", flush=True)
         print(response.text[:200], flush=True)

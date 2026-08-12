@@ -32,15 +32,14 @@ function isRateLimitError(error) {
 //
 async function withRateLimitRetry(operation, label) {
   let lastError;
-  for (let attempt = 0; attempt < 8; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
       return await operation();
     } catch (error) {
       lastError = error;
-      if (!isRateLimitError(error) || attempt === 7) throw error;
-      const delay = 2000 * (attempt + 1);
-      console.warn(`${label} rate limit, retrying in ${delay}ms`);
-      await wait(delay);
+      if (!isRateLimitError(error) || attempt === 1) throw error;
+      console.warn(`${label} rate limit, retrying in 500ms`);
+      await wait(500);
     }
   }
   throw lastError;

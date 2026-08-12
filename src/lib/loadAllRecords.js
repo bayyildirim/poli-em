@@ -26,50 +26,26 @@ async function withRetry(fn, label, maxRetries = 4) {
 
 /**
  * Loads ALL PolicyRecord records regardless of total count.
- * Strategy: newest-first + oldest-first + middle-range.
- * Büyük istekler sıralı yapılır ve 429 alınca backoff ile tekrar denenir —
- * böylece rate limit (429) fırtınası önlenir.
+ * Strategy: skip-based pagination (list supports skip param).
+ * created_date $lt/$gte karşılaştırma operatörleri datetime alanlarında
+ * güvenilir çalışmadığı için (önceki deneme: dead-end), skip kullanılır.
+ * Skip büyük offset'lerde yavaşlar ama bu uygulama için kayıt sayısı makul.
  */
 export async function loadAllPolicyRecords() {
-  const newestFirst = await withRetry(
-    () => base44.entities.PolicyRecord.list('-created_date', BATCH_SIZE),
-    'newest'
-  );
-
   const seenIds = new Set();
   const allRecords = [];
-  for (const r of newestFirst) {
-    if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
-  }
-  if (newestFirst.length < BATCH_SIZE) return allRecords;
+  let skip = 0;
 
-  const oldestFirst = await withRetry(
-    () => base44.entities.PolicyRecord.list('created_date', BATCH_SIZE),
-    'oldest'
-  );
-  for (const r of oldestFirst) {
-    if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
-  }
-
-  // Step 3: middle range between the two batch boundaries
-  const newestBatchOldestDate = newestFirst[newestFirst.length - 1]?.created_date;
-  const oldestBatchNewestDate = oldestFirst[oldestFirst.length - 1]?.created_date;
-  if (newestBatchOldestDate && oldestBatchNewestDate && oldestBatchNewestDate < newestBatchOldestDate) {
-    try {
-      const middleBatch = await withRetry(
-        () => base44.entities.PolicyRecord.filter(
-          { created_date: { $gte: oldestBatchNewestDate, $lte: newestBatchOldestDate } },
-          '-created_date',
-          BATCH_SIZE
-        ),
-        'middle'
-      );
-      for (const r of middleBatch) {
-        if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
-      }
-    } catch (e) {
-      console.warn('[loadAllPolicyRecords] Middle range failed:', e.message);
+  while (true) {
+    const batch = await withRetry(
+      () => base44.entities.PolicyRecord.list('-created_date', BATCH_SIZE, skip),
+      `batch@${skip}`
+    );
+    for (const r of batch) {
+      if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
     }
+    skip += batch.length;
+    if (batch.length < BATCH_SIZE) break;
   }
 
   return allRecords;
@@ -88,22 +64,23 @@ export async function loadPolicyRecordsForBranches(branchIds) {
   const allRecords = [];
 
   for (const branchId of ids) {
+    let skip = 0;
     let hasMore = true;
-    let before = null;
-    // Şube başına sayfalayarak çek
     while (hasMore) {
-      const query = before
-        ? { branch_id: branchId, extraction_status: 'completed', created_date: { $lt: before } }
-        : { branch_id: branchId, extraction_status: 'completed' };
       const batch = await withRetry(
-        () => base44.entities.PolicyRecord.filter(query, '-created_date', BATCH_SIZE),
-        `branch ${branchId}`
+        () => base44.entities.PolicyRecord.filter(
+          { branch_id: branchId, extraction_status: 'completed' },
+          '-created_date',
+          BATCH_SIZE,
+          skip
+        ),
+        `branch ${branchId}@${skip}`
       );
       for (const r of batch) {
         if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
       }
+      skip += batch.length;
       hasMore = batch.length === BATCH_SIZE;
-      if (hasMore) before = batch[batch.length - 1]?.created_date;
     }
   }
 

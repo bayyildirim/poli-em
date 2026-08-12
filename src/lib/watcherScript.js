@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-75'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-76'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -26,14 +26,27 @@ from pathlib import Path
 # Windows: Konsol penceresinde "QuickEdit Mode" kapat — kullanıcı pencereye
 # tıklayınca script DONUYOR/DURUYOR ve sonra kapanmış gibi görünüyor. Bu satırlar
 # o davranışı engelliyor.
+# Ayrıca ANSI/VT100 renk kodlarını etkinleştir (Windows varsayılan olarak kapalı).
 if sys.platform == 'win32':
     try:
         import ctypes
         kernel32 = ctypes.windll.kernel32
         STD_INPUT_HANDLE = -10
+        STD_OUTPUT_HANDLE = -11
+        STD_ERROR_HANDLE = -12
         ENABLE_QUICK_EDIT = 0x0040
         ENABLE_INSERT_MODE = 0x0020
         ENABLE_EXTENDED_FLAGS = 0x0080
+        ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
+
+        # ANSI renk desteğini stdout ve stderr için aç
+        for _h in (STD_OUTPUT_HANDLE, STD_ERROR_HANDLE):
+            _handle = kernel32.GetStdHandle(_h)
+            _mode = ctypes.c_ulong()
+            if kernel32.GetConsoleMode(_handle, ctypes.byref(_mode)):
+                kernel32.SetConsoleMode(_handle, _mode.value | ENABLE_VIRTUAL_TERMINAL_PROCESSING)
+
+        # QuickEdit Mode kapat
         handle = kernel32.GetStdHandle(STD_INPUT_HANDLE)
         mode = ctypes.c_ulong()
         if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import ProductionShareTable from '@/components/dashboard/ProductionShareTable';
 import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
+import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 
 const CORE_MAIN_TYPES = ['Trafik', 'Kasko', 'DASK', 'Konut', 'Sağlık', 'İşyeri', 'İMM', 'FK', 'Sorumluluk', 'Nakliyat', 'Hayat', 'Seyahat'];
 
@@ -34,7 +35,7 @@ export default function QuotaWidget() {
 
   const { data: branches = [], isLoading: lb } = useQuery({ queryKey: ['branches-widget'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: lc } = useQuery({ queryKey: ['companies-widget'], queryFn: () => base44.entities.Company.list() });
-  const { data: records = [], isLoading: lr } = useQuery({ queryKey: ['policyRecords-widget'], queryFn: () => base44.entities.PolicyRecord.list('-created_date') });
+  const { data: records = [], isLoading: lr } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
 
   const loading = lb || lc || lr;
 

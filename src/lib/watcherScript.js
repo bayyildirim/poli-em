@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-67'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-68'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -1527,11 +1527,13 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     existing_file_names = set()
     # Dosyaları ŞUBE BAZLI grupla ve sunucuyu her şube için ayrı sorgula.
     # Böylece sunucu tüm DB'yi (21 şube) yüklemek zorunda kalmaz → 502 yok, doğru eşleşme.
+    # KRİTİK: fast_startup olsa bile bu kontrol ŞART — yoksa zaten sistemde olan dosyalar
+    # tamamen yüklenip sonra "SKIP" dönüyor (network/bant genişliği israfı + çok yavaş).
     name_branch_pairs = [
         (pdf.name, resolve_branch_for_path(pdf, folder_branch_map))
         for pdf, _, _, is_retry in files_to_check if not is_retry
     ]
-    if name_branch_pairs and not fast_startup:
+    if name_branch_pairs:
         print(f"[INFO] Sunucudaki dosyalar şube bazlı kontrol ediliyor: {len(name_branch_pairs)}", flush=True)
         existing_file_names = check_existing_grouped_by_branch(name_branch_pairs)
         print(f"[INFO] Sunucuda bulunan eşleşme: {len(existing_file_names)}", flush=True)

@@ -125,6 +125,19 @@ export default function NotificationBell() {
     });
   }, []);
 
+  // Diğer NotificationBell örneği (masüstü/mobil) ses ayarını değiştirirse senkronize et
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === SOUND_KEY) {
+        const v = e.newValue || 'melody';
+        setSelectedSound(v);
+        selectedSoundRef.current = v;
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const handleSoundChange = (id) => {
     setSelectedSound(id);
     selectedSoundRef.current = id;
@@ -167,7 +180,7 @@ export default function NotificationBell() {
         setNotifications(prev => [notif, ...prev].slice(0, MAX_NOTIFICATIONS));
         setUnreadCount(c => c + 1);
         const currentlyMuted = muteUntilRef.current && Date.now() < muteUntilRef.current;
-        const soundId = selectedSoundRef.current;
+        const soundId = localStorage.getItem(SOUND_KEY) || selectedSoundRef.current;
         const now = Date.now();
         // Sadece uzun sessiz dönemden SONRA ilk kayıtta ses çal; arka arkaya gelen kayıtlarda çalma
         const wasQuiet = now - lastRecordAtRef.current > QUIET_PERIOD_MS;

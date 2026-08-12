@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-68'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-69'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -1380,6 +1380,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     cached_count = 0
     _sig_progress_at = time.time()
     _sig_count = 0
+    _file_sigs = {}  # resolved_path -> signature (ikinci döngüde tekrar os.stat yapmamak için)
     for pdf in all_pdfs:
         _sig_count += 1
         if time.time() - _sig_progress_at >= 15:
@@ -1388,6 +1389,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         resolved_path = str(pdf.resolve())
         try:
             signature = get_file_signature(str(pdf))
+            _file_sigs[resolved_path] = signature
         except (FileNotFoundError, OSError) as _sig_err:
             # Bulut sürücü (Google Drive/Yandex) dosyayı tarama sırasında geçici kaldırmış olabilir — atla, çökme
             print(f"[SKIP] Dosya erişilemedi, atlanıyor: {os.path.basename(str(pdf))} ({_sig_err})", flush=True)
@@ -1510,11 +1512,10 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
             print(f"       ... yüklemeye adaylar belirleniyor: {_ftc_count}/{len(all_pdfs)} (skip: {skipped_count})", flush=True)
             _ftc_progress_at = time.time()
         resolved_path = str(pdf.resolve())
-        try:
-            signature = get_file_signature(str(pdf))
-        except (FileNotFoundError, OSError) as _sig_err:
-            print(f"[SKIP] Dosya erişilemedi, atlanıyor: {os.path.basename(str(pdf))} ({_sig_err})", flush=True)
-            continue
+        # İmzayı ilk döngüden yeniden kullan — tekrar os.stat yapma (network drive'da çok yavaş)
+        signature = _file_sigs.get(resolved_path)
+        if signature is None:
+            continue  # ilk döngüde erişilemeyip atlanmış
         failed_info = failed_queue.get(resolved_path)
         should_retry_failed = failed_info and (now - int(failed_info.get("last_failed_at", 0)) >= RETRY_INTERVAL_SECONDS)
 
@@ -1604,13 +1605,10 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     for pdf in all_pdfs:
         resolved_path = str(pdf.resolve())
         if resolved_path not in updated_cache:
-            try:
-                signature = get_file_signature(str(pdf))
-                if norm_match_name(str(pdf.name)) in existing_file_names:
-                    updated_cache[resolved_path] = signature
-                    cache_backfill_count += 1
-            except Exception:
-                pass
+            signature = _file_sigs.get(resolved_path)
+            if signature and norm_match_name(str(pdf.name)) in existing_file_names:
+                updated_cache[resolved_path] = signature
+                cache_backfill_count += 1
 
     if cache_backfill_count > 0:
         print(f"[CACHE-BACKFILL] {cache_backfill_count} dosya sunucuda doğrulanıp cache'e eklendi.", flush=True)

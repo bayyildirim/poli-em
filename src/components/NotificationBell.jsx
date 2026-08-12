@@ -79,7 +79,8 @@ export default function NotificationBell() {
   const muteUntilRef = useRef(muteUntil);
   const selectedSoundRef = useRef(selectedSound);
   const lastSoundAtRef = useRef(0);
-  const SOUND_COOLDOWN_MS = 10000; // 10 saniyede birden fazla ses çalmasın
+  const lastRecordAtRef = useRef(0);
+  const QUIET_PERIOD_MS = 120000; // 2 dakika boyunca yeni kayıt gelmediyse "sessiz dönem" — sonraki ilk kayıtta ses çalar
   const userRef = useRef(null);
   const [userLoaded, setUserLoaded] = useState(false);
 
@@ -168,8 +169,10 @@ export default function NotificationBell() {
         const currentlyMuted = muteUntilRef.current && Date.now() < muteUntilRef.current;
         const soundId = selectedSoundRef.current;
         const now = Date.now();
-        const cooldownActive = now - lastSoundAtRef.current < SOUND_COOLDOWN_MS;
-        if (!currentlyMuted && !cooldownActive && userRef.current?.role === 'admin' && soundId && soundId !== 'off') {
+        // Sadece uzun sessiz dönemden SONRA ilk kayıtta ses çal; arka arkaya gelen kayıtlarda çalma
+        const wasQuiet = now - lastRecordAtRef.current > QUIET_PERIOD_MS;
+        lastRecordAtRef.current = now;
+        if (!currentlyMuted && wasQuiet && userRef.current?.role === 'admin' && soundId && soundId !== 'off') {
           lastSoundAtRef.current = now;
           playSound(soundId);
         }

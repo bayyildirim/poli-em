@@ -128,7 +128,7 @@ export default function NotificationBell() {
     setSelectedSound(id);
     selectedSoundRef.current = id;
     localStorage.setItem(SOUND_KEY, id);
-    playSound(id);
+    if (id !== 'off') playSound(id);
   };
 
   // İlk kullanıcı etkileşiminde AudioContext'i hazırla (autoplay policy)
@@ -173,7 +173,9 @@ export default function NotificationBell() {
           lastSoundAtRef.current = now;
           playSound(soundId);
         }
-        showBrowserNotification('Yeni Poliçe Yüklendi', `${record.branch_name || ''} · ${record.company_name || ''} · ${record.file_name || ''}`);
+        if (soundId !== 'off') {
+          showBrowserNotification('Yeni Poliçe Yüklendi', `${record.branch_name || ''} · ${record.company_name || ''} · ${record.file_name || ''}`);
+        }
       }
     });
     return unsubscribe;

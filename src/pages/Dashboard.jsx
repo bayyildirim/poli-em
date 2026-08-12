@@ -398,7 +398,7 @@ export default function Dashboard() {
   const getRecordDate = getRecordDateObj;
 
   const completedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'completed'), [filteredRecords]);
-  const pendingRecords = useMemo(() => filteredRecords.filter(r => ['pending', 'processing', 'pending_template', 'pending_type'].includes(r.extraction_status)), [filteredRecords]);
+  const pendingRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status !== 'completed' && r.extraction_status !== 'failed'), [filteredRecords]);
   const failedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'failed'), [filteredRecords]);
   
   // Calculate total premium from filtered completed records (TRY equivalent)
@@ -522,7 +522,7 @@ export default function Dashboard() {
     return branches.map(b => {
       const branchRecords = records.filter(r => r.branch_id === b.id);
       const completed = branchRecords.filter(r => r.extraction_status === 'completed');
-      const pending = branchRecords.filter(r => ['pending', 'processing', 'pending_template', 'pending_type'].includes(r.extraction_status)).length;
+      const pending = branchRecords.filter(r => r.extraction_status !== 'completed' && r.extraction_status !== 'failed').length;
       const failed = branchRecords.filter(r => r.extraction_status === 'failed').length;
 
       return {

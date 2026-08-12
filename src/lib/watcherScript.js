@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-71'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-72'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -789,14 +789,11 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
         folder_label = f" 📁 {folder_display}"
         print(f"[UPLOAD]{progress_label} {upload_name}{branch_label}{folder_label}", flush=True)
 
-        # Fonksiyon cold-start (soğuk başlangıç) sırasında ilk isteğe 502/503/504 dönebilir.
-        # Hemen pes etmek yerine ana ve yedek adresi dönüşümlü olarak, artan beklemelerle
-        # birkaç kez dene. İlk 502 fonksiyonu uyandırır, sonraki deneme başarılı olur.
+        # 502/503/504 durumunda kısa retry — uzun bekleme toplu yüklemeyi durduruyor.
         endpoints = [PUSH_URL, PUSH_FALLBACK_URL]
-        # 8 deneme: ana/yedek dönüşümlü — aralarda 2/5/10/20/30/45/60 sn bekleme
-        gateway_backoffs = [2, 5, 10, 20, 30, 45, 60]
+        gateway_backoffs = [2, 5, 10]
         response = None
-        for gw_attempt in range(8):
+        for gw_attempt in range(4):
             target_url = endpoints[gw_attempt % 2]
             with open(file_path, "rb") as file_handle:
                 throttle_upload_request()
@@ -805,14 +802,14 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
                     data={"branch_id": branch_id, "folder_path": folder},
                     files={"file": (upload_name, file_handle, "application/pdf")},
                     headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                    timeout=180,
+                    timeout=90,
                 )
             if response.status_code not in (500, 502, 503, 504):
                 break
             if gw_attempt < len(gateway_backoffs):
                 wait_s = gateway_backoffs[gw_attempt]
                 which = "yedek" if (gw_attempt % 2 == 0) else "ana"
-                print(f"[GATEWAY] {upload_name} {response.status_code} verdi, {wait_s}s sonra {which} adres denenecek... ({gw_attempt + 1}/8)", flush=True)
+                print(f"[GATEWAY] {upload_name} {response.status_code} verdi, {wait_s}s sonra {which} adres denenecek... ({gw_attempt + 1}/4)", flush=True)
                 time.sleep(wait_s)
 
         if response.status_code == 200:
@@ -1616,14 +1613,14 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
     # 2. Aşama: Paralel yükleme (4 worker)
     if upload_tasks:
-        print(f"[PARALLEL] {len(upload_tasks)} dosya paralel yükleniyor (4 worker)...", flush=True)
+        print(f"[PARALLEL] {len(upload_tasks)} dosya paralel yükleniyor (2 worker)...", flush=True)
 
         def _do_upload(task):
             pdf, resolved_path, signature, is_retry, branch_id, b_name = task
             success = upload_pdf_file(str(pdf), branch_id, branch_name=b_name)
             return (pdf, resolved_path, signature, is_retry, branch_id, b_name, success)
 
-        with ThreadPoolExecutor(max_workers=4) as upload_pool:
+        with ThreadPoolExecutor(max_workers=2) as upload_pool:
             futures = [upload_pool.submit(_do_upload, t) for t in upload_tasks]
             for future in as_completed(futures):
                 pdf, resolved_path, signature, is_retry, branch_id, b_name, success = future.result()

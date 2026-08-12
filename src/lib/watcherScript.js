@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-69'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-70'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -724,7 +724,6 @@ def create_policy_record(upload_data):
     Erez önerisi: upload + create aynı istekte olunca yürütme süresi sınırını aşıyor.
     Bu fonksiyon file_url + metadata alır, createPolicyRecord endpoint'ine gönderir."""
     try:
-        throttle_upload_request()
         resp = requests.post(
             CREATE_URL,
             json={
@@ -747,6 +746,29 @@ def create_policy_record(upload_data):
     except Exception as err:
         print(f"[WARN] createPolicyRecord hatası: {err}", flush=True)
         return False
+
+
+# Arka plan thread havuzu: createPolicyRecord'u bloklamadan gönder.
+# Böylece upload biter bitmez sonraki dosya hemen başlar.
+from concurrent.futures import ThreadPoolExecutor
+_create_record_pool = ThreadPoolExecutor(max_workers=4)
+
+
+def create_policy_record_async(upload_data, file_path, branch_id, upload_name, branch_label, folder_label):
+    """createPolicyRecord'u arka planda gönder. Ana upload döngüsünü bloklamaz.
+    Başarısız olursa failed_queue'a eklenir, sonraki taramada tekrar denenir."""
+    def _bg():
+        try:
+            if create_policy_record(upload_data):
+                print(f"[OK-RECORD] {upload_name}{branch_label}{folder_label} kayıt oluşturuldu (arka plan)", flush=True)
+                clear_failed_file(file_path)
+            else:
+                print(f"[WARN-RECORD] {upload_name} kayıt oluşturulamadı (arka plan), tekrar denenecek", flush=True)
+                mark_failed_file(file_path, branch_id, "create_failed")
+        except Exception as err:
+            print(f"[WARN-RECORD] {upload_name} arka plan kayıt hatası: {err}", flush=True)
+            mark_failed_file(file_path, branch_id, "create_failed")
+    _create_record_pool.submit(_bg)
 
 
 def upload_pdf_file(file_path, branch_id, branch_name=""):
@@ -808,15 +830,10 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
                 print(f"[ERROR] {upload_name} yüklendi ama file_url alınamadı", flush=True)
                 mark_failed_file(file_path, branch_id, "no_file_url")
                 return False
-            # Create adımı — createPolicyRecord'a çağır
-            if create_policy_record(upload_data):
-                print(f"[OK] {upload_name}{branch_label}{folder_label} başarıyla yüklendi", flush=True)
-                clear_failed_file(file_path)
-                return True
-            else:
-                print(f"[ERROR] {upload_name} yüklendi ama kayıt oluşturulamadı", flush=True)
-                mark_failed_file(file_path, branch_id, "create_failed")
-                return False
+            # Create adımı — arka planda gönder, ana döngüyü bloklama
+            create_policy_record_async(upload_data, file_path, branch_id, upload_name, branch_label, folder_label)
+            print(f"[OK] {upload_name}{branch_label}{folder_label} yüklendi (kayıt arka planda)", flush=True)
+            return True
 
         print(f"[ERROR] {upload_name} yüklenemedi: {response.status_code}", flush=True)
         print(response.text[:200], flush=True)

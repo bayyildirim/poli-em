@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-64'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-65'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -796,6 +796,11 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
             # Eski pushPdfV7 formatı (record_id direkt) ile geri uyumlu.
             if upload_data.get("record_id"):
                 print(f"[OK] {upload_name}{branch_label}{folder_label} başarıyla yüklendi", flush=True)
+                clear_failed_file(file_path)
+                return True
+            # Duplicate skip: pushPdfV10 dosyayı zaten mevcut buldu, atla.
+            if upload_data.get("skipped"):
+                print(f"[SKIP] {upload_name}{branch_label} sistemde zaten mevcut, atlandı", flush=True)
                 clear_failed_file(file_path)
                 return True
             # Yeni split format: file_url var, create ayrı çağrılacak.

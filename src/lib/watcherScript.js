@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-70'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-71'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -225,8 +225,10 @@ def warm_up_push_endpoints():
 def throttle_upload_request():
     global _last_request_at
     with _request_lock:
+        # Bulk upload modunda throttle'ı tamamen kapat — paralel worker'lar serbest çalışsın
+        gap = 0 if _bulk_upload_mode else REQUEST_GAP_SECONDS
         now = time.monotonic()
-        wait_seconds = REQUEST_GAP_SECONDS - (now - _last_request_at)
+        wait_seconds = gap - (now - _last_request_at)
         if wait_seconds > 0:
             time.sleep(wait_seconds)
         _last_request_at = time.monotonic()
@@ -750,8 +752,9 @@ def create_policy_record(upload_data):
 
 # Arka plan thread havuzu: createPolicyRecord'u bloklamadan gönder.
 # Böylece upload biter bitmez sonraki dosya hemen başlar.
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 _create_record_pool = ThreadPoolExecutor(max_workers=4)
+_cache_lock = threading.Lock()
 
 
 def create_policy_record_async(upload_data, file_path, branch_id, upload_name, branch_label, folder_label):
@@ -1577,9 +1580,12 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     unsynced_files = []
 
     debounce_skipped_count = 0
+    # 1. Aşama: Yükleme görevlerini hazırla (filtrele, şube çöz, debounce uygula)
+    upload_tasks = []
     for pdf, resolved_path, signature, is_retry in files_to_check:
         if norm_match_name(pdf.name) in existing_file_names and not is_retry:
-            updated_cache[resolved_path] = signature
+            with _cache_lock:
+                updated_cache[resolved_path] = signature
             skipped_count += 1
             continue
 
@@ -1606,15 +1612,31 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
             continue
 
         b_name = branch_name_map.get(branch_id, "")
-        if upload_pdf_file(str(pdf), branch_id, branch_name=b_name):
-            updated_cache[resolved_path] = signature
-            if is_retry:
-                retry_success_count += 1
-            else:
-                uploaded_count += 1
-                log_file_change("created", to_upper_pdf_name(str(pdf)), folder_path=str(pdf.parent), branch_id=branch_id, branch_name=b_name)
-        else:
-            unsynced_files.append(f"{pdf.name} | Klasör: {pdf.parent}")
+        upload_tasks.append((pdf, resolved_path, signature, is_retry, branch_id, b_name))
+
+    # 2. Aşama: Paralel yükleme (4 worker)
+    if upload_tasks:
+        print(f"[PARALLEL] {len(upload_tasks)} dosya paralel yükleniyor (4 worker)...", flush=True)
+
+        def _do_upload(task):
+            pdf, resolved_path, signature, is_retry, branch_id, b_name = task
+            success = upload_pdf_file(str(pdf), branch_id, branch_name=b_name)
+            return (pdf, resolved_path, signature, is_retry, branch_id, b_name, success)
+
+        with ThreadPoolExecutor(max_workers=4) as upload_pool:
+            futures = [upload_pool.submit(_do_upload, t) for t in upload_tasks]
+            for future in as_completed(futures):
+                pdf, resolved_path, signature, is_retry, branch_id, b_name, success = future.result()
+                with _cache_lock:
+                    if success:
+                        updated_cache[resolved_path] = signature
+                        if is_retry:
+                            retry_success_count += 1
+                        else:
+                            uploaded_count += 1
+                            log_file_change("created", to_upper_pdf_name(str(pdf)), folder_path=str(pdf.parent), branch_id=branch_id, branch_name=b_name)
+                    else:
+                        unsynced_files.append(f"{pdf.name} | Klasör: {pdf.parent}")
 
     # Sunucuda zaten var olan ama cache'de olmayan dosyaları da cache'e kaydet
     # Bu sayede bir sonraki taramada gereksiz sunucu kontrolü yapılmaz
@@ -1712,7 +1734,7 @@ def run_periodic_scan(watched_folders, folder_branch_map, branch_name_map, stop_
         _periodic_scan_counter += 1
         should_verify = (_periodic_scan_counter % CACHE_VERIFY_EVERY_N_SCANS == 0)
         should_reverse_sync = (_periodic_scan_counter % REVERSE_SYNC_EVERY_N_SCANS == 0)
-        if _periodic_scan_counter % 12 == 0:
+        if _periodic_scan_counter % 2 == 0:
             check_for_update()
         print(f"[INFO] Periyodik mini tarama başlatılıyor... (#{_periodic_scan_counter}){' [REVERSE-SYNC]' if should_reverse_sync else ''}", flush=True)
         try:

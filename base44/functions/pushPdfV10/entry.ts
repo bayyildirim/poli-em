@@ -1,20 +1,9 @@
-// pushPdfV10: Watcher'dan gelen PDF'leri yükler (upload-only).
-// Erez önerisi: upload'dan hemen sonra return et, PolicyRecord.create'i
-// AYRI bir follow-up invocation'a (createPolicyRecord) taşı.
-// Böylece bu fonksiyon yürütme süresi sınırından çok önce tamamlanır.
-// Retry: max 2 deneme, sabit 500ms (eski 8 deneme + exponential backoff kaldırıldı).
+// pushPdfV10: Watcher'dan gelen PDF'leri yükler (upload-only, LEAN).
+// Watcher zaten getExistingFileNames ile duplicate filtreliyor — sunucuda
+// tekrar duplicate check yapmaya gerek yok. working_mode kontrolü de
+// createPolicyRecord'a taşındı. Bu fonksiyon SADECE upload yapıp döner.
+// Retry: max 2 deneme, sabit 500ms.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-
-const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
-
-function extractMonthName(folderName) {
-  if (!folderName) return null;
-  const upper = folderName.toLocaleUpperCase('tr-TR');
-  for (const m of MONTHS_TR) {
-    if (upper.includes(m)) return m;
-  }
-  return null;
-}
 
 function toUpperCaseName(name) {
   if (!name) return '';
@@ -45,36 +34,6 @@ async function withRateLimitRetry(operation, label) {
   throw lastError;
 }
 
-function computeShortFolderPath(folderPath, branchFolderPaths) {
-  let shortFolderPath = folderPath;
-  if (folderPath && branchFolderPaths && branchFolderPaths.length > 0) {
-    for (const basePath of branchFolderPaths) {
-      const normalizedBase = basePath.replace(/[/\\]+$/, '').replace(/\\/g, '/');
-      const normalizedFolder = folderPath.replace(/\\/g, '/');
-      if (normalizedFolder.startsWith(normalizedBase + '/') || normalizedFolder.startsWith(normalizedBase + '\\')) {
-        const relative = normalizedFolder.slice(normalizedBase.length + 1);
-        shortFolderPath = relative || folderPath.split(/[/\\]/).filter(Boolean).pop() || folderPath;
-        break;
-      }
-      const baseParts = normalizedBase.split('/').filter(Boolean);
-      const folderParts = normalizedFolder.split('/').filter(Boolean);
-      const baseLastPart = baseParts[baseParts.length - 1]?.toLowerCase();
-      const baseIdx = folderParts.findIndex((p) => p.toLowerCase() === baseLastPart);
-      if (baseIdx >= 0 && baseIdx < folderParts.length - 1) {
-        shortFolderPath = folderParts.slice(baseIdx + 1).join('/');
-        break;
-      }
-    }
-  }
-  if (shortFolderPath.includes('\\') || shortFolderPath.includes('/')) {
-    const parts = shortFolderPath.split(/[/\\]/).filter(Boolean);
-    shortFolderPath = parts[parts.length - 1] || shortFolderPath;
-  }
-  const monthName = extractMonthName(shortFolderPath);
-  if (monthName) shortFolderPath = monthName;
-  return shortFolderPath;
-}
-
 Deno.serve(async (req) => {
   const secretToken = Deno.env.get('AGENT_SECRET_TOKEN');
   const incomingToken = req.headers.get('x-watcher-token');
@@ -87,20 +46,6 @@ Deno.serve(async (req) => {
   const base44 = createClientFromRequest(dummyReq);
 
   try {
-    try {
-      const modeSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'working_mode' });
-      const workingMode = modeSettings?.[0]?.value;
-      if (workingMode === 'manual') {
-        return Response.json({
-          success: false,
-          blocked: true,
-          message: 'Sistem şu an "Sadece El ile Yükleme" modundadır. Otomatik gönderim devre dışı.',
-        }, { status: 200 });
-      }
-    } catch (e) {
-      console.warn('working_mode okunamadı, otomatik mod varsayılıyor:', e.message);
-    }
-
     const contentType = req.headers.get('content-type') || '';
     let branchId = '';
     let file = null;
@@ -138,6 +83,7 @@ Deno.serve(async (req) => {
 
     const upperFileName = toUpperCaseName(fileName);
 
+    // SADECE Branch lookup (working_mode ve duplicate check createPolicyRecord'da).
     const branches = await withRateLimitRetry(
       () => base44.asServiceRole.entities.Branch.filter({ id: branchId }),
       'Branch lookup'
@@ -147,38 +93,13 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Şube bulunamadı' }, { status: 404 });
     }
 
-    // Duplicate check — upload'dan ÖNCE, same client güvenli.
-    const matches = await withRateLimitRetry(
-      () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name: upperFileName }, null, 10),
-      'Duplicate check by file_name'
-    );
-    const duplicateRecord = matches.length > 0 ? matches[0] : null;
-
-    if (duplicateRecord) {
-      if (folderPath) {
-        const currentFP = duplicateRecord.folder_path || '';
-        const isAlreadyMonth = MONTHS_TR.includes(currentFP.toLocaleUpperCase('tr-TR'));
-        if (!isAlreadyMonth) {
-          const shortFP = computeShortFolderPath(folderPath, branch.folder_paths || []);
-          await withRateLimitRetry(
-            () => base44.asServiceRole.entities.PolicyRecord.update(duplicateRecord.id, { folder_path: shortFP }),
-            'Update folder_path'
-          ).catch(() => {});
-        }
-      }
-      return Response.json({ success: true, skipped: true, message: 'Dosya sistemde zaten mevcut, atlandı.' });
-    }
-
     // UPLOAD — bu fonksiyonun tek ağır adımı. Sonra hemen return.
     const { file_url } = await withRateLimitRetry(
       () => base44.asServiceRole.integrations.Core.UploadFile({ file }),
       'File upload'
     );
 
-    // File referansını bırak (GC'ye yardım).
     file = null;
-
-    const shortFolderPath = computeShortFolderPath(folderPath, branch.folder_paths || []);
 
     let uploadedBy = 'watcher-agent';
     const creatorMatch = String(fileName).match(/^\d{3}([YAEZ])/i);
@@ -190,8 +111,6 @@ Deno.serve(async (req) => {
       else if (char === 'Z') uploadedBy = 'azra@tsy.com.tr';
     }
 
-    // CREATE YAPILMIYOR — createPolicyRecord ayrı invocation'da yapacak.
-    // Watcher bu yanıtı alıp createPolicyRecord'a file_url + metadata gönderecek.
     return Response.json({
       success: true,
       uploaded: true,
@@ -199,7 +118,7 @@ Deno.serve(async (req) => {
       branch_id: branchId,
       branch_name: branch.name,
       file_name: upperFileName,
-      folder_path: shortFolderPath,
+      folder_path: folderPath,
       uploaded_by: uploadedBy,
     });
   } catch (error) {

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-76'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-77'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -774,7 +774,7 @@ def create_policy_record(upload_data):
 # Arka plan thread havuzu: createPolicyRecord'u bloklamadan gönder.
 # Böylece upload biter bitmez sonraki dosya hemen başlar.
 from concurrent.futures import ThreadPoolExecutor, as_completed
-_create_record_pool = ThreadPoolExecutor(max_workers=2)
+_create_record_pool = ThreadPoolExecutor(max_workers=3)
 _cache_lock = threading.Lock()
 
 
@@ -1641,14 +1641,14 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
     # 2. Aşama: Paralel yükleme (4 worker)
     if upload_tasks:
-        print(f"[PARALLEL] {len(upload_tasks)} dosya paralel yükleniyor (2 worker)...", flush=True)
+        print(f"[PARALLEL] {len(upload_tasks)} dosya paralel yükleniyor (4 worker)...", flush=True)
 
         def _do_upload(task):
             pdf, resolved_path, signature, is_retry, branch_id, b_name = task
             success = upload_pdf_file(str(pdf), branch_id, branch_name=b_name)
             return (pdf, resolved_path, signature, is_retry, branch_id, b_name, success)
 
-        with ThreadPoolExecutor(max_workers=2) as upload_pool:
+        with ThreadPoolExecutor(max_workers=4) as upload_pool:
             futures = [upload_pool.submit(_do_upload, t) for t in upload_tasks]
             for future in as_completed(futures):
                 pdf, resolved_path, signature, is_retry, branch_id, b_name, success = future.result()

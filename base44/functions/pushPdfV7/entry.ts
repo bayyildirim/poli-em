@@ -182,12 +182,13 @@ Deno.serve(async (req) => {
     // KRİTİK DÜZELTME: UploadFile'dan sonra AYNI SDK client'ı ile yapılan DB çağrısı
     // asılıyor (testUploadDiag ile doğrulandı: same-client 15sn timeout, fresh-client 156ms).
     // Bu yüzden upload sonrası tüm DB işlemleri için TAZE client oluşturuluyor.
+    // Ek olarak: File objesi referansını bırakıp GC'ye yardım et.
+    file = null;
     const postUploadReq = new Request(req.url, { headers: req.headers });
     const base44Post = createClientFromRequest(postUploadReq);
 
     const shortFolderPath = computeShortFolderPath(folderPath, branch.folder_paths || []);
 
-    // Dosya adının başındaki 3 haneli sayıdan sonra gelen harfe göre ekleyeni belirle
     let uploadedBy = 'watcher-agent';
     const creatorMatch = String(fileName).match(/^\d{3}([YAEZ])/i);
     if (creatorMatch) {
@@ -198,18 +199,15 @@ Deno.serve(async (req) => {
       else if (char === 'Z') uploadedBy = 'azra@tsy.com.tr';
     }
 
-    const record = await withRateLimitRetry(
-      () => base44Post.asServiceRole.entities.PolicyRecord.create({
-        branch_id: branchId,
-        branch_name: branch.name,
-        file_name: upperFileName,
-        folder_path: shortFolderPath,
-        file_url,
-        extraction_status: 'pending',
-        uploaded_by: uploadedBy,
-      }),
-      'Policy record create'
-    );
+    const record = await base44Post.asServiceRole.entities.PolicyRecord.create({
+      branch_id: branchId,
+      branch_name: branch.name,
+      file_name: upperFileName,
+      folder_path: shortFolderPath,
+      file_url,
+      extraction_status: 'pending',
+      uploaded_by: uploadedBy,
+    });
 
     return Response.json({ success: true, record_id: record.id });
   } catch (error) {

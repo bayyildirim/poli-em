@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-66'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-67'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -1184,6 +1184,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     # SADECE cache'den kaldır, sunucudan SİLME — yanlış silmeleri önlemek için
     # Sunucudan silme işlemi sadece watchdog on_deleted olayı ile olur (gerçek zamanlı)
     # Cache'deki eski/geçersiz yollar sadece cache'den temizlenir
+    print(f"[CACHE] {len(all_pdfs)} dosya için disk imzaları çıkarılıyor (network drive yavaş olabilir)...", flush=True)
     current_disk_paths = set()
     for pdf in all_pdfs:
         current_disk_paths.add(str(pdf.resolve()))
@@ -1377,7 +1378,13 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     cached_names = []
     cached_name_to_paths = {}
     cached_count = 0
+    _sig_progress_at = time.time()
+    _sig_count = 0
     for pdf in all_pdfs:
+        _sig_count += 1
+        if time.time() - _sig_progress_at >= 15:
+            print(f"       ... imza çıkılıyor: {_sig_count}/{len(all_pdfs)} (cached: {cached_count})", flush=True)
+            _sig_progress_at = time.time()
         resolved_path = str(pdf.resolve())
         try:
             signature = get_file_signature(str(pdf))
@@ -1399,6 +1406,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         if key not in uncached_name_to_paths:
             uncached_name_to_paths[key] = []
         uncached_name_to_paths[key].append(resolved_path)
+    print(f"[CACHE] İmza çıkma tamam: {cached_count} cached, {len(uncached_names)} uncached", flush=True)
 
     # Cache'de olmayan dosyaların sunucu kontrolü
     if uncached_names and not fast_startup and not server_unreachable:
@@ -1494,7 +1502,13 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     retry_success_count = 0
     now = int(time.time())
 
+    _ftc_progress_at = time.time()
+    _ftc_count = 0
     for pdf in all_pdfs:
+        _ftc_count += 1
+        if time.time() - _ftc_progress_at >= 15:
+            print(f"       ... yüklemeye adaylar belirleniyor: {_ftc_count}/{len(all_pdfs)} (skip: {skipped_count})", flush=True)
+            _ftc_progress_at = time.time()
         resolved_path = str(pdf.resolve())
         try:
             signature = get_file_signature(str(pdf))

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-73'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-74'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -86,6 +86,14 @@ _upload_progress = {
     "total": 0,
     "current": 0,
 }
+
+# ANSI renk kodları — konsolda upload durumu renkli gösterilsin
+GREEN = "\\033[92m"
+YELLOW = "\\033[93m"
+RED = "\\033[91m"
+BLUE = "\\033[94m"
+RESET = "\\033[0m"
+_print_lock = threading.Lock()
 
 
 def set_upload_progress(total, current=0):
@@ -763,13 +771,10 @@ def create_policy_record_async(upload_data, file_path, branch_id, upload_name, b
     def _bg():
         try:
             if create_policy_record(upload_data):
-                print(f"[OK-RECORD] {upload_name}{branch_label}{folder_label} kayıt oluşturuldu (arka plan)", flush=True)
                 clear_failed_file(file_path)
             else:
-                print(f"[WARN-RECORD] {upload_name} kayıt oluşturulamadı (arka plan), tekrar denenecek", flush=True)
                 mark_failed_file(file_path, branch_id, "create_failed")
-        except Exception as err:
-            print(f"[WARN-RECORD] {upload_name} arka plan kayıt hatası: {err}", flush=True)
+        except Exception:
             mark_failed_file(file_path, branch_id, "create_failed")
     _create_record_pool.submit(_bg)
 
@@ -777,7 +782,8 @@ def create_policy_record_async(upload_data, file_path, branch_id, upload_name, b
 def upload_pdf_file(file_path, branch_id, branch_name=""):
     try:
         if os.path.getsize(file_path) == 0:
-            print(f"[SKIP] Boş dosya: {file_path}", flush=True)
+            with _print_lock:
+                print(f"{BLUE}[⏭] Boş dosya: {os.path.basename(file_path)}{RESET}", flush=True)
             return False
 
         upload_name = to_upper_pdf_name(file_path)
@@ -787,7 +793,8 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
         progress_label = f" [{total_count}-{current_index}]" if total_count > 0 else ""
         branch_label = f" [{branch_name}]" if branch_name else ""
         folder_label = f" 📁 {folder_display}"
-        print(f"[UPLOAD]{progress_label} {upload_name}{branch_label}{folder_label}", flush=True)
+        with _print_lock:
+            print(f"{YELLOW}[⏳]{progress_label} {upload_name}{branch_label}{folder_label}{RESET}", end='\\r', flush=True)
 
         # 502/503/504 durumunda kısa retry — uzun bekleme toplu yüklemeyi durduruyor.
         endpoints = [PUSH_URL, PUSH_FALLBACK_URL]
@@ -809,7 +816,8 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
             if gw_attempt < len(gateway_backoffs):
                 wait_s = gateway_backoffs[gw_attempt]
                 which = "yedek" if (gw_attempt % 2 == 0) else "ana"
-                print(f"[GATEWAY] {upload_name} {response.status_code} verdi, {wait_s}s sonra {which} adres denenecek... ({gw_attempt + 1}/3)", flush=True)
+                with _print_lock:
+                    print(f"\\r{YELLOW}[⏳]{progress_label} {upload_name} → {response.status_code}, {wait_s}s retry...{RESET}", end='\\r', flush=True)
                 time.sleep(wait_s)
 
         if response.status_code == 200:
@@ -817,37 +825,44 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
             # pushPdfV10 upload-only: file_url döndürür, create ayrı çağrıda.
             # Eski pushPdfV7 formatı (record_id direkt) ile geri uyumlu.
             if upload_data.get("record_id"):
-                print(f"[OK] {upload_name}{branch_label}{folder_label} başarıyla yüklendi", flush=True)
+                with _print_lock:
+                    print(f"\\r{GREEN}[✓]{progress_label} {upload_name}{branch_label}{folder_label} ✓{RESET}", flush=True)
                 clear_failed_file(file_path)
                 return True
             # Duplicate skip: pushPdfV10 dosyayı zaten mevcut buldu, atla.
             if upload_data.get("skipped"):
-                print(f"[SKIP] {upload_name}{branch_label} sistemde zaten mevcut, atlandı", flush=True)
+                with _print_lock:
+                    print(f"\\r{BLUE}[⏭]{progress_label} {upload_name}{branch_label} zaten mevcut{RESET}", flush=True)
                 clear_failed_file(file_path)
                 return True
             # Yeni split format: file_url var, create ayrı çağrılacak.
             if not upload_data.get("file_url"):
-                print(f"[ERROR] {upload_name} yüklendi ama file_url alınamadı", flush=True)
+                with _print_lock:
+                    print(f"\\r{RED}[✗]{progress_label} {upload_name} file_url alınamadı{RESET}", flush=True)
                 mark_failed_file(file_path, branch_id, "no_file_url")
                 return False
             # Create adımı — arka planda gönder, ana döngüyü bloklama
             create_policy_record_async(upload_data, file_path, branch_id, upload_name, branch_label, folder_label)
-            print(f"[OK] {upload_name}{branch_label}{folder_label} yüklendi (kayıt arka planda)", flush=True)
+            with _print_lock:
+                print(f"\\r{GREEN}[✓]{progress_label} {upload_name}{branch_label}{folder_label} ✓{RESET}", flush=True)
             return True
 
-        print(f"[ERROR] {upload_name} yüklenemedi: {response.status_code}", flush=True)
-        print(response.text[:200], flush=True)
+        with _print_lock:
+            print(f"\\r{RED}[✗]{progress_label} {upload_name} HTTP {response.status_code}{RESET}", flush=True)
+            print(response.text[:200], flush=True)
         mark_failed_file(file_path, branch_id, f"http_{response.status_code}")
         return False
     except (requests.exceptions.Timeout, requests.exceptions.ReadTimeout) as timeout_err:
         # Zaman aşımı: sunucu büyük ihtimalle yüklemeyi arka planda tamamladı.
         # Kaydı "başarısız" işaretleme — bir sonraki taramada sunucu kontrolünde
         # zaten mevcut bulunursa atlanacak; bulunmazsa tekrar denenecek.
-        print(f"[TIMEOUT] {upload_name} — sunucu yanıtı gecikti (muhtemelen yüklendi). Sonraki taramada doğrulanacak.", flush=True)
+        with _print_lock:
+            print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} timeout (muhtemelen yüklendi){RESET}", flush=True)
         mark_failed_file(file_path, branch_id, "timeout")
         return False
     except Exception as error:
-        print(f"[ERROR] {file_path} işlenirken hata: {error}", flush=True)
+        with _print_lock:
+            print(f"\\r{RED}[✗] {os.path.basename(file_path)} hata: {error}{RESET}", flush=True)
         mark_failed_file(file_path, branch_id, str(error))
         return False
 

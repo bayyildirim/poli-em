@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-65'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-66'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -838,6 +838,15 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
 DEBOUNCE_SECONDS = 120  # Dosya oluşturulduktan sonra yükleme öncesi bekleme süresi (2 dakika)
 RENAME_DEBOUNCE_SECONDS = 30  # Rename sonrası bekleme süresi (düzeltme olabilir)
 
+# Bulk upload modu: bekleyen dosya varsa event handler debounce'unu kapat.
+# Tarama bittiğinde (pending = 0) otomatik tekrar açılır.
+_bulk_upload_mode = False
+
+
+def _get_debounce_seconds():
+    """Bulk upload sırasında debounce'u devre dışı bırak, normalde 120sn."""
+    return 0 if _bulk_upload_mode else DEBOUNCE_SECONDS
+
 
 _watcher_ready_at = None  # Initial scan tamamlandıktan sonra event handler'lar aktif olur
 
@@ -867,7 +876,7 @@ class PDFEventHandler(FileSystemEventHandler):
 
     def _schedule_upload(self, file_path, delay=None, reason="isim değişikliği olabilir"):
         """Dosya yüklemesini belirtilen süre sonra planla. İsim değişirse iptal olur."""
-        wait_seconds = delay if delay is not None else DEBOUNCE_SECONDS
+        wait_seconds = delay if delay is not None else _get_debounce_seconds()
         resolved = str(Path(file_path).resolve())
         with self._debounce_lock:
             # Mevcut timer varsa iptal et (tekrar tetiklenmiş olabilir)
@@ -1521,6 +1530,12 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
     set_upload_progress(pending_upload_total, 0)
 
+    # Bulk upload modu: bekleyen dosya varsa debounce'u kapat
+    global _bulk_upload_mode
+    if pending_upload_total > 0:
+        _bulk_upload_mode = True
+        print(f"[BULK] Bulk upload modu aktif — debounce devre dışı ({pending_upload_total} dosya)", flush=True)
+
     if pending_upload_total > 0:
         print(f"[WARM-UP] Yükleme fonksiyonları uyandırılıyor ({pending_upload_total} dosya yüklenecek)...", flush=True)
         warm_up_push_endpoints()
@@ -1591,6 +1606,11 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         f"[INFO] Başlangıç taraması tamamlandı - Yeni yüklenen: {uploaded_count}, Tekrar başarılı: {retry_success_count}, Atlanan: {skipped_count}",
         flush=True,
     )
+
+    # Bulk upload bitti — debounce'u tekrar aç
+    if _bulk_upload_mode:
+        _bulk_upload_mode = False
+        print(f"[BULK] Bulk upload modu kapatıldı — debounce tekrar aktif ({DEBOUNCE_SECONDS}s)", flush=True)
 
     if unsynced_files:
         print("[WARN] Yüklenemeyen veya eşitlenemeyen dosyalar:", flush=True)

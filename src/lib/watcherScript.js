@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-72'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-73'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -791,9 +791,9 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
 
         # 502/503/504 durumunda kısa retry — uzun bekleme toplu yüklemeyi durduruyor.
         endpoints = [PUSH_URL, PUSH_FALLBACK_URL]
-        gateway_backoffs = [2, 5, 10]
+        gateway_backoffs = [2, 5]
         response = None
-        for gw_attempt in range(4):
+        for gw_attempt in range(3):
             target_url = endpoints[gw_attempt % 2]
             with open(file_path, "rb") as file_handle:
                 throttle_upload_request()
@@ -809,7 +809,7 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
             if gw_attempt < len(gateway_backoffs):
                 wait_s = gateway_backoffs[gw_attempt]
                 which = "yedek" if (gw_attempt % 2 == 0) else "ana"
-                print(f"[GATEWAY] {upload_name} {response.status_code} verdi, {wait_s}s sonra {which} adres denenecek... ({gw_attempt + 1}/4)", flush=True)
+                print(f"[GATEWAY] {upload_name} {response.status_code} verdi, {wait_s}s sonra {which} adres denenecek... ({gw_attempt + 1}/3)", flush=True)
                 time.sleep(wait_s)
 
         if response.status_code == 200:

@@ -179,6 +179,12 @@ Deno.serve(async (req) => {
       'File upload'
     );
 
+    // KRİTİK DÜZELTME: UploadFile'dan sonra AYNI SDK client'ı ile yapılan DB çağrısı
+    // asılıyor (testUploadDiag ile doğrulandı: same-client 15sn timeout, fresh-client 156ms).
+    // Bu yüzden upload sonrası tüm DB işlemleri için TAZE client oluşturuluyor.
+    const postUploadReq = new Request(req.url, { headers: req.headers });
+    const base44Post = createClientFromRequest(postUploadReq);
+
     const shortFolderPath = computeShortFolderPath(folderPath, branch.folder_paths || []);
 
     // Dosya adının başındaki 3 haneli sayıdan sonra gelen harfe göre ekleyeni belirle
@@ -193,7 +199,7 @@ Deno.serve(async (req) => {
     }
 
     const record = await withRateLimitRetry(
-      () => base44.asServiceRole.entities.PolicyRecord.create({
+      () => base44Post.asServiceRole.entities.PolicyRecord.create({
         branch_id: branchId,
         branch_name: branch.name,
         file_name: upperFileName,

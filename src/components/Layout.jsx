@@ -207,7 +207,7 @@ export default function Layout() {
         <GlobalHeader />
 
         {/* Desktop Top bar */}
-        <header className="hidden md:flex items-center gap-3 px-4 py-3 bg-card/40 backdrop-blur-md border-b border-white/10 lg:justify-end">
+        <header className="hidden md:flex items-center gap-3 px-4 py-3 bg-card/40 backdrop-blur-md border-b border-white/10 lg:justify-end relative z-30">
           <Button
             variant="ghost"
             size="icon"

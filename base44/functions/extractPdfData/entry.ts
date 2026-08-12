@@ -16,6 +16,34 @@ const withRateLimitRetry = async (operation, maxAttempts = 5) => {
   throw lastError;
 };
 
+// --- PDF METİN ÇIKARIMI (KREDİ TASARRUFU) ---
+// PDF'i vision modele göndermek sayfa başına binlerce görüntü token'ı harcıyor
+// (~13 kredi/belge). Sigorta poliçeleri dijital üretildiği için metni makine
+// okunabilir; metni burada çıkarıp prompt'a düz yazı olarak gömüyoruz (~1-2 kredi).
+// Metin çıkmazsa (taranmış/fotokopi belge) otomatik olarak eski vision yöntemine döner.
+const MIN_USABLE_TEXT_LENGTH = 800;
+const MAX_TEXT_CHARS = 70000;
+
+async function extractPdfText(fileUrl) {
+  try {
+    const res = await fetch(fileUrl);
+    if (!res.ok) return null;
+    const buffer = new Uint8Array(await res.arrayBuffer());
+    const { extractText, getDocumentProxy } = await import('npm:unpdf@0.12.1');
+    const pdf = await getDocumentProxy(buffer);
+    const { text } = await extractText(pdf, { mergePages: true });
+    const clean = String(text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    if (clean.length < MIN_USABLE_TEXT_LENGTH) {
+      console.log(`PDF metni yetersiz (${clean.length} karakter) — vision yöntemine dönülüyor`);
+      return null;
+    }
+    return clean.slice(0, MAX_TEXT_CHARS);
+  } catch (error) {
+    console.log('PDF metin çıkarımı başarısız, vision yöntemine dönülüyor:', error?.message);
+    return null;
+  }
+}
+
 const normalizeText = (val = '') => String(val).trim().toLowerCase()
   .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u')
   .replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/ç/g, 'c')
@@ -43,7 +71,7 @@ const STANDARD_EXTRACTION_FIELDS = [
 // --- 1. ŞABLON EŞLEŞME KONTROLÜ KALDIRILDI - DOĞRUDAN LLM İLE ÇIKARIM ---
 
 // --- 2. EKSİK ALANLARI ÇIKARMA (LLM) ---
-async function extractMissingFields(base44, existingData, fields, fileUrl, aiPrompt, zeyilTypeGroups, companies = null, policyTypes = null) {
+async function extractMissingFields(base44, existingData, fields, fileUrl, aiPrompt, zeyilTypeGroups, companies = null, policyTypes = null, pdfText = null) {
   // Elle girilen alanları yeniden çıkarma — koru
   const manualFields = Array.isArray(existingData._manual_fields) ? existingData._manual_fields : [];
   const missingFields = fields.filter(f => {
@@ -71,7 +99,7 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
     detectionPromptPart = `\n\nAYRICA bu PDF için şirketi ve poliçe türünü de tespit et:\n\nŞirketler:\n${companiesList}\n\nPoliçe Türleri:\n${typesList}\n\n- detected_company_id: yukarıdaki listeden eşleşen şirketin ID'si\n- detected_policy_type_name: yukarıdaki listeden eşleşen poliçe türünün TAM adı`;
   }
 
-  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ARA VE ÇIKAR:\n\n${fieldList}\n\nKRİTİK KURALLAR:\n- Tarihler: YYYY-MM-DD formatı\n- Para: sadece rakam ve nokta (örn: 1500.50, 0.00)\n- Plaka: BÜYÜK harfler (örn: 34ABC123, 06DE2025). ⚠️ PLAKA YILDIZLI/MASKELİ ise (örn: 1*******7, 3******6) bu GEÇERLİ bir değerdir → yıldızlarıyla AYNEN ver. ASLA "null" kelimesini veya boş değer yazma. RİZİKO/ARAÇ bilgilerindeki PLAKA satırına bak\n- SİGORTALI / ADI SOYADI: ⚠️ İSİM YILDIZLI/MASKELİ ise (örn: İ*******N, Y*****M / B***A) bu GEÇERLİ bir değerdir → yıldızlarıyla AYNEN ver. ASLA "null" veya boş bırakma. "ADI SOYADI/ÜNVANI" satırına bak\n- YILDIZLI / MASKELİ TÜM METİN ALANLARI: PDF'de ad, unvan, adres, TCK/Vergi numarası, plaka veya başka bir değer yıldızlı/maskeli görünüyorsa, onu yıldızları ve görünen karakterleriyle AYNEN ver. Yıldızları silme, gerçek değeri tahmin etme, "null" ya da boş değere çevirme.\n- Bulamazsan null yaz (ama yıldızlı/maskeli değeri bulundu say)\n- Türkçe karakterleri düzelt\n- Boş string veya undefined yaz: null\n\n⚠️ İPTAL/İADE ZEYİLLERİ İÇİN ÖZEL KURAL:\nEğer belgede 'İptal', 'Fesih', 'İade', 'Tenzil', 'Devir', 'Satış' veya 'Pirimsiz' kelimelerinden BİRİ geçiyorsa:\n- Brüt prim değeri PDF'de pozitif yazsa bile (örn: 9088.11), onu MUTLAKA NEGATİF olarak çıkar (örn: -9088.11)\n- Prim = 0 ise 'Pirimsiz' olarak işaretle\n${detectionPromptPart}\n${aiPrompt ? '\nÖZEL TALİMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON nesne`;
+  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ARA VE ÇIKAR:\n\n${fieldList}\n\nKRİTİK KURALLAR:\n- Tarihler: YYYY-MM-DD formatı\n- Para: sadece rakam ve nokta (örn: 1500.50, 0.00)\n- Plaka: BÜYÜK harfler (örn: 34ABC123, 06DE2025). ⚠️ PLAKA YILDIZLI/MASKELİ ise (örn: 1*******7, 3******6) bu GEÇERLİ bir değerdir → yıldızlarıyla AYNEN ver. ASLA "null" kelimesini veya boş değer yazma. RİZİKO/ARAÇ bilgilerindeki PLAKA satırına bak\n- SİGORTALI / ADI SOYADI: ⚠️ İSİM YILDIZLI/MASKELİ ise (örn: İ*******N, Y*****M / B***A) bu GEÇERLİ bir değerdir → yıldızlarıyla AYNEN ver. ASLA "null" veya boş bırakma. "ADI SOYADI/ÜNVANI" satırına bak\n- YILDIZLI / MASKELİ TÜM METİN ALANLARI: PDF'de ad, unvan, adres, TCK/Vergi numarası, plaka veya başka bir değer yıldızlı/maskeli görünüyorsa, onu yıldızları ve görünen karakterleriyle AYNEN ver. Yıldızları silme, gerçek değeri tahmin etme, "null" ya da boş değere çevirme.\n- Bulamazsan null yaz (ama yıldızlı/maskeli değeri bulundu say)\n- Türkçe karakterleri düzelt\n- Boş string veya undefined yaz: null\n\n⚠️ İPTAL/İADE ZEYİLLERİ İÇİN ÖZEL KURAL:\nEğer belgede 'İptal', 'Fesih', 'İade', 'Tenzil', 'Devir', 'Satış' veya 'Pirimsiz' kelimelerinden BİRİ geçiyorsa:\n- Brüt prim değeri PDF'de pozitif yazsa bile (örn: 9088.11), onu MUTLAKA NEGATİF olarak çıkar (örn: -9088.11)\n- Prim = 0 ise 'Pirimsiz' olarak işaretle\n${detectionPromptPart}\n${aiPrompt ? '\nÖZEL TALİMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON nesne${pdfText ? `\n\n--- POLİÇE BELGESİ METNİ ---\n${pdfText}\n--- METİN SONU ---` : ''}`;
 
   // Build comprehensive schema for all fields
   const schemaProps = {};
@@ -90,16 +118,20 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
     schemaProps.detected_policy_type_name = { type: 'string', description: 'Eşleşen poliçe türünün tam adı' };
   }
 
-  const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
+  // Metin çıkarıldıysa PDF'i EKLEME — metin prompt içinde zaten var (kredi tasarrufu).
+  // Metin yoksa (taranmış belge) eski davranış: PDF'i vision modele gönder.
+  const llmPayload = {
     prompt,
-    file_urls: [fileUrl],
     model: 'gemini_3_flash',
-    response_json_schema: { 
-      type: 'object', 
+    response_json_schema: {
+      type: 'object',
       properties: schemaProps,
       required: []
     }
-  });
+  };
+  if (!pdfText) llmPayload.file_urls = [fileUrl];
+
+  const result = await base44.asServiceRole.integrations.Core.InvokeLLM(llmPayload);
 
   // Tespit sonuçlarını ayır ve extracted_data'dan çıkar
   const detectedCompanyId = result.detected_company_id || null;
@@ -289,13 +321,21 @@ Deno.serve(async (req) => {
       ]);
     }
 
+    // PDF metnini sunucuda çıkar — LLM'e PDF yerine metin göndererek kredi tasarrufu.
+    // Metin çıkmazsa (taranmış belge) null döner ve otomatik olarak PDF gönderilir.
+    const pdfText = await extractPdfText(file_url);
+    console.log(pdfText
+      ? `Metin modu: ${pdfText.length} karakter (PDF gönderilmiyor)`
+      : 'Vision modu: metin çıkarılamadı, PDF gönderiliyor');
+
     // 1. Eksik alanları + (gerekiyorsa) şirket & tür tespitini TEK LLM çağrısında yap
     const existingData = record.extracted_data || {};
     const extractionResult = await extractMissingFields(
       base44, existingData, STANDARD_EXTRACTION_FIELDS, file_url,
       ai_prompt || record.ai_prompt, zeyilTypeGroups,
       needsDetection ? companiesForDetection : null,
-      needsDetection ? policyTypesForDetection : null
+      needsDetection ? policyTypesForDetection : null,
+      pdfText
     );
     extractedData = extractionResult.extracted_data;
 

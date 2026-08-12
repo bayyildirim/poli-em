@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-77'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-78'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -99,6 +99,13 @@ _upload_progress = {
     "total": 0,
     "current": 0,
 }
+_upload_timing_stats = {
+    "count": 0,
+    "total_time": 0.0,
+    "max_time": 0.0,
+    "retry_count": 0,
+    "last_summary_at": 0,
+}
 
 # ANSI renk kodları — konsolda upload durumu renkli gösterilsin
 GREEN = "\\033[92m"
@@ -117,6 +124,21 @@ def set_upload_progress(total, current=0):
 def increment_upload_progress():
     _upload_progress["current"] += 1
     return _upload_progress["current"], _upload_progress["total"]
+
+
+def record_upload_timing(elapsed, retries=0):
+    """Her 20 dosyada bir ortalama hız özeti yazdır."""
+    s = _upload_timing_stats
+    s["count"] += 1
+    s["total_time"] += elapsed
+    if elapsed > s["max_time"]:
+        s["max_time"] = elapsed
+    s["retry_count"] += retries
+    if s["count"] - s["last_summary_at"] >= 20:
+        avg = s["total_time"] / s["count"]
+        with _print_lock:
+            print(f"\\n{BLUE}[STATS] {s['count']} dosya — avg: {avg:.1f}s, max: {s['max_time']:.1f}s, retry: {s['retry_count']}{RESET}", flush=True)
+        s["last_summary_at"] = s["count"]
 
 
 def get_upload_progress_label():
@@ -810,9 +832,11 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
             print(f"{YELLOW}[⏳]{progress_label} {upload_name}{branch_label}{folder_label}{RESET}", end='\\r', flush=True)
 
         # 502/503/504 durumunda kısa retry — uzun bekleme toplu yüklemeyi durduruyor.
+        _upload_t0 = time.time()
         endpoints = [PUSH_URL, PUSH_FALLBACK_URL]
         gateway_backoffs = [2, 5]
         response = None
+        _retry_count = 0
         for gw_attempt in range(3):
             target_url = endpoints[gw_attempt % 2]
             with open(file_path, "rb") as file_handle:
@@ -826,26 +850,29 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
                 )
             if response.status_code not in (500, 502, 503, 504):
                 break
+            _retry_count += 1
             if gw_attempt < len(gateway_backoffs):
                 wait_s = gateway_backoffs[gw_attempt]
-                which = "yedek" if (gw_attempt % 2 == 0) else "ana"
                 with _print_lock:
                     print(f"\\r{YELLOW}[⏳]{progress_label} {upload_name} → {response.status_code}, {wait_s}s retry...{RESET}", end='\\r', flush=True)
                 time.sleep(wait_s)
+        _upload_elapsed = time.time() - _upload_t0
 
         if response.status_code == 200:
             upload_data = response.json()
             # pushPdfV10 upload-only: file_url döndürür, create ayrı çağrıda.
             # Eski pushPdfV7 formatı (record_id direkt) ile geri uyumlu.
+            _speed_tag = f" ({_upload_elapsed:.1f}s)" + (f" retry:{_retry_count}" if _retry_count else "")
+            record_upload_timing(_upload_elapsed, _retry_count)
             if upload_data.get("record_id"):
                 with _print_lock:
-                    print(f"\\r{GREEN}[✓]{progress_label} {upload_name}{branch_label}{folder_label} ✓{RESET}", flush=True)
+                    print(f"\\r{GREEN}[✓]{progress_label} {upload_name}{branch_label}{folder_label} ✓{_speed_tag}{RESET}", flush=True)
                 clear_failed_file(file_path)
                 return True
             # Duplicate skip: pushPdfV10 dosyayı zaten mevcut buldu, atla.
             if upload_data.get("skipped"):
                 with _print_lock:
-                    print(f"\\r{BLUE}[⏭]{progress_label} {upload_name}{branch_label} zaten mevcut{RESET}", flush=True)
+                    print(f"\\r{BLUE}[⏭]{progress_label} {upload_name}{branch_label} zaten mevcut{_speed_tag}{RESET}", flush=True)
                 clear_failed_file(file_path)
                 return True
             # Yeni split format: file_url var, create ayrı çağrılacak.
@@ -857,7 +884,7 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
             # Create adımı — arka planda gönder, ana döngüyü bloklama
             create_policy_record_async(upload_data, file_path, branch_id, upload_name, branch_label, folder_label)
             with _print_lock:
-                print(f"\\r{GREEN}[✓]{progress_label} {upload_name}{branch_label}{folder_label} ✓{RESET}", flush=True)
+                print(f"\\r{GREEN}[✓]{progress_label} {upload_name}{branch_label}{folder_label} ✓{_speed_tag}{RESET}", flush=True)
             return True
 
         with _print_lock:

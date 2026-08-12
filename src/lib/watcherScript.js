@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-81'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-82'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -814,7 +814,7 @@ def create_policy_record_async(upload_data, file_path, branch_id, upload_name, b
     _create_record_pool.submit(_bg)
 
 
-def upload_pdf_file(file_path, branch_id, branch_name=""):
+def upload_pdf_file(file_path, branch_id, branch_name="", _is_timeout_retry=False):
     try:
         if os.path.getsize(file_path) == 0:
             with _print_lock:
@@ -894,10 +894,15 @@ def upload_pdf_file(file_path, branch_id, branch_name=""):
         return False
     except (requests.exceptions.Timeout, requests.exceptions.ReadTimeout) as timeout_err:
         # Zaman aşımı: sunucu büyük ihtimalle yüklemeyi arka planda tamamladı.
-        # Kaydı "başarısız" işaretleme — bir sonraki taramada sunucu kontrolünde
-        # zaten mevcut bulunursa atlanacak; bulunmazsa tekrar denenecek.
+        # İlk timeout'ta hemen bir kez daha dene — geçici ağ/gateway asması olabilir.
+        # İkinci denemede de timeout olursa failed_queue'a at, 5 dk sonra tekrar dene.
+        if not _is_timeout_retry:
+            with _print_lock:
+                print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} timeout — hemen tekrar deneniyor...{RESET}", end='\\r', flush=True)
+            time.sleep(2)
+            return upload_pdf_file(file_path, branch_id, branch_name, _is_timeout_retry=True)
         with _print_lock:
-            print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} timeout (muhtemelen yüklendi){RESET}", flush=True)
+            print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} timeout (2x denendi, 5dk sonra tekrar){RESET}", flush=True)
         mark_failed_file(file_path, branch_id, "timeout")
         return False
     except Exception as error:

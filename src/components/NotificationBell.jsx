@@ -78,6 +78,8 @@ export default function NotificationBell() {
   const ref = useRef(null);
   const muteUntilRef = useRef(muteUntil);
   const selectedSoundRef = useRef(selectedSound);
+  const lastSoundAtRef = useRef(0);
+  const SOUND_COOLDOWN_MS = 10000; // 10 saniyede birden fazla ses çalmasın
   const userRef = useRef(null);
   const [userLoaded, setUserLoaded] = useState(false);
 
@@ -165,7 +167,12 @@ export default function NotificationBell() {
         setUnreadCount(c => c + 1);
         const currentlyMuted = muteUntilRef.current && Date.now() < muteUntilRef.current;
         const soundId = selectedSoundRef.current;
-        if (!currentlyMuted && userRef.current?.role === 'admin' && soundId && soundId !== 'off') playSound(soundId);
+        const now = Date.now();
+        const cooldownActive = now - lastSoundAtRef.current < SOUND_COOLDOWN_MS;
+        if (!currentlyMuted && !cooldownActive && userRef.current?.role === 'admin' && soundId && soundId !== 'off') {
+          lastSoundAtRef.current = now;
+          playSound(soundId);
+        }
         showBrowserNotification('Yeni Poliçe Yüklendi', `${record.branch_name || ''} · ${record.company_name || ''} · ${record.file_name || ''}`);
       }
     });

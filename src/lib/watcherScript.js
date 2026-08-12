@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-74'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-75'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -761,7 +761,7 @@ def create_policy_record(upload_data):
 # Arka plan thread havuzu: createPolicyRecord'u bloklamadan gönder.
 # Böylece upload biter bitmez sonraki dosya hemen başlar.
 from concurrent.futures import ThreadPoolExecutor, as_completed
-_create_record_pool = ThreadPoolExecutor(max_workers=4)
+_create_record_pool = ThreadPoolExecutor(max_workers=2)
 _cache_lock = threading.Lock()
 
 

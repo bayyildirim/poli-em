@@ -58,9 +58,15 @@ const decodeHtmlEntities = (str) => String(str)
   .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
   .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
-  // Bazı poliçe PDF'lerinin font eşlemesi bozuk: İ/ı harfleri Ĝ/ĝ olarak çıkıyor
-  // (MALĜ → MALİ, TRAFĜK → TRAFİK). Bu harfler Türkçede yok, güvenle düzeltilir.
-  .replace(/Ĝ/g, 'İ').replace(/ĝ/g, 'ı');
+  // Bazı poliçe PDF'lerinin font eşlemesi bozuk: Türkçe harfler, Türkçe alfabede
+  // bulunmayan benzer Latin harflerine dönüşüyor (örn. MALĜ → MALİ, TRAFĜK → TRAFİK).
+  // Türkçede olmayan bu harfler doğru Türkçe karşılığına çevrilir.
+  .replace(/[ĜĠĢ]/g, 'İ').replace(/[ĝġģ]/g, 'ı')
+  .replace(/[ŜŠŚȘ]/g, 'Ş').replace(/[ŝšśș]/g, 'ş')
+  .replace(/[ĆČĈ]/g, 'Ç').replace(/[ćčĉ]/g, 'ç')
+  .replace(/[Ǧ]/g, 'Ğ').replace(/[ǧ]/g, 'ğ')
+  .replace(/[ŪŬŮ]/g, 'Ü').replace(/[ūŭů]/g, 'ü')
+  .replace(/[ŌŎŐ]/g, 'Ö').replace(/[ōŏő]/g, 'ö');
 
 const isEmptyVal = (v) => v === undefined || v === null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
 

@@ -7,8 +7,12 @@ export const queryClientInstance = new QueryClient({
 		queries: {
 			refetchOnWindowFocus: false,
 			retry: 1,
-			staleTime: 1000 * 60 * 5, // 5 dk boyunca önbellek taze sayılır, sayfalar anında açılır
-			gcTime: 1000 * 60 * 15, // 15 dk — kullanılmayan sorgular RAM'den temizlensin (bellek tasarrufu)
+			// Poliçe kayıtları canlı abonelik (usePolicyRecordsSync) ile anında güncellendiği
+			// için sık yeniden çekmeye gerek yok. Kısa staleTime, 11 bin kaydın gün içinde
+			// onlarca kez baştan okunmasına ve hesabın okuma hacmi kotasının dolmasına
+			// yol açıyordu — 12 saate çıkarıldı, veri tazeliği abonelikten geliyor.
+			staleTime: 1000 * 60 * 60 * 12,
+			gcTime: 1000 * 60 * 60 * 12,
 		},
 	},
 });

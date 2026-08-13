@@ -400,6 +400,8 @@ export default function Dashboard() {
   const completedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'completed'), [filteredRecords]);
   const pendingRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status !== 'completed' && r.extraction_status !== 'failed'), [filteredRecords]);
   const failedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'failed'), [filteredRecords]);
+  const duplicateRecordCount = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'duplicate').length, [filteredRecords]);
+  const normalRecordCount = filteredRecords.length - duplicateRecordCount;
   
   // Calculate total premium from filtered completed records (TRY equivalent)
   const totalPremium = useMemo(() => {
@@ -1018,7 +1020,13 @@ export default function Dashboard() {
             <div className="flex items-start justify-between pt-1">
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
-                 <div className="text-xl md:text-3xl font-extrabold text-foreground mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(filteredRecords.length.toLocaleString('tr-TR'))}</div>
+                 <div className="text-xl md:text-3xl font-extrabold text-foreground mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(normalRecordCount.toLocaleString('tr-TR'))}</div>
+                 {!loading && (
+                   <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">
+                     Normal: {mask(normalRecordCount.toLocaleString('tr-TR'))} • Mükerrer: {mask(duplicateRecordCount.toLocaleString('tr-TR'))}<br />
+                     Toplam: {mask(filteredRecords.length.toLocaleString('tr-TR'))}
+                   </p>
+                 )}
               </div>
               <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-muted/40 dark:bg-blue-500/15 flex items-center justify-center">
                 <FileText className="w-4 h-4 md:w-5 md:h-5 text-blue-600 dark:text-blue-400" />

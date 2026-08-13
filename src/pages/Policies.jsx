@@ -1385,6 +1385,11 @@ export default function Policies() {
             <div className="text-right">
               <p className="text-muted-foreground text-[10px] md:text-sm">Filtrelenen Kayıtlar</p>
               <div className="text-lg md:text-2xl font-semibold text-foreground mt-0.5 flex justify-end">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : totalsRecords.length}</div>
+              {!loading && (
+                <p className="text-[9px] md:text-xs text-muted-foreground mt-0.5">
+                  Normal: {totalsRecords.length} • Mükerrer: {statusCounts.duplicate} • Toplam: {totalsRecords.length + statusCounts.duplicate}
+                </p>
+              )}
             </div>
           </div>
 

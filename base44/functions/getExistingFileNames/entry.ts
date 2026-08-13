@@ -4,7 +4,10 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 // Watcher aynı şube için ardışık onlarca batch çağırdığında her seferinde
 // tüm veritabanını yeniden çekmek 502'ye yol açıyordu — bu cache onu önler.
 const BRANCH_CACHE = new Map(); // branchId -> { normSet, ts }
-const BRANCH_CACHE_TTL_MS = 90 * 1000; // 90 sn tazelik
+// Toplu import sırasında aynı şube için onlarca çağrı geliyor; her seferinde tüm
+// şubeyi yeniden okumak hesabın okuma hacmi kotasını tüketiyor. 15 dk cache güvenli:
+// yeni yüklenen dosyalar için createPolicyRecord zaten mükerrer kontrolü yapıyor.
+const BRANCH_CACHE_TTL_MS = 15 * 60 * 1000;
 
 // reportDiskFiles içindeki normName ile BİREBİR aynı agresif normalizasyon:
 // - Türkçe İ/I/ı → i, küçük harf

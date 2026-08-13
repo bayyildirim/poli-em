@@ -57,7 +57,10 @@ const decodeHtmlEntities = (str) => String(str)
   .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
   .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
   .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ');
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
+  // Bazı poliçe PDF'lerinin font eşlemesi bozuk: İ/ı harfleri Ĝ/ĝ olarak çıkıyor
+  // (MALĜ → MALİ, TRAFĜK → TRAFİK). Bu harfler Türkçede yok, güvenle düzeltilir.
+  .replace(/Ĝ/g, 'İ').replace(/ĝ/g, 'ı');
 
 const isEmptyVal = (v) => v === undefined || v === null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
 

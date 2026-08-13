@@ -173,13 +173,10 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
     }
   }
 
-  // LLM bazen plaka için literal "null" string'i döndürüyor → gerçek boş değere çevir
-  if (typeof result.plaka === 'string' && result.plaka.trim().toLowerCase() === 'null') {
-    result.plaka = null;
-  }
-  // Aynı şekilde sigortalı adı için literal "null" string'i → gerçek boş değere çevir
-  if (typeof result.adi_soyadi === 'string' && result.adi_soyadi.trim().toLowerCase() === 'null') {
-    result.adi_soyadi = null;
+  // LLM bazen boş alanlar için literal "null" string'i döndürüyor → tüm alanlarda gerçek boş değere çevir
+  for (const key of Object.keys(result)) {
+    const v = result[key];
+    if (typeof v === 'string' && v.trim().toLowerCase() === 'null') result[key] = null;
   }
 
   return { extracted_data: { ...existingData, ...result }, detected_company_id: detectedCompanyId, detected_policy_type_name: detectedPolicyTypeName };

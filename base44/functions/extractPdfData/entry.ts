@@ -51,6 +51,14 @@ const normalizeText = (val = '') => String(val).trim().toLowerCase()
 
 const isDefinitelyPolice = (normVal) => ['police', 'poliçe', 'yenileme', 'anapolice'].some(k => normVal.includes(k));
 
+// LLM/PDF metni bazen Türkçe karakterleri HTML entity olarak veriyor
+// (örn. "ARA&#199;LAR" → "ARAÇLAR"). Görüntülemede bozuk görünmemesi için çözülür.
+const decodeHtmlEntities = (str) => String(str)
+  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+  .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ');
+
 const isEmptyVal = (v) => v === undefined || v === null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
 
 const STANDARD_EXTRACTION_FIELDS = [
@@ -174,9 +182,12 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
   }
 
   // LLM bazen boş alanlar için literal "null" string'i döndürüyor → tüm alanlarda gerçek boş değere çevir
+  // Ayrıca Türkçe karakterler bazen HTML entity olarak geliyor (Ç → &#199;) → çöz.
   for (const key of Object.keys(result)) {
     const v = result[key];
-    if (typeof v === 'string' && v.trim().toLowerCase() === 'null') result[key] = null;
+    if (typeof v !== 'string') continue;
+    if (v.trim().toLowerCase() === 'null') { result[key] = null; continue; }
+    result[key] = decodeHtmlEntities(v);
   }
 
   return { extracted_data: { ...existingData, ...result }, detected_company_id: detectedCompanyId, detected_policy_type_name: detectedPolicyTypeName };

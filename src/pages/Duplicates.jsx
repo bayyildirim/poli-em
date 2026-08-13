@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
+import PendingDuplicatesPanel from '@/components/policies/PendingDuplicatesPanel';
 import { useNavigate } from 'react-router-dom';
 
 const ORIGINAL_ID_RE = /Mükerrer Kayıt:\s*([a-zA-Z0-9_-]+)/;
@@ -169,6 +170,17 @@ export default function Duplicates() {
           )}
         </div>
       </div>
+
+      {/* Onay bekleyen olası mükerrerler */}
+      <PendingDuplicatesPanel
+        records={allRecords}
+        onView={setSelectedRecord}
+        onDelete={async (rec) => {
+          await base44.entities.PolicyRecord.delete(rec.id);
+          queryClient.setQueryData(['policyRecords'], (prev = []) => prev.filter(r => r.id !== rec.id));
+          toast.success('Mükerrer kayıt silindi');
+        }}
+      />
 
       {/* Filters */}
       <Card className="border-0 shadow-sm">

@@ -7,6 +7,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { getPendingDuplicates, findOriginalForDuplicate } from '@/lib/pendingDuplicates';
 
 /**
  * Aynı poliçe no ile mükerrer olarak tespit edilmiş ama henüz silinmemiş kayıtları gösterir.
@@ -22,24 +23,9 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
   const [copied, setCopied] = useState(false);
 
   const byId = new Map(records.map(r => [r.id, r]));
-  const findOriginal = (r) => {
-    if (r.extracted_data?._duplicate_of && byId.has(r.extracted_data._duplicate_of)) {
-      return byId.get(r.extracted_data._duplicate_of);
-    }
-    const pno = r.extracted_data?._duplicate_police_no || r.extracted_data?.police_no;
-    if (!pno) return null;
-    return records.find(o =>
-      o.id !== r.id &&
-      !o.extracted_data?._duplicate_of &&
-      (o.extracted_data?.police_no === pno)
-    ) || null;
-  };
+  const findOriginal = (r) => findOriginalForDuplicate(r, records, byId);
 
-  // Sadece eşleşen orijinal kaydı hâlâ mevcut olanları göster.
-  // Eşleşeni silinmişse artık mükerrer değildir, uyarı gösterme.
-  const pending = records.filter(r =>
-    (r.extracted_data?._duplicate_of || r.extracted_data?._duplicate_police_no) && findOriginal(r)
-  );
+  const pending = getPendingDuplicates(records);
   if (pending.length === 0) return null;
 
   const allSelected = pending.length > 0 && selectedIds.size === pending.length;

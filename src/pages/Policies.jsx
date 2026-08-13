@@ -28,7 +28,7 @@ import DuplicateCleanupModal from '@/components/policies/DuplicateCleanupModal';
 import DuplicateRecordsPanel from '@/components/policies/DuplicateRecordsPanel';
 import PaginationBar from '@/components/policies/PaginationBar';
 import PolicyDualRow from '@/components/policies/PolicyDualRow';
-import PendingDuplicatesPanel from '@/components/policies/PendingDuplicatesPanel';
+import { getPendingDuplicates } from '@/lib/pendingDuplicates';
 import BulkDownloadButton from '@/components/policies/BulkDownloadButton';
 import ExcelExportButton from '@/components/policies/ExcelExportButton';
 
@@ -1182,6 +1182,10 @@ export default function Policies() {
     incomplete: recordsWithoutStatusFilter.filter(r => r.extraction_status !== 'completed' && r.extraction_status !== 'duplicate').length,
   };
 
+  const pendingDuplicateCount = getPendingDuplicates(
+    allowedBranchIds ? records.filter(r => allowedBranchIds.has(r.branch_id)) : records
+  ).length;
+
   const handlePullRefresh = async () => {
     await loadData();
   };
@@ -1317,15 +1321,18 @@ export default function Policies() {
         />
       )}
 
-      <PendingDuplicatesPanel
-        records={allowedBranchIds ? records.filter(r => allowedBranchIds.has(r.branch_id)) : records}
-        onView={setSelectedRecord}
-        onDelete={async (rec) => {
-          await base44.entities.PolicyRecord.delete(rec.id);
-          toast.success('Mükerrer kayıt silindi');
-          await loadData();
-        }}
-      />
+      {pendingDuplicateCount > 0 && (
+        <Card className="border border-amber-200 dark:border-amber-500/30 bg-muted/40 shadow-sm">
+          <CardContent className="p-3 md:p-4 flex items-center justify-between gap-3 flex-wrap">
+            <p className="text-xs md:text-sm font-medium text-foreground">
+              {pendingDuplicateCount} olası mükerrer kayıt onayınızı bekliyor.
+            </p>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => navigate('/duplicates')}>
+              Mükerrer Kayıtlar sayfasında incele
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {suspiciousZeyilRecords.length > 0 && (
         <Card className="border border-amber-200 dark:border-amber-500/30 bg-muted/40 dark:bg-amber-500/10 shadow-sm">

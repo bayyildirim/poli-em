@@ -99,6 +99,24 @@ Deno.serve(async (req) => {
       console.log(`  ⚠️  ${f.name} | Şube: ${f.branch_id} | Klasör: ${f.folder}`);
     });
 
+    // Klasörü boş olan kayıtları diskteki gerçek klasörle doldur
+    const diskFolderByNorm = new Map();
+    diskFiles.forEach(f => {
+      const folderName = String(f.folder || '').replace(/[/\\]+$/, '').split(/[/\\]/).filter(Boolean).pop();
+      if (!folderName) return;
+      nameVariants(f.name).forEach(v => { if (!diskFolderByNorm.has(v)) diskFolderByNorm.set(v, folderName); });
+    });
+
+    let folderFilled = 0;
+    const needFolder = allRecords.filter(r => !r.folder_path && r.file_name).slice(0, 200);
+    for (const r of needFolder) {
+      const match = nameVariants(r.file_name).map(v => diskFolderByNorm.get(v)).find(Boolean);
+      if (!match) continue;
+      await base44.asServiceRole.entities.PolicyRecord.update(r.id, { folder_path: match });
+      folderFilled++;
+    }
+    if (folderFilled > 0) console.log(`[REPORT-DISK] ${folderFilled} kaydın boş klasör alanı diskten dolduruldu`);
+
     // AppSettings'e orphan listesini kaydet (UI'dan görülebilsin)
     // Not: liste çok büyükse alan boyutu limitini aşmaması için ilk 500 kayıtla sınırla
     const orphanData = orphans.slice(0, 500).map(r => ({
@@ -121,6 +139,7 @@ Deno.serve(async (req) => {
       disk_count: diskNorm.size,
       server_count: allRecords.length,
       orphan_count: orphans.length,
+      folder_filled: folderFilled,
       orphans: orphanData.slice(0, 50)
     });
   } catch (error) {

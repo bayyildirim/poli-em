@@ -14,10 +14,16 @@ import { useNavigate } from 'react-router-dom';
 const ORIGINAL_ID_RE = /Mükerrer Kayıt:\s*([a-zA-Z0-9_-]+)/;
 const MONTHS_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
-const buildFullPath = (r) => {
+const buildFullPath = (r, branchById) => {
   if (!r) return '';
-  if (r.folder_path) return `${r.folder_path.replace(/[/\\]+$/, '')}\\${r.file_name || ''}`;
-  return r.file_name || '';
+  const root = branchById?.get(r.branch_id)?.folder_paths?.[0];
+  const rootPart = root ? `${String(root).replace(/[/\\]+$/, '')}\\` : '';
+  if (r.folder_path) {
+    const fp = r.folder_path.replace(/^[/\\]+|[/\\]+$/g, '');
+    const isAbsolute = /^[a-zA-Z]:/.test(r.folder_path) || r.folder_path.startsWith('\\\\') || (root && fp.toLowerCase().startsWith(String(root).replace(/[/\\]+$/, '').toLowerCase()));
+    return `${isAbsolute ? '' : rootPart}${fp}\\${r.file_name || ''}`;
+  }
+  return `${rootPart}(klasör bilgisi yok)\\${r.file_name || ''}`;
 };
 
 const getOriginalId = (r) => {
@@ -47,6 +53,8 @@ export default function Duplicates() {
   const duplicates = useMemo(() => allRecords.filter(r => r.extraction_status === 'duplicate'), [allRecords]);
 
   const recordMap = useMemo(() => new Map(allRecords.map(r => [r.id, r])), [allRecords]);
+
+  const branchById = useMemo(() => new Map(branches.map(b => [b.id, b])), [branches]);
 
   const orphanCount = useMemo(() => {
     return duplicates.filter(r => {
@@ -119,8 +127,8 @@ export default function Duplicates() {
   const copyAll = () => {
     const text = filtered.map(r => {
       const original = recordMap.get(getOriginalId(r));
-      const originalPath = original ? buildFullPath(original) : '(orijinal bulunamadı)';
-      return `${r.branch_name || 'Yok'} | MÜKERRER: ${buildFullPath(r)}\n  → ORİJİNAL: ${originalPath}`;
+      const originalPath = original ? buildFullPath(original, branchById) : '(orijinal bulunamadı)';
+      return `${r.branch_name || 'Yok'} | MÜKERRER: ${buildFullPath(r, branchById)}\n  → ORİJİNAL: ${originalPath}`;
     }).join('\n\n');
     navigator.clipboard.writeText(text);
     toast.success(`${filtered.length} kayıt panoya kopyalandı`);
@@ -237,8 +245,8 @@ export default function Duplicates() {
               {filtered.map(r => {
                 const originalId = getOriginalId(r);
                 const original = originalId ? recordMap.get(originalId) : null;
-                const fullPath = buildFullPath(r);
-                const originalPath = original ? buildFullPath(original) : null;
+                const fullPath = buildFullPath(r, branchById);
+                const originalPath = original ? buildFullPath(original, branchById) : null;
                 const policeNo = r.extracted_data?.police_no || r.extracted_data?.policeno || r.extracted_data?.yenileme_no || '';
                 const sigortali = r.extracted_data?.adi_soyadi || r.extracted_data?.sigortali_adi || r.extracted_data?.ad_soyad || '';
                 const createdDate = r.created_date ? new Date(r.created_date).toLocaleDateString('tr-TR') : '';

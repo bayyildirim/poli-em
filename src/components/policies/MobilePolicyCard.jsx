@@ -1,6 +1,7 @@
 import React from 'react';
 import { FileText, Eye, RefreshCw, Trash2, CheckCircle, Clock, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { getBranchColor } from '@/lib/branchColors';
 
 const STATUS_CONFIG = {
   completed: { label: 'OK', icon: CheckCircle, color: 'text-green-700', bg: 'bg-green-100' },
@@ -111,7 +112,14 @@ export default function MobilePolicyCard({
             </button>
           </div>
           <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-            <span className="truncate">{r.branch_name || '—'}</span>
+            {(() => {
+              const bc = getBranchColor(r.branch_name);
+              return (
+                <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${bc.bg} ${bc.text}`}>
+                  {r.branch_name || '—'}
+                </span>
+              );
+            })()}
             <span>·</span>
             <span className="truncate">{r.company_name || '—'}</span>
             {folderName && (

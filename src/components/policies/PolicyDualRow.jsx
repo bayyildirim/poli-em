@@ -1,4 +1,5 @@
 import { FileText, Eye, RefreshCw, Trash2 } from 'lucide-react';
+import { getBranchColor } from '@/lib/branchColors';
 
 // Tek bir poliçe kaydını ÇİFT SIRALI (iki <tr>) olarak gösterir.
 // Her hücre: üstte birincil, altta ikincil bilgi.
@@ -108,7 +109,14 @@ export default function PolicyDualRow({
         <div className="flex flex-col justify-center divide-y divide-white/10">
           <div className="text-foreground font-normal truncate pb-0.5" title={r.file_name}>{fileName}</div>
           <div className="flex items-center gap-1.5 pt-0.5 min-w-0">
-            <span className="text-muted-foreground font-normal shrink-0">{(r.branch_name || '-').toLocaleUpperCase('tr-TR')}</span>
+            {(() => {
+              const bc = getBranchColor(r.branch_name);
+              return (
+                <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] md:text-[11px] font-semibold shrink-0 ${bc.bg} ${bc.text}`}>
+                  {(r.branch_name || '-').toLocaleUpperCase('tr-TR')}
+                </span>
+              );
+            })()}
             {r.folder_path && (() => {
               const segs = r.folder_path.split(/[/\\]/).filter(Boolean);
               const last = segs[segs.length - 1] || '';

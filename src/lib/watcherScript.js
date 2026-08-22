@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-84'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.22-85'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -551,8 +551,8 @@ def run_heartbeat_loop(watcher_id, watched_folders, stop_event):
     while not stop_event.is_set():
         try:
             send_heartbeat(watcher_id, len(watched_folders), None)
-            # Yükleme fonksiyonlarını sıcak tut — yeni dosya geldiğinde 502 yaşanmasın
-            warm_up_push_endpoints()
+            # Warm-up kaldırıldı: her 5 dakikada 2 endpoint = ~576 kredi/gün israf.
+            # Yükleme fonksiyonları zaten scan_and_sync sırasında (dosya varsa) ısınıyor.
         except Exception as err:
             print(f"[WARN] Heartbeat döngüsü hatası: {err}", flush=True)
         if stop_event.wait(HEARTBEAT_INTERVAL_SECONDS):

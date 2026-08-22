@@ -1,10 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Loader2, CheckCircle2, AlertCircle, Clock } from 'lucide-react';
+import { Loader2, CheckCircle2, AlertCircle, Clock, ChevronDown, ChevronRight, FolderOpen } from 'lucide-react';
 
-// Eklenen kayıtların veri çıkarma (extraction) durumunu canlı izler
+// Eklenen kayıtların veri çıkarma (extraction) durumunu canlı izler.
+// Kayıtların klasör yollarını da gösterir — böylece hangi dosyanın hangi
+// klasörden geldiği ve neden işlenmediği hızlıca görülür.
 export default function ExtractionProgress({ recordIds }) {
-  const [statuses, setStatuses] = useState({}); // id -> extraction_status
+  const [records, setRecords] = useState({}); // id -> { extraction_status, file_name, folder_path, branch_name }
+  const [showList, setShowList] = useState(false);
   const idsKey = recordIds.join(',');
   const pollRef = useRef(null);
 
@@ -21,11 +24,16 @@ export default function ExtractionProgress({ recordIds }) {
         if (cancelled) return;
         const map = {};
         results.forEach((rec, i) => {
-          if (rec) map[ids[i]] = rec.extraction_status || 'pending';
+          if (rec) map[ids[i]] = {
+            extraction_status: rec.extraction_status || 'pending',
+            file_name: rec.file_name || '',
+            folder_path: rec.folder_path || '',
+            branch_name: rec.branch_name || '',
+          };
         });
-        setStatuses(map);
+        setRecords(map);
         // Hepsi bittiyse (completed/failed/duplicate) izlemeyi durdur
-        const allDone = ids.every(id => ['completed', 'failed', 'duplicate'].includes(map[id]));
+        const allDone = ids.every(id => ['completed', 'failed', 'duplicate'].includes(map[id]?.extraction_status));
         if (allDone && pollRef.current) {
           clearInterval(pollRef.current);
           pollRef.current = null;
@@ -42,14 +50,37 @@ export default function ExtractionProgress({ recordIds }) {
   }, [idsKey]);
 
   const total = recordIds.length;
-  const vals = Object.values(statuses);
-  const completed = vals.filter(s => s === 'completed').length;
-  const failed = vals.filter(s => s === 'failed').length;
-  const processing = vals.filter(s => s === 'processing').length;
+  const vals = Object.values(records);
+  const completed = vals.filter(s => s.extraction_status === 'completed').length;
+  const failed = vals.filter(s => s.extraction_status === 'failed').length;
+  const processing = vals.filter(s => s.extraction_status === 'processing').length;
   const pending = total - completed - failed - processing;
   const finished = completed + failed;
   const percent = total > 0 ? Math.round((finished / total) * 100) : 0;
   const allDone = finished === total;
+
+  // Klasör yolunu kısa göster: POLİTASİS kayıtlarında üst klasör ile birleştir
+  const formatFolderPath = (folderPath, fileName) => {
+    if (!folderPath) return '—';
+    const segs = folderPath.split(/[/\\]/).filter(Boolean);
+    const last = segs[segs.length - 1] || '';
+    const isPolitasis = last.replace(/İ/g, 'I').replace(/ı/g, 'i').toUpperCase().includes('POLITASIS');
+    let parent = segs.length >= 2 ? segs[segs.length - 2] : '';
+    if (isPolitasis && !parent) {
+      const MONTHS = ['', 'OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
+      const m = String(fileName || '').match(/^\d+[-.]\d{1,2}[-.](\d{1,2})/);
+      if (m) { const mo = parseInt(m[1], 10); if (mo >= 1 && mo <= 12) parent = MONTHS[mo]; }
+    }
+    const display = isPolitasis && parent ? `${parent}/${last}` : last;
+    return display.toLocaleUpperCase('tr-TR');
+  };
+
+  const statusColor = (s) => {
+    if (s === 'completed') return 'text-emerald-600';
+    if (s === 'failed') return 'text-red-600';
+    if (s === 'processing') return 'text-blue-600';
+    return 'text-amber-600';
+  };
 
   return (
     <div className="rounded-lg border border-blue-200 bg-muted/40 p-3 space-y-2">
@@ -92,6 +123,49 @@ export default function ExtractionProgress({ recordIds }) {
           </span>
         )}
       </div>
+
+      {/* Klasör yolu listesi — hangi dosyanın hangi klasörden geldiğini göster */}
+      {total > 0 && (
+        <div className="border-t border-blue-100 pt-2">
+          <button
+            type="button"
+            onClick={() => setShowList(v => !v)}
+            className="flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:text-blue-900"
+          >
+            {showList ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            Klasör yollarını göster ({total})
+          </button>
+          {showList && (
+            <div className="mt-1.5 max-h-48 overflow-y-auto space-y-1 pr-1">
+              {recordIds.map(id => {
+                const r = records[id];
+                if (!r) return (
+                  <div key={id} className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                    <Clock className="w-3 h-3 shrink-0" />
+                    <span className="truncate">yükleniyor...</span>
+                  </div>
+                );
+                return (
+                  <div key={id} className="flex items-start gap-2 text-[10px] py-0.5">
+                    <span className={`shrink-0 font-semibold ${statusColor(r.extraction_status)}`}>
+                      {r.extraction_status === 'completed' ? '✓' : r.extraction_status === 'failed' ? '✗' : r.extraction_status === 'processing' ? '⟳' : '⏳'}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-foreground" title={r.file_name}>
+                        {r.file_name || 'ADSIZ'}
+                      </p>
+                      <p className="flex items-center gap-1 text-muted-foreground truncate" title={r.folder_path}>
+                        <FolderOpen className="w-2.5 h-2.5 shrink-0" />
+                        {r.branch_name ? `${r.branch_name} · ` : ''}{formatFolderPath(r.folder_path, r.file_name)}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

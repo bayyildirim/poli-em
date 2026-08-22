@@ -70,6 +70,30 @@ const decodeHtmlEntities = (str) => String(str)
 
 const isEmptyVal = (v) => v === undefined || v === null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
 
+// --- MODÜL-SEVİYESİ ÖNBELLEK (kredi/kota tasarrufu) ---
+// Company ve PolicyType listeleri her extraction çağrısında tekrar tekrar çekiliyordu;
+// 30 dakika TTL ile modül sıcken önbellekten okunur.
+const CACHE_TTL_MS = 30 * 60 * 1000;
+const _cache = { companies: null, policyTypes: null, companiesAt: 0, policyTypesAt: 0 };
+
+async function getCompaniesCached(base44) {
+  const now = Date.now();
+  if (_cache.companies && (now - _cache.companiesAt) < CACHE_TTL_MS) return _cache.companies;
+  const list = await base44.asServiceRole.entities.Company.list();
+  _cache.companies = list;
+  _cache.companiesAt = now;
+  return list;
+}
+
+async function getPolicyTypesCached(base44) {
+  const now = Date.now();
+  if (_cache.policyTypes && (now - _cache.policyTypesAt) < CACHE_TTL_MS) return _cache.policyTypes;
+  const list = await base44.asServiceRole.entities.PolicyType.list();
+  _cache.policyTypes = list;
+  _cache.policyTypesAt = now;
+  return list;
+}
+
 const STANDARD_EXTRACTION_FIELDS = [
   { key: 'police_zeyil_adi', label: 'POLİÇE/ZEYİL', type: 'text', extraction_hint: 'Bu belge "Poliçe" mi yoksa "Zeyil/Ek Belge" mi?', is_required: true },
   { key: 'description', label: 'AÇIKLAMA', type: 'text', extraction_hint: 'Poliçenin başlık/açıklaması (örn: "Karayolu Motorlu Araçlar Zorunlu Mali Sorumluluk Sigortası"))', is_required: true },
@@ -338,8 +362,8 @@ Deno.serve(async (req) => {
     let policyTypesForDetection = [];
     if (needsDetection) {
       [companiesForDetection, policyTypesForDetection] = await Promise.all([
-        base44.asServiceRole.entities.Company.list(),
-        base44.asServiceRole.entities.PolicyType.list()
+        getCompaniesCached(base44),
+        getPolicyTypesCached(base44)
       ]);
     }
 

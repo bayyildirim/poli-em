@@ -43,15 +43,9 @@ Deno.serve(async (req) => {
 
     const capacity = MAX_CONCURRENT - activeProcessing;
     if (capacity <= 0) {
-      // Kapasite dolu ama hâlâ bekleyen varsa, kısa süre sonra tekrar tetikle ki
-      // slotlar boşaldıkça (stale temizliği / tamamlanma) devam etsin.
-      const pendingNow = await base44.asServiceRole.entities.PolicyRecord
-        .filter({ extraction_status: 'pending' }, 'created_date', 1).catch(() => []);
-      if ((pendingNow || []).length > 0) {
-        wait(15000).then(() => base44.functions.invoke('processPendingQueue', {
-          internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
-        })).catch(() => {});
-      }
+      // Self-chain kaldırıldı: kapasite doluysa bekleme yok, 15dk'lik zamanlanmış
+      // tetikleyici slotlar boşaldıkça devam ettirir. Bu gereksiz fonksiyon
+      // çağrılarını (kredi israfı) önler.
       return Response.json({ success: true, message: 'Kapasite dolu', active_processing: activeProcessing, queued: 0 });
     }
 
@@ -128,15 +122,8 @@ Deno.serve(async (req) => {
     // capacity kadar paralel "runner" başlat; her biri bir slot temsil eder.
     await Promise.all(Array.from({ length: Math.max(1, slotsAvailable) }, () => runner()));
 
-    // Hâlâ bekleyen kayıt varsa kendini tekrar tetikle (yeni çağrı = taze süre limiti).
-    const stillPending = await base44.asServiceRole.entities.PolicyRecord
-      .filter({ extraction_status: 'pending' }, 'created_date', 1).catch(() => []);
-    if ((stillPending || []).length > 0) {
-      base44.functions.invoke('processPendingQueue', {
-        internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
-      }).catch(() => {});
-    }
-
+    // Self-chain kaldırıldı: bekleyen kayıt varsa 15dk'lik zamanlanmış tetikleyici
+    // devam ettirir. Kendini tekrar tetiklemek gereksiz kredi harcıyordu.
     return Response.json({ success: true, active_processing: activeProcessing, processed: results.length, saved: savedCount, results });
   } catch (error) {
     console.error('processPendingQueue error:', error);

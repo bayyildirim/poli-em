@@ -6,7 +6,7 @@ const isRateLimitError = (error) => {
   return errStr.includes('rate limit') || errStr.includes('too many requests') || error?.response?.status === 429 || error?.status === 429;
 };
 
-const withRateLimitRetry = async (operation, maxAttempts = 8) => {
+const withRateLimitRetry = async (operation, maxAttempts = 3) => {
   let lastError;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -17,8 +17,8 @@ const withRateLimitRetry = async (operation, maxAttempts = 8) => {
       if (!isRateLimitError(error) || attempt === maxAttempts - 1) {
         throw error;
       }
-      // Bekleme süresini artırıp "jitter" (rastgele gecikme) ekleyelim ki tüm işlemler aynı anda tekrar denemesin
-      await wait(2000 * (attempt + 1) + Math.random() * 1500);
+      // Sabit 1sn bekle — uzun exponential backoff yürütme süresini aşırı uzatıyor.
+      await wait(1000);
     }
   }
 

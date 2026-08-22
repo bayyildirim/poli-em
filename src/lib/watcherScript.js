@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.12-83'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.12-84'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -824,7 +824,11 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
         upload_name = to_upper_pdf_name(file_path)
         folder = str(Path(file_path).parent)
         folder_display = os.path.basename(folder) or folder
-        current_index, total_count = increment_upload_progress()
+        # Sayaç sadece ilk denemede artsın — timeout retry'larda tekrar sayma
+        if _timeout_retry_count == 0:
+            current_index, total_count = increment_upload_progress()
+        else:
+            current_index, total_count = _upload_progress.get("current", 0), _upload_progress.get("total", 0)
         progress_label = f" [{total_count}-{current_index}]" if total_count > 0 else ""
         branch_label = f" [{branch_name}]" if branch_name else ""
         folder_label = f" 📁 {folder_display}"

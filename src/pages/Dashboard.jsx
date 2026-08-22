@@ -423,7 +423,7 @@ export default function Dashboard() {
 
   // Branch production chart filters
   const [branchChartYear, setBranchChartYear] = useState('all');
-  const [branchChartMonth, setBranchChartMonth] = useState('all');
+  const [branchChartMonth, setBranchChartMonth] = useState(String(new Date().getMonth()));
 
   // Filtered branch stats for the "Şube Bazlı Üretim" chart
   const filteredBranchStats = useMemo(() => {
@@ -1101,6 +1101,64 @@ export default function Dashboard() {
       </div>
       )}
 
+      {/* Şube Bazlı Üretim - Yeni eklenen poliçelerin üstünde */}
+      {showTotals && (
+      <Card className="border border-border shadow-sm bg-muted/30">
+        <CardHeader className="pb-2 gap-3">
+          <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Şube Bazlı Üretim</CardTitle>
+          <div className="flex flex-wrap gap-2">
+            <Select value={branchChartYear} onValueChange={setBranchChartYear}>
+              <SelectTrigger className="w-28">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Yıllar</SelectItem>
+                {availableYears.map(y => (
+                  <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={branchChartMonth} onValueChange={setBranchChartMonth}>
+              <SelectTrigger className="w-36">
+                <SelectValue placeholder="Ay" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Aylar</SelectItem>
+                {MONTHS_FULL.map((m, i) => (
+                  <SelectItem key={i} value={String(i)}>{m}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="flex items-center justify-center h-40"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+          ) : filteredBranchStats.length === 0 ? (
+            <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
+          ) : (
+            <ResponsiveContainer width="100%" height={280}>
+              <BarChart data={filteredBranchStats} margin={{ top: 5, right: 10, left: 5, bottom: 5 }}>
+                <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-30} textAnchor="end" height={70} />
+                <YAxis tick={{ fontSize: 11 }} width={70} scale="sqrt" domain={[0, 'auto']} tickFormatter={(v) => {
+                  if (hideNumbers) return '•••';
+                  if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M ₺';
+                  if (v >= 1000) return (v / 1000).toFixed(0) + 'K ₺';
+                  return v + ' ₺';
+                }} />
+                <Tooltip formatter={(v) => hideNumbers ? '•••••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
+                <Bar dataKey="prim" name="Brüt Prim" radius={[6, 6, 0, 0]} isAnimationActive={false}>
+                  {filteredBranchStats.map((_, i) => (
+                    <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </CardContent>
+      </Card>
+      )}
+
       {/* Son Eklenen Poliçeler - desktop */}
       {showTotals && (
       <div className="hidden md:block">
@@ -1127,64 +1185,6 @@ export default function Dashboard() {
       )}
 
       <div className="grid grid-cols-1 gap-4 md:gap-6">
-        {/* Branch Production Chart */}
-        {showTotals && (
-        <Card className="border border-border shadow-sm bg-muted/30">
-          <CardHeader className="pb-2 gap-3">
-            <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Şube Bazlı Üretim</CardTitle>
-            <div className="flex flex-wrap gap-2">
-              <Select value={branchChartYear} onValueChange={setBranchChartYear}>
-                <SelectTrigger className="w-28">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tüm Yıllar</SelectItem>
-                  {availableYears.map(y => (
-                    <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={branchChartMonth} onValueChange={setBranchChartMonth}>
-                <SelectTrigger className="w-36">
-                  <SelectValue placeholder="Ay" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tüm Aylar</SelectItem>
-                  {MONTHS_FULL.map((m, i) => (
-                    <SelectItem key={i} value={String(i)}>{m}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="flex items-center justify-center h-40"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
-            ) : filteredBranchStats.length === 0 ? (
-              <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
-            ) : (
-              <ResponsiveContainer width="100%" height={280}>
-                <BarChart data={filteredBranchStats} margin={{ top: 5, right: 10, left: 5, bottom: 5 }}>
-                  <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-30} textAnchor="end" height={70} />
-                  <YAxis tick={{ fontSize: 11 }} width={70} scale="sqrt" domain={[0, 'auto']} tickFormatter={(v) => {
-                    if (hideNumbers) return '•••';
-                    if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M ₺';
-                    if (v >= 1000) return (v / 1000).toFixed(0) + 'K ₺';
-                    return v + ' ₺';
-                  }} />
-                  <Tooltip formatter={(v) => hideNumbers ? '•••••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
-                  <Bar dataKey="prim" name="Brüt Prim" radius={[6, 6, 0, 0]} isAnimationActive={false}>
-                    {filteredBranchStats.map((_, i) => (
-                      <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-        )}
-
         {/* Monthly Branch Production Chart */}
         <Card className="border border-border shadow-sm bg-muted/30">
           <CardHeader className="pb-2 gap-3">

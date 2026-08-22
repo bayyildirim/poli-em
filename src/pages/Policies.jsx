@@ -1835,6 +1835,7 @@ export default function Policies() {
                   <span className="inline-flex items-center gap-0.5">No <SortIcon field="row_number" /></span>
                 </th>
                 <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('file_name')}>Dosya / Şube</th>
+                <th className="text-left py-2 px-2 md:px-3">Klasör Yolu</th>
                 <th className="text-left py-2 px-2 md:px-3">Sigortalı / Poliçe No</th>
                 <th className="text-left py-2 px-2 md:px-3 cursor-pointer hover:text-slate-900" onClick={() => handleSort('company_name')}>Şirket / Ana Tür</th>
                 <th className="text-left py-2 px-2 md:px-3">Belge / Zeyil</th>

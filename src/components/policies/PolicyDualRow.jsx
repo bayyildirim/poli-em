@@ -136,6 +136,17 @@ export default function PolicyDualRow({
         </div>
       </td>
 
+      {/* Klasör Yolu — tam yol, klasör bazlı neden dahil edilmediğini gör */}
+      <td className="py-1.5 px-2 md:px-3 max-w-[180px]">
+        {r.folder_path ? (
+          <span className="text-[10px] md:text-[11px] text-muted-foreground font-mono break-all line-clamp-2" title={r.folder_path}>
+            {r.folder_path}
+          </span>
+        ) : (
+          <span className="text-muted-foreground italic text-[10px]">—</span>
+        )}
+      </td>
+
       {/* Sigortalı (üst) / Poliçe No (alt) */}
       <td className="py-1.5 px-2 md:px-3 max-w-[160px]">
         <div className="flex flex-col justify-center divide-y divide-white/10">

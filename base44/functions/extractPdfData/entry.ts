@@ -22,7 +22,10 @@ const withRateLimitRetry = async (operation, maxAttempts = 5) => {
 // okunabilir; metni burada çıkarıp prompt'a düz yazı olarak gömüyoruz (~1-2 kredi).
 // Metin çıkmazsa (taranmış/fotokopi belge) otomatik olarak eski vision yöntemine döner.
 const MIN_USABLE_TEXT_LENGTH = 800;
-const MAX_TEXT_CHARS = 30000;
+const MAX_TEXT_CHARS = 15000;
+// Poliçe özet verisi (no, sigortalı, prim, tarih, plaka) ilk 3 sayfada olur.
+// 4. sayfa ve sonrası genelde standart şartlar/koşullar — LLM'e gönderilmez (token tasarrufu).
+const MAX_TEXT_PAGES = 3;
 
 async function extractPdfText(fileUrl) {
   try {
@@ -31,10 +34,13 @@ async function extractPdfText(fileUrl) {
     const buffer = new Uint8Array(await res.arrayBuffer());
     const { extractText, getDocumentProxy } = await import('npm:unpdf@0.12.1');
     const pdf = await getDocumentProxy(buffer);
-    const { text } = await extractText(pdf, { mergePages: true });
-    const clean = String(text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    // Sayfa sayfa çıkar, ilk N sayfayı al (geri kalanı standart şartlar)
+    const { text } = await extractText(pdf, { mergePages: false });
+    const pages = Array.isArray(text) ? text : [text];
+    const limited = pages.slice(0, MAX_TEXT_PAGES).join('\n\n');
+    const clean = String(limited || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
     if (clean.length < MIN_USABLE_TEXT_LENGTH) {
-      console.log(`PDF metni yetersiz (${clean.length} karakter) — vision yöntemine dönülüyor`);
+      console.log(`PDF metni yetersiz (${clean.length} karakter, ${pages.length} sayfa) — vision yöntemine dönülüyor`);
       return null;
     }
     return clean.slice(0, MAX_TEXT_CHARS);
@@ -355,9 +361,9 @@ Deno.serve(async (req) => {
     let policyTypeId = record.policy_type_id;
     let policyTypeName = record.policy_type_name;
 
-    // Şirket/tür tespiti gerekiyorsa, listeleri tek seferde çek ve tek LLM çağrısında
-    // alan çıkarımı + şirket + tür tespitini birleştir.
-    const needsDetection = !companyId || !policyTypeId || force_extract;
+    // Şirket/tür tespiti yalnızca eksikse yap. force_extract alanları yeniden çıkarır
+    // ama şirket/tür zaten biliniyorsa listeleri prompt'a ekleme (token tasarrufu).
+    const needsDetection = !companyId || !policyTypeId;
     let companiesForDetection = [];
     let policyTypesForDetection = [];
     if (needsDetection) {
@@ -414,8 +420,8 @@ Deno.serve(async (req) => {
       delete extractedData._is_bilgilendirme;
     }
 
-    // 2. Şirket tespiti (aynı çağrıdan gelen sonuç)
-    if (!companyId || force_extract) {
+    // 2. Şirket tespiti (aynı çağrıdan gelen sonuç) — yalnızca eksikse
+    if (!companyId) {
       if (!documentTitle) {
         await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
           extracted_data: extractedData,
@@ -441,8 +447,8 @@ Deno.serve(async (req) => {
 
     // 3. ŞABLON EŞLEŞTİRME KALDIRILDI - DOĞRUDAN DEVAM EDİYOR
 
-    // 4. Tür tanımlaması (aynı çağrıdan gelen sonuç)
-    if (!policyTypeId || force_extract) {
+    // 4. Tür tanımlaması (aynı çağrıdan gelen sonuç) — yalnızca eksikse
+    if (!policyTypeId) {
       if (!documentTitle) {
         await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
           extracted_data: extractedData,

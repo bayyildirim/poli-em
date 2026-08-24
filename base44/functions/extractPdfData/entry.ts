@@ -22,7 +22,7 @@ const withRateLimitRetry = async (operation, maxAttempts = 5) => {
 // okunabilir; metni burada çıkarıp prompt'a düz yazı olarak gömüyoruz (~1-2 kredi).
 // Metin çıkmazsa (taranmış/fotokopi belge) otomatik olarak eski vision yöntemine döner.
 const MIN_USABLE_TEXT_LENGTH = 800;
-const MAX_TEXT_CHARS = 70000;
+const MAX_TEXT_CHARS = 30000;
 
 async function extractPdfText(fileUrl) {
   try {
@@ -95,18 +95,18 @@ async function getPolicyTypesCached(base44) {
 }
 
 const STANDARD_EXTRACTION_FIELDS = [
-  { key: 'police_zeyil_adi', label: 'POLİÇE/ZEYİL', type: 'text', extraction_hint: 'Bu belge "Poliçe" mi yoksa "Zeyil/Ek Belge" mi?', is_required: true },
-  { key: 'description', label: 'AÇIKLAMA', type: 'text', extraction_hint: 'Poliçenin başlık/açıklaması (örn: "Karayolu Motorlu Araçlar Zorunlu Mali Sorumluluk Sigortası"))', is_required: true },
-  { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Poliçenin yazılış/düzenleme tarihi (YYYY-MM-DD formatı).', is_required: true },
-  { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Sigorta kapsamının başladığı tarih (YYYY-MM-DD formatı).', is_required: true },
-  { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı kişinin adı ve soyadı. PDF\'de yıldızlı/maskeli yazıyorsa (örn: İ*******N) yıldızlarıyla birlikte AYNEN al, ASLA null yapma.', is_required: true },
-  { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe numarası (sadece rakamlar ve çizgi, başında sıfır varsa koru). ⚠️ DASK / ZORUNLU DEPREM SİGORTASI belgelerinde "DASK Poliçe No" DEĞİL, sigorta şirketinin kendi "Sigorta Şirketi Poliçe No" alanındaki numarayı al.', is_required: true },
-  { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123, 06DE2025). PDF\'de plaka yıldızlı/maskeli yazıyorsa (örn: 3******6) yıldızlarıyla birlikte AYNEN al, ASLA null yapma.', is_required: false },
-  { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt sigorta primi (negatif ise İADE/İPTAL zeyilidir).', is_required: true },
-  { key: 'para_birimi', label: 'PARA BİRİMİ', type: 'text', extraction_hint: 'Para birimi kodu (TRY, USD, EUR vb).', is_required: true },
-  { key: 'kur', label: 'DÖVİZ KURU', type: 'number', extraction_hint: 'Döviz kuru (sayısal, örn: 1.5, 32.5).', is_required: true },
-  { key: 'zeyil_konusu', label: 'ZEYİL KONUSU', type: 'text', extraction_hint: 'Zeyilname/ek belgenin nedeni (örn: "Prim Artışı", "Şoför Değişikliği").', is_required: false },
-  { key: 'zeyil_no', label: 'ZEYİL NO', type: 'text', extraction_hint: 'Zeyil/ek belge numarası (zeyillerde 0 olamaz).', is_required: false }
+  { key: 'police_zeyil_adi', label: 'POLİÇE/ZEYİL', type: 'text', extraction_hint: 'Belge "Poliçe" mi "Zeyil" mi?', is_required: true },
+  { key: 'description', label: 'AÇIKLAMA', type: 'text', extraction_hint: 'Poliçe başlık/açıklaması', is_required: true },
+  { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Düzenleme tarihi (YYYY-MM-DD)', is_required: true },
+  { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Kapsam başlangıç tarihi (YYYY-MM-DD)', is_required: true },
+  { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı ad-soyad. "ADI SOYADI/ÜNVANI" satırına bak.', is_required: true },
+  { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe no (rakam+çizgi, sıfırları koru). DASK\'ta "DASK Poliçe No" değil "Sigorta Şirketi Poliçe No" al.', is_required: true },
+  { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123). RİZİKO/ARAÇ satırına bak.', is_required: false },
+  { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt prim (negatif=İADE/İPTAL)', is_required: true },
+  { key: 'para_birimi', label: 'PARA BİRİMİ', type: 'text', extraction_hint: 'TRY, USD, EUR', is_required: true },
+  { key: 'kur', label: 'DÖVİZ KURU', type: 'number', extraction_hint: 'Kuru (sayısal)', is_required: true },
+  { key: 'zeyil_konusu', label: 'ZEYİL KONUSU', type: 'text', extraction_hint: 'Zeyil nedeni', is_required: false },
+  { key: 'zeyil_no', label: 'ZEYİL NO', type: 'text', extraction_hint: 'Zeyil no (0 olamaz)', is_required: false }
 ];
 
 // --- 1. ŞABLON EŞLEŞME KONTROLÜ KALDIRILDI - DOĞRUDAN LLM İLE ÇIKARIM ---
@@ -142,10 +142,10 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
       seenTypeNames.add(pt.name);
       return true;
     }).map(pt => `- ${pt.name}${pt.description ? ` (${pt.description})` : ''}${pt.main_category ? ` [ana kategori: ${pt.main_category}]` : ''}`).join('\n');
-    detectionPromptPart = `\n\nAYRICA bu PDF için şirketi ve poliçe türünü de tespit et:\n\nŞirketler:\n${companiesList}\n\nPoliçe Türleri (⚠️ bunlar KISALTMADIR, poliçenin uzun başlığıyla harfi harfine aynı olmaz — anlamına göre en uygun olanı seç):\n${typesList}\n\nTür eşleştirme örnekleri:\n- "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK (TRAFİK) SİGORTA POLİÇESİ" → TRAFİK\n- "KARA ARAÇLARI KASKO SİGORTASI" → KASKO\n- "FERDİ KAZA SİGORTASI" → FK\n- "İHTİYARİ MALİ SORUMLULUK" → İMM\n- "ZORUNLU DEPREM SİGORTASI" → DASK\n- "İŞYERİ SİGORTASI" → İŞYERİ\n\n- detected_company_id: yukarıdaki listeden eşleşen şirketin ID'si\n- detected_policy_type_name: yukarıdaki listeden eşleşen türün adı — MUTLAKA listedeki değerlerden biri olsun, ASLA boş bırakma`;
+    detectionPromptPart = `\n\nŞİRKET VE TÜR TESPİTİ:\nŞirketler:\n${companiesList}\nTürler (KISALTMADIR, anlamca en uygunu seç):\n${typesList}\nÖrnek: TRAFİK→TRAFİK, KASKO→KASKO, FERDİ KAZA→FK, ZORUNLU DEPREM→DASK\n- detected_company_id: listeden eşleşen ID\n- detected_policy_type_name: listeden eşleşen tür adı (boş bırakma)`;
   }
 
-  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ARA VE ÇIKAR:\n\n${fieldList}\n\nKRİTİK KURALLAR:\n- Tarihler: YYYY-MM-DD formatı\n- Para: sadece rakam ve nokta (örn: 1500.50, 0.00)\n- Plaka: BÜYÜK harfler (örn: 34ABC123, 06DE2025). ⚠️ PLAKA YILDIZLI/MASKELİ ise (örn: 1*******7, 3******6) bu GEÇERLİ bir değerdir → yıldızlarıyla AYNEN ver. ASLA "null" kelimesini veya boş değer yazma. RİZİKO/ARAÇ bilgilerindeki PLAKA satırına bak\n- SİGORTALI / ADI SOYADI: ⚠️ İSİM YILDIZLI/MASKELİ ise (örn: İ*******N, Y*****M / B***A) bu GEÇERLİ bir değerdir → yıldızlarıyla AYNEN ver. ASLA "null" veya boş bırakma. "ADI SOYADI/ÜNVANI" satırına bak\n- ⚠️ ETİKET-DEĞER HİZALAMASI: Bazı poliçelerde etiket, değerin SONRASINDA gelir. Örnek: ": ENVER DUMAN : N*****R / B***A ADI SOYADI/ÜNVANI ADRES" → burada ADI SOYADI = "ENVER DUMAN", ADRES = "N*****R / B***A". Değerleri etiketlerle SIRAYLA eşleştir. Maskeli bir ADRES veya mahalle/ilçe bilgisini ASLA sigortalı adı olarak verme.\n- ⚠️ KOMŞU ALAN KARIŞMASI: Bir değerin hemen ardından gelen sayı/metin bir SONRAKİ etikete ait olabilir. Örnek: "Sigortalı Adı Soyadı/Ünvanı ÖMER EREN *******8388:Kimlik Numarası" → ADI SOYADI = "ÖMER EREN" olmalı; "*******8388" Kimlik Numarası alanına aittir. Ad alanına TCK/vergi/kimlik numarası, adres veya telefon EKLEME.\n- YILDIZLI / MASKELİ TÜM METİN ALANLARI: PDF'de ad, unvan, adres, TCK/Vergi numarası, plaka veya başka bir değer yıldızlı/maskeli görünüyorsa, onu yıldızları ve görünen karakterleriyle AYNEN ver. Yıldızları silme, gerçek değeri tahmin etme, "null" ya da boş değere çevirme.\n- Bulamazsan null yaz (ama yıldızlı/maskeli değeri bulundu say)\n- Türkçe karakterleri düzelt\n- Boş string veya undefined yaz: null\n\n⚠️ İPTAL/İADE ZEYİLLERİ İÇİN ÖZEL KURAL:\nEğer belgede 'İptal', 'Fesih', 'İade', 'Tenzil', 'Devir', 'Satış' veya 'Pirimsiz' kelimelerinden BİRİ geçiyorsa:\n- Brüt prim değeri PDF'de pozitif yazsa bile (örn: 9088.11), onu MUTLAKA NEGATİF olarak çıkar (örn: -9088.11)\n- Prim = 0 ise 'Pirimsiz' olarak işaretle\n${detectionPromptPart}\n${aiPrompt ? '\nÖZEL TALİMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON nesne${pdfText ? `\n\n--- POLİÇE BELGESİ METNİ ---\n${pdfText}\n--- METİN SONU ---` : ''}`;
+  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ÇIKAR:\n\n${fieldList}\n\nKURALLAR:\n- Tarih: YYYY-MM-DD. Para: rakam+nokta (1500.50). Plaka: BÜYÜK harf (34ABC123).\n- YILDIZLI/MASKELİ değerler (örn: İ*******N, 3******6) GEÇERLİDİR → yıldızlarıyla AYNEN ver, ASLA null yapma.\n- Etiket bazen değerden SONRA gelir: ": ENVER DUMAN : N*****R ADI SOYADI ADRES" → ADI SOYADI="ENVER DUMAN".\n- Ad alanına TCK/vergi/adres/telefon KATMA. Komşu alanları karıştırma.\n- Bulamazsan null. Boş→null. Türkçe karakterleri koru.\n- İPTAL/İADE/FESİH/TENZİL/DEVİR/PİRİMSİZ: prim pozitif yazsa bile NEGATİF çıkar. Prim=0 ise Pirimsiz.\n${detectionPromptPart}\n${aiPrompt ? '\nÖZEL TALİMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON${pdfText ? `\n\n--- POLİÇE METNİ ---\n${pdfText}\n--- SON ---` : ''}`;
 
   // Build comprehensive schema for all fields
   const schemaProps = {};

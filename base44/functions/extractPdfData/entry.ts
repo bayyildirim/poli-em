@@ -150,7 +150,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'para_birimi', label: 'PARA BİRİMİ', type: 'text', extraction_hint: 'TRY, USD, EUR', is_required: true },
   { key: 'kur', label: 'DÖVİZ KURU', type: 'number', extraction_hint: 'Kuru (sayısal)', is_required: true },
   { key: 'zeyil_konusu', label: 'ZEYİL KONUSU', type: 'text', extraction_hint: 'Zeyil nedeni', is_required: false },
-  { key: 'zeyil_no', label: 'ZEYİL NO', type: 'text', extraction_hint: 'Ek Belge No / Zeyil No. Poliçede 0 geçerlidir (zeyil yok demek). Sadece Zeyil belgelerinde >0 olur. 0 görüyorsan 0 ver, null yapma.', is_required: false }
+  { key: 'zeyil_no', label: 'ZEYİL NO', type: 'text', extraction_hint: 'Ek Belge No / Zeyil No. Poliçe belgelerinde null (boş) olur. Sadece Zeyil belgelerinde >0 olur.', is_required: false }
 ];
 
 // --- 1. ŞABLON EŞLEŞME KONTROLÜ KALDIRILDI - DOĞRUDAN LLM İLE ÇIKARIM ---
@@ -636,14 +636,6 @@ Deno.serve(async (req) => {
     const isVehiclePolicy = ['trafik', 'kasko', 'imm', 'koltuk', 'arac', 'motorlutasit', 'zmms'].some(k => typeNorm.includes(k));
     if (isVehiclePolicy && isEmptyVal(extractedData.plaka) && !missingRequired.includes('plaka')) {
       missingRequired.push('plaka');
-    }
-    // POLİÇE ZEYİL NO OTOMATİK ATAMA: Belge Poliçe ise ve zeyil_no boş/null ise
-    // "0" ver (Ek Belge No = 0 = zeyil yok demek). Bizim atadığımızı işaretle.
-    if (zeyilResult.document_type === 'Poliçe' && isEmptyVal(extractedData.zeyil_no)) {
-      extractedData.zeyil_no = '0';
-      const afPolZeyil = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
-      if (!afPolZeyil.includes('zeyil_no')) afPolZeyil.push('zeyil_no');
-      extractedData._auto_filled = afPolZeyil;
     }
     // ZEYİL NO OTOMATİK ATAMA: Belge kesin Zeyil ama zeyil_no boşsa, aynı poliçe
     // numarasında daha önce kullanılan en yüksek zeyil_no'yu bul → +1 ver. Hiç yoksa 1.

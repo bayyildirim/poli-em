@@ -23,9 +23,30 @@ const withRateLimitRetry = async (operation, maxAttempts = 5) => {
 // Metin çıkmazsa (taranmış/fotokopi belge) otomatik olarak eski vision yöntemine döner.
 const MIN_USABLE_TEXT_LENGTH = 800;
 const MAX_TEXT_CHARS = 15000;
-// Poliçe özet verisi (no, sigortalı, prim, tarih, plaka) ilk 3 sayfada olur.
-// 4. sayfa ve sonrası genelde standart şartlar/koşullar — LLM'e gönderilmez (token tasarrufu).
-const MAX_TEXT_PAGES = 3;
+
+// Gerçek veri desenleri — bir sayfada bunlardan ne kadar çok varsa
+// o sayfa "veri sayfası"dır. Standart şartlar sayfaları sadece düz yazı içerir,
+// bu desenleri içermez → düşük skor → elenir.
+const DATA_PATTERNS = [
+  /\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b/g,           // Tarih: 24.08.2026, 24-08-2026
+  /\b\d{4}-\d{2}-\d{2}\b/g,                          // ISO tarih: 2026-08-24
+  /\b\d{1,3}(?:\.\d{3})*,\d{2}\s*(?:TL|TRY|₺)?\b/g, // Tutar: 1.234,56 TL
+  /\b\d{2}[A-Z]{1,3}\d{2,4}\b/g,                    // Plaka: 34ABC123
+  /\b\d{10,}\b/g,                                    // Poliçe no (uzun rakam)
+  /\b\d{1,2}[A-Z]{1,3}\s?\d{2,4}\b/g,               // Plaka boşluklu: 34 ABC 123
+];
+
+// Sayfayı gerçek veri deseni yoğunluğuna göre puanla.
+// Standart şartlar sayfaları düz yazıdır → 0-1 puan.
+// Veri sayfaları tablo/desen içerir → 3+ puan.
+function scorePage(text) {
+  let score = 0;
+  for (const pat of DATA_PATTERNS) {
+    const matches = String(text || '').match(pat);
+    if (matches) score += matches.length;
+  }
+  return score;
+}
 
 async function extractPdfText(fileUrl) {
   try {
@@ -34,13 +55,30 @@ async function extractPdfText(fileUrl) {
     const buffer = new Uint8Array(await res.arrayBuffer());
     const { extractText, getDocumentProxy } = await import('npm:unpdf@0.12.1');
     const pdf = await getDocumentProxy(buffer);
-    // Sayfa sayfa çıkar, ilk N sayfayı al (geri kalanı standart şartlar)
     const { text } = await extractText(pdf, { mergePages: false });
     const pages = Array.isArray(text) ? text : [text];
-    const limited = pages.slice(0, MAX_TEXT_PAGES).join('\n\n');
+
+    // Her sayfayı veri deseni yoğunluğuna göre puanla
+    const scored = pages.map((p, i) => ({ text: p || '', page: i + 1, score: scorePage(p) }));
+    const SCORE_THRESHOLD = 3;
+    const dataPages = scored.filter(s => s.score >= SCORE_THRESHOLD);
+
+    let selected;
+    if (dataPages.length > 0) {
+      // Veri sayfalarını skora göre sırala (yüksek skor = daha çok veri)
+      // ama sayfa sırasını koru ki poliçe akışı bozulmasın
+      selected = dataPages.sort((a, b) => a.page - b.page);
+    } else {
+      // Hiç veri deseni yoksa (taranmış/özel format) ilk 3 sayfa fallback
+      selected = scored.slice(0, 3);
+    }
+
+    const limited = selected.map(s => s.text).join('\n\n');
     const clean = String(limited || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    const skippedCount = pages.length - selected.length;
+    console.log(`Sayfa filtreleme: ${pages.length} sayfa → ${selected.length} gönderildi (${skippedCount} elendi), ${clean.length} karakter`);
     if (clean.length < MIN_USABLE_TEXT_LENGTH) {
-      console.log(`PDF metni yetersiz (${clean.length} karakter, ${pages.length} sayfa) — vision yöntemine dönülüyor`);
+      console.log(`PDF metni yetersiz (${clean.length} karakter) — vision yöntemine dönülüyor`);
       return null;
     }
     return clean.slice(0, MAX_TEXT_CHARS);

@@ -143,7 +143,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'description', label: 'AÇIKLAMA', type: 'text', extraction_hint: 'Poliçe başlık/açıklaması', is_required: true },
   { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Düzenleme tarihi (YYYY-MM-DD)', is_required: true },
   { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Kapsam başlangıç tarihi (YYYY-MM-DD)', is_required: true },
-  { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı ad-soyad. "ADI SOYADI/ÜNVANI" satırına bak.', is_required: true },
+  { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı ad-soyad. "ADI SOYADI/ÜNVANI" satırına bak. YILDIZLI/MASKELİ adlar (örn: İ*******N, A*****Y) GEÇERLİDİR — yıldızlarıyla AYNEN yaz, ASLA null yapma.', is_required: true },
   { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe no (rakam+çizgi, sıfırları koru). DASK\'ta "DASK Poliçe No" değil "Sigorta Şirketi Poliçe No" al.', is_required: true },
   { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123). RİZİKO/ARAÇ satırına bak.', is_required: false },
   { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt prim (negatif=İADE/İPTAL)', is_required: true },
@@ -442,6 +442,28 @@ Deno.serve(async (req) => {
         const afPlaka = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
         if (!afPlaka.includes('plaka')) afPlaka.push('plaka');
         extractedData._auto_filled = afPlaka;
+      }
+    }
+
+    // SİGORTALI (adi_soyadi) boşsa PDF metninden kurtar.
+    // LLM bazen yıldızlı/maskeli adları (örn: İ*******N) null olarak döndürüyor.
+    if (isEmptyVal(extractedData.adi_soyadi) && pdfText) {
+      const lines = String(pdfText).split(/\n/);
+      for (const line of lines) {
+        if (!/ADI\s*SOYADI/i.test(line)) continue;
+        const colonIdx = line.indexOf(':');
+        if (colonIdx < 0) continue;
+        let val = line.substring(colonIdx + 1).trim();
+        // Sonraki etiket varsa kes (ADRES, TCK, VERGİ vb.)
+        const cutMatch = val.match(/\s+(?:ADRES|TCK|VERGİ|SİGORTA|POLİÇE|TANZİM|BAŞLANGIÇ|BRÜT|NET)\b/i);
+        if (cutMatch) val = val.substring(0, cutMatch.index).trim();
+        if (val.length >= 2 && !/^(null|boş|yok|-)$/i.test(val)) {
+          extractedData.adi_soyadi = decodeHtmlEntities(val);
+          const afSig = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
+          if (!afSig.includes('adi_soyadi')) afSig.push('adi_soyadi');
+          extractedData._auto_filled = afSig;
+          break;
+        }
       }
     }
 

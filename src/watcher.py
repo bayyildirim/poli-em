@@ -29,7 +29,7 @@ SYNC_URL = "https://pdf-pulse-track.base44.app/api/functions/syncFolderWithDatab
 SERVER_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getServerFiles"
 HEARTBEAT_URL = "https://pdf-pulse-track.base44.app/api/functions/watcherHeartbeat"
 GET_EXISTING_FILES_URL = "https://pdf-pulse-track.base44.app/api/functions/getExistingFileNames"
-WATCHER_VERSION = "watcher-v2026.05.28-1"
+WATCHER_VERSION = "watcher-v2026.08.27-1"
 FILE_RENAME_WAIT_SECONDS = 120  # Yeni dosya algılandığında isim değişikliği ihtimaline karşı bekleme süresi
 HEARTBEAT_INTERVAL = 60  # saniye
 CACHE_FILE = Path(__file__).with_name("watcher_scan_cache.json")
@@ -40,6 +40,108 @@ if CACHE_FILE.exists():
 REQUEST_GAP_SECONDS = 2.5
 _request_lock = threading.Lock()
 _last_request_at = 0.0
+
+
+# ============================================================================
+# OCR (EasyOCR) - Taranmış PDF'lerden metin çıkarma (kredi tasarrufu)
+# ============================================================================
+
+_ocr_reader = None
+_ocr_initialized = False
+
+def get_ocr_reader():
+    """EasyOCR reader'ı lazy olarak başlat (ilk çağrıda model indirir)"""
+    global _ocr_reader, _ocr_initialized
+    if _ocr_initialized:
+        return _ocr_reader
+    _ocr_initialized = True
+    try:
+        import easyocr
+        _ocr_reader = easyocr.Reader(['tr', 'en'], gpu=False)
+        print("[OCR] EasyOCR başlatıldı (tr+en, CPU modu)")
+        return _ocr_reader
+    except ImportError:
+        print("[WARN] EasyOCR kurulu değil. Taranmış PDF'ler için vision LLM kullanılacak.")
+        print("       Kurmak için: pip install easyocr PyMuPDF Pillow")
+        return None
+    except Exception as e:
+        print(f"[WARN] EasyOCR başlatılamadı: {e}")
+        return None
+
+
+def extract_pdf_text_with_ocr(file_path):
+    """
+    PDF'den metin çıkar. Önce dijital metni dener (PyMuPDF),
+    başarısız olursa (taranmış PDF) EasyOCR ile OCR yapar.
+    Başarılı olursa metni, olmazsa None döner.
+    Kredi harcamaz — tamamen yerel CPU'da çalışır.
+    """
+    file_name = os.path.basename(file_path)
+
+    # Adım 1: Dijital metin çıkarma (PyMuPDF ile — hızlı)
+    text = None
+    try:
+        import fitz  # PyMuPDF
+        doc = fitz.open(file_path)
+        pages_text = []
+        for page_num in range(min(len(doc), 5)):
+            page = doc[page_num]
+            page_text = page.get_text("text") or ''
+            if page_text.strip():
+                pages_text.append(page_text.strip())
+        doc.close()
+        text = '\n\n'.join(pages_text).strip() if pages_text else None
+    except ImportError:
+        pass
+    except Exception:
+        pass
+
+    # Dijital metin yeterli ise OCR yapma
+    if text and len(text) >= 800:
+        return text
+
+    # Adım 2: Dijital metin yetersiz — EasyOCR ile taranmış PDF'i oku
+    print(f"[OCR] {file_name} → dijital metin yetersiz ({len(text or '')} karakter), OCR deneniyor...")
+    reader = get_ocr_reader()
+    if not reader:
+        return None
+
+    try:
+        import fitz
+        import io
+        import numpy as np
+        from PIL import Image
+
+        doc = fitz.open(file_path)
+        all_text = []
+        for page_num in range(min(len(doc), 5)):
+            page = doc[page_num]
+            # Sayfayı görüntüye dönüştür (300 DPI — OCR için yeterli çözünürlük)
+            pix = page.get_pixmap(dpi=300)
+            img_bytes = pix.tobytes("png")
+            img = Image.open(io.BytesIO(img_bytes))
+            # EasyOCR numpy array bekler
+            results = reader.readtext(np.array(img))
+            page_text = ' '.join([result[1] for result in results])
+            if page_text.strip():
+                all_text.append(page_text.strip())
+
+        doc.close()
+        ocr_text = '\n\n'.join(all_text).strip()
+
+        if ocr_text and len(ocr_text) >= 100:
+            print(f"[OCR] {file_name} → OCR başarılı ({len(ocr_text)} karakter)")
+            return ocr_text
+        else:
+            print(f"[OCR] {file_name} → OCR yetersiz ({len(ocr_text)} karakter)")
+            return None
+    except ImportError:
+        print("[WARN] PyMuPDF/Pillow/numpy kurulu değil. OCR yapılamıyor.")
+        print("       Kurmak için: pip install PyMuPDF Pillow numpy")
+        return None
+    except Exception as e:
+        print(f"[OCR] {file_name} → OCR hatası: {e}")
+        return None
 
 
 def normalize_path(path):
@@ -357,11 +459,22 @@ def upload_pdf_file(file_path, branch_id, existing_file_names_set=None, branch_n
         branch_label = f" [{branch_name}]" if branch_name else ""
         print(f"[UPLOAD] {file_name}{branch_label} ({file_size / 1024 / 1024:.1f} MB)")
 
+        # OCR: Taranmış PDF'lerden metni yerel olarak çıkar (kredi tasarrufu)
+        # Dijital PDF'lerde PyMuPDF metni hızlıca çıkarır, taranmışlarda EasyOCR devreye girer.
+        # Backend bu metni LLM'e gönderir, vision LLM'e (kredi harcatan) düşmez.
+        ocr_text = None
+        try:
+            ocr_text = extract_pdf_text_with_ocr(file_path)
+        except Exception as e:
+            print(f"[OCR] {file_name} OCR hatası (atlanıyor): {e}")
+
         for attempt in range(4):
             try:
                 with open(file_path, 'rb') as f:
                     files = {'file': (file_name, f, 'application/pdf')}
                     data = {'branch_id': branch_id}
+                    if ocr_text:
+                        data['ocr_text'] = ocr_text
                     throttle_upload_request()
                     response = requests.post(
                         PUSH_URL,

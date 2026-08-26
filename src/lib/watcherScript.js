@@ -149,6 +149,108 @@ def get_upload_progress_label():
     return ""
 
 
+# ============================================================================
+# OCR (EasyOCR) - Taranmış PDF'lerden metin çıkarma (kredi tasarrufu)
+# ============================================================================
+
+_ocr_reader = None
+_ocr_initialized = False
+
+def get_ocr_reader():
+    """EasyOCR reader'ı lazy olarak başlat (ilk çağrıda model indirir)"""
+    global _ocr_reader, _ocr_initialized
+    if _ocr_initialized:
+        return _ocr_reader
+    _ocr_initialized = True
+    try:
+        import easyocr
+        _ocr_reader = easyocr.Reader(['tr', 'en'], gpu=False)
+        print(f"{GREEN}[OCR] EasyOCR başlatıldı (tr+en, CPU modu){RESET}")
+        return _ocr_reader
+    except ImportError:
+        print(f"{YELLOW}[WARN] EasyOCR kurulu değil. Taranmış PDF'ler için vision LLM kullanılacak.{RESET}")
+        print(f"        Kurmak için: pip install easyocr PyMuPDF Pillow numpy")
+        return None
+    except Exception as e:
+        print(f"{YELLOW}[WARN] EasyOCR başlatılamadı: {e}{RESET}")
+        return None
+
+
+def extract_pdf_text_with_ocr(file_path):
+    """
+    PDF'den metin çıkar. Önce dijital metni dener (PyMuPDF),
+    başarısız olursa (taranmış PDF) EasyOCR ile OCR yapar.
+    Başarılı olursa metni, olmazsa None döner.
+    Kredi harcamaz — tamamen yerel CPU'da çalışır.
+    """
+    file_name = os.path.basename(file_path)
+
+    # Adım 1: Dijital metin çıkarma (PyMuPDF ile — hızlı)
+    text = None
+    try:
+        import fitz  # PyMuPDF
+        doc = fitz.open(file_path)
+        pages_text = []
+        for page_num in range(min(len(doc), 5)):
+            page = doc[page_num]
+            page_text = page.get_text("text") or ''
+            if page_text.strip():
+                pages_text.append(page_text.strip())
+        doc.close()
+        text = '\\n\\n'.join(pages_text).strip() if pages_text else None
+    except ImportError:
+        pass
+    except Exception:
+        pass
+
+    # Dijital metin yeterli ise OCR yapma
+    if text and len(text) >= 800:
+        return text
+
+    # Adım 2: Dijital metin yetersiz — EasyOCR ile taranmış PDF'i oku
+    print(f"{BLUE}[OCR] {file_name} → dijital metin yetersiz ({len(text or '')} karakter), OCR deneniyor...{RESET}")
+    reader = get_ocr_reader()
+    if not reader:
+        return None
+
+    try:
+        import fitz
+        import io
+        import numpy as np
+        from PIL import Image
+
+        doc = fitz.open(file_path)
+        all_text = []
+        for page_num in range(min(len(doc), 5)):
+            page = doc[page_num]
+            # Sayfayı görüntüye dönüştür (300 DPI — OCR için yeterli çözünürlük)
+            pix = page.get_pixmap(dpi=300)
+            img_bytes = pix.tobytes("png")
+            img = Image.open(io.BytesIO(img_bytes))
+            # EasyOCR numpy array bekler
+            results = reader.readtext(np.array(img))
+            page_text = ' '.join([result[1] for result in results])
+            if page_text.strip():
+                all_text.append(page_text.strip())
+
+        doc.close()
+        ocr_text = '\\n\\n'.join(all_text).strip()
+
+        if ocr_text and len(ocr_text) >= 100:
+            print(f"{GREEN}[OCR] {file_name} → OCR başarılı ({len(ocr_text)} karakter){RESET}")
+            return ocr_text
+        else:
+            print(f"{YELLOW}[OCR] {file_name} → OCR yetersiz ({len(ocr_text)} karakter){RESET}")
+            return None
+    except ImportError:
+        print(f"{YELLOW}[WARN] PyMuPDF/Pillow/numpy kurulu değil. OCR yapılamıyor.{RESET}")
+        print(f"        Kurmak için: pip install PyMuPDF Pillow numpy")
+        return None
+    except Exception as e:
+        print(f"{YELLOW}[OCR] {file_name} → OCR hatası: {e}{RESET}")
+        return None
+
+
 def normalize_path(path):
     return str(Path(path).resolve()).lower()
 
@@ -769,16 +871,21 @@ def create_policy_record(upload_data):
     Erez önerisi: upload + create aynı istekte olunca yürütme süresi sınırını aşıyor.
     Bu fonksiyon file_url + metadata alır, createPolicyRecord endpoint'ine gönderir."""
     try:
+        payload = {
+            "file_url": upload_data.get("file_url"),
+            "branch_id": upload_data.get("branch_id"),
+            "branch_name": upload_data.get("branch_name", ""),
+            "file_name": upload_data.get("file_name", ""),
+            "folder_path": upload_data.get("folder_path", ""),
+            "uploaded_by": upload_data.get("uploaded_by", "watcher-agent"),
+        }
+        # Watcher'dan çıkarılan OCR metni varsa ekle (taranmış PDF'ler için kredi tasarrufu)
+        ocr_text = upload_data.get("ocr_text")
+        if ocr_text:
+            payload["ocr_text"] = ocr_text
         resp = requests.post(
             CREATE_URL,
-            json={
-                "file_url": upload_data.get("file_url"),
-                "branch_id": upload_data.get("branch_id"),
-                "branch_name": upload_data.get("branch_name", ""),
-                "file_name": upload_data.get("file_name", ""),
-                "folder_path": upload_data.get("folder_path", ""),
-                "uploaded_by": upload_data.get("uploaded_by", "watcher-agent"),
-            },
+            json=payload,
             headers={"X-Watcher-Token": CONFIG["agent_token"]},
             timeout=60,
         )
@@ -885,6 +992,14 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
                     print(f"\\r{RED}[✗]{progress_label} {upload_name} file_url alınamadı{RESET}", flush=True)
                 mark_failed_file(file_path, branch_id, "no_file_url")
                 return False
+            # OCR metnini upload_data'ya ekle (taranmış PDF'ler için kredi tasarrufu)
+            try:
+                ocr_text = extract_pdf_text_with_ocr(file_path)
+                if ocr_text:
+                    upload_data["ocr_text"] = ocr_text
+            except Exception as ocr_err:
+                print(f"{YELLOW}[OCR] {upload_name} OCR hatası (atlanıyor): {ocr_err}{RESET}", flush=True)
+
             # Create adımı — arka planda gönder, ana döngüyü bloklama
             create_policy_record_async(upload_data, file_path, branch_id, upload_name, branch_label, folder_label)
             with _print_lock:

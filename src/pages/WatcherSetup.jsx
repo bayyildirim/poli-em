@@ -220,8 +220,20 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
             <CodeBlock code="python --version" />
           </Step>
 
-          <Step number="2" title="Gerekli Kütüphaneyi Yükleyin">
+          <Step number="2" title="Gerekli Kütüphaneleri Yükleyin">
+            <p className="text-sm text-muted-foreground mb-3">
+              Temel kütüphaneler (zorunlu):
+            </p>
             <CodeBlock code="pip install watchdog requests" />
+            <p className="text-sm text-muted-foreground mt-4 mb-3">
+              OCR kütüphaneleri (opsiyonel — taranmış PDF'ler için kredi tasarrufu sağlar):
+            </p>
+            <CodeBlock code="pip install easyocr PyMuPDF Pillow numpy" />
+            <div className="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
+              <p className="text-sm text-emerald-800">
+                <span className="font-medium">💡 Kredi Tasarrufu:</span> EasyOCR kuruluysa, watcher taranmış/fotokopi PDF'leri yerel olarak okur ve metni sunucuya gönderir. Böylece sistem vision LLM'e düşmez (her taranmış belgede ~13 kredi tasarrufu). Kurulu değilse sistem otomatik vision LLM kullanır, hiçbir şey bozulmaz.
+              </p>
+            </div>
           </Step>
 
           <Step number="3" title="Watcher Scriptini İndir">

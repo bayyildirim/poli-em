@@ -412,8 +412,16 @@ Deno.serve(async (req) => {
     }
 
     // PDF metnini sunucuda çıkar — LLM'e PDF yerine metin göndererek kredi tasarrufu.
-    // Metin çıkmazsa (taranmış belge) null döner ve otomatik olarak PDF gönderilir.
-    const pdfText = await extractPdfText(file_url);
+    // Öncelik sırası: 1) Watcher'dan gelen OCR metni (EasyOCR), 2) sunucuda unpdf ile çıkarma
+    // İkisi de yetersizse vision LLM'e PDF gönderilir (en pahalı yöntem).
+    let pdfText = null;
+    const preOcrText = record.extracted_data?._ocr_text;
+    if (preOcrText && typeof preOcrText === 'string' && preOcrText.length >= 800) {
+      pdfText = preOcrText.slice(0, MAX_TEXT_CHARS);
+      console.log(`Watcher OCR metni kullanılıyor: ${preOcrText.length} karakter (PDF gönderilmiyor)`);
+    } else {
+      pdfText = await extractPdfText(file_url);
+    }
     console.log(pdfText
       ? `Metin modu: ${pdfText.length} karakter (PDF gönderilmiyor)`
       : 'Vision modu: metin çıkarılamadı, PDF gönderiliyor');

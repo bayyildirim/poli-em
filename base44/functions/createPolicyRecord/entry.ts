@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json();
-    const { file_url, branch_id, branch_name, file_name, folder_path, uploaded_by } = body;
+    const { file_url, branch_id, branch_name, file_name, folder_path, uploaded_by, ocr_text } = body;
 
     if (!file_url || !branch_id || !file_name) {
       return Response.json({ error: 'Eksik parametreler: file_url, branch_id, file_name gerekli' }, { status: 400 });

@@ -139,7 +139,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 4) Create record.
+    // 4) Create record. Watcher'dan OCR metni geldiyse extracted_data'ya göm
+    // ki extractPdfData vision LLM'e düşmeden bu metni kullansın (kredi tasarrufu).
     const record = await withRateLimitRetry(
       () => base44.asServiceRole.entities.PolicyRecord.create({
         branch_id,
@@ -149,6 +150,7 @@ Deno.serve(async (req) => {
         file_url,
         extraction_status: 'pending',
         uploaded_by: uploaded_by || 'watcher-agent',
+        extracted_data: ocr_text ? { _ocr_text: ocr_text } : {},
       }),
       'Policy record create'
     );

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.22-85'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.08.26-86'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -1065,6 +1065,36 @@ class PDFEventHandler(FileSystemEventHandler):
             return
         src_is_pdf = event.src_path.lower().endswith(".pdf")
         dest_is_pdf = event.dest_path.lower().endswith(".pdf")
+
+        # KLASÖR TAŞINMASI: Dosya adı aynı, sadece klasör değişti → kaydı koru.
+        # Klasör adı değişince watchdog her dosya için on_moved tetikler; normalde
+        # eski kaydı silip yenisini yükler. Ama dosya adı aynıysa bu tüm poliçeleri
+        # gereksiz silip yeniden yükler. Bunun yerine kaydı koru, sadece cache'i güncelle.
+        if src_is_pdf and dest_is_pdf:
+            src_name = to_upper_pdf_name(event.src_path)
+            dest_name = to_upper_pdf_name(event.dest_path)
+            if src_name == dest_name:
+                was_debounced = self._cancel_debounce(event.src_path)
+                resolved_src = str(Path(event.src_path).resolve())
+                resolved_dest = str(Path(event.dest_path).resolve())
+                cache = load_scan_cache()
+                if was_debounced:
+                    # Daha önce yüklenmemişti — yeni yolda yükle
+                    if resolved_src in cache:
+                        cache[resolved_dest] = cache.pop(resolved_src)
+                        save_scan_cache(cache)
+                    clear_failed_file(event.src_path)
+                    print(f"[FOLDER-MOVE] Klasör değişti, bekleyen yüklemeye devam: {dest_name}", flush=True)
+                    self._schedule_upload(event.dest_path, delay=RENAME_DEBOUNCE_SECONDS, reason="klasör taşındı")
+                else:
+                    # Zaten sunucuda — kaydı koru, sadece cache yolunu güncelle
+                    if resolved_src in cache:
+                        cache[resolved_dest] = cache.pop(resolved_src)
+                        save_scan_cache(cache)
+                    clear_failed_file(event.src_path)
+                    print(f"[FOLDER-MOVE] Klasör değişti, kayıt korundu: {dest_name}", flush=True)
+                log_file_change("renamed", dest_name, folder_path=str(Path(event.dest_path).parent), branch_id=self.branch_id, branch_name=self.branch_name, old_file_name=src_name)
+                return
 
         # Eski yoldaki debounce timer'ı iptal et (dosya yüklenmesin, ismi değişti)
         was_debounced = False

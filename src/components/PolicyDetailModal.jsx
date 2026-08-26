@@ -125,11 +125,16 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const pdfUrl = record?.template_file_url || record?.file_url || '';
   const isMobile = typeof window !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   
+  // PDF.js hosted viewer — #search= hash parametresiyle vurgulama (highlight) destekler.
+  // Tarayıcıların native PDF görüntüleyicileri (Chrome/Firefox/Edge) #search= desteklemez.
+  const pdfJsViewerUrl = pdfUrl
+    ? `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(pdfUrl)}`
+    : '';
   // Masaüstünde tarayıcının kendi native PDF okuyucusunu kullan (çok daha yüksek kalite ve performans)
   // Mobilde ise Apple/iOS kısıtlamalarından dolayı tüm sayfaları görebilmek için PDF.js kullan
   const pdfViewerUrl = pdfUrl
     ? (isMobile 
-        ? `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(pdfUrl)}`
+        ? pdfJsViewerUrl
         : pdfUrl)
     : '';
 
@@ -1424,9 +1429,7 @@ Sadece JSON döndür.`,
                   <iframe
                     key={`pdf-${currentRecordId}-${pdfSearchKey}`}
                     src={pdfSearchText.trim() && pdfSearchKey > 0
-                      ? (isMobile 
-                          ? `${pdfViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}&phrase=true&highlightAll=true`
-                          : `${pdfViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}`)
+                      ? `${pdfJsViewerUrl}#search=${encodeURIComponent(pdfSearchText.trim())}&phrase=true&highlightAll=true`
                       : (isMobile ? `${pdfViewerUrl}#zoom=page-width` : `${pdfViewerUrl}#view=FitH`)}
                     className="w-full h-full rounded-lg border border-border bg-card"
                     title="Poliçe PDF"

@@ -448,22 +448,34 @@ Deno.serve(async (req) => {
     // SİGORTALI (adi_soyadi) boşsa PDF metninden kurtar.
     // LLM bazen yıldızlı/maskeli adları (örn: İ*******N) null olarak döndürüyor.
     if (isEmptyVal(extractedData.adi_soyadi) && pdfText) {
-      const lines = String(pdfText).split(/\n/);
-      for (const line of lines) {
-        if (!/ADI\s*SOYADI/i.test(line)) continue;
-        const colonIdx = line.indexOf(':');
-        if (colonIdx < 0) continue;
-        let val = line.substring(colonIdx + 1).trim();
-        // Sonraki etiket varsa kes (ADRES, TCK, VERGİ vb.)
+      const text = String(pdfText);
+      let sigortaliVal = null;
+
+      // Yöntem 1: Normal format — "ADI SOYADI/ÜNVANI : İ*******N"
+      const m1 = text.match(/ADI\s*SOYADI[^\n:]*:\s*([^\n]+)/i);
+      if (m1 && m1[1]) {
+        let val = m1[1].trim();
         const cutMatch = val.match(/\s+(?:ADRES|TCK|VERGİ|SİGORTA|POLİÇE|TANZİM|BAŞLANGIÇ|BRÜT|NET)\b/i);
         if (cutMatch) val = val.substring(0, cutMatch.index).trim();
-        if (val.length >= 2 && !/^(null|boş|yok|-)$/i.test(val)) {
-          extractedData.adi_soyadi = decodeHtmlEntities(val);
-          const afSig = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
-          if (!afSig.includes('adi_soyadi')) afSig.push('adi_soyadi');
-          extractedData._auto_filled = afSig;
-          break;
+        if (val.length >= 2 && !/^(null|boş|yok|-|_+)$/i.test(val)) sigortaliVal = val;
+      }
+
+      // Yöntem 2: Ters format — PDF tablo okuma değerleri etiketten önce verir
+      // ": İ********N : Y******M / B***A ADI SOYADI/ÜNVANI ADRES"
+      // İlk colon ile ADI SOYADI arasındaki İLK değer = sigortalı adı
+      if (!sigortaliVal) {
+        const m2 = text.match(/:\s*([^:\n]+?)(?:\s*:[^:\n]*?)?\s*ADI\s*SOYADI/i);
+        if (m2 && m2[1]) {
+          let val = m2[1].trim();
+          if (val.length >= 2 && !/^(null|boş|yok|-|_+)$/i.test(val)) sigortaliVal = val;
         }
+      }
+
+      if (sigortaliVal) {
+        extractedData.adi_soyadi = decodeHtmlEntities(sigortaliVal);
+        const afSig = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
+        if (!afSig.includes('adi_soyadi')) afSig.push('adi_soyadi');
+        extractedData._auto_filled = afSig;
       }
     }
 

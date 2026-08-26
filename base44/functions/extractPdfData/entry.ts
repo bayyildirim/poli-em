@@ -719,8 +719,8 @@ Deno.serve(async (req) => {
     // Geçici hız limiti / sunucu hataları (429, 502, rate limit) kaydı bozmuyor —
     // bu durumda "Hatalı" yapma, "Bekliyor"a al ki otomatik kuyruk tekrar denesin.
     const msg = String(error?.message || '').toLowerCase();
-    const isTransient = error?.status === 429 || error?.status === 502 ||
-      msg.includes('rate limit') || msg.includes('429') || msg.includes('502') ||
+    const isTransient = error?.status === 429 || error?.status === 500 || error?.status === 502 ||
+      msg.includes('rate limit') || msg.includes('429') || msg.includes('500') || msg.includes('502') ||
       msg.includes('invalid file attachment') || msg.includes('timeout') || msg.includes('fetch');
     if (record_id) {
       // Geçici hata + veri zaten çıkarılmışsa: "pending_save" (Kaydedilecek) — sadece

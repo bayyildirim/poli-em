@@ -4,6 +4,7 @@
 // hesabı burada yapılır. Watcher zaten getExistingFileNames ile ön-filtreleme yapar,
 // buradaki duplicate check sadece race-condition güvenliği.
 // Retry: max 2 deneme, sabit 500ms. Fresh client (createClientFromRequest) kullanılır.
+// v2: extracted_data + şirket/tür eşleştirme → LLM'siz completed.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
@@ -224,7 +225,7 @@ Deno.serve(async (req) => {
       'Policy record create'
     );
 
-    return Response.json({ success: true, record_id: record.id });
+    return Response.json({ success: true, record_id: record.id, status: finalStatus });
   } catch (error) {
     console.error('createPolicyRecord error:', error.message);
     return Response.json({ error: error.message }, { status: 500 });

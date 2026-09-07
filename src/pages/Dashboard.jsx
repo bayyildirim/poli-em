@@ -12,6 +12,8 @@ import { toast } from 'sonner';
 import BranchDailyMonthlyTracker from '@/components/dashboard/BranchDailyMonthlyTracker';
 import RecentPolicies from '@/components/dashboard/RecentPolicies';
 import ProductionSummaryCards from '@/components/dashboard/ProductionSummaryCards';
+import DashboardHeroControls from '@/components/dashboard/DashboardHeroControls';
+import DashboardHeroStats from '@/components/dashboard/DashboardHeroStats';
 import WatcherStatusCard from '@/components/dashboard/WatcherStatusCard';
 import NotificationEmailSetting from '@/components/settings/NotificationEmailSetting';
 import LLMUsageCard from '@/components/dashboard/LLMUsageCard';
@@ -627,66 +629,21 @@ export default function Dashboard() {
   return (
     <PullToRefresh onRefresh={handlePullRefresh}>
     <div className="p-4 md:p-6 space-y-4 md:space-y-6 max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-         <div>
-           <h1 className="text-xl md:text-3xl font-extrabold text-foreground tracking-tight">Dashboard</h1>
-           <p className="text-muted-foreground text-xs md:text-sm mt-0.5">Şube üretim özeti ve performans analizi</p>
-         </div>
-         <div className="flex items-center gap-2 flex-wrap">
-           <Button variant="outline" size="icon" className="h-8 w-8 md:h-9 md:w-9" onClick={() => setHideNumbers(h => !h)} title={hideNumbers ? 'Sayıları göster' : 'Sayıları gizle'}>
-             {hideNumbers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-           </Button>
-           {!branchLocked && (
-             <Select value={selectedBranch} onValueChange={setSelectedBranch}>
-               <SelectTrigger className="w-32 md:w-52 h-8 md:h-9 font-medium text-xs md:text-sm">
-                 <SelectValue placeholder="Şube seç" />
-               </SelectTrigger>
-               <SelectContent>
-                 <SelectItem value="all">Tüm Şubeler</SelectItem>
-                 {branches.map(b => (
-                   <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-                 ))}
-               </SelectContent>
-             </Select>
-           )}
-
-           <Select value={filterYear} onValueChange={setFilterYear}>
-             <SelectTrigger className="w-24 md:w-28 h-8 md:h-9 font-medium text-xs md:text-sm">
-               <SelectValue placeholder="Yıl" />
-             </SelectTrigger>
-             <SelectContent>
-               <SelectItem value="all">Tüm Yıllar</SelectItem>
-               {availableYears.map(y => (
-                 <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-               ))}
-             </SelectContent>
-           </Select>
-
-           <Select value={filterMonth} onValueChange={setFilterMonth}>
-             <SelectTrigger className="w-24 md:w-32 h-8 md:h-9 font-medium text-xs md:text-sm">
-               <SelectValue placeholder="Ay" />
-             </SelectTrigger>
-             <SelectContent>
-               <SelectItem value="all">Tüm Aylar</SelectItem>
-               {MONTHS_FULL.map((m, i) => (
-                 <SelectItem key={i} value={String(i)}>{m}</SelectItem>
-               ))}
-             </SelectContent>
-           </Select>
-
-           {(filterYear !== 'all' || filterMonth !== 'all' || (!branchLocked && selectedBranch !== 'all')) && (
-             <Button
-               variant="outline"
-               size="sm"
-               className="h-8 md:h-9 text-xs"
-               onClick={() => { setFilterYear('all'); setFilterMonth('all'); if (!branchLocked) setSelectedBranch('all'); }}
-             >
-               Sıfırla
-             </Button>
-           )}
-
-         </div>
-       </div>
+      <DashboardHeroControls
+        hideNumbers={hideNumbers}
+        onToggleNumbers={() => setHideNumbers(h => !h)}
+        branchLocked={branchLocked}
+        selectedBranch={selectedBranch}
+        onBranchChange={setSelectedBranch}
+        branches={branches}
+        filterYear={filterYear}
+        onYearChange={setFilterYear}
+        availableYears={availableYears}
+        filterMonth={filterMonth}
+        onMonthChange={setFilterMonth}
+        months={MONTHS_FULL}
+        onReset={() => { setFilterYear('all'); setFilterMonth('all'); if (!branchLocked) setSelectedBranch('all'); }}
+      />
 
        {/* Açıklamalar Kontrol Modali */}
        <Dialog open={!!descriptionStats} onOpenChange={() => setDescriptionStats(null)}>
@@ -1013,92 +970,18 @@ export default function Dashboard() {
 
       {/* KPI Cards */}
       {showTotals && (
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 md:gap-4">
-        <Card className="border border-border shadow-sm overflow-hidden">
-          <CardContent className="p-3 md:p-5 relative">
-            <div className="absolute top-0 left-0 w-full h-1 theme-accent-bar" />
-            <div className="flex items-start justify-between pt-1">
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
-                 <div className="text-xl md:text-3xl font-extrabold text-foreground mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(normalRecordCount.toLocaleString('tr-TR'))}</div>
-                 {!loading && (
-                   <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">
-                     Normal: {mask(normalRecordCount.toLocaleString('tr-TR'))} • Mükerrer: {mask(duplicateRecordCount.toLocaleString('tr-TR'))}<br />
-                     Toplam: {mask(filteredRecords.length.toLocaleString('tr-TR'))}
-                   </p>
-                 )}
-              </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-muted/40 dark:bg-blue-500/15 flex items-center justify-center">
-                <FileText className="w-4 h-4 md:w-5 md:h-5 text-blue-600 dark:text-blue-400" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border shadow-sm overflow-hidden">
-          <CardContent className="p-3 md:p-5 relative">
-            <div className="absolute top-0 left-0 w-full h-1 theme-accent-bar" />
-            <div className="flex items-start justify-between pt-1">
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Prim</p>
-                 <div className="text-base md:text-2xl font-extrabold text-primary mt-1 tabular-nums truncate">
-                  {loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(formatPrim(totalPremium))}
-                </div>
-              </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-primary/10 flex items-center justify-center">
-                <TrendingUp className="w-4 h-4 md:w-5 md:h-5 text-primary" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border shadow-sm overflow-hidden">
-          <CardContent className="p-3 md:p-5 relative">
-            <div className="absolute top-0 left-0 w-full h-1 theme-accent-bar" />
-            <div className="flex items-start justify-between pt-1">
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tamamlanan</p>
-                 <div className="text-xl md:text-3xl font-extrabold text-emerald-600 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(completedRecords.length.toLocaleString('tr-TR'))}</div>
-              </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-muted/40 dark:bg-emerald-500/15 flex items-center justify-center">
-                <CheckCircle className="w-4 h-4 md:w-5 md:h-5 text-emerald-600 dark:text-emerald-400" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border shadow-sm overflow-hidden">
-          <CardContent className="p-3 md:p-5 relative">
-            <div className="absolute top-0 left-0 w-full h-1 theme-accent-bar" />
-            <div className="flex items-start justify-between pt-1">
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Bekleyen</p>
-                 <div className="text-xl md:text-3xl font-extrabold text-amber-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(pendingRecords.length.toLocaleString('tr-TR'))}</div>
-              </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-muted/40 dark:bg-amber-500/15 flex items-center justify-center">
-                <Clock className="w-4 h-4 md:w-5 md:h-5 text-amber-500 dark:text-amber-400" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border shadow-sm overflow-hidden">
-          <CardContent className="p-3 md:p-5 relative">
-            <div className="absolute top-0 left-0 w-full h-1 theme-accent-bar" />
-            <div className="flex items-start justify-between pt-1">
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Hatalı</p>
-                 <div className="text-xl md:text-3xl font-extrabold text-red-500 mt-1 tabular-nums">{loading ? <Loader2 className="w-5 h-5 animate-spin mt-1" /> : mask(failedRecords.length.toLocaleString('tr-TR'))}</div>
-              </div>
-              <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl bg-muted/40 dark:bg-red-500/15 flex items-center justify-center">
-                <AlertCircle className="w-4 h-4 md:w-5 md:h-5 text-red-500 dark:text-red-400" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-
-      </div>
+        <DashboardHeroStats
+          loading={loading}
+          mask={mask}
+          formatPrim={formatPrim}
+          totalPremium={totalPremium}
+          normalCount={normalRecordCount}
+          duplicateCount={duplicateRecordCount}
+          totalCount={filteredRecords.length}
+          completedCount={completedRecords.length}
+          pendingCount={pendingRecords.length}
+          failedCount={failedRecords.length}
+        />
       )}
 
       {/* Şube Bazlı Üretim - Yeni eklenen poliçelerin üstünde */}

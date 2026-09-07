@@ -31,6 +31,15 @@ async function withRetry(fn, label, maxRetries = 4) {
  * güvenilir çalışmadığı için (önceki deneme: dead-end), skip kullanılır.
  * Skip büyük offset'lerde yavaşlar ama bu uygulama için kayıt sayısı makul.
  */
+// _ocr_text alanı çok büyük (binlerce karakter/kayıt) ve istemci tarafında
+// hiç kullanılmıyor. Strip edilmezse 11 bin kayıt ~100MB+ olur, localStorage
+// taşar ve read volume kotasını şişirir. Burada strip ediyoruz.
+function stripHeavyFields(record) {
+  if (!record.extracted_data) return record;
+  if (!record.extracted_data._ocr_text) return record;
+  return { ...record, extracted_data: { ...record.extracted_data, _ocr_text: undefined } };
+}
+
 export async function loadAllPolicyRecords() {
   const seenIds = new Set();
   const allRecords = [];
@@ -42,7 +51,7 @@ export async function loadAllPolicyRecords() {
       `batch@${skip}`
     );
     for (const r of batch) {
-      if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+      if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(stripHeavyFields(r)); }
     }
     skip += batch.length;
     if (batch.length < BATCH_SIZE) break;
@@ -77,7 +86,7 @@ export async function loadPolicyRecordsForBranches(branchIds) {
         `branch ${branchId}@${skip}`
       );
       for (const r of batch) {
-        if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(r); }
+        if (!seenIds.has(r.id)) { seenIds.add(r.id); allRecords.push(stripHeavyFields(r)); }
       }
       skip += batch.length;
       hasMore = batch.length === BATCH_SIZE;

@@ -21,7 +21,7 @@ export const queryClientInstance = new QueryClient({
 // aksi halde restore sırasında uygulama sonsuz "yükleniyor" durumunda kalabiliyor.
 try {
 	const cached = window.localStorage.getItem('POLICEVERI_QUERY_CACHE');
-	if (cached && cached.length > 2_500_000) {
+	if (cached && cached.length > 6_000_000) {
 		window.localStorage.removeItem('POLICEVERI_QUERY_CACHE');
 	}
 } catch {
@@ -41,11 +41,9 @@ persistQueryClient({
 	persister: queryPersister,
 	maxAge: 1000 * 60 * 60 * 24,
 	dehydrateOptions: {
-		// Ağır 'policyRecords' sorgusunu localStorage'a YAZMA — kota (quota) aşımı
-		// localStorage'ı bozup uygulamanın sonsuz "yükleniyor" durumunda kalmasına yol açıyordu.
-		shouldDehydrateQuery: (query) => {
-			const key = query.queryKey?.[0];
-			return key !== 'policyRecords';
-		},
+		// 'policyRecords' artık localStorage'a YAZILABİLİR — _ocr_text strip edildiği için
+		// 11 bin kayıt ~15-20MB yerine ~3-5MB'a düştü. Bu, her sayfa yenilemesinde
+		// 11 bin kaydın baştan okunmasını (read volume kotası şişirmesini) önler.
+		shouldDehydrateQuery: () => true,
 	},
 });

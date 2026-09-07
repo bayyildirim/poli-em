@@ -19,9 +19,9 @@ import UploadModal from '@/components/UploadModal';
 import UploadPanel from '@/components/UploadPanel';
 import { findSuspiciousZeyilRecords } from '@/lib/policyZeyilAudit';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
-import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
+import { loadAllPolicyRecords, refreshPolicyRecord } from '@/lib/loadAllRecords';
+import PolicyReadStatus from '@/components/policies/PolicyReadStatus';
 import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
-import { usePolicyRecordsSync } from '@/hooks/usePolicyRecordsSync';
 import { getTotalsBranchScopeId } from '@/lib/permissions';
 import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
 import DuplicateCleanupModal from '@/components/policies/DuplicateCleanupModal';
@@ -71,11 +71,11 @@ export default function Policies() {
   })();
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list(null, 1000) });
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list(null, 1000) });
-  const { data: records = [], isLoading: recordsLoading } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
+  const { data: records = [], isLoading: recordsLoading, isFetching: recordsFetching, error: recordsError } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
   const { data: uploadSetting = [] } = useQuery({
     queryKey: ['userUploadEnabled'],
     queryFn: () => base44.entities.AppSettings.filter({ key: 'user_upload_enabled' }),
-    staleTime: 0,
+    staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: true,
   });
   const [user, setUser] = useState(null);
@@ -92,9 +92,7 @@ export default function Policies() {
     queryClient.setQueryData(['policyRecords'], (prev) => Array.isArray(prev) ? updater(prev) : prev);
   };
 
-  // Gerçek zamanlı kayıt senkronizasyonu uygulama genelinde (Layout) yapılır,
-  // ancak retry sırasında cache'in canlı olaylarla ezilmesini engelle.
-  usePolicyRecordsSync(() => isRetryingRef.current);
+  // Gerçek zamanlı senkronizasyon Layout içinde tek abonelikle yapılır.
   const getInitialFilters = () => {
     const params = new URLSearchParams(window.location.search);
     const hasUrlParams = params.toString().length > 0;
@@ -259,8 +257,7 @@ export default function Policies() {
   useEffect(() => {
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        loadData();
-        queryClient.invalidateQueries({ queryKey: ['userUploadEnabled'] });
+        queryClient.fetchQuery({ queryKey: ['policyRecords'], queryFn: loadAllPolicyRecords, staleTime: 60 * 1000 }).catch(() => {});
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
@@ -269,8 +266,10 @@ export default function Policies() {
 
   // Admin dosya yükleme ayarını değiştirdiğinde açık olan kullanıcı sayfalarını anında güncelle
   useEffect(() => {
-    const unsubscribe = base44.entities.AppSettings.subscribe(() => {
-      queryClient.invalidateQueries({ queryKey: ['userUploadEnabled'] });
+    const unsubscribe = base44.entities.AppSettings.subscribe((event) => {
+      if (event.data?.key === 'user_upload_enabled' || event.type === 'delete') {
+        queryClient.invalidateQueries({ queryKey: ['userUploadEnabled'] });
+      }
     });
     return unsubscribe;
   }, []);
@@ -325,7 +324,7 @@ export default function Policies() {
       toast.error('Hata: ' + e.message);
       await base44.entities.PolicyRecord.update(record.id, { extraction_status: 'failed', extraction_error: e.message });
     } finally {
-      await loadData();
+      await refreshPolicyRecord(record.id).catch(e => toast.error('Kayıt yenilenemedi: ' + e.message));
       isRetryingRef.current = false;
       retryLocksRef.current.delete(record.id);
       setProcessingIds(prev => {
@@ -1311,6 +1310,8 @@ export default function Policies() {
         </div>
       </div>
 
+      <PolicyReadStatus error={recordsError} isFetching={recordsFetching} hasRecords={records.length > 0} />
+
       {showUpload && user && canUpload && (
         <UploadPanel
           branches={branches}
@@ -1912,7 +1913,7 @@ export default function Policies() {
          typeGroups={typeGroups}
          globalMainTypes={globalMainTypes}
          onClose={() => setSelectedRecord(null)}
-         onRefresh={loadData}
+         onRefresh={() => refreshPolicyRecord(selectedRecord.id)}
        />
       )}
 

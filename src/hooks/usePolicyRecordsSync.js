@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { stripHeavyFields } from '@/components/data/policyCacheData';
 
 /**
  * Uygulama genelinde tek bir PolicyRecord aboneliği kurar ve gelen
@@ -17,6 +18,7 @@ export function usePolicyRecordsSync(onLockCheck) {
   useEffect(() => {
     const unsubscribe = base44.entities.PolicyRecord.subscribe((event) => {
       if (typeof onLockCheck === 'function' && onLockCheck()) return;
+      event = { ...event, data: stripHeavyFields(event.data) };
 
       queryClient.setQueryData(['policyRecords'], (prev) => {
         if (!Array.isArray(prev)) return prev; // henüz yüklenmediyse dokunma

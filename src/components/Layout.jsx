@@ -2,7 +2,6 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import {
   LayoutDashboard,
@@ -101,10 +100,7 @@ export default function Layout() {
         queryClient.prefetchQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
         queryClient.prefetchQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
         queryClient.prefetchQuery({ queryKey: ['trafficQuotas'], queryFn: () => loadQuotasFromDB() });
-        // Ağır kayıt verisini biraz geciktir — aynı anda istek yığılıp rate limit (429) yememesi için
-        setTimeout(() => {
-          queryClient.prefetchQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
-        }, 600);
+        // Poliçeler yalnızca ihtiyaç duyan ekran tarafından yüklenir.
       }
     }).catch(() => {});
   }, []);

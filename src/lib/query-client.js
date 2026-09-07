@@ -1,12 +1,12 @@
 import { QueryClient } from '@tanstack/react-query';
-import { persistQueryClient } from '@tanstack/react-query-persist-client';
-import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
+import { indexedQueryPersister } from '@/components/data/indexedQueryPersister';
+import { isReadVolumeError, stripHeavyFields } from '@/components/data/policyCacheData';
 
 export const queryClientInstance = new QueryClient({
 	defaultOptions: {
 		queries: {
 			refetchOnWindowFocus: false,
-			retry: 1,
+			retry: (count, error) => !isReadVolumeError(error) && count < 1,
 			// Poliçe kayıtları canlı abonelik (usePolicyRecordsSync) ile anında güncellendiği
 			// için sık yeniden çekmeye gerek yok. Kısa staleTime, 11 bin kaydın gün içinde
 			// onlarca kez baştan okunmasına ve hesabın okuma hacmi kotasının dolmasına
@@ -17,33 +17,17 @@ export const queryClientInstance = new QueryClient({
 	},
 });
 
-// Eski/bozuk (ör. eski sürümde ağır kayıtlarla şişmiş) önbelleği temizle —
-// aksi halde restore sırasında uygulama sonsuz "yükleniyor" durumunda kalabiliyor.
-try {
-	const cached = window.localStorage.getItem('POLICEVERI_QUERY_CACHE');
-	if (cached && cached.length > 6_000_000) {
-		window.localStorage.removeItem('POLICEVERI_QUERY_CACHE');
-	}
-} catch {
-	try { window.localStorage.removeItem('POLICEVERI_QUERY_CACHE'); } catch { /* ignore */ }
-}
+// Kapalıyken kaçırılan olayları, sayfa açılışında hafif karşılaştırmayla yakala.
+queryClientInstance.setQueryDefaults(['policyRecords'], { refetchOnMount: 'always' });
 
-// Önbelleği localStorage'a yazar — kod düzenlemesi / yeniden başlatma sonrası
-// veri RAM'den uçsa bile diskten anında geri yüklenir, uzun bekleme olmaz.
-const queryPersister = createSyncStoragePersister({
-	storage: window.localStorage,
-	key: 'POLICEVERI_QUERY_CACHE',
-	throttleTime: 1000,
-});
-
-persistQueryClient({
-	queryClient: queryClientInstance,
-	persister: queryPersister,
-	maxAge: 1000 * 60 * 60 * 24,
-	dehydrateOptions: {
-		// 'policyRecords' artık localStorage'a YAZILABİLİR — _ocr_text strip edildiği için
-		// 11 bin kayıt ~15-20MB yerine ~3-5MB'a düştü. Bu, her sayfa yenilemesinde
-		// 11 bin kaydın baştan okunmasını (read volume kotası şişirmesini) önler.
-		shouldDehydrateQuery: () => true,
-	},
-});
+// localStorage kapasitesini büyütmek tarayıcı kotasını değiştirmez.
+// Büyük poliçe önbelleğini IndexedDB'de tut; geri yüklemeyi Provider yönetir.
+export const queryPersistenceOptions = {
+  persister: indexedQueryPersister,
+  maxAge: 1000 * 60 * 60 * 24,
+  dehydrateOptions: {
+    shouldDehydrateQuery: query => query.state.data !== undefined,
+    shouldDehydrateMutation: () => false,
+    serializeData: data => Array.isArray(data) ? data.map(stripHeavyFields) : data,
+  },
+};

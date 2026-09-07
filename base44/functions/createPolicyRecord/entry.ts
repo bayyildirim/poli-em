@@ -193,7 +193,7 @@ Deno.serve(async (req) => {
           break;
         }
       }
-      const hasCore = extracted_data.police_no &&
+      const hasCore = (extracted_data.police_no || extracted_data.dask_police_no) &&
         (extracted_data.adi_soyadi || extracted_data.sigortali_adi) &&
         extracted_data.tanzim_tarihi &&
         (extracted_data.brüt_prim ?? extracted_data.prim) != null &&

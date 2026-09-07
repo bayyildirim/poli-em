@@ -144,7 +144,8 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Düzenleme tarihi (YYYY-MM-DD)', is_required: true },
   { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Kapsam başlangıç tarihi (YYYY-MM-DD)', is_required: true },
   { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı ad-soyad. "ADI SOYADI/ÜNVANI" satırına bak. YILDIZLI/MASKELİ adlar (örn: İ*******N, A*****Y) GEÇERLİDİR — yıldızlarıyla AYNEN yaz, ASLA null yapma.', is_required: true },
-  { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe no (rakam+çizgi, sıfırları koru). DASK\'ta "DASK Poliçe No" değil "Sigorta Şirketi Poliçe No" al.', is_required: true },
+  { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe no (rakam+çizgi, sıfırları koru). DASK\'ta "Sigorta Şirketi Poliçe No" al, boşsa null ver.', is_required: true },
+  { key: 'dask_police_no', label: 'DASK POLİÇE NO', type: 'text', extraction_hint: 'Sadece DASK (Zorunlu Deprem) poliçelerinde: "DASK Poliçe No" alanının değeri. Diğer poliçe türlerinde null.', is_required: false },
   { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123). RİZİKO/ARAÇ satırına bak.', is_required: false },
   { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt prim (negatif=İADE/İPTAL)', is_required: true },
   { key: 'para_birimi', label: 'PARA BİRİMİ', type: 'text', extraction_hint: 'TRY, USD, EUR', is_required: true },
@@ -670,7 +671,11 @@ Deno.serve(async (req) => {
       extractedData._auto_filled = afPb;
     }
 
-    const missingRequired = requiredFieldKeys.filter(k => isEmptyVal(extractedData[k]));
+    const missingRequired = requiredFieldKeys.filter(k => {
+      // DASK poliçelerinde dask_police_no varsa police_no zorunlu değildir
+      if (k === 'police_no' && !isEmptyVal(extractedData.dask_police_no)) return false;
+      return isEmptyVal(extractedData[k]);
+    });
     // KOŞULLU ZORUNLU ALANLAR:
     // - Plaka: yalnızca araç poliçelerinde (Trafik, Kasko, İMM, Koltuk vb.) zorunlu
     // - Zeyil No: yalnızca belge "Zeyil" ise zorunlu

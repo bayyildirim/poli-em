@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.09.07-87'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.09.07-88'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -277,6 +277,11 @@ def extract_fields_with_regex(text, file_name):
         numbers = re.findall(r'\\b(\\d{8,12})\\b', text)
         if numbers:
             result['police_no'] = max(numbers, key=len)
+
+    # --- DASK POLICE NO (DASK poliçelerine özel ayrı alan) ---
+    dask_match = re.search(r'DASK\\s*POLICE\\s*NO[:\\s.]+(\\d{6,12})', text_upper)
+    if dask_match:
+        result['dask_police_no'] = dask_match.group(1)
 
     # --- BRUT PRIM ---
     prim_match = re.search(r'(?:BRUT\\s*PRIM|PRIM\\s*TUTARI)[:\\s.]+(-?\\d{1,3}(?:\\.\\d{3})*,\\d{2}|-?\\d+,\\d{2})', text_upper)

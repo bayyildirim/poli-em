@@ -71,6 +71,28 @@ async function withRateLimitRetry(operation, label) {
   throw lastError;
 }
 
+// Company/PolicyType listelerini 30 sn cache'le (her dosya için tekrar sorgulamayı önler)
+let _companiesCache = null;
+let _companiesCacheTime = 0;
+let _policyTypesCache = null;
+let _policyTypesCacheTime = 0;
+
+async function getCompaniesCached(base44) {
+  const now = Date.now();
+  if (_companiesCache && (now - _companiesCacheTime) < 30000) return _companiesCache;
+  _companiesCache = await base44.asServiceRole.entities.Company.list();
+  _companiesCacheTime = now;
+  return _companiesCache;
+}
+
+async function getPolicyTypesCached(base44) {
+  const now = Date.now();
+  if (_policyTypesCache && (now - _policyTypesCacheTime) < 30000) return _policyTypesCache;
+  _policyTypesCache = await base44.asServiceRole.entities.PolicyType.list();
+  _policyTypesCacheTime = now;
+  return _policyTypesCache;
+}
+
 Deno.serve(async (req) => {
   const secretToken = Deno.env.get('AGENT_SECRET_TOKEN');
   const incomingToken = req.headers.get('x-watcher-token');
@@ -81,7 +103,7 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json();
-    const { file_url, branch_id, branch_name, file_name, folder_path, uploaded_by, ocr_text } = body;
+    const { file_url, branch_id, branch_name, file_name, folder_path, uploaded_by, ocr_text, extracted_data } = body;
 
     if (!file_url || !branch_id || !file_name) {
       return Response.json({ error: 'Eksik parametreler: file_url, branch_id, file_name gerekli' }, { status: 400 });
@@ -139,8 +161,51 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 4) Create record. Watcher'dan OCR metni geldiyse extracted_data'ya göm
-    // ki extractPdfData vision LLM'e düşmeden bu metni kullansın (kredi tasarrufu).
+    // 4) Watcher'dan regex ile çıkarılmış alanlar varsa şirket/tür eşleştir.
+    //    Tüm alanlar + şirket/tür bulunursa LLM çağrısına gerek kalmadan 'completed' yap.
+    let companyId = null;
+    let companyName = null;
+    let policyTypeId = null;
+    let policyTypeName = null;
+    let finalStatus = 'pending';
+
+    if (extracted_data && Object.keys(extracted_data).length > 0) {
+      const fileNameUpper = file_name.toUpperCase();
+      const companies = await getCompaniesCached(base44);
+      for (const c of companies) {
+        if (!c.name) continue;
+        const cNameUpper = c.name.toUpperCase();
+        const cFirstWord = cNameUpper.split(' ')[0];
+        if (fileNameUpper.includes(cNameUpper) || (cFirstWord.length >= 3 && fileNameUpper.includes(cFirstWord))) {
+          companyId = c.id;
+          companyName = c.name;
+          break;
+        }
+      }
+      const policyTypes = await getPolicyTypesCached(base44);
+      for (const pt of policyTypes) {
+        if (!pt.name) continue;
+        const ptNameUpper = pt.name.toUpperCase();
+        if (fileNameUpper.includes(ptNameUpper)) {
+          policyTypeId = pt.id;
+          policyTypeName = pt.name;
+          break;
+        }
+      }
+      const hasCore = extracted_data.police_no &&
+        (extracted_data.adi_soyadi || extracted_data.sigortali_adi) &&
+        extracted_data.tanzim_tarihi &&
+        (extracted_data.brüt_prim ?? extracted_data.prim) != null &&
+        extracted_data.description &&
+        extracted_data.police_zeyil_adi &&
+        extracted_data.para_birimi;
+      if (hasCore && companyId && policyTypeId) {
+        finalStatus = 'completed';
+        console.log(`[REGEX-SKIP] ${file_name} → completed (LLM çağrılmadı)`);
+      }
+    }
+
+    // 5) Create record
     const record = await withRateLimitRetry(
       () => base44.asServiceRole.entities.PolicyRecord.create({
         branch_id,
@@ -148,9 +213,13 @@ Deno.serve(async (req) => {
         file_name,
         folder_path: shortFolderPath,
         file_url,
-        extraction_status: 'pending',
+        extraction_status: finalStatus,
         uploaded_by: uploaded_by || 'watcher-agent',
-        extracted_data: ocr_text ? { _ocr_text: ocr_text } : {},
+        extracted_data: { ...(ocr_text ? { _ocr_text: ocr_text } : {}), ...(extracted_data || {}) },
+        company_id: companyId,
+        company_name: companyName,
+        policy_type_id: policyTypeId,
+        policy_type_name: policyTypeName,
       }),
       'Policy record create'
     );

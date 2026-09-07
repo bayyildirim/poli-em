@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.08.26-86'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.09.07-87'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -249,6 +249,137 @@ def extract_pdf_text_with_ocr(file_path):
     except Exception as e:
         print(f"{YELLOW}[OCR] {file_name} → OCR hatası: {e}{RESET}")
         return None
+
+
+def extract_fields_with_regex(text, file_name):
+    """PDF metninden regex ile alanlari cikarir. LLM cagrisi yapmadan kredisiz calisir.
+    Basarili olursa dict, olmazsa bos dict doner."""
+    import re
+    from datetime import datetime as _dt
+
+    result = {}
+    if not text or len(text) < 50:
+        return result
+
+    # Turkce karakterleri ASCII'ye cevir (arama kolayligi icin)
+    text_upper = text.upper().replace('İ', 'I').replace('Ç', 'C').replace('Ğ', 'G').replace('Ö', 'O').replace('Ş', 'S').replace('Ü', 'U')
+
+    # --- PLAKA ---
+    plate_match = re.search(r'\\b(\\d{2}\\s?[A-Z]{1,3}\\s?\\d{2,4})\\b', text_upper)
+    if plate_match:
+        result['plaka'] = re.sub(r'\\s+', '', plate_match.group(1))
+
+    # --- POLICE NO ---
+    police_match = re.search(r'(?:POLICE\\s*NO)[:\\s.]+(\\d{8,12})', text_upper)
+    if police_match:
+        result['police_no'] = police_match.group(1)
+    else:
+        numbers = re.findall(r'\\b(\\d{8,12})\\b', text)
+        if numbers:
+            result['police_no'] = max(numbers, key=len)
+
+    # --- BRUT PRIM ---
+    prim_match = re.search(r'(?:BRUT\\s*PRIM|PRIM\\s*TUTARI)[:\\s.]+(-?\\d{1,3}(?:\\.\\d{3})*,\\d{2}|-?\\d+,\\d{2})', text_upper)
+    if prim_match:
+        prim_str = prim_match.group(1).replace('.', '').replace(',', '.')
+        try:
+            result['brüt_prim'] = float(prim_str)
+        except:
+            pass
+    else:
+        tutar_match = re.search(r'(-?\\d{1,3}(?:\\.\\d{3})*,\\d{2})\\s*(?:TL|TRY)', text_upper)
+        if tutar_match:
+            prim_str = tutar_match.group(1).replace('.', '').replace(',', '.')
+            try:
+                result['brüt_prim'] = float(prim_str)
+            except:
+                pass
+
+    # --- PARA BIRIMI ---
+    if re.search(r'\\b(TL|TRY)\\b', text_upper):
+        result['para_birimi'] = 'TRY'
+    elif re.search(r'\\bEUR\\b', text_upper):
+        result['para_birimi'] = 'EUR'
+    elif re.search(r'\\bUSD\\b', text_upper):
+        result['para_birimi'] = 'USD'
+    else:
+        result['para_birimi'] = 'TRY'
+
+    # --- TARIHLER ---
+    def _normalize_date(date_str):
+        for fmt in ['%d.%m.%Y', '%d-%m-%Y', '%d/%m/%Y']:
+            try:
+                return _dt.strptime(date_str, fmt).strftime('%Y-%m-%d')
+            except:
+                pass
+        if re.match(r'\\d{4}-\\d{2}-\\d{2}', date_str):
+            return date_str
+        return date_str
+
+    tanzim_match = re.search(r'(?:TANZIM|DUZENLEME\\s*TARIHI)[:\\s.]+(\\d{2}[./-]\\d{2}[./-]\\d{4}|\\d{4}-\\d{2}-\\d{2})', text_upper)
+    if tanzim_match:
+        result['tanzim_tarihi'] = _normalize_date(tanzim_match.group(1))
+
+    baslangic_match = re.search(r'(?:BASLANGIC\\s*TARIHI|BASLAMA\\s*TARIHI)[:\\s.]+(\\d{2}[./-]\\d{2}[./-]\\d{4}|\\d{4}-\\d{2}-\\d{2})', text_upper)
+    if baslangic_match:
+        result['baslangic_tarihi'] = _normalize_date(baslangic_match.group(1))
+    elif 'tanzim_tarihi' in result:
+        result['baslangic_tarihi'] = result['tanzim_tarihi']
+
+    # --- ADI SOYADI ---
+    name_match = re.search(r'(?:AD\\s*SOYAD|SIGORTALI|AD\\s*SOYADI)[:\\s.]+([A-Z]{2,}(?:\\s+[A-Z]{2,}){1,4})', text_upper)
+    if name_match:
+        result['adi_soyadi'] = name_match.group(1).strip()
+
+    # --- DESCRIPTION ---
+    for line in text_upper.splitlines():
+        line = line.strip()
+        if len(line) > 20 and 'SIGORTA' in line and ('POLICE' in line or 'SIGORTASI' in line):
+            result['description'] = line
+            break
+    if 'description' not in result:
+        desc_match = re.search(r'([A-Z ]{10,80}SIGORTA\\s*(?:POLICE|SIGORTASI))', text_upper)
+        if desc_match:
+            result['description'] = desc_match.group(1).strip()
+
+    # --- BELGE TURU ---
+    if 'ZEYIL' in text_upper:
+        result['police_zeyil_adi'] = 'Zeyil'
+        result['document_type'] = 'Zeyil'
+    else:
+        result['police_zeyil_adi'] = 'Poliçe'
+        result['document_type'] = 'Poliçe'
+
+    # --- ZEYIL NO ---
+    zeyil_no_match = re.search(r'(?:ZEYIL\\s*NO|EK\\s*BELGE\\s*NO)[:\\s.]+(\\d+)', text_upper)
+    if zeyil_no_match:
+        result['zeyil_no'] = zeyil_no_match.group(1)
+    else:
+        result['zeyil_no'] = None
+
+    result['zeyil_konusu'] = None
+
+    # --- KUR ---
+    kur_match = re.search(r'(?:KUR|DOVIZ\\s*KURU)[:\\s.]+(\\d+[.,]\\d+)', text_upper)
+    if kur_match:
+        try:
+            result['kur'] = float(kur_match.group(1).replace(',', '.'))
+        except:
+            result['kur'] = 1
+    else:
+        result['kur'] = 1
+
+    # --- ZEYIL TURU ---
+    if result.get('brüt_prim') is not None:
+        prim = result['brüt_prim']
+        if prim == 0:
+            result['zeyil_type'] = 'zero'
+        elif prim < 0:
+            result['zeyil_type'] = 'minus'
+        else:
+            result['zeyil_type'] = 'plus'
+
+    return result
 
 
 def normalize_path(path):
@@ -883,6 +1014,10 @@ def create_policy_record(upload_data):
         ocr_text = upload_data.get("ocr_text")
         if ocr_text:
             payload["ocr_text"] = ocr_text
+        # Regex ile çıkarılmış alanlar varsa ekle (LLM çağrısını önler)
+        extracted_data = upload_data.get("extracted_data")
+        if extracted_data:
+            payload["extracted_data"] = extracted_data
         resp = requests.post(
             CREATE_URL,
             json=payload,
@@ -992,11 +1127,17 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
                     print(f"\\r{RED}[✗]{progress_label} {upload_name} file_url alınamadı{RESET}", flush=True)
                 mark_failed_file(file_path, branch_id, "no_file_url")
                 return False
-            # OCR metnini upload_data'ya ekle (taranmış PDF'ler için kredi tasarrufu)
+            # OCR metnini çıkar + regex ile alanları ayrıştır (kredisiz)
             try:
                 ocr_text = extract_pdf_text_with_ocr(file_path)
                 if ocr_text:
                     upload_data["ocr_text"] = ocr_text
+                    # Regex ile alanları çıkar — LLM çağrısı olmadan kredisiz
+                    extracted = extract_fields_with_regex(ocr_text, file_path)
+                    if extracted:
+                        upload_data["extracted_data"] = extracted
+                        _field_count = len([k for k in extracted if extracted[k] is not None])
+                        print(f"{GREEN}[REGEX] {upload_name} → {_field_count} alan çıkarıldı{RESET}", flush=True)
             except Exception as ocr_err:
                 print(f"{YELLOW}[OCR] {upload_name} OCR hatası (atlanıyor): {ocr_err}{RESET}", flush=True)
 

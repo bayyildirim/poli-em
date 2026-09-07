@@ -54,6 +54,7 @@ export default function MobilePolicyCard({
 
   const sigortali = data.adi_soyadi || data.sigortali_adi || data.ad_soyad || '';
   const policeNo = data.police_no || data.policeno || data.yenileme_no || '';
+  const daskPoliceNo = data.dask_police_no || '';
   const plaka = data.plaka || data.arac_plaka || '';
   const tanzim = data.tanzim_tarihi || data.düzenleme_tarihi || data.duzenleme_tarihi || '';
   const baslangic = data.baslangic_tarihi || data.başlangıç_tarihi || data['başlangiç_tari̇hi̇_'] || '';
@@ -167,6 +168,12 @@ export default function MobilePolicyCard({
           <div className="col-span-2">
             <span className="text-slate-400">Poliçe No: </span>
             <span className="text-slate-800 font-mono">{policeNo}</span>
+          </div>
+        )}
+        {daskPoliceNo && daskPoliceNo !== policeNo && (
+          <div className="col-span-2">
+            <span className="text-slate-400">DASK Poliçe No: </span>
+            <span className="text-emerald-700 font-mono">{daskPoliceNo}</span>
           </div>
         )}
         {plaka && (

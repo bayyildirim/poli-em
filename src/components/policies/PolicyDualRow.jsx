@@ -49,6 +49,7 @@ export default function PolicyDualRow({
   const plakaAuto = autoFilled.includes('plaka');
   const sigortali = String(ed.sigortali_adi || ed.adi_soyadi || ed.ad_soyad || '—').toLocaleUpperCase('tr-TR');
   const policeNo = String(ed.police_no || ed.policeno || ed.yenileme_no || '—').toLocaleUpperCase('tr-TR');
+  const daskPoliceNo = String(ed.dask_police_no || '').toLocaleUpperCase('tr-TR');
   const zeyilNo = ed.zeyil_no ?? '';
   const plaka = (ed.plaka || ed.arac_plaka) ? String(ed.plaka || ed.arac_plaka).replace(/[\s-]+/g, '').toUpperCase() : '';
   const description = String(ed.description || '').toLocaleUpperCase('tr-TR');
@@ -172,8 +173,11 @@ export default function PolicyDualRow({
       <td className="py-1.5 px-2 md:px-3 max-w-[160px]">
         <div className="flex flex-col justify-center divide-y divide-white/10">
           <div className={`font-normal truncate pb-0.5 ${sigortaliAuto ? 'text-sky-500 italic' : 'text-foreground'}`} title={sigortaliAuto ? 'Sistem tarafından atandı' : sigortali}>{sigortali}</div>
-          <div className="flex items-center gap-1 min-w-0 pt-0.5">
+          <div className="flex items-center gap-1 min-w-0 pt-0.5 flex-wrap">
             <span className="text-muted-foreground font-normal truncate" title={policeNo}>{policeNo}</span>
+            {daskPoliceNo && daskPoliceNo !== '—' && daskPoliceNo !== policeNo && (
+              <span className="text-emerald-600 dark:text-emerald-400 font-normal shrink-0" title="DASK Poliçe No">D:{daskPoliceNo}</span>
+            )}
             {zeyilNo !== '' && zeyilNo != null && <span className={`font-normal shrink-0 ${zeyilNoAuto ? 'text-sky-500 italic' : 'text-muted-foreground'}`} title={zeyilNoAuto ? 'Sistem tarafından atandı' : undefined}>Z:{zeyilNo}</span>}
           </div>
         </div>

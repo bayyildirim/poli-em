@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.09.09-90'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.09.09-91'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -293,9 +293,10 @@ def extract_fields_with_regex(text, file_name):
     # Etiketsiz "en uzun sayıyı al" tahmini KALDIRILDI: vergi no / hesap no / TCKN gibi
     # sayıları poliçe numarası olarak yazıp kaydı yanlış veriyle 'tamamlandı' yapıyordu.
     # Bulunamazsa alan boş kalır ve sunucu tarafı LLM ile doğru değeri çıkarır.
-    police_match = re.search(r'(?:POLICE|POLI[CÇ]E)\\s*(?:NO|NUMARASI)[:\\s.]*(\\d{6,15})', text_upper)
+    # Harf/tire içeren formatlar da desteklenir (örn: T-469476725-0-0).
+    police_match = re.search(r'(?:POLICE|POLI[CÇ]E)\\s*(?:NO|NUMARASI)[:\\s.]*([A-Z]?-?\\d[\\d\\-]{5,20})', text_upper)
     if police_match:
-        result['police_no'] = police_match.group(1)
+        result['police_no'] = police_match.group(1).strip('-')
 
     # --- DASK POLICE NO (DASK poliçelerine özel ayrı alan) ---
     dask_match = re.search(r'DASK\\s*POLICE\\s*NO[:\\s.]+(\\d{6,12})', text_upper)
@@ -351,9 +352,18 @@ def extract_fields_with_regex(text, file_name):
         result['baslangic_tarihi'] = result['tanzim_tarihi']
 
     # --- ADI SOYADI ---
-    name_match = re.search(r'(?:AD\\s*SOYAD|SIGORTALI|AD\\s*SOYADI)[:\\s.]+([A-Z]{2,}(?:\\s+[A-Z]{2,}){1,4})', text_upper)
+    # Değerden ÖNCE mutlaka iki nokta olmalı. Aksi halde regex etiketin kendisini
+    # ("SIGORTALI BILGILERI / ADI SOYADI") isim sanıp yazıyordu.
+    # Etiket ile iki nokta arasında "/ UNVANI" gibi ekler ve satır sonu olabilir.
+    name_match = re.search(
+        r'(?:ADI\\s*SOYADI|AD\\s*SOYAD|SIGORTALI\\s*ADI)(?:\\s*/\\s*UNVANI)?\\s*:\\s*([A-Z]{2,}(?:\\s+[A-Z]{2,}){1,4})',
+        text_upper
+    )
     if name_match:
-        result['adi_soyadi'] = name_match.group(1).strip()
+        candidate = name_match.group(1).strip()
+        # Etiket kelimeleri yakalandıysa reddet
+        if not re.search(r'\\b(BILGILERI|UNVANI|ADI|SOYADI|SIGORTALI)\\b', candidate):
+            result['adi_soyadi'] = candidate
 
     # --- DESCRIPTION ---
     for line in text_upper.splitlines():

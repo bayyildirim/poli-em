@@ -218,7 +218,11 @@ Deno.serve(async (req) => {
         uploaded_by: uploaded_by || 'watcher-agent',
         // _ocr_text artık veritabanına yazılmıyor — alan boyut limitini aşıyor.
         // extractPdfData, _ocr_text yoksa PDF'ten metni kendisi çıkarır (fallback).
-        extracted_data: { ...(extracted_data || {}) },
+        // Gelen veriden ham PDF/OCR metnini kesinlikle ayıkla — kayıt boyutunu şişirip
+        // okuma kotasını tüketiyor. Metin gerekirse extractPdfData yeniden çıkarır.
+        extracted_data: Object.fromEntries(
+          Object.entries(extracted_data || {}).filter(([k]) => !k.startsWith('_ocr'))
+        ),
         company_id: companyId,
         company_name: companyName,
         policy_type_id: policyTypeId,

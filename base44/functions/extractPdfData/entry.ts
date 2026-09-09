@@ -437,6 +437,9 @@ Deno.serve(async (req) => {
       pdfText
     );
     extractedData = extractionResult.extracted_data;
+    // Ham PDF/OCR metni asla veritabanına geri yazılmaz (kayıt boyutu + okuma kotası).
+    // pdfText yukarıda zaten hafızada kullanıldı.
+    delete extractedData._ocr_text;
 
     // LLM bazen plaka için literal "null" string'i döndürüyor → gerçek boş değere çevir
     if (typeof extractedData.plaka === 'string' && extractedData.plaka.trim().toLowerCase() === 'null') {

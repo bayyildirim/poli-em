@@ -216,7 +216,9 @@ Deno.serve(async (req) => {
         file_url,
         extraction_status: finalStatus,
         uploaded_by: uploaded_by || 'watcher-agent',
-        extracted_data: { ...(ocr_text ? { _ocr_text: ocr_text } : {}), ...(extracted_data || {}) },
+        // _ocr_text artık veritabanına yazılmıyor — alan boyut limitini aşıyor.
+        // extractPdfData, _ocr_text yoksa PDF'ten metni kendisi çıkarır (fallback).
+        extracted_data: { ...(extracted_data || {}) },
         company_id: companyId,
         company_name: companyName,
         policy_type_id: policyTypeId,

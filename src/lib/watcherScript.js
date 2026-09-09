@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.09.09-91'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.09.09-92'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -205,7 +205,11 @@ def extract_pdf_text_with_ocr(file_path):
     # Adım 1: Dijital metin çıkarma (PyMuPDF ile — hızlı)
     text = None
     try:
-        import fitz  # PyMuPDF
+        # PyMuPDF 1.24+ 'fitz' adını kullanımdan kaldırıyor → önce pymupdf dene
+        try:
+            import pymupdf as fitz
+        except ImportError:
+            import fitz
         doc = fitz.open(file_path)
         pages_text = []
         for page_num in range(min(len(doc), 5)):
@@ -231,7 +235,10 @@ def extract_pdf_text_with_ocr(file_path):
         return None
 
     try:
-        import fitz
+        try:
+            import pymupdf as fitz
+        except ImportError:
+            import fitz
         import io
         import numpy as np
         from PIL import Image
@@ -1072,14 +1079,16 @@ def create_policy_record(upload_data):
             "folder_path": upload_data.get("folder_path", ""),
             "uploaded_by": upload_data.get("uploaded_by", "watcher-agent"),
         }
-        # Watcher'dan çıkarılan OCR metni varsa ekle (taranmış PDF'ler için kredi tasarrufu)
-        ocr_text = upload_data.get("ocr_text")
-        if ocr_text:
-            payload["ocr_text"] = ocr_text
-        # Regex ile çıkarılmış alanlar varsa ekle (LLM çağrısını önler)
+        # OCR metni ARTIK GÖNDERİLMİYOR: sunucu bu metni kaydetmiyor ve alan boyut
+        # limitini aştığı için createPolicyRecord 500 hatası veriyordu
+        # ("Field 'extracted_data._ocr_text' exceeds the maximum allowed size").
+        # Metin gerekirse sunucu PDF'ten kendisi çıkarıyor.
+        # Regex ile çıkarılmış alanlar gönderilir (LLM çağrısını önler).
         extracted_data = upload_data.get("extracted_data")
         if extracted_data:
-            payload["extracted_data"] = extracted_data
+            payload["extracted_data"] = {
+                k: v for k, v in extracted_data.items() if not str(k).startswith("_ocr")
+            }
         resp = requests.post(
             CREATE_URL,
             json=payload,

@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.09.09-92'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.09.09-93'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -206,6 +206,8 @@ def extract_pdf_text_with_ocr(file_path):
     text = None
     try:
         # PyMuPDF 1.24+ 'fitz' adını kullanımdan kaldırıyor → önce pymupdf dene
+        import warnings as _w
+        _w.filterwarnings("ignore", message=".*fitz.*deprecated.*")
         try:
             import pymupdf as fitz
         except ImportError:
@@ -235,6 +237,8 @@ def extract_pdf_text_with_ocr(file_path):
         return None
 
     try:
+        import warnings as _w
+        _w.filterwarnings("ignore", message=".*fitz.*deprecated.*")
         try:
             import pymupdf as fitz
         except ImportError:

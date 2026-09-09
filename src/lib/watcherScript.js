@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.09.07-88'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.09.09-89'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -114,31 +114,45 @@ RED = "\\033[91m"
 BLUE = "\\033[94m"
 RESET = "\\033[0m"
 _print_lock = threading.Lock()
+# JSON durum dosyaları (cache + failed queue) 4 upload worker + 3 create thread'inden
+# aynı anda yazılıyordu → load/modify/save yarışı kayıtları kaybediyor veya dosyayı bozuyordu.
+_state_file_lock = threading.RLock()
+_progress_lock = threading.Lock()
+_ocr_init_lock = threading.Lock()
+# EasyOCR readtext thread-safe değil ve 300 DPI render CPU'yu tüketiyor —
+# 4 upload worker aynı anda OCR yapınca makine kilitleniyordu. Tek seferde bir OCR.
+_ocr_run_lock = threading.Lock()
 
 
 def set_upload_progress(total, current=0):
-    _upload_progress["total"] = max(int(total), 0)
-    _upload_progress["current"] = max(int(current), 0)
+    with _progress_lock:
+        _upload_progress["total"] = max(int(total), 0)
+        _upload_progress["current"] = max(int(current), 0)
 
 
 def increment_upload_progress():
-    _upload_progress["current"] += 1
-    return _upload_progress["current"], _upload_progress["total"]
+    with _progress_lock:
+        _upload_progress["current"] += 1
+        return _upload_progress["current"], _upload_progress["total"]
 
 
 def record_upload_timing(elapsed, retries=0):
     """Her 20 dosyada bir ortalama hız özeti yazdır."""
     s = _upload_timing_stats
-    s["count"] += 1
-    s["total_time"] += elapsed
-    if elapsed > s["max_time"]:
-        s["max_time"] = elapsed
-    s["retry_count"] += retries
-    if s["count"] - s["last_summary_at"] >= 20:
-        avg = s["total_time"] / s["count"]
+    with _progress_lock:
+        s["count"] += 1
+        s["total_time"] += elapsed
+        if elapsed > s["max_time"]:
+            s["max_time"] = elapsed
+        s["retry_count"] += retries
+        should_summarize = s["count"] - s["last_summary_at"] >= 20
+        if should_summarize:
+            s["last_summary_at"] = s["count"]
+            avg = s["total_time"] / s["count"]
+            count, max_time, retry_total = s["count"], s["max_time"], s["retry_count"]
+    if should_summarize:
         with _print_lock:
-            print(f"\\n{BLUE}[STATS] {s['count']} dosya — avg: {avg:.1f}s, max: {s['max_time']:.1f}s, retry: {s['retry_count']}{RESET}", flush=True)
-        s["last_summary_at"] = s["count"]
+            print(f"\\n{BLUE}[STATS] {count} dosya — avg: {avg:.1f}s, max: {max_time:.1f}s, retry: {retry_total}{RESET}", flush=True)
 
 
 def get_upload_progress_label():
@@ -159,21 +173,24 @@ _ocr_initialized = False
 def get_ocr_reader():
     """EasyOCR reader'ı lazy olarak başlat (ilk çağrıda model indirir)"""
     global _ocr_reader, _ocr_initialized
-    if _ocr_initialized:
-        return _ocr_reader
-    _ocr_initialized = True
-    try:
-        import easyocr
-        _ocr_reader = easyocr.Reader(['tr', 'en'], gpu=False)
-        print(f"{GREEN}[OCR] EasyOCR başlatıldı (tr+en, CPU modu){RESET}")
-        return _ocr_reader
-    except ImportError:
-        print(f"{YELLOW}[WARN] EasyOCR kurulu değil. Taranmış PDF'ler için vision LLM kullanılacak.{RESET}")
-        print(f"        Kurmak için: pip install easyocr PyMuPDF Pillow numpy")
-        return None
-    except Exception as e:
-        print(f"{YELLOW}[WARN] EasyOCR başlatılamadı: {e}{RESET}")
-        return None
+    # 4 paralel worker aynı anda Reader kurmaya çalışınca model indirme yarışı
+    # yaşanıyor ve RAM 4'e katlanıyordu — tek sefer, kilit altında kur.
+    with _ocr_init_lock:
+        if _ocr_initialized:
+            return _ocr_reader
+        _ocr_initialized = True
+        try:
+            import easyocr
+            _ocr_reader = easyocr.Reader(['tr', 'en'], gpu=False)
+            print(f"{GREEN}[OCR] EasyOCR başlatıldı (tr+en, CPU modu){RESET}", flush=True)
+            return _ocr_reader
+        except ImportError:
+            print(f"{YELLOW}[WARN] EasyOCR kurulu değil. Taranmış PDF'ler için vision LLM kullanılacak.{RESET}", flush=True)
+            print(f"        Kurmak için: pip install easyocr PyMuPDF Pillow numpy", flush=True)
+            return None
+        except Exception as e:
+            print(f"{YELLOW}[WARN] EasyOCR başlatılamadı: {e}{RESET}", flush=True)
+            return None
 
 
 def extract_pdf_text_with_ocr(file_path):
@@ -221,17 +238,18 @@ def extract_pdf_text_with_ocr(file_path):
 
         doc = fitz.open(file_path)
         all_text = []
-        for page_num in range(min(len(doc), 5)):
-            page = doc[page_num]
-            # Sayfayı görüntüye dönüştür (300 DPI — OCR için yeterli çözünürlük)
-            pix = page.get_pixmap(dpi=300)
-            img_bytes = pix.tobytes("png")
-            img = Image.open(io.BytesIO(img_bytes))
-            # EasyOCR numpy array bekler
-            results = reader.readtext(np.array(img))
-            page_text = ' '.join([result[1] for result in results])
-            if page_text.strip():
-                all_text.append(page_text.strip())
+        with _ocr_run_lock:
+            for page_num in range(min(len(doc), 5)):
+                page = doc[page_num]
+                # Sayfayı görüntüye dönüştür (300 DPI — OCR için yeterli çözünürlük)
+                pix = page.get_pixmap(dpi=300)
+                img_bytes = pix.tobytes("png")
+                img = Image.open(io.BytesIO(img_bytes))
+                # EasyOCR numpy array bekler
+                results = reader.readtext(np.array(img))
+                page_text = ' '.join([result[1] for result in results])
+                if page_text.strip():
+                    all_text.append(page_text.strip())
 
         doc.close()
         ocr_text = '\\n\\n'.join(all_text).strip()
@@ -265,18 +283,19 @@ def extract_fields_with_regex(text, file_name):
     text_upper = text.upper().replace('İ', 'I').replace('Ç', 'C').replace('Ğ', 'G').replace('Ö', 'O').replace('Ş', 'S').replace('Ü', 'U')
 
     # --- PLAKA ---
-    plate_match = re.search(r'\\b(\\d{2}\\s?[A-Z]{1,3}\\s?\\d{2,4})\\b', text_upper)
+    # SADECE "PLAKA" etiketinin yanındaki değeri al. Etiketsiz genel arama sağlık/konut
+    # poliçelerindeki rastgele kod/tarih bloklarını plaka sanıp yanlış veri yazıyordu.
+    plate_match = re.search(r'PLAKA(?:\\s*NO)?[:\\s.]+(\\d{2}\\s?[A-Z]{1,3}\\s?\\d{2,4})\\b', text_upper)
     if plate_match:
         result['plaka'] = re.sub(r'\\s+', '', plate_match.group(1))
 
     # --- POLICE NO ---
-    police_match = re.search(r'(?:POLICE\\s*NO)[:\\s.]+(\\d{8,12})', text_upper)
+    # Etiketsiz "en uzun sayıyı al" tahmini KALDIRILDI: vergi no / hesap no / TCKN gibi
+    # sayıları poliçe numarası olarak yazıp kaydı yanlış veriyle 'tamamlandı' yapıyordu.
+    # Bulunamazsa alan boş kalır ve sunucu tarafı LLM ile doğru değeri çıkarır.
+    police_match = re.search(r'(?:POLICE|POLI[CÇ]E)\\s*(?:NO|NUMARASI)[:\\s.]*(\\d{6,15})', text_upper)
     if police_match:
         result['police_no'] = police_match.group(1)
-    else:
-        numbers = re.findall(r'\\b(\\d{8,12})\\b', text)
-        if numbers:
-            result['police_no'] = max(numbers, key=len)
 
     # --- DASK POLICE NO (DASK poliçelerine özel ayrı alan) ---
     dask_match = re.search(r'DASK\\s*POLICE\\s*NO[:\\s.]+(\\d{6,12})', text_upper)
@@ -301,11 +320,11 @@ def extract_fields_with_regex(text, file_name):
                 pass
 
     # --- PARA BIRIMI ---
-    if re.search(r'\\b(TL|TRY)\\b', text_upper):
-        result['para_birimi'] = 'TRY'
-    elif re.search(r'\\bEUR\\b', text_upper):
+    # Döviz kodları ÖNCE kontrol edilir: TL/TRY her poliçe metninde (vergi, damga vb.)
+    # geçtiği için önce aranınca EUR/USD poliçeleri hatalı biçimde TRY oluyordu.
+    if re.search(r'\\b(EUR|EURO)\\b', text_upper):
         result['para_birimi'] = 'EUR'
-    elif re.search(r'\\bUSD\\b', text_upper):
+    elif re.search(r'\\b(USD|DOLAR)\\b', text_upper):
         result['para_birimi'] = 'USD'
     else:
         result['para_birimi'] = 'TRY'
@@ -348,7 +367,11 @@ def extract_fields_with_regex(text, file_name):
             result['description'] = desc_match.group(1).strip()
 
     # --- BELGE TURU ---
-    if 'ZEYIL' in text_upper:
+    # Sadece "ZEYIL" kelimesinin metinde geçmesi yetmez: normal poliçelerin genel
+    # şartlar/açıklama bölümlerinde de bu kelime geçiyor ve geçerli poliçeler yanlışlıkla
+    # zeyil olarak işaretleniyordu. Güçlü sinyal ara (ZEYILNAME / ZEYIL NO / ZEYIL TARIHI).
+    is_zeyil = bool(re.search(r'ZEYILNAME|ZEYIL\\s*(?:NO|NUMARASI|TARIHI|TIPI|TURU)', text_upper))
+    if is_zeyil:
         result['police_zeyil_adi'] = 'Zeyil'
         result['document_type'] = 'Zeyil'
     else:
@@ -375,7 +398,9 @@ def extract_fields_with_regex(text, file_name):
         result['kur'] = 1
 
     # --- ZEYIL TURU ---
-    if result.get('brüt_prim') is not None:
+    # Sadece belge gerçekten zeyil ise kategori ata — poliçelere zeyil_type yazmak
+    # hedef/rapor hesaplarını bozuyordu.
+    if is_zeyil and result.get('brüt_prim') is not None:
         prim = result['brüt_prim']
         if prim == 0:
             result['zeyil_type'] = 'zero'
@@ -451,39 +476,61 @@ def save_json_file(path_obj, payload):
 
 
 def load_scan_cache():
-    return load_json_file(CACHE_FILE)
+    with _state_file_lock:
+        return load_json_file(CACHE_FILE)
 
 
 def save_scan_cache(cache):
-    save_json_file(CACHE_FILE, cache)
+    with _state_file_lock:
+        save_json_file(CACHE_FILE, cache)
 
 
 def load_failed_queue():
-    return load_json_file(FAILED_FILE)
+    with _state_file_lock:
+        return load_json_file(FAILED_FILE)
 
 
 def save_failed_queue(queue):
-    save_json_file(FAILED_FILE, queue)
+    with _state_file_lock:
+        save_json_file(FAILED_FILE, queue)
+
+
+def failed_queue_key(file_path):
+    """failed_queue anahtarları HER ZAMAN resolve edilmiş yol olmalı.
+    Yükleme çağrıları ham yol (str(pdf)) gönderiyordu, tarama ise resolve edilmiş
+    yolla arıyordu → başarısız dosyalar 5dk sonra HİÇ tekrar denenmiyordu."""
+    try:
+        return str(Path(file_path).resolve())
+    except Exception:
+        return str(file_path)
 
 
 def mark_failed_file(file_path, branch_id, reason):
-    queue = load_failed_queue()
-    now = int(time.time())
-    existing = queue.get(file_path, {})
-    queue[file_path] = {
-        "branch_id": branch_id,
-        "reason": reason,
-        "retry_count": int(existing.get("retry_count", 0)) + 1,
-        "last_failed_at": now,
-    }
-    save_failed_queue(queue)
+    key = failed_queue_key(file_path)
+    with _state_file_lock:
+        queue = load_failed_queue()
+        now = int(time.time())
+        existing = queue.get(key, {})
+        queue[key] = {
+            "branch_id": branch_id,
+            "reason": reason,
+            "retry_count": int(existing.get("retry_count", 0)) + 1,
+            "last_failed_at": now,
+        }
+        save_failed_queue(queue)
 
 
 def clear_failed_file(file_path):
-    queue = load_failed_queue()
-    if file_path in queue:
-        del queue[file_path]
-        save_failed_queue(queue)
+    key = failed_queue_key(file_path)
+    with _state_file_lock:
+        queue = load_failed_queue()
+        removed = False
+        for candidate in (key, str(file_path)):
+            if candidate in queue:
+                del queue[candidate]
+                removed = True
+        if removed:
+            save_failed_queue(queue)
 
 
 def warm_up_push_endpoints():
@@ -1064,10 +1111,18 @@ def create_policy_record_async(upload_data, file_path, branch_id, upload_name, b
 def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0):
     try:
         if os.path.getsize(file_path) == 0:
-            with _print_lock:
-                print(f"{BLUE}[⏭] Boş dosya (bekleniyor): {os.path.basename(file_path)}{RESET}", flush=True)
-            mark_failed_file(file_path, branch_id, "empty_file")
-            return None
+            # Bulut sürücüler (Yandex/Google Drive) dosyayı önce 0 byte olarak oluşturup
+            # içeriği sonra indiriyor. Hemen vazgeçmek yerine dosyanın hazır olmasını bekle.
+            wait_for_file_ready(file_path, max_wait=30)
+            try:
+                still_empty = os.path.getsize(file_path) == 0
+            except OSError:
+                still_empty = True
+            if still_empty:
+                with _print_lock:
+                    print(f"{BLUE}[⏭] Boş dosya, içerik henüz inmemiş (bekleniyor): {os.path.basename(file_path)}{RESET}", flush=True)
+                mark_failed_file(file_path, branch_id, "empty_file")
+                return None
 
         upload_name = to_upper_pdf_name(file_path)
         folder = str(Path(file_path).parent)
@@ -1098,7 +1153,7 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
                     data={"branch_id": branch_id, "folder_path": folder},
                     files={"file": (upload_name, file_handle, "application/pdf")},
                     headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                    timeout=(10, 15),
+                    timeout=(10, 60),
                 )
             if response.status_code not in (500, 502, 503, 504):
                 break
@@ -1139,13 +1194,15 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
                 if ocr_text:
                     upload_data["ocr_text"] = ocr_text
                     # Regex ile alanları çıkar — LLM çağrısı olmadan kredisiz
-                    extracted = extract_fields_with_regex(ocr_text, file_path)
+                    extracted = extract_fields_with_regex(ocr_text, upload_name)
                     if extracted:
                         upload_data["extracted_data"] = extracted
                         _field_count = len([k for k in extracted if extracted[k] is not None])
-                        print(f"{GREEN}[REGEX] {upload_name} → {_field_count} alan çıkarıldı{RESET}", flush=True)
+                        with _print_lock:
+                            print(f"{GREEN}[REGEX] {upload_name} → {_field_count} alan çıkarıldı{RESET}", flush=True)
             except Exception as ocr_err:
-                print(f"{YELLOW}[OCR] {upload_name} OCR hatası (atlanıyor): {ocr_err}{RESET}", flush=True)
+                with _print_lock:
+                    print(f"{YELLOW}[OCR] {upload_name} OCR hatası (atlanıyor): {ocr_err}{RESET}", flush=True)
 
             # Create adımı — arka planda gönder, ana döngüyü bloklama
             create_policy_record_async(upload_data, file_path, branch_id, upload_name, branch_label, folder_label)
@@ -1271,10 +1328,11 @@ class PDFEventHandler(FileSystemEventHandler):
 
             if upload_pdf_file(normalized_file_path, self.branch_id, self.branch_name):
                 self.last_processed_signature[normalized_file_path] = current_signature
-                # Yükleme başarılı, cache'e ekle
-                scan_cache = load_scan_cache()
-                scan_cache[normalized_file_path] = current_signature
-                save_scan_cache(scan_cache)
+                # Yükleme başarılı, cache'e ekle (oku-değiştir-yaz tek kilit altında)
+                with _state_file_lock:
+                    scan_cache = load_scan_cache()
+                    scan_cache[normalized_file_path] = current_signature
+                    save_scan_cache(scan_cache)
         finally:
             self.processing.discard(normalized_file_path)
 

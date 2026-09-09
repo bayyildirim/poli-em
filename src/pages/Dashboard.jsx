@@ -1021,14 +1021,14 @@ export default function Dashboard() {
             <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
           ) : (
             <ResponsiveContainer width="100%" height={Math.max(280, filteredBranchStats.length * 32)}>
-              <BarChart data={filteredBranchStats} layout="vertical" margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+              <BarChart data={filteredBranchStats} layout="vertical" margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                 <XAxis type="number" tick={{ fontSize: 11 }} scale="sqrt" domain={[0, 'auto']} tickFormatter={(v) => {
                   if (hideNumbers) return '•••';
                   if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M ₺';
                   if (v >= 1000) return (v / 1000).toFixed(0) + 'K ₺';
                   return v + ' ₺';
                 }} />
-                <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={110} interval={0} />
+                <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={110} interval={0} tickMargin={2} />
                 <Tooltip formatter={(v) => hideNumbers ? '•••••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
                 <Bar dataKey="prim" name="Brüt Prim" radius={[0, 6, 6, 0]} isAnimationActive={false}>
                   {filteredBranchStats.map((_, i) => (

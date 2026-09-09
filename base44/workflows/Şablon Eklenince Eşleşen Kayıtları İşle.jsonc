@@ -1,0 +1,37 @@
+{
+  "name": "\u015eablon Eklenince E\u015fle\u015fen Kay\u0131tlar\u0131 \u0130\u015fle",
+  "description": "Yeni PolicyTemplate olu\u015fturuldu\u011funda, ayn\u0131 \u015firket ve t\u00fcrdeki pending_template kay\u0131tlar\u0131n\u0131 otomatik olarak pending'e \u00e7evirir",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create"
+      ],
+      "entity_name": "PolicyTemplate"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "ablon_eklenince_e_le_en_kay_tlar_le",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "retryOnTemplateAdded",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  },
+  "x-base44-migrated-from-automation": {
+    "legacy_payload_function": "retryOnTemplateAdded"
+  }
+}

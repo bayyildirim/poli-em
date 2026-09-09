@@ -1,0 +1,44 @@
+{
+  "name": "Belge T\u00fcrlerini 25li D\u00fczelt",
+  "description": "Belge t\u00fcr\u00fc ve zeyil t\u00fcr\u00fc alanlar\u0131n\u0131 25 kay\u0131tl\u0131k partiler halinde d\u00fczeltir.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "interval",
+      "cron_expression": null,
+      "one_time_date": null,
+      "timezone": "UTC",
+      "interval_value": 5,
+      "interval_unit": "minutes",
+      "interval_anchor": "2026-04-03T02:12:26.345000",
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "belge_t_rlerini_25li_d_zelt",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "backfillPolicyDocumentTypes",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  },
+  "x-base44-migrated-from-automation": {
+    "legacy_payload_function": "backfillPolicyDocumentTypes"
+  }
+}

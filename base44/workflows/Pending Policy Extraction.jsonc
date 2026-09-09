@@ -1,0 +1,38 @@
+{
+  "name": "Pending Policy Extraction",
+  "description": "PolicyRecord kayd\u0131 pending oldu\u011funda \u00e7\u0131kar\u0131m\u0131 arka planda ba\u015flat\u0131r",
+  "trigger": {
+    "condition": "${ ((.trigger.data.extraction_status == \"pending\") and (.trigger.changed_fields | index(\"extraction_status\") != null)) }",
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create",
+        "update"
+      ],
+      "entity_name": "PolicyRecord"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "pending_policy_extraction",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "runPendingPolicyExtraction",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  },
+  "x-base44-migrated-from-automation": {
+    "legacy_payload_function": "runPendingPolicyExtraction"
+  }
+}

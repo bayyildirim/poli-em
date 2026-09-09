@@ -1,0 +1,46 @@
+{
+  "name": "Eksik Kay\u0131tlar\u0131 Kuyru\u011fa Al",
+  "description": "Zorunlu alanlar\u0131 eksik olan tamamlanmam\u0131\u015f kay\u0131tlar\u0131 par\u00e7a par\u00e7a yeniden i\u015fleme kuyru\u011funa al\u0131r",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "interval",
+      "cron_expression": null,
+      "one_time_date": null,
+      "timezone": "UTC",
+      "interval_value": 10,
+      "interval_unit": "minutes",
+      "interval_anchor": "2026-06-16T15:41:11.962000",
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "eksik_kay_tlar_kuyru_a_al",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "requeueIncompleteRecords",
+            "args": {
+              "limit": 100
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  },
+  "x-base44-migrated-from-automation": {
+    "legacy_payload_function": "requeueIncompleteRecords"
+  }
+}

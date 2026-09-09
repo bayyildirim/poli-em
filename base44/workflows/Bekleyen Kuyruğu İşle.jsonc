@@ -1,0 +1,44 @@
+{
+  "name": "Bekleyen Kuyru\u011fu \u0130\u015fle",
+  "description": "Pending kay\u0131tlar\u0131 kapasite dolana kadar (6 e\u015fzamanl\u0131) do\u011frudan i\u015fleme al\u0131r, tak\u0131l\u0131 processing kay\u0131tlar\u0131 tekrar kuyru\u011fa \u00e7eker",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "interval",
+      "cron_expression": null,
+      "one_time_date": null,
+      "timezone": "UTC",
+      "interval_value": 15,
+      "interval_unit": "minutes",
+      "interval_anchor": "2026-06-17T05:21:41.681000",
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "bekleyen_kuyru_u_le",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "processPendingQueue",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  },
+  "x-base44-migrated-from-automation": {
+    "legacy_payload_function": "processPendingQueue"
+  }
+}

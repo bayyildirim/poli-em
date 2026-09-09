@@ -48,6 +48,7 @@ const CodeBlock = ({ code, language = 'bash' }) => {
 export default function WatcherSetup() {
   const [watcherVersion, setWatcherVersion] = useState(WATCHER_VERSION);
   const [versionLoading, setVersionLoading] = useState(true);
+  const [isDownloading, setIsDownloading] = useState(false);
 
   const getSafeWatcherFileName = () => 'watcher.py';
   const [branches, setBranches] = useState([]);
@@ -68,13 +69,8 @@ export default function WatcherSetup() {
     return () => { mounted = false; };
   }, []);
 
-  useEffect(() => {
-    if (!isAdmin) return;
-    publishWatcherScript().then((res) => {
-      const version = res.data?.new_version || res.data?.current_version;
-      if (version) setWatcherVersion(version);
-    }).catch(() => {});
-  }, [isAdmin, getWatcherScriptContent]);
+  // Opening this page must never publish a script to running watchers.
+  // Publication occurs only through the explicit admin download action.
 
   // Sürüm artık sabit, localStorage kullanılmıyor
 
@@ -102,6 +98,8 @@ export default function WatcherSetup() {
   }, []);
 
   const downloadScript = async () => {
+    if (!isAdmin || isDownloading) return;
+    setIsDownloading(true);
     const fileName = getSafeWatcherFileName();
     
     // 1) Script içeriğini al (placeholder'lı hali)
@@ -112,13 +110,17 @@ export default function WatcherSetup() {
     try {
       const res = await publishWatcherScript(text);
       const result = res.data;
-      if (result.version_updated) {
-        version = result.new_version;
-        setWatcherVersion(version);
-        toast.info(`Versiyon otomatik güncellendi: ${version}`);
+      if (!result?.success || !(result.new_version || result.current_version)) {
+        throw new Error('Watcher sürümü doğrulanamadı');
       }
+      version = result.new_version || result.current_version;
+      setWatcherVersion(version);
+      if (result.version_updated) toast.info(`Versiyon otomatik güncellendi: ${version}`);
     } catch (e) {
-      console.warn('Versiyon kontrolü yapılamadı, mevcut versiyon kullanılıyor:', e);
+      toast.error('Watcher yayınlanamadı; eski sürüm adıyla indirme yapılmadı. ' + e.message);
+      return;
+    } finally {
+      setIsDownloading(false);
     }
     
     // 3) Placeholder'ı gerçek versiyonla değiştir
@@ -238,9 +240,9 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
 
           <Step number="3" title="Watcher Scriptini İndir">
             <div className="space-y-3">
-              <Button onClick={downloadScript} className="gap-2">
-                <Download className="w-4 h-4" />
-                {watcherVersion} indir
+              <Button onClick={downloadScript} disabled={!isAdmin || versionLoading || isDownloading} className="gap-2">
+                {isDownloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                {isDownloading ? 'Hazırlanıyor...' : `${watcherVersion} indir`}
               </Button>
               <p className="text-sm text-amber-700 bg-muted/40 border border-amber-200 rounded-lg px-3 py-2">
                                Bu sürümü bir kez indirip çalıştırın. Sonraki watcher güncellemeleri otomatik indirilir ve script kendini yeniden başlatır.

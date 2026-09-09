@@ -2,6 +2,9 @@
 // Versiyon DB'den (AppSettings) okunur, script içinde __VERSION__ placeholder kullanılır
 // FALLBACK_VERSION: sadece DB'den çekilemezse kullanılır, güncellemeye gerek YOK
 
+import getWatcherReliability from '@/lib/watcherReliability';
+import getWatcherTransfers from '@/lib/watcherTransfers';
+
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
 export let WATCHER_VERSION = 'watcher-v2026.09.07-88'; // sadece UI badge için fallback
@@ -22,7 +25,8 @@ import threading
 import re
 import py_compile
 from pathlib import Path
-
+${getWatcherReliability()}
+${getWatcherTransfers()}
 # Windows: Konsol penceresinde "QuickEdit Mode" kapat — kullanıcı pencereye
 # tıklayınca script DONUYOR/DURUYOR ve sonra kapanmış gibi görünüyor. Bu satırlar
 # o davranışı engelliyor.
@@ -156,6 +160,7 @@ def get_upload_progress_label():
 _ocr_reader = None
 _ocr_initialized = False
 
+@_serialized(_ocr_lock)
 def get_ocr_reader():
     """EasyOCR reader'ı lazy olarak başlat (ilk çağrıda model indirir)"""
     global _ocr_reader, _ocr_initialized
@@ -176,79 +181,39 @@ def get_ocr_reader():
         return None
 
 
+@_serialized(_ocr_lock)
 def extract_pdf_text_with_ocr(file_path):
-    """
-    PDF'den metin çıkar. Önce dijital metni dener (PyMuPDF),
-    başarısız olursa (taranmış PDF) EasyOCR ile OCR yapar.
-    Başarılı olursa metni, olmazsa None döner.
-    Kredi harcamaz — tamamen yerel CPU'da çalışır.
-    """
-    file_name = os.path.basename(file_path)
-
-    # Adım 1: Dijital metin çıkarma (PyMuPDF ile — hızlı)
+    """Preserve digital text if OCR is unavailable; always close PDF handles."""
     text = None
     try:
-        import fitz  # PyMuPDF
-        doc = fitz.open(file_path)
-        pages_text = []
-        for page_num in range(min(len(doc), 5)):
-            page = doc[page_num]
-            page_text = page.get_text("text") or ''
-            if page_text.strip():
-                pages_text.append(page_text.strip())
-        doc.close()
-        text = '\\n\\n'.join(pages_text).strip() if pages_text else None
+        import fitz
+        with fitz.open(file_path) as doc:
+            text = '\\n\\n'.join(doc[i].get_text("text") or '' for i in range(min(len(doc), 5))).strip() or None
     except ImportError:
-        pass
-    except Exception:
-        pass
+        return None
+    except Exception as error:
+        print(f"{YELLOW}[OCR] PDF okunamadı: {error}{RESET}", flush=True)
+        return None
 
-    # Dijital metin yeterli ise OCR yapma
-    if text and len(text) >= 800:
+    if text and len(text) >= 100:
         return text
-
-    # Adım 2: Dijital metin yetersiz — EasyOCR ile taranmış PDF'i oku
-    print(f"{BLUE}[OCR] {file_name} → dijital metin yetersiz ({len(text or '')} karakter), OCR deneniyor...{RESET}")
     reader = get_ocr_reader()
     if not reader:
-        return None
-
+        return text
     try:
-        import fitz
-        import io
         import numpy as np
-        from PIL import Image
-
-        doc = fitz.open(file_path)
-        all_text = []
-        for page_num in range(min(len(doc), 5)):
-            page = doc[page_num]
-            # Sayfayı görüntüye dönüştür (300 DPI — OCR için yeterli çözünürlük)
-            pix = page.get_pixmap(dpi=300)
-            img_bytes = pix.tobytes("png")
-            img = Image.open(io.BytesIO(img_bytes))
-            # EasyOCR numpy array bekler
-            results = reader.readtext(np.array(img))
-            page_text = ' '.join([result[1] for result in results])
-            if page_text.strip():
-                all_text.append(page_text.strip())
-
-        doc.close()
-        ocr_text = '\\n\\n'.join(all_text).strip()
-
-        if ocr_text and len(ocr_text) >= 100:
-            print(f"{GREEN}[OCR] {file_name} → OCR başarılı ({len(ocr_text)} karakter){RESET}")
-            return ocr_text
-        else:
-            print(f"{YELLOW}[OCR] {file_name} → OCR yetersiz ({len(ocr_text)} karakter){RESET}")
-            return None
-    except ImportError:
-        print(f"{YELLOW}[WARN] PyMuPDF/Pillow/numpy kurulu değil. OCR yapılamıyor.{RESET}")
-        print(f"        Kurmak için: pip install PyMuPDF Pillow numpy")
-        return None
-    except Exception as e:
-        print(f"{YELLOW}[OCR] {file_name} → OCR hatası: {e}{RESET}")
-        return None
+        pages_text = []
+        with fitz.open(file_path) as doc:
+            for page_num in range(min(len(doc), 5)):
+                pix = doc[page_num].get_pixmap(dpi=200, colorspace=fitz.csRGB, alpha=False)
+                image = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, 3)
+                results = reader.readtext(image)
+                pages_text.append(' '.join(result[1] for result in results))
+        ocr_text = '\\n\\n'.join(pages_text).strip()
+        return ocr_text if len(ocr_text) > len(text or '') else text
+    except Exception as error:
+        print(f"{YELLOW}[OCR] OCR yapılamadı; mevcut dijital metin korunuyor: {error}{RESET}", flush=True)
+        return text
 
 
 def extract_fields_with_regex(text, file_name):
@@ -273,10 +238,7 @@ def extract_fields_with_regex(text, file_name):
     police_match = re.search(r'(?:POLICE\\s*NO)[:\\s.]+(\\d{8,12})', text_upper)
     if police_match:
         result['police_no'] = police_match.group(1)
-    else:
-        numbers = re.findall(r'\\b(\\d{8,12})\\b', text)
-        if numbers:
-            result['police_no'] = max(numbers, key=len)
+    # Etiketsiz uzun sayılar TC/VKN olabilir; poliçe numarası olarak tahmin etme.
 
     # --- DASK POLICE NO (DASK poliçelerine özel ayrı alan) ---
     dask_match = re.search(r'DASK\\s*POLICE\\s*NO[:\\s.]+(\\d{6,12})', text_upper)
@@ -291,14 +253,7 @@ def extract_fields_with_regex(text, file_name):
             result['brüt_prim'] = float(prim_str)
         except:
             pass
-    else:
-        tutar_match = re.search(r'(-?\\d{1,3}(?:\\.\\d{3})*,\\d{2})\\s*(?:TL|TRY)', text_upper)
-        if tutar_match:
-            prim_str = tutar_match.group(1).replace('.', '').replace(',', '.')
-            try:
-                result['brüt_prim'] = float(prim_str)
-            except:
-                pass
+    # Etiketsiz tutarlar teminat/taksit olabilir; brüt prim olarak tahmin etme.
 
     # --- PARA BIRIMI ---
     if re.search(r'\\b(TL|TRY)\\b', text_upper):
@@ -328,8 +283,7 @@ def extract_fields_with_regex(text, file_name):
     baslangic_match = re.search(r'(?:BASLANGIC\\s*TARIHI|BASLAMA\\s*TARIHI)[:\\s.]+(\\d{2}[./-]\\d{2}[./-]\\d{4}|\\d{4}-\\d{2}-\\d{2})', text_upper)
     if baslangic_match:
         result['baslangic_tarihi'] = _normalize_date(baslangic_match.group(1))
-    elif 'tanzim_tarihi' in result:
-        result['baslangic_tarihi'] = result['tanzim_tarihi']
+    # Tanzim tarihi başlangıç tarihi yerine kullanılamaz.
 
     # --- ADI SOYADI ---
     name_match = re.search(r'(?:AD\\s*SOYAD|SIGORTALI|AD\\s*SOYADI)[:\\s.]+([A-Z]{2,}(?:\\s+[A-Z]{2,}){1,4})', text_upper)
@@ -428,6 +382,7 @@ def get_file_signature(file_path):
     return {
         "size": stats.st_size,
         "mtime": int(stats.st_mtime),
+        "mtime_ns": stats.st_mtime_ns,
     }
 
 
@@ -443,10 +398,13 @@ def load_json_file(path_obj):
         return {}
 
 
+@_serialized(_state_lock)
 def save_json_file(path_obj, payload):
     temp_file = Path(str(path_obj) + ".tmp")
     with open(temp_file, "w", encoding="utf-8") as file_handle:
         json.dump(payload, file_handle, ensure_ascii=False, indent=2)
+        file_handle.flush()
+        os.fsync(file_handle.fileno())
     temp_file.replace(path_obj)
 
 
@@ -466,7 +424,9 @@ def save_failed_queue(queue):
     save_json_file(FAILED_FILE, queue)
 
 
+@_serialized(_state_lock)
 def mark_failed_file(file_path, branch_id, reason):
+    file_path = str(Path(file_path).resolve())
     queue = load_failed_queue()
     now = int(time.time())
     existing = queue.get(file_path, {})
@@ -479,7 +439,9 @@ def mark_failed_file(file_path, branch_id, reason):
     save_failed_queue(queue)
 
 
+@_serialized(_state_lock)
 def clear_failed_file(file_path):
+    file_path = str(Path(file_path).resolve())
     queue = load_failed_queue()
     if file_path in queue:
         del queue[file_path]
@@ -491,7 +453,7 @@ def warm_up_push_endpoints():
     Böylece fonksiyon sadece uyanmakla kalmaz, veritabanı/yetki bağlantısını da
     kurar (ilk gerçek dosya isteği 500/502 yaşamasın). Beklenen yanıt 400
     'Eksik parametreler' — bu, tüm hattın hazır olduğunu gösterir."""
-    for url in (PUSH_URL, PUSH_FALLBACK_URL):
+    for url in dict.fromkeys((PUSH_URL, PUSH_FALLBACK_URL)):
         try:
             requests.post(
                 url,
@@ -506,41 +468,13 @@ def warm_up_push_endpoints():
 def throttle_upload_request():
     global _last_request_at
     with _request_lock:
-        # Bulk upload modunda throttle'ı tamamen kapat — paralel worker'lar serbest çalışsın
-        gap = 0 if _bulk_upload_mode else REQUEST_GAP_SECONDS
+        # Toplu taramada da istek aralığını koru; debounce ayrı yönetilir.
+        gap = REQUEST_GAP_SECONDS
         now = time.monotonic()
         wait_seconds = gap - (now - _last_request_at)
         if wait_seconds > 0:
             time.sleep(wait_seconds)
         _last_request_at = time.monotonic()
-
-
-def wait_for_file_ready(file_path, max_wait=20):
-    last_signature = None
-    stable_count = 0
-    start = time.time()
-
-    while time.time() - start < max_wait:
-        try:
-            if not os.path.exists(file_path):
-                return False
-
-            stats = os.stat(file_path)
-            current_signature = (stats.st_size, int(stats.st_mtime * 1000))
-
-            if stats.st_size > 0 and current_signature == last_signature:
-                stable_count += 1
-                if stable_count >= 6:
-                    return True
-            else:
-                stable_count = 0
-
-            last_signature = current_signature
-            time.sleep(0.75)
-        except Exception:
-            return False
-
-    return False
 
 
 def check_yandex_disk_status(watched_folders):
@@ -797,8 +731,9 @@ def run_heartbeat_loop(watcher_id, watched_folders, stop_event):
             break
 
 
+@_serialized(_pipeline_lock)
 def check_for_update():
-    """Sunucudaki yeni watcher sürümünü atomik olarak indirir ve işlemi yeniden başlatır."""
+    """Aktif yükleme bitince güncellemeyi kur; kayıt akışını yarıda kesme."""
     try:
         response = requests.get(
             WATCHER_UPDATE_URL,
@@ -865,97 +800,6 @@ def load_config():
         return None
 
 
-def get_existing_file_names(file_names, branch_id=None):
-    if not file_names:
-        return set()
-
-    # Sunucuya HAM dosya adlarını gönder — sunucu (getExistingFileNames) artık
-    # reportDiskFiles ile aynı agresif norm_match_name ile eşleştiriyor. Yanıt da
-    # norm_match_name ile saklanır. Böylece prefix/boşluk/tire farkları eşleşmeyi bozmaz.
-    #
-    # ÖNEMLİ: branch_id verilirse sunucu SADECE o şubenin kayıtlarını çeker.
-    # branch_id verilmezse sunucu 21 şubenin TÜM kayıtlarını yükler → 502/timeout ve
-    # 0 eşleşme. Bu yüzden çağıranlar dosyaları şube bazlı gruplayıp branch_id ile çağırır.
-    normalized_names = list(set(str(n).strip() for n in file_names if n))
-    existing = set()
-    # Tek şubenin kayıtları çekildiği için batch'i küçük tutmaya gerek yok
-    batch_size = 1500
-
-    try:
-        for index in range(0, len(normalized_names), batch_size):
-            batch = normalized_names[index:index + batch_size]
-            attempt = 0
-            max_retries = 6  # 502/503 için daha fazla deneme
-            batch_success = False
-            current_batch_size = len(batch)
-
-            while attempt < max_retries and not batch_success:
-                try:
-                    payload = {"file_names": batch}
-                    if branch_id:
-                        payload["branch_id"] = branch_id
-                    response = requests.post(
-                        GET_EXISTING_FILES_URL,
-                        json=payload,
-                        headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                        timeout=60,
-                    )
-
-                    if response.status_code == 200:
-                        data = response.json()
-                        # Yanıtı agresif norm_match_name ile sakla (sunucu ile aynı eşleştirme)
-                        for name in data.get("existing_file_names", []):
-                            existing.add(norm_match_name(name))
-                        batch_success = True
-                    elif response.status_code in [429, 500, 502, 503, 504]:
-                        attempt += 1
-                        # 502/503/504 (gateway hataları) için: batch'i ikiye böl ve daha uzun bekle
-                        if response.status_code in [502, 503, 504] and current_batch_size > 25 and attempt >= 2:
-                            half = current_batch_size // 2
-                            print(f"[RETRY] {response.status_code} ısrar ediyor, batch ikiye bölünüyor ({current_batch_size} → {half})...", flush=True)
-                            sub_a = batch[:half]
-                            sub_b = batch[half:]
-                            # Recursive: küçük batch'lerle tekrar dene
-                            existing.update(get_existing_file_names(sub_a, branch_id))
-                            existing.update(get_existing_file_names(sub_b, branch_id))
-                            batch_success = True
-                            continue
-                        if attempt < max_retries:
-                            # Exponential backoff with jitter, max 30s
-                            wait_time = min(2 ** attempt + (attempt * 0.5), 30)
-                            print(f"[RETRY] Batch kontrol hatası ({response.status_code}), {wait_time:.0f}s sonra yeniden deneniyor... ({attempt}/{max_retries})", flush=True)
-                            time.sleep(wait_time)
-                        else:
-                            print(f"[WARN] Batch kontrol başarısız ({response.status_code}) {max_retries} denemeden sonra, atlanıyor", flush=True)
-                            batch_success = True
-                    else:
-                        print(f"[WARN] Batch kontrol başarısız: {response.status_code}", flush=True)
-                        batch_success = True
-                except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as net_error:
-                    attempt += 1
-                    if attempt < max_retries:
-                        wait_time = min(2 ** attempt + (attempt * 0.5), 30)
-                        print(f"[WARN] Ağ hatası (deneme {attempt}/{max_retries}): {net_error}, {wait_time:.0f}s sonra yeniden deneniyor...", flush=True)
-                        time.sleep(wait_time)
-                    else:
-                        print(f"[WARN] Batch kontrol ağ hatası, atlanıyor: {net_error}", flush=True)
-                        batch_success = True
-                except Exception as batch_error:
-                    attempt += 1
-                    if attempt < max_retries:
-                        wait_time = min(2 ** attempt, 30)
-                        print(f"[WARN] Batch hatası (deneme {attempt}/{max_retries}): {batch_error}, {wait_time:.0f}s sonra yeniden deneniyor...", flush=True)
-                        time.sleep(wait_time)
-                    else:
-                        print(f"[WARN] Batch kontrol başarısız, atlanıyor: {batch_error}", flush=True)
-                        batch_success = True
-
-        return existing
-    except Exception as error:
-        print(f"[WARN] Dosya kontrol hatası: {error}", flush=True)
-        return existing
-
-
 def resolve_branch_for_path(pdf_path, folder_branch_map):
     """Bir PDF yolunun hangi şubeye ait olduğunu üst klasörlerine bakarak bulur."""
     for parent in [pdf_path.parent, *pdf_path.parents]:
@@ -1000,181 +844,6 @@ def log_file_change(event_type, file_name, folder_path=None, branch_id=None, bra
         )
     except Exception as err:
         print(f"[WARN] Log kaydı gönderilemedi: {err}", flush=True)
-
-
-def create_policy_record(upload_data):
-    """pushPdfV10 upload-only döndüğü için kayıt oluşturmayı ayrı çağrıda yap.
-    Erez önerisi: upload + create aynı istekte olunca yürütme süresi sınırını aşıyor.
-    Bu fonksiyon file_url + metadata alır, createPolicyRecord endpoint'ine gönderir."""
-    try:
-        payload = {
-            "file_url": upload_data.get("file_url"),
-            "branch_id": upload_data.get("branch_id"),
-            "branch_name": upload_data.get("branch_name", ""),
-            "file_name": upload_data.get("file_name", ""),
-            "folder_path": upload_data.get("folder_path", ""),
-            "uploaded_by": upload_data.get("uploaded_by", "watcher-agent"),
-        }
-        # Watcher'dan çıkarılan OCR metni varsa ekle (taranmış PDF'ler için kredi tasarrufu)
-        ocr_text = upload_data.get("ocr_text")
-        if ocr_text:
-            payload["ocr_text"] = ocr_text
-        # Regex ile çıkarılmış alanlar varsa ekle (LLM çağrısını önler)
-        extracted_data = upload_data.get("extracted_data")
-        if extracted_data:
-            payload["extracted_data"] = extracted_data
-        resp = requests.post(
-            CREATE_URL,
-            json=payload,
-            headers={"X-Watcher-Token": CONFIG["agent_token"]},
-            timeout=60,
-        )
-        if resp.status_code == 200:
-            data = resp.json()
-            if data.get("record_id") or data.get("success"):
-                return True
-        print(f"[WARN] createPolicyRecord {resp.status_code}: {resp.text[:200]}", flush=True)
-        return False
-    except Exception as err:
-        print(f"[WARN] createPolicyRecord hatası: {err}", flush=True)
-        return False
-
-
-# Arka plan thread havuzu: createPolicyRecord'u bloklamadan gönder.
-# Böylece upload biter bitmez sonraki dosya hemen başlar.
-from concurrent.futures import ThreadPoolExecutor, as_completed
-_create_record_pool = ThreadPoolExecutor(max_workers=3)
-_cache_lock = threading.Lock()
-
-
-def create_policy_record_async(upload_data, file_path, branch_id, upload_name, branch_label, folder_label):
-    """createPolicyRecord'u arka planda gönder. Ana upload döngüsünü bloklamaz.
-    Başarısız olursa failed_queue'a eklenir, sonraki taramada tekrar denenir."""
-    def _bg():
-        try:
-            if create_policy_record(upload_data):
-                clear_failed_file(file_path)
-            else:
-                mark_failed_file(file_path, branch_id, "create_failed")
-        except Exception:
-            mark_failed_file(file_path, branch_id, "create_failed")
-    _create_record_pool.submit(_bg)
-
-
-def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0):
-    try:
-        if os.path.getsize(file_path) == 0:
-            with _print_lock:
-                print(f"{BLUE}[⏭] Boş dosya (bekleniyor): {os.path.basename(file_path)}{RESET}", flush=True)
-            mark_failed_file(file_path, branch_id, "empty_file")
-            return None
-
-        upload_name = to_upper_pdf_name(file_path)
-        folder = str(Path(file_path).parent)
-        folder_display = os.path.basename(folder) or folder
-        # Sayaç sadece ilk denemede artsın — timeout retry'larda tekrar sayma
-        if _timeout_retry_count == 0:
-            current_index, total_count = increment_upload_progress()
-        else:
-            current_index, total_count = _upload_progress.get("current", 0), _upload_progress.get("total", 0)
-        progress_label = f" [{total_count}-{current_index}]" if total_count > 0 else ""
-        branch_label = f" [{branch_name}]" if branch_name else ""
-        folder_label = f" 📁 {folder_display}"
-        with _print_lock:
-            print(f"{YELLOW}[⏳]{progress_label} {upload_name}{branch_label}{folder_label}{RESET}", end='\\r', flush=True)
-
-        # 502/503/504 durumunda kısa retry — uzun bekleme toplu yüklemeyi durduruyor.
-        _upload_t0 = time.time()
-        endpoints = [PUSH_URL, PUSH_FALLBACK_URL]
-        gateway_backoffs = [2, 5]
-        response = None
-        _retry_count = 0
-        for gw_attempt in range(3):
-            target_url = endpoints[gw_attempt % 2]
-            with open(file_path, "rb") as file_handle:
-                throttle_upload_request()
-                response = requests.post(
-                    target_url,
-                    data={"branch_id": branch_id, "folder_path": folder},
-                    files={"file": (upload_name, file_handle, "application/pdf")},
-                    headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                    timeout=(10, 15),
-                )
-            if response.status_code not in (500, 502, 503, 504):
-                break
-            _retry_count += 1
-            if gw_attempt < len(gateway_backoffs):
-                wait_s = gateway_backoffs[gw_attempt]
-                with _print_lock:
-                    print(f"\\r{YELLOW}[⏳]{progress_label} {upload_name} → {response.status_code}, {wait_s}s retry...{RESET}", end='\\r', flush=True)
-                time.sleep(wait_s)
-        _upload_elapsed = time.time() - _upload_t0
-
-        if response.status_code == 200:
-            upload_data = response.json()
-            # pushPdfV10 upload-only: file_url döndürür, create ayrı çağrıda.
-            # Eski pushPdfV7 formatı (record_id direkt) ile geri uyumlu.
-            _speed_tag = f" ({_upload_elapsed:.1f}s)" + (f" retry:{_retry_count}" if _retry_count else "")
-            record_upload_timing(_upload_elapsed, _retry_count)
-            if upload_data.get("record_id"):
-                with _print_lock:
-                    print(f"\\r{GREEN}[✓]{progress_label} {upload_name}{branch_label}{folder_label} ✓{_speed_tag}{RESET}", flush=True)
-                clear_failed_file(file_path)
-                return True
-            # Duplicate skip: pushPdfV10 dosyayı zaten mevcut buldu, atla.
-            if upload_data.get("skipped"):
-                with _print_lock:
-                    print(f"\\r{BLUE}[⏭]{progress_label} {upload_name}{branch_label} zaten mevcut{_speed_tag}{RESET}", flush=True)
-                clear_failed_file(file_path)
-                return True
-            # Yeni split format: file_url var, create ayrı çağrılacak.
-            if not upload_data.get("file_url"):
-                with _print_lock:
-                    print(f"\\r{RED}[✗]{progress_label} {upload_name} file_url alınamadı{RESET}", flush=True)
-                mark_failed_file(file_path, branch_id, "no_file_url")
-                return False
-            # OCR metnini çıkar + regex ile alanları ayrıştır (kredisiz)
-            try:
-                ocr_text = extract_pdf_text_with_ocr(file_path)
-                if ocr_text:
-                    upload_data["ocr_text"] = ocr_text
-                    # Regex ile alanları çıkar — LLM çağrısı olmadan kredisiz
-                    extracted = extract_fields_with_regex(ocr_text, file_path)
-                    if extracted:
-                        upload_data["extracted_data"] = extracted
-                        _field_count = len([k for k in extracted if extracted[k] is not None])
-                        print(f"{GREEN}[REGEX] {upload_name} → {_field_count} alan çıkarıldı{RESET}", flush=True)
-            except Exception as ocr_err:
-                print(f"{YELLOW}[OCR] {upload_name} OCR hatası (atlanıyor): {ocr_err}{RESET}", flush=True)
-
-            # Create adımı — arka planda gönder, ana döngüyü bloklama
-            create_policy_record_async(upload_data, file_path, branch_id, upload_name, branch_label, folder_label)
-            with _print_lock:
-                print(f"\\r{GREEN}[✓]{progress_label} {upload_name}{branch_label}{folder_label} ✓{_speed_tag}{RESET}", flush=True)
-            return True
-
-        with _print_lock:
-            print(f"\\r{RED}[✗]{progress_label} {upload_name} HTTP {response.status_code}{RESET}", flush=True)
-            print(response.text[:200], flush=True)
-        mark_failed_file(file_path, branch_id, f"http_{response.status_code}")
-        return False
-    except (requests.exceptions.Timeout, requests.exceptions.ReadTimeout) as timeout_err:
-        # Zaman aşımı: geçici ağ/gateway asması olabilir — 3 kez hemen tekrar dene.
-        # 3 denemede de timeout olursa failed_queue'a at, 5 dk sonra tekrar dene.
-        if _timeout_retry_count < 3:
-            with _print_lock:
-                print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} timeout — tekrar ({_timeout_retry_count + 1}/3)...{RESET}", end='\\r', flush=True)
-            time.sleep(2)
-            return upload_pdf_file(file_path, branch_id, branch_name, _timeout_retry_count=_timeout_retry_count + 1)
-        with _print_lock:
-            print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} timeout (3x denendi, 5dk sonra tekrar){RESET}", flush=True)
-        mark_failed_file(file_path, branch_id, "timeout")
-        return False
-    except Exception as error:
-        with _print_lock:
-            print(f"\\r{RED}[✗] {os.path.basename(file_path)} hata: {error}{RESET}", flush=True)
-        mark_failed_file(file_path, branch_id, str(error))
-        return False
 
 
 DEBOUNCE_SECONDS = 120  # Dosya oluşturulduktan sonra yükleme öncesi bekleme süresi (2 dakika)
@@ -1245,6 +914,7 @@ class PDFEventHandler(FileSystemEventHandler):
             _bp = f"[{_bp}] " if _bp else ""
             print(f"[DEBOUNCE] {wait_seconds}s bekleniyor: {_bp}{os.path.basename(file_path)} ({reason})", flush=True)
 
+    @_serialized(_pipeline_lock)
     def process_file(self, file_path):
         normalized_file_path = str(Path(file_path).resolve())
         if normalized_file_path in self.processing:
@@ -1269,7 +939,7 @@ class PDFEventHandler(FileSystemEventHandler):
                 self.last_processed_signature[normalized_file_path] = current_signature
                 return
 
-            if upload_pdf_file(normalized_file_path, self.branch_id, self.branch_name):
+            if upload_pdf_file(normalized_file_path, self.branch_id, self.branch_name, expected_signature=current_signature):
                 self.last_processed_signature[normalized_file_path] = current_signature
                 # Yükleme başarılı, cache'e ekle
                 scan_cache = load_scan_cache()
@@ -1320,6 +990,7 @@ class PDFEventHandler(FileSystemEventHandler):
         # Henüz debounce yoksa başlat
         self._schedule_upload(event.src_path)
 
+    @_serialized(_pipeline_lock)
     def on_moved(self, event):
         if event.is_directory:
             return
@@ -1371,7 +1042,7 @@ class PDFEventHandler(FileSystemEventHandler):
                 throttle_upload_request()
                 resp = requests.post(
                     DELETE_FILE_URL,
-                    json={"file_name": old_name},
+                    json={"file_name": old_name, "branch_id": self.branch_id},
                     headers={"X-Watcher-Token": CONFIG["agent_token"]},
                     timeout=30,
                 )
@@ -1404,6 +1075,7 @@ class PDFEventHandler(FileSystemEventHandler):
             print(f"[RENAME] Yeni dosya {RENAME_DEBOUNCE_SECONDS}s sonra yüklenecek: {to_upper_pdf_name(event.dest_path)}", flush=True)
             self._schedule_upload(event.dest_path, delay=RENAME_DEBOUNCE_SECONDS, reason="rename sonrası düzeltme olabilir")
 
+    @_serialized(_pipeline_lock)
     def on_deleted(self, event):
         if event.is_directory or not event.src_path.lower().endswith(".pdf"):
             return
@@ -1428,7 +1100,7 @@ class PDFEventHandler(FileSystemEventHandler):
             throttle_upload_request()
             resp = requests.post(
                 DELETE_FILE_URL,
-                json={"file_name": deleted_name},
+                json={"file_name": deleted_name, "branch_id": self.branch_id},
                 headers={"X-Watcher-Token": CONFIG["agent_token"]},
                 timeout=30,
             )
@@ -1454,6 +1126,7 @@ class PDFEventHandler(FileSystemEventHandler):
 _periodic_scan_counter = 0
 CACHE_VERIFY_EVERY_N_SCANS = 10
 
+@_serialized(_pipeline_lock, reset_bulk=True)
 def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_initial=False, verify_cache=False, fast_startup=False):
     if branch_name_map is None:
         branch_name_map = {}
@@ -1507,6 +1180,8 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                 for retry_path in retry_list:
                     if retry_path and os.path.isdir(retry_path):
                         _scan_tree(retry_path)
+                    else:
+                        failed_dirs.append(retry_path)
 
             if failed_dirs:
                 scan_had_errors = True
@@ -1524,6 +1199,9 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         except Exception as error:
             scan_had_errors = True
             print(f"[ERROR] {folder_path} taranırken hata: {error}", flush=True)
+
+    # Overlapping watched roots and retry walks must not schedule the same path twice.
+    all_pdfs = list({os.path.normcase(str(pdf.resolve())): pdf for pdf in all_pdfs}.values())
 
     # Diskte aynı isimli (2+ kez olan) dosyaları raporla
     if is_initial and all_pdfs:
@@ -1571,7 +1249,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
             if not os.path.exists(cached_path):
                 stale_cache_entries.append(cached_path)
 
-    if stale_cache_entries:
+    if stale_cache_entries and not scan_had_errors and not _missing_folder_count:
         print(f"[CACHE-CLEANUP] {len(stale_cache_entries)} eski cache kaydı temizleniyor.", flush=True)
         for cached_path in stale_cache_entries:
             del updated_cache[cached_path]
@@ -1782,43 +1460,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         uncached_name_to_paths[key].append(resolved_path)
     print(f"[CACHE] İmza çıkma tamam: {cached_count} cached, {len(uncached_names)} uncached", flush=True)
 
-    # Cache'de olmayan dosyaların sunucu kontrolü
-    if uncached_names and not fast_startup and not server_unreachable:
-        print(f"[SYNC] {cached_count} dosya cache'de mevcut, {len(uncached_names)} dosyanın sunucu durumu kontrol ediliyor...", flush=True)
-        # Şube bazlı grupla: her upload_name'in ilk yolundan şubeyi çöz
-        _uncached_pairs = [
-            (uname, resolve_branch_for_path(Path(uncached_name_to_paths[normalize_filename(uname)][0]), folder_branch_map))
-            for uname in uncached_names if uncached_name_to_paths.get(normalize_filename(uname))
-        ]
-        on_server = check_existing_grouped_by_branch(_uncached_pairs)
-        not_on_server_count = 0
-        backfilled_count = 0
-        for upload_name in uncached_names:
-            key = normalize_filename(upload_name)
-            paths = uncached_name_to_paths.get(key, [])
-            if norm_match_name(upload_name) in on_server:
-                # Sunucuda var ama cache'de yok — cache'e ekle (backfill)
-                for path in paths:
-                    if path not in updated_cache:
-                        try:
-                            sig = get_file_signature(path)
-                            updated_cache[path] = sig
-                            backfilled_count += 1
-                        except Exception:
-                            pass
-            else:
-                # Sunucuda yok — cache'den de çıkar (varsa)
-                for path in paths:
-                    if path in updated_cache:
-                        del updated_cache[path]
-                        not_on_server_count += 1
-        if backfilled_count > 0:
-            print(f"[SYNC] {backfilled_count} dosya sunucuda doğrulanıp cache'e eklendi.", flush=True)
-        if not_on_server_count > 0:
-            print(f"[SYNC] Sunucuda olmayan {not_on_server_count} dosya cache'den çıkarıldı, tekrar yüklenecek.", flush=True)
-        save_scan_cache(updated_cache)
-        if not_on_server_count == 0 and backfilled_count == 0:
-            print(f"[SYNC] Kontrol edilen dosyalar sunucuda mevcut.", flush=True)
+    # Uncached candidates are checked once below, immediately before upload.
 
     # Cache'deki dosyaların sunucu kontrolü (sunucudan silinmiş olabilir)
     # Sadece ilk başlangıçta veya her N taramada bir çalışır (performans için)
@@ -1890,6 +1532,9 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
             continue  # ilk döngüde erişilemeyip atlanmış
         failed_info = failed_queue.get(resolved_path)
         should_retry_failed = failed_info and (now - int(failed_info.get("last_failed_at", 0)) >= RETRY_INTERVAL_SECONDS)
+        if failed_info and not should_retry_failed:
+            skipped_count += 1
+            continue
 
         if updated_cache.get(resolved_path) == signature and not should_retry_failed:
             skipped_count += 1
@@ -1930,6 +1575,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         warm_up_push_endpoints()
 
     unsynced_files = []
+    deferred_count = 0
 
     debounce_skipped_count = 0
     # 1. Aşama: Yükleme görevlerini hazırla (filtrele, şube çöz, debounce uygula)
@@ -1966,16 +1612,16 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         b_name = branch_name_map.get(branch_id, "")
         upload_tasks.append((pdf, resolved_path, signature, is_retry, branch_id, b_name))
 
-    # 2. Aşama: Paralel yükleme (4 worker)
+    # 2. Aşama: En fazla iki eşzamanlı yükleme/kayıt işlemi.
     if upload_tasks:
-        print(f"[PARALLEL] {len(upload_tasks)} dosya paralel yükleniyor (4 worker)...", flush=True)
+        print(f"[PARALLEL] {len(upload_tasks)} dosya paralel yükleniyor (2 worker)...", flush=True)
 
         def _do_upload(task):
             pdf, resolved_path, signature, is_retry, branch_id, b_name = task
-            success = upload_pdf_file(str(pdf), branch_id, branch_name=b_name)
+            success = upload_pdf_file(resolved_path, branch_id, branch_name=b_name, expected_signature=signature)
             return (pdf, resolved_path, signature, is_retry, branch_id, b_name, success)
 
-        with ThreadPoolExecutor(max_workers=4) as upload_pool:
+        with ThreadPoolExecutor(max_workers=2) as upload_pool:
             futures = [upload_pool.submit(_do_upload, t) for t in upload_tasks]
             for future in as_completed(futures):
                 pdf, resolved_path, signature, is_retry, branch_id, b_name, success = future.result()
@@ -1988,7 +1634,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                             uploaded_count += 1
                             log_file_change("created", to_upper_pdf_name(str(pdf)), folder_path=str(pdf.parent), branch_id=branch_id, branch_name=b_name)
                     elif success is None:
-                        pass  # Boş dosya — uyarı listesine ekleme, sonraki taramada tekrar denenecek
+                        deferred_count += 1  # Hazır olmayan/değişen dosya; sonraki taramaya bırakıldı
                     else:
                         unsynced_files.append(f"{pdf.name} | Klasör: {pdf.parent}")
 
@@ -2010,7 +1656,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         print(f"[SCAN-DEBOUNCE] {debounce_skipped_count} dosya henüz {DEBOUNCE_SECONDS}s dolmadığı için ertelendi.", flush=True)
 
     print(
-        f"[INFO] Başlangıç taraması tamamlandı - Yeni yüklenen: {uploaded_count}, Tekrar başarılı: {retry_success_count}, Atlanan: {skipped_count}",
+        f"[INFO] Tarama tamamlandı - Kaydı onaylanan: {uploaded_count}, Tekrar başarılı: {retry_success_count}, Bekleyen: {deferred_count}, Atlanan: {skipped_count}",
         flush=True,
     )
 
@@ -2026,8 +1672,10 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
 
     save_scan_cache(updated_cache)
 
-    # Disk dosya listesini sunucuya raporla (orphan tespiti için)
-    if is_initial:
+    # Eksik tarama, sunucudaki kayıtları yanlışlıkla orphan olarak işaretlememeli.
+    if is_initial and (scan_had_errors or _missing_folder_count):
+        print("[REPORT-DISK] Eksik/erişilemeyen klasör var; disk raporu gönderilmedi.", flush=True)
+    if is_initial and not scan_had_errors and not _missing_folder_count:
         try:
             disk_report = []
             for pdf in all_pdfs:

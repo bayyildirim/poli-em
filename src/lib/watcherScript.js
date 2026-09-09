@@ -1065,8 +1065,9 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
     try:
         if os.path.getsize(file_path) == 0:
             with _print_lock:
-                print(f"{BLUE}[⏭] Boş dosya: {os.path.basename(file_path)}{RESET}", flush=True)
-            return False
+                print(f"{BLUE}[⏭] Boş dosya (bekleniyor): {os.path.basename(file_path)}{RESET}", flush=True)
+            mark_failed_file(file_path, branch_id, "empty_file")
+            return None
 
         upload_name = to_upper_pdf_name(file_path)
         folder = str(Path(file_path).parent)
@@ -1979,13 +1980,15 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
             for future in as_completed(futures):
                 pdf, resolved_path, signature, is_retry, branch_id, b_name, success = future.result()
                 with _cache_lock:
-                    if success:
+                    if success is True:
                         updated_cache[resolved_path] = signature
                         if is_retry:
                             retry_success_count += 1
                         else:
                             uploaded_count += 1
                             log_file_change("created", to_upper_pdf_name(str(pdf)), folder_path=str(pdf.parent), branch_id=branch_id, branch_name=b_name)
+                    elif success is None:
+                        pass  # Boş dosya — uyarı listesine ekleme, sonraki taramada tekrar denenecek
                     else:
                         unsynced_files.append(f"{pdf.name} | Klasör: {pdf.parent}")
 

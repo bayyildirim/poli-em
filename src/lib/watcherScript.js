@@ -4,7 +4,7 @@
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
-export let WATCHER_VERSION = 'watcher-v2026.09.09-93'; // sadece UI badge için fallback
+export let WATCHER_VERSION = 'watcher-v2026.09.09-94'; // sadece UI badge için fallback
 
 export function getWatcherScriptContent() {
   return `#!/usr/bin/env python3
@@ -280,9 +280,62 @@ def extract_pdf_text_with_ocr(file_path):
         return None
 
 
+def _tr_upper_keep_length(text):
+    """Türkçe kurallı büyük harf — karakter sayısını DEĞİŞTİRMEZ (indeks eşleme için şart)."""
+    out = []
+    for ch in text:
+        if ch == 'i':
+            out.append('İ')
+        elif ch == 'ı':
+            out.append('I')
+        else:
+            u = ch.upper()
+            out.append(u if len(u) == 1 else ch)
+    return ''.join(out)
+
+
+_ASCII_FOLD = str.maketrans('İÇĞÖŞÜ', 'ICGOSU')
+
+# Tutar: hem TR (17.222,28) hem US (17,222.28) formatı; öncesinde/sonrasında rakam olmasın
+_AMOUNT_RE = r'(?<![\\d.,])(-?(?:\\d+[.,]\\d{2}(?!\\d)|\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{2})?))(?![\\d.,])'
+_DATE_RE = r'(\\d{2}[./-]\\d{2}[./-]\\d{4}|\\d{4}-\\d{2}-\\d{2})'
+# Etiket ile değer arasında: boşluk, iki nokta, en fazla bir satır sonu (tablo düzeni)
+_SEP = r'[ \\t:.=]*\\n?[ \\t:.=]*'
+_NAME_STOPWORDS = {
+    'BILGILERI', 'UNVANI', 'UNVAN', 'ADI', 'SOYADI', 'SIGORTALI', 'SIGORTALININ', 'SIGORTA',
+    'ETTIREN', 'TC', 'TCKN', 'KIMLIK', 'NO', 'ADRES', 'ADRESI', 'VERGI', 'TEL', 'TELEFON',
+    'DAIRESI', 'NUMARASI', 'ILCE', 'IL', 'MAH', 'CAD', 'SOK',
+}
+
+
+def _parse_amount(raw):
+    """'17,222.28' → 17222.28 ; '6.066,03' → 6066.03 ; '1500.50' → 1500.5 ; '5,000' → 5000."""
+    s = str(raw).strip().replace(' ', '')
+    neg = s.startswith('-')
+    s = s.lstrip('-')
+    if ',' in s and '.' in s:
+        if s.rfind(',') > s.rfind('.'):
+            s = s.replace('.', '').replace(',', '.')
+        else:
+            s = s.replace(',', '')
+    elif ',' in s:
+        head, _, tail = s.rpartition(',')
+        s = (head.replace(',', '') + '.' + tail) if len(tail) == 2 else s.replace(',', '')
+    elif '.' in s:
+        head, _, tail = s.rpartition('.')
+        s = (head.replace('.', '') + '.' + tail) if len(tail) == 2 else s.replace('.', '')
+    try:
+        value = float(s)
+    except ValueError:
+        return None
+    return -value if neg else value
+
+
 def extract_fields_with_regex(text, file_name):
     """PDF metninden regex ile alanlari cikarir. LLM cagrisi yapmadan kredisiz calisir.
-    Basarili olursa dict, olmazsa bos dict doner."""
+    Basarili olursa dict, olmazsa bos dict doner.
+    Kural: emin olunamayan alan BOŞ bırakılır (sunucu LLM ile tamamlar). Yanlış değer
+    yazmak, boş bırakmaktan çok daha zararlı — kayıt 'tamamlandı' olup raporu bozuyor."""
     import re
     from datetime import datetime as _dt
 
@@ -290,53 +343,64 @@ def extract_fields_with_regex(text, file_name):
     if not text or len(text) < 50:
         return result
 
-    # Turkce karakterleri ASCII'ye cevir (arama kolayligi icin)
-    text_upper = text.upper().replace('İ', 'I').replace('Ç', 'C').replace('Ğ', 'G').replace('Ö', 'O').replace('Ş', 'S').replace('Ü', 'U')
+    # text_tr: Türkçe harfler korunur (çıktı için) — text_up: ASCII (arama için).
+    # İkisi de aynı uzunlukta → text_up'ta bulunan indeks text_tr'de aynı yeri gösterir.
+    text_tr = _tr_upper_keep_length(text)
+    text_up = text_tr.translate(_ASCII_FOLD)
+    fname_up = _tr_upper_keep_length(str(file_name or '')).translate(_ASCII_FOLD)
 
     # --- PLAKA ---
-    # SADECE "PLAKA" etiketinin yanındaki değeri al. Etiketsiz genel arama sağlık/konut
-    # poliçelerindeki rastgele kod/tarih bloklarını plaka sanıp yanlış veri yazıyordu.
-    plate_match = re.search(r'PLAKA(?:\\s*NO)?[:\\s.]+(\\d{2}\\s?[A-Z]{1,3}\\s?\\d{2,4})\\b', text_upper)
+    # Sadece PLAKA etiketinin yanındaki, aynı satırdaki TAM plaka (16 EU 344). Satır
+    # sonuna taşan eşleşmeler "16YK" gibi yarım plaka üretiyordu.
+    plate_match = re.search(r'PLAKA(?:\\s*NO)?' + _SEP + r'(\\d{2}[ \\t]?[A-Z]{1,3}[ \\t]?\\d{2,5})(?![\\dA-Z])', text_up)
     if plate_match:
-        result['plaka'] = re.sub(r'\\s+', '', plate_match.group(1))
+        plate = re.sub(r'\\s+', '', plate_match.group(1))
+        if re.fullmatch(r'\\d{2}[A-Z]{1,3}\\d{2,5}', plate):
+            result['plaka'] = plate
+    if 'plaka' not in result:
+        fn_plate = re.search(r'(?<![A-Z\\d])(\\d{2}[A-Z]{1,3}\\d{2,5})(?![A-Z\\d])', fname_up)
+        if fn_plate:
+            result['plaka'] = fn_plate.group(1)
 
     # --- POLICE NO ---
-    # Etiketsiz "en uzun sayıyı al" tahmini KALDIRILDI: vergi no / hesap no / TCKN gibi
-    # sayıları poliçe numarası olarak yazıp kaydı yanlış veriyle 'tamamlandı' yapıyordu.
-    # Bulunamazsa alan boş kalır ve sunucu tarafı LLM ile doğru değeri çıkarır.
-    # Harf/tire içeren formatlar da desteklenir (örn: T-469476725-0-0).
-    police_match = re.search(r'(?:POLICE|POLI[CÇ]E)\\s*(?:NO|NUMARASI)[:\\s.]*([A-Z]?-?\\d[\\d\\-]{5,20})', text_upper)
-    if police_match:
-        result['police_no'] = police_match.group(1).strip('-')
+    # Etiketsiz tahmin YOK. "SBM POLİÇE NO" farklı bir numaradır — atla.
+    for pm in re.finditer(r'(?:POLICE|POLI[CÇ]E)\\s*(?:NO|NUMARASI)(?:\\s*/\\s*ZEYIL\\s*NO)?' + _SEP + r'([A-Z]{0,2}-?\\d[\\d\\-/]{5,24})', text_up):
+        before = text_up[max(0, pm.start() - 6):pm.start()]
+        if 'SBM' in before:
+            continue
+        candidate = pm.group(1).strip('-/')
+        if len(re.sub(r'\\D', '', candidate)) >= 6:
+            result['police_no'] = candidate
+            break
 
     # --- DASK POLICE NO (DASK poliçelerine özel ayrı alan) ---
-    dask_match = re.search(r'DASK\\s*POLICE\\s*NO[:\\s.]+(\\d{6,12})', text_upper)
+    dask_match = re.search(r'DASK\\s*POLICE\\s*NO' + _SEP + r'(\\d{6,12})', text_up)
     if dask_match:
         result['dask_police_no'] = dask_match.group(1)
 
     # --- BRUT PRIM ---
-    prim_match = re.search(r'(?:BRUT\\s*PRIM|PRIM\\s*TUTARI)[:\\s.]+(-?\\d{1,3}(?:\\.\\d{3})*,\\d{2}|-?\\d+,\\d{2})', text_upper)
-    if prim_match:
-        prim_str = prim_match.group(1).replace('.', '').replace(',', '.')
-        try:
-            result['brüt_prim'] = float(prim_str)
-        except:
-            pass
-    else:
-        tutar_match = re.search(r'(-?\\d{1,3}(?:\\.\\d{3})*,\\d{2})\\s*(?:TL|TRY)', text_upper)
-        if tutar_match:
-            prim_str = tutar_match.group(1).replace('.', '').replace(',', '.')
-            try:
-                result['brüt_prim'] = float(prim_str)
-            except:
-                pass
+    # Önce "BRÜT PRİM <tutar>" (TOPLAM BRÜT PRİM öncelikli), sonra "<tutar> BRÜT PRİM"
+    # (tablo düzeninde değer etiketten önce gelir). Genel "TL'li herhangi bir tutar"
+    # tahmini KALDIRILDI — rastgele vergi/komisyon tutarını prim sanıyordu.
+    prim_val = None
+    prim_label = r'(?:TOPLAM\\s*)?BRUT\\s*PRIM(?:I|\\s*TUTARI)?(?:\\s*\\((?:TL|TRY)\\))?'
+    for pat in (
+        r'TOPLAM\\s*BRUT\\s*PRIM(?:I|\\s*TUTARI)?(?:\\s*\\((?:TL|TRY)\\))?' + _SEP + _AMOUNT_RE,
+        prim_label + _SEP + _AMOUNT_RE,
+        _AMOUNT_RE + r'\\s*(?:TL|TRY)?\\s*' + prim_label,
+    ):
+        m = re.search(pat, text_up)
+        if m:
+            prim_val = _parse_amount(m.group(1))
+            if prim_val is not None:
+                break
+    if prim_val is not None:
+        result['brüt_prim'] = prim_val
 
     # --- PARA BIRIMI ---
-    # Döviz kodları ÖNCE kontrol edilir: TL/TRY her poliçe metninde (vergi, damga vb.)
-    # geçtiği için önce aranınca EUR/USD poliçeleri hatalı biçimde TRY oluyordu.
-    if re.search(r'\\b(EUR|EURO)\\b', text_upper):
+    if re.search(r'\\b(EUR|EURO)\\b', text_up):
         result['para_birimi'] = 'EUR'
-    elif re.search(r'\\b(USD|DOLAR)\\b', text_upper):
+    elif re.search(r'\\b(USD|DOLAR)\\b', text_up):
         result['para_birimi'] = 'USD'
     else:
         result['para_birimi'] = 'TRY'
@@ -348,50 +412,75 @@ def extract_fields_with_regex(text, file_name):
                 return _dt.strptime(date_str, fmt).strftime('%Y-%m-%d')
             except:
                 pass
-        if re.match(r'\\d{4}-\\d{2}-\\d{2}', date_str):
-            return date_str
         return date_str
 
-    tanzim_match = re.search(r'(?:TANZIM|DUZENLEME\\s*TARIHI)[:\\s.]+(\\d{2}[./-]\\d{2}[./-]\\d{4}|\\d{4}-\\d{2}-\\d{2})', text_upper)
+    tanzim_match = re.search(r'(?:TANZIM|DUZENLEME\\s*TARIHI)' + _SEP + _DATE_RE, text_up)
     if tanzim_match:
         result['tanzim_tarihi'] = _normalize_date(tanzim_match.group(1))
 
-    baslangic_match = re.search(r'(?:BASLANGIC\\s*TARIHI|BASLAMA\\s*TARIHI)[:\\s.]+(\\d{2}[./-]\\d{2}[./-]\\d{4}|\\d{4}-\\d{2}-\\d{2})', text_upper)
+    baslangic_match = re.search(r'(?:BASLANGIC\\s*TARIHI|BASLAMA\\s*TARIHI|BASLANGIC)' + _SEP + _DATE_RE, text_up)
     if baslangic_match:
         result['baslangic_tarihi'] = _normalize_date(baslangic_match.group(1))
     elif 'tanzim_tarihi' in result:
         result['baslangic_tarihi'] = result['tanzim_tarihi']
 
-    # --- ADI SOYADI ---
-    # Değerden ÖNCE mutlaka iki nokta olmalı. Aksi halde regex etiketin kendisini
-    # ("SIGORTALI BILGILERI / ADI SOYADI") isim sanıp yazıyordu.
-    # Etiket ile iki nokta arasında "/ UNVANI" gibi ekler ve satır sonu olabilir.
-    name_match = re.search(
-        r'(?:ADI\\s*SOYADI|AD\\s*SOYAD|SIGORTALI\\s*ADI)(?:\\s*/\\s*UNVANI)?\\s*:\\s*([A-Z]{2,}(?:\\s+[A-Z]{2,}){1,4})',
-        text_upper
-    )
-    if name_match:
-        candidate = name_match.group(1).strip()
-        # Etiket kelimeleri yakalandıysa reddet
-        if not re.search(r'\\b(BILGILERI|UNVANI|ADI|SOYADI|SIGORTALI)\\b', candidate):
-            result['adi_soyadi'] = candidate
+    bitis_match = re.search(r'(?:BITIS\\s*TARIHI|BITIM\\s*TARIHI|SONA\\s*ERME\\s*TARIHI|BITIS)' + _SEP + _DATE_RE, text_up)
+    if bitis_match:
+        result['bitis_tarihi'] = _normalize_date(bitis_match.group(1))
 
-    # --- DESCRIPTION ---
-    for line in text_upper.splitlines():
-        line = line.strip()
-        if len(line) > 20 and 'SIGORTA' in line and ('POLICE' in line or 'SIGORTASI' in line):
-            result['description'] = line
+    # --- ADI SOYADI ---
+    # Değer TEK SATIRDA aranır (satır sonu geçilmez → "AHMET YILMAZ\\nTCKN" hatası biter).
+    # Etiket kelimesine (TC, KIMLIK, ADRES, VERGI...) rastlanınca isim orada kesilir.
+    # Türkçe harfler korunur (text_tr'den alınır).
+    name_label = r'(?:ADI\\s*SOYADI|AD\\s*SOYAD|SIGORTALI(?:NIN)?\\s*ADI|SIGORTA\\s*ETTIREN)(?:\\s*/\\s*UNVANI?)?'
+    for nm in re.finditer(name_label + _SEP + r'([A-Z][A-Z.\\-]*(?:[ \\t]+[A-Z][A-Z.\\-]*){1,6})', text_up):
+        start = nm.start(1)
+        tokens_up = nm.group(1).split()
+        kept = []
+        for tok in tokens_up:
+            if tok.strip('.-') in _NAME_STOPWORDS:
+                break
+            kept.append(tok)
+        if len(kept) < 2:
+            continue
+        kept_len = len(' '.join(tokens_up[:len(kept)]))
+        # text_up'taki konum text_tr'de aynı — boşluk sayısı korunmuş olsun diye
+        # orijinal aralığı (birden fazla boşluk olabilir) yeniden hesapla
+        seg_up = nm.group(1)
+        idx = 0
+        for _ in range(len(kept)):
+            mt = re.compile(r'[A-Z][A-Z.\\-]*').search(seg_up, idx)
+            idx = mt.end()
+        candidate = re.sub(r'[ \\t]+', ' ', text_tr[start:start + idx]).strip()
+        if len(candidate) >= 5:
+            result['adi_soyadi'] = candidate
             break
+
+    # --- DESCRIPTION (Türkçe harfler korunarak) ---
+    pos = 0
+    for line_up in text_up.splitlines():
+        stripped = line_up.strip()
+        if len(stripped) > 20 and 'SIGORTA' in stripped and ('POLICE' in stripped or 'SIGORTASI' in stripped):
+            lead = len(line_up) - len(line_up.lstrip())
+            result['description'] = re.sub(r'\\s+', ' ', text_tr[pos + lead:pos + lead + len(stripped)]).strip()
+            break
+        pos += len(line_up) + 1
     if 'description' not in result:
-        desc_match = re.search(r'([A-Z ]{10,80}SIGORTA\\s*(?:POLICE|SIGORTASI))', text_upper)
+        desc_match = re.search(r'([A-Z ]{10,80}SIGORTA\\s*(?:POLICE|SIGORTASI))', text_up)
         if desc_match:
-            result['description'] = desc_match.group(1).strip()
+            result['description'] = re.sub(r'\\s+', ' ', text_tr[desc_match.start(1):desc_match.end(1)]).strip()
 
     # --- BELGE TURU ---
-    # Sadece "ZEYIL" kelimesinin metinde geçmesi yetmez: normal poliçelerin genel
-    # şartlar/açıklama bölümlerinde de bu kelime geçiyor ve geçerli poliçeler yanlışlıkla
-    # zeyil olarak işaretleniyordu. Güçlü sinyal ara (ZEYILNAME / ZEYIL NO / ZEYIL TARIHI).
-    is_zeyil = bool(re.search(r'ZEYILNAME|ZEYIL\\s*(?:NO|NUMARASI|TARIHI|TIPI|TURU)', text_upper))
+    # Güçlü sinyal ara (ZEYILNAME / ZEYIL NO / ZEYIL TARIHI). Ayrıca iptal/iade/fesih
+    # belgeleri (dosya adı veya metin) her zaman eksi primli zeyildir.
+    is_zeyil = bool(re.search(r'ZEYILNAME|ZEYIL\\s*(?:NO|NUMARASI|TARIHI|TIPI|TURU)', text_up))
+    is_cancel = bool(re.search(r'\\b(IPTAL|IADE|FESIH|TENZIL)\\b', fname_up)) or bool(
+        re.search(r'(IPTAL|FESIH)\\s*(?:ZEYIL|ZEYLI|ZEYILNAME|BELGESI)', text_up)
+    )
+    if is_cancel:
+        is_zeyil = True
+        if result.get('brüt_prim') is not None:
+            result['brüt_prim'] = -abs(result['brüt_prim'])
     if is_zeyil:
         result['police_zeyil_adi'] = 'Zeyil'
         result['document_type'] = 'Zeyil'
@@ -400,8 +489,8 @@ def extract_fields_with_regex(text, file_name):
         result['document_type'] = 'Poliçe'
 
     # --- ZEYIL NO ---
-    zeyil_no_match = re.search(r'(?:ZEYIL\\s*NO|EK\\s*BELGE\\s*NO)[:\\s.]+(\\d+)', text_upper)
-    if zeyil_no_match:
+    zeyil_no_match = re.search(r'(?:ZEYIL\\s*NO|EK\\s*BELGE\\s*NO)' + _SEP + r'(\\d{1,3})(?!\\d)', text_up)
+    if zeyil_no_match and is_zeyil:
         result['zeyil_no'] = zeyil_no_match.group(1)
     else:
         result['zeyil_no'] = None
@@ -409,8 +498,8 @@ def extract_fields_with_regex(text, file_name):
     result['zeyil_konusu'] = None
 
     # --- KUR ---
-    kur_match = re.search(r'(?:KUR|DOVIZ\\s*KURU)[:\\s.]+(\\d+[.,]\\d+)', text_upper)
-    if kur_match:
+    kur_match = re.search(r'(?:KUR|DOVIZ\\s*KURU)' + _SEP + r'(\\d+[.,]\\d+)', text_up)
+    if kur_match and result.get('para_birimi') != 'TRY':
         try:
             result['kur'] = float(kur_match.group(1).replace(',', '.'))
         except:
@@ -419,8 +508,6 @@ def extract_fields_with_regex(text, file_name):
         result['kur'] = 1
 
     # --- ZEYIL TURU ---
-    # Sadece belge gerçekten zeyil ise kategori ata — poliçelere zeyil_type yazmak
-    # hedef/rapor hesaplarını bozuyordu.
     if is_zeyil and result.get('brüt_prim') is not None:
         prim = result['brüt_prim']
         if prim == 0:

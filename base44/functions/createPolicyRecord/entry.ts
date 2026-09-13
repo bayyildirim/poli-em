@@ -1,13 +1,27 @@
 // createPolicyRecord: pushPdfV10'dan ayrılan follow-up invocation.
 // Upload tamamlandıktan sonra watcher bu fonksiyonu çağırır → PolicyRecord.create yapar.
-// pushPdfV10 lean olduğu için: working_mode kontrolü + duplicate check + folder path
-// hesabı burada yapılır. Watcher zaten getExistingFileNames ile ön-filtreleme yapar,
-// buradaki duplicate check sadece race-condition güvenliği.
-// Retry: max 2 deneme, sabit 500ms. Fresh client (createClientFromRequest) kullanılır.
-// v2: extracted_data + şirket/tür eşleştirme → LLM'siz completed.
+// v3: Watcher'ın regex ile çıkardığı alanlar DOĞRULANIR. Şüpheli değer (satır sonu içeren
+// isim, yarım plaka, 100 TL altı poliçe primi vb.) silinir ve kayıt 'pending' kalır →
+// LLM sadece eksik alanları tamamlar. Şirket/tür eşleşmesi Türkçe-normalize + kısaltma
+// tablosu (TRF→TRAFİK, AK→AKSİGORTA) ile yapılır → çoğu belge LLM'siz 'completed' olur.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
+
+// Dosya adı / şirket adı kısaltma eşlemeleri (Türkçe-normalize edilmiş ASCII büyük harf)
+const TYPE_ALIASES = {
+  TRF: 'TRAFIK', TRAFIK: 'TRAFIK', KASKO: 'KASKO', KSK: 'KASKO', DASK: 'DASK', KONUT: 'KONUT',
+  ISY: 'ISYERI', ISYERI: 'ISYERI', FK: 'FK', FERDI: 'FK', IMM: 'IMM', HAYAT: 'HAYAT',
+  NAKLIYAT: 'NAKLIYAT', TARSIM: 'TARSIM', OSS: 'OSS', SORUMLULUK: 'SORUMLULUK',
+};
+const VEHICLE_TYPES = ['TRAFIK', 'KASKO', 'IMM'];
+
+const fold = (value) => String(value || '')
+  .toLocaleUpperCase('tr-TR')
+  .replace(/İ/g, 'I').replace(/Ç/g, 'C').replace(/Ğ/g, 'G')
+  .replace(/Ö/g, 'O').replace(/Ş/g, 'S').replace(/Ü/g, 'U');
+
+const tokensOf = (value) => fold(value).split(/[^A-Z0-9]+/).filter(Boolean);
 
 function extractMonthName(folderName) {
   if (!folderName) return null;
@@ -72,7 +86,6 @@ async function withRateLimitRetry(operation, label) {
   throw lastError;
 }
 
-// Company/PolicyType listelerini 30 sn cache'le (her dosya için tekrar sorgulamayı önler)
 let _companiesCache = null;
 let _companiesCacheTime = 0;
 let _policyTypesCache = null;
@@ -94,6 +107,91 @@ async function getPolicyTypesCached(base44) {
   return _policyTypesCache;
 }
 
+// Şirket: tam ad → ilk kelime → dosya adındaki kısaltma (AK → AKSIGORTA) tek eşleşirse.
+function matchCompany(fileName, companies) {
+  const fileFold = fold(fileName);
+  const tokens = tokensOf(fileName).filter((t) => /^[A-Z]{2,}$/.test(t) && !TYPE_ALIASES[t]);
+  const named = companies.filter((c) => c.name);
+  // Önce tam ad (QUICK HAYAT, QUICK SİGORTA'dan önce eşleşsin), sonra ilk kelime
+  const full = named.find((c) => fileFold.includes(fold(c.name)));
+  if (full) return full;
+  for (const c of named) {
+    const first = fold(c.name).split(/[^A-Z0-9]+/)[0] || '';
+    if (first.length >= 3 && fileFold.includes(first)) return c;
+  }
+  for (const tok of tokens) {
+    const hits = companies.filter((c) => {
+      const first = fold(c.name).split(/[^A-Z0-9]+/)[0] || '';
+      return first.startsWith(tok);
+    });
+    if (hits.length === 1) return hits[0];
+  }
+  return null;
+}
+
+// Tür: dosya adı token'ları kısaltma tablosuyla → tür adı; olmazsa regex açıklamasından.
+function matchPolicyType(fileName, description, policyTypes) {
+  const byFold = new Map();
+  for (const pt of policyTypes) {
+    if (pt.name && !byFold.has(fold(pt.name))) byFold.set(fold(pt.name), pt);
+  }
+  for (const tok of tokensOf(fileName)) {
+    const alias = TYPE_ALIASES[tok];
+    if (alias && byFold.has(alias)) return byFold.get(alias);
+    if (byFold.has(tok) && tok.length >= 4) return byFold.get(tok);
+  }
+  const descFold = fold(description);
+  if (descFold) {
+    const found = [...byFold.entries()].filter(([name]) => name.length >= 4 && descFold.includes(name));
+    if (found.length === 1) return found[0][1];
+  }
+  return null;
+}
+
+const isEmpty = (v) => v == null || v === '' || String(v).toLowerCase() === 'null';
+
+// Regex çıktısını doğrula; şüpheli alanları sil. Dönen: { data, reasons[] }
+function sanitizeExtracted(raw, policyTypeName) {
+  const data = Object.fromEntries(Object.entries(raw || {}).filter(([k]) => !k.startsWith('_ocr')));
+  const reasons = [];
+
+  if (typeof data.adi_soyadi === 'string') {
+    const name = data.adi_soyadi.trim();
+    if (/\n/.test(name) || /\d/.test(name) || name.split(/\s+/).length < 2) {
+      delete data.adi_soyadi;
+      reasons.push('adi_soyadi');
+    } else {
+      data.adi_soyadi = name;
+    }
+  }
+
+  if (!isEmpty(data.plaka)) {
+    const plate = String(data.plaka).replace(/\s+/g, '').toUpperCase();
+    if (/^\d{2}[A-Z]{1,3}\d{2,5}$/.test(plate)) data.plaka = plate;
+    else { delete data.plaka; reasons.push('plaka'); }
+  }
+
+  const isZeyil = data.document_type === 'Zeyil' || data.police_zeyil_adi === 'Zeyil';
+  if (data['brüt_prim'] != null) {
+    const prim = Number(data['brüt_prim']);
+    if (!Number.isFinite(prim) || (!isZeyil && prim < 100)) {
+      delete data['brüt_prim'];
+      reasons.push('brüt_prim');
+    }
+  }
+
+  if (!isEmpty(data.police_no) && String(data.police_no).replace(/\D/g, '').length < 6) {
+    delete data.police_no;
+    reasons.push('police_no');
+  }
+
+  const typeFold = fold(policyTypeName);
+  if (VEHICLE_TYPES.some((t) => typeFold.includes(t)) && isEmpty(data.plaka)) reasons.push('plaka_required');
+  if (isZeyil && isEmpty(data.zeyil_no)) reasons.push('zeyil_no_required');
+
+  return { data, reasons };
+}
+
 Deno.serve(async (req) => {
   const secretToken = Deno.env.get('AGENT_SECRET_TOKEN');
   const incomingToken = req.headers.get('x-watcher-token');
@@ -104,7 +202,7 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json();
-    const { file_url, branch_id, branch_name, file_name, folder_path, uploaded_by, ocr_text, extracted_data } = body;
+    const { file_url, branch_id, branch_name, file_name, folder_path, uploaded_by, extracted_data } = body;
 
     if (!file_url || !branch_id || !file_name) {
       return Response.json({ error: 'Eksik parametreler: file_url, branch_id, file_name gerekli' }, { status: 400 });
@@ -116,8 +214,7 @@ Deno.serve(async (req) => {
     // 1) working_mode kontrolü — manual modda kayıt oluşturma.
     try {
       const modeSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'working_mode' });
-      const workingMode = modeSettings?.[0]?.value;
-      if (workingMode === 'manual') {
+      if (modeSettings?.[0]?.value === 'manual') {
         return Response.json({
           success: false,
           blocked: true,
@@ -128,8 +225,7 @@ Deno.serve(async (req) => {
       console.warn('working_mode okunamadı, otomatik mod varsayılıyor:', e.message);
     }
 
-    // 2) Duplicate check — race-condition güvenliği. Watcher ön-filtre yapar ama
-    //    eşzamanlı upload'lar çakışabilir. Varsa folder_path güncelle, kayıt oluşturma.
+    // 2) Duplicate check — race-condition güvenliği.
     const matches = await withRateLimitRetry(
       () => base44.asServiceRole.entities.PolicyRecord.filter({ file_name }, null, 10),
       'Duplicate check by file_name'
@@ -141,8 +237,7 @@ Deno.serve(async (req) => {
         const isAlreadyMonth = MONTHS_TR.includes(currentFP.toLocaleUpperCase('tr-TR'));
         if (!isAlreadyMonth) {
           const branches = await base44.asServiceRole.entities.Branch.filter({ id: branch_id });
-          const branch = branches[0];
-          const shortFP = computeShortFolderPath(folder_path, branch?.folder_paths || []);
+          const shortFP = computeShortFolderPath(folder_path, branches[0]?.folder_paths || []);
           await withRateLimitRetry(
             () => base44.asServiceRole.entities.PolicyRecord.update(existing.id, { folder_path: shortFP }),
             'Update folder_path'
@@ -152,61 +247,47 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, skipped: true, message: 'Dosya sistemde zaten mevcut, atlandı.' });
     }
 
-    // 3) Folder path kısaltma — branch folder_paths'e göre relative yap.
+    // 3) Folder path kısaltma
     let shortFolderPath = folder_path || '';
     if (folder_path) {
       const branches = await base44.asServiceRole.entities.Branch.filter({ id: branch_id });
-      const branch = branches[0];
-      if (branch) {
-        shortFolderPath = computeShortFolderPath(folder_path, branch.folder_paths || []);
-      }
+      if (branches[0]) shortFolderPath = computeShortFolderPath(folder_path, branches[0].folder_paths || []);
     }
 
-    // 4) Watcher'dan regex ile çıkarılmış alanlar varsa şirket/tür eşleştir.
-    //    Tüm alanlar + şirket/tür bulunursa LLM çağrısına gerek kalmadan 'completed' yap.
-    let companyId = null;
-    let companyName = null;
-    let policyTypeId = null;
-    let policyTypeName = null;
+    // 4) Şirket/tür eşleştirme + regex verisini doğrula
+    let company = null;
+    let policyType = null;
+    let finalData = {};
     let finalStatus = 'pending';
+    let reasons = [];
 
-    if (extracted_data && Object.keys(extracted_data).length > 0) {
-      const fileNameUpper = file_name.toUpperCase();
-      const companies = await getCompaniesCached(base44);
-      for (const c of companies) {
-        if (!c.name) continue;
-        const cNameUpper = c.name.toUpperCase();
-        const cFirstWord = cNameUpper.split(' ')[0];
-        if (fileNameUpper.includes(cNameUpper) || (cFirstWord.length >= 3 && fileNameUpper.includes(cFirstWord))) {
-          companyId = c.id;
-          companyName = c.name;
-          break;
-        }
-      }
-      const policyTypes = await getPolicyTypesCached(base44);
-      for (const pt of policyTypes) {
-        if (!pt.name) continue;
-        const ptNameUpper = pt.name.toUpperCase();
-        if (fileNameUpper.includes(ptNameUpper)) {
-          policyTypeId = pt.id;
-          policyTypeName = pt.name;
-          break;
-        }
-      }
-      const hasCore = (extracted_data.police_no || extracted_data.dask_police_no) &&
-        (extracted_data.adi_soyadi || extracted_data.sigortali_adi) &&
-        extracted_data.tanzim_tarihi &&
-        (extracted_data.brüt_prim ?? extracted_data.prim) != null &&
-        extracted_data.description &&
-        extracted_data.police_zeyil_adi &&
-        extracted_data.para_birimi;
-      if (hasCore && companyId && policyTypeId) {
+    const hasRegexData = extracted_data && Object.keys(extracted_data).length > 0;
+    const [companies, policyTypes] = await Promise.all([getCompaniesCached(base44), getPolicyTypesCached(base44)]);
+    company = matchCompany(file_name, companies);
+    policyType = matchPolicyType(file_name, extracted_data?.description, policyTypes);
+
+    if (hasRegexData) {
+      const sanitized = sanitizeExtracted(extracted_data, policyType?.name);
+      finalData = sanitized.data;
+      reasons = sanitized.reasons;
+
+      const hasCore = (!isEmpty(finalData.police_no) || !isEmpty(finalData.dask_police_no)) &&
+        !isEmpty(finalData.adi_soyadi) &&
+        !isEmpty(finalData.tanzim_tarihi) &&
+        finalData['brüt_prim'] != null &&
+        !isEmpty(finalData.description) &&
+        !isEmpty(finalData.police_zeyil_adi) &&
+        !isEmpty(finalData.para_birimi);
+
+      if (hasCore && company && policyType && reasons.length === 0) {
         finalStatus = 'completed';
-        console.log(`[REGEX-SKIP] ${file_name} → completed (LLM çağrılmadı)`);
+        console.log(`[REGEX-OK] ${file_name} → completed (LLM çağrılmadı)`);
+      } else {
+        console.log(`[REGEX-PENDING] ${file_name} → eksik/şüpheli: ${[...reasons, !company && 'company', !policyType && 'type', !hasCore && 'core'].filter(Boolean).join(',')}`);
       }
     }
 
-    // 5) Create record
+    const isZeyil = finalData.document_type === 'Zeyil';
     const record = await withRateLimitRetry(
       () => base44.asServiceRole.entities.PolicyRecord.create({
         branch_id,
@@ -216,22 +297,20 @@ Deno.serve(async (req) => {
         file_url,
         extraction_status: finalStatus,
         uploaded_by: uploaded_by || 'watcher-agent',
-        // _ocr_text artık veritabanına yazılmıyor — alan boyut limitini aşıyor.
-        // extractPdfData, _ocr_text yoksa PDF'ten metni kendisi çıkarır (fallback).
-        // Gelen veriden ham PDF/OCR metnini kesinlikle ayıkla — kayıt boyutunu şişirip
-        // okuma kotasını tüketiyor. Metin gerekirse extractPdfData yeniden çıkarır.
-        extracted_data: Object.fromEntries(
-          Object.entries(extracted_data || {}).filter(([k]) => !k.startsWith('_ocr'))
-        ),
-        company_id: companyId,
-        company_name: companyName,
-        policy_type_id: policyTypeId,
-        policy_type_name: policyTypeName,
+        extracted_data: finalData,
+        company_id: company?.id || null,
+        company_name: company?.name || null,
+        policy_type_id: policyType?.id || null,
+        policy_type_name: policyType?.name || null,
+        ...(finalStatus === 'completed' ? {
+          document_type: isZeyil ? 'Zeyil' : 'Poliçe',
+          zeyil_type: isZeyil ? (finalData.zeyil_type || null) : null,
+        } : {}),
       }),
       'Policy record create'
     );
 
-    return Response.json({ success: true, record_id: record.id, status: finalStatus });
+    return Response.json({ success: true, record_id: record.id, status: finalStatus, reasons });
   } catch (error) {
     console.error('createPolicyRecord error:', error.message);
     return Response.json({ error: error.message }, { status: 500 });

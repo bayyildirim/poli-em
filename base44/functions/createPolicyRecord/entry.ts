@@ -1,10 +1,12 @@
 // createPolicyRecord: pushPdfV10'dan ayrılan follow-up invocation.
 // Upload tamamlandıktan sonra watcher bu fonksiyonu çağırır → PolicyRecord.create yapar.
-// v3.1: Watcher'ın regex ile çıkardığı alanlar DOĞRULANIR. Şüpheli değer (satır sonu içeren
+// v3: Watcher'ın regex ile çıkardığı alanlar DOĞRULANIR. Şüpheli değer (satır sonu içeren
 // isim, yarım plaka, 100 TL altı poliçe primi vb.) silinir ve kayıt 'pending' kalır →
 // LLM sadece eksik alanları tamamlar. Şirket/tür eşleşmesi Türkçe-normalize + kısaltma
 // tablosu (TRF→TRAFİK, AK→AKSİGORTA) ile yapılır → çoğu belge LLM'siz 'completed' olur.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+
+const FN_VERSION = 'createPolicyRecord-v3.1';
 
 const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
 
@@ -310,7 +312,7 @@ Deno.serve(async (req) => {
       'Policy record create'
     );
 
-    return Response.json({ success: true, record_id: record.id, status: finalStatus, reasons });
+    return Response.json({ success: true, record_id: record.id, status: finalStatus, reasons, fn_version: FN_VERSION });
   } catch (error) {
     console.error('createPolicyRecord error:', error.message);
     return Response.json({ error: error.message }, { status: 500 });

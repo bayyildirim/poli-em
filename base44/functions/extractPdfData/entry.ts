@@ -600,10 +600,13 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
 // --- ANA HANDLER ---
 
+const FN_VERSION = 'extractPdfData-v4.0-regex-default';
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   let body = {};
   try { body = await req.json(); } catch (_) {}
+  console.log(`[${FN_VERSION}] use_llm=${body?.use_llm === true}`);
 
   // use_llm YALNIZCA kullanıcı arayüzünden elle "YZ ile ..." butonuna basıldığında true gelir.
   // Otomatik/kuyruk/workflow çağrılarında LLM kullanılmaz — alanlar regex ile çıkarılır.

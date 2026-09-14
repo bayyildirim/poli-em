@@ -1,6 +1,6 @@
 // createPolicyRecord: pushPdfV10'dan ayrılan follow-up invocation.
 // Upload tamamlandıktan sonra watcher bu fonksiyonu çağırır → PolicyRecord.create yapar.
-// v3: Watcher'ın regex ile çıkardığı alanlar DOĞRULANIR. Şüpheli değer (satır sonu içeren
+// v3.1: Watcher'ın regex ile çıkardığı alanlar DOĞRULANIR. Şüpheli değer (satır sonu içeren
 // isim, yarım plaka, 100 TL altı poliçe primi vb.) silinir ve kayıt 'pending' kalır →
 // LLM sadece eksik alanları tamamlar. Şirket/tür eşleşmesi Türkçe-normalize + kısaltma
 // tablosu (TRF→TRAFİK, AK→AKSİGORTA) ile yapılır → çoğu belge LLM'siz 'completed' olur.

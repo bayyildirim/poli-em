@@ -1218,7 +1218,7 @@ def create_policy_record_async(upload_data, file_path, branch_id, upload_name, b
     _create_record_pool.submit(_bg)
 
 
-def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0):
+def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0, seq=None):
     try:
         if os.path.getsize(file_path) == 0:
             # Bulut sürücüler (Yandex/Google Drive) dosyayı önce 0 byte olarak oluşturup
@@ -1237,8 +1237,10 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
         upload_name = to_upper_pdf_name(file_path)
         folder = str(Path(file_path).parent)
         folder_display = os.path.basename(folder) or folder
-        # Sayaç sadece ilk denemede artsın — timeout retry'larda tekrar sayma
-        if _timeout_retry_count == 0:
+        # seq verilmişse sabit sıra numarası kullan (paralel worker'larda numara tekrarını önler)
+        if seq is not None:
+            current_index, total_count = seq, _upload_progress.get("total", 0)
+        elif _timeout_retry_count == 0:
             current_index, total_count = increment_upload_progress()
         else:
             current_index, total_count = _upload_progress.get("current", 0), _upload_progress.get("total", 0)
@@ -1332,7 +1334,7 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
             with _print_lock:
                 print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} timeout — tekrar ({_timeout_retry_count + 1}/3)...{RESET}", end='\\r', flush=True)
             time.sleep(2)
-            return upload_pdf_file(file_path, branch_id, branch_name, _timeout_retry_count=_timeout_retry_count + 1)
+            return upload_pdf_file(file_path, branch_id, branch_name, _timeout_retry_count=_timeout_retry_count + 1, seq=seq)
         with _print_lock:
             print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} timeout (3x denendi, 5dk sonra tekrar){RESET}", flush=True)
         mark_failed_file(file_path, branch_id, "timeout")
@@ -2138,13 +2140,13 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
     if upload_tasks:
         print(f"[PARALLEL] {len(upload_tasks)} dosya paralel yükleniyor (4 worker)...", flush=True)
 
-        def _do_upload(task):
+        def _do_upload(task, seq):
             pdf, resolved_path, signature, is_retry, branch_id, b_name = task
-            success = upload_pdf_file(str(pdf), branch_id, branch_name=b_name)
+            success = upload_pdf_file(str(pdf), branch_id, branch_name=b_name, seq=seq)
             return (pdf, resolved_path, signature, is_retry, branch_id, b_name, success)
 
         with ThreadPoolExecutor(max_workers=4) as upload_pool:
-            futures = [upload_pool.submit(_do_upload, t) for t in upload_tasks]
+            futures = [upload_pool.submit(_do_upload, t, i) for i, t in enumerate(upload_tasks, start=1)]
             for future in as_completed(futures):
                 pdf, resolved_path, signature, is_retry, branch_id, b_name, success = future.result()
                 with _cache_lock:

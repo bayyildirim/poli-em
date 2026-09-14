@@ -511,6 +511,37 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
   return words.length >= 2 ? words.slice(0, 2).join(' ').toLocaleUpperCase('tr-TR') : null;
 }
 
+// Kullanıcı tanımlı (kredisiz) kalıpları uygula — dahili regexlerden ÖNCE çalışır
+function applyCustomPatterns(text, patterns, companyId, policyTypeName) {
+  const out = {};
+  if (!text || !Array.isArray(patterns)) return out;
+  const relevant = patterns
+    .filter(p => p.is_active !== false && p.pattern && p.field_key)
+    .filter(p => !p.company_id || p.company_id === companyId)
+    .filter(p => !p.policy_type_name || normalizeText(p.policy_type_name) === normalizeText(policyTypeName || ''))
+    .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
+  for (const p of relevant) {
+    if (!isEmptyVal(out[p.field_key])) continue;
+    try {
+      const m = text.match(new RegExp(p.pattern, p.flags || 'i'));
+      const raw = m?.[p.group ?? 1];
+      if (isEmptyVal(raw)) continue;
+      if (p.value_type === 'date') {
+        const iso = toIsoDate(raw);
+        if (iso) out[p.field_key] = iso;
+      } else if (p.value_type === 'currency' || p.value_type === 'number') {
+        const v = parseAmountSmart(raw);
+        if (v != null) out[p.field_key] = v;
+      } else {
+        out[p.field_key] = decodeHtmlEntities(String(raw).trim().replace(/\s{2,}/g, ' '));
+      }
+    } catch (e) {
+      console.log(`[PATTERN HATASI] ${p.field_key}: ${e?.message}`);
+    }
+  }
+  return out;
+}
+
 function regexExtractFields(text, fileName, companies, policyTypes) {
   const out = {};
   if (!text) return out;
@@ -647,7 +678,9 @@ Deno.serve(async (req) => {
       const [allCompanies, allTypes] = needsDetection
         ? [companiesForDetection, policyTypesForDetection]
         : await Promise.all([getCompaniesCached(base44), getPolicyTypesCached(base44)]);
-      const regexData = regexExtractFields(pdfText, record.file_name, allCompanies, allTypes);
+      const customPatterns = await base44.asServiceRole.entities.ExtractionPattern.filter({ is_active: true }, 'priority', 200).catch(() => []);
+      const patternData = applyCustomPatterns(pdfText, customPatterns, companyId, policyTypeName);
+      const regexData = { ...regexExtractFields(pdfText, record.file_name, allCompanies, allTypes), ...patternData };
       const merged = { ...existingData };
       for (const [k, v] of Object.entries(regexData)) {
         if (isEmptyVal(merged[k])) merged[k] = v;

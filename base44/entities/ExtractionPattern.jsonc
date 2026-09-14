@@ -1,0 +1,64 @@
+{
+  "name": "ExtractionPattern",
+  "type": "object",
+  "properties": {
+    "company_id": {
+      "type": "string",
+      "description": "Bu kal\u0131b\u0131n ge\u00e7erli oldu\u011fu \u015firket ID (bo\u015fsa t\u00fcm \u015firketler)"
+    },
+    "company_name": {
+      "type": "string",
+      "description": "\u015eirket ad\u0131 (denormalize)"
+    },
+    "policy_type_name": {
+      "type": "string",
+      "description": "Sadece bu ana t\u00fcr i\u00e7in ge\u00e7erli (bo\u015fsa t\u00fcm t\u00fcrler)"
+    },
+    "field_key": {
+      "type": "string",
+      "description": "Doldurulacak alan anahtar\u0131 (\u00f6rn: police_no, adi_soyadi, br\u00fct_prim)"
+    },
+    "pattern": {
+      "type": "string",
+      "description": "Regex kal\u0131b\u0131. De\u011feri yakalayan grup parantez i\u00e7inde olmal\u0131"
+    },
+    "flags": {
+      "type": "string",
+      "default": "i",
+      "description": "Regex bayraklar\u0131 (\u00f6rn: i, im)"
+    },
+    "group": {
+      "type": "number",
+      "default": 1,
+      "description": "Kullan\u0131lacak yakalama grubu"
+    },
+    "value_type": {
+      "type": "string",
+      "enum": [
+        "text",
+        "date",
+        "currency",
+        "number"
+      ],
+      "default": "text",
+      "description": "Yakalanan de\u011ferin d\u00f6n\u00fc\u015ft\u00fcr\u00fclme bi\u00e7imi"
+    },
+    "priority": {
+      "type": "number",
+      "default": 0,
+      "description": "K\u00fc\u00e7\u00fck de\u011fer \u00f6nce denenir"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    },
+    "notes": {
+      "type": "string",
+      "description": "A\u00e7\u0131klama / not"
+    }
+  },
+  "required": [
+    "field_key",
+    "pattern"
+  ]
+}

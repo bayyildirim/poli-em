@@ -114,8 +114,7 @@ RED = "\\033[91m"
 BLUE = "\\033[94m"
 RESET = "\\033[0m"
 _print_lock = threading.Lock()
-# JSON durum dosyaları (cache + failed queue) 4 upload worker + 3 create thread'inden
-# aynı anda yazılıyordu → load/modify/save yarışı kayıtları kaybediyor veya dosyayı bozuyordu.
+# JSON durum dosyaları (cache + failed queue) paralel worker'lardan aynı anda yazılıyordu.
 _state_file_lock = threading.RLock()
 _progress_lock = threading.Lock()
 _ocr_init_lock = threading.Lock()
@@ -132,7 +131,8 @@ def set_upload_progress(total, current=0):
 
 def increment_upload_progress():
     with _progress_lock:
-        _upload_progress["current"] += 1
+        _upload_progress["current"] = max(_upload_progress["current"], _upload_progress["total"]) + 1
+        _upload_progress["total"] = max(_upload_progress["total"], _upload_progress["current"])
         return _upload_progress["current"], _upload_progress["total"]
 
 

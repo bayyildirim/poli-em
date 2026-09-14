@@ -400,7 +400,8 @@ function determineZeyilType(extractedData, zeyilTypeGroups = {}) {
     }
     // Prim bulunamadıysa metin içi sıfır prim desenlerine bak
     if (totalPrimVal === null) {
-      const ft = JSON.stringify(extractedData).toLocaleLowerCase('tr-TR');
+      const ft = [extractedData.police_zeyil_adi, extractedData.zeyil_konusu, extractedData.description]
+        .filter(Boolean).join(' ').toLocaleLowerCase('tr-TR');
       if (/pirimsiz|prim yok|bedel değişiklik|bedel degisiklik|sadece bilgi/.test(ft)) totalPrimVal = 0;
     }
     const totalPrim = totalPrimVal ?? 0;
@@ -850,7 +851,10 @@ Deno.serve(async (req) => {
     let zeyilResult = determineZeyilType(extractedData, zeyilTypeGroups);
 
     // 6. İPTAL/İADE KONTROLÜ - Negatif primli belgeleri otomatik Zeyil olarak işaretle
-    const fullText = JSON.stringify(extractedData).toLocaleLowerCase('tr-TR');
+    // Yalnızca belge türünü tanımlayan alanlara bak — öneriler/özel şartlar gibi serbest
+    // metinlerdeki "iptal" kelimesi (örn. "poliçenin iptaline yol açabilir") yanlış pozitif veriyordu.
+    const fullText = [extractedData.police_zeyil_adi, extractedData.zeyil_konusu, extractedData.description]
+      .filter(Boolean).join(' ').toLocaleLowerCase('tr-TR');
     const isRefundDoc = fullText.includes('iade') || fullText.includes('iptal') || 
                          fullText.includes('devir') || fullText.includes('fesih') || 
                          fullText.includes('tenzil') || fullText.includes('satis') ||

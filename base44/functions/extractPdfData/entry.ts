@@ -479,6 +479,8 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
     if (!v) return null;
     const n = String(v).trim().replace(/\s{2,}/g, ' ');
     if (n.length < 5 || n.length > 60 || /\d/.test(n) || BAD.test(n) || !/\s/.test(n)) return null;
+    // Adlar poliçelerde BÜYÜK harfle yazılır; küçük harfli cümleler ad değildir
+    if (/[a-zçğıöşü]/.test(n) || /[.,;]/.test(n) || n.split(/\s+/).length > 4) return null;
     return n;
   };
   const stop = new Set([

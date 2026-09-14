@@ -410,6 +410,161 @@ function determineZeyilType(extractedData, zeyilTypeGroups = {}) {
   return { document_type, zeyil_type };
 }
 
+// --- KREDİSİZ (REGEX) ÇIKARIM ---
+// LLM çağrılmadan PDF metninden + dosya adından alanları çıkarır.
+const foldTr = (s) => String(s || '').toLocaleUpperCase('tr-TR')
+  .replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ç/g, 'C')
+  .replace(/Ğ/g, 'G').replace(/Ö/g, 'O').replace(/Ü/g, 'U');
+
+const TYPE_ALIASES = {
+  TRF: 'TRAFIK', TRAFIK: 'TRAFIK', KASKO: 'KASKO', KSK: 'KASKO', DASK: 'DASK', KONUT: 'KONUT',
+  ISY: 'ISYERI', ISYERI: 'ISYERI', FK: 'FK', FERDI: 'FK', IMM: 'IMM', HAYAT: 'HAYAT',
+  NAKLIYAT: 'NAKLIYAT', TARSIM: 'TARSIM', OSS: 'OSS', SORUMLULUK: 'SORUMLULUK', SEYAHAT: 'SEYAHAT',
+};
+
+function matchCompanyByName(fileName, companies) {
+  const f = foldTr(fileName);
+  const named = (companies || []).filter(c => c.name);
+  const full = named.find(c => f.includes(foldTr(c.name)));
+  if (full) return full;
+  for (const c of named) {
+    const first = foldTr(c.name).split(/[^A-Z0-9]+/)[0] || '';
+    if (first.length >= 3 && f.includes(first)) return c;
+  }
+  const tokens = f.split(/[^A-Z0-9]+/).filter(t => /^[A-Z]{2,}$/.test(t) && !TYPE_ALIASES[t]);
+  for (const tok of tokens) {
+    const hits = named.filter(c => (foldTr(c.name).split(/[^A-Z0-9]+/)[0] || '').startsWith(tok));
+    if (hits.length === 1) return hits[0];
+  }
+  return null;
+}
+
+function matchTypeByName(fileName, description, policyTypes) {
+  const byFold = new Map();
+  for (const pt of policyTypes || []) {
+    if (pt.name && !byFold.has(foldTr(pt.name))) byFold.set(foldTr(pt.name), pt);
+  }
+  for (const tok of foldTr(fileName).split(/[^A-Z0-9]+/).filter(Boolean)) {
+    const alias = TYPE_ALIASES[tok];
+    if (alias && byFold.has(alias)) return byFold.get(alias);
+    if (tok.length >= 4 && byFold.has(tok)) return byFold.get(tok);
+  }
+  const d = foldTr(description);
+  if (d) {
+    const hits = [...byFold.entries()].filter(([n]) => n.length >= 4 && d.includes(n));
+    if (hits.length === 1) return hits[0][1];
+  }
+  return null;
+}
+
+const toIsoDate = (raw) => {
+  const m = String(raw || '').match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  const iso = String(raw || '').match(/(\d{4})-(\d{2})-(\d{2})/);
+  return iso ? iso[0] : null;
+};
+
+const grab = (text, patterns) => {
+  for (const p of patterns) {
+    const m = text.match(p);
+    if (m && m[1] && String(m[1]).trim()) return String(m[1]).trim();
+  }
+  return null;
+};
+
+// Sigortalı adı: PDF metni etiket desenleri → olmazsa dosya adından (metinde doğrulanan) ad
+function regexInsuredName(text, fileName, companies, policyTypes) {
+  const BAD = /(B[İI]LG[İI]LER|ADRES|TCK|VERG[İI]|UNVAN|ÜNVAN|S[İI]GORTA|POL[İI]Ç|TESL[İI]M|K[İI]ML[İI]K|DOĞUM|TARAF)/i;
+  const clean = (v) => {
+    if (!v) return null;
+    const n = String(v).trim().replace(/\s{2,}/g, ' ');
+    if (n.length < 5 || n.length > 60 || /\d/.test(n) || BAD.test(n) || !/\s/.test(n)) return null;
+    return n;
+  };
+  const stop = new Set([
+    ...(companies || []).flatMap(c => foldTr(c.name).split(/[^A-Z0-9]+/)),
+    ...(policyTypes || []).flatMap(t => foldTr(t.name).split(/[^A-Z0-9]+/)),
+    ...Object.keys(TYPE_ALIASES),
+    'PDF', 'ZEYL', 'ZEYIL', 'ZEYILI', 'IPTAL', 'IADE', 'PLAKA', 'YENILEME', 'POLICE', 'SIGORTA',
+    'SIGORTASI', 'ADRES', 'DEGISIKLIGI', 'BLOK', 'DAIRE', 'KAT', 'NO', 'TSS', 'OTO', 'ARAC',
+    'DEPREM', 'ZORUNLU', 'MAKBUZ', 'TEMDIT', 'DEVIR', 'FESIH', 'TENZIL', 'EK', 'KAZA', 'TAMAMLAYICI',
+  ].filter(w => w && w.length > 1));
+
+  const words = String(fileName || '').replace(/\.pdf$/i, '')
+    .split(/[^A-Za-zÇĞİıÖŞÜçğöşü]+/)
+    .filter(w => w.length > 1 && !stop.has(foldTr(w)));
+  const tf = foldTr(text);
+  if (words.length >= 2) {
+    for (let len = Math.min(3, words.length); len >= 2; len--) {
+      const cand = words.slice(0, len).join(' ');
+      if (tf.includes(foldTr(cand))) return cand.toLocaleUpperCase('tr-TR');
+    }
+  }
+  const byLabel = clean(grab(text, [
+    /Ad\s*\/\s*Soyad\s*[:\n]\s*:?\s*([^\n:]+)/i,
+    /Ad[ıi]\s*Soyad[ıi]\s*(?:\/\s*[ÜU]nvan[ıi])?\s*[:\n]\s*:?\s*([^\n:]+)/i,
+    /Sigortal[ıi]\s*(?:Ad[ıi])?\s*[:\n]\s*:?\s*([^\n:]+)/i,
+  ]));
+  if (byLabel) return byLabel;
+  return words.length >= 2 ? words.slice(0, 2).join(' ').toLocaleUpperCase('tr-TR') : null;
+}
+
+function regexExtractFields(text, fileName, companies, policyTypes) {
+  const out = {};
+  if (!text) return out;
+  const up = foldTr(text);
+
+  const policeNo = grab(text, [
+    /Poli[çc]e\s*(?:No|Numaras[ıi])[^0-9]{0,20}(\d[\d/\-]{5,})/i,
+    /(?:Yenileme|Ürün)\s*No[^0-9]{0,20}(\d[\d/\-]{5,})/i,
+  ]);
+  if (policeNo) out.police_no = policeNo;
+  const dask = grab(text, [/DASK\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i]);
+  if (dask) out.dask_police_no = dask;
+
+  const tanzim = toIsoDate(grab(text, [/(?:Tanzim|Düzenleme|Tanzım)\s*Tarihi[^0-9]{0,20}([\d./-]{8,10})/i]));
+  if (tanzim) out.tanzim_tarihi = tanzim;
+  const baslangic = toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,20}([\d./-]{8,10})/i]));
+  if (baslangic) out.baslangic_tarihi = baslangic;
+
+  const name = regexInsuredName(text, fileName, companies, policyTypes);
+  if (name) out.adi_soyadi = name;
+
+  // Plaka: önce etiketli, olmazsa dosya adında, olmazsa metinde plaka kalıbı
+  const plate = grab(text, [
+    /Plaka[^0-9A-Z]{0,15}(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})/i,
+    /(?:Riziko|Ara[çc])[^\n]{0,40}?(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\b/i,
+  ]) || (foldTr(fileName).match(/\b(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\b/) || [])[1]
+    || (up.match(/\b(\d{2}\s?[A-Z]{2,3}\s?\d{2,4})\b/) || [])[1];
+  if (plate) out.plaka = plate.replace(/\s+/g, '').toUpperCase();
+
+  const prim = findPrimInText(text);
+  if (prim != null) out['brüt_prim'] = prim;
+
+  const cur = up.match(/\b(USD|EUR|GBP)\b/) ? up.match(/\b(USD|EUR|GBP)\b/)[1] : 'TRY';
+  out.para_birimi = cur;
+  if (cur === 'TRY') out.kur = 1;
+
+  const desc = grab(text, [
+    /^([^\n]{10,120}(?:SİGORTA|SIGORTA|POLİÇE|POLICE|SİGORTASI)[^\n]{0,60})$/im,
+  ]);
+  if (desc) out.description = decodeHtmlEntities(desc.replace(/\s{2,}/g, ' ').trim());
+
+  const zeyilNo = grab(text, [/(?:Zeyil|Ek\s*Belge)\s*No[^0-9]{0,15}(\d{1,3})/i]);
+  const zeyilNoNum = zeyilNo != null ? parseInt(zeyilNo, 10) : null;
+  const hasZeyilWord = /\b(ZEYIL|ZEYILNAME|IPTAL|IADE|FESIH|TENZIL)\b/.test(up);
+  if (zeyilNoNum != null && zeyilNoNum > 0) {
+    out.zeyil_no = zeyilNoNum;
+    out.police_zeyil_adi = 'Zeyil';
+  } else if (hasZeyilWord && (zeyilNoNum == null)) {
+    out.police_zeyil_adi = 'Zeyil';
+  } else {
+    out.police_zeyil_adi = 'Poliçe';
+  }
+
+  return out;
+}
+
 // --- ANA HANDLER ---
 
 Deno.serve(async (req) => {
@@ -417,7 +572,9 @@ Deno.serve(async (req) => {
   let body = {};
   try { body = await req.json(); } catch (_) {}
 
-  const { record_id, file_url, force_extract, ai_prompt } = body;
+  // use_llm YALNIZCA kullanıcı arayüzünden elle "YZ ile ..." butonuna basıldığında true gelir.
+  // Otomatik/kuyruk/workflow çağrılarında LLM kullanılmaz — alanlar regex ile çıkarılır.
+  const { record_id, file_url, force_extract, ai_prompt, use_llm } = body;
   let extractedData = null;
 
   try {
@@ -474,13 +631,32 @@ Deno.serve(async (req) => {
 
     // 1. Eksik alanları + (gerekiyorsa) şirket & tür tespitini TEK LLM çağrısında yap
     const existingData = record.extracted_data || {};
-    const extractionResult = await extractMissingFields(
-      base44, existingData, STANDARD_EXTRACTION_FIELDS, file_url,
-      ai_prompt || record.ai_prompt, zeyilTypeGroups,
-      needsDetection ? companiesForDetection : null,
-      needsDetection ? policyTypesForDetection : null,
-      pdfText
-    );
+    let extractionResult;
+    if (use_llm) {
+      extractionResult = await extractMissingFields(
+        base44, existingData, STANDARD_EXTRACTION_FIELDS, file_url,
+        ai_prompt || record.ai_prompt, zeyilTypeGroups,
+        needsDetection ? companiesForDetection : null,
+        needsDetection ? policyTypesForDetection : null,
+        pdfText
+      );
+    } else {
+      // KREDİSİZ MOD: regex ile çıkarım. Mevcut/elle girilen değerler korunur.
+      const [allCompanies, allTypes] = needsDetection
+        ? [companiesForDetection, policyTypesForDetection]
+        : await Promise.all([getCompaniesCached(base44), getPolicyTypesCached(base44)]);
+      const regexData = regexExtractFields(pdfText, record.file_name, allCompanies, allTypes);
+      const merged = { ...existingData };
+      for (const [k, v] of Object.entries(regexData)) {
+        if (isEmptyVal(merged[k])) merged[k] = v;
+      }
+      extractionResult = { extracted_data: merged };
+      if (needsDetection) {
+        extractionResult.detected_company_id = matchCompanyByName(record.file_name, allCompanies)?.id || null;
+        extractionResult.detected_policy_type_name = matchTypeByName(record.file_name, merged.description, allTypes)?.name || null;
+      }
+      console.log(`[REGEX-MODE] ${record.file_name} → ${Object.keys(regexData).length} alan (LLM çağrılmadı)`);
+    }
     extractedData = extractionResult.extracted_data;
     // Ham PDF/OCR metni asla veritabanına geri yazılmaz (kayıt boyutu + okuma kotası).
     // pdfText yukarıda zaten hafızada kullanıldı.

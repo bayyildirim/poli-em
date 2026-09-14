@@ -267,6 +267,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         record_id: currentRecordId,
         file_url: currentRecordFileUrl,
         force_extract: true,
+        use_llm: true,
         ai_prompt: enhancedPrompt,
         police_zeyil_adi: zeyilValue.trim() || undefined
       });
@@ -357,6 +358,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         file_url: currentRecordFileUrl,
         force_extract: true,
         force_reextract_all: true,
+        use_llm: true,
         ai_prompt: enhancedPrompt,
         police_zeyil_adi: zeyilValue.trim() || undefined
       });

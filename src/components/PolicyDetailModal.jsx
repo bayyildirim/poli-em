@@ -409,6 +409,39 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     }
   };
 
+  // KREDİSİZ ÇIKARIM: LLM çağırmadan, PDF metni + dosya adı üzerinden regex ile çıkarır
+  const handleRegexExtract = async () => {
+    setIsAnalyzing(true);
+    try {
+      if (!currentRecordId || !currentRecordFileUrl) {
+        toast.error('Bu kayıt için işlem yapılamıyor. Listeyi yenileyip tekrar deneyin.');
+        return;
+      }
+      const res = await base44.functions.invoke('extractPdfData', {
+        record_id: currentRecordId,
+        file_url: currentRecordFileUrl,
+        force_extract: true
+      });
+      if (!res.data?.success) throw new Error(res.data?.error || 'Bilinmeyen bir hata oluştu');
+
+      const updated = (await entityAPI.filter({ id: currentRecordId }, null, 1))?.[0];
+      if (updated) {
+        setRecord(updated);
+        setFieldValues(updated.extracted_data || {});
+      }
+      if (res.data?.missing_fields?.length) {
+        toast.warning('Kredisiz çıkarım bitti, eksik alan(lar) var: ' + res.data.missing_fields.join(', '));
+      } else {
+        toast.success('Kredisiz (regex) çıkarım tamamlandı');
+      }
+      if (onRefresh) await onRefresh();
+    } catch (e) {
+      toast.error('Hata: ' + (e?.response?.data?.error || e.message));
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
   const handleSaveFieldValue = async (key) => {
     const manualFields = Array.isArray(record.extracted_data?._manual_fields) ? record.extracted_data._manual_fields : [];
     const newManualFields = manualFields.includes(key) ? manualFields : [...manualFields, key];
@@ -1051,6 +1084,10 @@ Sadece JSON döndür.`,
           <div className="flex flex-col gap-2 mb-3">
             <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Temel Veriler</h3>
             <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 text-emerald-700 border-emerald-200 hover:bg-emerald-50" onClick={handleRegexExtract} disabled={isAnalyzing}>
+                {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                Kredisiz Çıkar (Regex)
+              </Button>
               {isAdmin && (
                 <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 text-purple-600 border-purple-200 hover:bg-purple-50" onClick={handleReextractAll} disabled={isAnalyzing}>
                   {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}

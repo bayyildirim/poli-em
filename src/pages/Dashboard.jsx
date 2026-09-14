@@ -628,7 +628,7 @@ export default function Dashboard() {
 
   return (
     <PullToRefresh onRefresh={handlePullRefresh}>
-    <div className="p-4 md:p-6 space-y-4 md:space-y-6 max-w-7xl mx-auto">
+    <div className="p-4 md:p-6 space-y-4 md:space-y-6 w-full mx-auto">
       <DashboardHeroControls
         hideNumbers={hideNumbers}
         onToggleNumbers={() => setHideNumbers(h => !h)}

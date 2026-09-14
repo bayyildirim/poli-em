@@ -554,7 +554,10 @@ Deno.serve(async (req) => {
     // BELGE TÜRÜ DOĞRULAMA: PDF'de "ZEYİL NO: 0" yazıyorsa belge zeyil değil, poliçedir.
     if (pdfText) {
       const upText = String(pdfText).toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
-      const isZeyilNoZero = /ZEYIL\s*NO[^0-9\-]{0,15}0(?![0-9])/.test(upText);
+      // "ZEYİL NO: 0" etiketi ya da poliçe/yenileme no'nun "/0" ile bitmesi (139792277/0)
+      // → zeyil sırası 0, yani belge poliçedir.
+      const isZeyilNoZero = /ZEYIL\s*NO[^0-9\-]{0,15}0(?![0-9])/.test(upText) ||
+        /\/0(?![0-9])/.test(String(extractedData.police_no || ''));
       const hasCancelWord = /\b(IPTAL|IADE|FESIH|TENZIL|ZEYILNAME)\b/.test(upText);
       if (isZeyilNoZero && !hasCancelWord) {
         extractedData.police_zeyil_adi = 'Poliçe';

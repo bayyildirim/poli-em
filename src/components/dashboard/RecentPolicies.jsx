@@ -122,7 +122,7 @@ export default function RecentPolicies({ records = [], formatPrim, mask, loading
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-muted/40">
-                    <th className="text-left py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Dosya</th>
+                    <th className="text-left py-3 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider min-w-[420px]">Dosya</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Klasör</th>
                     <th className="text-left py-3 px-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şirket</th>
@@ -140,7 +140,7 @@ export default function RecentPolicies({ records = [], formatPrim, mask, loading
                     const prim = r.extraction_status === 'completed' ? getPrimTRY(r) : 0;
                     return (
                       <tr key={r.id} className="hover:bg-muted/40 transition-colors">
-                        <td className="py-2.5 px-5 max-w-[220px]">
+                        <td className="py-2.5 px-5 min-w-[420px]">
                           <div className="flex items-center gap-1.5">
                             <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                             <span className="truncate text-foreground text-xs" title={r.file_name}>{r.file_name || 'Adsız'}</span>

@@ -1,12 +1,12 @@
 // createPolicyRecord: pushPdfV10'dan ayrılan follow-up invocation.
 // Upload tamamlandıktan sonra watcher bu fonksiyonu çağırır → PolicyRecord.create yapar.
-// v3.1: Watcher'ın regex ile çıkardığı alanlar DOĞRULANIR. Şüpheli değer (satır sonu içeren
+// v3.2: Watcher'ın regex ile çıkardığı alanlar DOĞRULANIR. Şüpheli değer (satır sonu içeren
 // isim, yarım plaka, 100 TL altı poliçe primi vb.) silinir ve kayıt 'pending' kalır →
 // LLM sadece eksik alanları tamamlar. Şirket/tür eşleşmesi Türkçe-normalize + kısaltma
 // tablosu (TRF→TRAFİK, AK→AKSİGORTA) ile yapılır → çoğu belge LLM'siz 'completed' olur.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-const FN_VERSION = 'createPolicyRecord-v3.1';
+const FN_VERSION = 'createPolicyRecord-v3.2';
 
 const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
 
@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
   const incomingToken = req.headers.get('x-watcher-token');
 
   if (!secretToken || incomingToken !== secretToken) {
-    return Response.json({ error: 'Unauthorized', version: FN_VERSION }, { status: 401 });
+    return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
@@ -206,7 +206,7 @@ Deno.serve(async (req) => {
     const { file_url, branch_id, branch_name, file_name, folder_path, uploaded_by, extracted_data } = body;
 
     if (!file_url || !branch_id || !file_name) {
-      return Response.json({ error: 'Eksik parametreler: file_url, branch_id, file_name gerekli', version: FN_VERSION }, { status: 400 });
+      return Response.json({ error: 'Eksik parametreler: file_url, branch_id, file_name gerekli' }, { status: 400 });
     }
 
     const dummyReq = new Request(req.url, { headers: req.headers });
@@ -245,7 +245,7 @@ Deno.serve(async (req) => {
           ).catch(() => {});
         }
       }
-      return Response.json({ success: true, skipped: true, message: 'Dosya sistemde zaten mevcut, atlandı.', version: FN_VERSION });
+      return Response.json({ success: true, skipped: true, message: 'Dosya sistemde zaten mevcut, atlandı.', fn_version: FN_VERSION });
     }
 
     // 3) Folder path kısaltma
@@ -256,14 +256,16 @@ Deno.serve(async (req) => {
     }
 
     // 4) Şirket/tür eşleştirme + regex verisini doğrula
+    let company = null;
+    let policyType = null;
     let finalData = {};
     let finalStatus = 'pending';
     let reasons = [];
 
     const hasRegexData = extracted_data && Object.keys(extracted_data).length > 0;
     const [companies, policyTypes] = await Promise.all([getCompaniesCached(base44), getPolicyTypesCached(base44)]);
-    const company = matchCompany(file_name, companies);
-    const policyType = matchPolicyType(file_name, extracted_data?.description, policyTypes);
+    company = matchCompany(file_name, companies);
+    policyType = matchPolicyType(file_name, extracted_data?.description, policyTypes);
 
     if (hasRegexData) {
       const sanitized = sanitizeExtracted(extracted_data, policyType?.name);
@@ -309,9 +311,9 @@ Deno.serve(async (req) => {
       'Policy record create'
     );
 
-    return Response.json({ success: true, record_id: record.id, status: finalStatus, reasons, version: FN_VERSION });
+    return Response.json({ success: true, record_id: record.id, status: finalStatus, reasons, fn_version: FN_VERSION });
   } catch (error) {
     console.error('createPolicyRecord error:', error.message);
-    return Response.json({ error: error.message, version: FN_VERSION }, { status: 500 });
+    return Response.json({ error: error.message }, { status: 500 });
   }
 });

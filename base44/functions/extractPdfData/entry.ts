@@ -190,7 +190,7 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
     detectionPromptPart = `\n\nŞİRKET VE TÜR TESPİTİ:\nŞirketler:\n${companiesList}\nTürler (KISALTMADIR, anlamca en uygunu seç):\n${typesList}\nÖrnek: TRAFİK→TRAFİK, KASKO→KASKO, FERDİ KAZA→FK, ZORUNLU DEPREM→DASK\n- detected_company_id: listeden eşleşen ID\n- detected_policy_type_name: listeden eşleşen tür adı (boş bırakma)`;
   }
 
-  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ÇIKAR:\n\n${fieldList}\n\nKURALLAR:\n- Tarih: YYYY-MM-DD. Para: rakam+nokta (1500.50). Plaka: BÜYÜK harf (34ABC123).\n- YILDIZLI/MASKELİ değerler (örn: İ*******N, 3******6) GEÇERLİDİR → yıldızlarıyla AYNEN ver, ASLA null yapma.\n- Etiket bazen değerden SONRA gelir: ": ENVER DUMAN : N*****R ADI SOYADI ADRES" → ADI SOYADI="ENVER DUMAN".\n- Ad alanına TCK/vergi/adres/telefon KATMA. Komşu alanları karıştırma.\n- Bulamazsan null. Boş→null. Türkçe karakterleri koru.\n- İPTAL/İADE/FESİH/TENZİL/DEVİR/PİRİMSİZ: prim pozitif yazsa bile NEGATİF çıkar. Prim=0 ise Pirimsiz.\n${detectionPromptPart}\n${aiPrompt ? '\nÖZEL TALİMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON${pdfText ? `\n\n--- POLİÇE METNİ ---\n${pdfText}\n--- SON ---` : ''}`;
+  const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ÇIKAR:\n\n${fieldList}\n\nKURALLAR:\n- Tarih: YYYY-MM-DD. Para: rakam+nokta (1500.50). Plaka: BÜYÜK harf (34ABC123).\n- TÜRK SAYI FORMATI: nokta BİNLİK, virgül ONDALIK ayracıdır. "9.861,10" → 9861.10 | "14.940,25" → 14940.25 | "1.500" → 1500. Tutarı ASLA 1000'e bölme (9.861,10 için 9.86 YAZMA).\n- YILDIZLI/MASKELİ değerler (örn: İ*******N, 3******6) GEÇERLİDİR → yıldızlarıyla AYNEN ver, ASLA null yapma.\n- Etiket bazen değerden SONRA gelir: ": ENVER DUMAN : N*****R ADI SOYADI ADRES" → ADI SOYADI="ENVER DUMAN".\n- Ad alanına TCK/vergi/adres/telefon KATMA. Komşu alanları karıştırma.\n- Bulamazsan null. Boş→null. Türkçe karakterleri koru.\n- İPTAL/İADE/FESİH/TENZİL/DEVİR/PİRİMSİZ: prim pozitif yazsa bile NEGATİF çıkar. Prim=0 ise Pirimsiz.\n${detectionPromptPart}\n${aiPrompt ? '\nÖZEL TALİMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON${pdfText ? `\n\n--- POLİÇE METNİ ---\n${pdfText}\n--- SON ---` : ''}`;
 
   // Build comprehensive schema for all fields
   const schemaProps = {};
@@ -274,6 +274,51 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
   }
 
   return { extracted_data: { ...existingData, ...result }, detected_company_id: detectedCompanyId, detected_policy_type_name: detectedPolicyTypeName };
+}
+
+// --- TUTAR AYRIŞTIRMA (TR/US formatı) ---
+// "9.861,10" → 9861.10 | "9,861.10" → 9861.10 | "1.500" → 1500 | "15,46" → 15.46
+function parseAmountSmart(raw) {
+  let s = String(raw ?? '').trim().replace(/\s/g, '');
+  if (!s) return null;
+  const neg = s.startsWith('-');
+  s = s.replace(/^-/, '').replace(/[^0-9.,]/g, '');
+  if (!s) return null;
+  const hasComma = s.includes(',');
+  const hasDot = s.includes('.');
+  if (hasComma && hasDot) {
+    s = s.lastIndexOf(',') > s.lastIndexOf('.')
+      ? s.replace(/\./g, '').replace(',', '.')
+      : s.replace(/,/g, '');
+  } else if (hasComma) {
+    const tail = s.slice(s.lastIndexOf(',') + 1);
+    s = tail.length === 2 ? s.replace(/,/g, '_').replace(/_(?=[^_]*$)/, '.').replace(/_/g, '') : s.replace(/,/g, '');
+  } else if (hasDot) {
+    const tail = s.slice(s.lastIndexOf('.') + 1);
+    s = tail.length === 2 ? s.slice(0, s.lastIndexOf('.')).replace(/\./g, '') + '.' + tail : s.replace(/\./g, '');
+  }
+  const v = parseFloat(s);
+  if (isNaN(v)) return null;
+  return neg ? -v : v;
+}
+
+// PDF metninden BRÜT PRİM tutarını bul (etiket değerden önce ya da sonra olabilir)
+function findPrimInText(text) {
+  const up = String(text || '').toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ğ/g, 'G');
+  const amount = '(-?(?:\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{2})?|\\d+[.,]\\d{2}|\\d{3,}))';
+  const label = '(?:TOPLAM\\s*)?BRUT\\s*PRIM(?:I|\\s*TUTARI)?(?:\\s*\\((?:TL|TRY)\\))?';
+  for (const pattern of [
+    new RegExp('TOPLAM\\s*BRUT\\s*PRIM[^0-9\\-]{0,20}' + amount),
+    new RegExp(label + '[^0-9\\-]{0,20}' + amount),
+    new RegExp(amount + '[^0-9A-Z]{0,10}' + label),
+  ]) {
+    const m = up.match(pattern);
+    if (m) {
+      const v = parseAmountSmart(m[1]);
+      if (v != null) return v;
+    }
+  }
+  return null;
 }
 
 // --- 3. ŞİRKET VE TÜR TESPİTİ (LLM) ---
@@ -488,6 +533,34 @@ Deno.serve(async (req) => {
         const afSig = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
         if (!afSig.includes('adi_soyadi')) afSig.push('adi_soyadi');
         extractedData._auto_filled = afSig;
+      }
+    }
+
+    // PRİM DOĞRULAMA: LLM Türk sayı formatını bazen yanlış okuyor ("9.861,10" → 9.86).
+    // PDF metninde BRÜT PRİM tutarı bulunuyorsa onu esas al.
+    if (pdfText) {
+      const textPrim = findPrimInText(pdfText);
+      const llmPrim = parseAmountSmart(extractedData.brüt_prim);
+      if (textPrim != null && Math.abs(textPrim) >= 1) {
+        const mismatch = llmPrim == null || Math.abs(Math.abs(llmPrim) - Math.abs(textPrim)) > 0.05;
+        if (mismatch) {
+          console.log(`Prim düzeltildi: LLM=${llmPrim} → PDF metni=${textPrim}`);
+          // İşareti (negatif/pozitif) LLM'in kararına bırak — iptal/iade mantığı sonra çalışıyor
+          extractedData.brüt_prim = (llmPrim != null && llmPrim < 0) ? -Math.abs(textPrim) : Math.abs(textPrim);
+        }
+      }
+    }
+
+    // BELGE TÜRÜ DOĞRULAMA: PDF'de "ZEYİL NO: 0" yazıyorsa belge zeyil değil, poliçedir.
+    if (pdfText) {
+      const upText = String(pdfText).toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
+      const isZeyilNoZero = /ZEYIL\s*NO[^0-9\-]{0,15}0(?![0-9])/.test(upText);
+      const hasCancelWord = /\b(IPTAL|IADE|FESIH|TENZIL|ZEYILNAME)\b/.test(upText);
+      if (isZeyilNoZero && !hasCancelWord) {
+        extractedData.police_zeyil_adi = 'Poliçe';
+        extractedData.document_type = 'Poliçe';
+        extractedData.zeyil_no = null;
+        extractedData.zeyil_type = null;
       }
     }
 

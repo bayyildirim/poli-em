@@ -311,6 +311,10 @@ function findPrimInText(text) {
     new RegExp('TOPLAM\\s*BRUT\\s*PRIM[^0-9\\-]{0,20}' + amount),
     new RegExp(label + '[^0-9\\-]{0,20}' + amount),
     new RegExp(amount + '[^0-9A-Z]{0,10}' + label),
+    // Bazı şirketler (Aksigorta vb.) brüt primi "Ödenecek Prim" / "Toplam Prim" olarak yazar
+    new RegExp('ODENECEK\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
+    new RegExp('TOPLAM\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
+    new RegExp('GENEL\\s*TOPLAM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
   ]) {
     const m = up.match(pattern);
     if (m) {
@@ -543,6 +547,39 @@ function applyCustomPatterns(text, patterns, companyId, policyTypeName) {
   return out;
 }
 
+// TABLO DÜZENİ: Bazı şirketler (Koru, Aksigorta vb.) etiketleri tek satırda,
+// değerleri bir alt satırda verir:
+//   "Poliçe No Yenileme No Zeyil No Branş Tanzim Tarihi Başlangıç Tarihi Bitiş Tarihi Süre
+//    347212036 - - 344 16.09.2026 20.09.2026 20.09.2027 365"
+// Etiketlerin sırasını okuyup, başlıktan sonra gelen tarihleri aynı sırayla eşler.
+const DATE_RE = /\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/g;
+function parseHeaderRowDates(text) {
+  const out = {};
+  const header = text.match(/((?:(?:Tanzim|Düzenleme|Ba[şs]lang[ıi][çc]|Biti[şs])\s*Tarihi\s*){2,3})/i);
+  if (!header) return out;
+  const labels = [...header[1].matchAll(/(Tanzim|Düzenleme|Ba[şs]lang[ıi][çc]|Biti[şs])/gi)].map(m => foldTr(m[1]));
+  const after = text.slice(header.index + header[0].length, header.index + header[0].length + 250);
+  const dates = after.match(DATE_RE) || [];
+  if (dates.length < labels.length) return out;
+  labels.forEach((l, i) => {
+    const iso = toIsoDate(dates[i]);
+    if (!iso) return;
+    if (l === 'TANZIM' || l === 'DUZENLEME') out.tanzim_tarihi = iso;
+    else if (l.startsWith('BASLANGI')) out.baslangic_tarihi = iso;
+  });
+  return out;
+}
+
+// Poliçe no: etiketten sonra (tablo düzeninde 200 karaktere kadar) harf önekli
+// numaraları da yakalar (örn. "T-470592473-0-0"). En az 6 ardışık rakam şartı
+// acente no (16152) ve tarihleri (16.09.2026) eler.
+function parseHeaderRowPoliceNo(text) {
+  const m = text.match(/Poli[çc]e\s*(?:No|Numaras[ıi])([\s\S]{0,200})/i);
+  if (!m) return null;
+  const tok = m[1].match(/(?:^|\s)([A-Z]{0,2}-?\d{6,}(?:[-\/]\d+)*)(?=\s|$)/);
+  return tok ? tok[1] : null;
+}
+
 function regexExtractFields(text, fileName, companies, policyTypes) {
   const out = {};
   if (!text) return out;
@@ -551,14 +588,15 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const policeNo = grab(text, [
     /Poli[çc]e\s*(?:No|Numaras[ıi])[^0-9]{0,20}(\d[\d/\-]{5,})/i,
     /(?:Yenileme|Ürün)\s*No[^0-9]{0,20}(\d[\d/\-]{5,})/i,
-  ]);
+  ]) || parseHeaderRowPoliceNo(text);
   if (policeNo) out.police_no = policeNo;
   const dask = grab(text, [/DASK\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i]);
   if (dask) out.dask_police_no = dask;
 
-  const tanzim = toIsoDate(grab(text, [/(?:Tanzim|Düzenleme|Tanzım)\s*Tarihi[^0-9]{0,20}([\d./-]{8,10})/i]));
+  const headerDates = parseHeaderRowDates(text);
+  const tanzim = headerDates.tanzim_tarihi || toIsoDate(grab(text, [/(?:Tanzim|Düzenleme|Tanzım)\s*Tarihi[^0-9]{0,20}([\d./-]{8,10})/i]));
   if (tanzim) out.tanzim_tarihi = tanzim;
-  const baslangic = toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,20}([\d./-]{8,10})/i]));
+  const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,20}([\d./-]{8,10})/i]));
   if (baslangic) out.baslangic_tarihi = baslangic;
 
   const name = regexInsuredName(text, fileName, companies, policyTypes);
@@ -586,7 +624,12 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
   const zeyilNo = grab(text, [/(?:Zeyil|Ek\s*Belge)\s*No[^0-9]{0,15}(\d{1,3})/i]);
   const zeyilNoNum = zeyilNo != null ? parseInt(zeyilNo, 10) : null;
-  const hasZeyilWord = /\b(ZEYIL|ZEYILNAME|IPTAL|IADE|FESIH|TENZIL)\b/.test(up);
+  // "Zeyil No" sütun başlığı ve standart şartlardaki "fesih/iptal" maddeleri zeyil
+  // sayılmaz. Yalnızca dosya adı ya da belgenin başlık bölgesinde (ilk 1500 karakter)
+  // "ZEYİLNAME" / tek başına "ZEYİL" geçiyorsa zeyil kabul edilir.
+  const upFile = foldTr(fileName);
+  const hasZeyilWord = /\b(ZEYIL|ZEYL|ZEYILNAME|IPTAL|IADE|FESIH|TENZIL)\b/.test(upFile) ||
+    /\bZEYILNAME\b|\bZEYIL\b(?!\s*NO)/.test(up.slice(0, 1500));
   if (zeyilNoNum != null && zeyilNoNum > 0) {
     out.zeyil_no = zeyilNoNum;
     out.police_zeyil_adi = 'Zeyil';
@@ -601,7 +644,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v4.0-regex-default';
+const FN_VERSION = 'extractPdfData-v4.1-header-row';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);

@@ -552,20 +552,22 @@ function applyCustomPatterns(text, patterns, companyId, policyTypeName) {
 //   "Poliçe No Yenileme No Zeyil No Branş Tanzim Tarihi Başlangıç Tarihi Bitiş Tarihi Süre
 //    347212036 - - 344 16.09.2026 20.09.2026 20.09.2027 365"
 // Etiketlerin sırasını okuyup, başlıktan sonra gelen tarihleri aynı sırayla eşler.
+// NOT: Türkçe büyük harfler (İ, Ş, I) JS'in /i bayrağıyla eşleşmez; bu yüzden
+// bu iki yardımcı, foldTr ile ASCII'ye katlanmış BÜYÜK harfli metin (up) üzerinde çalışır.
 const DATE_RE = /\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/g;
-function parseHeaderRowDates(text) {
+function parseHeaderRowDates(up) {
   const out = {};
-  const header = text.match(/((?:(?:Tanzim|Düzenleme|Ba[şs]lang[ıi][çc]|Biti[şs])\s*Tarihi\s*){2,3})/i);
+  const header = up.match(/((?:(?:TANZIM|DUZENLEME|BASLANGIC|BITIS)\s*TARIHI\s*){2,3})/);
   if (!header) return out;
-  const labels = [...header[1].matchAll(/(Tanzim|Düzenleme|Ba[şs]lang[ıi][çc]|Biti[şs])/gi)].map(m => foldTr(m[1]));
-  const after = text.slice(header.index + header[0].length, header.index + header[0].length + 250);
+  const labels = [...header[1].matchAll(/(TANZIM|DUZENLEME|BASLANGIC|BITIS)/g)].map(m => m[1]);
+  const after = up.slice(header.index + header[0].length, header.index + header[0].length + 250);
   const dates = after.match(DATE_RE) || [];
   if (dates.length < labels.length) return out;
   labels.forEach((l, i) => {
     const iso = toIsoDate(dates[i]);
     if (!iso) return;
     if (l === 'TANZIM' || l === 'DUZENLEME') out.tanzim_tarihi = iso;
-    else if (l.startsWith('BASLANGI')) out.baslangic_tarihi = iso;
+    else if (l === 'BASLANGIC') out.baslangic_tarihi = iso;
   });
   return out;
 }
@@ -573,8 +575,8 @@ function parseHeaderRowDates(text) {
 // Poliçe no: etiketten sonra (tablo düzeninde 200 karaktere kadar) harf önekli
 // numaraları da yakalar (örn. "T-470592473-0-0"). En az 6 ardışık rakam şartı
 // acente no (16152) ve tarihleri (16.09.2026) eler.
-function parseHeaderRowPoliceNo(text) {
-  const m = text.match(/Poli[çc]e\s*(?:No|Numaras[ıi])([\s\S]{0,200})/i);
+function parseHeaderRowPoliceNo(up) {
+  const m = up.match(/POLICE\s*(?:NO|NUMARASI)([\s\S]{0,200})/);
   if (!m) return null;
   const tok = m[1].match(/(?:^|\s)([A-Z]{0,2}-?\d{6,}(?:[-\/]\d+)*)(?=\s|$)/);
   return tok ? tok[1] : null;
@@ -585,18 +587,23 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   if (!text) return out;
   const up = foldTr(text);
 
-  const policeNo = grab(text, [
+  // "Önceki/Eski Poliçe No" (bir önceki dönemin numarası) yakalanmasın
+  const textNoPrev = text.replace(/(?:Önceki|Onceki|ONCEKI|ÖNCEKİ|Eski|ESKİ|ESKI)\s+Poli[çc]e\s*(?:No|Numaras[ıi])/gi, 'ONCEKI_NO');
+  const upNoPrev = up.replace(/(?:ONCEKI|ESKI)\s+POLICE\s*(?:NO|NUMARASI)/g, 'ONCEKI_NO');
+  const policeNo = grab(textNoPrev, [
     /Poli[çc]e\s*(?:No|Numaras[ıi])[^0-9]{0,20}(\d[\d/\-]{5,})/i,
     /(?:Yenileme|Ürün)\s*No[^0-9]{0,20}(\d[\d/\-]{5,})/i,
-  ]) || parseHeaderRowPoliceNo(text);
+  ]) || parseHeaderRowPoliceNo(upNoPrev);
   if (policeNo) out.police_no = policeNo;
   const dask = grab(text, [/DASK\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i]);
   if (dask) out.dask_police_no = dask;
 
-  const headerDates = parseHeaderRowDates(text);
-  const tanzim = headerDates.tanzim_tarihi || toIsoDate(grab(text, [/(?:Tanzim|Düzenleme|Tanzım)\s*Tarihi[^0-9]{0,20}([\d./-]{8,10})/i]));
+  const headerDates = parseHeaderRowDates(up);
+  const tanzim = headerDates.tanzim_tarihi || toIsoDate(grab(text, [/(?:Tanzim|Düzenleme|Tanzım)\s*Tarihi[^0-9]{0,20}([\d./-]{8,10})/i]))
+    || toIsoDate(grab(up, [/(?:TANZIM|DUZENLEME)\s*TARIHI[^0-9]{0,20}([\d./-]{8,10})/]));
   if (tanzim) out.tanzim_tarihi = tanzim;
-  const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,20}([\d./-]{8,10})/i]));
+  const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,20}([\d./-]{8,10})/i]))
+    || toIsoDate(grab(up, [/BASLANGIC\s*(?:TARIHI)?[^0-9]{0,20}([\d./-]{8,10})/]));
   if (baslangic) out.baslangic_tarihi = baslangic;
 
   const name = regexInsuredName(text, fileName, companies, policyTypes);
@@ -644,7 +651,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v4.1-header-row';
+const FN_VERSION = 'extractPdfData-v4.2-header-row';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);

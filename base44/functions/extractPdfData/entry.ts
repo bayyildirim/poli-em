@@ -566,12 +566,19 @@ function parseHeaderRowDates(up) {
   const after = up.slice(header.index + header[0].length, header.index + header[0].length + 250);
   const dates = after.match(DATE_RE) || [];
   if (dates.length < labels.length) return out;
+  let bitis = null;
   labels.forEach((l, i) => {
     const iso = toIsoDate(dates[i]);
     if (!iso) return;
     if (l === 'TANZIM' || l === 'DUZENLEME') out.tanzim_tarihi = iso;
     else if (l === 'BASLANGIC') out.baslangic_tarihi = iso;
+    else if (l === 'BITIS') bitis = iso;
   });
+  // Bazı şirketler (Neova vb.) değerleri etiket sırasının TERSİNE yazar.
+  // Tanzim tarihi bitiş tarihinden sonra olamaz → ters ise takas et.
+  if (out.tanzim_tarihi && bitis && out.tanzim_tarihi > bitis) {
+    out.tanzim_tarihi = bitis;
+  }
   return out;
 }
 
@@ -649,6 +656,12 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     .filter(l => l.length >= 10 && l.length <= 120 && !BAD_DESC.test(l))
     .filter(l => /(SİGORTA|SIGORTA|POLİÇE|POLICE|ZEYİLNAME|ZEYILNAME|SORUMLULUK)/i.test(l));
   if (descCandidates.length) out.description = decodeHtmlEntities(descCandidates[0]);
+  // Metin tek satır halinde geldiyse (satır sonu yok): belge başlığı metnin en başındadır
+  if (isEmptyVal(out.description)) {
+    const title = String(text).slice(0, 200)
+      .match(/^([A-ZÇĞİÖŞÜ0-9\s]{10,120}(?:ZEYİLNAMESİ|ZEYİLNAME|POLİÇESİ|SİGORTASI|POLİÇE|SORUMLULUK))/);
+    if (title) out.description = decodeHtmlEntities(title[1].replace(/\s{2,}/g, ' ').trim());
+  }
 
   const zeyilNo = grab(text, [/(?:Zeyil|Ek\s*Belge)\s*No[^0-9]{0,15}(\d{1,3})/i]);
   const zeyilNoNum = zeyilNo != null ? parseInt(zeyilNo, 10) : null;

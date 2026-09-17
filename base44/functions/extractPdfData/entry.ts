@@ -315,6 +315,9 @@ function findPrimInText(text) {
     new RegExp('ODENECEK\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('TOPLAM\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('GENEL\\s*TOPLAM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
+    // Katılım (tekafül) şirketleri primi "BRÜT KATKI PRİMİ" olarak yazar
+    new RegExp('BRUT\\s*KATKI\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
+    new RegExp(amount + '[^0-9A-Z]{0,10}BRUT\\s*KATKI\\s*PRIMI'),
   ]) {
     const m = up.match(pattern);
     if (m) {
@@ -572,6 +575,18 @@ function parseHeaderRowDates(up) {
   return out;
 }
 
+// TERS DÜZEN: Bazı şirketler (Neova vb.) değeri etiketten ÖNCE yazar:
+//   "Tanzim TarihiBitiş Tarihi 12/09/2027 14/09/2026"
+// İki tarih arasından tanzim daima daha erken olandır.
+function parseReversedTanzim(up) {
+  const m = up.match(/TANZIM\s*TARIHI\s*BITIS\s*TARIHI\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/);
+  if (!m) return null;
+  const a = toIsoDate(m[1]);
+  const b = toIsoDate(m[2]);
+  if (!a || !b) return null;
+  return a < b ? a : b;
+}
+
 // Poliçe no: etiketten sonra (tablo düzeninde 200 karaktere kadar) harf önekli
 // numaraları da yakalar (örn. "T-470592473-0-0"). En az 6 ardışık rakam şartı
 // acente no (16152) ve tarihleri (16.09.2026) eler.
@@ -593,13 +608,16 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const policeNo = grab(textNoPrev, [
     /Poli[çc]e\s*(?:No|Numaras[ıi])[^0-9]{0,20}(\d[\d/\-]{5,})/i,
     /(?:Yenileme|Ürün)\s*No[^0-9]{0,20}(\d[\d/\-]{5,})/i,
-  ]) || parseHeaderRowPoliceNo(upNoPrev);
+  ]) || parseHeaderRowPoliceNo(upNoPrev)
+    // Ters düzen: "541937775Poliçe No"
+    || (textNoPrev.match(/(\d{6,})\s*Poli[çc]e\s*No/) || [])[1];
   if (policeNo) out.police_no = policeNo;
   const dask = grab(text, [/DASK\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i]);
   if (dask) out.dask_police_no = dask;
 
   const headerDates = parseHeaderRowDates(up);
-  const tanzim = headerDates.tanzim_tarihi || toIsoDate(grab(text, [/(?:Tanzim|Düzenleme|Tanzım)\s*Tarihi[^0-9]{0,20}([\d./-]{8,10})/i]))
+  const tanzim = headerDates.tanzim_tarihi || parseReversedTanzim(up)
+    || toIsoDate(grab(text, [/(?:Tanzim|Düzenleme|Tanzım)\s*Tarihi[^0-9]{0,20}([\d./-]{8,10})/i]))
     || toIsoDate(grab(up, [/(?:TANZIM|DUZENLEME)\s*TARIHI[^0-9]{0,20}([\d./-]{8,10})/]));
   if (tanzim) out.tanzim_tarihi = tanzim;
   const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,20}([\d./-]{8,10})/i]))
@@ -624,10 +642,13 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   out.para_birimi = cur;
   if (cur === 'TRY') out.kur = 1;
 
-  const desc = grab(text, [
-    /^([^\n]{10,120}(?:SİGORTA|SIGORTA|POLİÇE|POLICE|SİGORTASI)[^\n]{0,60})$/im,
-  ]);
-  if (desc) out.description = decodeHtmlEntities(desc.replace(/\s{2,}/g, ' ').trim());
+  // Açıklama: belge başlığı. "Sigorta Şirketi Ünvanı ..." / adres satırları başlık değildir.
+  const BAD_DESC = /(ÜNVAN|UNVAN|ADRES|ACENTE|TCK|VERG[İI]|LEVHA|GSM|TEL)/i;
+  const descCandidates = String(text).split('\n')
+    .map(l => l.replace(/\s{2,}/g, ' ').trim())
+    .filter(l => l.length >= 10 && l.length <= 120 && !BAD_DESC.test(l))
+    .filter(l => /(SİGORTA|SIGORTA|POLİÇE|POLICE|ZEYİLNAME|ZEYILNAME|SORUMLULUK)/i.test(l));
+  if (descCandidates.length) out.description = decodeHtmlEntities(descCandidates[0]);
 
   const zeyilNo = grab(text, [/(?:Zeyil|Ek\s*Belge)\s*No[^0-9]{0,15}(\d{1,3})/i]);
   const zeyilNoNum = zeyilNo != null ? parseInt(zeyilNo, 10) : null;
@@ -741,7 +762,14 @@ Deno.serve(async (req) => {
       }
       extractionResult = { extracted_data: merged };
       if (needsDetection) {
-        extractionResult.detected_company_id = matchCompanyByName(record.file_name, allCompanies)?.id || null;
+        // Dosya adında şirket yoksa PDF metnindeki "Sigorta Şirketi Ünvanı ..." bölümünden bul
+        const companyFromText = () => {
+          const head = String(pdfText || '').slice(0, 4000);
+          const m = head.match(/Sigorta\s*[ŞS]irketi\s*[ÜU]nvan[ıi]\s*([^\n]{3,60})/i);
+          return matchCompanyByName(m?.[1] || head, allCompanies);
+        };
+        extractionResult.detected_company_id =
+          (matchCompanyByName(record.file_name, allCompanies) || companyFromText())?.id || null;
         extractionResult.detected_policy_type_name = matchTypeByName(record.file_name, merged.description, allTypes)?.name || null;
       }
       console.log(`[REGEX-MODE] ${record.file_name} → ${Object.keys(regexData).length} alan (LLM çağrılmadı)`);

@@ -699,7 +699,8 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     if (pick) out.description = decodeHtmlEntities(pick);
   }
 
-  const zeyilNo = grab(text, [/(?:Zeyil|Ek\s*Belge)\s*No[^0-9]{0,15}(\d{1,3})/i]);
+  const zeyilNo = grab(text, [/(?:Zeyil|Ek\s*Belge)\s*No[^0-9]{0,15}(\d{1,3})/i])
+    ?? grab(up, [/(?:ZEYIL|EK\s*BELGE)\s*NO[^0-9]{0,15}(\d{1,3})/]);
   const zeyilNoNum = zeyilNo != null ? parseInt(zeyilNo, 10) : null;
   // "Zeyil No" sütun başlığı ve standart şartlardaki "fesih/iptal" maddeleri zeyil
   // sayılmaz. Yalnızca dosya adı ya da belgenin başlık bölgesinde (ilk 1500 karakter)
@@ -710,6 +711,10 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   if (zeyilNoNum != null && zeyilNoNum > 0) {
     out.zeyil_no = zeyilNoNum;
     out.police_zeyil_adi = 'Zeyil';
+  } else if (zeyilNoNum === 0) {
+    // "Ek Belge No: 0" → belge poliçedir, zeyil no 0 olarak yazılır
+    out.zeyil_no = 0;
+    out.police_zeyil_adi = 'Poliçe';
   } else if (hasZeyilWord && (zeyilNoNum == null)) {
     out.police_zeyil_adi = 'Zeyil';
   } else {

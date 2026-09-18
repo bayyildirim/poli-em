@@ -727,6 +727,18 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   if (title && !BAD_DESC.test(title[1])) {
     out.description = decodeHtmlEntities(title[1].replace(/\s{2,}/g, ' ').trim());
   }
+  // Başlık metnin başında değilse tüm metinde ara: TITLE_END ile biten en uzun
+  // büyük harfli blok. (Hepiyi vb.'de başlık sayfa ortasında, "Brüt Prim" satırından
+  // sonra gelir.)
+  if (isEmptyVal(out.description)) {
+    const fullText = String(text).replace(/\s+/g, ' ');
+    const titleRe = new RegExp(`([A-ZÇĞİÖŞÜ0-9\\s\\-/().]{10,150}${TITLE_END})(?=\\s|$)`, 'g');
+    const matches = [...fullText.matchAll(titleRe)].filter(m => !BAD_DESC.test(m[1]));
+    if (matches.length > 0) {
+      const longest = matches.reduce((a, b) => a[1].length >= b[1].length ? a : b);
+      out.description = decodeHtmlEntities(longest[1].replace(/\s{2,}/g, ' ').trim());
+    }
+  }
   if (isEmptyVal(out.description)) {
     const descCandidates = String(text).split('\n')
       .map(l => l.replace(/\s{2,}/g, ' ').trim())

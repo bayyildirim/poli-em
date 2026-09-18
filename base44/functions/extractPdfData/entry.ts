@@ -794,9 +794,13 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   if (reversedRow.baslangic_tarihi) out.baslangic_tarihi = reversedRow.baslangic_tarihi;
   if (reversedRow.police_no) {
     out.police_no = reversedRow.police_no;
-    if (reversedRow.zeyil_no === 0 && !hasZeyilWord) {
-      out.zeyil_no = 0;
-      out.police_zeyil_adi = 'Poliçe';
+    if (reversedRow.zeyil_no != null) {
+      out.zeyil_no = reversedRow.zeyil_no;
+      if (reversedRow.zeyil_no === 0 && !hasZeyilWord) {
+        out.police_zeyil_adi = 'Poliçe';
+      } else if (reversedRow.zeyil_no > 0) {
+        out.police_zeyil_adi = 'Zeyil';
+      }
     }
   }
 

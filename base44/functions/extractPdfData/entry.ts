@@ -276,6 +276,24 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
   return { extracted_data: { ...existingData, ...result }, detected_company_id: detectedCompanyId, detected_policy_type_name: detectedPolicyTypeName };
 }
 
+// --- GÜNÜN DÖVİZ KURU (kredisiz) ---
+// frankfurter.app açık/ücretsiz API'den güncel kuru çeker (1 döviz = ? TRY).
+// LLM kullanılmaz — kredi maliyeti yok.
+async function fetchCurrentRate(currency) {
+  const cur = String(currency || '').toUpperCase();
+  if (!cur || ['TRY', 'TL', '₺', ''].includes(cur)) return null;
+  try {
+    const res = await fetch(`https://api.frankfurter.app/latest?from=TRY&to=${cur}`);
+    if (!res.ok) return null;
+    const json = await res.json();
+    const r = json?.rates?.[cur];
+    if (r > 0) return Math.round((1 / r) * 100) / 100;
+  } catch (e) {
+    console.log('Kur alınamadı:', e?.message);
+  }
+  return null;
+}
+
 // --- TUTAR AYRIŞTIRMA (TR/US formatı) ---
 // "9.861,10" → 9861.10 | "9,861.10" → 9861.10 | "1.500" → 1500 | "15,46" → 15.46
 function parseAmountSmart(raw) {
@@ -983,6 +1001,28 @@ Deno.serve(async (req) => {
           console.log(`Prim düzeltildi: LLM=${llmPrim} → PDF metni=${textPrim}`);
           // İşareti (negatif/pozitif) LLM'in kararına bırak — iptal/iade mantığı sonra çalışıyor
           extractedData.brüt_prim = (llmPrim != null && llmPrim < 0) ? -Math.abs(textPrim) : Math.abs(textPrim);
+        }
+      }
+    }
+
+    // DÖVİZLİ PRİM → GÜNÜN KURU: Para birimi döviz ise günün kuru çekilir ve kur
+    // alanına yazılır. brüt_prim orijinal dövizde kalır; tüm görüntüleme/raporlar
+    // prim × kur ile TL gösterir (formatValue ve getPrimTRY bu çarpımı yapar).
+    {
+      const primCurrency = String(extractedData.para_birimi || '').toUpperCase();
+      if (['EUR', 'USD', 'GBP'].includes(primCurrency)) {
+        const existingKur = extractedData.kur;
+        const hasValidKur = typeof existingKur === 'number' && existingKur > 1;
+        if (!hasValidKur) {
+          const rate = await fetchCurrentRate(primCurrency);
+          if (rate && rate > 1) {
+            extractedData.kur = rate;
+            extractedData.kur_source = 'live';
+            const af = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
+            if (!af.includes('kur')) af.push('kur');
+            extractedData._auto_filled = af;
+            console.log(`[CURRENCY] ${primCurrency} kuru ayarlandı: ${rate} TRY`);
+          }
         }
       }
     }

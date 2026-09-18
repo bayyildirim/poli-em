@@ -634,10 +634,33 @@ function parseHeaderRowPoliceNo(up) {
   return tok ? tok[1] : null;
 }
 
+// TERS SIRALI TABLO (Hepiyi vb.): etiketler ve değerler sağdan sola yazılır:
+//  "GünBitiş TarihiBaşlama TarihiTanzim TarihiZeyil NoPoliçe NoAcente NoMüşteri No.
+//   365 18/09/2027 18/09/2026 18/09/2026 0301000326525700401378124826923"
+// Rakam bloğu: zeyil no + poliçe no + acente no (6) + müşteri no (9)
+function parseReversedInfoRow(up) {
+  const m = up.match(/GUN\s*BITIS\s*TARIHI\s*BASLAMA\s*TARIHI\s*TANZIM\s*TARIHI\s*ZEYIL\s*NO\s*POLICE\s*NO\s*ACENTE\s*NO\s*MUSTERI\s*NO\.?\s*(\d{1,4})\s*(\d{2}[./]\d{2}[./]\d{4})\s*(\d{2}[./]\d{2}[./]\d{4})\s*(\d{2}[./]\d{2}[./]\d{4})\s*(\d{20,})/);
+  if (!m) return {};
+  const out = {
+    baslangic_tarihi: toIsoDate(m[3]),
+    tanzim_tarihi: toIsoDate(m[4]),
+  };
+  const blob = m[5];
+  const core = blob.slice(0, blob.length - 15);
+  const police = core.replace(/^0+/, '');
+  const zeyilDigits = core.length - police.length;
+  if (police.length >= 10) {
+    out.police_no = police;
+    out.zeyil_no = zeyilDigits > 0 ? 0 : null;
+  }
+  return out;
+}
+
 function regexExtractFields(text, fileName, companies, policyTypes) {
   const out = {};
   if (!text) return out;
   const up = foldTr(text);
+  const reversedRow = parseReversedInfoRow(up);
 
   // "Önceki/Eski Poliçe No" (bir önceki dönemin numarası) yakalanmasın
   // DASK belgelerinde "DASK Poliçe No" ayrı bir alandır; şirket poliçe no ile karışmasın
@@ -735,6 +758,17 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     out.police_zeyil_adi = 'Zeyil';
   } else {
     out.police_zeyil_adi = 'Poliçe';
+  }
+
+  // Ters sıralı tablo değerleri en güvenilir kaynaktır → varsa üzerine yaz
+  if (reversedRow.tanzim_tarihi) out.tanzim_tarihi = reversedRow.tanzim_tarihi;
+  if (reversedRow.baslangic_tarihi) out.baslangic_tarihi = reversedRow.baslangic_tarihi;
+  if (reversedRow.police_no) {
+    out.police_no = reversedRow.police_no;
+    if (reversedRow.zeyil_no === 0 && !hasZeyilWord) {
+      out.zeyil_no = 0;
+      out.police_zeyil_adi = 'Poliçe';
+    }
   }
 
   return out;

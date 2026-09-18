@@ -634,24 +634,39 @@ function parseHeaderRowPoliceNo(up) {
   return tok ? tok[1] : null;
 }
 
-// TERS SIRALI TABLO (Hepiyi vb.): etiketler ve değerler sağdan sola yazılır:
-//  "GünBitiş TarihiBaşlama TarihiTanzim TarihiZeyil NoPoliçe NoAcente NoMüşteri No.
-//   365 18/09/2027 18/09/2026 18/09/2026 0301000326525700401378124826923"
-// Rakam bloğu: zeyil no + poliçe no + acente no (6) + müşteri no (9)
+// HEPİYİ TABLO DÜZENİ: Etiketler tek satırda birleşik, değerler ya etiketlerden
+// SONRA ya da ÖNCE gelir. İki düzeni de destekle:
+//   Düzen 1 (etiket önce): "GünBitiş...Müşteri No. 365 18/09/2027 18/09/2026 18/09/2026 0301000326525700401378124826923"
+//   Düzen 2 (değer önce): "60 16/11/2026 17/09/2026 17/09/2026 030100032621463240137870103365 GünBitiş...Müşteri No"
+// Rakam bloğu: zeyil no (1 hane) + poliçe no (15 hane) + acente no (6) + müşteri no (8-9)
 function parseReversedInfoRow(up) {
-  const m = up.match(/GUN\s*BITIS\s*TARIHI\s*BASLAMA\s*TARIHI\s*TANZIM\s*TARIHI\s*ZEYIL\s*NO\s*POLICE\s*NO\s*ACENTE\s*NO\s*MUSTERI\s*NO\.?\s*(\d{1,4})\s*(\d{2}[./]\d{2}[./]\d{4})\s*(\d{2}[./]\d{2}[./]\d{4})\s*(\d{2}[./]\d{2}[./]\d{4})\s*(\d{20,})/);
+  const labelSeq = 'GUN\\s*BITIS\\s*TARIHI\\s*BASLAMA\\s*TARIHI\\s*TANZIM\\s*TARIHI\\s*ZEYIL\\s*NO\\s*POLICE\\s*NO\\s*ACENTE\\s*NO\\s*MUSTERI\\s*NO';
+  // Düzen 1: etiketler önce, değerler sonra
+  const m1 = up.match(new RegExp(labelSeq + '\\.?\\s*(\\d{1,3})\\s*(\\d{2}[./]\\d{2}[./]\\d{4})\\s*(\\d{2}[./]\\d{2}[./]\\d{4})\\s*(\\d{2}[./]\\d{2}[./]\\d{4})\\s*(\\d{20,})'));
+  // Düzen 2: değerler önce, etiketler sonra
+  const m2 = up.match(new RegExp('(\\d{1,3})\\s*(\\d{2}[./]\\d{2}[./]\\d{4})\\s*(\\d{2}[./]\\d{2}[./]\\d{4})\\s*(\\d{2}[./]\\d{2}[./]\\d{4})\\s*(\\d{20,})\\s*' + labelSeq));
+  const m = m1 || m2;
   if (!m) return {};
   const out = {
     baslangic_tarihi: toIsoDate(m[3]),
     tanzim_tarihi: toIsoDate(m[4]),
   };
   const blob = m[5];
-  const core = blob.slice(0, blob.length - 15);
-  const police = core.replace(/^0+/, '');
-  const zeyilDigits = core.length - police.length;
-  if (police.length >= 10) {
-    out.police_no = police;
-    out.zeyil_no = zeyilDigits > 0 ? 0 : null;
+  // Müşteri no 8-9 hane olabilir; poliçe no 15 hane hedeflenir.
+  // trailing = acente(6) + müşteri(8-9) = 14-15. 15 dene, poliçe 15 değilse 14 dene.
+  let best = null;
+  for (const trailing of [15, 14, 16, 13]) {
+    if (blob.length <= trailing) continue;
+    const core = blob.slice(0, blob.length - trailing);
+    if (core.length < 2) continue;
+    const zeyilDigit = parseInt(core[0], 10);
+    const police = core.slice(1).replace(/^0+/, '') || '0';
+    if (police.length < 10) continue;
+    if (!best || police.length === 15) { best = { police, zeyilDigit }; if (police.length === 15) break; }
+  }
+  if (best && best.police.length >= 10) {
+    out.police_no = best.police;
+    out.zeyil_no = best.zeyilDigit;
   }
   return out;
 }

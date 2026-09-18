@@ -804,9 +804,20 @@ Deno.serve(async (req) => {
       const customPatterns = await base44.asServiceRole.entities.ExtractionPattern.filter({ is_active: true }, 'priority', 200).catch(() => []);
       const patternData = applyCustomPatterns(pdfText, customPatterns, companyId, policyTypeName);
       const regexData = { ...regexExtractFields(pdfText, record.file_name, allCompanies, allTypes), ...patternData };
+      // force_extract (UI "Kredisiz Çıkar" butonu): elle girilenler hariç tüm alanları
+      // yeniden yaz — aksi halde eski/yanlış değerler korunur ve buton işe yaramaz.
+      const manualKeys = new Set(Array.isArray(existingData._manual_fields) ? existingData._manual_fields : []);
       const merged = { ...existingData };
       for (const [k, v] of Object.entries(regexData)) {
-        if (isEmptyVal(merged[k])) merged[k] = v;
+        if (manualKeys.has(k)) continue;
+        if (force_extract || isEmptyVal(merged[k])) merged[k] = v;
+      }
+      if (force_extract) {
+        delete merged._auto_filled;
+        // Regex'in bulamadığı, elle girilmemiş eski değerler de temizlenir (bayat veri kalmasın)
+        for (const f of STANDARD_EXTRACTION_FIELDS) {
+          if (!manualKeys.has(f.key) && !(f.key in regexData)) merged[f.key] = null;
+        }
       }
       extractionResult = { extracted_data: merged };
       if (needsDetection) {

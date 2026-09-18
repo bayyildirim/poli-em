@@ -656,7 +656,8 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     || toIsoDate(grab(up, [/(?:TANZIM|DUZENLEME)\s*TARIHI[^0-9]{0,20}([\d./-]{8,10})/]));
   if (tanzim) out.tanzim_tarihi = tanzim;
   const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,20}([\d./-]{8,10})/i]))
-    || toIsoDate(grab(up, [/BASLANGIC\s*(?:TARIHI)?[^0-9]{0,20}([\d./-]{8,10})/]));
+    // Neova vb. "Başlama Tarihi" yazar
+    || toIsoDate(grab(up, [/BASLANGIC\s*(?:TARIHI)?[^0-9]{0,20}([\d./-]{8,10})/, /BASLAMA\s*TARIHI[^0-9]{0,20}([\d./-]{8,10})/]));
   if (baslangic) out.baslangic_tarihi = baslangic;
 
   const name = regexInsuredName(text, fileName, companies, policyTypes);

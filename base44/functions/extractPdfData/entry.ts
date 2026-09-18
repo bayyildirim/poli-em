@@ -736,7 +736,9 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     const matches = [...fullText.matchAll(titleRe)].filter(m => !BAD_DESC.test(m[1]));
     if (matches.length > 0) {
       const longest = matches.reduce((a, b) => a[1].length >= b[1].length ? a : b);
-      out.description = decodeHtmlEntities(longest[1].replace(/\s{2,}/g, ' ').trim());
+      // Baştaki sayfa numarası ("1 / 2", "2 / 2" vb.) ve öncesini at
+      const cleaned = longest[1].replace(/^\s*\d+\s*\/\s*\d+\s+/, '').replace(/\s{2,}/g, ' ').trim();
+      out.description = decodeHtmlEntities(cleaned);
     }
   }
   if (isEmptyVal(out.description)) {

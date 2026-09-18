@@ -447,6 +447,34 @@ function matchCompanyByName(fileName, companies) {
   return null;
 }
 
+// PDF metninden şirket tespiti (dosya adında şirket yoksa).
+// 1) "Sigorta Şirketi Ünvanı / Sigortacı : X" etiketinin değeri
+// 2) Metnin başında şirketin tam adı ya da ilk kelimesi + yakınında SİGORTA/KATILIM/HAYAT
+//    (örn. "NEOVA KATILIM SİGORTA A.Ş."). En erken geçen şirket seçilir; böylece
+//    adres/serbest metindeki "TÜRKİYE", "ANKARA" gibi kelimeler yanlış eşleşmez.
+function matchCompanyInText(text, companies) {
+  const up = foldTr(text).slice(0, 6000);
+  const label = up.match(/SIGORTA(?:CI(?:NIN)?|\s*SIRKETI(?:NIN)?)\s*(?:UNVANI|UNVAN|ADI)?\s*:?\s*([^\n]{3,80})/);
+  if (label) {
+    const byLabel = matchCompanyByName(label[1], companies);
+    if (byLabel) return byLabel;
+  }
+  let best = null;
+  for (const c of companies || []) {
+    if (!c.name) continue;
+    const full = foldTr(c.name).replace(/\s+/g, ' ').trim();
+    const tok = full.split(/[^A-Z0-9]+/)[0] || '';
+    if (tok.length < 3) continue;
+    let pos = up.indexOf(full);
+    if (pos < 0) {
+      const m = up.match(new RegExp(`\\b${tok}\\b[^\\n]{0,30}?\\b(?:SIGORTA|KATILIM|HAYAT|EMEKLILIK)\\b`));
+      if (m) pos = m.index;
+    }
+    if (pos >= 0 && (best === null || pos < best.pos)) best = { pos, company: c };
+  }
+  return best?.company || null;
+}
+
 function matchTypeByName(fileName, description, policyTypes) {
   const byFold = new Map();
   for (const pt of policyTypes || []) {
@@ -649,18 +677,25 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   out.para_birimi = cur;
   if (cur === 'TRY') out.kur = 1;
 
-  // Açıklama: belge başlığı. "Sigorta Şirketi Ünvanı ..." / adres satırları başlık değildir.
+  // Açıklama: belge başlığı. Önce metnin EN BAŞINDAKİ büyük harfli başlık
+  // (satır sonlarından bağımsız, örn. "MOTORLU KARA TAŞITLARI İHTİYARİ MALİ
+  // SORUMLULUK KATILIM ZEYİLNAMESİ"), bulunamazsa başlık içeren ilk satır.
   const BAD_DESC = /(ÜNVAN|UNVAN|ADRES|ACENTE|TCK|VERG[İI]|LEVHA|GSM|TEL)/i;
-  const descCandidates = String(text).split('\n')
-    .map(l => l.replace(/\s{2,}/g, ' ').trim())
-    .filter(l => l.length >= 10 && l.length <= 120 && !BAD_DESC.test(l))
-    .filter(l => /(SİGORTA|SIGORTA|POLİÇE|POLICE|ZEYİLNAME|ZEYILNAME|SORUMLULUK)/i.test(l));
-  if (descCandidates.length) out.description = decodeHtmlEntities(descCandidates[0]);
-  // Metin tek satır halinde geldiyse (satır sonu yok): belge başlığı metnin en başındadır
+  const TITLE_END = '(?:ZEYİLNAMESİ|ZEYİLNAME|POLİÇESİ|SİGORTASI|TEMİNATI|POLİÇE|SORUMLULUK)';
+  const head = String(text).slice(0, 300).replace(/\s+/g, ' ').trim();
+  const title = head.match(new RegExp(`^([A-ZÇĞİÖŞÜ0-9\\s\\-/().]{10,150}${TITLE_END})(?=\\s|$)`));
+  if (title && !BAD_DESC.test(title[1])) {
+    out.description = decodeHtmlEntities(title[1].replace(/\s{2,}/g, ' ').trim());
+  }
   if (isEmptyVal(out.description)) {
-    const title = String(text).slice(0, 200)
-      .match(/^([A-ZÇĞİÖŞÜ0-9\s]{10,120}(?:ZEYİLNAMESİ|ZEYİLNAME|POLİÇESİ|SİGORTASI|POLİÇE|SORUMLULUK))/);
-    if (title) out.description = decodeHtmlEntities(title[1].replace(/\s{2,}/g, ' ').trim());
+    const descCandidates = String(text).split('\n')
+      .map(l => l.replace(/\s{2,}/g, ' ').trim())
+      .filter(l => l.length >= 10 && l.length <= 120 && !BAD_DESC.test(l))
+      .filter(l => /(SİGORTA|SIGORTA|POLİÇE|POLICE|ZEYİLNAME|ZEYILNAME|SORUMLULUK)/i.test(l));
+    // Belge türünü söyleyen satır (ZEYİLNAME/POLİÇESİ/SİGORTASI) düz "SİGORTA" geçen satırdan önce gelir
+    const strong = descCandidates.find(l => /(ZEYİLNAME|ZEYILNAME|POLİÇESİ|POLICESI|SİGORTASI|SIGORTASI)/i.test(l));
+    const pick = strong || descCandidates[0];
+    if (pick) out.description = decodeHtmlEntities(pick);
   }
 
   const zeyilNo = grab(text, [/(?:Zeyil|Ek\s*Belge)\s*No[^0-9]{0,15}(\d{1,3})/i]);
@@ -775,14 +810,9 @@ Deno.serve(async (req) => {
       }
       extractionResult = { extracted_data: merged };
       if (needsDetection) {
-        // Dosya adında şirket yoksa PDF metnindeki "Sigorta Şirketi Ünvanı ..." bölümünden bul
-        const companyFromText = () => {
-          const head = String(pdfText || '').slice(0, 4000);
-          const m = head.match(/Sigorta\s*[ŞS]irketi\s*[ÜU]nvan[ıi]\s*([^\n]{3,60})/i);
-          return matchCompanyByName(m?.[1] || head, allCompanies);
-        };
+        // Dosya adında şirket yoksa PDF metninden (etiket / başlık bölgesi) bul
         extractionResult.detected_company_id =
-          (matchCompanyByName(record.file_name, allCompanies) || companyFromText())?.id || null;
+          (matchCompanyByName(record.file_name, allCompanies) || matchCompanyInText(pdfText, allCompanies))?.id || null;
         extractionResult.detected_policy_type_name = matchTypeByName(record.file_name, merged.description, allTypes)?.name || null;
       }
       console.log(`[REGEX-MODE] ${record.file_name} → ${Object.keys(regexData).length} alan (LLM çağrılmadı)`);

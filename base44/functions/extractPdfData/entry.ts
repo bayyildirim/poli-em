@@ -640,9 +640,17 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const up = foldTr(text);
 
   // "Önceki/Eski Poliçe No" (bir önceki dönemin numarası) yakalanmasın
-  const textNoPrev = text.replace(/(?:Önceki|Onceki|ONCEKI|ÖNCEKİ|Eski|ESKİ|ESKI)\s+Poli[çc]e\s*(?:No|Numaras[ıi])/gi, 'ONCEKI_NO');
-  const upNoPrev = up.replace(/(?:ONCEKI|ESKI)\s+POLICE\s*(?:NO|NUMARASI)/g, 'ONCEKI_NO');
+  // DASK belgelerinde "DASK Poliçe No" ayrı bir alandır; şirket poliçe no ile karışmasın
+  const textNoPrev = text
+    .replace(/DASK\s+Poli[çc]e\s*(?:No|Numaras[ıi])/gi, 'DASK_NO')
+    .replace(/(?:Önceki|Onceki|ONCEKI|ÖNCEKİ|Eski|ESKİ|ESKI)\s+Poli[çc]e\s*(?:No|Numaras[ıi])/gi, 'ONCEKI_NO');
+  const upNoPrev = up
+    .replace(/DASK\s+POLICE\s*(?:NO|NUMARASI)/g, 'DASK_NO')
+    .replace(/(?:ONCEKI|ESKI)\s+POLICE\s*(?:NO|NUMARASI)/g, 'ONCEKI_NO');
   const policeNo = grab(textNoPrev, [
+    // DASK: şirketin kendi poliçe numarası (örn. 1479796426/00/00)
+    /Sigorta\s*[ŞS]irketi\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i,
+  ]) || grab(textNoPrev, [
     /Poli[çc]e\s*(?:No|Numaras[ıi])[^0-9]{0,20}(\d[\d/\-]{5,})/i,
     /(?:Yenileme|Ürün)\s*No[^0-9]{0,20}(\d[\d/\-]{5,})/i,
   ]) || parseHeaderRowPoliceNo(upNoPrev)

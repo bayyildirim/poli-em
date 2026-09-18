@@ -647,7 +647,10 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     /(?:Yenileme|Ürün)\s*No[^0-9]{0,20}(\d[\d/\-]{5,})/i,
   ]) || parseHeaderRowPoliceNo(upNoPrev)
     // Ters düzen: "541937775Poliçe No"
-    || (textNoPrev.match(/(\d{6,})\s*Poli[çc]e\s*No/) || [])[1];
+    || (textNoPrev.match(/(\d{6,})\s*Poli[çc]e\s*No/) || [])[1]
+    // Quick vb. değeri etiketten çok önce yazar; başlık bölgesindeki uzun (13+ hane)
+    // tek numara poliçe numarasıdır (tarih/tutar bu uzunlukta olmaz)
+    || (upNoPrev.slice(0, 4000).match(/(?:^|[\s:])(\d{13,})(?=\s|:|$)/) || [])[1];
   if (policeNo) out.police_no = policeNo;
   const dask = grab(text, [/DASK\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i]);
   if (dask) out.dask_police_no = dask;
@@ -666,7 +669,10 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   if (name) out.adi_soyadi = name;
 
   // Plaka: önce etiketli, olmazsa dosya adında, olmazsa metinde plaka kalıbı
-  const plate = grab(text, [
+  const plate = grab(up, [
+    // "PLAKA NO 016 BKS437" → baştaki dolgu sıfırı at, plakayı al
+    /PLAKA(?:\s*NO)?\s*:?\s*0?(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\b/,
+  ]) || grab(text, [
     /Plaka[^0-9A-Z]{0,15}(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})/i,
     /(?:Riziko|Ara[çc])[^\n]{0,40}?(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\b/i,
   ]) || (foldTr(fileName).match(/\b(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\b/) || [])[1]
@@ -701,8 +707,8 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     if (pick) out.description = decodeHtmlEntities(pick);
   }
 
-  const zeyilNo = grab(text, [/(?:Zeyil|Ek\s*Belge)\s*No[^0-9]{0,15}(\d{1,3})/i])
-    ?? grab(up, [/(?:ZEYIL|EK\s*BELGE)\s*NO[^0-9]{0,15}(\d{1,3})/]);
+  // Etiketten sonra HARF geçmemeli — "EK BELGE NO ALO 193" gibi yanlış eşleşmeleri eler
+  const zeyilNo = grab(up, [/(?:ZEYIL|EK\s*BELGE)\s*NO[^0-9A-Z]{0,15}(\d{1,3})\b/]);
   const zeyilNoNum = zeyilNo != null ? parseInt(zeyilNo, 10) : null;
   // "Zeyil No" sütun başlığı ve standart şartlardaki "fesih/iptal" maddeleri zeyil
   // sayılmaz. Yalnızca dosya adı ya da belgenin başlık bölgesinde (ilk 1500 karakter)

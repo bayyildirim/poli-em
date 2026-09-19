@@ -333,8 +333,12 @@ function findPrimInText(text) {
     new RegExp('ODENECEK\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('TOPLAM\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('GENEL\\s*TOPLAM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
-    // DASK/Anadolu vb. primi "POLİÇE PRİMİ (TL)" olarak yazar
-    new RegExp('POLICE\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
+    // DASK zeyil: "Zeyil Poliçe Primi" (zeyile özel prim değişikliği) varsa ONU al.
+    // "Poliçe Primi" toplam poliçe primidir — zeyilde yanıltıcıdır (adres güncelleme
+    // zeyilinde Poliçe Primi 2.106,38 ama Zeyil Poliçe Primi 0,00 = Pirimsiz).
+    new RegExp('ZEYIL\\s*POLICE\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
+    // DASK/Anadolu vb. primi "POLİÇE PRİMİ (TL)" olarak yazar (zeyil primi yoksa)
+    new RegExp('(?<!ZEYIL\\s+)POLICE\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     // Katılım (tekafül) şirketleri primi "BRÜT KATKI PRİMİ" olarak yazar
     new RegExp('BRUT\\s*KATKI\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp(amount + '[^0-9A-Z]{0,10}BRUT\\s*KATKI\\s*PRIMI'),

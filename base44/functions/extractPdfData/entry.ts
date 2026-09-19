@@ -285,13 +285,22 @@ function findPrimInText(text) {
     new RegExp('TOPLAM\\s*BRUT\\s*PRIM[^0-9\\-]{0,20}' + amount),
     new RegExp(label + '[^0-9\\-]{0,20}' + amount),
     new RegExp(amount + '[^0-9A-Z]{0,10}' + label),
+    // DASK: "Poliçe Primi : 5.957,70" — lookbehind'suz basit pattern
+    new RegExp('POLICE\\s*PRIMI\\s*:?[^0-9\\-]{0,20}' + amount),
+    // NEOVA: "BRÜT KATKI PRİMİ 17.441,05" veya "NET KATKI PRİMİ 15.676,19"
+    new RegExp('BRUT\\s*KATKI\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
+    new RegExp('NET\\s*KATKI\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
+    new RegExp('KATKI\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
+    new RegExp(amount + '[^0-9A-Z]{0,10}BRUT\\s*KATKI\\s*PRIMI'),
     new RegExp('ODENECEK\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('TOPLAM\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('GENEL\\s*TOPLAM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('ZEYIL\\s*POLICE\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
-    new RegExp('(?<!ZEYIL\\s+)POLICE\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
-    new RegExp('BRUT\\s*KATKI\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
-    new RegExp(amount + '[^0-9A-Z]{0,10}BRUT\\s*KATKI\\s*PRIMI'),
+    // ZURICH teklif: "POLİÇE TOPLAM PRİM BİLGİSİ ... TOPLAM 11.858,40"
+    new RegExp('POLICE\\s*TOPLAM\\s*PRIM[^0-9\\-]{0,30}' + amount),
+    new RegExp('SIGORTA\\s*PRIMI\\s*:?[^0-9\\-]{0,20}' + amount),
+    new RegExp('PRIM\\s*TUTARI\\s*:?[^0-9\\-]{0,20}' + amount),
+    new RegExp('SIGORTA\\s*UCRETI[^0-9\\-]{0,20}' + amount),
   ]) {
     const m = up.match(pattern);
     if (m) {
@@ -650,7 +659,10 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     /(?:Yenileme|Ürün)\s*No[^0-9]{0,20}(\d[\d/\-]{5,})/i,
   ]) || parseHeaderRowPoliceNo(upNoPrev)
     || (textNoPrev.match(/(\d{6,})\s*Poli[çc]e\s*No/) || [])[1]
-    || (upNoPrev.slice(0, 4000).match(/(?:^|[\s:])(\d{13,})(?=\s|:|$)/) || [])[1];
+    || (upNoPrev.slice(0, 4000).match(/(?:^|[\s:])(\d{13,})(?=\s|:|$)/) || [])[1]
+    // ZURICH teklif vb.: "TEKLİF BİLGİLERİ ... : 239 : 234788277 : 0 :"
+    // İlk 8-12 haneli sayı (ONCEKI_NO zaten maskelendi)
+    || (upNoPrev.slice(0, 4000).match(/(?:^|[\s:])(\d{8,12})(?=\s|:|$)/) || [])[1];
   if (policeNo) out.police_no = policeNo;
   const dask = grab(text, [/DASK\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i]);
   if (dask) out.dask_police_no = dask;
@@ -658,7 +670,9 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const headerDates = parseHeaderRowDates(up);
   const tanzim = headerDates.tanzim_tarihi || parseReversedTanzim(up)
     || toIsoDate(grab(text, [/(?:Tanzim|Düzenleme|Tanzım)\s*Tarihi[^0-9]{0,20}([\d./-]{8,10})/i]))
-    || toIsoDate(grab(up, [/(?:TANZIM|DUZENLEME)\s*TARIHI[^0-9]{0,20}([\d./-]{8,10})/]));
+    || toIsoDate(grab(up, [/(?:TANZIM|DUZENLEME)\s*TARIHI[^0-9]{0,20}([\d./-]{8,10})/]))
+    // HEPİYİ İPTAL vb.: "18/09/2026 tarihinde ... tanzim ve imza edilmiştir"
+    || toIsoDate(grab(text, [/(\d{1,2}[./-]\d{1,2}[./-]\d{4})[^.]{0,40}tanzim\s+ve\s+imza/i]));
   if (tanzim) out.tanzim_tarihi = tanzim;
   const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,30}([\d./-]{8,10})/i]))
     || toIsoDate(grab(up, [/BASLANGIC\s*(?:TARIHI)?[^0-9]{0,30}([\d./-]{8,10})/, /BASLAMA\s*TARIHI[^0-9]{0,30}([\d./-]{8,10})/]));

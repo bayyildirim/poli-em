@@ -523,6 +523,9 @@ function applyDateLabels(labels, dates) {
   if (out.tanzim_tarihi && bitis && out.tanzim_tarihi > bitis) {
     out.tanzim_tarihi = bitis;
   }
+  if (out.baslangic_tarihi && bitis && out.baslangic_tarihi > bitis) {
+    out.baslangic_tarihi = bitis;
+  }
   return out;
 }
 function parseHeaderRowDates(up) {
@@ -538,17 +541,13 @@ function parseHeaderRowDates(up) {
       if (Object.keys(out).length > 0) return out;
     }
   }
-  // Düzen 2 (SOMPO): tarih etiketleri arasına "EK NO", "MÜŞTERİ NO" gibi
-  // TARIHI olmayan etiketler karışmış. Tarih etiketlerini sırayla bul,
-  // yakınlık tabanlı grupla (50 karakter içindekiler aynı grupta), ardından
-  // en az 2 etiketi olan ilk gruptaki tarihleri eşle.
+  // Etiketleri bul ve yakınlık tabanlı grupla (50 karakter içindekiler aynı grupta)
   const labelRe = new RegExp(`((?:${DATE_LABELS.join('|')})\\s*TARIHI)`, 'g');
   const allFound = [...up.matchAll(labelRe)].map(m => ({
     label: m[1].match(new RegExp(DATE_LABELS.join('|')))[0],
     index: m.index,
     end: m.index + m[1].length,
   }));
-  // Yakınlık tabanlı gruplama: 50 karakter içindeki etiketler aynı grupta
   const groups = [];
   let cur = [];
   for (const f of allFound) {
@@ -560,7 +559,22 @@ function parseHeaderRowDates(up) {
     }
   }
   if (cur.length > 0) groups.push(cur);
-  // En az 2 etiketi olan ve yeterli tarihi olan ilk grubu kullan
+  // Düzen 3 (RAY vb.): her etiketten hemen sonra kendi tarihi gelir
+  // ("BASLANGIC TARIHI 18/09/2026 ... BITIS TARIHI 18/09/2027")
+  for (const group of groups) {
+    if (group.length < 2) continue;
+    const labels = [];
+    const dates = [];
+    for (const f of group) {
+      const dm = up.slice(f.end, f.end + 30).match(DATE_RE);
+      if (dm) { labels.push(f.label); dates.push(dm[0]); }
+    }
+    if (labels.length >= 2) {
+      Object.assign(out, applyDateLabels(labels, dates));
+      if (Object.keys(out).length > 0) return out;
+    }
+  }
+  // Düzen 2 (SOMPO): tüm tarihler son etiketten sonra gelir
   for (const group of groups) {
     if (group.length < 2) continue;
     const after = up.slice(group[group.length - 1].end, group[group.length - 1].end + 300);
@@ -642,10 +656,6 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   if (dask) out.dask_police_no = dask;
 
   const headerDates = parseHeaderRowDates(up);
-  out._debug_headerDates = headerDates;
-  out._debug_upHasBASLAMA = up.includes('BASLAMA TARIHI');
-  out._debug_upHasBITIS = up.includes('BITIS TARIHI');
-  out._debug_upLen = up.length;
   const tanzim = headerDates.tanzim_tarihi || parseReversedTanzim(up)
     || toIsoDate(grab(text, [/(?:Tanzim|Düzenleme|Tanzım)\s*Tarihi[^0-9]{0,20}([\d./-]{8,10})/i]))
     || toIsoDate(grab(up, [/(?:TANZIM|DUZENLEME)\s*TARIHI[^0-9]{0,20}([\d./-]{8,10})/]));
@@ -1133,7 +1143,7 @@ Deno.serve(async (req) => {
         extraction_status: 'incomplete_data',
         extraction_error: `Eksik alan(lar): ${missingLabels}`
       });
-      return Response.json({ success: true, message: `Veri eksik: ${missingLabels}`, missing_fields: missingRequired, _debug: { headerDates: extractedData._debug_headerDates, upHasBASLAMA: extractedData._debug_upHasBASLAMA, upHasBITIS: extractedData._debug_upHasBITIS, upLen: extractedData._debug_upLen } });
+      return Response.json({ success: true, message: `Veri eksik: ${missingLabels}`, missing_fields: missingRequired });
     }
 
     const updatePayload = {

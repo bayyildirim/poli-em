@@ -296,8 +296,10 @@ function findPrimInText(text) {
     new RegExp('TOPLAM\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('GENEL\\s*TOPLAM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('ZEYIL\\s*POLICE\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
-    // ZURICH teklif: "POLİÇE TOPLAM PRİM BİLGİSİ ... TOPLAM 11.858,40"
-    new RegExp('POLICE\\s*TOPLAM\\s*PRIM[^0-9\\-]{0,30}' + amount),
+    // ZURICH teklif: "POLİÇE TOPLAM PRİM BİLGİSİ ... 50.000,00 TOPLAM 539,03 11.858,40TOPLAM"
+    // 11.858,40 doğru brüt prim — greedy match son tutarı bulur, "TOPLAM" lookahead
+    // (?<![\d.,]) sayının ortasından (örn "8,40") başlamayı engeller
+    new RegExp('POLICE\\s*TOPLAM\\s*PRIM[\\s\\S]{1,200}(?<![\\d.,])' + amount + '(?=\\s*TOPLAM)'),
     new RegExp('SIGORTA\\s*PRIMI\\s*:?[^0-9\\-]{0,20}' + amount),
     new RegExp('PRIM\\s*TUTARI\\s*:?[^0-9\\-]{0,20}' + amount),
     new RegExp('SIGORTA\\s*UCRETI[^0-9\\-]{0,20}' + amount),

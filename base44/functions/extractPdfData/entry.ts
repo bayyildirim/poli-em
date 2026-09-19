@@ -17,28 +17,18 @@ const withRateLimitRetry = async (operation, maxAttempts = 5) => {
 };
 
 // --- PDF METİN ÇIKARIMI (KREDİ TASARRUFU) ---
-// PDF'i vision modele göndermek sayfa başına binlerce görüntü token'ı harcıyor
-// (~13 kredi/belge). Sigorta poliçeleri dijital üretildiği için metni makine
-// okunabilir; metni burada çıkarıp prompt'a düz yazı olarak gömüyoruz (~1-2 kredi).
-// Metin çıkmazsa (taranmış/fotokopi belge) otomatik olarak eski vision yöntemine döner.
 const MIN_USABLE_TEXT_LENGTH = 800;
 const MAX_TEXT_CHARS = 15000;
 
-// Gerçek veri desenleri — bir sayfada bunlardan ne kadar çok varsa
-// o sayfa "veri sayfası"dır. Standart şartlar sayfaları sadece düz yazı içerir,
-// bu desenleri içermez → düşük skor → elenir.
 const DATA_PATTERNS = [
-  /\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b/g,           // Tarih: 24.08.2026, 24-08-2026
-  /\b\d{4}-\d{2}-\d{2}\b/g,                          // ISO tarih: 2026-08-24
-  /\b\d{1,3}(?:\.\d{3})*,\d{2}\s*(?:TL|TRY|₺)?\b/g, // Tutar: 1.234,56 TL
-  /\b\d{2}[A-Z]{1,3}\d{2,4}\b/g,                    // Plaka: 34ABC123
-  /\b\d{10,}\b/g,                                    // Poliçe no (uzun rakam)
-  /\b\d{1,2}[A-Z]{1,3}\s?\d{2,4}\b/g,               // Plaka boşluklu: 34 ABC 123
+  /\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b/g,
+  /\b\d{4}-\d{2}-\d{2}\b/g,
+  /\b\d{1,3}(?:\.\d{3})*,\d{2}\s*(?:TL|TRY|₺)?\b/g,
+  /\b\d{2}[A-Z]{1,3}\d{2,4}\b/g,
+  /\b\d{10,}\b/g,
+  /\b\d{1,2}[A-Z]{1,3}\s?\d{2,4}\b/g,
 ];
 
-// Sayfayı gerçek veri deseni yoğunluğuna göre puanla.
-// Standart şartlar sayfaları düz yazıdır → 0-1 puan.
-// Veri sayfaları tablo/desen içerir → 3+ puan.
 function scorePage(text) {
   let score = 0;
   for (const pat of DATA_PATTERNS) {
@@ -57,22 +47,15 @@ async function extractPdfText(fileUrl) {
     const pdf = await getDocumentProxy(buffer);
     const { text } = await extractText(pdf, { mergePages: false });
     const pages = Array.isArray(text) ? text : [text];
-
-    // Her sayfayı veri deseni yoğunluğuna göre puanla
     const scored = pages.map((p, i) => ({ text: p || '', page: i + 1, score: scorePage(p) }));
     const SCORE_THRESHOLD = 3;
     const dataPages = scored.filter(s => s.score >= SCORE_THRESHOLD);
-
     let selected;
     if (dataPages.length > 0) {
-      // Veri sayfalarını skora göre sırala (yüksek skor = daha çok veri)
-      // ama sayfa sırasını koru ki poliçe akışı bozulmasın
       selected = dataPages.sort((a, b) => a.page - b.page);
     } else {
-      // Hiç veri deseni yoksa (taranmış/özel format) ilk 3 sayfa fallback
       selected = scored.slice(0, 3);
     }
-
     const limited = selected.map(s => s.text).join('\n\n');
     const clean = String(limited || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
     const skippedCount = pages.length - selected.length;
@@ -95,16 +78,11 @@ const normalizeText = (val = '') => String(val).trim().toLowerCase()
 
 const isDefinitelyPolice = (normVal) => ['police', 'poliçe', 'yenileme', 'anapolice'].some(k => normVal.includes(k));
 
-// LLM/PDF metni bazen Türkçe karakterleri HTML entity olarak veriyor
-// (örn. "ARA&#199;LAR" → "ARAÇLAR"). Görüntülemede bozuk görünmemesi için çözülür.
 const decodeHtmlEntities = (str) => String(str)
   .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
   .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
   .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
-  // Bazı poliçe PDF'lerinin font eşlemesi bozuk: Türkçe harfler, Türkçe alfabede
-  // bulunmayan benzer Latin harflerine dönüşüyor (örn. MALĜ → MALİ, TRAFĜK → TRAFİK).
-  // Türkçede olmayan bu harfler doğru Türkçe karşılığına çevrilir.
   .replace(/[ĜĠĢ]/g, 'İ').replace(/[ĝġģ]/g, 'ı')
   .replace(/[ŜŠŚȘ]/g, 'Ş').replace(/[ŝšśș]/g, 'ş')
   .replace(/[ĆČĈ]/g, 'Ç').replace(/[ćčĉ]/g, 'ç')
@@ -114,9 +92,6 @@ const decodeHtmlEntities = (str) => String(str)
 
 const isEmptyVal = (v) => v === undefined || v === null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
 
-// --- MODÜL-SEVİYESİ ÖNBELLEK (kredi/kota tasarrufu) ---
-// Company ve PolicyType listeleri her extraction çağrısında tekrar tekrar çekiliyordu;
-// 30 dakika TTL ile modül sıcken önbellekten okunur.
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const _cache = { companies: null, policyTypes: null, companiesAt: 0, policyTypesAt: 0 };
 
@@ -154,11 +129,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'zeyil_no', label: 'ZEYİL NO', type: 'text', extraction_hint: 'Ek Belge No / Zeyil No. Poliçe belgelerinde null (boş) olur. Sadece Zeyil belgelerinde >0 olur.', is_required: false }
 ];
 
-// --- 1. ŞABLON EŞLEŞME KONTROLÜ KALDIRILDI - DOĞRUDAN LLM İLE ÇIKARIM ---
-
-// --- 2. EKSİK ALANLARI ÇIKARMA (LLM) ---
 async function extractMissingFields(base44, existingData, fields, fileUrl, aiPrompt, zeyilTypeGroups, companies = null, policyTypes = null, pdfText = null) {
-  // Elle girilen alanları yeniden çıkarma — koru
   const manualFields = Array.isArray(existingData._manual_fields) ? existingData._manual_fields : [];
   const missingFields = fields.filter(f => {
     if (manualFields.includes(f.key)) return false;
@@ -177,7 +148,6 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
 
   const fieldList = missingFields.map(f => `- ${f.label}: ${f.extraction_hint}`).join('\n');
 
-  // Gerekirse şirket & tür tespitini de aynı prompt'a ekle (ekstra LLM çağrısını önler)
   let detectionPromptPart = '';
   if (needsDetection) {
     const companiesList = companies.map(c => `[ID:${c.id}] ${c.name}`).join('\n');
@@ -192,7 +162,6 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
 
   const prompt = `Türkçe sigorta poliçesi PDF'sinden bu alanları ÇIKAR:\n\n${fieldList}\n\nKURALLAR:\n- Tarih: YYYY-MM-DD. Para: rakam+nokta (1500.50). Plaka: BÜYÜK harf (34ABC123).\n- TÜRK SAYI FORMATI: nokta BİNLİK, virgül ONDALIK ayracıdır. "9.861,10" → 9861.10 | "14.940,25" → 14940.25 | "1.500" → 1500. Tutarı ASLA 1000'e bölme (9.861,10 için 9.86 YAZMA).\n- YILDIZLI/MASKELİ değerler (örn: İ*******N, 3******6) GEÇERLİDİR → yıldızlarıyla AYNEN ver, ASLA null yapma.\n- Etiket bazen değerden SONRA gelir: ": ENVER DUMAN : N*****R ADI SOYADI ADRES" → ADI SOYADI="ENVER DUMAN".\n- Ad alanına TCK/vergi/adres/telefon KATMA. Komşu alanları karıştırma.\n- Bulamazsan null. Boş→null. Türkçe karakterleri koru.\n- İPTAL/İADE/FESİH/TENZİL/DEVİR/PİRİMSİZ: prim pozitif yazsa bile NEGATİF çıkar. Prim=0 ise Pirimsiz.\n${detectionPromptPart}\n${aiPrompt ? '\nÖZEL TALİMAT: ' + aiPrompt : ''}\n\nDÖNDÜR: JSON${pdfText ? `\n\n--- POLİÇE METNİ ---\n${pdfText}\n--- SON ---` : ''}`;
 
-  // Build comprehensive schema for all fields
   const schemaProps = {};
   missingFields.forEach(f => {
     if (f.type === 'currency' || f.type === 'number') {
@@ -209,8 +178,6 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
     schemaProps.detected_policy_type_name = { type: 'string', description: 'Eşleşen poliçe türünün tam adı' };
   }
 
-  // Metin çıkarıldıysa PDF'i EKLEME — metin prompt içinde zaten var (kredi tasarrufu).
-  // Metin yoksa (taranmış belge) eski davranış: PDF'i vision modele gönder.
   const llmPayload = {
     prompt,
     model: 'gemini_3_flash',
@@ -224,13 +191,11 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
 
   const result = await base44.asServiceRole.integrations.Core.InvokeLLM(llmPayload);
 
-  // Tespit sonuçlarını ayır ve extracted_data'dan çıkar
   const detectedCompanyId = result.detected_company_id || null;
   const detectedPolicyTypeName = result.detected_policy_type_name || null;
   delete result.detected_company_id;
   delete result.detected_policy_type_name;
 
-  // Zeyil türü eşleştirme
   if (result.police_zeyil_adi) {
     const zeyilRaw = result.police_zeyil_adi;
     const zeyilNorm = normalizeText(zeyilRaw);
@@ -242,7 +207,6 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
           result.police_zeyil_adi = mainType;
           break;
         }
-        // data yapısı: { label: '...', canonical_names: { '...': [...] } } olabilir
         if (data && typeof data === 'object') {
           const canonicalNames = Array.isArray(data) ? data : (data.canonical_names || {});
           if (Array.isArray(canonicalNames)) {
@@ -264,8 +228,6 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
     }
   }
 
-  // LLM bazen boş alanlar için literal "null" string'i döndürüyor → tüm alanlarda gerçek boş değere çevir
-  // Ayrıca Türkçe karakterler bazen HTML entity olarak geliyor (Ç → &#199;) → çöz.
   for (const key of Object.keys(result)) {
     const v = result[key];
     if (typeof v !== 'string') continue;
@@ -276,9 +238,6 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
   return { extracted_data: { ...existingData, ...result }, detected_company_id: detectedCompanyId, detected_policy_type_name: detectedPolicyTypeName };
 }
 
-// --- GÜNÜN DÖVİZ KURU (kredisiz) ---
-// frankfurter.app açık/ücretsiz API'den güncel kuru çeker (1 döviz = ? TRY).
-// LLM kullanılmaz — kredi maliyeti yok.
 async function fetchCurrentRate(currency) {
   const cur = String(currency || '').toUpperCase();
   if (!cur || ['TRY', 'TL', '₺', ''].includes(cur)) return null;
@@ -294,8 +253,6 @@ async function fetchCurrentRate(currency) {
   return null;
 }
 
-// --- TUTAR AYRIŞTIRMA (TR/US formatı) ---
-// "9.861,10" → 9861.10 | "9,861.10" → 9861.10 | "1.500" → 1500 | "15,46" → 15.46
 function parseAmountSmart(raw) {
   let s = String(raw ?? '').trim().replace(/\s/g, '');
   if (!s) return null;
@@ -320,7 +277,6 @@ function parseAmountSmart(raw) {
   return neg ? -v : v;
 }
 
-// PDF metninden BRÜT PRİM tutarını bul (etiket değerden önce ya da sonra olabilir)
 function findPrimInText(text) {
   const up = String(text || '').toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ğ/g, 'G');
   const amount = '(-?(?:\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{2})?|\\d+[.,]\\d{2}|\\d{3,}))';
@@ -329,17 +285,11 @@ function findPrimInText(text) {
     new RegExp('TOPLAM\\s*BRUT\\s*PRIM[^0-9\\-]{0,20}' + amount),
     new RegExp(label + '[^0-9\\-]{0,20}' + amount),
     new RegExp(amount + '[^0-9A-Z]{0,10}' + label),
-    // Bazı şirketler (Aksigorta vb.) brüt primi "Ödenecek Prim" / "Toplam Prim" olarak yazar
     new RegExp('ODENECEK\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('TOPLAM\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('GENEL\\s*TOPLAM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
-    // DASK zeyil: "Zeyil Poliçe Primi" (zeyile özel prim değişikliği) varsa ONU al.
-    // "Poliçe Primi" toplam poliçe primidir — zeyilde yanıltıcıdır (adres güncelleme
-    // zeyilinde Poliçe Primi 2.106,38 ama Zeyil Poliçe Primi 0,00 = Pirimsiz).
     new RegExp('ZEYIL\\s*POLICE\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
-    // DASK/Anadolu vb. primi "POLİÇE PRİMİ (TL)" olarak yazar (zeyil primi yoksa)
     new RegExp('(?<!ZEYIL\\s+)POLICE\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
-    // Katılım (tekafül) şirketleri primi "BRÜT KATKI PRİMİ" olarak yazar
     new RegExp('BRUT\\s*KATKI\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp(amount + '[^0-9A-Z]{0,10}BRUT\\s*KATKI\\s*PRIMI'),
   ]) {
@@ -352,75 +302,42 @@ function findPrimInText(text) {
   return null;
 }
 
-// --- 3. ŞİRKET VE TÜR TESPİTİ (LLM) ---
 async function detectCompanyAndType(base44, fileUrl, companies, policyTypes) {
   const companiesList = companies.map(c => `[ID:${c.id}] ${c.name}`).join('\n');
   const typesList = [...new Set(policyTypes.map(pt => pt.name))].join('\n');
-
   const prompt = `PDF içeriğinden şirketi ve poliçe türünü tespit et.\n\nŞirketler:\n${companiesList}\n\nPoliçe Türleri:\n${typesList}`;
-
   const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
-    prompt,
-    file_urls: [fileUrl],
-    model: 'gemini_3_flash',
-    response_json_schema: {
-      type: 'object',
-      properties: {
-        company_id: { type: 'string' },
-        policy_type_name: { type: 'string' },
-        document_title: { type: 'string' }
-      }
-    }
+    prompt, file_urls: [fileUrl], model: 'gemini_3_flash',
+    response_json_schema: { type: 'object', properties: { company_id: { type: 'string' }, policy_type_name: { type: 'string' }, document_title: { type: 'string' } } }
   });
-
   const company = companies.find(c => c.id === result.company_id) || null;
   const policyType = policyTypes.find(pt => normalizeText(pt.name) === normalizeText(result.policy_type_name)) || null;
-
   return { company, policyType, document_title: result.document_title };
 }
 
-// --- 4. ZEYİL TÜRÜNÜ BELİRLEME ---
 function determineZeyilType(extractedData, zeyilTypeGroups = {}) {
   const zeyilRaw = extractedData.police_zeyil_adi || '';
   const zeyilNorm = normalizeText(zeyilRaw);
   const isPolice = isDefinitelyPolice(zeyilNorm);
-  
   const document_type = isPolice ? 'Poliçe' : (zeyilRaw ? 'Zeyil' : null);
   let zeyil_type = null;
-
   if (document_type === 'Zeyil') {
-    // Önce zeyilTypeGroups'ta eşleştir
     let mappedType = null;
     for (const [mainType, data] of Object.entries(zeyilTypeGroups || {})) {
-      if (normalizeText(mainType) === zeyilNorm) {
-        mappedType = mainType;
-        break;
-      }
-      // data yapısı: { label: '...', canonical_names: { '...': [...] } } veya direkt array olabilir
+      if (normalizeText(mainType) === zeyilNorm) { mappedType = mainType; break; }
       if (data && typeof data === 'object') {
         const canonicalNames = Array.isArray(data) ? data : (data.canonical_names || {});
         if (Array.isArray(canonicalNames)) {
           const matchedAlias = canonicalNames.find((alias) => normalizeText(alias) === zeyilNorm);
-          if (matchedAlias) {
-            mappedType = mainType;
-            break;
-          }
+          if (matchedAlias) { mappedType = mainType; break; }
         } else if (typeof canonicalNames === 'object') {
           const allAliases = Object.values(canonicalNames).flat().filter(Boolean);
           const matchedAlias = allAliases.find((alias) => normalizeText(String(alias)) === zeyilNorm);
-          if (matchedAlias) {
-            mappedType = mainType;
-            break;
-          }
+          if (matchedAlias) { mappedType = mainType; break; }
         }
       }
     }
-    
-    // Prim değerine göre plus/minus/zero - geniş alan listesi
-    const primFieldKeys = [
-      'brüt_prim', 'brut_prim', 'prim', 'prim_tutarı', 'prim_tutari',
-      'net_prim', 'zeyil_prim', 'zeyil_poliçe_primi', 'zeyil_police_primi', 'toplam_prim'
-    ];
+    const primFieldKeys = ['brüt_prim', 'brut_prim', 'prim', 'prim_tutarı', 'prim_tutari', 'net_prim', 'zeyil_prim', 'zeyil_poliçe_primi', 'zeyil_police_primi', 'toplam_prim'];
     let totalPrimVal = null;
     for (const k of primFieldKeys) {
       const v = extractedData[k];
@@ -429,21 +346,16 @@ function determineZeyilType(extractedData, zeyilTypeGroups = {}) {
         if (!isNaN(parsed)) { totalPrimVal = parsed; break; }
       }
     }
-    // Prim bulunamadıysa metin içi sıfır prim desenlerine bak
     if (totalPrimVal === null) {
-      const ft = [extractedData.police_zeyil_adi, extractedData.zeyil_konusu, extractedData.description]
-        .filter(Boolean).join(' ').toLocaleLowerCase('tr-TR');
+      const ft = [extractedData.police_zeyil_adi, extractedData.zeyil_konusu, extractedData.description].filter(Boolean).join(' ').toLocaleLowerCase('tr-TR');
       if (/pirimsiz|prim yok|bedel değişiklik|bedel degisiklik|sadece bilgi/.test(ft)) totalPrimVal = 0;
     }
     const totalPrim = totalPrimVal ?? 0;
     zeyil_type = totalPrim === 0 ? 'zero' : totalPrim < 0 ? 'minus' : 'plus';
   }
-
   return { document_type, zeyil_type };
 }
 
-// --- KREDİSİZ (REGEX) ÇIKARIM ---
-// LLM çağrılmadan PDF metninden + dosya adından alanları çıkarır.
 const foldTr = (s) => String(s || '').toLocaleUpperCase('tr-TR')
   .replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ç/g, 'C')
   .replace(/Ğ/g, 'G').replace(/Ö/g, 'O').replace(/Ü/g, 'U');
@@ -471,11 +383,6 @@ function matchCompanyByName(fileName, companies) {
   return null;
 }
 
-// PDF metninden şirket tespiti (dosya adında şirket yoksa).
-// 1) "Sigorta Şirketi Ünvanı / Sigortacı : X" etiketinin değeri
-// 2) Metnin başında şirketin tam adı ya da ilk kelimesi + yakınında SİGORTA/KATILIM/HAYAT
-//    (örn. "NEOVA KATILIM SİGORTA A.Ş."). En erken geçen şirket seçilir; böylece
-//    adres/serbest metindeki "TÜRKİYE", "ANKARA" gibi kelimeler yanlış eşleşmez.
 function matchCompanyInText(text, companies) {
   const up = foldTr(text).slice(0, 6000);
   const label = up.match(/SIGORTA(?:CI(?:NIN)?|\s*SIRKETI(?:NIN)?)\s*(?:UNVANI|UNVAN|ADI)?\s*:?\s*([^\n]{3,80})/);
@@ -532,14 +439,12 @@ const grab = (text, patterns) => {
   return null;
 };
 
-// Sigortalı adı: PDF metni etiket desenleri → olmazsa dosya adından (metinde doğrulanan) ad
 function regexInsuredName(text, fileName, companies, policyTypes) {
   const BAD = /(B[İI]LG[İI]LER|ADRES|TCK|VERG[İI]|UNVAN|ÜNVAN|S[İI]GORTA|POL[İI]Ç|TESL[İI]M|K[İI]ML[İI]K|DOĞUM|TARAF)/i;
   const clean = (v) => {
     if (!v) return null;
     const n = String(v).trim().replace(/\s{2,}/g, ' ');
     if (n.length < 5 || n.length > 60 || /\d/.test(n) || BAD.test(n) || !/\s/.test(n)) return null;
-    // Adlar poliçelerde BÜYÜK harfle yazılır; küçük harfli cümleler ad değildir
     if (/[a-zçğıöşü]/.test(n) || /[.,;]/.test(n) || n.split(/\s+/).length > 4) return null;
     return n;
   };
@@ -551,7 +456,6 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
     'SIGORTASI', 'ADRES', 'DEGISIKLIGI', 'BLOK', 'DAIRE', 'KAT', 'NO', 'TSS', 'OTO', 'ARAC',
     'DEPREM', 'ZORUNLU', 'MAKBUZ', 'TEMDIT', 'DEVIR', 'FESIH', 'TENZIL', 'EK', 'KAZA', 'TAMAMLAYICI',
   ].filter(w => w && w.length > 1));
-
   const words = String(fileName || '').replace(/\.pdf$/i, '')
     .split(/[^A-Za-zÇĞİıÖŞÜçğöşü]+/)
     .filter(w => w.length > 1 && !stop.has(foldTr(w)));
@@ -571,7 +475,6 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
   return words.length >= 2 ? words.slice(0, 2).join(' ').toLocaleUpperCase('tr-TR') : null;
 }
 
-// Kullanıcı tanımlı (kredisiz) kalıpları uygula — dahili regexlerden ÖNCE çalışır
 function applyCustomPatterns(text, patterns, companyId, policyTypeName) {
   const out = {};
   if (!text || !Array.isArray(patterns)) return out;
@@ -602,14 +505,10 @@ function applyCustomPatterns(text, patterns, companyId, policyTypeName) {
   return out;
 }
 
-// TABLO DÜZENİ: Bazı şirketler (Koru, Aksigorta vb.) etiketleri tek satırda,
-// değerleri bir alt satırda verir:
-//   "Poliçe No Yenileme No Zeyil No Branş Tanzim Tarihi Başlangıç Tarihi Bitiş Tarihi Süre
-//    347212036 - - 344 16.09.2026 20.09.2026 20.09.2027 365"
-// Etiketlerin sırasını okuyup, başlıktan sonra gelen tarihleri aynı sırayla eşler.
-// NOT: Türkçe büyük harfler (İ, Ş, I) JS'in /i bayrağıyla eşleşmez; bu yüzden
-// bu iki yardımcı, foldTr ile ASCII'ye katlanmış BÜYÜK harfli metin (up) üzerinde çalışır.
-const DATE_RE = /\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/g;
+// SOMPO vb.'nde tarihler diğer rakamlarla bitişik yazılır: "21/09/202700",
+// "21/09/2026415753". Sondaki \b bu durumda eşleşmeyi engeller (2027 ile 00
+// arasında word boundary yok) → \b kaldırıldı, \d{4} tam 4 hane alır.
+const DATE_RE = /\b\d{1,2}[./-]\d{1,2}[./-]\d{4}/g;
 const DATE_LABELS = ['TANZIM', 'DUZENLEME', 'BASLANGIC', 'BASLAMA', 'BITIS'];
 function applyDateLabels(labels, dates) {
   const out = {};
@@ -641,25 +540,39 @@ function parseHeaderRowDates(up) {
   }
   // Düzen 2 (SOMPO): tarih etiketleri arasına "EK NO", "MÜŞTERİ NO" gibi
   // TARIHI olmayan etiketler karışmış. Tarih etiketlerini sırayla bul,
-  // son etiketin ardından gelen değer satırındaki tarihleri aynı sırayla eşle.
+  // yakınlık tabanlı grupla (50 karakter içindekiler aynı grupta), ardından
+  // en az 2 etiketi olan ilk gruptaki tarihleri eşle.
   const labelRe = new RegExp(`((?:${DATE_LABELS.join('|')})\\s*TARIHI)`, 'g');
-  const found = [...up.matchAll(labelRe)].map(m => ({
+  const allFound = [...up.matchAll(labelRe)].map(m => ({
     label: m[1].match(new RegExp(DATE_LABELS.join('|')))[0],
+    index: m.index,
     end: m.index + m[1].length,
   }));
-  if (found.length >= 2) {
-    const after = up.slice(found[found.length - 1].end, found[found.length - 1].end + 300);
+  // Yakınlık tabanlı gruplama: 50 karakter içindeki etiketler aynı grupta
+  const groups = [];
+  let cur = [];
+  for (const f of allFound) {
+    if (cur.length === 0 || f.index - cur[cur.length - 1].end < 50) {
+      cur.push(f);
+    } else {
+      groups.push(cur);
+      cur = [f];
+    }
+  }
+  if (cur.length > 0) groups.push(cur);
+  // En az 2 etiketi olan ve yeterli tarihi olan ilk grubu kullan
+  for (const group of groups) {
+    if (group.length < 2) continue;
+    const after = up.slice(group[group.length - 1].end, group[group.length - 1].end + 300);
     const dates = after.match(DATE_RE) || [];
-    if (dates.length >= found.length) {
-      Object.assign(out, applyDateLabels(found.map(f => f.label), dates));
+    if (dates.length >= group.length) {
+      Object.assign(out, applyDateLabels(group.map(f => f.label), dates));
+      if (Object.keys(out).length > 0) break;
     }
   }
   return out;
 }
 
-// TERS DÜZEN: Bazı şirketler (Neova vb.) değeri etiketten ÖNCE yazar:
-//   "Tanzim TarihiBitiş Tarihi 12/09/2027 14/09/2026"
-// İki tarih arasından tanzim daima daha erken olandır.
 function parseReversedTanzim(up) {
   const m = up.match(/TANZIM\s*TARIHI\s*BITIS\s*TARIHI\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/);
   if (!m) return null;
@@ -669,9 +582,6 @@ function parseReversedTanzim(up) {
   return a < b ? a : b;
 }
 
-// Poliçe no: etiketten sonra (tablo düzeninde 200 karaktere kadar) harf önekli
-// numaraları da yakalar (örn. "T-470592473-0-0"). En az 6 ardışık rakam şartı
-// acente no (16152) ve tarihleri (16.09.2026) eler.
 function parseHeaderRowPoliceNo(up) {
   const m = up.match(/POLICE\s*(?:NO|NUMARASI)([\s\S]{0,200})/);
   if (!m) return null;
@@ -679,16 +589,9 @@ function parseHeaderRowPoliceNo(up) {
   return tok ? tok[1] : null;
 }
 
-// HEPİYİ TABLO DÜZENİ: Etiketler tek satırda birleşik, değerler ya etiketlerden
-// SONRA ya da ÖNCE gelir. İki düzeni de destekle:
-//   Düzen 1 (etiket önce): "GünBitiş...Müşteri No. 365 18/09/2027 18/09/2026 18/09/2026 0301000326525700401378124826923"
-//   Düzen 2 (değer önce): "60 16/11/2026 17/09/2026 17/09/2026 030100032621463240137870103365 GünBitiş...Müşteri No"
-// Rakam bloğu: zeyil no (1 hane) + poliçe no (15 hane) + acente no (6) + müşteri no (8-9)
 function parseReversedInfoRow(up) {
   const labelSeq = 'GUN\\s*BITIS\\s*TARIHI\\s*BASLAMA\\s*TARIHI\\s*TANZIM\\s*TARIHI\\s*ZEYIL\\s*NO\\s*POLICE\\s*NO\\s*ACENTE\\s*NO\\s*MUSTERI\\s*NO';
-  // Düzen 1: etiketler önce, değerler sonra
   const m1 = up.match(new RegExp(labelSeq + '\\.?\\s*(\\d{1,3})\\s*(\\d{2}[./]\\d{2}[./]\\d{4})\\s*(\\d{2}[./]\\d{2}[./]\\d{4})\\s*(\\d{2}[./]\\d{2}[./]\\d{4})\\s*(\\d{20,})'));
-  // Düzen 2: değerler önce, etiketler sonra
   const m2 = up.match(new RegExp('(\\d{1,3})\\s*(\\d{2}[./]\\d{2}[./]\\d{4})\\s*(\\d{2}[./]\\d{2}[./]\\d{4})\\s*(\\d{2}[./]\\d{2}[./]\\d{4})\\s*(\\d{20,})\\s*' + labelSeq));
   const m = m1 || m2;
   if (!m) return {};
@@ -697,8 +600,6 @@ function parseReversedInfoRow(up) {
     tanzim_tarihi: toIsoDate(m[4]),
   };
   const blob = m[5];
-  // Müşteri no 8-9 hane olabilir; poliçe no 15 hane hedeflenir.
-  // trailing = acente(6) + müşteri(8-9) = 14-15. 15 dene, poliçe 15 değilse 14 dene.
   let best = null;
   for (const trailing of [15, 14, 16, 13]) {
     if (blob.length <= trailing) continue;
@@ -722,8 +623,6 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const up = foldTr(text);
   const reversedRow = parseReversedInfoRow(up);
 
-  // "Önceki/Eski Poliçe No" (bir önceki dönemin numarası) yakalanmasın
-  // DASK belgelerinde "DASK Poliçe No" ayrı bir alandır; şirket poliçe no ile karışmasın
   const textNoPrev = text
     .replace(/DASK\s+Poli[çc]e\s*(?:No|Numaras[ıi])/gi, 'DASK_NO')
     .replace(/(?:Önceki|Onceki|ONCEKI|ÖNCEKİ|Eski|ESKİ|ESKI)\s+Poli[çc]e\s*(?:No|Numaras[ıi])/gi, 'ONCEKI_NO');
@@ -731,37 +630,34 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     .replace(/DASK\s+POLICE\s*(?:NO|NUMARASI)/g, 'DASK_NO')
     .replace(/(?:ONCEKI|ESKI)\s+POLICE\s*(?:NO|NUMARASI)/g, 'ONCEKI_NO');
   const policeNo = grab(textNoPrev, [
-    // DASK: şirketin kendi poliçe numarası (örn. 1479796426/00/00)
     /Sigorta\s*[ŞS]irketi\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i,
   ]) || grab(textNoPrev, [
     /Poli[çc]e\s*(?:No|Numaras[ıi])[^0-9]{0,20}(\d[\d/\-]{5,})/i,
     /(?:Yenileme|Ürün)\s*No[^0-9]{0,20}(\d[\d/\-]{5,})/i,
   ]) || parseHeaderRowPoliceNo(upNoPrev)
-    // Ters düzen: "541937775Poliçe No"
     || (textNoPrev.match(/(\d{6,})\s*Poli[çc]e\s*No/) || [])[1]
-    // Quick vb. değeri etiketten çok önce yazar; başlık bölgesindeki uzun (13+ hane)
-    // tek numara poliçe numarasıdır (tarih/tutar bu uzunlukta olmaz)
     || (upNoPrev.slice(0, 4000).match(/(?:^|[\s:])(\d{13,})(?=\s|:|$)/) || [])[1];
   if (policeNo) out.police_no = policeNo;
   const dask = grab(text, [/DASK\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i]);
   if (dask) out.dask_police_no = dask;
 
   const headerDates = parseHeaderRowDates(up);
+  out._debug_headerDates = headerDates;
+  out._debug_upHasBASLAMA = up.includes('BASLAMA TARIHI');
+  out._debug_upHasBITIS = up.includes('BITIS TARIHI');
+  out._debug_upLen = up.length;
   const tanzim = headerDates.tanzim_tarihi || parseReversedTanzim(up)
     || toIsoDate(grab(text, [/(?:Tanzim|Düzenleme|Tanzım)\s*Tarihi[^0-9]{0,20}([\d./-]{8,10})/i]))
     || toIsoDate(grab(up, [/(?:TANZIM|DUZENLEME)\s*TARIHI[^0-9]{0,20}([\d./-]{8,10})/]));
   if (tanzim) out.tanzim_tarihi = tanzim;
   const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,30}([\d./-]{8,10})/i]))
-    // Neova vb. "Başlama Tarihi" yazar
     || toIsoDate(grab(up, [/BASLANGIC\s*(?:TARIHI)?[^0-9]{0,30}([\d./-]{8,10})/, /BASLAMA\s*TARIHI[^0-9]{0,30}([\d./-]{8,10})/]));
   if (baslangic) out.baslangic_tarihi = baslangic;
 
   const name = regexInsuredName(text, fileName, companies, policyTypes);
   if (name) out.adi_soyadi = name;
 
-  // Plaka: önce etiketli, olmazsa dosya adında, olmazsa metinde plaka kalıbı
   const plate = grab(up, [
-    // "PLAKA NO 016 BKS437" → baştaki dolgu sıfırı at, plakayı al
     /PLAKA(?:\s*NO)?\s*:?\s*0?(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\b/,
   ]) || grab(text, [
     /Plaka[^0-9A-Z]{0,15}(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})/i,
@@ -777,9 +673,8 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   out.para_birimi = cur;
   if (cur === 'TRY') out.kur = 1;
 
-  // Açıklama: belge başlığı. Önce metnin EN BAŞINDAKİ büyük harfli başlık
-  // (satır sonlarından bağımsız, örn. "MOTORLU KARA TAŞITLARI İHTİYARİ MALİ
-  // SORUMLULUK KATILIM ZEYİLNAMESİ"), bulunamazsa başlık içeren ilk satır.
+  // Açıklama: belge başlığı. Önce metnin EN BAŞINDAKİ büyük harfli başlık,
+  // bulunamazsa başlık içeren ilk satır.
   const BAD_DESC = /(ÜNVAN|UNVAN|ADRES|ACENTE|TCK|VERG[İI]|LEVHA|GSM|TEL|MÜŞTER[İI]|YEN[İI]LEME|EK\s*NO|BRANŞ|BRANS)/i;
   const TITLE_END = '(?:ZEYİLNAMESİ|ZEYİLNAME|POLİÇESİ|SİGORTASI|TEMİNATI|SORUMLULUK|POLİÇE)';
   // Baştaki prim/tutar sızıntısını temizle: "783.74 TL SOMPO..." → "SOMPO..."
@@ -790,15 +685,12 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     out.description = decodeHtmlEntities(title[1].replace(/\s{2,}/g, ' ').trim());
   }
   // Başlık metnin başında değilse tüm metinde ara: TITLE_END ile biten en uzun
-  // büyük harfli blok. (Hepiyi vb.'de başlık sayfa ortasında, "Brüt Prim" satırından
-  // sonra gelir.)
+  // büyük harfli blok. (Hepiyi vb.'de başlık sayfa ortasında gelir.)
   if (isEmptyVal(out.description)) {
     const fullText = String(text).replace(/\s+/g, ' ');
     const titleRe = new RegExp(`([A-ZÇĞİÖŞÜ0-9\\s\\-/().]{10,150}?${TITLE_END})(?=\\s|$)`, 'g');
     const matches = [...fullText.matchAll(titleRe)].filter(m => !BAD_DESC.test(m[1]));
     if (matches.length > 0) {
-      // En uzun eşleşmeyi al, baştaki prim/sayfa numarasını ve başlık satırı
-      // etiketlerini (MÜŞTERİ NO, YENİLEME NO vb.) kes
       const longest = matches.reduce((a, b) => a[1].length >= b[1].length ? a : b);
       const cleaned = longest[1]
         .replace(/^\s*[\d.,]+\s*(?:TL|TRY|₺)?\s*/i, '')
@@ -812,18 +704,13 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
       .map(l => l.replace(/\s{2,}/g, ' ').trim())
       .filter(l => l.length >= 10 && l.length <= 120 && !BAD_DESC.test(l))
       .filter(l => /(SİGORTA|SIGORTA|POLİÇE|POLICE|ZEYİLNAME|ZEYILNAME|SORUMLULUK)/i.test(l));
-    // Belge türünü söyleyen satır (ZEYİLNAME/POLİÇESİ/SİGORTASI) düz "SİGORTA" geçen satırdan önce gelir
     const strong = descCandidates.find(l => /(ZEYİLNAME|ZEYILNAME|POLİÇESİ|POLICESI|SİGORTASI|SIGORTASI)/i.test(l));
     const pick = strong || descCandidates[0];
     if (pick) out.description = decodeHtmlEntities(pick);
   }
 
-  // Etiketten sonra HARF geçmemeli — "EK BELGE NO ALO 193" gibi yanlış eşleşmeleri eler
   const zeyilNo = grab(up, [/(?:ZEYIL|EK\s*BELGE)\s*NO[^0-9A-Z]{0,15}(\d{1,3})\b/]);
   const zeyilNoNum = zeyilNo != null ? parseInt(zeyilNo, 10) : null;
-  // "Zeyil No" sütun başlığı ve standart şartlardaki "fesih/iptal" maddeleri zeyil
-  // sayılmaz. Yalnızca dosya adı ya da belgenin başlık bölgesinde (ilk 1500 karakter)
-  // "ZEYİLNAME" / tek başına "ZEYİL" geçiyorsa zeyil kabul edilir.
   const upFile = foldTr(fileName);
   const hasZeyilWord = /\b(ZEYIL|ZEYL|ZEYILNAME|IPTAL|IADE|FESIH|TENZIL)\b/.test(upFile) ||
     /\bZEYILNAME\b|\bZEYIL\b(?!\s*NO)/.test(up.slice(0, 1500));
@@ -831,7 +718,6 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     out.zeyil_no = zeyilNoNum;
     out.police_zeyil_adi = 'Zeyil';
   } else if (zeyilNoNum === 0) {
-    // "Ek Belge No: 0" → belge poliçedir, zeyil no 0 olarak yazılır
     out.zeyil_no = 0;
     out.police_zeyil_adi = 'Poliçe';
   } else if (hasZeyilWord && (zeyilNoNum == null)) {
@@ -840,7 +726,6 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     out.police_zeyil_adi = 'Poliçe';
   }
 
-  // Ters sıralı tablo değerleri en güvenilir kaynaktır → varsa üzerine yaz
   if (reversedRow.tanzim_tarihi) out.tanzim_tarihi = reversedRow.tanzim_tarihi;
   if (reversedRow.baslangic_tarihi) out.baslangic_tarihi = reversedRow.baslangic_tarihi;
   if (reversedRow.police_no) {
@@ -860,7 +745,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v4.2-header-row';
+const FN_VERSION = 'extractPdfData-v4.3-sompo-dates';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
@@ -868,8 +753,6 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch (_) {}
   console.log(`[${FN_VERSION}] use_llm=${body?.use_llm === true}`);
 
-  // use_llm YALNIZCA kullanıcı arayüzünden elle "YZ ile ..." butonuna basıldığında true gelir.
-  // Otomatik/kuyruk/workflow çağrılarında LLM kullanılmaz — alanlar regex ile çıkarılır.
   const { record_id, file_url, force_extract, ai_prompt, use_llm } = body;
   let extractedData = null;
 
@@ -898,8 +781,6 @@ Deno.serve(async (req) => {
     let policyTypeId = record.policy_type_id;
     let policyTypeName = record.policy_type_name;
 
-    // Şirket/tür tespiti yalnızca eksikse yap. force_extract alanları yeniden çıkarır
-    // ama şirket/tür zaten biliniyorsa listeleri prompt'a ekleme (token tasarrufu).
     const needsDetection = !companyId || !policyTypeId;
     let companiesForDetection = [];
     let policyTypesForDetection = [];
@@ -910,9 +791,6 @@ Deno.serve(async (req) => {
       ]);
     }
 
-    // PDF metnini sunucuda çıkar — LLM'e PDF yerine metin göndererek kredi tasarrufu.
-    // Öncelik sırası: 1) Watcher'dan gelen OCR metni (EasyOCR), 2) sunucuda unpdf ile çıkarma
-    // İkisi de yetersizse vision LLM'e PDF gönderilir (en pahalı yöntem).
     let pdfText = null;
     const preOcrText = record.extracted_data?._ocr_text;
     if (preOcrText && typeof preOcrText === 'string' && preOcrText.length >= 800) {
@@ -925,7 +803,6 @@ Deno.serve(async (req) => {
       ? `Metin modu: ${pdfText.length} karakter (PDF gönderilmiyor)`
       : 'Vision modu: metin çıkarılamadı, PDF gönderiliyor');
 
-    // 1. Eksik alanları + (gerekiyorsa) şirket & tür tespitini TEK LLM çağrısında yap
     const existingData = record.extracted_data || {};
     let extractionResult;
     if (use_llm) {
@@ -937,15 +814,12 @@ Deno.serve(async (req) => {
         pdfText
       );
     } else {
-      // KREDİSİZ MOD: regex ile çıkarım. Mevcut/elle girilen değerler korunur.
       const [allCompanies, allTypes] = needsDetection
         ? [companiesForDetection, policyTypesForDetection]
         : await Promise.all([getCompaniesCached(base44), getPolicyTypesCached(base44)]);
       const customPatterns = await base44.asServiceRole.entities.ExtractionPattern.filter({ is_active: true }, 'priority', 200).catch(() => []);
       const patternData = applyCustomPatterns(pdfText, customPatterns, companyId, policyTypeName);
       const regexData = { ...regexExtractFields(pdfText, record.file_name, allCompanies, allTypes), ...patternData };
-      // force_extract (UI "Kredisiz Çıkar" butonu): elle girilenler hariç tüm alanları
-      // yeniden yaz — aksi halde eski/yanlış değerler korunur ve buton işe yaramaz.
       const manualKeys = new Set(Array.isArray(existingData._manual_fields) ? existingData._manual_fields : []);
       const merged = { ...existingData };
       for (const [k, v] of Object.entries(regexData)) {
@@ -954,14 +828,12 @@ Deno.serve(async (req) => {
       }
       if (force_extract) {
         delete merged._auto_filled;
-        // Regex'in bulamadığı, elle girilmemiş eski değerler de temizlenir (bayat veri kalmasın)
         for (const f of STANDARD_EXTRACTION_FIELDS) {
           if (!manualKeys.has(f.key) && !(f.key in regexData)) merged[f.key] = null;
         }
       }
       extractionResult = { extracted_data: merged };
       if (needsDetection) {
-        // Dosya adında şirket yoksa PDF metninden (etiket / başlık bölgesi) bul
         extractionResult.detected_company_id =
           (matchCompanyByName(record.file_name, allCompanies) || matchCompanyInText(pdfText, allCompanies))?.id || null;
         extractionResult.detected_policy_type_name = matchTypeByName(record.file_name, merged.description, allTypes)?.name || null;
@@ -969,15 +841,11 @@ Deno.serve(async (req) => {
       console.log(`[REGEX-MODE] ${record.file_name} → ${Object.keys(regexData).length} alan (LLM çağrılmadı)`);
     }
     extractedData = extractionResult.extracted_data;
-    // Ham PDF/OCR metni asla veritabanına geri yazılmaz (kayıt boyutu + okuma kotası).
-    // pdfText yukarıda zaten hafızada kullanıldı.
     delete extractedData._ocr_text;
 
-    // LLM bazen plaka için literal "null" string'i döndürüyor → gerçek boş değere çevir
     if (typeof extractedData.plaka === 'string' && extractedData.plaka.trim().toLowerCase() === 'null') {
       extractedData.plaka = null;
     }
-    // Plaka boşsa dosya adından kurtarmayı dene (örn: "HALIL HENTES 16BFH523 TRF IPTAL.pdf")
     if (isEmptyVal(extractedData.plaka)) {
       const fnameUpper = String(record.file_name || '').toUpperCase().replace(/[İI]/g, 'I');
       const plateMatch = fnameUpper.match(/\b(\d{2}[A-Z]{1,3}\d{2,4})\b/);
@@ -989,13 +857,9 @@ Deno.serve(async (req) => {
       }
     }
 
-    // SİGORTALI (adi_soyadi) boşsa PDF metninden kurtar.
-    // LLM bazen yıldızlı/maskeli adları (örn: İ*******N) null olarak döndürüyor.
     if (isEmptyVal(extractedData.adi_soyadi) && pdfText) {
       const text = String(pdfText);
       let sigortaliVal = null;
-
-      // Yöntem 1: Normal format — "ADI SOYADI/ÜNVANI : İ*******N"
       const m1 = text.match(/ADI\s*SOYADI[^\n:]*:\s*([^\n]+)/i);
       if (m1 && m1[1]) {
         let val = m1[1].trim();
@@ -1003,10 +867,6 @@ Deno.serve(async (req) => {
         if (cutMatch) val = val.substring(0, cutMatch.index).trim();
         if (val.length >= 2 && !/^(null|boş|yok|-|_+)$/i.test(val)) sigortaliVal = val;
       }
-
-      // Yöntem 2: Ters format — PDF tablo okuma değerleri etiketten önce verir
-      // ": İ********N : Y******M / B***A ADI SOYADI/ÜNVANI ADRES"
-      // İlk colon ile ADI SOYADI arasındaki İLK değer = sigortalı adı
       if (!sigortaliVal) {
         const m2 = text.match(/:\s*([^:\n]+?)(?:\s*:[^:\n]*?)?\s*ADI\s*SOYADI/i);
         if (m2 && m2[1]) {
@@ -1014,7 +874,6 @@ Deno.serve(async (req) => {
           if (val.length >= 2 && !/^(null|boş|yok|-|_+)$/i.test(val)) sigortaliVal = val;
         }
       }
-
       if (sigortaliVal) {
         extractedData.adi_soyadi = decodeHtmlEntities(sigortaliVal);
         const afSig = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
@@ -1023,8 +882,6 @@ Deno.serve(async (req) => {
       }
     }
 
-    // PRİM DOĞRULAMA: LLM Türk sayı formatını bazen yanlış okuyor ("9.861,10" → 9.86).
-    // PDF metninde BRÜT PRİM tutarı bulunuyorsa onu esas al.
     if (pdfText) {
       const textPrim = findPrimInText(pdfText);
       const llmPrim = parseAmountSmart(extractedData.brüt_prim);
@@ -1032,15 +889,11 @@ Deno.serve(async (req) => {
         const mismatch = llmPrim == null || Math.abs(Math.abs(llmPrim) - Math.abs(textPrim)) > 0.05;
         if (mismatch) {
           console.log(`Prim düzeltildi: LLM=${llmPrim} → PDF metni=${textPrim}`);
-          // İşareti (negatif/pozitif) LLM'in kararına bırak — iptal/iade mantığı sonra çalışıyor
           extractedData.brüt_prim = (llmPrim != null && llmPrim < 0) ? -Math.abs(textPrim) : Math.abs(textPrim);
         }
       }
     }
 
-    // DÖVİZLİ PRİM → GÜNÜN KURU: Para birimi döviz ise günün kuru çekilir ve kur
-    // alanına yazılır. brüt_prim orijinal dövizde kalır; tüm görüntüleme/raporlar
-    // prim × kur ile TL gösterir (formatValue ve getPrimTRY bu çarpımı yapar).
     {
       const primCurrency = String(extractedData.para_birimi || '').toUpperCase();
       if (['EUR', 'USD', 'GBP'].includes(primCurrency)) {
@@ -1060,11 +913,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    // BELGE TÜRÜ DOĞRULAMA: PDF'de "ZEYİL NO: 0" yazıyorsa belge zeyil değil, poliçedir.
     if (pdfText) {
       const upText = String(pdfText).toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
-      // "ZEYİL NO: 0" etiketi ya da poliçe/yenileme no'nun "/0" ile bitmesi (139792277/0)
-      // → zeyil sırası 0, yani belge poliçedir.
       const isZeyilNoZero = /ZEYIL\s*NO[^0-9\-]{0,15}0(?![0-9])/.test(upText) ||
         /\/0(?![0-9])/.test(String(extractedData.police_no || ''));
       const hasCancelWord = /\b(IPTAL|IADE|FESIH|TENZIL|ZEYILNAME)\b/.test(upText);
@@ -1078,9 +928,6 @@ Deno.serve(async (req) => {
 
     const documentTitle = extractedData.description || null;
 
-    // BİLGİLENDİRME METNİ TESPİTİ: Belge aslında poliçe değil, "Bilgilendirme Metni"
-    // (örn: "NEOVA GENİŞLETİLMİŞ KASKO SİGORTASI BİLGİLENDİRME METNİ") ise işaretle ki
-    // dashboard'da acil uyarı olarak gösterilsin.
     const titleForCheck = String(documentTitle || '').toLocaleLowerCase('tr-TR');
     const isBilgilendirme = /bilgilendirme\s*metni|bilgilendirme\s*formu/.test(titleForCheck);
     if (isBilgilendirme) {
@@ -1089,7 +936,6 @@ Deno.serve(async (req) => {
       delete extractedData._is_bilgilendirme;
     }
 
-    // 2. Şirket tespiti (aynı çağrıdan gelen sonuç) — yalnızca eksikse
     if (!companyId) {
       if (!documentTitle) {
         await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
@@ -1099,7 +945,6 @@ Deno.serve(async (req) => {
         });
         return Response.json({ success: true, message: 'Açıklama tanımlaması gerekli.' });
       }
-
       const detectedCompany = companiesForDetection.find(c => c.id === extractionResult.detected_company_id) || null;
       if (detectedCompany) {
         companyId = detectedCompany.id;
@@ -1114,9 +959,6 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 3. ŞABLON EŞLEŞTİRME KALDIRILDI - DOĞRUDAN DEVAM EDİYOR
-
-    // 4. Tür tanımlaması (aynı çağrıdan gelen sonuç) — yalnızca eksikse
     if (!policyTypeId) {
       if (!documentTitle) {
         await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
@@ -1126,7 +968,6 @@ Deno.serve(async (req) => {
         });
         return Response.json({ success: true, message: 'Tür tanımlaması gerekli.' });
       }
-
       const detectedType = policyTypesForDetection.find(pt => normalizeText(pt.name) === normalizeText(extractionResult.detected_policy_type_name || '')) || null;
       if (detectedType) {
         policyTypeId = detectedType.id;
@@ -1141,12 +982,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 5. Zeyil türünü belirle (şablon olmadan, doğrudan LLM + akıllı kurallarla)
     let zeyilResult = determineZeyilType(extractedData, zeyilTypeGroups);
 
-    // 6. İPTAL/İADE KONTROLÜ - Negatif primli belgeleri otomatik Zeyil olarak işaretle
-    // Yalnızca belge türünü tanımlayan alanlara bak — öneriler/özel şartlar gibi serbest
-    // metinlerdeki "iptal" kelimesi (örn. "poliçenin iptaline yol açabilir") yanlış pozitif veriyordu.
     const fullText = [extractedData.police_zeyil_adi, extractedData.zeyil_konusu, extractedData.description]
       .filter(Boolean).join(' ').toLocaleLowerCase('tr-TR');
     const isRefundDoc = fullText.includes('iade') || fullText.includes('iptal') || 
@@ -1166,23 +1003,19 @@ Deno.serve(async (req) => {
     const totalPrim = _primVal ?? 0;
     const isNegativePrim = totalPrim < 0;
     
-    // Sistemin varsaydığı (PDF'de olmayıp bizim değiştirdiğimiz) alanı işaretle
     const markAutoFilled = (key) => {
       const af = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
       if (!af.includes(key)) af.push(key);
       extractedData._auto_filled = af;
     };
 
-    // İptal/iade belgesi veya negatif prim → Zeyil olarak işaretle
     if ((isRefundDoc || isNegativePrim) && zeyilResult.document_type !== 'Zeyil') {
       zeyilResult = { document_type: 'Zeyil', zeyil_type: 'minus' };
-      // Prim pozitifse negatife çevir
       if (totalPrim > 0) {
         extractedData.brüt_prim = -Math.abs(totalPrim);
         markAutoFilled('brüt_prim');
       }
     } else if (isRefundDoc && zeyilResult.document_type === 'Zeyil') {
-      // Zaten Zeyil ise sadece prim kontrolü yap
       const currentPrim = parseFloat(extractedData.brüt_prim || extractedData.prim || 0);
       if (currentPrim > 0) {
         extractedData.brüt_prim = -Math.abs(currentPrim);
@@ -1191,8 +1024,6 @@ Deno.serve(async (req) => {
       zeyilResult.zeyil_type = extractedData.brüt_prim === 0 ? 'zero' : extractedData.brüt_prim < 0 ? 'minus' : 'plus';
     }
 
-    // 6.5. POLİÇE NO BAZLI MÜKERRER KONTROLÜ
-    // Aynı poliçe numarasına sahip (ve aynı belge türü/zeyil no) başka bir kayıt varsa bunu 'duplicate' işaretle.
     const policeNoRaw = extractedData.police_no || extractedData.policeno || '';
     const policeNo = String(policeNoRaw).replace(/\s/g, '').trim();
     const zeyilNoRaw = extractedData.zeyil_no ?? '';
@@ -1206,14 +1037,11 @@ Deno.serve(async (req) => {
         if (r.id === record_id) return false;
         if (r.extraction_status === 'duplicate' || r.extraction_status === 'failed') return false;
         const rZeyil = String(r.extracted_data?.zeyil_no ?? '').replace(/\s/g, '').trim();
-        // Aynı poliçe no + aynı zeyil no (ikisi de boşsa da eşleşir) = mükerrer
         return rZeyil === zeyilNo;
       });
       if (conflict) isDuplicate = true;
     }
 
-    // 6.6. MÜKERRER İSE: SİLME/İŞARETLEME YOK — kaydı normal tamamla ama
-    // mükerrer bilgisini işaretle ki kullanıcı onay verip silebilsin.
     if (isDuplicate) {
       const conflictRecord = (await withRateLimitRetry(() =>
         base44.asServiceRole.entities.PolicyRecord.filter({ 'extracted_data.police_no': policeNo }, null, 50)
@@ -1223,16 +1051,11 @@ Deno.serve(async (req) => {
         const rZeyil = String(r.extracted_data?.zeyil_no ?? '').replace(/\s/g, '').trim();
         return rZeyil === zeyilNo;
       });
-      // Mükerrer işaretini extracted_data içine koy — kayıt completed olarak kalır
       extractedData._duplicate_of = conflictRecord?.id || null;
       extractedData._duplicate_police_no = policeNo;
     }
 
-    // 6.7. ZORUNLU ALAN KONTROLÜ — herhangi bir zorunlu alan çıkarılamadıysa
-    // kaydı "completed" yapma, "pending" (Bekliyor) durumunda bırak ki tamamlansın.
     const requiredFieldKeys = STANDARD_EXTRACTION_FIELDS.filter(f => f.is_required).map(f => f.key);
-    // FERDİ KAZA (FK) poliçelerinde PDF'de sigortalı adı yazmaz — boşsa
-    // "POLİÇEDE YAZMIYOR" ile doldur ve zorunlu kabul etme.
     const typeNormEarly = normalizeText(policyTypeName || '');
     const isFerdiKaza = ['ferdikaza', 'fk'].some(k => typeNormEarly === k || typeNormEarly.includes('ferdikaza'));
     if (isFerdiKaza && isEmptyVal(extractedData.adi_soyadi)) {
@@ -1241,8 +1064,6 @@ Deno.serve(async (req) => {
       if (!af.includes('adi_soyadi')) af.push('adi_soyadi');
       extractedData._auto_filled = af;
     }
-    // TANZİM TARİHİ OTOMATİK ATAMA: Poliçede tanzim tarihi yoksa başlangıç tarihini
-    // tanzim tarihi olarak kullan ve sistem verisi olarak işaretle.
     if (isEmptyVal(extractedData.tanzim_tarihi)) {
       const baslangic = extractedData.baslangic_tarihi || extractedData.başlangıç_tarihi || extractedData.baslangıc_tarihi;
       if (!isEmptyVal(baslangic)) {
@@ -1252,8 +1073,6 @@ Deno.serve(async (req) => {
         extractedData._auto_filled = afTanzim;
       }
     }
-    // PARA BİRİMİ OTOMATİK ATAMA: PDF'den para birimi çıkarılamadıysa ve prim 0
-    // (Pirimsiz zeyil) ise TRY kabul et ve sistem verisi olarak işaretle.
     if (isEmptyVal(extractedData.para_birimi) && totalPrim === 0) {
       extractedData.para_birimi = 'TRY';
       if (isEmptyVal(extractedData.kur)) extractedData.kur = 1;
@@ -1263,21 +1082,14 @@ Deno.serve(async (req) => {
     }
 
     const missingRequired = requiredFieldKeys.filter(k => {
-      // DASK poliçelerinde dask_police_no varsa police_no zorunlu değildir
       if (k === 'police_no' && !isEmptyVal(extractedData.dask_police_no)) return false;
       return isEmptyVal(extractedData[k]);
     });
-    // KOŞULLU ZORUNLU ALANLAR:
-    // - Plaka: yalnızca araç poliçelerinde (Trafik, Kasko, İMM, Koltuk vb.) zorunlu
-    // - Zeyil No: yalnızca belge "Zeyil" ise zorunlu
     const typeNorm = normalizeText(policyTypeName || '');
     const isVehiclePolicy = ['trafik', 'kasko', 'imm', 'koltuk', 'arac', 'motorlutasit', 'zmms'].some(k => typeNorm.includes(k));
     if (isVehiclePolicy && isEmptyVal(extractedData.plaka) && !missingRequired.includes('plaka')) {
       missingRequired.push('plaka');
     }
-    // ZEYİL NO OTOMATİK ATAMA: Belge kesin Zeyil ama zeyil_no boşsa, aynı poliçe
-    // numarasında daha önce kullanılan en yüksek zeyil_no'yu bul → +1 ver. Hiç yoksa 1.
-    // Bizim atadığımızı işaretle (UI farklı renkte gösterir).
     if (zeyilResult.document_type === 'Zeyil' && isEmptyVal(extractedData.zeyil_no)) {
       const policeNoForZeyil = String(extractedData.police_no || extractedData.policeno || '').replace(/\s/g, '').trim();
       let nextZeyilNo = 1;
@@ -1296,7 +1108,6 @@ Deno.serve(async (req) => {
       if (!autoFilled.includes('zeyil_no')) autoFilled.push('zeyil_no');
       extractedData._auto_filled = autoFilled;
     }
-    // Kayıt seviyesindeki zorunlu alanlar (Şirket, Ana Tür, Belge Türü) da eksikse Bekliyor'da kalsın
     const missingLabelsExtra = [];
     if (isEmptyVal(companyId)) missingLabelsExtra.push('ŞİRKET');
     if (isEmptyVal(policyTypeId)) missingLabelsExtra.push('ANA TÜR');
@@ -1309,9 +1120,6 @@ Deno.serve(async (req) => {
         ...missingLabelsExtra
       ]
         .join(', ');
-      // Veri çıkarıldı ama bazı zorunlu alanlar eksik. Bu bir hata DEĞİL — kaydı
-      // "incomplete_data" (Veri Eksik) durumuna al ki ayrı gösterilsin ve manuel
-      // tamamlanabilsin (otomatik retry bunu tekrar tekrar denemez).
       await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
         extracted_data: extractedData,
         company_id: companyId,
@@ -1323,10 +1131,9 @@ Deno.serve(async (req) => {
         extraction_status: 'incomplete_data',
         extraction_error: `Eksik alan(lar): ${missingLabels}`
       });
-      return Response.json({ success: true, message: `Veri eksik: ${missingLabels}`, missing_fields: missingRequired });
+      return Response.json({ success: true, message: `Veri eksik: ${missingLabels}`, missing_fields: missingRequired, _debug: { headerDates: extractedData._debug_headerDates, upHasBASLAMA: extractedData._debug_upHasBASLAMA, upHasBITIS: extractedData._debug_upHasBITIS, upLen: extractedData._debug_upLen } });
     }
 
-    // 7. Sonuçları kaydet (şablon alanları olmadan)
     const updatePayload = {
       extracted_data: extractedData,
       company_id: companyId,
@@ -1354,15 +1161,11 @@ Deno.serve(async (req) => {
     return Response.json({ success: true, extracted_data: extractedData });
   } catch (error) {
     console.error('Extraction error:', error.message);
-    // Geçici hız limiti / sunucu hataları (429, 502, rate limit) kaydı bozmuyor —
-    // bu durumda "Hatalı" yapma, "Bekliyor"a al ki otomatik kuyruk tekrar denesin.
     const msg = String(error?.message || '').toLowerCase();
     const isTransient = error?.status === 429 || error?.status === 500 || error?.status === 502 ||
       msg.includes('rate limit') || msg.includes('429') || msg.includes('500') || msg.includes('502') ||
       msg.includes('invalid file attachment') || msg.includes('timeout') || msg.includes('fetch');
     if (record_id) {
-      // Geçici hata + veri zaten çıkarılmışsa: "pending_save" (Kaydedilecek) — sadece
-      // yazma adımı kaldı, baştan işlemeye gerek yok. Veri yoksa normal "pending".
       let transientStatus = 'pending';
       if (isTransient && typeof extractedData === 'object' && extractedData) {
         const realKeys = Object.keys(extractedData).filter(k => !k.startsWith('_'));

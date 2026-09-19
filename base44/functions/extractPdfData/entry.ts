@@ -610,26 +610,49 @@ function applyCustomPatterns(text, patterns, companyId, policyTypeName) {
 // NOT: Türkçe büyük harfler (İ, Ş, I) JS'in /i bayrağıyla eşleşmez; bu yüzden
 // bu iki yardımcı, foldTr ile ASCII'ye katlanmış BÜYÜK harfli metin (up) üzerinde çalışır.
 const DATE_RE = /\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/g;
-function parseHeaderRowDates(up) {
+const DATE_LABELS = ['TANZIM', 'DUZENLEME', 'BASLANGIC', 'BASLAMA', 'BITIS'];
+function applyDateLabels(labels, dates) {
   const out = {};
-  const header = up.match(/((?:(?:TANZIM|DUZENLEME|BASLANGIC|BITIS)\s*TARIHI\s*){2,3})/);
-  if (!header) return out;
-  const labels = [...header[1].matchAll(/(TANZIM|DUZENLEME|BASLANGIC|BITIS)/g)].map(m => m[1]);
-  const after = up.slice(header.index + header[0].length, header.index + header[0].length + 250);
-  const dates = after.match(DATE_RE) || [];
-  if (dates.length < labels.length) return out;
   let bitis = null;
   labels.forEach((l, i) => {
     const iso = toIsoDate(dates[i]);
     if (!iso) return;
     if (l === 'TANZIM' || l === 'DUZENLEME') out.tanzim_tarihi = iso;
-    else if (l === 'BASLANGIC') out.baslangic_tarihi = iso;
+    else if (l === 'BASLANGIC' || l === 'BASLAMA') out.baslangic_tarihi = iso;
     else if (l === 'BITIS') bitis = iso;
   });
-  // Bazı şirketler (Neova vb.) değerleri etiket sırasının TERSİNE yazar.
-  // Tanzim tarihi bitiş tarihinden sonra olamaz → ters ise takas et.
   if (out.tanzim_tarihi && bitis && out.tanzim_tarihi > bitis) {
     out.tanzim_tarihi = bitis;
+  }
+  return out;
+}
+function parseHeaderRowDates(up) {
+  const out = {};
+  // Düzen 1: ardışık TARIHI etiketleri (Koru, Aksigorta vb.)
+  const header = up.match(/((?:(?:TANZIM|DUZENLEME|BASLANGIC|BASLAMA|BITIS)\s*TARIHI\s*){2,3})/);
+  if (header) {
+    const labels = [...header[1].matchAll(/(TANZIM|DUZENLEME|BASLANGIC|BASLAMA|BITIS)/g)].map(m => m[1]);
+    const after = up.slice(header.index + header[0].length, header.index + header[0].length + 250);
+    const dates = after.match(DATE_RE) || [];
+    if (dates.length >= labels.length) {
+      Object.assign(out, applyDateLabels(labels, dates));
+      if (Object.keys(out).length > 0) return out;
+    }
+  }
+  // Düzen 2 (SOMPO): tarih etiketleri arasına "EK NO", "MÜŞTERİ NO" gibi
+  // TARIHI olmayan etiketler karışmış. Tarih etiketlerini sırayla bul,
+  // son etiketin ardından gelen değer satırındaki tarihleri aynı sırayla eşle.
+  const labelRe = new RegExp(`((?:${DATE_LABELS.join('|')})\\s*TARIHI)`, 'g');
+  const found = [...up.matchAll(labelRe)].map(m => ({
+    label: m[1].match(new RegExp(DATE_LABELS.join('|')))[0],
+    end: m.index + m[1].length,
+  }));
+  if (found.length >= 2) {
+    const after = up.slice(found[found.length - 1].end, found[found.length - 1].end + 300);
+    const dates = after.match(DATE_RE) || [];
+    if (dates.length >= found.length) {
+      Object.assign(out, applyDateLabels(found.map(f => f.label), dates));
+    }
   }
   return out;
 }
@@ -728,9 +751,9 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     || toIsoDate(grab(text, [/(?:Tanzim|Düzenleme|Tanzım)\s*Tarihi[^0-9]{0,20}([\d./-]{8,10})/i]))
     || toIsoDate(grab(up, [/(?:TANZIM|DUZENLEME)\s*TARIHI[^0-9]{0,20}([\d./-]{8,10})/]));
   if (tanzim) out.tanzim_tarihi = tanzim;
-  const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,20}([\d./-]{8,10})/i]))
+  const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,30}([\d./-]{8,10})/i]))
     // Neova vb. "Başlama Tarihi" yazar
-    || toIsoDate(grab(up, [/BASLANGIC\s*(?:TARIHI)?[^0-9]{0,20}([\d./-]{8,10})/, /BASLAMA\s*TARIHI[^0-9]{0,20}([\d./-]{8,10})/]));
+    || toIsoDate(grab(up, [/BASLANGIC\s*(?:TARIHI)?[^0-9]{0,30}([\d./-]{8,10})/, /BASLAMA\s*TARIHI[^0-9]{0,30}([\d./-]{8,10})/]));
   if (baslangic) out.baslangic_tarihi = baslangic;
 
   const name = regexInsuredName(text, fileName, companies, policyTypes);
@@ -757,10 +780,12 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   // Açıklama: belge başlığı. Önce metnin EN BAŞINDAKİ büyük harfli başlık
   // (satır sonlarından bağımsız, örn. "MOTORLU KARA TAŞITLARI İHTİYARİ MALİ
   // SORUMLULUK KATILIM ZEYİLNAMESİ"), bulunamazsa başlık içeren ilk satır.
-  const BAD_DESC = /(ÜNVAN|UNVAN|ADRES|ACENTE|TCK|VERG[İI]|LEVHA|GSM|TEL)/i;
-  const TITLE_END = '(?:ZEYİLNAMESİ|ZEYİLNAME|POLİÇESİ|SİGORTASI|TEMİNATI|POLİÇE|SORUMLULUK)';
-  const head = String(text).slice(0, 300).replace(/\s+/g, ' ').trim();
-  const title = head.match(new RegExp(`^([A-ZÇĞİÖŞÜ0-9\\s\\-/().]{10,150}${TITLE_END})(?=\\s|$)`));
+  const BAD_DESC = /(ÜNVAN|UNVAN|ADRES|ACENTE|TCK|VERG[İI]|LEVHA|GSM|TEL|MÜŞTER[İI]|YEN[İI]LEME|EK\s*NO|BRANŞ|BRANS)/i;
+  const TITLE_END = '(?:ZEYİLNAMESİ|ZEYİLNAME|POLİÇESİ|SİGORTASI|TEMİNATI|SORUMLULUK|POLİÇE)';
+  // Baştaki prim/tutar sızıntısını temizle: "783.74 TL SOMPO..." → "SOMPO..."
+  const headRaw = String(text).slice(0, 300).replace(/\s+/g, ' ').trim()
+    .replace(/^[\d.,]+\s*(?:TL|TRY|₺|EUR|USD|GBP)?\s+/i, '');
+  const title = headRaw.match(new RegExp(`^([A-ZÇĞİÖŞÜ0-9\\s\\-/().]{10,150}?${TITLE_END})(?=\\s|$)`));
   if (title && !BAD_DESC.test(title[1])) {
     out.description = decodeHtmlEntities(title[1].replace(/\s{2,}/g, ' ').trim());
   }
@@ -769,12 +794,16 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   // sonra gelir.)
   if (isEmptyVal(out.description)) {
     const fullText = String(text).replace(/\s+/g, ' ');
-    const titleRe = new RegExp(`([A-ZÇĞİÖŞÜ0-9\\s\\-/().]{10,150}${TITLE_END})(?=\\s|$)`, 'g');
+    const titleRe = new RegExp(`([A-ZÇĞİÖŞÜ0-9\\s\\-/().]{10,150}?${TITLE_END})(?=\\s|$)`, 'g');
     const matches = [...fullText.matchAll(titleRe)].filter(m => !BAD_DESC.test(m[1]));
     if (matches.length > 0) {
+      // En uzun eşleşmeyi al, baştaki prim/sayfa numarasını ve başlık satırı
+      // etiketlerini (MÜŞTERİ NO, YENİLEME NO vb.) kes
       const longest = matches.reduce((a, b) => a[1].length >= b[1].length ? a : b);
-      // Baştaki sayfa numarası ("1 / 2", "2 / 2" vb.) ve öncesini at
-      const cleaned = longest[1].replace(/^\s*\d+\s*\/\s*\d+\s+/, '').replace(/\s{2,}/g, ' ').trim();
+      const cleaned = longest[1]
+        .replace(/^\s*[\d.,]+\s*(?:TL|TRY|₺)?\s*/i, '')
+        .replace(/^\s*\d+\s*\/\s*\d+\s+/, '')
+        .replace(/\s{2,}/g, ' ').trim();
       out.description = decodeHtmlEntities(cleaned);
     }
   }

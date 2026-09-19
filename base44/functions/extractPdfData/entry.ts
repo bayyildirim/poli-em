@@ -659,6 +659,8 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
   const plate = grab(up, [
     /PLAKA(?:\s*NO)?\s*:?\s*0?(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\b/,
+    // RAY Sigorta vb.: değer etiketten ÖNCE gelir ("16 BPA186PLAKA NO :")
+    /(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\s*PLAKA\s*(?:NO|NUMARASI)?/,
   ]) || grab(text, [
     /Plaka[^0-9A-Z]{0,15}(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})/i,
     /(?:Riziko|Ara[çc])[^\n]{0,40}?(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\b/i,

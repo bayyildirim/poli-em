@@ -240,19 +240,16 @@ async function extractMissingFields(base44, existingData, fields, fileUrl, aiPro
   return { extracted_data: { ...existingData, ...result }, detected_company_id: detectedCompanyId, detected_policy_type_name: detectedPolicyTypeName };
 }
 
-async function fetchCurrentRate(currency) {
+async function fetchPolicyDateRate(currency, rawDate) {
   const cur = String(currency || '').toUpperCase();
-  if (!cur || ['TRY', 'TL', '₺', ''].includes(cur)) return null;
-  try {
-    const res = await fetch(`https://api.frankfurter.app/latest?from=TRY&to=${cur}`);
-    if (!res.ok) return null;
-    const json = await res.json();
-    const r = json?.rates?.[cur];
-    if (r > 0) return Math.round((1 / r) * 100) / 100;
-  } catch (e) {
-    console.log('Kur alınamadı:', e?.message);
-  }
-  return null;
+  const date = toIsoDate(rawDate);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
+  if (!['USD', 'EUR', 'GBP'].includes(cur) || !date || date > today) return null;
+  const res = await fetch(`https://api.frankfurter.dev/v1/${date}?base=${cur}&symbols=TRY`);
+  if (!res.ok) return null;
+  const json = await res.json();
+  if (!(json.rates?.TRY > 0) || !json.date || json.date > date) return null;
+  return { rate: json.rates.TRY, date: json.date, requested_date: date };
 }
 
 function parseAmountSmart(raw) {
@@ -978,18 +975,20 @@ Deno.serve(async (req) => {
     {
       const primCurrency = String(extractedData.para_birimi || '').toUpperCase();
       if (['EUR', 'USD', 'GBP'].includes(primCurrency)) {
-        const existingKur = extractedData.kur;
-        const hasValidKur = typeof existingKur === 'number' && existingKur > 1;
-        if (!hasValidKur) {
-          const rate = await fetchCurrentRate(primCurrency);
-          if (rate && rate > 1) {
-            extractedData.kur = rate;
-            extractedData.kur_source = 'live';
-            const af = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
-            if (!af.includes('kur')) af.push('kur');
-            extractedData._auto_filled = af;
-            console.log(`[CURRENCY] ${primCurrency} kuru ayarlandı: ${rate} TRY`);
-          }
+        const manualKur = (extractedData._manual_fields || []).includes('kur');
+        const issuedDate = toIsoDate(extractedData.tanzim_tarihi);
+        const hasValidKur = parseAmountSmart(extractedData.kur) > 1 &&
+          extractedData.kur_source !== 'live' &&
+          (extractedData.kur_source !== 'historical' || extractedData.kur_requested_date === issuedDate);
+        if (!manualKur && !hasValidKur) {
+          const result = await fetchPolicyDateRate(primCurrency, issuedDate);
+          extractedData.kur = result?.rate ?? null;
+          extractedData.kur_source = 'historical';
+          extractedData.kur_date = result?.date ?? null;
+          extractedData.kur_requested_date = issuedDate;
+          const af = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
+          if (!af.includes('kur')) af.push('kur');
+          extractedData._auto_filled = af;
         }
       }
     }

@@ -55,18 +55,6 @@ export function parseTurkishNumber(val) {
   return parseFloat(str) || 0;
 }
 
-// Canlı kurlar (getExchangeRates fonksiyonundan) burada tutulur; yoksa güncel varsayılanlar kullanılır.
-const DEFAULT_RATES = { USD: 46, EUR: 53, GBP: 62 };
-let LIVE_RATES = { ...DEFAULT_RATES };
-
-export function setLiveExchangeRates(rates) {
-  if (rates && typeof rates === 'object') {
-    if (rates.USD > 0) LIVE_RATES.USD = rates.USD;
-    if (rates.EUR > 0) LIVE_RATES.EUR = rates.EUR;
-    if (rates.GBP > 0) LIVE_RATES.GBP = rates.GBP;
-  }
-}
-
 export function getPrimTRY(r) {
   const data = r.extracted_data || {};
   const rawPrim = data['brüt_prim'] ?? data['prim'] ?? data['prim_tutarı'] ?? 0;
@@ -80,15 +68,11 @@ export function getPrimTRY(r) {
      if (parsedKur > 0) kur = parsedKur;
   }
   
-  // Poliçede kur alanı HİÇ yoksa güncel döviz kuru uygulanır.
-  // Kur açıkça yazılmışsa (1 olsa bile) ona saygı duyulur — prim zaten o tutardadır.
-  if (!hasKur && data['para_birimi']) {
-    const birimi = String(data['para_birimi'] || '').trim().toUpperCase();
-    if (birimi === 'EUR') kur = LIVE_RATES.EUR;
-    else if (birimi === 'USD') kur = LIVE_RATES.USD;
-    else if (birimi === 'GBP') kur = LIVE_RATES.GBP;
-  }
-  
+  // Tarihsel veya poliçede yazılı kur yoksa güncel/varsayılan kurla TL tutarı uydurma.
+  const currency = String(data.para_birimi || '').trim().toUpperCase();
+  if (['EUR', 'USD', 'GBP'].includes(currency) &&
+      (!hasKur || (!(parseTurkishNumber(rawKur) > 1) && !(data._manual_fields || []).includes('kur')) || data.kur_source === 'live')) return 0;
+
   const result = prim * kur;
   const zeyilStatus = String(data['police_zeyil_adi'] || '').toLocaleLowerCase('tr-TR');
   const zeyilType = String(data['zeyil_konusu'] || data['zeyil_tipi'] || r.zeyil_type || '').toLocaleLowerCase('tr-TR');

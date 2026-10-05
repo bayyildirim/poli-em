@@ -447,6 +447,11 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     const manualFields = Array.isArray(record.extracted_data?._manual_fields) ? record.extracted_data._manual_fields : [];
     const newManualFields = manualFields.includes(key) ? manualFields : [...manualFields, key];
     const newData = { ...record.extracted_data, [key]: fieldValues[key], _manual_fields: newManualFields };
+    if (key === 'kur') {
+      newData.kur_source = 'manual';
+      delete newData.kur_date;
+      delete newData.kur_requested_date;
+    }
     // Optimistic update: reflect immediately in UI
     setRecord(prev => ({ ...prev, extracted_data: newData }));
     setEditingField(null);
@@ -840,6 +845,11 @@ Sadece JSON döndür.`,
       if (!Number.isFinite(numericValue)) numericValue = 0;
 
       const parsedKur = parseTurkishNumber(record.extracted_data?.kur);
+      const currency = String(record.extracted_data?.para_birimi || '').trim().toUpperCase();
+      if (['USD', 'EUR', 'GBP'].includes(currency) &&
+          ((!(parsedKur > 1) && !(record.extracted_data?._manual_fields || []).includes('kur')) || record.extracted_data?.kur_source === 'live')) {
+        return <span className="text-muted-foreground">Düzenleme tarihi kuru gerekli</span>;
+      }
       const kur = Number.isFinite(parsedKur) && parsedKur > 0 ? parsedKur : 1;
       numericValue = numericValue * kur;
 
@@ -934,19 +944,22 @@ Sadece JSON döndür.`,
   };
 
   const renderField = ({ key, label, applyColor = true }) => {
-    const value = record.extracted_data?.[key];
+    const data = record.extracted_data || {};
+    const invalidRate = key === 'kur' && ['USD', 'EUR', 'GBP'].includes(String(data.para_birimi || '').toUpperCase()) &&
+      (data.kur_source === 'live' || (!(parseTurkishNumber(data.kur) > 1) && !(data._manual_fields || []).includes('kur')));
+    const value = invalidRate ? null : data[key];
     const autoFilledKeys = Array.isArray(record.extracted_data?._auto_filled) ? record.extracted_data._auto_filled : [];
     const isAutoFilled = autoFilledKeys.includes(key);
 
-    // KUR alanı için kaynak ayrımı: döviz poliçelerinde canlı kur (sarı) vs PDF'den gelen (mavi)
+    // Tarihsel kur ile doğrudan poliçede yazılı kuru ayır.
     const currency = String(record.extracted_data?.para_birimi || '').trim().toUpperCase();
     const isForeign = currency && !['TL', 'TRY', '₺', ''].includes(currency);
     const isKurField = key === 'kur';
-    const isLiveKur = isKurField && isForeign && record.extracted_data?.kur_source === 'live';
-    const isPdfKur = isKurField && isForeign && record.extracted_data?.kur_source !== 'live' && value != null && value !== '';
+    const isHistoricalKur = isKurField && isForeign && record.extracted_data?.kur_source === 'historical';
+    const isPdfKur = isKurField && isForeign && !['historical', 'live'].includes(record.extracted_data?.kur_source) && value != null && value !== '';
 
     let colorClass;
-    if (isLiveKur) {
+    if (isHistoricalKur) {
       colorClass = 'bg-amber-50 border-amber-300 hover:border-amber-400 text-amber-950 ring-1 ring-amber-200';
     } else if (isPdfKur) {
       colorClass = 'bg-blue-50 border-blue-300 hover:border-blue-400 text-blue-950 ring-1 ring-blue-200';
@@ -960,8 +973,8 @@ Sadece JSON döndür.`,
       <div key={key} className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${colorClass}`}>
         <div className="flex justify-between items-start mb-1">
           <p className="text-[11px] font-semibold opacity-60 mt-0.5">{label}{DUPLICATE_GROUPS[2].includes(key) ? ` (${editingField === key ? currency || 'TRY' : 'TL'})` : ''}</p>
-          {isLiveKur && (
-            <span className="text-[9px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300">Canlı Kur</span>
+          {isHistoricalKur && (
+            <span title={`Kur tarihi: ${record.extracted_data?.kur_date || 'Bulunamadı'} (tatilde önceki iş günü)`} className="text-[9px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300">Düzenleme Tarihi Kuru</span>
           )}
           {isPdfKur && (
             <span className="text-[9px] font-semibold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded border border-blue-300">Poliçeden</span>

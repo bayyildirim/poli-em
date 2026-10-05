@@ -39,7 +39,7 @@ import GlobalHeader from '@/components/mobile/GlobalHeader';
 import FeedbackButton from '@/components/feedback/FeedbackButton';
 import TargetReminderDialog from '@/components/targets/TargetReminderDialog';
 import { usePolicyRecordsSync } from '@/hooks/usePolicyRecordsSync';
-import { setLiveExchangeRates } from '@/lib/utils';
+
 
 const navItems = [
   // Ana sayfalar
@@ -82,12 +82,7 @@ export default function Layout() {
   // Uygulama genelinde gerçek zamanlı kayıt senkronizasyonu — tüm sayfalar otomatik güncellenir
   usePolicyRecordsSync();
 
-  // Güncel döviz kurlarını bir kez çek — kuru olmayan döviz poliçeleri TL karşılığında bunu kullanır
-  useEffect(() => {
-    base44.functions.invoke('getExchangeRates', {})
-      .then(res => { if (res?.data?.rates) setLiveExchangeRates(res.data.rates); })
-      .catch(() => {});
-  }, []);
+
 
   useEffect(() => {
     base44.auth.me().then((u) => {

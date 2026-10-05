@@ -377,6 +377,7 @@ const foldTr = (s) => String(s || '').toLocaleUpperCase('tr-TR')
 
 const TYPE_ALIASES = {
   TRF: 'TRAFIK', TRAFIK: 'TRAFIK', KASKO: 'KASKO', KSK: 'KASKO', DASK: 'DASK', KONUT: 'KONUT',
+  YESILKART: 'YESILK', YESILK: 'YESILK',
   ISY: 'ISYERI', ISYERI: 'ISYERI', FK: 'FK', FERDI: 'FK', IMM: 'IMM', HAYAT: 'HAYAT',
   NAKLIYAT: 'NAKLIYAT', TARSIM: 'TARSIM', OSS: 'OSS', SORUMLULUK: 'SORUMLULUK', SEYAHAT: 'SEYAHAT',
 };
@@ -421,19 +422,32 @@ function matchCompanyInText(text, companies) {
   return best?.company || null;
 }
 
+const stripFold = (s) => foldTr(s).replace(/[^A-Z0-9]/g, '');
+
 function matchTypeByName(fileName, description, policyTypes) {
   const byFold = new Map();
+  const byStripped = new Map();
   for (const pt of policyTypes || []) {
-    if (pt.name && !byFold.has(foldTr(pt.name))) byFold.set(foldTr(pt.name), pt);
+    if (!pt.name) continue;
+    const f = foldTr(pt.name);
+    if (!byFold.has(f)) byFold.set(f, pt);
+    const s = stripFold(pt.name);
+    if (s.length >= 3 && !byStripped.has(s)) byStripped.set(s, pt);
   }
-  for (const tok of foldTr(fileName).split(/[^A-Z0-9]+/).filter(Boolean)) {
-    const alias = TYPE_ALIASES[tok];
-    if (alias && byFold.has(alias)) return byFold.get(alias);
-    if (tok.length >= 4 && byFold.has(tok)) return byFold.get(tok);
+  for (const rawTok of foldTr(fileName).split(/[^A-Z0-9]+/).filter(Boolean)) {
+    const alias = TYPE_ALIASES[rawTok];
+    if (alias) {
+      const byAlias = byFold.get(alias) || byStripped.get(stripFold(alias));
+      if (byAlias) return byAlias;
+    }
+    if (rawTok.length >= 4 && byFold.has(rawTok)) return byFold.get(rawTok);
+    const tok = stripFold(rawTok);
+    if (tok.length >= 4 && byStripped.has(tok)) return byStripped.get(tok);
   }
-  const d = foldTr(description);
-  if (d) {
-    const hits = [...byFold.entries()].filter(([n]) => n.length >= 4 && d.includes(n));
+  // Açıklamada tür adı geçiyorsa (noktalama farkı gözetmeden) eşleştir: "YEŞİLKART SİGORTA POLİÇESİ" → YEŞİL.K
+  const d = stripFold(description);
+  if (d.length >= 4) {
+    const hits = [...byStripped.entries()].filter(([n]) => n.length >= 4 && d.includes(n));
     if (hits.length === 1) return hits[0][1];
   }
   return null;

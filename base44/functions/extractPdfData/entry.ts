@@ -610,7 +610,7 @@ function parseReversedTanzim(up) {
 
 function parseHeaderRowPoliceNo(up) {
   // Yalnızca tanınan kolon düzenleri; müşteri/acente/vergi no poliçe sayılmaz.
-  const hepiyi = up.match(/MUSTERI\s*NO\s*ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+\d+\s+(\d{6,})\s+\d+/);
+  const hepiyi = up.match(/MUSTERI\s*NO\.?\s*ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+\d+\s+(\d{6,})\s+\d+/);
   const ankara = up.match(/URUN\s*KODU\s*POLICE\s*NO[^\n]*\n\s*\d+\s+(\d{6,})\s+\d+/);
   const ak = up.match(/ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+([A-Z]-\d+(?:-\d+)+)/);
   return (hepiyi || ankara || ak)?.[1] || null;
@@ -732,7 +732,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     if (pick) out.description = decodeHtmlEntities(pick);
   }
 
-  const hepiyiRow = up.match(/MUSTERI\s*NO\s*ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+\d+\s+\d+\s+(\d{1,3})\b/);
+  const hepiyiRow = up.match(/MUSTERI\s*NO\.?\s*ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+\d+\s+\d+\s+(\d{1,3})\b/);
   const ankaraRow = up.match(/URUN\s*KODU\s*POLICE\s*NO\s*YENILEME\s*NO\s*ZEYIL\s*NO[^\n]*\n\s*\d+\s+\d+\s+\d+\s+(\d{1,3})\b/);
   const zeyilNo = hepiyiRow?.[1] ?? ankaraRow?.[1] ?? grab(up, [/(?:ZEYIL|ZEYL|EK\s*BELGE)\s*NO[ \t:]*(\d{1,3})\b/]);
   const zeyilNoNum = zeyilNo != null ? parseInt(zeyilNo, 10) : null;
@@ -780,6 +780,27 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   }
   const subject = grab(text, [/(?:ZEYL|ZEYİL|ZEYIL)[ \t]*KONUSU[ \t:]*([^\n]+)/]);
   if (subject) out.zeyil_konusu = subject;
+  // Hepiyi, Sompo ve Türkiye: etiket satırını izleyen tablo değerlerini kolon sırasıyla oku.
+  const table = up.match(/MUSTERI\s*NO\.?\s*ACENTE\s*NO\s*POLICE\s*NO([^\n]*)\n(?:[ \t-]*\n)?([^\n]+)/);
+  if (table) {
+    const dateIndex = table[2].search(/\d{1,2}[./-]\d{1,2}[./-]\d{4}/);
+    const tokens = (dateIndex < 0 ? '' : table[2].slice(0, dateIndex)).trim().split(/\s+/);
+    const dates = table[2].match(DATE_RE) || [];
+    const renewal = /YENILEME\s*NO/.test(table[1]);
+    const expected = renewal ? 5 : 4;
+    if (tokens.length === expected || (!renewal && tokens.length === 3 && /EK\s*BELGE\s*NO/.test(table[1]))) {
+      const policyIndex = renewal ? 2 : tokens.length - 2;
+      if (/^\d{6,}(?:\/\d+)*$/.test(tokens[policyIndex])) {
+        out.police_no = tokens[policyIndex];
+        out.zeyil_no = Number(tokens[policyIndex + 1]);
+        out.police_zeyil_adi = out.zeyil_no > 0 ? 'Zeyil' : 'Poliçe';
+      }
+      if (/TANZIM/.test(table[1]) && dates.length >= 3) {
+        out.tanzim_tarihi = toIsoDate(dates[0]);
+        out.baslangic_tarihi = toIsoDate(dates[1]);
+      } else if (dates.length >= 2) out.baslangic_tarihi = toIsoDate(dates[0]);
+    }
+  }
   return out;
 }
 

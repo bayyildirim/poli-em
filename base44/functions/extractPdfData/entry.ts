@@ -45,26 +45,28 @@ async function extractPdfText(fileUrl) {
     const buffer = new Uint8Array(await res.arrayBuffer());
     const { extractText, getDocumentProxy } = await import('npm:unpdf@0.12.1');
     const pdf = await getDocumentProxy(buffer);
-    const { text } = await extractText(pdf, { mergePages: false });
-    const pages = Array.isArray(text) ? text : [text];
-    const scored = pages.map((p, i) => ({ text: p || '', page: i + 1, score: scorePage(p) }));
-    const SCORE_THRESHOLD = 3;
-    const dataPages = scored.filter(s => s.score >= SCORE_THRESHOLD);
-    let selected;
-    if (dataPages.length > 0) {
-      selected = dataPages.sort((a, b) => a.page - b.page);
-    } else {
-      selected = scored.slice(0, 3);
+    // PDF içerik akışı sütunları karıştırabilir. Metni sayfadaki gerçek
+    // koordinatlarına göre satır satır okuyarak etiket/değer ilişkisini koru.
+    const pages = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n);
+      const content = await page.getTextContent();
+      const rows = [];
+      for (const item of content.items) {
+        if (!item.str?.trim()) continue;
+        const y = item.transform[5];
+        let row = rows.find(r => Math.abs(r.y - y) < 2);
+        if (!row) { row = { y, items: [] }; rows.push(row); }
+        row.items.push({ x: item.transform[4], text: item.str });
+      }
+      pages.push(rows.sort((a, b) => b.y - a.y).map(r =>
+        r.items.sort((a, b) => a.x - b.x).map(i => i.text).join(' ')
+      ).join('\n'));
     }
-    const limited = selected.map(s => s.text).join('\n\n');
-    const clean = String(limited || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-    const skippedCount = pages.length - selected.length;
-    console.log(`Sayfa filtreleme: ${pages.length} sayfa → ${selected.length} gönderildi (${skippedCount} elendi), ${clean.length} karakter`);
-    if (clean.length < MIN_USABLE_TEXT_LENGTH) {
-      console.log(`PDF metni yetersiz (${clean.length} karakter) — vision yöntemine dönülüyor`);
-      return null;
-    }
-    return clean.slice(0, MAX_TEXT_CHARS);
+    const clean = pages.join('\n\n').replace(/[ \t]+/g, ' ').trim();
+    console.log(`Konum tabanlı okuma: ${pages.length} sayfa, ${clean.length} karakter`);
+    // Kısa zeyiller ve az sayılı sayfalar atılmaz; regex metni LLM sınırıyla kesilmez.
+    return clean || null;
   } catch (error) {
     console.log('PDF metin çıkarımı başarısız, vision yöntemine dönülüyor:', error?.message);
     return null;
@@ -282,24 +284,23 @@ function findPrimInText(text) {
   const amount = '(-?(?:\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{2})?|\\d+[.,]\\d{2}|\\d{3,}))';
   const label = '(?:TOPLAM\\s*)?BRUT\\s*PRIM(?:I|\\s*TUTARI)?(?:\\s*\\((?:TL|TRY)\\))?';
   for (const pattern of [
+    new RegExp('ZEYIL\\s*POLICE\\s*PRIMI[^0-9\\-]{0,20}' + amount),
+    new RegExp('POLICE\\s*TOPLAM\\s*PRIM\\s*BILGI(?:SI|LERI)[\\s\\S]{0,160}?\\bTOPLAM[ \\t:]*' + amount),
+    new RegExp('ODENECEK[ \\t]+TUTAR[ \\t:]*' + amount),
+    new RegExp('PRIM\\s*BILGILERI[^\\n]*\\n[^\\n]{0,220}ODENECEK[ \\t:]*' + amount),
     new RegExp('TOPLAM\\s*BRUT\\s*PRIM[^0-9\\-]{0,20}' + amount),
     new RegExp(label + '[^0-9\\-]{0,20}' + amount),
     new RegExp(amount + '[^0-9A-Z]{0,10}' + label),
     // DASK: "Poliçe Primi : 5.957,70" — lookbehind'suz basit pattern
     new RegExp('POLICE\\s*PRIMI\\s*:?[^0-9\\-]{0,20}' + amount),
-    // NEOVA: "BRÜT KATKI PRİMİ 17.441,05" veya "NET KATKI PRİMİ 15.676,19"
+    // Net katkı primi brüt prim değildir; yalnızca açık brüt etiketi kullanılır.
     new RegExp('BRUT\\s*KATKI\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
-    new RegExp('NET\\s*KATKI\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
-    new RegExp('KATKI\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp(amount + '[^0-9A-Z]{0,10}BRUT\\s*KATKI\\s*PRIMI'),
     new RegExp('ODENECEK\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('TOPLAM\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('GENEL\\s*TOPLAM(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
     new RegExp('ZEYIL\\s*POLICE\\s*PRIMI(?:\\s*\\((?:TL|TRY)\\))?[^0-9\\-]{0,20}' + amount),
-    // ZURICH teklif: "POLİÇE TOPLAM PRİM BİLGİSİ ... 50.000,00 TOPLAM 539,03 11.858,40TOPLAM"
-    // 11.858,40 doğru brüt prim — greedy match son tutarı bulur, "TOPLAM" lookahead
-    // (?<![\d.,]) sayının ortasından (örn "8,40") başlamayı engeller
-    new RegExp('POLICE\\s*TOPLAM\\s*PRIM[\\s\\S]{1,200}(?<![\\d.,])' + amount + '(?=\\s*TOPLAM)'),
+    // Teminat limitini prim sayan, TOPLAM öncesindeki rastgele tutar eşleşmesi kaldırıldı.
     new RegExp('SIGORTA\\s*PRIMI\\s*:?[^0-9\\-]{0,20}' + amount),
     new RegExp('PRIM\\s*TUTARI\\s*:?[^0-9\\-]{0,20}' + amount),
     new RegExp('SIGORTA\\s*UCRETI[^0-9\\-]{0,20}' + amount),
@@ -608,10 +609,11 @@ function parseReversedTanzim(up) {
 }
 
 function parseHeaderRowPoliceNo(up) {
-  const m = up.match(/POLICE\s*(?:NO|NUMARASI)([\s\S]{0,200})/);
-  if (!m) return null;
-  const tok = m[1].match(/(?:^|\s)([A-Z]{0,2}-?\d{6,}(?:[-\/]\d+)*)(?=\s|$)/);
-  return tok ? tok[1] : null;
+  // Yalnızca tanınan kolon düzenleri; müşteri/acente/vergi no poliçe sayılmaz.
+  const hepiyi = up.match(/MUSTERI\s*NO\s*ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+\d+\s+(\d{6,})\s+\d+/);
+  const ankara = up.match(/URUN\s*KODU\s*POLICE\s*NO[^\n]*\n\s*\d+\s+(\d{6,})\s+\d+/);
+  const ak = up.match(/ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+([A-Z]-\d+(?:-\d+)+)/);
+  return (hepiyi || ankara || ak)?.[1] || null;
 }
 
 function parseReversedInfoRow(up) {
@@ -654,27 +656,21 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const upNoPrev = up
     .replace(/DASK\s+POLICE\s*(?:NO|NUMARASI)/g, 'DASK_NO')
     .replace(/(?:ONCEKI|ESKI)\s+POLICE\s*(?:NO|NUMARASI)/g, 'ONCEKI_NO');
-  const policeNo = grab(textNoPrev, [
-    /Sigorta\s*[ŞS]irketi\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i,
-  ]) || grab(textNoPrev, [
-    /Poli[çc]e\s*(?:No|Numaras[ıi])[^0-9]{0,20}(\d[\d/\-]{5,})/i,
-    /(?:Yenileme|Ürün)\s*No[^0-9]{0,20}(\d[\d/\-]{5,})/i,
-  ]) || parseHeaderRowPoliceNo(upNoPrev)
-    || (textNoPrev.match(/(\d{6,})\s*Poli[çc]e\s*No/) || [])[1]
-    || (upNoPrev.slice(0, 4000).match(/(?:^|[\s:])(\d{13,})(?=\s|:|$)/) || [])[1]
-    // ZURICH teklif vb.: "TEKLİF BİLGİLERİ ... : 239 : 234788277 : 0 :"
-    // İlk 8-12 haneli sayı (ONCEKI_NO zaten maskelendi)
-    || (upNoPrev.slice(0, 4000).match(/(?:^|[\s:])(\d{8,12})(?=\s|:|$)/) || [])[1];
+  const policeNo = grab(upNoPrev, [
+    /SIGORTA[ \t]*SIRKETI[ \t]*POLICE[ \t]*NO[ \t:]*([A-Z]?-?\d[\d/\-]{5,})/,
+    /(?:^|\n|[ \t])POLICE[ \t]*(?:\/[ \t]*YENILEME[ \t]*)?(?:NO|NUMARASI)[ \t:]*([A-Z]?-?\d[\d/\-]{5,})/,
+  ]) || parseHeaderRowPoliceNo(upNoPrev);
   if (policeNo) out.police_no = policeNo;
   const dask = grab(text, [/DASK\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i]);
   if (dask) out.dask_police_no = dask;
 
   const headerDates = parseHeaderRowDates(up);
-  const tanzim = headerDates.tanzim_tarihi || parseReversedTanzim(up)
-    || toIsoDate(grab(text, [/(?:Tanzim|Düzenleme|Tanzım)\s*Tarihi[^0-9]{0,20}([\d./-]{8,10})/i]))
-    || toIsoDate(grab(up, [/(?:TANZIM|DUZENLEME)\s*TARIHI[^0-9]{0,20}([\d./-]{8,10})/]))
-    // HEPİYİ İPTAL vb.: "18/09/2026 tarihinde ... tanzim ve imza edilmiştir"
-    || toIsoDate(grab(text, [/(\d{1,2}[./-]\d{1,2}[./-]\d{4})[^.]{0,40}tanzim\s+ve\s+imza/i]));
+  const coverageRow = up.match(/SIGORTA\s*BASLANGICI\s*-\s*SONU[^\n]*\n[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})\s*-\s*(\d{2}[./-]\d{2}[./-]\d{4})/);
+  if (coverageRow) headerDates.baslangic_tarihi = toIsoDate(coverageRow[1]);
+  const issuedSentence = toIsoDate(grab(up, [/(\d{1,2}[./-]\d{1,2}[./-]\d{4})[^\n]{0,130}\bTANZIM\s+(?:VE\s+IMZA|EDIL)/]));
+  const tanzim = toIsoDate(grab(up, [/TANZIM[ \t]*TARIHI[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/]))
+    || headerDates.tanzim_tarihi || issuedSentence
+    || toIsoDate(grab(up, [/DUZENLEME[ \t]*TARIHI[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/]));
   if (tanzim) out.tanzim_tarihi = tanzim;
   const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,30}([\d./-]{8,10})/i]))
     || toIsoDate(grab(up, [/BASLANGIC\s*(?:TARIHI)?[^0-9]{0,30}([\d./-]{8,10})/, /BASLAMA\s*TARIHI[^0-9]{0,30}([\d./-]{8,10})/]));
@@ -690,8 +686,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   ]) || grab(text, [
     /Plaka[^0-9A-Z]{0,15}(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})/i,
     /(?:Riziko|Ara[çc])[^\n]{0,40}?(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\b/i,
-  ]) || (foldTr(fileName).match(/\b(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\b/) || [])[1]
-    || (up.match(/\b(\d{2}\s?[A-Z]{2,3}\s?\d{2,4})\b/) || [])[1];
+  ]) || (foldTr(fileName).match(/\b(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\b/) || [])[1];
   if (plate) out.plaka = plate.replace(/\s+/g, '').toUpperCase();
 
   const prim = findPrimInText(text);
@@ -737,7 +732,9 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     if (pick) out.description = decodeHtmlEntities(pick);
   }
 
-  const zeyilNo = grab(up, [/(?:ZEYIL|EK\s*BELGE)\s*NO[^0-9A-Z]{0,15}(\d{1,3})\b/]);
+  const hepiyiRow = up.match(/MUSTERI\s*NO\s*ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+\d+\s+\d+\s+(\d{1,3})\b/);
+  const ankaraRow = up.match(/URUN\s*KODU\s*POLICE\s*NO\s*YENILEME\s*NO\s*ZEYIL\s*NO[^\n]*\n\s*\d+\s+\d+\s+\d+\s+(\d{1,3})\b/);
+  const zeyilNo = hepiyiRow?.[1] ?? ankaraRow?.[1] ?? grab(up, [/(?:ZEYIL|ZEYL|EK\s*BELGE)\s*NO[ \t:]*(\d{1,3})\b/]);
   const zeyilNoNum = zeyilNo != null ? parseInt(zeyilNo, 10) : null;
   const upFile = foldTr(fileName);
   const hasZeyilWord = /\b(ZEYIL|ZEYL|ZEYILNAME|IPTAL|IADE|FESIH|TENZIL)\b/.test(upFile) ||
@@ -768,12 +765,27 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     }
   }
 
+  // İlk sayfadaki gerçek başlık; genel şartlar/altbilgideki uzun metinler başlık değildir.
+  const lines = String(text).split('\n');
+  const titleIndex = lines.slice(0, 35).findIndex(l =>
+    /(?:SIGORTA(?:SI)?|KASKO|TRAFIK|DEPREM)/.test(foldTr(l)) &&
+    /POLICESI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|BILGILENDIRME METNI/.test(foldTr(l)) &&
+    !/ISBU|TARAFINDAN|ADRES|ACENTE|POLICENIZ/.test(foldTr(l)));
+  if (titleIndex >= 0) {
+    const previous = lines[titleIndex - 1] || '';
+    const prefix = /KARAYOLLARI|ZORUNLU MALI|GENISLETILMIS/.test(foldTr(previous)) && previous.length < 130 ? previous + ' ' : '';
+    const next = lines[titleIndex + 1] || '';
+    const suffix = /IPTAL|IADE|ZEYIL|ZEYL|EK BELGE|BILGILENDIRME METNI/.test(foldTr(next)) && next.length < 120 && !/\bNO\b/.test(foldTr(next)) ? ' ' + next : '';
+    out.description = (prefix + lines[titleIndex] + suffix).trim();
+  }
+  const subject = grab(text, [/(?:ZEYL|ZEYİL|ZEYIL)[ \t]*KONUSU[ \t:]*([^\n]+)/]);
+  if (subject) out.zeyil_konusu = subject;
   return out;
 }
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v4.3-sompo-dates';
+const FN_VERSION = 'extractPdfData-v5-layout-validated-labels';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
@@ -819,13 +831,11 @@ Deno.serve(async (req) => {
       ]);
     }
 
-    let pdfText = null;
+    let pdfText = await extractPdfText(file_url);
     const preOcrText = record.extracted_data?._ocr_text;
-    if (preOcrText && typeof preOcrText === 'string' && preOcrText.length >= 800) {
-      pdfText = preOcrText.slice(0, MAX_TEXT_CHARS);
-      console.log(`Watcher OCR metni kullanılıyor: ${preOcrText.length} karakter (PDF gönderilmiyor)`);
-    } else {
-      pdfText = await extractPdfText(file_url);
+    if (!pdfText && typeof preOcrText === 'string' && preOcrText.trim()) {
+      pdfText = preOcrText;
+      console.log('Metin katmanı yok; watcher OCR metni kullanılıyor');
     }
     console.log(pdfText
       ? `Metin modu: ${pdfText.length} karakter (PDF gönderilmiyor)`
@@ -833,13 +843,13 @@ Deno.serve(async (req) => {
 
     const existingData = record.extracted_data || {};
     let extractionResult;
-    if (use_llm) {
+    if (use_llm === true) {
       extractionResult = await extractMissingFields(
         base44, existingData, STANDARD_EXTRACTION_FIELDS, file_url,
         ai_prompt || record.ai_prompt, zeyilTypeGroups,
         needsDetection ? companiesForDetection : null,
         needsDetection ? policyTypesForDetection : null,
-        pdfText
+        pdfText?.slice(0, MAX_TEXT_CHARS)
       );
     } else {
       const [allCompanies, allTypes] = needsDetection
@@ -910,7 +920,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (pdfText) {
+    if (pdfText && !(extractedData._manual_fields || []).includes('brüt_prim')) {
       const textPrim = findPrimInText(pdfText);
       const llmPrim = parseAmountSmart(extractedData.brüt_prim);
       if (textPrim != null && Math.abs(textPrim) >= 1) {
@@ -1011,6 +1021,8 @@ Deno.serve(async (req) => {
     }
 
     let zeyilResult = determineZeyilType(extractedData, zeyilTypeGroups);
+    delete extractedData._duplicate_of;
+    delete extractedData._duplicate_police_no;
 
     const fullText = [extractedData.police_zeyil_adi, extractedData.zeyil_konusu, extractedData.description]
       .filter(Boolean).join(' ').toLocaleLowerCase('tr-TR');
@@ -1051,6 +1063,9 @@ Deno.serve(async (req) => {
       }
       zeyilResult.zeyil_type = extractedData.brüt_prim === 0 ? 'zero' : extractedData.brüt_prim < 0 ? 'minus' : 'plus';
     }
+
+    extractedData.document_type = zeyilResult.document_type;
+    extractedData.zeyil_type = zeyilResult.zeyil_type;
 
     const policeNoRaw = extractedData.police_no || extractedData.policeno || '';
     const policeNo = String(policeNoRaw).replace(/\s/g, '').trim();

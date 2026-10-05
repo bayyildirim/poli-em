@@ -10,6 +10,23 @@ Deno.serve(async (req) => {
   const buffer = new Uint8Array(await res.arrayBuffer());
   const { extractText, getDocumentProxy } = await import('npm:unpdf@0.12.1');
   const pdf = await getDocumentProxy(buffer);
+  if (body.layout) {
+    const pages = [];
+    for (let n = 1; n <= Math.min(pdf.numPages, 2); n++) {
+      const page = await pdf.getPage(n);
+      const content = await page.getTextContent();
+      const rows = [];
+      for (const item of content.items) {
+        if (!item.str?.trim()) continue;
+        const y = item.transform[5];
+        let row = rows.find(r => Math.abs(r.y - y) < 2);
+        if (!row) { row = { y, items: [] }; rows.push(row); }
+        row.items.push({ x: item.transform[4], text: item.str });
+      }
+      pages.push(rows.sort((a,b) => b.y-a.y).map(r => r.items.sort((a,b) => a.x-b.x).map(i => i.text).join(' ')).join('\n'));
+    }
+    return Response.json({ layout: pages.join('\n\n') });
+  }
   const { text } = await extractText(pdf, { mergePages: true });
   const clean = String(text || '').replace(/[ \t]+/g, ' ').trim();
 

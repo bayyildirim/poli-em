@@ -117,7 +117,7 @@ async function getPolicyTypesCached(base44) {
 
 const STANDARD_EXTRACTION_FIELDS = [
   { key: 'police_zeyil_adi', label: 'POLİÇE/ZEYİL', type: 'text', extraction_hint: 'Belge "Poliçe" mi "Zeyil" mi?', is_required: true },
-  { key: 'description', label: 'AÇIKLAMA', type: 'text', extraction_hint: 'Poliçe başlık/açıklaması', is_required: true },
+  { key: 'description', label: 'AÇIKLAMA', type: 'text', extraction_hint: 'Belgenin EN ÜSTÜNDEKİ başlığı (örn: "SOMPO SİGORTA TRAFİK SİGORTA POLİÇESİ", "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK SİGORTASI POLİÇESİ"). Teminat/açıklama PARAGRAFLARINI yazma: "…beyanına istinaden işbu poliçede belirtilen…", "…tarafından…", genel şartlar ve teminat listeleri AÇIKLAMA değildir.', is_required: true },
   { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Düzenleme tarihi (YYYY-MM-DD)', is_required: true },
   { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Kapsam başlangıç tarihi (YYYY-MM-DD)', is_required: true },
   { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı ad-soyad. "ADI SOYADI/ÜNVANI" satırına bak. YILDIZLI/MASKELİ adlar (örn: İ*******N, A*****Y) GEÇERLİDİR — yıldızlarıyla AYNEN yaz, ASLA null yapma.', is_required: true },
@@ -439,6 +439,35 @@ function matchCompanyInText(text, companies) {
 
 const stripFold = (s) => foldTr(s).replace(/[^A-Z0-9]/g, '');
 
+// Belgenin başlığını bulur: teminat/açıklama paragraflarını başlık saymaz.
+const CLAUSE_DESC_RE = /(İŞBU|ISBU|İSTİNADEN|ISTINADEN|BEYANINA|TARAFINDAN|GENEL ŞART|GENEL SART|YUKARIDA)/i;
+const TITLE_END_RE = /POLICESI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|BILGILENDIRME METNI|POLICE/;
+const TITLE_BAD_RE = /ISBU|TARAFINDAN|ADRES|ACENTE|POLICENIZ|UNVAN|VERG/;
+
+function findDocumentTitle(text) {
+  const clean = String(text || '').replace(/\b[A-Fa-f0-9]{20,}\b/g, '')
+    .split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean);
+  if (clean.length === 0) return null;
+  // 1) İlk 35 satırda başlık satırı (poliçe/zeyilname/sigorta adı geçen, paragraf olmayan)
+  const lines = clean.slice(0, 35);
+  const idx = lines.findIndex(l =>
+    /(SIGORTA|KASKO|TRAFIK|DEPREM)/.test(foldTr(l)) &&
+    TITLE_END_RE.test(foldTr(l)) &&
+    !TITLE_BAD_RE.test(foldTr(l)));
+  if (idx >= 0) {
+    const previous = lines[idx - 1] || '';
+    const prefix = /KARAYOLLARI|ZORUNLU MALI|GENISLETILMIS/.test(foldTr(previous)) && previous.length < 130
+      ? previous + ' '
+      : '';
+    return (prefix + lines[idx]).trim();
+  }
+  // 2) Metnin başında başlık ekiyle biten büyük harfli blok
+  const headRaw = clean.join(' ').slice(0, 500).replace(/^[\d.,]+\s*(?:TL|TRY|₺|EUR|USD|GBP)?\s+/i, '');
+  const m = headRaw.match(/^([A-ZÇĞİÖŞÜ0-9\s\-/().]{10,150}?(?:ZEYİLNAMESİ|ZEYILNAMESI|ZEYLNAMESİ|ZEYLNAMESI|ZEYİLNAME|ZEYILNAME|POLİÇESİ|POLICESI|SİGORTASI|SIGORTASI|TEMİNATI|TEMINATI|POLİÇE|POLICE))(?=\s|$)/);
+  if (m && !TITLE_BAD_RE.test(foldTr(m[1]))) return m[1].replace(/\s{2,}/g, ' ').trim();
+  return null;
+}
+
 function matchTypeByName(fileName, description, policyTypes) {
   // Yurtdışı seyahat sağlık belgeleri T.SAĞLIK değil S.SAĞLIK olarak sınıflanır
   const byKeyword = matchTypeByKeyword(`${fileName || ''} ${description || ''}`, policyTypes);
@@ -729,9 +758,10 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   if (name) out.adi_soyadi = name;
 
   const plate = grab(up, [
-    /PLAKA(?:\s*NO)?\s*:?\s*0?(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\b/,
+    // Rakam grubu olmayan özel plakalar da (örn: "16 YK") yakalanır
+    /PLAKA(?:\s*NO)?\s*:?\s*0?(\d{2}\s?[A-Z]{1,3}(?:\s?\d{2,4})?)\b/,
     // RAY Sigorta vb.: değer etiketten ÖNCE gelir ("16 BPA186PLAKA NO :")
-    /(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\s*PLAKA\s*(?:NO|NUMARASI)?/,
+    /(\d{2}\s?[A-Z]{1,3}(?:\s?\d{2,4})?)\s*PLAKA\s*(?:NO|NUMARASI)?/,
   ]) || grab(text, [
     /Plaka[^0-9A-Z]{0,15}(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})/i,
     /(?:Riziko|Ara[çc])[^\n]{0,40}?(\d{2}\s?[A-Z]{1,3}\s?\d{2,4})\b/i,
@@ -971,6 +1001,18 @@ Deno.serve(async (req) => {
     }
     extractedData = extractionResult.extracted_data;
     delete extractedData._ocr_text;
+
+    // Açıklama bir teminat/açıklama paragrafıysa (YZ yanlış satırı seçtiyse) belge başlığıyla değiştir
+    if (pdfText) {
+      const currentDesc = String(extractedData.description || '');
+      if (!currentDesc || CLAUSE_DESC_RE.test(currentDesc)) {
+        const title = findDocumentTitle(pdfText);
+        if (title && title !== currentDesc) {
+          extractedData.description = title;
+          console.log(`Açıklama belge başlığıyla düzeltildi: "${title}"`);
+        }
+      }
+    }
 
     const premiumCurrency = pdfText ? detectPremiumCurrency(pdfText) : null;
     if (premiumCurrency && !(extractedData._manual_fields || []).includes('para_birimi')) {

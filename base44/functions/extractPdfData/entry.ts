@@ -704,10 +704,14 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
   // Açıklama: belge başlığı. Önce metnin EN BAŞINDAKİ büyük harfli başlık,
   // bulunamazsa başlık içeren ilk satır.
-  const BAD_DESC = /(ÜNVAN|UNVAN|ADRES|ACENTE|TCK|VERG[İI]|LEVHA|GSM|TEL|MÜŞTER[İI]|YEN[İI]LEME|EK\s*NO|BRANŞ|BRANS)/i;
-  const TITLE_END = '(?:ZEYİLNAMESİ|ZEYİLNAME|POLİÇESİ|SİGORTASI|TEMİNATI|SORUMLULUK|POLİÇE)';
+  // QR kodları bazı PDF'lerde uzun onaltılık metinler olarak okunur.
+  // Yalnızca başlık aramasından çıkar; diğer alanların PDF metnine dokunma.
+  const descriptionText = String(text).replace(/\b[A-Fa-f0-9]{20,}\b/g, '')
+    .split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n');
+  const BAD_DESC = /(ÜNVAN|UNVAN|ADRES|ACENTE|TCK|VERG[İI]|LEVHA|GSM|TEL|MÜŞTER[İI]|YEN[İI]LEME|EK\s*NO|BRANŞ|BRANS|İŞBU|ISBU|YUKARIDA\s+B[İI]LG[İI]LER[İI]|GENEL\s+ŞART|GENEL\s+SART)/i;
+  const TITLE_END = '(?:ZEYİLNAMESİ|ZEYILNAMESI|ZEYLNAMESİ|ZEYLNAMESI|ZEYİLNAME|ZEYILNAME|POLİÇESİ|POLICESI|SİGORTASI|SIGORTASI|TEMİNATI|TEMINATI|SORUMLULUK(?!\\s+(?:ZEY|POL|S[İI]GORTA))|POLİÇE|POLICE)';
   // Baştaki prim/tutar sızıntısını temizle: "783.74 TL SOMPO..." → "SOMPO..."
-  const headRaw = String(text).slice(0, 300).replace(/\s+/g, ' ').trim()
+  const headRaw = descriptionText.slice(0, 500).replace(/\s+/g, ' ').trim()
     .replace(/^[\d.,]+\s*(?:TL|TRY|₺|EUR|USD|GBP)?\s+/i, '');
   const title = headRaw.match(new RegExp(`^([A-ZÇĞİÖŞÜ0-9\\s\\-/().]{10,150}?${TITLE_END})(?=\\s|$)`));
   if (title && !BAD_DESC.test(title[1])) {
@@ -716,7 +720,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   // Başlık metnin başında değilse tüm metinde ara: TITLE_END ile biten en uzun
   // büyük harfli blok. (Hepiyi vb.'de başlık sayfa ortasında gelir.)
   if (isEmptyVal(out.description)) {
-    const fullText = String(text).replace(/\s+/g, ' ');
+    const fullText = descriptionText.replace(/\s+/g, ' ');
     const titleRe = new RegExp(`([A-ZÇĞİÖŞÜ0-9\\s\\-/().]{10,150}?${TITLE_END})(?=\\s|$)`, 'g');
     const matches = [...fullText.matchAll(titleRe)].filter(m => !BAD_DESC.test(m[1]));
     if (matches.length > 0) {
@@ -729,7 +733,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     }
   }
   if (isEmptyVal(out.description)) {
-    const descCandidates = String(text).split('\n')
+    const descCandidates = descriptionText.split('\n')
       .map(l => l.replace(/\s{2,}/g, ' ').trim())
       .filter(l => l.length >= 10 && l.length <= 120 && !BAD_DESC.test(l))
       .filter(l => /(SİGORTA|SIGORTA|POLİÇE|POLICE|ZEYİLNAME|ZEYILNAME|SORUMLULUK)/i.test(l));
@@ -772,7 +776,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   }
 
   // İlk sayfadaki gerçek başlık; genel şartlar/altbilgideki uzun metinler başlık değildir.
-  const lines = String(text).split('\n');
+  const lines = descriptionText.split('\n');
   const titleIndex = lines.slice(0, 35).findIndex(l =>
     /(?:SIGORTA(?:SI)?|KASKO|TRAFIK|DEPREM)/.test(foldTr(l)) &&
     /POLICESI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|BILGILENDIRME METNI/.test(foldTr(l)) &&

@@ -780,9 +780,8 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   if (titleIndex >= 0) {
     const previous = lines[titleIndex - 1] || '';
     const prefix = /KARAYOLLARI|ZORUNLU MALI|GENISLETILMIS/.test(foldTr(previous)) && previous.length < 130 ? previous + ' ' : '';
-    const next = lines[titleIndex + 1] || '';
-    const suffix = /IPTAL|IADE|ZEYIL|ZEYL|EK BELGE|BILGILENDIRME METNI/.test(foldTr(next)) && next.length < 120 && !/\bNO\b/.test(foldTr(next)) ? ' ' + next : '';
-    out.description = (prefix + lines[titleIndex] + suffix).trim();
+    // Açıklama poliçenin ana başlığıdır; alt satırdaki zeyil nedeni eklenmez.
+    out.description = (prefix + lines[titleIndex]).trim();
   }
   const subject = grab(text, [/(?:ZEYL|ZEYİL|ZEYIL)[ \t]*KONUSU[ \t:]*([^\n]+)/]);
   if (subject) out.zeyil_konusu = subject;
@@ -901,10 +900,8 @@ Deno.serve(async (req) => {
       const merged = { ...existingData };
       for (const [k, v] of Object.entries(regexData)) {
         if (manualKeys.has(k)) continue;
-        // Önceden başlık yerine alınmış genel şart cümlesini gerçek PDF başlığıyla düzelt.
-        const invalidDescription = k === 'description' &&
-          /^(?:ISBU\b|BU\s+(?:ZEYILNAME|POLICE)\b)|POLICENIN\s+BUTUN\s+KOSULLARINA/.test(foldTr(merged[k]));
-        if (force_extract || isEmptyVal(merged[k]) || invalidDescription) merged[k] = v;
+        // Otomatik açıklamayı güncel ana başlıkla yenile; elle girilmiş alanlar korunur.
+        if (force_extract || isEmptyVal(merged[k]) || k === 'description') merged[k] = v;
       }
       if (force_extract) {
         delete merged._auto_filled;

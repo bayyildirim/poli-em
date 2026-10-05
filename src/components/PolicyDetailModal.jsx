@@ -11,6 +11,7 @@ import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
 import AiInsightsPanel from '@/components/AiInsightsPanel';
+import { parseTurkishNumber } from '@/lib/utils';
 
 const ZEYIL_CATEGORIES = {
   plus: { label: 'Artı Primli', description: 'Prim tahakkuk eden zeyiller' },
@@ -834,13 +835,12 @@ Sadece JSON döndür.`,
     if (value == null) return <span className="text-muted-foreground/40">—</span>;
     const actualKey = policeNoVariants.includes(key.toLowerCase()) ? 'police_no' : key;
     const f = fields.find(f => f.key === actualKey);
-    if (f?.type === 'currency') {
-      let numericValue = typeof value === 'number' ? value : parseFloat(String(value).replace(/,/g, '.'));
-      if (isNaN(numericValue)) numericValue = 0;
+    if (f?.type === 'currency' || DUPLICATE_GROUPS[2].includes(actualKey)) {
+      let numericValue = parseTurkishNumber(value);
+      if (!Number.isFinite(numericValue)) numericValue = 0;
 
-      const kur = typeof record.extracted_data?.kur === 'number' && record.extracted_data.kur > 1
-        ? record.extracted_data.kur
-        : 1;
+      const parsedKur = parseTurkishNumber(record.extracted_data?.kur);
+      const kur = Number.isFinite(parsedKur) && parsedKur > 0 ? parsedKur : 1;
       numericValue = numericValue * kur;
 
       const zeyilStatus = String(record.extracted_data?.police_zeyil_adi || '').toLocaleLowerCase('tr-TR');
@@ -848,7 +848,7 @@ Sadece JSON döndür.`,
         numericValue = -Math.abs(numericValue);
       }
 
-      const formatted = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.abs(numericValue));
+      const formatted = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(numericValue));
       if (numericValue < 0) return <span className="text-red-600 font-bold">{formatted}</span>;
       return <span>{formatted}</span>;
     }
@@ -959,7 +959,7 @@ Sadece JSON döndür.`,
     return (
       <div key={key} className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${colorClass}`}>
         <div className="flex justify-between items-start mb-1">
-          <p className="text-[11px] font-semibold opacity-60 mt-0.5">{label}</p>
+          <p className="text-[11px] font-semibold opacity-60 mt-0.5">{label}{DUPLICATE_GROUPS[2].includes(key) ? ` (${editingField === key ? currency || 'TRY' : 'TL'})` : ''}</p>
           {isLiveKur && (
             <span className="text-[9px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300">Canlı Kur</span>
           )}

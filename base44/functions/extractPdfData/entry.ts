@@ -972,27 +972,6 @@ Deno.serve(async (req) => {
       }
     }
 
-    {
-      const primCurrency = String(extractedData.para_birimi || '').toUpperCase();
-      if (['EUR', 'USD', 'GBP'].includes(primCurrency)) {
-        const manualKur = (extractedData._manual_fields || []).includes('kur');
-        const issuedDate = toIsoDate(extractedData.tanzim_tarihi);
-        const hasValidKur = parseAmountSmart(extractedData.kur) > 1 &&
-          extractedData.kur_source !== 'live' &&
-          (extractedData.kur_source !== 'historical' || extractedData.kur_requested_date === issuedDate);
-        if (!manualKur && !hasValidKur) {
-          const result = await fetchPolicyDateRate(primCurrency, issuedDate);
-          extractedData.kur = result?.rate ?? null;
-          extractedData.kur_source = 'historical';
-          extractedData.kur_date = result?.date ?? null;
-          extractedData.kur_requested_date = issuedDate;
-          const af = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
-          if (!af.includes('kur')) af.push('kur');
-          extractedData._auto_filled = af;
-        }
-      }
-    }
-
     if (pdfText) {
       const upText = String(pdfText).toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
       const isZeyilNoZero = /ZEYIL\s*NO[^0-9\-]{0,15}0(?![0-9])/.test(upText) ||
@@ -1156,6 +1135,27 @@ Deno.serve(async (req) => {
         const afTanzim = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
         if (!afTanzim.includes('tanzim_tarihi')) afTanzim.push('tanzim_tarihi');
         extractedData._auto_filled = afTanzim;
+      }
+    }
+    // Kur hesabı, tanzim tarihi ve tarih yedeklemesi tamamlandıktan sonra yapılır.
+    {
+      const primCurrency = String(extractedData.para_birimi || '').toUpperCase();
+      if (['EUR', 'USD', 'GBP'].includes(primCurrency)) {
+        const manualKur = (extractedData._manual_fields || []).includes('kur');
+        const issuedDate = toIsoDate(extractedData.tanzim_tarihi);
+        const hasValidKur = parseAmountSmart(extractedData.kur) > 1 &&
+          extractedData.kur_source !== 'live' &&
+          (extractedData.kur_source !== 'historical' || extractedData.kur_requested_date === issuedDate);
+        if (!manualKur && !hasValidKur) {
+          const result = await fetchPolicyDateRate(primCurrency, issuedDate);
+          extractedData.kur = result?.rate ?? null;
+          extractedData.kur_source = 'historical';
+          extractedData.kur_date = result?.date ?? null;
+          extractedData.kur_requested_date = issuedDate;
+          const af = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
+          if (!af.includes('kur')) af.push('kur');
+          extractedData._auto_filled = af;
+        }
       }
     }
     if (isEmptyVal(extractedData.para_birimi) && totalPrim === 0) {

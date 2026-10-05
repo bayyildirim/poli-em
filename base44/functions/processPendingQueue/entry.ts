@@ -106,11 +106,14 @@ Deno.serve(async (req) => {
     };
 
     // Tek çağrıda işlenecek MAKSİMUM kayıt — fonksiyonun timeout/500 olmasını önler.
-    // Daha fazla bekleyen varsa fonksiyon kendini tekrar tetikler (chain).
-    const MAX_PER_INVOCATION = 9;
+    // Deadline (95 sn) aşılırsa yeni kayıt çekilmez; kalanlar bir sonraki tetiklemede işlenir.
+    const MAX_PER_INVOCATION = 24;
+    const DEADLINE_MS = 95 * 1000;
+    const startedAt = Date.now();
 
     const runner = async () => {
       while (results.length < MAX_PER_INVOCATION) {
+        if (Date.now() - startedAt > DEADLINE_MS) break;
         const next = await pullNext();
         if (!next) break;
         taken.add(next.id);

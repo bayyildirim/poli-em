@@ -1,6 +1,6 @@
 {
   "name": "Bekleyen Kuyru\u011fu \u0130\u015fle",
-  "description": "Pending kay\u0131tlar\u0131 kapasite dolana kadar (6 e\u015fzamanl\u0131) do\u011frudan i\u015fleme al\u0131r, tak\u0131l\u0131 processing kay\u0131tlar\u0131 tekrar kuyru\u011fa \u00e7eker",
+  "description": "Bekleyen (pending) kay\u0131tlar\u0131 kapasite dolana kadar do\u011frudan i\u015fleme al\u0131r (kredisiz regex \u00e7\u0131kar\u0131m), tak\u0131l\u0131 processing kay\u0131tlar\u0131n\u0131 tekrar kuyru\u011fa \u00e7eker",
   "trigger": {
     "condition": null,
     "config": {
@@ -10,7 +10,7 @@
       "cron_expression": null,
       "one_time_date": null,
       "timezone": "UTC",
-      "interval_value": 15,
+      "interval_value": 5,
       "interval_unit": "minutes",
       "interval_anchor": "2026-06-17T05:21:41.681000",
       "ends_type": "never",

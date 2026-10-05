@@ -901,7 +901,10 @@ Deno.serve(async (req) => {
       const merged = { ...existingData };
       for (const [k, v] of Object.entries(regexData)) {
         if (manualKeys.has(k)) continue;
-        if (force_extract || isEmptyVal(merged[k])) merged[k] = v;
+        // Önceden başlık yerine alınmış genel şart cümlesini gerçek PDF başlığıyla düzelt.
+        const invalidDescription = k === 'description' &&
+          /^(?:ISBU\b|BU\s+(?:ZEYILNAME|POLICE)\b)|POLICENIN\s+BUTUN\s+KOSULLARINA/.test(foldTr(merged[k]));
+        if (force_extract || isEmptyVal(merged[k]) || invalidDescription) merged[k] = v;
       }
       if (force_extract) {
         delete merged._auto_filled;

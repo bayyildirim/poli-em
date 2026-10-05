@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Star, BrainCircuit, Shield, AlertTriangle, ChevronDown, ChevronRight, Download, Maximize2 } from 'lucide-react';
+import { FileText, ExternalLink, Pencil, Check, X, AlertCircle, Loader2, RefreshCw, Wand2, Sparkles, Star, BrainCircuit, Shield, AlertTriangle, ChevronDown, ChevronRight, Download, Maximize2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -436,6 +436,41 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
         toast.success('Kredisiz (regex) çıkarım tamamlandı');
       }
       if (onRefresh) await onRefresh();
+    } catch (e) {
+      toast.error('Hata: ' + (e?.response?.data?.error || e.message));
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  // ÖĞRENEN KALIPLAR: doğru çıkmış belgeden YZ ile kalıp üretir, doğrulananları
+  // kalıp tanımlarına kaydeder. Sonraki belgeler kredisiz regex ile çıkarılır.
+  const handleLearnPatterns = async () => {
+    if (!currentRecordId || !currentRecordFileUrl) {
+      toast.error('Bu kayıt için işlem yapılamıyor. Listeyi yenileyip tekrar deneyin.');
+      return;
+    }
+    setIsAnalyzing(true);
+    try {
+      const res = await base44.functions.invoke('learnExtractionPatterns', {
+        record_id: currentRecordId,
+        use_llm: true
+      });
+      const data = res.data || {};
+      if (!data.success) throw new Error(data.error || data.message || 'Kalıp öğrenilemedi');
+
+      const learned = data.learned || [];
+      const skipped = data.skipped || [];
+      if (learned.length > 0) {
+        toast.success(`${learned.length} kalıp öğrenildi: ${learned.map(l => l.field_key).join(', ')}`);
+        if (skipped.length > 0) {
+          toast.info(`Öğrenilemeyen alan(lar): ${skipped.map(s => s.field_key).join(', ')}`);
+        }
+      } else {
+        toast.info(skipped.length > 0
+          ? 'Yeni kalıp öğrenilemedi. Atlanan alanlar: ' + skipped.map(s => s.field_key).join(', ')
+          : 'Yeni kalıp öğrenilemedi.');
+      }
     } catch (e) {
       toast.error('Hata: ' + (e?.response?.data?.error || e.message));
     } finally {
@@ -1107,6 +1142,12 @@ Sadece JSON döndür.`,
                 {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                 Kredisiz Çıkar (Regex)
               </Button>
+              {isAdmin && (
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 text-indigo-600 border-indigo-200 hover:bg-indigo-50" onClick={handleLearnPatterns} disabled={isAnalyzing}>
+                  {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  YZ ile Kalıp Öğren
+                </Button>
+              )}
               {isAdmin && (
                 <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 text-purple-600 border-purple-200 hover:bg-purple-50" onClick={handleReextractAll} disabled={isAnalyzing}>
                   {isAnalyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}

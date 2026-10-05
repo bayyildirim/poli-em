@@ -859,8 +859,14 @@ Sadece JSON döndür.`,
       }
 
       const formatted = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(numericValue));
-      if (numericValue < 0) return <span className="text-red-600 font-bold">{formatted}</span>;
-      return <span>{formatted}</span>;
+      // Döviz poliçelerinde TL karşılığının yanında belgedeki orijinal döviz tutarını da göster
+      const showOriginal = ['USD', 'EUR', 'GBP'].includes(currency);
+      const originalAmount = parseTurkishNumber(value);
+      const originalText = showOriginal && Number.isFinite(originalAmount)
+        ? ` (${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(originalAmount))} ${currency})`
+        : '';
+      if (numericValue < 0) return <span className="text-red-600 font-bold">{formatted}{originalText}</span>;
+      return <span>{formatted}{originalText}</span>;
     }
     const dateKeys = ['tanzim_tarihi', 'düzenleme_tarihi', 'duzenleme_tarihi', 'baslangic_tarihi', 'başlangıç_tarihi', 'baslangıç_tarihi', 'başlangic_tarihi', 'bitis_tarihi', 'bitiş_tarihi'];
     const isDateField = f?.type === 'date' || dateKeys.includes(key);

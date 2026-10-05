@@ -382,6 +382,21 @@ const TYPE_ALIASES = {
   NAKLIYAT: 'NAKLIYAT', TARSIM: 'TARSIM', OSS: 'OSS', SORUMLULUK: 'SORUMLULUK', SEYAHAT: 'SEYAHAT',
 };
 
+// Belge başlığındaki ifadelere göre kesin ana tür eşleşmeleri (LLM tahminini geçersiz kılar)
+const KEYWORD_TYPE_RULES = [
+  { require: /(SEYAHAT|SEYEHAT|YURTDISI|YURT DISI)/, also: /SAGLIK/, typeNames: ['S.SAĞLIK'] },
+];
+
+function matchTypeByKeyword(text, policyTypes) {
+  const t = foldTr(text);
+  for (const rule of KEYWORD_TYPE_RULES) {
+    if (!rule.require.test(t) || (rule.also && !rule.also.test(t))) continue;
+    const found = (policyTypes || []).find(pt => rule.typeNames.some(n => normalizeText(pt.name) === normalizeText(n)));
+    if (found) return found;
+  }
+  return null;
+}
+
 function matchCompanyByName(fileName, companies) {
   const f = foldTr(fileName);
   const named = (companies || []).filter(c => c.name);
@@ -425,6 +440,9 @@ function matchCompanyInText(text, companies) {
 const stripFold = (s) => foldTr(s).replace(/[^A-Z0-9]/g, '');
 
 function matchTypeByName(fileName, description, policyTypes) {
+  // Yurtdışı seyahat sağlık belgeleri T.SAĞLIK değil S.SAĞLIK olarak sınıflanır
+  const byKeyword = matchTypeByKeyword(`${fileName || ''} ${description || ''}`, policyTypes);
+  if (byKeyword) return byKeyword;
   const byFold = new Map();
   const byStripped = new Map();
   for (const pt of policyTypes || []) {
@@ -945,6 +963,11 @@ Deno.serve(async (req) => {
         extractionResult.detected_policy_type_name = matchTypeByName(record.file_name, merged.description, allTypes)?.name || null;
       }
       console.log(`[REGEX-MODE] ${record.file_name} → ${Object.keys(regexData).length} alan (LLM çağrılmadı)`);
+    }
+    // LLM tahmini yanlış tür seçtiyse başlıktaki kesin ifadeye göre düzelt
+    if (Array.isArray(policyTypesForDetection) && policyTypesForDetection.length > 0) {
+      const kwType = matchTypeByKeyword(`${record.file_name || ''} ${extractionResult.extracted_data?.description || ''}`, policyTypesForDetection);
+      if (kwType) extractionResult.detected_policy_type_name = kwType.name;
     }
     extractedData = extractionResult.extracted_data;
     delete extractedData._ocr_text;

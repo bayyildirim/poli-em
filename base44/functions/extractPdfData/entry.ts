@@ -647,6 +647,20 @@ function parseReversedInfoRow(up) {
   return out;
 }
 
+function detectPremiumCurrency(text) {
+  const up = foldTr(text);
+  const normalize = raw => ({ TL: 'TRY', '₺': 'TRY', '€': 'EUR', '$': 'USD' }[raw] || raw);
+  // Yalnızca primin para birimi: genel şartlardaki döviz örnekleri dikkate alınmaz.
+  const amountCurrency = up.match(/(?:BRUT\s*PRIM|GROSS\s*PREMIUM|NET\s*PRIM|NET\s*PREMIUM|POLICE\s*PRIMI|ODENECEK\s*(?:PRIM|TUTAR)|TOPLAM\s*PRIM)[ \t]*(?:\/[ \t]*[A-Z ]+)?[ \t:]*-?\d[\d., \t]*[ \t]*(TRY|TL|USD|EUR|GBP|₺|€|\$)(?![A-Z])/);
+  if (amountCurrency) return normalize(amountCurrency[1]);
+  const premiumHeader = up.match(/(?:PRIM\s*BILGILERI|PREMIUM\s*(?:DETAILS|INFORMATION)|BRUT\s*PRIM|GROSS\s*PREMIUM)[^\n]{0,80}?\b(TRY|TL|USD|EUR|GBP)\b/);
+  if (premiumHeader) return normalize(premiumHeader[1]);
+  const labeled = up.match(/(?:PARA\s*BIRIMI|DOVIZ\s*CINSI|CURRENCY)[ \t:]*\b(TRY|TL|USD|EUR|GBP)\b/);
+  if (labeled) return normalize(labeled[1]);
+  const payment = up.match(/\bTARIHINDE[ \t]+-?\d[\d., \t]*[ \t]*(TRY|TL|USD|EUR|GBP)\b/);
+  return payment ? normalize(payment[1]) : null;
+}
+
 function regexExtractFields(text, fileName, companies, policyTypes) {
   const out = {};
   if (!text) return out;
@@ -695,7 +709,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const prim = findPrimInText(text);
   if (prim != null) out['brüt_prim'] = prim;
 
-  const cur = up.match(/\b(USD|EUR|GBP)\b/) ? up.match(/\b(USD|EUR|GBP)\b/)[1] : 'TRY';
+  const cur = detectPremiumCurrency(text) || 'TRY';
   out.para_birimi = cur;
   if (cur === 'TRY') out.kur = 1;
 
@@ -920,6 +934,19 @@ Deno.serve(async (req) => {
     }
     extractedData = extractionResult.extracted_data;
     delete extractedData._ocr_text;
+
+    const premiumCurrency = pdfText ? detectPremiumCurrency(pdfText) : null;
+    if (premiumCurrency && !(extractedData._manual_fields || []).includes('para_birimi')) {
+      const changed = extractedData.para_birimi !== premiumCurrency;
+      extractedData.para_birimi = premiumCurrency;
+      if (!(extractedData._manual_fields || []).includes('kur') && (changed || premiumCurrency === 'TRY')) {
+        extractedData.kur = premiumCurrency === 'TRY' ? 1 : null;
+        delete extractedData.kur_source;
+        delete extractedData.kur_date;
+        delete extractedData.kur_requested_date;
+        extractedData._auto_filled = (extractedData._auto_filled || []).filter(key => key !== 'kur');
+      }
+    }
 
     if (typeof extractedData.plaka === 'string' && extractedData.plaka.trim().toLowerCase() === 'null') {
       extractedData.plaka = null;

@@ -283,7 +283,13 @@ function findPrimInText(text) {
   const up = String(text || '').toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ğ/g, 'G');
   const amount = '(-?(?:\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{2})?|\\d+[.,]\\d{2}|\\d{3,}))';
   const label = '(?:TOPLAM\\s*)?BRUT\\s*PRIM(?:I|\\s*TUTARI)?(?:\\s*\\((?:TL|TRY)\\))?';
+  const allianz = up.match(/GARANTI\s*FONU[ \t]+TRAFIK\s*FONU[ \t]+ODENECEK\s*PRIM[^\n]*\n([^\n]+)/);
+  if (allianz) {
+    const values = [...allianz[1].matchAll(new RegExp(amount + '[ \\t]*(?:TL|TRY)', 'g'))];
+    if (values.length === 3) return parseAmountSmart(values[2][1]);
+  }
   for (const pattern of [
+    new RegExp('ZEYIL[ \\t]*PRIM[ \\t]+\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}[ \\t]+' + amount),
     new RegExp('ZEYIL\\s*POLICE\\s*PRIMI[^0-9\\-]{0,20}' + amount),
     new RegExp('POLICE\\s*TOPLAM\\s*PRIM\\s*BILGI(?:SI|LERI)[\\s\\S]{0,160}?\\bTOPLAM[ \\t:]*' + amount),
     new RegExp('ODENECEK[ \\t]+TUTAR[ \\t:]*' + amount),
@@ -863,6 +869,13 @@ Deno.serve(async (req) => {
       : 'Vision modu: metin çıkarılamadı, PDF gönderiliyor');
 
     const existingData = record.extracted_data || {};
+    if (!pdfText && use_llm !== true) {
+      await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
+        extraction_status: 'incomplete_data',
+        extraction_error: 'PDF metni okunamadı; mevcut veriler korundu. Okunabilir PDF veya yerel OCR metni gerekli.'
+      });
+      return Response.json({ success: false, message: 'PDF metni okunamadı; mevcut veriler korundu.' });
+    }
     let extractionResult;
     if (use_llm === true) {
       extractionResult = await extractMissingFields(
@@ -879,6 +892,11 @@ Deno.serve(async (req) => {
       const customPatterns = await base44.asServiceRole.entities.ExtractionPattern.filter({ is_active: true }, 'priority', 200).catch(() => []);
       const patternData = applyCustomPatterns(pdfText, customPatterns, companyId, policyTypeName);
       const regexData = { ...regexExtractFields(pdfText, record.file_name, allCompanies, allTypes), ...patternData };
+      // Dosya adı 'TRF EK FK' içerse bile belgenin kendi başlığı ferdi kazaysa plaka zorunlu değildir.
+      if (/FERDI\s*KAZA\s*SIGORTA\s*POLICESI/.test(foldTr(regexData.description))) {
+        const fk = allTypes.find(t => ['fk', 'ferdikaza'].includes(normalizeText(t.name)));
+        if (fk) { policyTypeId = fk.id; policyTypeName = fk.name; }
+      }
       const manualKeys = new Set(Array.isArray(existingData._manual_fields) ? existingData._manual_fields : []);
       const merged = { ...existingData };
       for (const [k, v] of Object.entries(regexData)) {

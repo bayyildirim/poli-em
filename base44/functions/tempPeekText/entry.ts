@@ -1,5 +1,9 @@
-// GEÇİCİ: PDF metninde belirli anahtar kelimelerin çevresini gösterir. LLM çağırmaz.
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+// Yöneticiye özel PDF metin incelemesi; LLM çağırmaz.
 Deno.serve(async (req) => {
+  const base44 = createClientFromRequest(req);
+  const user = await base44.auth.me();
+  if (!user || user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
   let body = {};
   try { body = await req.json(); } catch (_) {}
   const url = String(body.url || '');

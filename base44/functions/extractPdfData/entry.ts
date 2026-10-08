@@ -63,7 +63,15 @@ async function extractPdfText(fileUrl) {
         r.items.sort((a, b) => a.x - b.x).map(i => i.text).join(' ')
       ).join('\n'));
     }
-    const clean = pages.join('\n\n').replace(/[ \t]+/g, ' ').trim();
+    let clean = pages.join('\n\n').replace(/[ \t]+/g, ' ').trim();
+    // Bazı fontlarda Türkçe harfler ayrı metin parçalarıdır: "Poli ç e", "PR İ M".
+    // Sadece bilinen alan etiketlerini birleştir; ad ve sayıları değiştirme.
+    const labels = ['POLİÇE', 'SİGORTA', 'SİGORTASI', 'SİGORTALI', 'DÜZENLEME', 'BAŞLANGIÇ', 'BAŞLAMA', 'BİTİŞ', 'TANZİM', 'TARİHİ', 'PRİM', 'PRİMİ', 'BRÜT', 'ÖDENECEK', 'TUTAR', 'ÜNVANI', 'ANONİM', 'TÜRK', 'ŞİRKETİ'];
+    for (const label of labels) {
+      const letters = [...label].map(c => ({ 'İ': '[İIıi]', 'Ç': '[Çç]', 'Ş': '[Şş]', 'Ğ': '[Ğğ]', 'Ü': '[Üü]', 'Ö': '[Öö]' }[c] || c));
+      const re = new RegExp('(?<![A-Za-zÇĞİıÖŞÜçğöşü])' + letters.join('[ \\t]*') + '(?![A-Za-zÇĞİıÖŞÜçğöşü])', 'gi');
+      clean = clean.replace(re, m => /[ \t]/.test(m) ? label : m);
+    }
     console.log(`Konum tabanlı okuma: ${pages.length} sayfa, ${clean.length} karakter`);
     // Kısa zeyiller ve az sayılı sayfalar atılmaz; regex metni LLM sınırıyla kesilmez.
     return clean || null;
@@ -281,6 +289,11 @@ function findPrimInText(text) {
   const up = String(text || '').toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ğ/g, 'G');
   const amount = '(-?(?:\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{2})?|\\d+[.,]\\d{2}|\\d{3,}))';
   const label = '(?:TOPLAM\\s*)?BRUT\\s*PRIM(?:I|\\s*TUTARI)?(?:\\s*\\((?:TL|TRY)\\))?';
+  const payment = up.match(new RegExp('(TAHSIL[ \\t]+EDILECEK|IADE[ \\t]+EDILECEK|IADE[ \\t]+EDILEN)[ \\t]+(?:BRUT[ \\t]+)?PRIM[ \\t:]*' + amount));
+  if (payment) {
+    const value = parseAmountSmart(payment[2]);
+    if (value != null) return payment[1].startsWith('IADE') ? -Math.abs(value) : value;
+  }
   const allianz = up.match(/GARANTI\s*FONU[ \t]+TRAFIK\s*FONU[ \t]+ODENECEK\s*PRIM[^\n]*\n([^\n]+)/);
   if (allianz) {
     const values = [...allianz[1].matchAll(new RegExp(amount + '[ \\t]*(?:TL|TRY)', 'g'))];
@@ -423,6 +436,12 @@ function matchCompanyInText(text, companies) {
     const byLabel = matchCompanyByName(label[1], companies);
     if (byLabel) return byLabel;
   }
+  // Logosu görsel olan belgelerde şirketin kendi alan adı güvenilir bir ipucudur.
+  const domainMatches = (companies || []).filter(c => {
+    const first = foldTr(c.name).split(/[^A-Z0-9]+/)[0];
+    return first?.length >= 3 && new RegExp('(?:WWW\\.|@)' + first + '(?:SIGORTA)?\\.COM\\.TR\\b').test(foldTr(text));
+  });
+  if (domainMatches.length === 1) return domainMatches[0];
   let best = null;
   for (const c of companies || []) {
     if (!c.name) continue;
@@ -739,6 +758,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   if (!text) return out;
   const up = foldTr(text);
   const reversedRow = parseReversedInfoRow(up);
+  const anadoluRow = up.match(/POLICE[ \t]+NO[ \t]+POLICE[ \t]+VADESI[^\n]*DUZENLEME[ \t]+TARIHI[^\n]*\n[ \t]*(\d{6,})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})[ \t]*-[ \t]*(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+\d+[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})/);
 
   const textNoPrev = text
     .replace(/DASK\s+Poli[çc]e\s*(?:No|Numaras[ıi])/gi, 'DASK_NO')
@@ -765,6 +785,11 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,30}([\d./-]{8,10})/i]))
     || toIsoDate(grab(up, [/BASLANGIC\s*(?:TARIHI)?[^0-9]{0,30}([\d./-]{8,10})/, /BASLAMA\s*TARIHI[^0-9]{0,30}([\d./-]{8,10})/]));
   if (baslangic) out.baslangic_tarihi = baslangic;
+  if (anadoluRow) {
+    out.police_no = anadoluRow[1];
+    out.baslangic_tarihi = toIsoDate(anadoluRow[2]);
+    out.tanzim_tarihi = toIsoDate(anadoluRow[4]);
+  }
 
   const name = regexInsuredName(text, fileName, companies, policyTypes);
   if (name) out.adi_soyadi = name;

@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
           extraction_status: 'processing',
           extraction_error: null
         }));
-        const response = await withRetry(() => base44.asServiceRole.functions.invoke('extractPdfData', {
+        const response = await withRetry(() => base44.functions.invoke('extractPdfData', {
           record_id: record.id,
           file_url: record.file_url,
           policy_type_id: record.policy_type_id,

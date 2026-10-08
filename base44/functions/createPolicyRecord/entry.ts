@@ -265,9 +265,18 @@ Deno.serve(async (req) => {
     const hasRegexData = extracted_data && Object.keys(extracted_data).length > 0;
     const [companies, policyTypes] = await Promise.all([getCompaniesCached(base44), getPolicyTypesCached(base44)]);
     company = matchCompany(file_name, companies);
-    policyType = matchPolicyType(file_name, extracted_data?.description, policyTypes);
+    policyType = matchPolicyType(file_name, null, policyTypes);
 
+    // Watcher'ın yerel tahminleri yanlış ön veri gösteriyordu; yalnızca OCR metni
+    // saklanır, tüm alanlar sunucuda PDF'den doğru şekilde okunur.
     if (hasRegexData) {
+      reasons = [];
+      if (typeof extracted_data._ocr_text === 'string' && extracted_data._ocr_text.trim()) {
+        finalData = { _ocr_text: extracted_data._ocr_text };
+      }
+      console.log(`[WATCHER-RAW] ${file_name} → pending (sunucu okuyacak)`);
+    }
+    if (false) {
       const sanitized = sanitizeExtracted(extracted_data, policyType?.name);
       finalData = sanitized.data;
       reasons = sanitized.reasons;

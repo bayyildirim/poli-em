@@ -322,6 +322,12 @@ Deno.serve(async (req) => {
       'Policy record create'
     );
 
+    // Kayıt açılır açılmaz "Kredisiz Çıkar" ile aynı okuma yapılır (LLM yok).
+    // Başarısız olursa kayıt pending kalır, kuyruk sonra yeniden dener.
+    await base44.functions.invoke('extractPdfData', {
+      record_id: record.id, file_url, use_llm: false, force_extract: true
+    }).catch(e => console.log(`[AUTO-EXTRACT] ${file_name} kuyruğa bırakıldı: ${e?.message}`));
+
     return Response.json({ success: true, record_id: record.id, status: finalStatus, reasons, fn_version: FN_VERSION });
   } catch (error) {
     console.error('createPolicyRecord error:', error.message);

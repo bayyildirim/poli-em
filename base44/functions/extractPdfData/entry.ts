@@ -253,6 +253,7 @@ async function fetchPolicyDateRate(currency, rawDate) {
 }
 
 function parseAmountSmart(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
   let s = String(raw ?? '').trim().replace(/\s/g, '');
   if (!s) return null;
   const neg = s.startsWith('-');
@@ -361,12 +362,8 @@ function determineZeyilType(extractedData, zeyilTypeGroups = {}) {
         if (!isNaN(parsed)) { totalPrimVal = parsed; break; }
       }
     }
-    if (totalPrimVal === null) {
-      const ft = [extractedData.police_zeyil_adi, extractedData.zeyil_konusu, extractedData.description].filter(Boolean).join(' ').toLocaleLowerCase('tr-TR');
-      if (/pirimsiz|prim yok|bedel değişiklik|bedel degisiklik|sadece bilgi/.test(ft)) totalPrimVal = 0;
-    }
-    const totalPrim = totalPrimVal ?? 0;
-    zeyil_type = totalPrim === 0 ? 'zero' : totalPrim < 0 ? 'minus' : 'plus';
+    // Bilinmeyen prim sıfır değildir; yalnızca belgede bulunan tutar sınıflanır.
+    zeyil_type = totalPrimVal === null ? null : totalPrimVal === 0 ? 'zero' : totalPrimVal < 0 ? 'minus' : 'plus';
   }
   return { document_type, zeyil_type };
 }
@@ -385,6 +382,11 @@ const TYPE_ALIASES = {
 // Belge başlığındaki ifadelere göre kesin ana tür eşleşmeleri (LLM tahminini geçersiz kılar)
 const KEYWORD_TYPE_RULES = [
   { require: /(SEYAHAT|SEYEHAT|YURTDISI|YURT DISI)/, also: /SAGLIK/, typeNames: ['S.SAĞLIK'] },
+  { require: /TAMAMLAYICI\s*SAGLIK|\bTSS\b/, typeNames: ['T.SAĞLIK'] },
+  { require: /ZORUNLU\s*DEPREM/, typeNames: ['DASK'] },
+  { require: /IHTIYARI\s*MALI\s*SORUMLULUK/, typeNames: ['İMM'] },
+  { require: /FERDI\s*KAZA/, typeNames: ['FK'] },
+  { require: /ZORUNLU\s*MALI\s*SORUMLULUK/, typeNames: ['TRAFİK'] },
 ];
 
 function matchTypeByKeyword(text, policyTypes) {
@@ -516,6 +518,15 @@ const grab = (text, patterns) => {
 };
 
 function regexInsuredName(text, fileName, companies, policyTypes) {
+  // Etiketli tam ad, dosya adından türetilen kısaltmadan önce gelir.
+  const labeled = grab(text, [
+    /(?:Kat[ıi]l[ıi]mc[ıi]|Sigortal[ıi])[ \t]+Ad[ıi](?:[ \t]+Soyad[ıi])?[ \t]*(?:\/[ \t]*[ÜU]nvan[ıi])?[ \t]*:?[ \t]+([^\n]+)/i,
+    /Ad[ıi][ \t]+Soyad[ıi][ \t]*(?:\/[ \t]*[ÜU]nvan[ıi])?[ \t]*:?[ \t]+([^\n]+)/i
+  ]);
+  if (labeled) {
+    const name = labeled.split(/[ \t]+(?:TCKN|TCK|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI])[ \t:]/i)[0].trim();
+    if (name.length >= 3 && name.length <= 160 && !/^(?:ADRES|S[İI]GORTA|POL[İI]ÇE|B[İI]LG[İI]LER[İI])\b/i.test(name)) return name;
+  }
   const BAD = /(B[İI]LG[İI]LER|ADRES|TCK|VERG[İI]|UNVAN|ÜNVAN|S[İI]GORTA|POL[İI]Ç|TESL[İI]M|K[İI]ML[İI]K|DOĞUM|TARAF)/i;
   const clean = (v) => {
     if (!v) return null;
@@ -677,7 +688,8 @@ function parseHeaderRowPoliceNo(up) {
   const hepiyi = up.match(/MUSTERI\s*NO\.?\s*ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+\d+\s+(\d{6,})\s+\d+/);
   const ankara = up.match(/URUN\s*KODU\s*POLICE\s*NO[^\n]*\n\s*\d+\s+(\d{6,})\s+\d+/);
   const ak = up.match(/ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+([A-Z]-\d+(?:-\d+)+)/);
-  return (hepiyi || ankara || ak)?.[1] || null;
+  const koru = up.match(/POLICE\s*NO\s*YENILEME\s*NO\s*ZEYIL\s*NO[^\n]*\n\s*(\d{6,})\s/);
+  return (hepiyi || ankara || ak || koru)?.[1] || null;
 }
 
 function parseReversedInfoRow(up) {
@@ -888,7 +900,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v5-layout-validated-labels';
+const FN_VERSION = 'extractPdfData-v6-verified-refresh';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
@@ -965,6 +977,10 @@ Deno.serve(async (req) => {
       const [allCompanies, allTypes] = needsDetection
         ? [companiesForDetection, policyTypesForDetection]
         : await Promise.all([getCompaniesCached(base44), getPolicyTypesCached(base44)]);
+      if (!companyId) {
+        const detected = matchCompanyInText(pdfText, allCompanies) || matchCompanyByName(record.file_name, allCompanies);
+        if (detected) { companyId = detected.id; companyName = detected.name; }
+      }
       const customPatterns = await base44.asServiceRole.entities.ExtractionPattern.filter({ is_active: true }, 'priority', 200).catch(() => []);
       const patternData = applyCustomPatterns(pdfText, customPatterns, companyId, policyTypeName);
       const regexData = { ...regexExtractFields(pdfText, record.file_name, allCompanies, allTypes), ...patternData };
@@ -977,8 +993,9 @@ Deno.serve(async (req) => {
       const merged = { ...existingData };
       for (const [k, v] of Object.entries(regexData)) {
         if (manualKeys.has(k)) continue;
-        // Otomatik açıklamayı güncel ana başlıkla yenile; elle girilmiş alanlar korunur.
-        if (force_extract || isEmptyVal(merged[k]) || k === 'description') merged[k] = v;
+        // Belgeden yeniden bulunan değerler eski otomatik tahminleri düzeltir.
+        // Bulunamayan alanlar korunur; kullanıcı düzeltmeleri asla ezilmez.
+        if (!isEmptyVal(v)) merged[k] = v;
       }
       if (force_extract) {
         delete merged._auto_filled;
@@ -1000,6 +1017,8 @@ Deno.serve(async (req) => {
       if (kwType) extractionResult.detected_policy_type_name = kwType.name;
     }
     extractedData = extractionResult.extracted_data;
+    extractedData._extraction_version = FN_VERSION;
+    extractedData._extracted_at = new Date().toISOString();
     delete extractedData._ocr_text;
 
     // Açıklama bir teminat/açıklama paragrafıysa (YZ yanlış satırı seçtiyse) belge başlığıyla değiştir
@@ -1073,7 +1092,7 @@ Deno.serve(async (req) => {
         const mismatch = llmPrim == null || Math.abs(Math.abs(llmPrim) - Math.abs(textPrim)) > 0.05;
         if (mismatch) {
           console.log(`Prim düzeltildi: LLM=${llmPrim} → PDF metni=${textPrim}`);
-          extractedData.brüt_prim = (llmPrim != null && llmPrim < 0) ? -Math.abs(textPrim) : Math.abs(textPrim);
+          extractedData.brüt_prim = textPrim;
         }
       }
     }
@@ -1176,13 +1195,13 @@ Deno.serve(async (req) => {
       extractedData._auto_filled = af;
     };
 
-    if ((isRefundDoc || isNegativePrim) && zeyilResult.document_type !== 'Zeyil') {
+    if (!isEmptyVal(extractedData['brüt_prim']) && !(extractedData._manual_fields || []).includes('brüt_prim') && (isRefundDoc || isNegativePrim) && zeyilResult.document_type !== 'Zeyil') {
       zeyilResult = { document_type: 'Zeyil', zeyil_type: 'minus' };
       if (totalPrim > 0) {
         extractedData.brüt_prim = -Math.abs(totalPrim);
         markAutoFilled('brüt_prim');
       }
-    } else if (isRefundDoc && zeyilResult.document_type === 'Zeyil') {
+    } else if (!isEmptyVal(extractedData['brüt_prim']) && !(extractedData._manual_fields || []).includes('brüt_prim') && isRefundDoc && zeyilResult.document_type === 'Zeyil') {
       const currentPrim = parseFloat(extractedData.brüt_prim || extractedData.prim || 0);
       if (currentPrim > 0) {
         extractedData.brüt_prim = -Math.abs(currentPrim);

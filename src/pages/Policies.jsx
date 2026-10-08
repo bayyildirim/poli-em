@@ -377,12 +377,11 @@ export default function Policies() {
   const handleBulkFillIncomplete = async () => {
     const incompleteRecords = records.filter(r => {
       if (processingIds.has(r.id)) return false;
-      // Sadece pending (hiç işlenmemiş) kayıtları al
-      // completed olanları dokunma — onlar zaten çıkarılmış
-      return r.extraction_status === 'pending';
+      // Tamamlananlara dokunmadan bütün eksik durumları yeniden işle.
+      return ['pending', 'incomplete_data', 'pending_type', 'pending_template', 'pending_save', 'failed'].includes(r.extraction_status);
     });
     if (incompleteRecords.length === 0) {
-      toast.info('Eksik alan içeren tamamlanmış kayıt yok');
+      toast.info('Yeniden işlenecek eksik kayıt yok');
       return;
     }
     setBulkFilling(true);

@@ -85,18 +85,16 @@ Deno.serve(async (req) => {
     });
     failed += currentRecords.filter(record => !record).length;
 
-    for (const record of recordsToQueue) {
+    for (let i = 0; i < recordsToQueue.length; i += 100) {
+      const batch = recordsToQueue.slice(i, i + 100);
       try {
-        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(record.id, {
-          extraction_status: 'pending',
-          extraction_error: null,
-          rerun_batch_id: rerunBatchId
-        }));
-        queued += 1;
-        await wait(150);
+        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.bulkUpdate(batch.map(record => ({
+          id: record.id, extraction_status: 'pending', extraction_error: null, rerun_batch_id: rerunBatchId
+        }))));
+        queued += batch.length;
       } catch (error) {
-        console.error(`Queue error for ${record.id}:`, error.message);
-        failed += 1;
+        console.error('Queue batch error:', error.message);
+        failed += batch.length;
       }
     }
 

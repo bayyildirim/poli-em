@@ -281,8 +281,10 @@ Deno.serve(async (req) => {
         !isEmpty(finalData.para_birimi);
 
       if (hasCore && company && policyType && reasons.length === 0) {
-        finalStatus = 'completed';
-        console.log(`[REGEX-OK] ${file_name} → completed (LLM çağrılmadı)`);
+        // Yerel okuma ön veridir; PDF koordinatlarıyla sunucuda doğrulanmadan
+        // tamamlandı sayılmaz. Kuyruk yalnızca regex kullanır, LLM çağırmaz.
+        finalStatus = 'pending';
+        console.log(`[REGEX-VERIFY] ${file_name} → pending (PDF doğrulaması)`);
       } else {
         console.log(`[REGEX-PENDING] ${file_name} → eksik/şüpheli: ${[...reasons, !company && 'company', !policyType && 'type', !hasCore && 'core'].filter(Boolean).join(',')}`);
       }

@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 
 // --- YARDIMCI ARAÇLAR ---
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -524,7 +524,7 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
     /Ad[ıi][ \t]+Soyad[ıi][ \t]*(?:\/[ \t]*[ÜU]nvan[ıi])?[ \t]*:?[ \t]+([^\n]+)/i
   ]);
   if (labeled) {
-    const name = labeled.split(/[ \t]+(?:TCKN|TCK|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI])[ \t:]/i)[0].trim();
+    const name = labeled.split(/[ \t]+(?:TCKN|TCK|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI])[ \t:]/i)[0].trim().replace(/^:\s*/, '');
     if (name.length >= 3 && name.length <= 160 && !/^(?:ADRES|S[İI]GORTA|POL[İI]ÇE|B[İI]LG[İI]LER[İI])\b/i.test(name)) return name;
   }
   const BAD = /(B[İI]LG[İI]LER|ADRES|TCK|VERG[İI]|UNVAN|ÜNVAN|S[İI]GORTA|POL[İI]Ç|TESL[İI]M|K[İI]ML[İI]K|DOĞUM|TARAF)/i;

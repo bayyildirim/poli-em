@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const isRateLimitError = (err) => err?.status === 429 || String(err?.message || '').toLowerCase().includes('rate limit');
@@ -22,12 +22,14 @@ const MAX_CONCURRENT = 3;
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user || !['admin', 'operator'].includes(user.role)) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
-    // Otomasyon (no auth) veya admin tarafından çağrılabilir
+    // Yetkili kullanıcı veya zamanlanmış yönetici çağrısı.
     const processing = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 20));
 
     // Takılı processing kayıtları (90 sn+) tekrar pending'e çevir, böylece kapasite serbest kalır
-    const staleCutoff = Date.now() - 90 * 1000;
+    const staleCutoff = Date.now() - 10 * 60 * 1000;
     let activeProcessing = 0;
     for (const p of processing) {
       const updatedAt = new Date(p.updated_date || p.created_date || 0).getTime();
@@ -49,16 +51,13 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, message: 'Kapasite dolu', active_processing: activeProcessing, queued: 0 });
     }
 
-    // "pending_save": veri zaten çıkarılmış, sadece kaydetme adımı kaldı.
-    // LLM'i tekrar çalıştırmadan doğrudan "completed" yap (kredi/zaman tasarrufu).
-    const pendingSave = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending_save' }, 'created_date', 50)).catch(() => []);
+    // Başarısız kaydetmede çıkarılan veri kalıcı olmayabilir; doğrulamasız completed yapma.
+    const pendingSave = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending_save' }, 'created_date', 50));
     let savedCount = 0;
-    for (const rec of (pendingSave || [])) {
-      await withRetry(() => base44.asServiceRole.entities.PolicyRecord.update(rec.id, {
-        extraction_status: 'completed',
-        extraction_error: null
-      })).then(() => { savedCount += 1; }).catch(() => {});
-      await wait(200);
+    if (pendingSave.length) {
+      await withRetry(() => base44.asServiceRole.entities.PolicyRecord.bulkUpdate(pendingSave.map(r => ({
+        id: r.id, extraction_status: 'pending', extraction_error: null
+      }))));
     }
 
     // Tek bir kaydı baştan sona işleyen yardımcı.
@@ -68,14 +67,16 @@ Deno.serve(async (req) => {
           extraction_status: 'processing',
           extraction_error: null
         }));
-        await withRetry(() => base44.asServiceRole.functions.invoke('extractPdfData', {
+        const response = await withRetry(() => base44.asServiceRole.functions.invoke('extractPdfData', {
           record_id: record.id,
           file_url: record.file_url,
           policy_type_id: record.policy_type_id,
+          use_llm: false,
           rerun_batch_id: record.rerun_batch_id || null,
           internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
         }), 3);
-        return { id: record.id, status: 'processed' };
+        const current = await base44.asServiceRole.entities.PolicyRecord.get(record.id);
+        return { id: record.id, status: current.extraction_status, message: current.extraction_error || response.data?.message || null };
       } catch (e) {
         // 403/yetki ya da geçici hata: kaydı "failed" yapma, "pending"e geri al ki
         // tekrar denensin (kayıt kaybolmasın).
@@ -90,40 +91,24 @@ Deno.serve(async (req) => {
       }
     };
 
-    // İşlenen poliçe numaralarını takip et — eşzamanlı kuyruk tetiklemelerinde
-    // aynı kaydı iki kez almamak için.
-    const taken = new Set();
-    const results = [];
-    let slotsAvailable = capacity;
-
-    // Kayan pencere (sliding window): her zaman MAX_CONCURRENT kadar kayıt
-    // eşzamanlı işlensin. Biri biter bitmez yenisi alınır; hep dolu kalır.
-    const pullNext = async () => {
-      const batch = await withRetry(() =>
-        base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, 'created_date', 20)
-      ).catch(() => []);
-      return (batch || []).find(r => r.file_url && !taken.has(r.id)) || null;
-    };
-
-    // Tek çağrıda işlenecek MAKSİMUM kayıt — fonksiyonun timeout/500 olmasını önler.
-    // Deadline (95 sn) aşılırsa yeni kayıt çekilmez; kalanlar bir sonraki tetiklemede işlenir.
+    // Kuyruğu bir kez oku; her kayıt yalnızca bir worker tarafından alınır.
     const MAX_PER_INVOCATION = 24;
-    const DEADLINE_MS = 95 * 1000;
-    const startedAt = Date.now();
-
+    const deadline = Date.now() + 95 * 1000;
+    const batch = await withRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, 'created_date', MAX_PER_INVOCATION));
+    const results = [];
+    let cursor = 0;
     const runner = async () => {
-      while (results.length < MAX_PER_INVOCATION) {
-        if (Date.now() - startedAt > DEADLINE_MS) break;
-        const next = await pullNext();
-        if (!next) break;
-        taken.add(next.id);
-        const res = await processOne(next);
-        results.push(res);
+      while (cursor < batch.length && Date.now() < deadline) {
+        const next = batch[cursor++];
+        if (!next.file_url) {
+          await base44.asServiceRole.entities.PolicyRecord.update(next.id, { extraction_status: 'incomplete_data', extraction_error: 'PDF dosyası bulunamadı.' });
+          results.push({ id: next.id, status: 'incomplete_data' });
+          continue;
+        }
+        results.push(await processOne(next));
       }
     };
-
-    // capacity kadar paralel "runner" başlat; her biri bir slot temsil eder.
-    await Promise.all(Array.from({ length: Math.max(1, slotsAvailable) }, () => runner()));
+    await Promise.all(Array.from({ length: capacity }, () => runner()));
 
     // Self-chain kaldırıldı: bekleyen kayıt varsa 15dk'lik zamanlanmış tetikleyici
     // devam ettirir. Kendini tekrar tetiklemek gereksiz kredi harcıyordu.

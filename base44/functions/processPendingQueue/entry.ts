@@ -72,6 +72,7 @@ Deno.serve(async (req) => {
           file_url: record.file_url,
           policy_type_id: record.policy_type_id,
           use_llm: false,
+          force_extract: true,
           rerun_batch_id: record.rerun_batch_id || null,
           internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
         }), 3);

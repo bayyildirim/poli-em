@@ -33,6 +33,7 @@ import BulkDownloadButton from '@/components/policies/BulkDownloadButton';
 import ExcelExportButton from '@/components/policies/ExcelExportButton';
 
 import { DEFAULT_COLUMN_GROUPS, DEFAULT_VISIBLE_COLUMNS } from '@/lib/policiesConfig';
+import '@/components/policies/compactFilters.css';
 
 const STATUS_CONFIG = {
   completed: { label: 'Ok', icon: CheckCircle, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-100 dark:bg-green-500/15' },
@@ -1446,7 +1447,7 @@ export default function Policies() {
       {/* Filters & Column Manager */}
       <Card className="border border-border shadow-sm bg-muted/30">
         <CardContent className="p-2 md:p-4">
-          <div className="grid grid-cols-2 gap-1.5 md:flex md:flex-wrap md:gap-3 md:items-end">
+          <div className="policy-compact-filters grid grid-cols-2 gap-1.5 md:flex md:flex-wrap md:gap-3 md:items-end">
             <div className="relative col-span-2 md:col-span-1 md:flex-1 md:min-w-48">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 md:w-4 md:h-4 text-muted-foreground" />
               <Input

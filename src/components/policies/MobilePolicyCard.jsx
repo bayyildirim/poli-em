@@ -80,39 +80,40 @@ export default function MobilePolicyCard({
   const isPending = ['pending', 'pending_template', 'pending_type'].includes(r.extraction_status);
 
   const cardStateClass = isProcessing
-    ? 'border-blue-600 border-l-4 bg-blue-300 animate-pulse'
+    ? 'border-primary/50 bg-primary/5'
     : isPending
-    ? 'border-amber-600 border-l-4 bg-amber-300'
+    ? 'border-border bg-muted/40'
     : isSelected
-    ? 'border-blue-400 bg-muted/40'
+    ? 'border-primary ring-1 ring-primary bg-primary/5'
     : isSuspicious
-    ? 'border-amber-300 bg-muted/40'
-    : 'border-slate-200';
+    ? 'border-primary/40 bg-muted/40'
+    : 'border-border';
 
   return (
     <div
-      className={`rounded-lg border p-3 transition-colors ${cardStateClass}`}
+      className={`mobile-policy-card rounded-lg border p-3 transition-colors ${cardStateClass}`}
     >
       {/* Header: checkbox + filename + status */}
       <div className="flex items-start gap-2 mb-2">
         <input
           type="checkbox"
-          className="w-4 h-4 mt-0.5 cursor-pointer shrink-0"
+          className="w-4 h-4 mt-0.5 cursor-pointer shrink-0 accent-primary"
+          aria-label={`${r.file_name || 'Poliçe'} kaydını seç`}
           checked={isSelected}
           onChange={() => onToggleSelect(r.id)}
         />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 mb-0.5">
-            <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
             <button
               onClick={() => onView(r)}
-              className="text-[13px] font-semibold text-slate-900 truncate text-left hover:text-primary"
+              className="min-w-0 text-xs leading-relaxed font-semibold text-foreground line-clamp-2 break-words text-left hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
               title={r.file_name}
             >
               {r.file_name || 'Adsız'}
             </button>
           </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+          <div className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
             {(() => {
               const bc = getBranchColor(r.branch_name);
               return (
@@ -145,7 +146,7 @@ export default function MobilePolicyCard({
           </span>
         )}
         {r.document_type && (
-          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted/40 text-slate-700 font-medium">
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted/40 text-foreground font-medium">
             {r.document_type}
           </span>
         )}
@@ -157,73 +158,74 @@ export default function MobilePolicyCard({
       </div>
 
       {/* Data grid */}
-      <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] mb-2">
+      <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] leading-relaxed mb-2 [&>div]:min-w-0 [&>div]:break-words">
         {sigortali && (
           <div className="col-span-2">
-            <span className="text-slate-400">Sigortalı: </span>
-            <span className="text-slate-800 font-medium">{sigortali}</span>
+            <span className="text-muted-foreground">Sigortalı: </span>
+            <span className="text-foreground font-medium">{sigortali}</span>
           </div>
         )}
         {policeNo && (
           <div className="col-span-2">
-            <span className="text-slate-400">Poliçe No: </span>
-            <span className="text-slate-800 font-mono">{policeNo}</span>
+            <span className="text-muted-foreground">Poliçe No: </span>
+            <span className="text-foreground font-mono">{policeNo}</span>
           </div>
         )}
         {daskPoliceNo && daskPoliceNo !== policeNo && (
           <div className="col-span-2">
-            <span className="text-slate-400">DASK Poliçe No: </span>
+            <span className="text-muted-foreground">DASK Poliçe No: </span>
             <span className="text-emerald-700 font-mono">{daskPoliceNo}</span>
           </div>
         )}
         {plaka && (
           <div>
-            <span className="text-slate-400">Plaka: </span>
-            <span className="text-slate-900 font-bold tracking-wider">{String(plaka).replace(/[\s-]+/g, '').toUpperCase()}</span>
+            <span className="text-muted-foreground">Plaka: </span>
+            <span className="text-foreground font-bold tracking-wider">{String(plaka).replace(/[\s-]+/g, '').toUpperCase()}</span>
           </div>
         )}
         {tanzim && (
           <div>
-            <span className="text-slate-400">Tanzim: </span>
-            <span className="text-slate-700">{formatDateField(tanzim)}</span>
+            <span className="text-muted-foreground">Tanzim: </span>
+            <span className="text-foreground">{formatDateField(tanzim)}</span>
           </div>
         )}
         {baslangic && (
           <div>
-            <span className="text-slate-400">Başlangıç: </span>
-            <span className="text-slate-700">{formatDateField(baslangic)}</span>
+            <span className="text-muted-foreground">Başlangıç: </span>
+            <span className="text-foreground">{formatDateField(baslangic)}</span>
           </div>
         )}
         <div>
-          <span className="text-slate-400">Eklenme: </span>
-          <span className="text-slate-700">{formatDateShort(r.created_date)}</span>
+          <span className="text-muted-foreground">Eklenme: </span>
+          <span className="text-foreground">{formatDateShort(r.created_date)}</span>
         </div>
       </div>
 
       {/* Footer: premium + actions */}
-      <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-        <div className={`text-sm font-bold ${primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-slate-900'}`}>
+      <div className="flex items-center justify-between pt-2 border-t border-border">
+        <div className={`text-sm font-bold ${primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-foreground'}`}>
           {hasPrim ? (primTRY < 0 ? `−${formatWholeNumber(Math.abs(primTRY))} TL` : `${formatWholeNumber(primTRY)} TL`) : '—'}
         </div>
         <div className="flex items-center gap-0.5">
           {isSuspicious && (
             <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold mr-1">Şüpheli</span>
           )}
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onView(r)}>
+          <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Poliçeyi görüntüle" onClick={() => onView(r)}>
             <Eye className="w-4 h-4" />
           </Button>
           {user?.role === 'admin' && (
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8"
+              className="h-9 w-9"
+              aria-label="Poliçeyi yeniden işle"
               onClick={() => onRetry(r)}
               disabled={processingIds.has(r.id)}
             >
               <RefreshCw className={`w-4 h-4 ${processingIds.has(r.id) ? 'animate-spin' : ''}`} />
             </Button>
           )}
-          <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500" onClick={() => onDelete(r)}>
+          <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive" aria-label="Poliçeyi sil" onClick={() => onDelete(r)}>
             <Trash2 className="w-4 h-4" />
           </Button>
         </div>

@@ -34,6 +34,7 @@ import ExcelExportButton from '@/components/policies/ExcelExportButton';
 
 import { DEFAULT_COLUMN_GROUPS, DEFAULT_VISIBLE_COLUMNS } from '@/lib/policiesConfig';
 import '@/components/policies/compactFilters.css';
+import '@/components/policies/mobilePolicyPage.css';
 
 const STATUS_CONFIG = {
   completed: { label: 'Ok', icon: CheckCircle, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-100 dark:bg-green-500/15' },
@@ -1191,8 +1192,8 @@ export default function Policies() {
 
   return (
     <PullToRefresh onRefresh={handlePullRefresh}>
-    <div className="p-4 md:p-6 space-y-4 max-w-full">
-      <div className="flex items-center justify-between">
+    <div className="policies-page p-4 md:p-6 space-y-4 max-w-full">
+      <div className="policies-page-header flex items-center justify-between">
         <div>
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-lg md:text-3xl lg:text-4xl font-bold text-foreground">Poliçeler</h1>
@@ -1234,7 +1235,7 @@ export default function Policies() {
               )}
             </div>
           </div>
-        <div className="flex gap-2 items-center flex-wrap">
+        <div className="policies-page-actions flex gap-2 items-center flex-wrap">
           {selectedIds.size > 0 && (
             <BulkDownloadButton records={allFilteredAndSorted.filter(r => selectedIds.has(r.id))} />
           )}
@@ -1374,9 +1375,9 @@ export default function Policies() {
       )}
 
       {/* Total Premium */}
-      <Card className="border-0 shadow-sm bg-gradient-to-r from-primary/5 to-primary/10">
+      <Card className="policy-summary border-0 shadow-sm bg-gradient-to-r from-primary/5 to-primary/10">
         <CardContent className="p-4">
-          <div className="flex items-center justify-between">
+          <div className="policy-summary-grid flex items-center justify-between">
             <div>
               <p className="text-muted-foreground text-[10px] md:text-sm">Toplam Brüt Prim</p>
               <div className="text-lg md:text-3xl font-bold text-primary mt-0.5">
@@ -1401,7 +1402,7 @@ export default function Policies() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 md:gap-4 mt-3 pt-3 md:mt-4 md:pt-4 border-t border-primary/10">
+          <div className="policy-status-chips flex flex-wrap gap-2 md:gap-4 mt-3 pt-3 md:mt-4 md:pt-4 border-t border-primary/10">
             {[
               { status: 'completed', label: 'Ok', count: statusCounts.completed, icon: CheckCircle, bg: 'bg-green-100/50', activeBg: 'bg-green-200 ring-2 ring-green-400', text: 'text-green-700' },
               { status: 'pending', label: 'Bek', count: statusCounts.pending, icon: Clock, bg: 'bg-amber-100/50', activeBg: 'bg-amber-200 ring-2 ring-amber-400', text: 'text-amber-600' },

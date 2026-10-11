@@ -4,15 +4,16 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-r
 export default function PaginationBar({ currentPage, totalPages, totalCount, startIndex, endIndex, onPageChange }) {
   if (totalPages <= 1) return null;
   return (
-    <div className="flex items-center justify-between px-4 py-3 border-t border-border/50 bg-muted/10">
+    <div className="policy-pagination flex items-center justify-between px-4 py-3 border-t border-border/50 bg-muted/10">
       <div className="text-xs text-muted-foreground">
         Toplam <span className="font-medium text-foreground">{totalCount}</span> kayıttan{' '}
         <span className="font-medium text-foreground">{startIndex + 1}-{Math.min(endIndex, totalCount)}</span> arası
       </div>
-      <div className="flex items-center gap-1">
+      <div className="policy-pagination-controls flex items-center gap-1">
         <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onPageChange(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
         <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onPageChange(p => Math.max(1, p - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
-        <div className="flex items-center gap-1 mx-2">
+        <span className="policy-pagination-current hidden" aria-live="polite">{currentPage} / {totalPages}</span>
+        <div className="policy-pagination-pages flex items-center gap-1 mx-2">
           {(() => {
             let start = Math.max(1, currentPage - 2);
             let end = Math.min(totalPages, start + 4);

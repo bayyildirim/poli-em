@@ -1377,32 +1377,32 @@ export default function Policies() {
       {/* Total Premium */}
       <Card className="policy-summary border-0 shadow-sm bg-gradient-to-r from-primary/5 to-primary/10">
         <CardContent className="p-4">
-          <div className="policy-summary-grid flex items-center justify-between">
-            <div>
-              <p className="text-muted-foreground text-[10px] md:text-sm">Toplam Brüt Prim</p>
-              <div className="text-lg md:text-3xl font-bold text-primary mt-0.5">
+          <div className="grid grid-cols-2 gap-3 md:flex md:items-center md:justify-between">
+            <div className="col-span-2 pb-3 border-b border-border md:col-span-1 md:pb-0 md:border-0">
+              <p className="text-muted-foreground text-xs md:text-sm">Toplam Brüt Prim</p>
+              <div className="text-2xl md:text-3xl font-bold text-primary mt-0.5 whitespace-nowrap tabular-nums">
                 {loading ? <Loader2 className="w-5 h-5 animate-spin text-primary mt-1" /> : `${formatWholeNumber(totalBrutPremium)} TL`}
               </div>
-              <p className="text-[9px] md:text-xs text-muted-foreground mt-0.5">Pozitif: {loading ? '-' : `${formatWholeNumber(totalPositivePremium)} TL`}</p>
+              <p className="text-[11px] md:text-xs text-muted-foreground mt-0.5">Pozitif: {loading ? '-' : `${formatWholeNumber(totalPositivePremium)} TL`}</p>
             </div>
-            <div className="text-center">
-              <p className="text-muted-foreground text-[10px] md:text-sm">İptal Primleri</p>
-              <div className="text-lg md:text-3xl font-bold text-red-600 mt-0.5">
+            <div className="min-w-0 md:text-center">
+              <p className="text-muted-foreground text-xs md:text-sm">İptal Primleri</p>
+              <div className="text-base md:text-3xl font-bold text-red-600 mt-0.5 whitespace-nowrap tabular-nums">
                 {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : `−${formatWholeNumber(totalCancelledPremium)} TL`}
               </div>
             </div>
-            <div className="text-right">
-              <p className="text-muted-foreground text-[10px] md:text-sm">Filtrelenen Kayıtlar</p>
-              <div className="text-lg md:text-2xl font-semibold text-foreground mt-0.5 flex justify-end">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : totalsRecords.length}</div>
+            <div className="min-w-0 text-right">
+              <p className="text-muted-foreground text-xs md:text-sm">Filtrelenen Kayıtlar</p>
+              <div className="text-base md:text-2xl font-semibold text-foreground mt-0.5 flex justify-end tabular-nums">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : totalsRecords.length}</div>
               {!loading && (
-                <p className="text-[9px] md:text-xs text-muted-foreground mt-0.5">
+                <p className="text-[10px] md:text-xs text-muted-foreground mt-0.5 leading-relaxed">
                   Normal: {totalsRecords.length} • Mükerrer: {statusCounts.duplicate} • Toplam: {totalsRecords.length + statusCounts.duplicate}
                 </p>
               )}
             </div>
           </div>
 
-          <div className="policy-status-chips flex flex-wrap gap-2 md:gap-4 mt-3 pt-3 md:mt-4 md:pt-4 border-t border-primary/10">
+          <div className="grid grid-cols-4 gap-1.5 md:flex md:flex-wrap md:gap-4 mt-3 pt-3 md:mt-4 md:pt-4 border-t border-border">
             {[
               { status: 'completed', label: 'Ok', count: statusCounts.completed, icon: CheckCircle, bg: 'bg-green-100/50', activeBg: 'bg-green-200 ring-2 ring-green-400', text: 'text-green-700' },
               { status: 'pending', label: 'Bek', count: statusCounts.pending, icon: Clock, bg: 'bg-amber-100/50', activeBg: 'bg-amber-200 ring-2 ring-amber-400', text: 'text-amber-600' },
@@ -1421,10 +1421,10 @@ export default function Policies() {
                   key={item.status}
                   type="button"
                   onClick={() => setFilterStatus(isActive ? 'all' : item.status)}
-                  className={`flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md cursor-pointer transition-all ${isActive ? item.activeBg : item.bg} ${item.text}`}
+                  className={`flex flex-col items-center justify-center min-w-0 min-h-11 px-1 py-1 md:flex-row md:gap-1 md:min-h-0 md:px-2.5 md:py-1 rounded-md cursor-pointer transition-all ${isActive ? item.activeBg : item.bg} ${item.text}`}
                 >
-                  <Icon className={`w-3 h-3 md:w-4 md:h-4 ${item.spin && item.count > 0 ? 'animate-spin' : ''}`} />
-                  <span className="text-[10px] md:text-sm font-medium">{item.label}: {loading ? '-' : item.count}</span>
+                  <span className="text-xs md:text-sm font-semibold tabular-nums md:order-2">{loading ? '-' : item.count}</span>
+                  <span className="text-[10px] md:text-sm font-medium truncate max-w-full md:order-1">{item.label}<span className="hidden md:inline">:</span></span>
                 </button>
               );
             })}
@@ -1434,7 +1434,7 @@ export default function Policies() {
                 size="sm"
                 onClick={handleBulkFillIncomplete}
                 disabled={bulkFilling}
-                className="gap-1.5 text-xs h-7 border-slate-300 text-slate-700 hover:bg-slate-100"
+                className="col-span-4 gap-1.5 text-xs h-8 md:h-7"
                 title="Eksik alanlara sahip tüm kayıtları kuyruğa al"
               >
                 <Zap className={`w-3.5 h-3.5 ${bulkFilling ? 'animate-spin' : ''}`} />
@@ -1679,7 +1679,7 @@ export default function Policies() {
                 setFilterDateField('tanzim');
                 setFilterDatePreset('all');
               }}
-              className="w-full md:w-auto gap-1 text-xs h-8 md:h-9 border-slate-300 text-slate-600 hover:bg-slate-100"
+              className="w-full md:w-auto gap-1 text-xs h-8 md:h-9"
               title="Tüm filtreleri sıfırla"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -1713,7 +1713,7 @@ export default function Policies() {
                   size="sm"
                   onClick={handleBulkRetry}
                   disabled={bulkRetrying || retryableCount === 0}
-                  className="gap-2"
+                  className="col-span-2 w-full md:w-auto h-auto min-h-8 whitespace-normal gap-1.5 text-xs"
                   title={retryableCount === 0 ? 'Yeniden çalıştırılacak kayıt yok' : `${retryableCount} kayıt yeniden çalıştırılacak`}
                 >
                   <RefreshCw className={`w-4 h-4 ${bulkRetrying ? 'animate-spin' : ''}`} />
@@ -1724,7 +1724,7 @@ export default function Policies() {
                   size="sm"
                   onClick={handleStopAll}
                   disabled={stopping}
-                  className="gap-2 border-destructive/30 text-destructive hover:bg-destructive/10"
+                  className="w-full md:w-auto h-8 gap-1.5 text-xs border-destructive/30 text-destructive hover:bg-destructive/10"
                 >
                   <StopCircle className={`w-4 h-4 ${stopping ? 'animate-spin' : ''}`} />
                   {stopping ? 'Durduruluyor...' : 'Durdur'}
@@ -1777,7 +1777,7 @@ export default function Policies() {
         <PaginationBar currentPage={currentPage} totalPages={totalPages} totalCount={allFilteredAndSorted.length} startIndex={startIndex} endIndex={endIndex} onPageChange={setCurrentPage} />
 
         {/* Mobile card view */}
-        <div className="md:hidden p-2 space-y-2">
+        <div className="md:hidden p-2 pb-24 space-y-2">
           {loading ? (
             <div className="py-16 text-center text-muted-foreground">
               <Loader2 className="w-8 h-8 animate-spin mx-auto mb-3 text-primary" />

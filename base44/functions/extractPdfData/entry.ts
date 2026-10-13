@@ -1027,7 +1027,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v8-dotless-i';
+const FN_VERSION = 'extractPdfData-v9-quick-hayat-override';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
@@ -1111,10 +1111,18 @@ Deno.serve(async (req) => {
       const customPatterns = await base44.asServiceRole.entities.ExtractionPattern.filter({ is_active: true }, 'priority', 200).catch(() => []);
       const patternData = applyCustomPatterns(pdfText, customPatterns, companyId, policyTypeName);
       const regexData = { ...regexExtractFields(pdfText, record.file_name, allCompanies, allTypes), ...patternData };
-      // Dosya adı 'TRF EK FK' içerse bile belgenin kendi başlığı ferdi kazaysa plaka zorunlu değildir.
+      // Dosya adı 'CORPUS TRF EK' / 'TRF EK FK' içerse bile belgenin kendi başlığı ve içindeki şirket esastır.
+      const textCompany = matchCompanyInText(pdfText, allCompanies);
+      if (textCompany && textCompany.id !== companyId) {
+        companyId = textCompany.id;
+        companyName = textCompany.name;
+      }
       if (/FERDI\s*KAZA\s*SIGORTA\s*POLICESI/.test(foldTr(regexData.description))) {
         const fk = allTypes.find(t => ['fk', 'ferdikaza'].includes(normalizeText(t.name)));
         if (fk) { policyTypeId = fk.id; policyTypeName = fk.name; }
+      } else if (/HAYAT\s*SIGORTASI\s*SERTIFIKASI/.test(foldTr(regexData.description))) {
+        const hayat = allTypes.find(t => normalizeText(t.name) === 'hayat');
+        if (hayat) { policyTypeId = hayat.id; policyTypeName = hayat.name; }
       }
       const manualKeys = new Set(Array.isArray(existingData._manual_fields) ? existingData._manual_fields : []);
       const merged = { ...existingData };

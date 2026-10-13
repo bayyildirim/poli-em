@@ -778,6 +778,12 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     /(?:^|\n|[ \t])POLICE[ \t]*(?:\/[ \t]*YENILEME[ \t]*)?(?:NO|NUMARASI)[ \t:]*([A-Z]?-?\d[\d/\-]{5,})/,
   ]) || parseHeaderRowPoliceNo(upNoPrev);
   if (policeNo) out.police_no = policeNo;
+  // "Poliçe/Zeyil No: 0001071010844915/2" → eğik çizgi ÖNCESİ poliçe no, SONRASI zeyil no
+  const policeZeyilSplit = upNoPrev.match(/POLICE[ \t]*\/[ \t]*ZEYIL[ \t]*(?:NO|NUMARASI)[ \t:]*(\d{5,})[ \t]*\/[ \t]*(\d{1,4})(?![0-9])/);
+  if (policeZeyilSplit) {
+    out.police_no = policeZeyilSplit[1];
+    out.zeyil_no = parseInt(policeZeyilSplit[2], 10);
+  }
   const dask = grab(text, [/DASK\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i]);
   if (dask) out.dask_police_no = dask;
 
@@ -862,7 +868,10 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const hepiyiRow = up.match(/MUSTERI\s*NO\.?\s*ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+\d+\s+\d+\s+(\d{1,3})\b/);
   const ankaraRow = up.match(/URUN\s*KODU\s*POLICE\s*NO\s*YENILEME\s*NO\s*ZEYIL\s*NO[^\n]*\n\s*\d+\s+\d+\s+\d+\s+(\d{1,3})\b/);
   const zeyilNo = hepiyiRow?.[1] ?? ankaraRow?.[1] ?? grab(up, [/(?:ZEYIL|ZEYL|EK\s*BELGE)\s*NO[ \t:]*(\d{1,3})\b/]);
-  const zeyilNoNum = zeyilNo != null ? parseInt(zeyilNo, 10) : null;
+  // "Poliçe/Zeyil No: X/N" varsa eğik çizgiden SONRAKİ değer kesin zeyil no'dur
+  const zeyilNoNum = policeZeyilSplit
+    ? parseInt(policeZeyilSplit[2], 10)
+    : (zeyilNo != null ? parseInt(zeyilNo, 10) : null);
   const upFile = foldTr(fileName);
   const hasZeyilWord = /\b(ZEYIL|ZEYL|ZEYILNAME|IPTAL|IADE|FESIH|TENZIL)\b/.test(upFile) ||
     /\bZEYILNAME\b|\bZEYIL\b(?!\s*NO)/.test(up.slice(0, 1500));

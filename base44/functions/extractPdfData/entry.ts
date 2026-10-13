@@ -66,9 +66,9 @@ async function extractPdfText(fileUrl) {
     let clean = pages.join('\n\n').replace(/[ \t]+/g, ' ').trim();
     // Bazı fontlarda Türkçe harfler ayrı metin parçalarıdır: "Poli ç e", "PR İ M".
     // Sadece bilinen alan etiketlerini birleştir; ad ve sayıları değiştirme.
-    const labels = ['POLİÇESİ', 'POLİÇE', 'ZEYİLNAMESİ', 'ZEYLNAMESİ', 'SİGORTASI', 'SİGORTA', 'SİGORTALI', 'DÜZENLEME', 'BAŞLANGIÇ', 'BAŞLAMA', 'BİTİŞ', 'TANZİM', 'TARİHİ', 'PRİMİ', 'PRİM', 'BRÜT', 'ÖDENECEK', 'TUTAR', 'ÜNVANI', 'ANONİM', 'TÜRK', 'ŞİRKETİ', 'TEMİNATLI', 'TEMİNATI', 'EŞYA', 'BİNA'];
+    const labels = ['POLİÇESİ', 'POLİÇE', 'SERTİFİKASI', 'SERTİFİKA', 'ZEYİLNAMESİ', 'ZEYLNAMESİ', 'SİGORTASI', 'SİGORTA', 'SİGORTALI', 'NUMARASI', 'DÜZENLEME', 'BAŞLANGIÇ', 'BAŞLAMA', 'BİTİŞ', 'TANZİM', 'TARİHİ', 'TUTARI', 'PRİMİ', 'PRİM', 'BRÜT', 'ÖDENECEK', 'TUTAR', 'ÜNVANI', 'ANONİM', 'TÜRK', 'ŞİRKETİ', 'TEMİNATLI', 'TEMİNATI', 'EŞYA', 'BİNA'];
     for (const label of labels) {
-      const letters = [...label].map(c => ({ 'İ': '[İIıi]', 'Ç': '[Çç]', 'Ş': '[Şş]', 'Ğ': '[Ğğ]', 'Ü': '[Üü]', 'Ö': '[Öö]' }[c] || c));
+      const letters = [...label].map(c => ({ 'İ': '[İIıi]', 'I': '[İIıi]', 'Ç': '[Çç]', 'Ş': '[Şş]', 'Ğ': '[Ğğ]', 'Ü': '[Üü]', 'Ö': '[Öö]' }[c] || c));
       const re = new RegExp('(?<![A-Za-zÇĞİıÖŞÜçğöşü])' + letters.join('[ \\t]*') + '(?![A-Za-zÇĞİıÖŞÜçğöşü])', 'gi');
       clean = clean.replace(re, m => /[ \t]/.test(m) ? label : m);
     }
@@ -488,7 +488,7 @@ const stripFold = (s) => foldTr(s).replace(/[^A-Z0-9]/g, '');
 
 // Belgenin başlığını bulur: teminat/açıklama/teşekkür paragraflarını başlık saymaz.
 const CLAUSE_DESC_RE = /(İŞBU|ISBU|İSTİNADEN|ISTINADEN|BEYANINA|TARAFINDAN|GENEL ŞART|GENEL SART|YUKARIDA|TERC[İI]H|TE[ŞS\s]*EKK[ÜU\s]*R|EDER[İI]Z|DE[ĞG\s]*ERL[İI])/i;
-const TITLE_END_RE = /POLICESI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|BILGILENDIRME METNI|POLICE/;
+const TITLE_END_RE = /POLICESI|SERTIFIKASI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|BILGILENDIRME METNI|POLICE/;
 const TITLE_BAD_RE = /ISBU|TARAFINDAN|ADRES|ACENTE|POLICENIZ|POLICEMIZ|TERCIH|TESEKKUR|EDERIZ|DEGERLI|KITAPCIG|UNVAN|VERG/;
 
 function findDocumentTitle(text) {
@@ -795,7 +795,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     .replace(/(?:ONCEKI|ESKI)\s+POLICE\s*(?:NO|NUMARASI)/g, 'ONCEKI_NO');
   const policeNo = grab(upNoPrev, [
     /SIGORTA[ \t]*SIRKETI[ \t]*POLICE[ \t]*NO[ \t:]*([A-Z]?-?\d[\d/\-]{5,})/,
-    /(?:^|\n|[ \t])POLICE[ \t]*(?:\/[ \t]*YENILEME[ \t]*)?(?:NO|NUMARASI)[ \t:]*([A-Z]?-?\d[\d/\-]{5,})/,
+    /(?:^|\n|[ \t])(?:POLICE|SERTIFIKA)[ \t]*(?:\/[ \t]*YENILEME[ \t]*)?(?:NO|NUMARASI)[ \t:]*([A-Z]?-?\d[\d/\-]{5,})/,
   ]) || parseHeaderRowPoliceNo(upNoPrev);
   if (policeNo) out.police_no = policeNo;
   // "Poliçe/Zeyil No: 0001071010844915/2" → eğik çizgi ÖNCESİ poliçe no, SONRASI zeyil no
@@ -916,7 +916,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const descriptionText = String(text).replace(/\b[A-Fa-f0-9]{20,}\b/g, '')
     .split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n');
   const BAD_DESC = /(ÜNVAN|UNVAN|ADRES|ACENTE|TCK|VERG[İI]|LEVHA|GSM|TEL|MÜŞTER[İI]|YEN[İI]LEME|EK\s*NO|BRANŞ|BRANS|İŞBU|ISBU|YUKARIDA\s+B[İI]LG[İI]LER[İI]|GENEL\s+ŞART|GENEL\s+SART|TERC[İI]H|TE[ŞS\s]*EKK[ÜU\s]*R|EDER[İI]Z|POL[İI]ÇEM[İI]Z|DE[ĞG\s]*ERL[İI])/i;
-  const TITLE_END = '(?:ZEYİLNAMESİ|ZEYILNAMESI|ZEYLNAMESİ|ZEYLNAMESI|ZEYİLNAME|ZEYILNAME|POLİÇESİ|POLICESI|SİGORTASI|SIGORTASI|TEMİNATI|TEMINATI|SORUMLULUK(?!\\s+(?:ZEY|POL|S[İI]GORTA))|POLİÇE|POLICE)';
+  const TITLE_END = '(?:ZEYİLNAMESİ|ZEYILNAMESI|ZEYLNAMESİ|ZEYLNAMESI|ZEYİLNAME|ZEYILNAME|SERTİFİKASI|SERTIFIKASI|POLİÇESİ|POLICESI|SİGORTASI|SIGORTASI|TEMİNATI|TEMINATI|SORUMLULUK(?!\\s+(?:ZEY|POL|S[İI]GORTA))|POLİÇE|POLICE)';
   // Baştaki prim/tutar sızıntısını temizle: "783.74 TL SOMPO..." → "SOMPO..."
   const headRaw = descriptionText.slice(0, 500).replace(/\s+/g, ' ').trim()
     .replace(/^[\d.,]+\s*(?:TL|TRY|₺|EUR|USD|GBP)?\s+/i, '');
@@ -991,7 +991,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const titleIndex = lines.slice(0, 60).findIndex(l =>
     !/[a-zçğıöşü]/.test(l) &&
     /(?:SIGORTA(?:SI)?|KASKO|TRAFIK|DEPREM)/.test(foldTr(l)) &&
-    /POLICESI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|BILGILENDIRME METNI/.test(foldTr(l)) &&
+    /POLICESI|SERTIFIKASI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|BILGILENDIRME METNI/.test(foldTr(l)) &&
     !TITLE_BAD_RE.test(foldTr(l)));
   if (titleIndex >= 0) {
     const previous = lines[titleIndex - 1] || '';
@@ -1027,7 +1027,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v6-verified-refresh';
+const FN_VERSION = 'extractPdfData-v8-dotless-i';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);

@@ -330,6 +330,7 @@ function findPrimInText(text) {
     new RegExp('PRIM\\s*TUTARI\\s*:?[^0-9\\-]{0,20}' + amount),
     new RegExp('SIGORTA\\s*UCRETI[^0-9\\-]{0,20}' + amount),
     new RegExp('ODEME\\s*PLANI[\\s\\S]{0,120}?PESIN(?:AT)?[ \\t]+\\d{2}[./-]\\d{2}[./-]\\d{4}[ \\t]+' + amount),
+    new RegExp('ODEME\\s*TIPI[ \\t]+ODEME\\s*PLANI[ \\t]+TOPLAM\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[\\s\\S]{0,80}?' + amount),
   ]) {
     const m = up.match(pattern);
     if (m) {
@@ -887,6 +888,14 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     if (isEmptyVal(out.baslangic_tarihi)) out.baslangic_tarihi = startIso;
     if (isEmptyVal(out.tanzim_tarihi)) out.tanzim_tarihi = startIso;
   }
+  // Aksigorta TSS (Medisa): "POLİÇE NO/SANAL POLİÇE NO ... B-20910-6/471467317 884524824 31.08.2026 31.08.2027 18.09.2026"
+  const aksigortaTssRow = up.match(/POLICE[ \t]*NO[ \t]*\/[ \t]*SANAL[ \t]*POLICE[ \t]*NO[\s\S]{0,120}?\n[ \t]*([A-Z]?[-0-9]+\/\d+|\d{6,})[ \t]+\d+[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})/);
+  if (aksigortaTssRow) {
+    const pNo = aksigortaTssRow[1].includes('/') ? aksigortaTssRow[1].split('/').pop() : aksigortaTssRow[1];
+    out.police_no = pNo;
+    out.baslangic_tarihi = toIsoDate(aksigortaTssRow[2]);
+    out.tanzim_tarihi = toIsoDate(aksigortaTssRow[4]);
+  }
 
   const name = regexInsuredName(text, fileName, companies, policyTypes);
   if (name) out.adi_soyadi = name;
@@ -1027,7 +1036,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v9-quick-hayat-override';
+const FN_VERSION = 'extractPdfData-v10-aksigorta-tss';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);

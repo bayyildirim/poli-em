@@ -2,23 +2,30 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { ChevronLeft, FileText } from 'lucide-react';
 import NotificationBell from '@/components/NotificationBell';
 
-const ROOT_PATHS = ['/', '/policies', '/quota-tracking', '/reports'];
+const ROOT_PATHS = ['/', '/policies', '/quota-tracking', '/monthly-reports', '/my-targets', '/quota-matrix'];
 
 const PAGE_TITLES = {
   '/': 'Dashboard',
   '/policies': 'Poliçeler',
+  '/my-targets': 'Hedeflerim',
+  '/target-management': 'Destek Yönetimi',
+  '/duplicates': 'Mükerrer Kayıtlar',
   '/branches': 'Şubeler',
   '/companies': 'Şirketler',
   '/main-categories': 'Ana Türler',
-  '/zeyil-definitions': 'Poliçe/Zeyil',
+  '/zeyil-definitions': 'Zeyil Tanımları',
   '/users': 'Kullanıcılar',
   '/quota-tracking': 'Şirket Kota',
+  '/quota-alerts': 'Kota Uyarıları',
   '/production-share': 'Trafik Payı',
   '/quota-matrix': 'Kota Matrisi',
-  '/reports': 'Raporlar',
+  '/monthly-reports': 'Aylık Branş Raporu',
   '/changelog': 'Değişiklikler',
   '/watcher': 'Klasör İzleme',
-  '/email-analysis': 'Analiz Mail',
+  '/maintenance': 'Bakım',
+  '/theme-settings': 'Tema Ayarları',
+  '/feedback': 'Geri Bildirimler',
+  '/extraction-patterns': 'Çıkarım Kalıpları',
 };
 
 export default function GlobalHeader() {

@@ -32,13 +32,13 @@ export default function FeedbackButton() {
 
   return (
     <>
-      <div className="fixed top-3 right-4 md:right-32 md:top-3.5 z-50 flex flex-col items-end gap-2">
+      <div className="fixed top-2 right-14 md:right-32 md:top-3.5 z-40 flex flex-col items-end gap-2">
         <button
           onClick={() => setMenuOpen(o => !o)}
           title="Geri Bildirim Gönder"
-          className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl hover:scale-105 transition-all"
+          className="flex items-center justify-center gap-2 h-9 w-9 md:h-auto md:w-auto md:px-4 md:py-2.5 rounded-full bg-primary text-primary-foreground shadow-md md:shadow-lg hover:shadow-xl hover:scale-105 transition-all"
         >
-          <MessageSquarePlus className="w-5 h-5" />
+          <MessageSquarePlus className="w-4 h-4 md:w-5 md:h-5" />
           <span className="hidden md:inline text-sm font-medium">Geri Bildirim</span>
         </button>
         {menuOpen && (

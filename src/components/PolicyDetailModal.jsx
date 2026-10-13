@@ -1062,12 +1062,12 @@ Sadece JSON döndür.`,
             <p className={`font-semibold text-sm break-words ${value == null || value === '' ? 'text-muted-foreground/40 italic' : 'text-foreground'}`}>
               {value != null && value !== '' ? formatValue(key, value) : 'Veri Yok'}
             </p>
-            <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => {
+            <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity" onClick={(e) => {
               e.stopPropagation();
               setFieldValues(prev => ({ ...prev, [key]: value }));
               setEditingField(key);
             }}>
-              <Pencil className="w-3 h-3 text-muted-foreground" />
+              <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
             </Button>
           </div>
         )}
@@ -1492,15 +1492,15 @@ Sadece JSON döndür.`,
             </div>
           )}
 
-          <div className={showPdf ? 'flex flex-col md:flex-row gap-3 md:gap-4 overflow-hidden flex-1 min-h-0 w-full' : 'space-y-5'}>
+          <div className={showPdf ? 'flex flex-col md:flex-row gap-3 md:gap-4 overflow-y-auto md:overflow-hidden flex-1 min-h-0 w-full' : 'space-y-5'}>
             {showPdf && (
-              <div ref={pdfPaneRef} className="flex-1 min-w-0 h-[60vh] md:h-full relative flex flex-col overflow-hidden">
-                <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground shrink-0">
-                  <div className="flex items-center justify-between">
-                    <span>Sağdaki maddelere tıklayarak PDF'te arama yapabilirsiniz.</span>
-                    <div className="flex items-center gap-2">
+              <div ref={pdfPaneRef} className="w-full md:flex-1 min-w-0 h-[42vh] shrink-0 md:h-full md:shrink relative flex flex-col overflow-hidden">
+                <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-2 text-xs text-muted-foreground shrink-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="hidden md:inline">Sağdaki maddelere tıklayarak PDF'te arama yapabilirsiniz.</span>
+                    <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-between md:justify-end">
                       <a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline whitespace-nowrap">
-                        <ExternalLink className="w-3.5 h-3.5" /> Yeni sekmede aç
+                        <ExternalLink className="w-3.5 h-3.5" /> Yeni sekme
                       </a>
                       <button
                         type="button"
@@ -1516,8 +1516,8 @@ Sadece JSON döndür.`,
                       >
                         <Maximize2 className="w-3.5 h-3.5" /> Tam ekran
                       </button>
-                      <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={onClose}>
-                        PDF'yi kapat
+                      <Button type="button" variant="outline" size="sm" className="h-7 text-xs px-2" onClick={onClose}>
+                        Kapat
                       </Button>
                     </div>
                   </div>

@@ -91,7 +91,7 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
       {periods.map(({ label, data, period }) => (
         <div key={label}>
           <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mb-2">{label}</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             <Card className="border-0 shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate(`/policies${getDateParams(period)}`)}>
               <CardContent className="p-4 relative">
                 <div className="absolute top-0 left-0 w-full h-1 theme-accent-bar" />

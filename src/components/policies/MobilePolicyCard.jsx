@@ -9,6 +9,9 @@ const STATUS_CONFIG = {
   pending: { label: 'Bekliyor', icon: Clock, color: 'text-amber-700', bg: 'bg-amber-100' },
   pending_template: { label: 'Şablon', icon: Clock, color: 'text-orange-700', bg: 'bg-orange-100' },
   pending_type: { label: 'Tür Bek', icon: Clock, color: 'text-purple-700', bg: 'bg-purple-100' },
+  pending_save: { label: 'Kaydedilecek', icon: Clock, color: 'text-teal-700', bg: 'bg-teal-100' },
+  incomplete_data: { label: 'Veri Eksik', icon: AlertCircle, color: 'text-orange-700', bg: 'bg-orange-100' },
+  duplicate: { label: 'Mükerrer', icon: AlertCircle, color: 'text-slate-700', bg: 'bg-slate-200' },
   failed: { label: 'Hatalı', icon: AlertCircle, color: 'text-red-700', bg: 'bg-red-100' },
 };
 
@@ -153,10 +156,16 @@ export default function MobilePolicyCard({
         )}
         {r.zeyil_type && (
           <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 font-medium">
-            {r.zeyil_type}{zeyilNo ? ` #${zeyilNo}` : ''}
+            {r.zeyil_type === 'plus' ? 'Artı Primli' : r.zeyil_type === 'minus' ? 'Eksi Primli' : r.zeyil_type === 'zero' ? 'Pirimsiz' : r.zeyil_type}{zeyilNo ? ` #${zeyilNo}` : ''}
           </span>
         )}
       </div>
+
+      {data.description && (
+        <div className="text-[11px] font-medium text-muted-foreground line-clamp-2 mb-2">
+          {data.description}
+        </div>
+      )}
 
       {/* Data grid */}
       <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] leading-relaxed mb-2 [&>div]:min-w-0 [&>div]:break-words">

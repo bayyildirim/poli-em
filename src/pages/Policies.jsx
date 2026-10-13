@@ -1798,7 +1798,7 @@ export default function Policies() {
         <PaginationBar currentPage={currentPage} totalPages={totalPages} totalCount={allFilteredAndSorted.length} startIndex={startIndex} endIndex={endIndex} onPageChange={setCurrentPage} />
 
         {/* Mobile card view */}
-        <div className="md:hidden p-2 pb-24 space-y-2">
+        <div className="md:hidden p-2 space-y-2">
           {loading ? (
             <div className="py-16 text-center text-muted-foreground">
               <Loader2 className="w-8 h-8 animate-spin mx-auto mb-3 text-primary" />

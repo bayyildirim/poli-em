@@ -1,6 +1,6 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, Target, BarChart3, Grid3X3, MoreHorizontal } from 'lucide-react';
-import { useState, useMemo } from 'react';
+import { LayoutDashboard, FileText, Target, BarChart3, Grid3X3, Goal, MoreHorizontal } from 'lucide-react';
+import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import MobileMoreMenu from './MobileMoreMenu';
 
@@ -8,7 +8,7 @@ const adminTabs = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/policies', label: 'Poliçeler', icon: FileText },
   { to: '/quota-tracking', label: 'Kota', icon: Target },
-  { to: '/reports', label: 'Raporlar', icon: BarChart3 },
+  { to: '/monthly-reports', label: 'Raporlar', icon: BarChart3 },
 ];
 
 export default function BottomTabBar({ user, allNavItems, onLogout }) {
@@ -20,7 +20,8 @@ export default function BottomTabBar({ user, allNavItems, onLogout }) {
   const primaryTabs = isAdmin ? adminTabs : [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/policies', label: 'Poliçeler', icon: FileText },
-    { to: '/email-analysis', label: 'Poliçe Analiz', icon: BarChart3 },
+    { to: '/my-targets', label: 'Hedeflerim', icon: Goal },
+    { to: '/quota-matrix', label: 'Kota', icon: Grid3X3 },
   ];
   const primaryPaths = primaryTabs.map(t => t.to);
   const moreItems = allNavItems.filter(item => !primaryPaths.includes(item.to));

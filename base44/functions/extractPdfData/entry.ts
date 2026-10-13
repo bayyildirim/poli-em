@@ -66,7 +66,7 @@ async function extractPdfText(fileUrl) {
     let clean = pages.join('\n\n').replace(/[ \t]+/g, ' ').trim();
     // Bazı fontlarda Türkçe harfler ayrı metin parçalarıdır: "Poli ç e", "PR İ M".
     // Sadece bilinen alan etiketlerini birleştir; ad ve sayıları değiştirme.
-    const labels = ['POLİÇE', 'SİGORTA', 'SİGORTASI', 'SİGORTALI', 'DÜZENLEME', 'BAŞLANGIÇ', 'BAŞLAMA', 'BİTİŞ', 'TANZİM', 'TARİHİ', 'PRİM', 'PRİMİ', 'BRÜT', 'ÖDENECEK', 'TUTAR', 'ÜNVANI', 'ANONİM', 'TÜRK', 'ŞİRKETİ'];
+    const labels = ['POLİÇESİ', 'POLİÇE', 'ZEYİLNAMESİ', 'ZEYLNAMESİ', 'SİGORTASI', 'SİGORTA', 'SİGORTALI', 'DÜZENLEME', 'BAŞLANGIÇ', 'BAŞLAMA', 'BİTİŞ', 'TANZİM', 'TARİHİ', 'PRİMİ', 'PRİM', 'BRÜT', 'ÖDENECEK', 'TUTAR', 'ÜNVANI', 'ANONİM', 'TÜRK', 'ŞİRKETİ', 'TEMİNATLI', 'TEMİNATI', 'EŞYA', 'BİNA'];
     for (const label of labels) {
       const letters = [...label].map(c => ({ 'İ': '[İIıi]', 'Ç': '[Çç]', 'Ş': '[Şş]', 'Ğ': '[Ğğ]', 'Ü': '[Üü]', 'Ö': '[Öö]' }[c] || c));
       const re = new RegExp('(?<![A-Za-zÇĞİıÖŞÜçğöşü])' + letters.join('[ \\t]*') + '(?![A-Za-zÇĞİıÖŞÜçğöşü])', 'gi');
@@ -486,24 +486,25 @@ function matchCompanyInText(text, companies) {
 
 const stripFold = (s) => foldTr(s).replace(/[^A-Z0-9]/g, '');
 
-// Belgenin başlığını bulur: teminat/açıklama paragraflarını başlık saymaz.
-const CLAUSE_DESC_RE = /(İŞBU|ISBU|İSTİNADEN|ISTINADEN|BEYANINA|TARAFINDAN|GENEL ŞART|GENEL SART|YUKARIDA)/i;
+// Belgenin başlığını bulur: teminat/açıklama/teşekkür paragraflarını başlık saymaz.
+const CLAUSE_DESC_RE = /(İŞBU|ISBU|İSTİNADEN|ISTINADEN|BEYANINA|TARAFINDAN|GENEL ŞART|GENEL SART|YUKARIDA|TERC[İI]H|TE[ŞS\s]*EKK[ÜU\s]*R|EDER[İI]Z|DE[ĞG\s]*ERL[İI])/i;
 const TITLE_END_RE = /POLICESI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|BILGILENDIRME METNI|POLICE/;
-const TITLE_BAD_RE = /ISBU|TARAFINDAN|ADRES|ACENTE|POLICENIZ|UNVAN|VERG/;
+const TITLE_BAD_RE = /ISBU|TARAFINDAN|ADRES|ACENTE|POLICENIZ|POLICEMIZ|TERCIH|TESEKKUR|EDERIZ|DEGERLI|KITAPCIG|UNVAN|VERG/;
 
 function findDocumentTitle(text) {
   const clean = String(text || '').replace(/\b[A-Fa-f0-9]{20,}\b/g, '')
     .split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean);
   if (clean.length === 0) return null;
-  // 1) İlk 35 satırda başlık satırı (poliçe/zeyilname/sigorta adı geçen, paragraf olmayan)
-  const lines = clean.slice(0, 35);
+  // 1) İlk 60 satırda TAMAMI BÜYÜK HARFLİ gerçek poliçe/zeyil başlığı (kapak mektubu cümlelerini atlar)
+  const lines = clean.slice(0, 60);
   const idx = lines.findIndex(l =>
+    !/[a-zçğıöşü]/.test(l) &&
     /(SIGORTA|KASKO|TRAFIK|DEPREM)/.test(foldTr(l)) &&
     TITLE_END_RE.test(foldTr(l)) &&
     !TITLE_BAD_RE.test(foldTr(l)));
   if (idx >= 0) {
     const previous = lines[idx - 1] || '';
-    const prefix = /KARAYOLLARI|ZORUNLU MALI|GENISLETILMIS/.test(foldTr(previous)) && previous.length < 130
+    const prefix = !/[a-zçğıöşü]/.test(previous) && /KARAYOLLARI|ZORUNLU MALI|GENISLETILMIS/.test(foldTr(previous)) && previous.length < 130
       ? previous + ' '
       : '';
     return (prefix + lines[idx]).trim();
@@ -914,7 +915,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   // Yalnızca başlık aramasından çıkar; diğer alanların PDF metnine dokunma.
   const descriptionText = String(text).replace(/\b[A-Fa-f0-9]{20,}\b/g, '')
     .split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n');
-  const BAD_DESC = /(ÜNVAN|UNVAN|ADRES|ACENTE|TCK|VERG[İI]|LEVHA|GSM|TEL|MÜŞTER[İI]|YEN[İI]LEME|EK\s*NO|BRANŞ|BRANS|İŞBU|ISBU|YUKARIDA\s+B[İI]LG[İI]LER[İI]|GENEL\s+ŞART|GENEL\s+SART)/i;
+  const BAD_DESC = /(ÜNVAN|UNVAN|ADRES|ACENTE|TCK|VERG[İI]|LEVHA|GSM|TEL|MÜŞTER[İI]|YEN[İI]LEME|EK\s*NO|BRANŞ|BRANS|İŞBU|ISBU|YUKARIDA\s+B[İI]LG[İI]LER[İI]|GENEL\s+ŞART|GENEL\s+SART|TERC[İI]H|TE[ŞS\s]*EKK[ÜU\s]*R|EDER[İI]Z|POL[İI]ÇEM[İI]Z|DE[ĞG\s]*ERL[İI])/i;
   const TITLE_END = '(?:ZEYİLNAMESİ|ZEYILNAMESI|ZEYLNAMESİ|ZEYLNAMESI|ZEYİLNAME|ZEYILNAME|POLİÇESİ|POLICESI|SİGORTASI|SIGORTASI|TEMİNATI|TEMINATI|SORUMLULUK(?!\\s+(?:ZEY|POL|S[İI]GORTA))|POLİÇE|POLICE)';
   // Baştaki prim/tutar sızıntısını temizle: "783.74 TL SOMPO..." → "SOMPO..."
   const headRaw = descriptionText.slice(0, 500).replace(/\s+/g, ' ').trim()
@@ -984,15 +985,17 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     }
   }
 
-  // İlk sayfadaki gerçek başlık; genel şartlar/altbilgideki uzun metinler başlık değildir.
+  // İlk sayfalardaki gerçek başlık (Anadolu Konut vb.'de ilk 2 sayfa karşılama mektubudur,
+  // 4. sayfada büyük harfli başlık yer alır); cümleler ve altbilgiler başlık değildir.
   const lines = descriptionText.split('\n');
-  const titleIndex = lines.slice(0, 35).findIndex(l =>
+  const titleIndex = lines.slice(0, 60).findIndex(l =>
+    !/[a-zçğıöşü]/.test(l) &&
     /(?:SIGORTA(?:SI)?|KASKO|TRAFIK|DEPREM)/.test(foldTr(l)) &&
     /POLICESI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|BILGILENDIRME METNI/.test(foldTr(l)) &&
-    !/ISBU|TARAFINDAN|ADRES|ACENTE|POLICENIZ/.test(foldTr(l)));
+    !TITLE_BAD_RE.test(foldTr(l)));
   if (titleIndex >= 0) {
     const previous = lines[titleIndex - 1] || '';
-    const prefix = /KARAYOLLARI|ZORUNLU MALI|GENISLETILMIS/.test(foldTr(previous)) && previous.length < 130 ? previous + ' ' : '';
+    const prefix = !/[a-zçğıöşü]/.test(previous) && /KARAYOLLARI|ZORUNLU MALI|GENISLETILMIS/.test(foldTr(previous)) && previous.length < 130 ? previous + ' ' : '';
     // Açıklama poliçenin ana başlığıdır; alt satırdaki zeyil nedeni eklenmez.
     out.description = (prefix + lines[titleIndex]).trim();
   }

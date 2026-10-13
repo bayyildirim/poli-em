@@ -339,6 +339,16 @@ function findPrimInText(text) {
       if (v != null) return v;
     }
   }
+  // Taksit tablosu olup toplam satırı yazmayan belgeler (örn: Neova Bilgilendirme Metni):
+  // "Peşinat <tarih> <tutar>" ve "N. Taksit <tarih> <tutar>" satırlarının toplamını al.
+  const taksitBlock = up.match(/TAKSITLER[ \t]+ODEME[ \t]+TARIHI[ \t]+ODEME[ \t]+MIKTARI[\s\S]{0,600}/);
+  if (taksitBlock) {
+    const rows = [...taksitBlock[0].matchAll(/(?:PESINAT|\d+\.[ \t]*TAKSIT)[ \t]+\d{1,2}[./-]\d{1,2}[./-]\d{4}[ \t]+(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2}))/g)];
+    if (rows.length >= 2) {
+      const sum = rows.reduce((acc, m) => acc + (parseAmountSmart(m[1]) || 0), 0);
+      if (sum > 0) return Math.round(sum * 100) / 100;
+    }
+  }
   return null;
 }
 
@@ -581,11 +591,11 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
   // "TEK.PER.ADI SOYADI" teknik personeldir; sigortalı sayılmaz.
   const labeled = grab(text, [
     /(?:Kat[ıi]l[ıi]mc[ıi]|Sigortal[ıi])[ \t]+Ad[ıi](?:[ \t]+Soyad[ıi])?[ \t]*(?:\/[ \t]*[ÜU]nvan[ıi])?[ \t]*:?[ \t]+([^\n]+)/i,
-    /(?<![A-Za-z.])[ \t]*Ad[ıi][ \t]*\/?[ \t]*Soyad[ıi][ \t]*(?:\/[ \t]*[ÜU]nvan[ıi])?[ \t]*:?[ \t]+([^\n]+)/i
+    /(?<![A-Za-z.])[ \t]*Ad[ıi]?[ \t]*\/?[ \t]*Soyad[ıi]?[ \t]*(?:\/[ \t]*[ÜU]nvan[ıi])?[ \t]*:?[ \t]+([^\n]+)/i
   ]);
   if (labeled) {
-    const name = labeled.split(/[ \t]+(?:ADI[ \t/]*SOYADI|TCKN|TCK|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI])[ \t/:]/i)[0].trim().replace(/^:\s*/, '');
-    if (name.length >= 3 && name.length <= 160 && !/^(?:ADRES|S[İI]GORTA|POL[İI]ÇE|B[İI]LG[İI]LER[İI])\b/i.test(name)) return name;
+    const name = labeled.split(/[ \t]+(?:AD[İI]?[ \t/]*SOYAD[İI]?|TCKN|TCK|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI])[ \t/:]/i)[0].trim().replace(/^:\s*/, '');
+    if (name.length >= 3 && name.length <= 160 && /[A-Za-zÇĞİıÖŞÜçğöşü]/.test(name) && !/^(?:ADRES|S[İI]GORTA|POL[İI]ÇE|B[İI]LG[İI]LER[İI])\b/i.test(name)) return name;
   }
   const BAD = /(B[İI]LG[İI]LER|ADRES|TCK|VERG[İI]|UNVAN|ÜNVAN|S[İI]GORTA|POL[İI]Ç|TESL[İI]M|K[İI]ML[İI]K|DOĞUM|TARAF)/i;
   const clean = (v) => {
@@ -1489,14 +1499,26 @@ Deno.serve(async (req) => {
     });
     const typeNorm = normalizeText(policyTypeName || '');
     const isVehiclePolicy = ['trafik', 'kasko', 'imm', 'koltuk', 'arac', 'motorlutasit', 'zmms'].some(k => typeNorm.includes(k));
-    // Adres/Risk/Marka değişikliği zeyillerinde plaka belgede yazmayabilir; ana poliçe kaydından tamamla
+    // Adres/Risk/Marka değişikliği zeyillerinde veya Bilgilendirme Metni yüklemelerinde plaka belgede yazmayabilir;
+    // ana poliçe kaydından veya aynı gün aynı sigortalının araç poliçesinden tamamla.
     if (isVehiclePolicy && isEmptyVal(extractedData.plaka) && policeNo) {
       const sameNoForPlate = await withRateLimitRetry(() =>
         base44.asServiceRole.entities.PolicyRecord.filter({ 'extracted_data.police_no': policeNo }, null, 20)
       ).catch(() => []);
-      const plateFromSibling = (sameNoForPlate || [])
+      let plateFromSibling = (sameNoForPlate || [])
         .map(r => r.extracted_data?.plaka || r.extracted_data?.arac_plaka)
         .find(p => !isEmptyVal(p));
+      if (!plateFromSibling && !isEmptyVal(extractedData.adi_soyadi)) {
+        const sameInsured = await withRateLimitRetry(() =>
+          base44.asServiceRole.entities.PolicyRecord.filter({
+            'extracted_data.adi_soyadi': extractedData.adi_soyadi
+          }, null, 10)
+        ).catch(() => []);
+        plateFromSibling = (sameInsured || [])
+          .filter(r => r.id !== record_id && r.branch_id === record.branch_id)
+          .map(r => r.extracted_data?.plaka || r.extracted_data?.arac_plaka)
+          .find(p => !isEmptyVal(p) && !/^(null|boş|yok|-)$/i.test(String(p).trim()));
+      }
       if (plateFromSibling) {
         extractedData.plaka = String(plateFromSibling).replace(/\s+/g, '').toUpperCase();
         markAutoFilled('plaka');

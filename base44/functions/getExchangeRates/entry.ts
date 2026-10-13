@@ -11,17 +11,24 @@ Deno.serve(async (req) => {
     const date = tr ? `${tr[3]}-${tr[2].padStart(2, '0')}-${tr[1].padStart(2, '0')}` : raw.slice(0, 10);
     const parsed = new Date(`${date}T00:00:00Z`);
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date || date > today) {
-      return Response.json({ error: 'Geçerli bir geçmiş düzenleme tarihi gerekli.' }, { status: 400 });
-    }
-    const res = await fetch(`https://api.frankfurter.dev/v1/${date}?base=TRY&symbols=USD,EUR,GBP`);
-    if (!res.ok) return Response.json({ error: 'Düzenleme tarihindeki kur alınamadı.' }, { status: 502 });
+    const isPastDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date && date <= today;
+    // Düzenleme tarihi yoksa veya ileri tarihliyse en son yayımlanan kuru döndür;
+    // böylece döviz poliçeleri kur bulunamadığı için primsiz kalmaz.
+    const res = await fetch(isPastDate
+      ? `https://api.frankfurter.dev/v1/${date}?base=TRY&symbols=USD,EUR,GBP`
+      : 'https://api.frankfurter.dev/v1/latest?base=TRY&symbols=USD,EUR,GBP');
+    if (!res.ok) return Response.json({ error: 'Kur alınamadı.' }, { status: 502 });
     const json = await res.json();
-    if (!json.date || json.date > date || ['USD', 'EUR', 'GBP'].some(c => !(json.rates?.[c] > 0))) {
-      return Response.json({ error: 'Tarihsel kur verisi geçersiz.' }, { status: 502 });
+    if (!json.date || (isPastDate && json.date > date) || ['USD', 'EUR', 'GBP'].some(c => !(json.rates?.[c] > 0))) {
+      return Response.json({ error: 'Kur verisi geçersiz.' }, { status: 502 });
     }
     const rates = Object.fromEntries(['USD', 'EUR', 'GBP'].map(c => [c, Number((1 / json.rates[c]).toFixed(6))]));
-    return Response.json({ success: true, rates, requested_date: date, date: json.date, source: 'historical' });
+    return Response.json({
+      success: true, rates,
+      requested_date: isPastDate ? date : (/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : today),
+      date: json.date,
+      source: isPastDate ? 'historical' : 'latest'
+    });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

@@ -26,8 +26,8 @@ Deno.serve(async (req) => {
     const updates = [];
     for (const record of eligible) {
       const data = record.extracted_data || {};
-      const date = data.tanzim_tarihi;
-      if (!date) { results.push({ id: record.id, status: 'skipped', reason: 'Düzenleme tarihi yok' }); continue; }
+      // Tarih yoksa/ileri tarihliyse getExchangeRates en son yayımlanan kuru döndürür
+      const date = data.tanzim_tarihi || '';
       if (!cache.has(date)) {
         const response = await base44.functions.invoke('getExchangeRates', { date })
           .catch(error => ({ data: { success: false, error: error.message } }));
@@ -35,9 +35,9 @@ Deno.serve(async (req) => {
       }
       const historical = cache.get(date);
       const rate = historical.rates?.[data.para_birimi];
-      if (!historical.success || !(rate > 0)) { results.push({ id: record.id, status: 'skipped', reason: 'Tarihsel kur bulunamadı' }); continue; }
+      if (!historical.success || !(rate > 0)) { results.push({ id: record.id, status: 'skipped', reason: 'Kur bulunamadı' }); continue; }
       updates.push({ id: record.id, extracted_data: {
-        ...data, kur: rate, kur_source: 'historical', kur_date: historical.date,
+        ...data, kur: rate, kur_source: historical.source === 'latest' ? 'latest' : 'historical', kur_date: historical.date,
         kur_requested_date: historical.requested_date,
         _auto_filled: [...new Set([...(data._auto_filled || []), 'kur'])]
       } });

@@ -37,12 +37,16 @@ async function fetchPolicyDateRate(currency, rawDate) {
   const cur = String(currency || '').toUpperCase();
   const date = toIsoDate(rawDate);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
-  if (!FOREIGN.includes(cur) || !date || date > today) return null;
-  const res = await fetch(`https://api.frankfurter.dev/v1/${date}?base=${cur}&symbols=TRY`);
+  if (!FOREIGN.includes(cur)) return null;
+  // İleri tarihli/geçersiz düzenleme tarihinde en son yayımlanan kura düşülür (prim 0 kalmasın).
+  const pastDate = date && date <= today ? date : null;
+  const res = await fetch(pastDate
+    ? `https://api.frankfurter.dev/v1/${pastDate}?base=${cur}&symbols=TRY`
+    : `https://api.frankfurter.dev/v1/latest?base=${cur}&symbols=TRY`);
   if (!res.ok) return null;
   const json = await res.json();
-  if (!(json.rates?.TRY > 0) || !json.date || json.date > date) return null;
-  return { rate: json.rates.TRY, date: json.date, requested_date: date };
+  if (!(json.rates?.TRY > 0) || !json.date || (pastDate && json.date > pastDate)) return null;
+  return { rate: json.rates.TRY, date: json.date, requested_date: pastDate || date || today, source: pastDate ? 'historical' : 'latest' };
 }
 
 async function extractTextFromUrl(url) {
@@ -132,7 +136,7 @@ Deno.serve(async (req) => {
         } else if (!(data._manual_fields || []).includes('kur')) {
           const rate = await fetchPolicyDateRate(detected, data.tanzim_tarihi);
           newData.kur = rate?.rate ?? null;
-          newData.kur_source = 'historical';
+          newData.kur_source = rate?.source || 'historical';
           newData.kur_date = rate?.date ?? null;
           newData.kur_requested_date = toIsoDate(data.tanzim_tarihi);
         }

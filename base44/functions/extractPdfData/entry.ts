@@ -252,12 +252,17 @@ async function fetchPolicyDateRate(currency, rawDate) {
   const cur = String(currency || '').toUpperCase();
   const date = toIsoDate(rawDate);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
-  if (!['USD', 'EUR', 'GBP'].includes(cur) || !date || date > today) return null;
-  const res = await fetch(`https://api.frankfurter.dev/v1/${date}?base=${cur}&symbols=TRY`);
+  if (!['USD', 'EUR', 'GBP'].includes(cur)) return null;
+  // Düzenleme tarihi ileri tarihli veya okunamıyorsa (ör. yanlış yazılmış yıl) en son yayımlanan kur kullanılır;
+  // böylece döviz poliçeleri "Düzenleme tarihi kuru gerekli" hatasında kalıp primi 0 göstermez.
+  const pastDate = date && date <= today ? date : null;
+  const res = await fetch(pastDate
+    ? `https://api.frankfurter.dev/v1/${pastDate}?base=${cur}&symbols=TRY`
+    : `https://api.frankfurter.dev/v1/latest?base=${cur}&symbols=TRY`);
   if (!res.ok) return null;
   const json = await res.json();
-  if (!(json.rates?.TRY > 0) || !json.date || json.date > date) return null;
-  return { rate: json.rates.TRY, date: json.date, requested_date: date };
+  if (!(json.rates?.TRY > 0) || !json.date || (pastDate && json.date > pastDate)) return null;
+  return { rate: json.rates.TRY, date: json.date, requested_date: pastDate || date || today, source: pastDate ? 'historical' : 'latest' };
 }
 
 function parseAmountSmart(raw) {
@@ -1299,7 +1304,7 @@ Deno.serve(async (req) => {
         if (!manualKur && !hasValidKur) {
           const result = await fetchPolicyDateRate(primCurrency, issuedDate);
           extractedData.kur = result?.rate ?? null;
-          extractedData.kur_source = 'historical';
+          extractedData.kur_source = result?.source || 'historical';
           extractedData.kur_date = result?.date ?? null;
           extractedData.kur_requested_date = issuedDate;
           const af = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];

@@ -998,11 +998,14 @@ Sadece JSON döndür.`,
     const currency = String(record.extracted_data?.para_birimi || '').trim().toUpperCase();
     const isForeign = currency && !['TL', 'TRY', '₺', ''].includes(currency);
     const isKurField = key === 'kur';
-    const isHistoricalKur = isKurField && isForeign && record.extracted_data?.kur_source === 'historical';
-    const isPdfKur = isKurField && isForeign && !['historical', 'live'].includes(record.extracted_data?.kur_source) && value != null && value !== '';
+    const kurSource = record.extracted_data?.kur_source;
+    const isHistoricalKur = isKurField && isForeign && kurSource === 'historical';
+    // Düzenleme tarihi ileri/geçersiz olduğu için en son yayımlanan kur kullanıldı
+    const isLatestKur = isKurField && isForeign && kurSource === 'latest';
+    const isPdfKur = isKurField && isForeign && !['historical', 'live', 'latest'].includes(kurSource) && value != null && value !== '';
 
     let colorClass;
-    if (isHistoricalKur) {
+    if (isHistoricalKur || isLatestKur) {
       colorClass = 'bg-amber-50 border-amber-300 hover:border-amber-400 text-amber-950 ring-1 ring-amber-200';
     } else if (isPdfKur) {
       colorClass = 'bg-blue-50 border-blue-300 hover:border-blue-400 text-blue-950 ring-1 ring-blue-200';
@@ -1018,6 +1021,9 @@ Sadece JSON döndür.`,
           <p className="text-[11px] font-semibold opacity-60 mt-0.5">{label}{DUPLICATE_GROUPS[2].includes(key) ? ` (${editingField === key ? currency || 'TRY' : 'TL'})` : ''}</p>
           {isHistoricalKur && (
             <span title={`Kur tarihi: ${record.extracted_data?.kur_date || 'Bulunamadı'} (tatilde önceki iş günü)`} className="text-[9px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300">Düzenleme Tarihi Kuru</span>
+          )}
+          {isLatestKur && (
+            <span title={`Poliçenin düzenleme tarihi (${record.extracted_data?.kur_requested_date || 'okunamadı'}) geçerli bir kur tarihi olmadığı için en son yayımlanan kur (${record.extracted_data?.kur_date || 'bilinmiyor'}) kullanıldı. Kuru elle düzeltebilirsiniz.`} className="text-[9px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300">Güncel Kur (tahmini)</span>
           )}
           {isPdfKur && (
             <span className="text-[9px] font-semibold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded border border-blue-300">Poliçeden</span>

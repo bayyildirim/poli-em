@@ -61,7 +61,8 @@ export default function MobilePolicyCard({
   const zeyilNo = data.zeyil_no;
 
   const primTRY = getPrimTRY(r);
-  const hasPrim = data.brüt_prim != null && data.brüt_prim !== '';
+  // Belgede prim tutarı yoksa (pirimsiz) 0 TL yazılır ve farklı renkle işaretlenir
+  const primIsZero = primTRY === 0;
   const paraBirimi = String(data.para_birimi || 'TRY').trim().toUpperCase();
   const isDovizli = !['TRY', 'TL', 'TR'].includes(paraBirimi);
 
@@ -203,8 +204,8 @@ export default function MobilePolicyCard({
 
       {/* Footer: premium + actions */}
       <div className="flex items-center justify-between pt-2 border-t border-border">
-        <div className={`text-sm font-bold ${primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-foreground'}`}>
-          {hasPrim ? (primTRY < 0 ? `−${formatWholeNumber(Math.abs(primTRY))} TL` : `${formatWholeNumber(primTRY)} TL`) : '—'}
+        <div className={`text-sm font-bold ${primIsZero ? 'text-amber-500 italic' : primTRY < 0 ? 'text-red-600' : isDovizli ? 'text-blue-600' : 'text-foreground'}`} title={primIsZero ? 'Belgede prim tutarı yok (pirimsiz)' : undefined}>
+          {primIsZero ? '0 TL' : primTRY < 0 ? `−${formatWholeNumber(Math.abs(primTRY))} TL` : `${formatWholeNumber(primTRY)} TL`}
         </div>
         <div className="flex items-center gap-0.5">
           {isSuspicious && (

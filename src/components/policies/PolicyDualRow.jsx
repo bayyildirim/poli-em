@@ -65,13 +65,14 @@ export default function PolicyDualRow({
   };
 
   const primTRY = getPrimTRY(r);
-  const rawPrim = ed.brüt_prim;
-  const hasPrim = rawPrim !== null && rawPrim !== undefined && rawPrim !== '';
   const paraBirimi = String(ed.para_birimi || 'TRY').trim().toUpperCase();
   const isDovizli = !['TRY', 'TL', 'TR'].includes(paraBirimi);
-  const primDisplay = hasPrim
-    ? (primTRY < 0 ? `−${formatWholeNumber(Math.abs(primTRY))} TL` : `${formatWholeNumber(primTRY)} TL`)
-    : '—';
+  // Prim PDF'ten çıkarılamadıysa / pirimsizse 0 TL yazılır ve farklı renkle gösterilir;
+  // böylece bunun "belgede prim tutarı yok" anlamına geldiği anlaşılır.
+  const primIsZero = primTRY === 0;
+  const primDisplay = primIsZero
+    ? '0 TL'
+    : (primTRY < 0 ? `−${formatWholeNumber(Math.abs(primTRY))} TL` : `${formatWholeNumber(primTRY)} TL`);
 
   const zebraBg = (parseInt(String(rowNumber).replace(/\D/g, ''), 10) % 2 === 0) ? 'bg-foreground/[0.02]' : 'bg-transparent';
   const isProcessing = r.extraction_status === 'processing';
@@ -230,10 +231,10 @@ export default function PolicyDualRow({
       {/* Brüt Prim */}
       <td className="py-1.5 px-2 md:px-3 text-right align-middle whitespace-nowrap">
         <div className="flex flex-col items-end leading-tight">
-          <span className={`font-bold text-[12px] md:text-sm lg:text-base tabular-nums ${primAuto ? 'text-sky-500 italic' : primDisplay === '—' ? 'text-muted-foreground' : primTRY < 0 ? 'text-red-500' : isDovizli ? 'text-blue-500' : 'text-foreground'}`} title={primAuto ? 'Sistem tarafından atandı' : undefined}>
+          <span className={`font-bold text-[12px] md:text-sm lg:text-base tabular-nums ${primAuto ? 'text-sky-500 italic' : primIsZero ? 'text-amber-500 italic' : primTRY < 0 ? 'text-red-500' : isDovizli ? 'text-blue-500' : 'text-foreground'}`} title={primAuto ? 'Sistem tarafından atandı' : primIsZero ? 'Belgede prim tutarı yok (pirimsiz)' : undefined}>
             {primDisplay}
           </span>
-          {isDovizli && primDisplay !== '—' && <span className="text-[10px] md:text-xs text-muted-foreground font-bold">{paraBirimi}</span>}
+          {isDovizli && !primIsZero && <span className="text-[10px] md:text-xs text-muted-foreground font-bold">{paraBirimi}</span>}
         </div>
       </td>
 

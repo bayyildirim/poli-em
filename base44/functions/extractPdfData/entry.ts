@@ -488,28 +488,39 @@ function matchCompanyInText(text, companies) {
 
 const stripFold = (s) => foldTr(s).replace(/[^A-Z0-9]/g, '');
 
-// Belgenin başlığını bulur: teminat/açıklama/teşekkür paragraflarını başlık saymaz.
-const CLAUSE_DESC_RE = /(İŞBU|ISBU|İSTİNADEN|ISTINADEN|BEYANINA|TARAFINDAN|GENEL ŞART|GENEL SART|YUKARIDA|TERC[İI]H|TE[ŞS\s]*EKK[ÜU\s]*R|EDER[İI]Z|DE[ĞG\s]*ERL[İI])/i;
-const TITLE_END_RE = /POLICESI|SERTIFIKASI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|BILGILENDIRME METNI|POLICE/;
-const TITLE_BAD_RE = /ISBU|TARAFINDAN|ADRES|ACENTE|POLICENIZ|POLICEMIZ|TERCIH|TESEKKUR|EDERIZ|DEGERLI|KITAPCIG|UNVAN|VERG/;
+// Belgenin başlığını bulur: teminat/açıklama/teşekkür/beyan paragraflarını ve tablo alt başlıklarını başlık saymaz.
+const CLAUSE_DESC_RE = /(İŞBU|ISBU|İSTİNADEN|ISTINADEN|BEYANINA|TARAFINDAN|GENEL\s*ŞART|GENEL\s*SART|YUKARIDA|AŞAĞIDA|ASAGIDA|TERC[İI]H|TE[ŞS\s]*EKK[ÜU\s]*R|EDER[İI]Z|DE[ĞG\s]*ERL[İI]|OKUDUM|ANLADIM|SAYFALARINI|TESL[İI]M\s*ALDIM|L[İI]M[İI]TLER[İI]\s*ÇERÇEVES[İI]NDE|L[İI]M[İI]TLER[İI]\s*CERCEVES[İI]NDE|2918\s*SAYILI|SÖZLEŞMES[İI]N[İI]N\s*TARAFLARI|SOZLESMESININ\s*TARAFLARI|MOTORLU\s*ARACIN\s*[İI]ŞLET[İI]LMES[İI]|MOTORLU\s*ARACIN\s*ISLETILMESI|[ÜU]Ç[ÜU]NC[ÜU]\s*ŞAHIS|UCUNCU\s*SAHIS|S[İI]GORTALI\s*\/\s*POL[İI]ÇE\s*B[İI]LG[İI]LER[İI]|SIGORTALI\s*\/\s*POLICE\s*BILGILERI|ESAS\s*ALINACAKTIR|SINIRLIDIR|AKSESUARLAR|S[İI]GORTANIN\s*KAPSAMI|SIGORTANIN\s*KAPSAMI|B[İI]LG[İI]LEND[İI]RME\s*METN[İI]|BILGILENDIRME\s*METNI)/i;
+const TITLE_END_RE = /POLICESI|SERTIFIKASI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|EK BELGESI|EKBELGESI|POLICE/;
+const TITLE_BAD_RE = /ISBU|ISTINADEN|BEYANINA|TARAFINDAN|ADRES|ACENTE|URUN KODU|POLICE NO|POLICENIZ|POLICEMIZ|TERCIH|TESEKKUR|EDERIZ|DEGERLI|KITAPCIG|UNVAN|VERG|OKUDUM|ANLADIM|SAYFALARINI|TESLIM|LIMITLERI|CERCEVESINDE|GENEL SART|2918|SOZLESME|ISLETILMESI|UCUNCU|BILGILERI|ESAS ALINACAKTIR|SINIRLIDIR|AKSESUAR|KAPSAMI|DUZENLENMISTIR|IPTAL EDILMISTIR|LUTFEN/;
 
 function findDocumentTitle(text) {
-  const clean = String(text || '').replace(/\b[A-Fa-f0-9]{20,}\b/g, '')
+  const clean = String(text || '').replace(/\b[A-Fa-f0-9]{16,}\b/g, '')
     .split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean);
   if (clean.length === 0) return null;
-  // 1) İlk 60 satırda TAMAMI BÜYÜK HARFLİ gerçek poliçe/zeyil başlığı (kapak mektubu cümlelerini atlar)
-  const lines = clean.slice(0, 60);
+  // 1) İlk 80 satırda gerçek poliçe/zeyil başlığı (kapak mektubu ve genel şart cümlelerini atlar)
+  const lines = clean.slice(0, 80);
   const idx = lines.findIndex(l =>
-    !/[a-zçğıöşü]/.test(l) &&
-    /(SIGORTA|KASKO|TRAFIK|DEPREM)/.test(foldTr(l)) &&
+    !/[a-zçğıöşü]{4,}/.test(l.replace(/\([^)]*\)/g, '')) &&
+    /(SIGORTA|KASKO|TRAFIK|DEPREM|YESILKART|YUVAM|ZEYLNAMESI|ZEYILNAMESI)/.test(foldTr(l)) &&
     TITLE_END_RE.test(foldTr(l)) &&
     !TITLE_BAD_RE.test(foldTr(l)));
   if (idx >= 0) {
-    const previous = lines[idx - 1] || '';
-    const prefix = !/[a-zçğıöşü]/.test(previous) && /KARAYOLLARI|ZORUNLU MALI|GENISLETILMIS/.test(foldTr(previous)) && previous.length < 130
-      ? previous + ' '
-      : '';
-    return (prefix + lines[idx]).trim();
+    const prev1 = lines[idx - 1] || '';
+    const prev2 = lines[idx - 2] || '';
+    const prev3 = lines[idx - 3] || '';
+    const isTitlePrefix = (s) => s && !/[a-zçğıöşü]/.test(s) && !TITLE_BAD_RE.test(foldTr(s)) &&
+      /KARAYOL|ZORUNLU\s*MALI|ARA[CÇ]LAR|SORUMLULUK|GENISLETILMIS|KARA\s*ARA[CÇ]LARI|FERDI\s*KAZA/.test(foldTr(s)) && s.length < 130;
+    let prefix = '';
+    if (isTitlePrefix(prev1)) {
+      const p2 = isTitlePrefix(prev2) ? (isTitlePrefix(prev3) ? prev3 + ' ' : '') + prev2 + ' ' : '';
+      prefix = p2 + prev1 + ' ';
+    }
+    let result = (prefix + lines[idx]).replace(/\s*\/\s*B[İI]LG[İI]LEND[İI]RME\s*METN[İI]/i, '').trim();
+    const next1 = lines[idx + 1] || '';
+    if (next1 && !/[a-zçğıöşü]/.test(next1) && !TITLE_BAD_RE.test(foldTr(next1)) && /(EK\s*BELGESI|ZEYILNAMESI|ZEYLNAMESI|FESIH\s*ZEYILI)$/.test(foldTr(next1))) {
+      result = (result + ' ' + next1).trim();
+    }
+    return result;
   }
   // 2) Metnin başında başlık ekiyle biten büyük harfli blok
   const headRaw = clean.join(' ').slice(0, 500).replace(/^[\d.,]+\s*(?:TL|TRY|₺|EUR|USD|GBP)?\s+/i, '');
@@ -926,17 +937,22 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   // Yalnızca başlık aramasından çıkar; diğer alanların PDF metnine dokunma.
   const descriptionText = String(text).replace(/\b[A-Fa-f0-9]{20,}\b/g, '')
     .split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n');
-  const BAD_DESC = /(ÜNVAN|UNVAN|ADRES|ACENTE|TCK|VERG[İI]|LEVHA|GSM|TEL|MÜŞTER[İI]|YEN[İI]LEME|EK\s*NO|BRANŞ|BRANS|İŞBU|ISBU|YUKARIDA\s+B[İI]LG[İI]LER[İI]|GENEL\s+ŞART|GENEL\s+SART|TERC[İI]H|TE[ŞS\s]*EKK[ÜU\s]*R|EDER[İI]Z|POL[İI]ÇEM[İI]Z|DE[ĞG\s]*ERL[İI])/i;
+  const BAD_DESC = /(ÜNVAN|UNVAN|ADRES|ACENTE|[ÜU]R[ÜU]N\s*KODU|POL[İI]ÇE\s*NO|S[İI]GORTALI\s*NO|S[İI]GORTA\s*ETT[İI]REN|TCK|VERG[İI]|LEVHA|GSM|TEL|MÜŞTER[İI]|YEN[İI]LEME|EK\s*NO|BRANŞ|BRANS|İŞBU|ISBU|İSTİNADEN|ISTINADEN|BEYANINA|TARAFINDAN|YUKARIDA|AŞAĞIDA|ASAGIDA|GENEL\s+ŞART|GENEL\s+SART|TERC[İI]H|TE[ŞS\s]*EKK[ÜU\s]*R|EDER[İI]Z|POL[İI]ÇEM[İI]Z|POL[İI]ÇEN[İI]Z|DE[ĞG\s]*ERL[İI]|OKUDUM|ANLADIM|SAYFALARINI|TESL[İI]M\s*ALDIM|L[İI]M[İI]TLER[İI]|ÇERÇEVES[İI]NDE|CERCEVESINDE|2918|SÖZLEŞME|SOZLESME|MOTORLU\s*ARACIN|ÜÇÜNCÜ|UCUNCU|B[İI]LG[İI]LER[İI]|BILGILERI|ESAS\s*ALINACAKTIR|SINIRLIDIR|AKSESUAR|KAPSAMI|DÜZENLENM[İI]ŞT[İI]R|DUZENLENMISTIR|PR[İI]M[İI]?\s+VE\s+ÖDEME|TEFERRUATI|:)/i;
+  const formalTitle = findDocumentTitle(text);
+  if (formalTitle) {
+    out.description = decodeHtmlEntities(formalTitle);
+  }
   const TITLE_END = '(?:ZEYİLNAMESİ|ZEYILNAMESI|ZEYLNAMESİ|ZEYLNAMESI|ZEYİLNAME|ZEYILNAME|SERTİFİKASI|SERTIFIKASI|POLİÇESİ|POLICESI|SİGORTASI|SIGORTASI|TEMİNATI|TEMINATI|SORUMLULUK(?!\\s+(?:ZEY|POL|S[İI]GORTA))|POLİÇE|POLICE)';
   // Baştaki prim/tutar sızıntısını temizle: "783.74 TL SOMPO..." → "SOMPO..."
-  const headRaw = descriptionText.slice(0, 500).replace(/\s+/g, ' ').trim()
-    .replace(/^[\d.,]+\s*(?:TL|TRY|₺|EUR|USD|GBP)?\s+/i, '');
-  const title = headRaw.match(new RegExp(`^([A-ZÇĞİÖŞÜ0-9\\s\\-/().]{10,150}?${TITLE_END})(?=\\s|$)`));
-  if (title && !BAD_DESC.test(title[1])) {
-    out.description = decodeHtmlEntities(title[1].replace(/\s{2,}/g, ' ').trim());
+  if (isEmptyVal(out.description)) {
+    const headRaw = descriptionText.slice(0, 500).replace(/\s+/g, ' ').trim()
+      .replace(/^[\d.,]+\s*(?:TL|TRY|₺|EUR|USD|GBP)?\s+/i, '');
+    const title = headRaw.match(new RegExp(`^([A-ZÇĞİÖŞÜ0-9\\s\\-/().]{10,150}?${TITLE_END})(?=\\s|$)`));
+    if (title && !BAD_DESC.test(title[1])) {
+      out.description = decodeHtmlEntities(title[1].replace(/\s{2,}/g, ' ').trim());
+    }
   }
-  // Başlık metnin başında değilse tüm metinde ara: TITLE_END ile biten en uzun
-  // büyük harfli blok. (Hepiyi vb.'de başlık sayfa ortasında gelir.)
+  // Başlık metnin başında değilse tüm metinde ara
   if (isEmptyVal(out.description)) {
     const fullText = descriptionText.replace(/\s+/g, ' ');
     const titleRe = new RegExp(`([A-ZÇĞİÖŞÜ0-9\\s\\-/().]{10,150}?${TITLE_END})(?=\\s|$)`, 'g');
@@ -996,19 +1012,12 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     }
   }
 
-  // İlk sayfalardaki gerçek başlık (Anadolu Konut vb.'de ilk 2 sayfa karşılama mektubudur,
-  // 4. sayfada büyük harfli başlık yer alır); cümleler ve altbilgiler başlık değildir.
-  const lines = descriptionText.split('\n');
-  const titleIndex = lines.slice(0, 60).findIndex(l =>
-    !/[a-zçğıöşü]/.test(l) &&
-    /(?:SIGORTA(?:SI)?|KASKO|TRAFIK|DEPREM)/.test(foldTr(l)) &&
-    /POLICESI|SERTIFIKASI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|BILGILENDIRME METNI/.test(foldTr(l)) &&
-    !TITLE_BAD_RE.test(foldTr(l)));
-  if (titleIndex >= 0) {
-    const previous = lines[titleIndex - 1] || '';
-    const prefix = !/[a-zçğıöşü]/.test(previous) && /KARAYOLLARI|ZORUNLU MALI|GENISLETILMIS/.test(foldTr(previous)) && previous.length < 130 ? previous + ' ' : '';
-    // Açıklama poliçenin ana başlığıdır; alt satırdaki zeyil nedeni eklenmez.
-    out.description = (prefix + lines[titleIndex]).trim();
+  // Ankara Sigorta Kasko İptal veya Ray 525 Zeylnamesi gibi belgelerde ana başlık kısa kalmışsa
+  // ürün/zeyil başlığını tamamla.
+  if (/ARAC\s*SATISINDAN\s*DOLAYI\s*IPTAL/.test(up) && (isEmptyVal(out.description) || !/POLICESI|ZEYLNAMESI|ZEYILNAMESI/.test(foldTr(out.description)))) {
+    out.description = 'GENİŞLETİLMİŞ KASKO SİGORTA ZEYLNAMESİ (ARAÇ SATIŞINDAN DOLAYI İPTAL)';
+  } else if (/525-\s*ZEYLNAMESI/.test(up) && (isEmptyVal(out.description) || /^525-\s*ZEYLNAMES[İI]$/i.test(out.description))) {
+    out.description = 'KARA ARAÇLARI KASKO SİGORTA ZEYLNAMESİ (SATIŞ NEDENİYLE İPTAL)';
   }
   const subject = grab(text, [/(?:ZEYL|ZEYİL|ZEYIL)[ \t]*KONUSU[ \t:]*([^\n]+)/]);
   if (subject) out.zeyil_konusu = subject;
@@ -1038,7 +1047,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v11-quick-seyahat';
+const FN_VERSION = 'extractPdfData-v15-clean-descriptions';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);

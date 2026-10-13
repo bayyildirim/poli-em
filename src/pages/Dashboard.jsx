@@ -1276,45 +1276,108 @@ export default function Dashboard() {
       {/* Branch Summary Table */}
       {showTotals && (
       <Card className="border border-border shadow-sm bg-muted/30 overflow-hidden">
-        <CardHeader className="pb-3">
+        <CardHeader className="pb-2 md:pb-3">
           <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Şube Detay Tablosu</CardTitle>
         </CardHeader>
         <CardContent className="px-0 pb-0">
-          <div className="overflow-x-auto -mx-0">
-            <table className="w-full text-xs md:text-sm">
+          {/* Mobil kompakt liste görünümü */}
+          <div className="md:hidden divide-y divide-border">
+            {loading ? (
+              <div className="py-12 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></div>
+            ) : (
+              <>
+                {branchTableStats.map((branch) => (
+                  <div key={branch.id} className="px-3.5 py-2.5 space-y-1.5 bg-card/60">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-xs text-foreground truncate">{branch.name}</span>
+                      <span className="font-bold text-xs text-primary tabular-nums shrink-0">{mask(formatPrim(branch.prim))}</span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5 text-[11px] tabular-nums">
+                      <div className="rounded bg-muted/60 px-2 py-1 flex items-center justify-between">
+                        <span className="text-muted-foreground">Top.</span>
+                        <span className="font-bold text-foreground">{mask(branch.total.toLocaleString('tr-TR'))}</span>
+                      </div>
+                      <div className="rounded bg-emerald-500/10 px-2 py-1 flex items-center justify-between">
+                        <span className="text-emerald-700">Ok</span>
+                        <span className="font-bold text-emerald-600">{mask(branch.completed.toLocaleString('tr-TR'))}</span>
+                      </div>
+                      <div className="rounded bg-amber-500/10 px-2 py-1 flex items-center justify-between">
+                        <span className="text-amber-700">Bek.</span>
+                        <span className="font-bold text-amber-600">{mask(branch.pending.toLocaleString('tr-TR'))}</span>
+                      </div>
+                      <div className="rounded bg-red-500/10 px-2 py-1 flex items-center justify-between">
+                        <span className="text-red-700">Hata</span>
+                        <span className="font-bold text-red-600">{mask(branch.failed.toLocaleString('tr-TR'))}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                {showTotals && (
+                  <div className="px-3.5 py-3 space-y-1.5 bg-muted/60 border-t-2 border-primary/40">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-xs text-foreground uppercase">Toplam</span>
+                      <span className="font-extrabold text-sm text-primary tabular-nums shrink-0">{mask(formatPrim(totalPremium))}</span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5 text-[11px] tabular-nums">
+                      <div className="rounded bg-background/80 px-2 py-1 flex items-center justify-between">
+                        <span className="text-muted-foreground">Top.</span>
+                        <span className="font-extrabold text-foreground">{mask(records.length.toLocaleString('tr-TR'))}</span>
+                      </div>
+                      <div className="rounded bg-emerald-500/15 px-2 py-1 flex items-center justify-between">
+                        <span className="text-emerald-700">Ok</span>
+                        <span className="font-extrabold text-emerald-600">{mask(records.filter(r => r.extraction_status === 'completed').length.toLocaleString('tr-TR'))}</span>
+                      </div>
+                      <div className="rounded bg-amber-500/15 px-2 py-1 flex items-center justify-between">
+                        <span className="text-amber-700">Bek.</span>
+                        <span className="font-extrabold text-amber-600">{mask(records.filter(r => ['pending','processing','pending_template','pending_type'].includes(r.extraction_status)).length.toLocaleString('tr-TR'))}</span>
+                      </div>
+                      <div className="rounded bg-red-500/15 px-2 py-1 flex items-center justify-between">
+                        <span className="text-red-700">Hata</span>
+                        <span className="font-extrabold text-red-600">{mask(records.filter(r => r.extraction_status === 'failed').length.toLocaleString('tr-TR'))}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Masaüstü tablo görünümü */}
+          <div className="hidden md:block overflow-x-auto -mx-0">
+            <table className="w-full text-sm">
               <thead>
                 <tr className="border-b-2 border-border">
-                  <th className="text-left py-2 px-2 md:py-3.5 md:px-5 text-[10px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
-                  <th className="text-right py-2 px-1.5 md:py-3.5 md:px-5 text-[10px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Top.</th>
-                  <th className="text-right py-2 px-1.5 md:py-3.5 md:px-5 text-[10px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Ok</th>
-                  <th className="text-right py-2 px-1.5 md:py-3.5 md:px-5 text-[10px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Bek.</th>
-                  <th className="text-right py-2 px-1.5 md:py-3.5 md:px-5 text-[10px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Hata</th>
-                  <th className="text-right py-2 px-2 md:py-3.5 md:px-5 text-[10px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">Brüt Prim</th>
+                  <th className="text-left py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
+                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Top.</th>
+                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Ok</th>
+                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Bek.</th>
+                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Hata</th>
+                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">Brüt Prim</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
                 {loading ? (
                   <tr><td colSpan={6} className="py-12 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
-                ) : branchTableStats.map((branch, idx) => (
+                ) : branchTableStats.map((branch) => (
                   <tr key={branch.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="py-2 px-2 md:py-3.5 md:px-5 font-semibold truncate max-w-[80px] md:max-w-none">{branch.name}</td>
-                    <td className="py-2 px-1.5 md:py-3.5 md:px-5 text-right font-bold tabular-nums">{mask(branch.total.toLocaleString('tr-TR'))}</td>
-                    <td className="py-2 px-1.5 md:py-3.5 md:px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1 text-emerald-600 font-semibold"><span className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-emerald-500" />{mask(branch.completed.toLocaleString('tr-TR'))}</span></td>
-                    <td className="py-2 px-1.5 md:py-3.5 md:px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1 text-amber-500 font-semibold"><span className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-amber-400" />{mask(branch.pending.toLocaleString('tr-TR'))}</span></td>
-                    <td className="py-2 px-1.5 md:py-3.5 md:px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1 text-red-500 font-semibold"><span className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-red-500" />{mask(branch.failed.toLocaleString('tr-TR'))}</span></td>
-                    <td className="py-2 px-2 md:py-3.5 md:px-5 text-right font-bold tabular-nums text-primary whitespace-nowrap">{mask(formatPrim(branch.prim))}</td>
+                    <td className="py-3.5 px-5 font-semibold">{branch.name}</td>
+                    <td className="py-3.5 px-5 text-right font-bold tabular-nums">{mask(branch.total.toLocaleString('tr-TR'))}</td>
+                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1 text-emerald-600 font-semibold"><span className="w-2 h-2 rounded-full bg-emerald-500" />{mask(branch.completed.toLocaleString('tr-TR'))}</span></td>
+                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1 text-amber-500 font-semibold"><span className="w-2 h-2 rounded-full bg-amber-400" />{mask(branch.pending.toLocaleString('tr-TR'))}</span></td>
+                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1 text-red-500 font-semibold"><span className="w-2 h-2 rounded-full bg-red-500" />{mask(branch.failed.toLocaleString('tr-TR'))}</span></td>
+                    <td className="py-3.5 px-5 text-right font-bold tabular-nums text-primary whitespace-nowrap">{mask(formatPrim(branch.prim))}</td>
                   </tr>
                 ))}
               </tbody>
               {showTotals && (
               <tfoot>
                 <tr className="border-t-2 border-border bg-muted/30">
-                  <td className="py-2.5 px-2 md:py-4 md:px-5 font-extrabold text-[11px] md:text-sm">Toplam</td>
-                  <td className="py-2.5 px-1.5 md:py-4 md:px-5 text-right font-extrabold tabular-nums">{mask(records.length.toLocaleString('tr-TR'))}</td>
-                  <td className="py-2.5 px-1.5 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-emerald-600">{mask(records.filter(r => r.extraction_status === 'completed').length.toLocaleString('tr-TR'))}</td>
-                  <td className="py-2.5 px-1.5 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-amber-500">{mask(records.filter(r => ['pending','processing','pending_template','pending_type'].includes(r.extraction_status)).length.toLocaleString('tr-TR'))}</td>
-                  <td className="py-2.5 px-1.5 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-red-500">{mask(records.filter(r => r.extraction_status === 'failed').length.toLocaleString('tr-TR'))}</td>
-                  <td className="py-2.5 px-2 md:py-4 md:px-5 text-right font-extrabold tabular-nums text-primary whitespace-nowrap">{mask(formatPrim(totalPremium))}</td>
+                  <td className="py-4 px-5 font-extrabold text-sm">Toplam</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums">{mask(records.length.toLocaleString('tr-TR'))}</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-emerald-600">{mask(records.filter(r => r.extraction_status === 'completed').length.toLocaleString('tr-TR'))}</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-amber-500">{mask(records.filter(r => ['pending','processing','pending_template','pending_type'].includes(r.extraction_status)).length.toLocaleString('tr-TR'))}</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-red-500">{mask(records.filter(r => r.extraction_status === 'failed').length.toLocaleString('tr-TR'))}</td>
+                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-primary whitespace-nowrap">{mask(formatPrim(totalPremium))}</td>
                 </tr>
               </tfoot>
               )}

@@ -784,6 +784,18 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     out.police_no = policeZeyilSplit[1];
     out.zeyil_no = parseInt(policeZeyilSplit[2], 10);
   }
+  // Doğa: "Poliçe / Yenileme / Zeyil / Ürün No : 206858631 / / 0 / 310"
+  const slashRow = upNoPrev.match(/POLICE[ \t]*\/[ \t]*YENILEME[ \t]*\/[ \t]*ZEYIL[ \t]*\/[ \t]*URUN[ \t]*(?:NO|NUMARASI)[ \t:]*(\d{6,})[ \t]*\/[ \t]*(\d*)[ \t]*\/[ \t]*(\d{1,3})/);
+  if (slashRow && isEmptyVal(out.police_no)) {
+    out.police_no = slashRow[1];
+  }
+  // Koru nakliyat: "Müşteri No Acente No Kati Poliçe No Abonman Poliçe No ..." satırının
+  // altındaki değer satırında 3. sayı kati poliçe numarasıdır.
+  const koruRow = up.match(/KATI[ \t]*POLICE[ \t]*NO[ \t]+ABONMAN[ \t]*POLICE[ \t]*NO[^\n]*\n(?:[^\n]*\n)?([0-9][0-9 \t]{8,})/);
+  if (koruRow && isEmptyVal(out.police_no)) {
+    const koruTokens = koruRow[1].trim().split(/[ \t]+/);
+    if (koruTokens[2] && /^\d{6,}$/.test(koruTokens[2])) out.police_no = koruTokens[2];
+  }
   const dask = grab(text, [/DASK\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i]);
   if (dask) out.dask_police_no = dask;
 
@@ -803,6 +815,24 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     out.baslangic_tarihi = toIsoDate(anadoluRow[2]);
     out.tanzim_tarihi = toIsoDate(anadoluRow[4]);
   }
+  // Anadolu başlık tablosu (FK/KASKO/TSS): etiket satırı ile değer satırı ayrı
+  // satırlardadır; değer satırında "poliçe vadesi aralığı" ve hemen ardından
+  // düzenleme (tanzim) tarihi gelir → vade başlangıcı + tanzim buradan okunur.
+  // Vade tarihleri bazı ürünlerde saat ekiyle gelir: "12/10/2026-00:01 - 12/10/2027-00:01".
+  const anadoluTable = up.match(/POLICE[ \t]+VADESI[^\n]*DUZENLEME[^\n]*\n(?:[^\n]*\n){0,2}[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})(?:-\d{1,2}:\d{2})?[ \t]*-[ \t]*(\d{2}[./-]\d{2}[./-]\d{4})(?:-\d{1,2}:\d{2})?[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})/);
+  if (anadoluTable) {
+    if (isEmptyVal(out.baslangic_tarihi)) out.baslangic_tarihi = toIsoDate(anadoluTable[1]);
+    if (isEmptyVal(out.tanzim_tarihi)) out.tanzim_tarihi = toIsoDate(anadoluTable[3]);
+  }
+  // Etiket satırı + değer satırı düzeni (Zürich vb.): "ACENTE NO POLİÇE NO ZEYİLNAME NO
+  // TANZİM TARİHİ ..." satırının altındaki değer satırından kolon sırasıyla okunur.
+  const labelValueRow = up.match(/POLICE[ \t]*NO[ \t]+ZEYILNAME[ \t]*NO[ \t]+TANZIM[ \t]*TARIHI[^\n]*\n[ \t]*\S+[ \t]+(\d{5,})[ \t]+\d+[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})/);
+  if (labelValueRow) {
+    out.police_no = labelValueRow[1];
+    out.tanzim_tarihi = toIsoDate(labelValueRow[2]);
+    out.baslangic_tarihi = toIsoDate(labelValueRow[3]);
+  }
+  const zeyilLabelRow = up.match(/POLICE[ \t]*NO[ \t]+ZEYILNAME[ \t]*NO[^\n]*\n[ \t]*\S+[ \t]+\d{5,}[ \t]+(\d{1,3})\b/);
 
   const name = regexInsuredName(text, fileName, companies, policyTypes);
   if (name) out.adi_soyadi = name;
@@ -867,7 +897,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
   const hepiyiRow = up.match(/MUSTERI\s*NO\.?\s*ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+\d+\s+\d+\s+(\d{1,3})\b/);
   const ankaraRow = up.match(/URUN\s*KODU\s*POLICE\s*NO\s*YENILEME\s*NO\s*ZEYIL\s*NO[^\n]*\n\s*\d+\s+\d+\s+\d+\s+(\d{1,3})\b/);
-  const zeyilNo = hepiyiRow?.[1] ?? ankaraRow?.[1] ?? grab(up, [/(?:ZEYIL|ZEYL|EK\s*BELGE)\s*NO[ \t:]*(\d{1,3})\b/]);
+  const zeyilNo = hepiyiRow?.[1] ?? ankaraRow?.[1] ?? zeyilLabelRow?.[1] ?? slashRow?.[3] ?? grab(up, [/(?:ZEYIL|ZEYL|EK\s*BELGE)\s*NO[ \t:]*(\d{1,3})\b/]);
   // "Poliçe/Zeyil No: X/N" varsa eğik çizgiden SONRAKİ değer kesin zeyil no'dur
   const zeyilNoNum = policeZeyilSplit
     ? parseInt(policeZeyilSplit[2], 10)
@@ -1332,6 +1362,20 @@ Deno.serve(async (req) => {
       extractedData._auto_filled = afPb;
     }
 
+    // Pirimsiz zeyillerde (plaka/adres değişikliği vb.) belgede prim tutarı yoktur;
+    // eksik sayılmaz, 0 TL olarak kaydedilir ve listede "0 TL" olarak gösterilir.
+    if (zeyilResult.document_type === 'Zeyil' && isEmptyVal(extractedData.brüt_prim)) {
+      const upAll = pdfText ? foldTr(pdfText) : '';
+      // Belgede hiç prim tutarı yoksa (plaka/adres/marka/DM gibi pirimsiz zeyiller)
+      // prim eksik sayılmaz, 0 TL olarak kaydedilir.
+      const hasPremiumFigure = /(BRUT|NET|ODENECEK|TAHSIL|TOPLAM|POLICE)[ \t]*(?:PRIM|PRIMI|TUTAR)?[ \t:]*\d/.test(upAll);
+      if (/P[İI]?R[İI]MS[İI]Z/.test(upAll) || !hasPremiumFigure) {
+        extractedData.brüt_prim = 0;
+        const afPirimsiz = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
+        if (!afPirimsiz.includes('brüt_prim')) afPirimsiz.push('brüt_prim');
+        extractedData._auto_filled = afPirimsiz;
+      }
+    }
     const missingRequired = requiredFieldKeys.filter(k => {
       if (k === 'police_no' && !isEmptyVal(extractedData.dask_police_no)) return false;
       return isEmptyVal(extractedData[k]);

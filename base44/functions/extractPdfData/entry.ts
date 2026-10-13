@@ -294,7 +294,7 @@ function findPrimInText(text) {
   const up = String(text || '').toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ğ/g, 'G');
   const amount = '(-?(?:\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{2})?|\\d+[.,]\\d{2}|\\d{3,}))';
   const label = '(?:TOPLAM\\s*)?BRUT\\s*PRIM(?:I|\\s*TUTARI)?(?:\\s*\\((?:TL|TRY)\\))?';
-  const payment = up.match(new RegExp('(TAHSIL[ \\t]+EDILECEK|IADE[ \\t]+EDILECEK|IADE[ \\t]+EDILEN)[ \\t]+(?:BRUT[ \\t]+)?PRIM[ \\t:]*' + amount));
+  const payment = up.match(new RegExp('(TAHSIL[ \\t]+EDILECEK|IADE[ \\t]+EDILECEK|IADE[ \\t]+EDILEN)[ \\t]+(?:BRUT[ \\t]+)?(?:PRIM|TUTAR)[ \\t:]*' + amount));
   if (payment) {
     const value = parseAmountSmart(payment[2]);
     if (value != null) return payment[1].startsWith('IADE') ? -Math.abs(value) : value;
@@ -308,6 +308,7 @@ function findPrimInText(text) {
     new RegExp('ZEYIL[ \\t]*PRIM[ \\t]+\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}[ \\t]+' + amount),
     new RegExp('ZEYIL\\s*POLICE\\s*PRIMI[^0-9\\-]{0,20}' + amount),
     new RegExp('POLICE\\s*TOPLAM\\s*PRIM\\s*BILGI(?:SI|LERI)[\\s\\S]{0,160}?\\bTOPLAM[ \\t:]*' + amount),
+    new RegExp('IPTAL[ \\t]+PRIMI[ \\t:]*' + amount),
     new RegExp('ODENECEK[ \\t]+TUTAR[ \\t:]*' + amount),
     new RegExp('PRIM\\s*BILGILERI[^\\n]*\\n[^\\n]{0,220}ODENECEK[ \\t:]*' + amount),
     // Bazı şirketler (ör. Ankara Sigorta Kasko) brüt primi yalnızca "ÖDENECEK : 12.065,58" satırında yazar
@@ -328,6 +329,7 @@ function findPrimInText(text) {
     new RegExp('SIGORTA\\s*PRIMI\\s*:?[^0-9\\-]{0,20}' + amount),
     new RegExp('PRIM\\s*TUTARI\\s*:?[^0-9\\-]{0,20}' + amount),
     new RegExp('SIGORTA\\s*UCRETI[^0-9\\-]{0,20}' + amount),
+    new RegExp('ODEME\\s*PLANI[\\s\\S]{0,120}?PESIN(?:AT)?[ \\t]+\\d{2}[./-]\\d{2}[./-]\\d{4}[ \\t]+' + amount),
   ]) {
     const m = up.match(pattern);
     if (m) {
@@ -394,18 +396,22 @@ const foldTr = (s) => String(s || '').toLocaleUpperCase('tr-TR')
 
 const TYPE_ALIASES = {
   TRF: 'TRAFIK', TRAFIK: 'TRAFIK', KASKO: 'KASKO', KSK: 'KASKO', DASK: 'DASK', KONUT: 'KONUT',
+  ESYA: 'KONUT', MUHTEVIYAT: 'KONUT',
   YESILKART: 'YESILK', YESILK: 'YESILK',
-  ISY: 'ISYERI', ISYERI: 'ISYERI', FK: 'FK', FERDI: 'FK', IMM: 'IMM', HAYAT: 'HAYAT',
-  NAKLIYAT: 'NAKLIYAT', TARSIM: 'TARSIM', OSS: 'OSS', SORUMLULUK: 'SORUMLULUK', SEYAHAT: 'SEYAHAT',
+  ISY: 'ISYERI', ISYERI: 'ISYERI', FK: 'FK', FERDI: 'FK', ZKFK: 'FK', IMM: 'IMM', HAYAT: 'HAYAT',
+  NAKLIYAT: 'NAKLIYAT', TARSIM: 'TARSIM', OSS: 'OSS', YSS: 'YSAGLIK',
+  SORUMLULUK: 'SORUMLULUK', SEYAHAT: 'SSAGLIK', SYHT: 'SSAGLIK',
 };
 
 // Belge başlığındaki ifadelere göre kesin ana tür eşleşmeleri (LLM tahminini geçersiz kılar)
 const KEYWORD_TYPE_RULES = [
-  { require: /(SEYAHAT|SEYEHAT|YURTDISI|YURT DISI)/, also: /SAGLIK/, typeNames: ['S.SAĞLIK'] },
+  { require: /(SEYAHAT|SEYEHAT|YURTDISI|YURT DISI|\bSYHT\b)/, typeNames: ['S.SAĞLIK'] },
+  { require: /YABANCI\s*SAGLIK|YABANCILAR\s*ICIN\s*OZEL\s*SAGLIK|\bYSS\b/, typeNames: ['Y.SAĞLIK'] },
+  { require: /MUHTEVIYAT\s*\/?\s*ESYA|ESYA\s*PAKET/, typeNames: ['KONUT'] },
   { require: /TAMAMLAYICI\s*SAGLIK|\bTSS\b/, typeNames: ['T.SAĞLIK'] },
   { require: /ZORUNLU\s*DEPREM/, typeNames: ['DASK'] },
   { require: /IHTIYARI\s*MALI\s*SORUMLULUK/, typeNames: ['İMM'] },
-  { require: /FERDI\s*KAZA/, typeNames: ['FK'] },
+  { require: /FERDI\s*KAZA|\bZKFK\b/, typeNames: ['FK'] },
   { require: /ZORUNLU\s*MALI\s*SORUMLULUK/, typeNames: ['TRAFİK'] },
 ];
 
@@ -437,11 +443,24 @@ function matchCompanyByName(fileName, companies) {
 }
 
 function matchCompanyInText(text, companies) {
-  const up = foldTr(text).slice(0, 6000);
-  const label = up.match(/SIGORTA(?:CI(?:NIN)?|\s*SIRKETI(?:NIN)?)\s*(?:UNVANI|UNVAN|ADI)?\s*:?\s*([^\n]{3,80})/);
+  // "ÖNCEKİ POLİÇE ŞİRKET ADI : ANKARA..." ifadeleri önceki sigortacıyı gösterir;
+  // mevcut poliçenin şirketi olarak seçilmemesi için şirket aramasından çıkarılır.
+  const fullUp = foldTr(text).replace(/(?:ONCEKI|ESKI)\s+POLICE\s+SIRKET[^\n]*/g, '');
+  const up = fullUp.slice(0, 12000);
+  const label = up.match(/(?<!ONCEKI\s+POLICE\s+)SIGORTA(?:CI(?:NIN)?|\s*SIRKETI(?:NIN)?)\s*(?:UNVANI|UNVAN|ADI)?\s*:?\s*([^\n]{3,80})/);
   if (label) {
     const byLabel = matchCompanyByName(label[1], companies);
     if (byLabel) return byLabel;
+  }
+  // Sompo İngilizce/Vize seyahat poliçelerinde şirket adı yazmaz, acente no 415753 ve çağrı merkezi numarası sabittir.
+  if (/\bACENTE\s*NO\s*:?\s*415753\b/.test(fullUp) || /850[\s-]*251[\s-]*80[\s-]*11/.test(fullUp)) {
+    const sompo = (companies || []).find(c => foldTr(c.name).includes('SOMPO'));
+    if (sompo) return sompo;
+  }
+  // Doğa Sigorta acente kodu 802067 sabittir (logonun görsel olduğu Eşya Paket vb. poliçeler).
+  if (/\bACENTE\s*KODU[^\n]{0,30}\b802067\b/.test(fullUp)) {
+    const doga = (companies || []).find(c => foldTr(c.name).includes('DOGA'));
+    if (doga) return doga;
   }
   // Logosu görsel olan belgelerde şirketin kendi alan adı güvenilir bir ipucudur.
   const domainMatches = (companies || []).filter(c => {
@@ -815,24 +834,58 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     out.baslangic_tarihi = toIsoDate(anadoluRow[2]);
     out.tanzim_tarihi = toIsoDate(anadoluRow[4]);
   }
-  // Anadolu başlık tablosu (FK/KASKO/TSS): etiket satırı ile değer satırı ayrı
-  // satırlardadır; değer satırında "poliçe vadesi aralığı" ve hemen ardından
-  // düzenleme (tanzim) tarihi gelir → vade başlangıcı + tanzim buradan okunur.
-  // Vade tarihleri bazı ürünlerde saat ekiyle gelir: "12/10/2026-00:01 - 12/10/2027-00:01".
-  const anadoluTable = up.match(/POLICE[ \t]+VADESI[^\n]*DUZENLEME[^\n]*\n(?:[^\n]*\n){0,2}[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})(?:-\d{1,2}:\d{2})?[ \t]*-[ \t]*(\d{2}[./-]\d{2}[./-]\d{4})(?:-\d{1,2}:\d{2})?[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})/);
+  // Anadolu başlık tablosu (FK/KASKO/TSS ve Ekleri): etiket satırı 1-3 satıra sarılabilir;
+  // değer satırında poliçe no, yenileme no, ek no ve ardından "poliçe vadesi aralığı" ile
+  // düzenleme (tanzim) tarihi gelir.
+  const anadoluTable = up.match(/POLICE[ \t]+VADESI[\s\S]{0,160}?\n[ \t]*(?:(\d{5,8})[ \t]+)?(\d{7,14})[ \t]+(\d{1,3})[ \t]+(\d{1,3})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})(?:-\d{1,2}:\d{2})?[ \t]*-[ \t]*(\d{2}[./-]\d{2}[./-]\d{4})(?:-\d{1,2}:\d{2})?[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})/);
   if (anadoluTable) {
-    if (isEmptyVal(out.baslangic_tarihi)) out.baslangic_tarihi = toIsoDate(anadoluTable[1]);
-    if (isEmptyVal(out.tanzim_tarihi)) out.tanzim_tarihi = toIsoDate(anadoluTable[3]);
+    if (isEmptyVal(out.police_no)) out.police_no = anadoluTable[2];
+    const anadoluEkNo = parseInt(anadoluTable[4], 10);
+    if (!isNaN(anadoluEkNo) && anadoluEkNo > 0) {
+      out.zeyil_no = anadoluEkNo;
+      out.police_zeyil_adi = 'Zeyil';
+    }
+    if (isEmptyVal(out.baslangic_tarihi)) out.baslangic_tarihi = toIsoDate(anadoluTable[5]);
+    if (isEmptyVal(out.tanzim_tarihi)) out.tanzim_tarihi = toIsoDate(anadoluTable[7]);
   }
   // Etiket satırı + değer satırı düzeni (Zürich vb.): "ACENTE NO POLİÇE NO ZEYİLNAME NO
   // TANZİM TARİHİ ..." satırının altındaki değer satırından kolon sırasıyla okunur.
-  const labelValueRow = up.match(/POLICE[ \t]*NO[ \t]+ZEYILNAME[ \t]*NO[ \t]+TANZIM[ \t]*TARIHI[^\n]*\n[ \t]*\S+[ \t]+(\d{5,})[ \t]+\d+[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})/);
+  const labelValueRow = up.match(/POLICE[ \t]*NO[ \t]+ZEYILNAME[ \t]*NO[ \t]+TANZIM[ \t]*TARIHI[^\n]*\n[ \t]*\S+[ \t]+(\d{5,})[ \t]+(\d{1,3})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})/);
   if (labelValueRow) {
     out.police_no = labelValueRow[1];
-    out.tanzim_tarihi = toIsoDate(labelValueRow[2]);
-    out.baslangic_tarihi = toIsoDate(labelValueRow[3]);
+    out.tanzim_tarihi = toIsoDate(labelValueRow[3]);
+    out.baslangic_tarihi = toIsoDate(labelValueRow[4]);
   }
   const zeyilLabelRow = up.match(/POLICE[ \t]*NO[ \t]+ZEYILNAME[ \t]*NO[^\n]*\n[ \t]*\S+[ \t]+\d{5,}[ \t]+(\d{1,3})\b/);
+  // Sompo KOBİ Sorumluluk / Yabancı Sağlık: etiket satırı "(MÜŞTERİ NO) ACENTE NO POLİÇE NO EK BELGE YENİLEME ..."
+  // olarak gelir; değer satırında poliçe no ve ardından başlangıç-bitiş tarih aralığı yer alır.
+  const sompoKobiRow = up.match(/(?:MUSTERI[ \t]*NO[ \t]+)?ACENTE[ \t]*NO[ \t]+POLICE[ \t]*NO[ \t]+EK[ \t]*BELGE[^\n]*\n(?:[^\n\d]*\n)?[ \t]*(?:\d+[ \t]+)?\d+[ \t]+(\d{6,})[ \t]+(\d{1,3})[ \t]+\d+[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})/);
+  if (sompoKobiRow) {
+    if (isEmptyVal(out.police_no)) out.police_no = sompoKobiRow[1];
+    if (isEmptyVal(out.baslangic_tarihi)) out.baslangic_tarihi = toIsoDate(sompoKobiRow[3]);
+  }
+  // "Poliçe No [Önceki Poliçe No / Ürün Kodu] Başlangıç Tarihi Bitiş Tarihi" etiket satırı + alt satırda değerler
+  // (Allianz seyahat/işyeri, Aksigorta trafik iptal/primsiz vb.)
+  const firstLabelRow = up.match(/(?:^|\n)[ \t]*POLICE[ \t]*(?:NO|NUMARASI)[ \t]+(?:(?:ONCEKI[ \t]*POLICE[ \t]*NO|URUN[ \t]*KODU)[ \t]+)?BASLANGIC[ \t]*TARIHI[ \t]+BITIS[ \t]*TARIHI[^\n]*\n[ \t]*([0-9][0-9A-Z\-/]{4,})[ \t]+(?:[0-9A-Z\-/]+[ \t]+)?(\d{2}[./-]\d{2}[./-]\d{4})/);
+  if (firstLabelRow) {
+    if (isEmptyVal(out.police_no)) out.police_no = firstLabelRow[1];
+    if (isEmptyVal(out.baslangic_tarihi)) out.baslangic_tarihi = toIsoDate(firstLabelRow[2]);
+  }
+  // Sompo Nakliyat Emtea: "MÜŞTERİ NO ACENTE NO KATİ POLİÇE NO EK BELGE NO ... TEKLİF TARİHİ YÜKLEME TARİHİ"
+  const sompoNakRow = up.match(/MUSTERI[ \t]*NO[ \t]+ACENTE[ \t]*NO[ \t]+KATI[ \t]*POLICE[ \t]*NO[^\n]*\n[ \t]*\d+[ \t]+\d+[ \t]+(\d{6,})[ \t]+(\d{1,3})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})/);
+  if (sompoNakRow) {
+    if (isEmptyVal(out.police_no)) out.police_no = sompoNakRow[1];
+    if (isEmptyVal(out.tanzim_tarihi)) out.tanzim_tarihi = toIsoDate(sompoNakRow[3]);
+    if (isEmptyVal(out.baslangic_tarihi)) out.baslangic_tarihi = toIsoDate(sompoNakRow[4]);
+  }
+  // Uluslararası Yeşil Kart sertifikası: "3 10 2026 2 12 2026 / 116 / 888550581"
+  const yesilKartRow = up.match(/\b(\d{1,2})[ \t]+(\d{1,2})[ \t]+(20\d{2})[ \t]+(\d{1,2})[ \t]+(\d{1,2})[ \t]+(20\d{2})[ \t]*\/[ \t]*\d+[ \t]*\/[ \t]*(\d{5,})/);
+  if (yesilKartRow) {
+    const startIso = `${yesilKartRow[3]}-${yesilKartRow[2].padStart(2, '0')}-${yesilKartRow[1].padStart(2, '0')}`;
+    if (isEmptyVal(out.police_no)) out.police_no = yesilKartRow[7];
+    if (isEmptyVal(out.baslangic_tarihi)) out.baslangic_tarihi = startIso;
+    if (isEmptyVal(out.tanzim_tarihi)) out.tanzim_tarihi = startIso;
+  }
 
   const name = regexInsuredName(text, fileName, companies, policyTypes);
   if (name) out.adi_soyadi = name;
@@ -1078,7 +1131,22 @@ Deno.serve(async (req) => {
       if (needsDetection) {
         extractionResult.detected_company_id =
           (matchCompanyByName(record.file_name, allCompanies) || matchCompanyInText(pdfText, allCompanies))?.id || null;
-        extractionResult.detected_policy_type_name = matchTypeByName(record.file_name, merged.description, allTypes)?.name || null;
+        let detectedTypeObj = matchTypeByName(record.file_name, merged.description, allTypes) || matchTypeByKeyword(pdfText, allTypes);
+        // Dain-i Mürtehin / Plaka / Adres zeyillerinde başlıkta branş yazmıyorsa:
+        // 1) Ana poliçe kaydından türü al, 2) belgede araç/plaka bilgisi varsa KASKO varsay.
+        if (!detectedTypeObj && merged.police_no) {
+          const sameNo = await withRateLimitRetry(() =>
+            base44.asServiceRole.entities.PolicyRecord.filter({ 'extracted_data.police_no': String(merged.police_no).trim() }, null, 20)
+          ).catch(() => []);
+          const parentWithType = (sameNo || []).find(r => r.id !== record_id && r.policy_type_name);
+          if (parentWithType) {
+            detectedTypeObj = allTypes.find(pt => normalizeText(pt.name) === normalizeText(parentWithType.policy_type_name)) || null;
+          }
+        }
+        if (!detectedTypeObj && (!isEmptyVal(merged.plaka) || /\bARAC\s*BILGILERI\b|\bPLAKA\b|\bDAIN[-\s]*I?\s*MURTEHIN\b/.test(foldTr(pdfText)))) {
+          detectedTypeObj = allTypes.find(pt => normalizeText(pt.name) === 'kasko') || null;
+        }
+        extractionResult.detected_policy_type_name = detectedTypeObj?.name || null;
       }
       console.log(`[REGEX-MODE] ${record.file_name} → ${Object.keys(regexData).length} alan (LLM çağrılmadı)`);
     }
@@ -1170,14 +1238,19 @@ Deno.serve(async (req) => {
 
     if (pdfText) {
       const upText = String(pdfText).toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
-      const isZeyilNoZero = /ZEYIL\s*NO[^0-9\-]{0,15}0(?![0-9])/.test(upText) ||
-        /\/0(?![0-9])/.test(String(extractedData.police_no || ''));
+      const isZeyilNoZero = (extractedData.zeyil_no == null || Number(extractedData.zeyil_no) === 0) && (
+        /ZEYIL\s*NO[^0-9\-]{0,15}0(?![0-9])/.test(upText) ||
+        /\/0(?![0-9])/.test(String(extractedData.police_no || ''))
+      );
       const hasCancelWord = /\b(IPTAL|IADE|FESIH|TENZIL|ZEYILNAME)\b/.test(upText);
       if (isZeyilNoZero && !hasCancelWord) {
         extractedData.police_zeyil_adi = 'Poliçe';
         extractedData.document_type = 'Poliçe';
         extractedData.zeyil_no = null;
         extractedData.zeyil_type = null;
+      } else if (Number(extractedData.zeyil_no) > 0) {
+        extractedData.police_zeyil_adi = 'Zeyil';
+        extractedData.document_type = 'Zeyil';
       }
     }
 
@@ -1362,15 +1435,18 @@ Deno.serve(async (req) => {
       extractedData._auto_filled = afPb;
     }
 
-    // Pirimsiz zeyillerde (plaka/adres değişikliği vb.) belgede prim tutarı yoktur;
-    // eksik sayılmaz, 0 TL olarak kaydedilir ve listede "0 TL" olarak gösterilir.
-    if (zeyilResult.document_type === 'Zeyil' && isEmptyVal(extractedData.brüt_prim)) {
+    // Pirimsiz zeyillerde (plaka/adres/DM değişikliği vb.) ve Yeşil Kart sertifikalarında
+    // belgede prim tutarı yoktur; eksik sayılmaz, 0 TL olarak kaydedilir ve listede "0 TL" olarak gösterilir.
+    if ((zeyilResult.document_type === 'Zeyil' || typeNormEarly.includes('yesilk')) && isEmptyVal(extractedData.brüt_prim)) {
       const upAll = pdfText ? foldTr(pdfText) : '';
-      // Belgede hiç prim tutarı yoksa (plaka/adres/marka/DM gibi pirimsiz zeyiller)
-      // prim eksik sayılmaz, 0 TL olarak kaydedilir.
-      const hasPremiumFigure = /(BRUT|NET|ODENECEK|TAHSIL|TOPLAM|POLICE)[ \t]*(?:PRIM|PRIMI|TUTAR)?[ \t:]*\d/.test(upAll);
-      if (/P[İI]?R[İI]MS[İI]Z/.test(upAll) || !hasPremiumFigure) {
+      const hasPremiumFigure = /(BRUT|NET|ODENECEK|TAHSIL|TOPLAM|POLICE)[ \t]+(?:PRIM|PRIMI|TUTAR)[ \t:]*[1-9]/.test(upAll);
+      const isDmOrZeroZeyil = /DAIN\s*(?:VE|-?I)?\s*MURTEHIN|EKTEN\s*GELEN[\s\S]{0,120}?PESIN(?:AT)?[ \t]+0[.,]00/.test(upAll);
+      if (/P[İI]?R[İI]MS[İI]Z/.test(upAll) || !hasPremiumFigure || isDmOrZeroZeyil || typeNormEarly.includes('yesilk')) {
         extractedData.brüt_prim = 0;
+        if (zeyilResult.document_type === 'Zeyil') {
+          zeyilResult.zeyil_type = 'zero';
+          extractedData.zeyil_type = 'zero';
+        }
         const afPirimsiz = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
         if (!afPirimsiz.includes('brüt_prim')) afPirimsiz.push('brüt_prim');
         extractedData._auto_filled = afPirimsiz;
@@ -1382,7 +1458,20 @@ Deno.serve(async (req) => {
     });
     const typeNorm = normalizeText(policyTypeName || '');
     const isVehiclePolicy = ['trafik', 'kasko', 'imm', 'koltuk', 'arac', 'motorlutasit', 'zmms'].some(k => typeNorm.includes(k));
-    if (isVehiclePolicy && isEmptyVal(extractedData.plaka) && !missingRequired.includes('plaka')) {
+    // Adres/Risk/Marka değişikliği zeyillerinde plaka belgede yazmayabilir; ana poliçe kaydından tamamla
+    if (isVehiclePolicy && isEmptyVal(extractedData.plaka) && policeNo) {
+      const sameNoForPlate = await withRateLimitRetry(() =>
+        base44.asServiceRole.entities.PolicyRecord.filter({ 'extracted_data.police_no': policeNo }, null, 20)
+      ).catch(() => []);
+      const plateFromSibling = (sameNoForPlate || [])
+        .map(r => r.extracted_data?.plaka || r.extracted_data?.arac_plaka)
+        .find(p => !isEmptyVal(p));
+      if (plateFromSibling) {
+        extractedData.plaka = String(plateFromSibling).replace(/\s+/g, '').toUpperCase();
+        markAutoFilled('plaka');
+      }
+    }
+    if (isVehiclePolicy && isEmptyVal(extractedData.plaka) && zeyilResult.document_type !== 'Zeyil' && !missingRequired.includes('plaka')) {
       missingRequired.push('plaka');
     }
     if (zeyilResult.document_type === 'Zeyil' && isEmptyVal(extractedData.zeyil_no)) {

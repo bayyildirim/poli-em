@@ -37,8 +37,10 @@ Deno.serve(async (req) => {
 
   const out = [];
   if (body.head_rows) {
-    const lines = pages[0].split('\n');
-    return Response.json({ pages: pages.length, head_rows: lines.slice(0, Number(body.head_rows)) });
+    const pIdx = Number(body.page ?? 1) - 1;
+    const lines = (pages[pIdx] || '').split('\n');
+    const offset = Number(body.offset ?? 0);
+    return Response.json({ pages: pages.length, head_rows: lines.slice(offset, offset + Number(body.head_rows)) });
   }
   pages.forEach((pageText, pi) => {
     const lines = pageText.split('\n');

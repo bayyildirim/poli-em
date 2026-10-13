@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Zap, RotateCcw, Copy } from 'lucide-react';
+import { Upload, Search, RefreshCw, FileText, CheckCircle, Clock, AlertCircle, Loader2, Eye, Trash2, ChevronUp, ChevronDown, Settings, X, Plus, StopCircle, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Zap, RotateCcw, Copy, Sparkles } from 'lucide-react';
 import CompanyLogo from '@/components/CompanyLogo';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Button } from '@/components/ui/button';
@@ -120,6 +120,7 @@ export default function Policies() {
       uploader: get('uploader', 'all'),
       dateField: get('dateField', 'tanzim'),
       datePreset: get('datePreset', 'all'),
+      newOnly: get('newOnly', ''),
     };
   };
   const initialFilters = getInitialFilters();
@@ -173,6 +174,7 @@ export default function Policies() {
     return 'custom';
   });
   const [filterDateField, setFilterDateField] = useState(initialFilters.dateField || 'tanzim');
+  const [filterNewOnly, setFilterNewOnly] = useState(initialFilters.newOnly === '1');
   const retryLocksRef = useRef(new Set());
   const bulkRetryLockRef = useRef(false);
 
@@ -215,6 +217,7 @@ export default function Policies() {
             setFilterFolder('all');
             setFilterZeyilNo('all');
             setFilterDescription('all');
+            setFilterNewOnly(false);
             setFilterDateField('tanzim');
             setFilterDatePreset('all');
           }
@@ -887,6 +890,12 @@ export default function Policies() {
         if (filterYear !== 'all' && tYear !== Number(filterYear)) return false;
         if (filterMonth !== 'all' && tMonth !== Number(filterMonth)) return false;
       }
+      // "Yeni Eklenen": yalnızca bugün (İstanbul saati) eklenen kayıtlar
+      if (filterNewOnly) {
+        if (!r.created_date) return false;
+        const createdDay = new Date(r.created_date).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+        if (createdDay !== getTodayStr()) return false;
+      }
       // Tarih aralığı filtresi dateField'e göre çalışır; tanzim tarihi henüz çıkarılmamışsa
       // (bekleyen kayıtlar) eklenme tarihine düşülür — filtreden kaybolmasın
       if (filterStartDate || filterEndDate) {
@@ -1007,7 +1016,7 @@ export default function Policies() {
       documentType: filterDocumentType, zeyil: filterZeyil, audit: filterAudit,
       startDate: filterStartDate, endDate: filterEndDate, folder: filterFolder,
       zeyilNo: filterZeyilNo, dateField: filterDateField, datePreset: filterDatePreset,
-      description: filterDescription, uploader: filterUploader,
+      description: filterDescription, uploader: filterUploader, newOnly: filterNewOnly ? '1' : '',
     };
     try { localStorage.setItem('policiesFilters', JSON.stringify(filterState)); } catch {}
 
@@ -1029,14 +1038,15 @@ export default function Policies() {
     if (filterDescription !== 'all') params.set('description', filterDescription);
     if (filterUploader !== 'all') params.set('uploader', filterUploader);
     if (filterDateField !== 'created') params.set('dateField', filterDateField);
+    if (filterNewOnly) params.set('newOnly', '1');
     const qs = params.toString();
     const newUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
     window.history.replaceState(null, '', newUrl);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDatePreset, filterDescription, filterUploader]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDatePreset, filterDescription, filterUploader, filterNewOnly]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDescription, filterUploader]);
+  }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDescription, filterUploader, filterNewOnly]);
 
   // Sayfa değişince seçimleri temizle
   useEffect(() => {
@@ -1502,6 +1512,16 @@ export default function Policies() {
                  {filterDatePreset === 'custom' && <SelectItem value="custom">Özel Aralık</SelectItem>}
                </SelectContent>
              </Select>
+            <Button
+              variant={filterNewOnly ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setFilterNewOnly(v => !v)}
+              className="w-full md:w-auto gap-1 text-xs h-8 md:h-9"
+              title="Sadece bugün eklenen kayıtları göster"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Yeni Eklenen
+            </Button>
             <Select value={filterBranch} onValueChange={setFilterBranch}>
               <SelectTrigger className="w-full md:w-40 h-8 md:h-9 text-xs md:text-sm">
                 <SelectValue placeholder="Şube" />
@@ -1676,6 +1696,7 @@ export default function Policies() {
                 setFilterZeyilNo('all');
                 setFilterDescription('all');
                 setFilterUploader('all');
+                setFilterNewOnly(false);
                 setFilterDateField('tanzim');
                 setFilterDatePreset('all');
               }}

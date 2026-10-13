@@ -331,6 +331,7 @@ function findPrimInText(text) {
     new RegExp('SIGORTA\\s*UCRETI[^0-9\\-]{0,20}' + amount),
     new RegExp('ODEME\\s*PLANI[\\s\\S]{0,120}?PESIN(?:AT)?[ \\t]+\\d{2}[./-]\\d{2}[./-]\\d{4}[ \\t]+' + amount),
     new RegExp('ODEME\\s*TIPI[ \\t]+ODEME\\s*PLANI[ \\t]+TOPLAM\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[\\s\\S]{0,80}?' + amount),
+    new RegExp('TOPLAM\\s*NET\\s*PRIM[ \\t:]*' + amount),
   ]) {
     const m = up.match(pattern);
     if (m) {
@@ -566,12 +567,13 @@ const grab = (text, patterns) => {
 
 function regexInsuredName(text, fileName, companies, policyTypes) {
   // Etiketli tam ad, dosya adından türetilen kısaltmadan önce gelir.
+  // "TEK.PER.ADI SOYADI" teknik personeldir; sigortalı sayılmaz.
   const labeled = grab(text, [
     /(?:Kat[ıi]l[ıi]mc[ıi]|Sigortal[ıi])[ \t]+Ad[ıi](?:[ \t]+Soyad[ıi])?[ \t]*(?:\/[ \t]*[ÜU]nvan[ıi])?[ \t]*:?[ \t]+([^\n]+)/i,
-    /Ad[ıi][ \t]+Soyad[ıi][ \t]*(?:\/[ \t]*[ÜU]nvan[ıi])?[ \t]*:?[ \t]+([^\n]+)/i
+    /(?<![A-Za-z.])[ \t]*Ad[ıi][ \t]*\/?[ \t]*Soyad[ıi][ \t]*(?:\/[ \t]*[ÜU]nvan[ıi])?[ \t]*:?[ \t]+([^\n]+)/i
   ]);
   if (labeled) {
-    const name = labeled.split(/[ \t]+(?:TCKN|TCK|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI])[ \t:]/i)[0].trim().replace(/^:\s*/, '');
+    const name = labeled.split(/[ \t]+(?:ADI[ \t/]*SOYADI|TCKN|TCK|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI])[ \t/:]/i)[0].trim().replace(/^:\s*/, '');
     if (name.length >= 3 && name.length <= 160 && !/^(?:ADRES|S[İI]GORTA|POL[İI]ÇE|B[İI]LG[İI]LER[İI])\b/i.test(name)) return name;
   }
   const BAD = /(B[İI]LG[İI]LER|ADRES|TCK|VERG[İI]|UNVAN|ÜNVAN|S[İI]GORTA|POL[İI]Ç|TESL[İI]M|K[İI]ML[İI]K|DOĞUM|TARAF)/i;
@@ -824,9 +826,9 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const coverageRow = up.match(/SIGORTA\s*BASLANGICI\s*-\s*SONU[^\n]*\n[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})\s*-\s*(\d{2}[./-]\d{2}[./-]\d{4})/);
   if (coverageRow) headerDates.baslangic_tarihi = toIsoDate(coverageRow[1]);
   const issuedSentence = toIsoDate(grab(up, [/(\d{1,2}[./-]\d{1,2}[./-]\d{4})[^\n]{0,130}\bTANZIM\s+(?:VE\s+IMZA|EDIL)/]));
-  const tanzim = toIsoDate(grab(up, [/TANZIM[ \t]*TARIHI[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/]))
+  const tanzim = toIsoDate(grab(up, [/TANZIM[ \t]*TARIHI[ \t]*(?:\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/]))
     || headerDates.tanzim_tarihi || issuedSentence
-    || toIsoDate(grab(up, [/DUZENLEME[ \t]*TARIHI[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/]));
+    || toIsoDate(grab(up, [/DUZENLEME[ \t]*TARIHI[ \t]*(?:\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/]));
   if (tanzim) out.tanzim_tarihi = tanzim;
   const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,30}([\d./-]{8,10})/i]))
     || toIsoDate(grab(up, [/BASLANGIC\s*(?:TARIHI)?[^0-9]{0,30}([\d./-]{8,10})/, /BASLAMA\s*TARIHI[^0-9]{0,30}([\d./-]{8,10})/]));
@@ -1036,7 +1038,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v10-aksigorta-tss';
+const FN_VERSION = 'extractPdfData-v11-quick-seyahat';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);

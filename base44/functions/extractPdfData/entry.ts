@@ -310,6 +310,8 @@ function findPrimInText(text) {
     new RegExp('POLICE\\s*TOPLAM\\s*PRIM\\s*BILGI(?:SI|LERI)[\\s\\S]{0,160}?\\bTOPLAM[ \\t:]*' + amount),
     new RegExp('ODENECEK[ \\t]+TUTAR[ \\t:]*' + amount),
     new RegExp('PRIM\\s*BILGILERI[^\\n]*\\n[^\\n]{0,220}ODENECEK[ \\t:]*' + amount),
+    // Bazı şirketler (ör. Ankara Sigorta Kasko) brüt primi yalnızca "ÖDENECEK : 12.065,58" satırında yazar
+    new RegExp('ODENECEK[ \\t]*(?:\\([^)\\n]{0,12}\\))?[ \\t:]*' + amount),
     new RegExp('TOPLAM\\s*BRUT\\s*PRIM[^0-9\\-]{0,20}' + amount),
     new RegExp(label + '[^0-9\\-]{0,20}' + amount),
     new RegExp(amount + '[^0-9A-Z]{0,10}' + label),

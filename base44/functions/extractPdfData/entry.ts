@@ -424,7 +424,8 @@ const KEYWORD_TYPE_RULES = [
   { require: /ZORUNLU\s*DEPREM/, typeNames: ['DASK'] },
   { require: /IHTIYARI\s*MALI\s*SORUMLULUK/, typeNames: ['İMM'] },
   { require: /FERDI\s*KAZA|\bZKFK\b/, typeNames: ['FK'] },
-  { require: /ZORUNLU\s*MALI\s*SORUMLULUK/, typeNames: ['TRAFİK'] },
+  { require: /TIBBI\s*KOTU\s*UYGULAMA|TEHLIKELI\s*MADDE|MESLEKI\s*SORUMLULUK|UCUNCU\s*SAHIS\s*MALI\s*SORUMLULUK/, typeNames: ['SORUMLULUK'] },
+  { require: /KARAYOLLARI\s*MOTORLU\s*ARACLAR\s*ZORUNLU\s*MALI\s*SORUMLULUK|ZORUNLU\s*MALI\s*SORUMLULUK\s*SIGORTASI\s*ARAC/, typeNames: ['TRAFİK'] },
 ];
 
 function matchTypeByKeyword(text, policyTypes) {
@@ -595,11 +596,11 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
   ]);
   if (labeled) {
     const name = labeled
-      .split(/[ \t]+(?:AD[İI]?[ \t/]*SOYAD[İI]?|TCKN|TCK|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI]|[ÖO]DENECEK|NET[ \t]+PR[İI]M|BR[ÜU]T[ \t]+PR[İI]M|TOPLAM[ \t]+PR[İI]M|G[İI]DER[ \t]+VERG[İI]S[İI]|TUTAR[I]?)[ \t/:]/i)[0]
+      .split(/[ \t]+(?:AD[İI]?[ \t/]*SOYAD[İI]?|TCKN|TCK|VKN|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI]|[ÖO]DENECEK|TRAF[İI]K[ \t]+FONU|GARANT[İI][ \t]+FONU|NET[ \t]+PR[İI]M|BR[ÜU]T[ \t]+PR[İI]M|TOPLAM[ \t]+PR[İI]M|G[İI]DER[ \t]+VERG[İI]S[İI]|TUTAR[I]?)(?:[ \t/:]|$)/i)[0]
       .replace(/[ \t]+-?\d[\d.,]*[ \t]*(?:TL|TRY|USD|EUR|GBP|₺|€|\$).*$/i, '')
       .trim()
       .replace(/^:\s*/, '');
-    if (name.length >= 3 && name.length <= 160 && /[A-Za-zÇĞİıÖŞÜçğöşü]/.test(name) && !/^(?:ADRES|S[İI]GORTA|POL[İI]ÇE|B[İI]LG[İI]LER[İI])\b/i.test(name)) return name;
+    if (name.length >= 3 && name.length <= 160 && /[A-Za-zÇĞİıÖŞÜçğöşü]/.test(name) && !/^(?:ADRES|S[İI]GORTA|POL[İI]ÇE|B[İI]LG[İI]LER[İI]|TCKN|VKN)\b/i.test(name)) return name;
   }
   const BAD = /(B[İI]LG[İI]LER|ADRES|TCK|VERG[İI]|UNVAN|ÜNVAN|S[İI]GORTA|POL[İI]Ç|TESL[İI]M|K[İI]ML[İI]K|DOĞUM|TARAF)/i;
   const clean = (v) => {
@@ -1246,7 +1247,7 @@ Deno.serve(async (req) => {
 
     if (typeof extractedData.adi_soyadi === 'string' && !(extractedData._manual_fields || []).includes('adi_soyadi')) {
       extractedData.adi_soyadi = extractedData.adi_soyadi
-        .split(/\s+(?:[ÖO]DENECEK|NET\s*PR[İI]M|BR[ÜU]T\s*PR[İI]M|TOPLAM\s*PR[İI]M|G[İI]DER\s*VERG[İI]S[İI]|TUTAR[I]?)\b/i)[0]
+        .split(/\s+(?:[ÖO]DENECEK|TRAF[İI]K\s*FONU|GARANT[İI]\s*FONU|NET\s*PR[İI]M|BR[ÜU]T\s*PR[İI]M|TOPLAM\s*PR[İI]M|G[İI]DER\s*VERG[İI]S[İI]|TUTAR[I]?|TCKN|VKN|TC\s*K[İI]ML[İI]K|VERG[İI]\s*DA[İI]RES[İI]|S[İI]GORTALI\s*NO)(?:[\s/:]|$)/i)[0]
         .replace(/\s+-?\d[\d.,]*\s*(?:TL|TRY|USD|EUR|GBP|₺|€|\$).*$/i, '')
         .trim();
     }

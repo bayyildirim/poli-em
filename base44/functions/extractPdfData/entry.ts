@@ -594,7 +594,11 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
     /(?<![A-Za-z.])[ \t]*Ad[ıi]?[ \t]*\/?[ \t]*Soyad[ıi]?[ \t]*(?:\/[ \t]*[ÜU]nvan[ıi])?[ \t]*:?[ \t]+([^\n]+)/i
   ]);
   if (labeled) {
-    const name = labeled.split(/[ \t]+(?:AD[İI]?[ \t/]*SOYAD[İI]?|TCKN|TCK|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI])[ \t/:]/i)[0].trim().replace(/^:\s*/, '');
+    const name = labeled
+      .split(/[ \t]+(?:AD[İI]?[ \t/]*SOYAD[İI]?|TCKN|TCK|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI]|[ÖO]DENECEK|NET[ \t]+PR[İI]M|BR[ÜU]T[ \t]+PR[İI]M|TOPLAM[ \t]+PR[İI]M|G[İI]DER[ \t]+VERG[İI]S[İI]|TUTAR[I]?)[ \t/:]/i)[0]
+      .replace(/[ \t]+-?\d[\d.,]*[ \t]*(?:TL|TRY|USD|EUR|GBP|₺|€|\$).*$/i, '')
+      .trim()
+      .replace(/^:\s*/, '');
     if (name.length >= 3 && name.length <= 160 && /[A-Za-zÇĞİıÖŞÜçğöşü]/.test(name) && !/^(?:ADRES|S[İI]GORTA|POL[İI]ÇE|B[İI]LG[İI]LER[İI])\b/i.test(name)) return name;
   }
   const BAD = /(B[İI]LG[İI]LER|ADRES|TCK|VERG[İI]|UNVAN|ÜNVAN|S[İI]GORTA|POL[İI]Ç|TESL[İI]M|K[İI]ML[İI]K|DOĞUM|TARAF)/i;
@@ -1147,7 +1151,7 @@ Deno.serve(async (req) => {
         companyId = textCompany.id;
         companyName = textCompany.name;
       }
-      if (/FERDI\s*KAZA\s*SIGORTA\s*POLICESI/.test(foldTr(regexData.description))) {
+      if (/FERDI\s*KAZA\s*SIGORTA(?:SI)?\s*POLICESI/.test(foldTr(regexData.description))) {
         const fk = allTypes.find(t => ['fk', 'ferdikaza'].includes(normalizeText(t.name)));
         if (fk) { policyTypeId = fk.id; policyTypeName = fk.name; }
       } else if (/HAYAT\s*SIGORTASI\s*SERTIFIKASI/.test(foldTr(regexData.description))) {
@@ -1240,13 +1244,19 @@ Deno.serve(async (req) => {
       }
     }
 
+    if (typeof extractedData.adi_soyadi === 'string' && !(extractedData._manual_fields || []).includes('adi_soyadi')) {
+      extractedData.adi_soyadi = extractedData.adi_soyadi
+        .split(/\s+(?:[ÖO]DENECEK|NET\s*PR[İI]M|BR[ÜU]T\s*PR[İI]M|TOPLAM\s*PR[İI]M|G[İI]DER\s*VERG[İI]S[İI]|TUTAR[I]?)\b/i)[0]
+        .replace(/\s+-?\d[\d.,]*\s*(?:TL|TRY|USD|EUR|GBP|₺|€|\$).*$/i, '')
+        .trim();
+    }
     if (isEmptyVal(extractedData.adi_soyadi) && pdfText) {
       const text = String(pdfText);
       let sigortaliVal = null;
       const m1 = text.match(/ADI\s*SOYADI[^\n:]*:\s*([^\n]+)/i);
       if (m1 && m1[1]) {
         let val = m1[1].trim();
-        const cutMatch = val.match(/\s+(?:ADRES|TCK|VERGİ|SİGORTA|POLİÇE|TANZİM|BAŞLANGIÇ|BRÜT|NET)\b/i);
+        const cutMatch = val.match(/\s+(?:ADRES|TCK|VERGİ|SİGORTA|POLİÇE|TANZİM|BAŞLANGIÇ|BRÜT|NET|ÖDENECEK|ODENECEK|TUTAR)\b/i);
         if (cutMatch) val = val.substring(0, cutMatch.index).trim();
         if (val.length >= 2 && !/^(null|boş|yok|-|_+)$/i.test(val)) sigortaliVal = val;
       }

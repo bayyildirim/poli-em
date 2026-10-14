@@ -64,8 +64,10 @@ async function extractPdfText(fileUrl) {
       ).join('\n'));
     }
     let clean = pages.join('\n\n').replace(/[ \t]+/g, ' ').trim();
-    // Bazı fontlarda Türkçe harfler ayrı metin parçalarıdır: "Poli ç e", "PR İ M".
-    // Sadece bilinen alan etiketlerini birleştir; ad ve sayıları değiştirme.
+    // Bazı fontlarda (özellikle Anadolu Sigorta PDF'lerinde) Türkçe harfler (ÇĞİÖŞÜçğıöşü)
+    // kelimenin geri kalanından ayrı, tek harfli metin öğesi olarak çıkar ("YUSUF SEV İ N Ç", "B İ RLE Ş İ K", "ARA Ç LAR").
+    // Yalnızca tek harf olarak ayrılmış Türkçe karakterleri ve sonrasındaki sonek parçasını birleştir:
+    clean = fixBrokenTurkishWords(clean);
     const labels = ['POLİÇESİ', 'POLİÇE', 'SERTİFİKASI', 'SERTİFİKA', 'ZEYİLNAMESİ', 'ZEYLNAMESİ', 'SİGORTASI', 'SİGORTA', 'SİGORTALI', 'NUMARASI', 'DÜZENLEME', 'BAŞLANGIÇ', 'BAŞLAMA', 'BİTİŞ', 'TANZİM', 'TARİHİ', 'TUTARI', 'PRİMİ', 'PRİM', 'BRÜT', 'ÖDENECEK', 'TUTAR', 'ÜNVANI', 'ANONİM', 'TÜRK', 'ŞİRKETİ', 'TEMİNATLI', 'TEMİNATI', 'EŞYA', 'BİNA'];
     for (const label of labels) {
       const letters = [...label].map(c => ({ 'İ': '[İIıi]', 'I': '[İIıi]', 'Ç': '[Çç]', 'Ş': '[Şş]', 'Ğ': '[Ğğ]', 'Ü': '[Üü]', 'Ö': '[Öö]' }[c] || c));
@@ -500,19 +502,38 @@ function matchCompanyInText(text, companies) {
 const stripFold = (s) => foldTr(s).replace(/[^A-Z0-9]/g, '');
 
 // Belgenin başlığını bulur: teminat/açıklama/teşekkür/beyan paragraflarını ve tablo alt başlıklarını başlık saymaz.
-const CLAUSE_DESC_RE = /(İŞBU|ISBU|İSTİNADEN|ISTINADEN|BEYANINA|TARAFINDAN|GENEL\s*ŞART|GENEL\s*SART|YUKARIDA|AŞAĞIDA|ASAGIDA|TERC[İI]H|TE[ŞS\s]*EKK[ÜU\s]*R|EDER[İI]Z|DE[ĞG\s]*ERL[İI]|OKUDUM|ANLADIM|SAYFALARINI|TESL[İI]M\s*ALDIM|L[İI]M[İI]TLER[İI]\s*ÇERÇEVES[İI]NDE|L[İI]M[İI]TLER[İI]\s*CERCEVES[İI]NDE|2918\s*SAYILI|SÖZLEŞMES[İI]N[İI]N\s*TARAFLARI|SOZLESMESININ\s*TARAFLARI|MOTORLU\s*ARACIN\s*[İI]ŞLET[İI]LMES[İI]|MOTORLU\s*ARACIN\s*ISLETILMESI|[ÜU]Ç[ÜU]NC[ÜU]\s*ŞAHIS|UCUNCU\s*SAHIS|S[İI]GORTALI\s*\/\s*POL[İI]ÇE\s*B[İI]LG[İI]LER[İI]|SIGORTALI\s*\/\s*POLICE\s*BILGILERI|ESAS\s*ALINACAKTIR|SINIRLIDIR|AKSESUARLAR|S[İI]GORTANIN\s*KAPSAMI|SIGORTANIN\s*KAPSAMI|B[İI]LG[İI]LEND[İI]RME\s*METN[İI]|BILGILENDIRME\s*METNI)/i;
-const TITLE_END_RE = /POLICESI|SERTIFIKASI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|EK BELGESI|EKBELGESI|POLICE/;
-const TITLE_BAD_RE = /ISBU|ISTINADEN|BEYANINA|TARAFINDAN|ADRES|ACENTE|URUN KODU|POLICE NO|POLICENIZ|POLICEMIZ|TERCIH|TESEKKUR|EDERIZ|DEGERLI|KITAPCIG|UNVAN|VERG|OKUDUM|ANLADIM|SAYFALARINI|TESLIM|LIMITLERI|CERCEVESINDE|GENEL SART|2918|SOZLESME|ISLETILMESI|UCUNCU|BILGILERI|ESAS ALINACAKTIR|SINIRLIDIR|AKSESUAR|KAPSAMI|DUZENLENMISTIR|IPTAL EDILMISTIR|LUTFEN/;
+const CLAUSE_DESC_RE = /(İŞBU|ISBU|İSTİNADEN|ISTINADEN|BEYANINA|TARAFINDAN|GENEL\s*ŞART|GENEL\s*SART|YUKARIDA|AŞAĞIDA|ASAGIDA|TERC[İI]H|TE[ŞS\s]*EKK[ÜU\s]*R|EDER[İI]Z|DE[ĞG\s]*ERL[İI]|OKUDUM|ANLADIM|SAYFALARINI|TESL[İI]M\s*ALDIM|L[İI]M[İI]TLER[İI]\s*ÇERÇEVES[İI]NDE|L[İI]M[İI]TLER[İI]\s*CERCEVES[İI]NDE|2918\s*SAYILI|SÖZLEŞMES[İI]N[İI]N\s*TARAFLARI|SOZLESMESININ\s*TARAFLARI|MOTORLU\s*ARACIN\s*[İI]ŞLET[İI]LMES[İI]|MOTORLU\s*ARACIN\s*ISLETILMESI|[ÜU]Ç[ÜU]NC[ÜU]\s*ŞAHIS|UCUNCU\s*SAHIS|S[İI]GORTALI\s*\/\s*POL[İI]ÇE\s*B[İI]LG[İI]LER[İI]|SIGORTALI\s*\/\s*POLICE\s*BILGILERI|ESAS\s*ALINACAKTIR|SINIRLIDIR|AKSESUARLAR|S[İI]GORTANIN\s*KAPSAMI|SIGORTANIN\s*KAPSAMI|B[İI]LG[İI]LEND[İI]RME\s*METN[İI]|BILGILENDIRME\s*METNI|\(\d{4}-\d{4}\)|1\s*N[ÜU]SHA\s*OLARAK|^(?:POL[İI]ÇE|ZEY[İI]L|ZEY[İI]LNAME)$)/i;
+const TITLE_END_RE = /(?:POLICESI|SERTIFIKASI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|EK BELGESI|EKBELGESI|POLICE)(?:\s*"[^"]+")?/;
+const TITLE_BAD_RE = /ISBU|ISTINADEN|BEYANINA|TARAFINDAN|ADRES|ACENTE|URUN KODU|POLICE NO|POLICENIZ|POLICEMIZ|TERCIH|TESEKKUR|EDERIZ|DEGERLI|KITAPCIG|UNVAN|VERG|OKUDUM|ANLADIM|SAYFALARINI|TESLIM|LIMITLERI|CERCEVESINDE|GENEL SART|2918|SOZLESME|ISLETILMESI|UCUNCU|BILGILERI|ESAS ALINACAKTIR|SINIRLIDIR|AKSESUAR|KAPSAMI|DUZENLENMISTIR|IPTAL EDILMISTIR|LUTFEN|1 NUSHA|\(\d{4}-\d{4}\)|\d{7,}/;
+
+function fixBrokenTurkishWords(str) {
+  let s = String(str || '');
+  // Yalnızca izole (tek harfli) Türkçe karakterleri birleştirir; normal iki kelimeyi ("EMİNE ÇELİK") asla birleştirmez.
+  for (let pass = 0; pass < 4; pass++) {
+    s = s
+      .replace(/([A-ZÇĞİÖŞÜ]+)[ \t]+([ÇĞİÖŞÜ])[ \t]+([A-ZÇĞİÖŞÜ]{1,3})(?=[ \t]|$|\n|[.,;)"'/])/g, '$1$2$3')
+      .replace(/([A-ZÇĞİÖŞÜ]+)[ \t]+([ÇĞİÖŞÜ])(?=[ \t]|$|\n|[.,;)"'/])/g, '$1$2')
+      .replace(/(?:^|(?<=[ \t\n("'/]))([ÇĞİÖŞÜ])[ \t]+([A-ZÇĞİÖŞÜ]+)/g, '$1$2')
+      .replace(/\bARA[ÇC]\s+LAR\b/g, 'ARAÇLAR')
+      .replace(/\bPOL\s*İ\s*Ç\s*ES\s*İ\b/g, 'POLİÇESİ')
+      .replace(/\bGEN\s*İ\s*Ş\s*LET\s*İ\s*LM\s*İ\s*Ş\b/g, 'GENİŞLETİLMİŞ')
+      .replace(/\bB\s*İ\s*RLE\s*Ş\s*İ\s*K\b/g, 'BİRLEŞİK')
+      .replace(/\bYE\s*Ş\s*İ\s*L\b/g, 'YEŞİL')
+      .replace(/\bTA\s*Ş\s*IMACILI\s*Ğ\s*I\b/g, 'TAŞIMACILIĞI');
+  }
+  return s;
+}
 
 function findDocumentTitle(text) {
-  const clean = String(text || '').replace(/\b[A-Fa-f0-9]{16,}\b/g, '')
+  const clean = fixBrokenTurkishWords(String(text || '')).replace(/\b[A-Fa-f0-9]{16,}\b/g, '')
     .split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean);
   if (clean.length === 0) return null;
-  // 1) İlk 80 satırda gerçek poliçe/zeyil başlığı (kapak mektubu ve genel şart cümlelerini atlar)
-  const lines = clean.slice(0, 80);
+  // 1) İlk 120 satırda gerçek poliçe/zeyil başlığı (kapak mektubu ve genel şart cümlelerini atlar)
+  const lines = clean.slice(0, 120);
   const idx = lines.findIndex(l =>
+    l.length >= 12 &&
     !/[a-zçğıöşü]{4,}/.test(l.replace(/\([^)]*\)/g, '')) &&
-    /(SIGORTA|KASKO|TRAFIK|DEPREM|YESILKART|YUVAM|ZEYLNAMESI|ZEYILNAMESI)/.test(foldTr(l)) &&
+    /(SIGORTA|KASKO|TRAFIK|DEPREM|YESILKART|YESIL KART|YUVAM|ZEYLNAMESI|ZEYILNAMESI)/.test(foldTr(l)) &&
     TITLE_END_RE.test(foldTr(l)) &&
     !TITLE_BAD_RE.test(foldTr(l)));
   if (idx >= 0) {
@@ -526,7 +547,11 @@ function findDocumentTitle(text) {
       const p2 = isTitlePrefix(prev2) ? (isTitlePrefix(prev3) ? prev3 + ' ' : '') + prev2 + ' ' : '';
       prefix = p2 + prev1 + ' ';
     }
-    let result = (prefix + lines[idx]).replace(/\s*\/\s*B[İI]LG[İI]LEND[İI]RME\s*METN[İI]/i, '').trim();
+    let result = (prefix + lines[idx])
+      .replace(/\s*\/\s*B[İI]LG[İI]LEND[İI]RME\s*METN[İI]/i, '')
+      .replace(/(?<!ANA)\s+POL[İI]ÇE$/i, '')
+      .replace(/\s+\d{1,3}(?:\.\d{3})+,\d{2}$/, '')
+      .trim();
     const next1 = lines[idx + 1] || '';
     if (next1 && !/[a-zçğıöşü]/.test(next1) && !TITLE_BAD_RE.test(foldTr(next1)) && /(EK\s*BELGESI|ZEYILNAMESI|ZEYLNAMESI|FESIH\s*ZEYILI)$/.test(foldTr(next1))) {
       result = (result + ' ' + next1).trim();
@@ -535,7 +560,7 @@ function findDocumentTitle(text) {
   }
   // 2) Metnin başında başlık ekiyle biten büyük harfli blok
   const headRaw = clean.join(' ').slice(0, 500).replace(/^[\d.,]+\s*(?:TL|TRY|₺|EUR|USD|GBP)?\s+/i, '');
-  const m = headRaw.match(/^([A-ZÇĞİÖŞÜ0-9\s\-/().]{10,150}?(?:ZEYİLNAMESİ|ZEYILNAMESI|ZEYLNAMESİ|ZEYLNAMESI|ZEYİLNAME|ZEYILNAME|POLİÇESİ|POLICESI|SİGORTASI|SIGORTASI|TEMİNATI|TEMINATI|POLİÇE|POLICE))(?=\s|$)/);
+  const m = headRaw.match(/^([A-ZÇĞİÖŞÜ0-9\s\-/()."]{12,150}?(?:ZEYİLNAMESİ|ZEYILNAMESI|ZEYLNAMESİ|ZEYLNAMESI|ZEYİLNAME|ZEYILNAME|POLİÇESİ|POLICESI|SİGORTASI|SIGORTASI|TEMİNATI|TEMINATI)(?:\s*"[^"]+")?)(?=\s|$)/);
   if (m && !TITLE_BAD_RE.test(foldTr(m[1]))) return m[1].replace(/\s{2,}/g, ' ').trim();
   return null;
 }
@@ -591,12 +616,13 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
   // Etiketli tam ad, dosya adından türetilen kısaltmadan önce gelir.
   // "TEK.PER.ADI SOYADI" teknik personeldir; sigortalı sayılmaz.
   const labeled = grab(text, [
-    /(?:Kat[ıi]l[ıi]mc[ıi]|Sigortal[ıi])[ \t]+Ad[ıi](?:[ \t]+Soyad[ıi])?[ \t]*(?:\/[ \t]*[ÜU]nvan[ıi])?[ \t]*:?[ \t]+([^\n]+)/i,
-    /(?<![A-Za-z.])[ \t]*Ad[ıi]?[ \t]*\/?[ \t]*Soyad[ıi]?[ \t]*(?:\/[ \t]*[ÜU]nvan[ıi])?[ \t]*:?[ \t]+([^\n]+)/i
+    /(?:Kat[ıi]l[ıi]mc[ıi]|Sigortal[ıi])[ \t]+Ad[ıi](?:[ \t]+Soyad[ıi])?[ \t]*(?:\/[ \t]*[ÜU]nvan[ıi]?)?[ \t]*:?[ \t]+([^\n]+)/i,
+    /(?<![A-Za-z.])[ \t]*Ad[ıi]?[ \t]*\/?[ \t]*Soyad[ıi]?[ \t]*(?:\/[ \t]*[ÜU]nvan[ıi]?)?[ \t]*:?[ \t]+([^\n]+)/i
   ]);
   if (labeled) {
-    const name = labeled
-      .split(/[ \t]+(?:AD[İI]?[ \t/]*SOYAD[İI]?|TCKN|TCK|VKN|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI]|[ÖO]DENECEK|TRAF[İI]K[ \t]+FONU|GARANT[İI][ \t]+FONU|NET[ \t]+PR[İI]M|BR[ÜU]T[ \t]+PR[İI]M|TOPLAM[ \t]+PR[İI]M|G[İI]DER[ \t]+VERG[İI]S[İI]|TUTAR[I]?)(?:[ \t/:]|$)/i)[0]
+    const name = fixBrokenTurkishWords(labeled)
+      .replace(/^\s*\/?\s*(?:[ÜU]nvan[ıi]?|Soyad[ıi]?)\s*:?\s*/i, '')
+      .split(/[ \t]+(?:AD[İI]?[ \t/]*SOYAD[İI]?|T\.?C\.?[ \t]*K[İI]ML[İI]K|TCKN|TCK|VKN|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI]|[ÖO]DENECEK|TRAF[İI]K[ \t]+FONU|GARANT[İI][ \t]+FONU|NET[ \t]+PR[İI]M|BR[ÜU]T[ \t]+PR[İI]M|TOPLAM[ \t]+PR[İI]M|G[İI]DER[ \t]+VERG[İI]S[İI]|TUTAR[I]?)(?:[ \t/:]|$)/i)[0]
       .replace(/[ \t]+-?\d[\d.,]*[ \t]*(?:TL|TRY|USD|EUR|GBP|₺|€|\$).*$/i, '')
       .trim()
       .replace(/^:\s*/, '');
@@ -818,9 +844,11 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
   const textNoPrev = text
     .replace(/DASK\s+Poli[çc]e\s*(?:No|Numaras[ıi])/gi, 'DASK_NO')
+    .replace(/SBM\s+Poli[çc]e\s*(?:No|Numaras[ıi])/gi, 'SBM_NO')
     .replace(/(?:Önceki|Onceki|ONCEKI|ÖNCEKİ|Eski|ESKİ|ESKI)\s+Poli[çc]e\s*(?:No|Numaras[ıi])/gi, 'ONCEKI_NO');
   const upNoPrev = up
     .replace(/DASK\s+POLICE\s*(?:NO|NUMARASI)/g, 'DASK_NO')
+    .replace(/SBM\s+POLICE\s*(?:NO|NUMARASI)/g, 'SBM_NO')
     .replace(/(?:ONCEKI|ESKI)\s+POLICE\s*(?:NO|NUMARASI)/g, 'ONCEKI_NO');
   const policeNo = grab(upNoPrev, [
     /SIGORTA[ \t]*SIRKETI[ \t]*POLICE[ \t]*NO[ \t:]*([A-Z]?-?\d[\d/\-]{5,})/,
@@ -1246,9 +1274,16 @@ Deno.serve(async (req) => {
     }
 
     if (typeof extractedData.adi_soyadi === 'string' && !(extractedData._manual_fields || []).includes('adi_soyadi')) {
-      extractedData.adi_soyadi = extractedData.adi_soyadi
-        .split(/\s+(?:[ÖO]DENECEK|TRAF[İI]K\s*FONU|GARANT[İI]\s*FONU|NET\s*PR[İI]M|BR[ÜU]T\s*PR[İI]M|TOPLAM\s*PR[İI]M|G[İI]DER\s*VERG[İI]S[İI]|TUTAR[I]?|TCKN|VKN|TC\s*K[İI]ML[İI]K|VERG[İI]\s*DA[İI]RES[İI]|S[İI]GORTALI\s*NO)(?:[\s/:]|$)/i)[0]
+      extractedData.adi_soyadi = fixBrokenTurkishWords(extractedData.adi_soyadi)
+        .replace(/^\s*\/?\s*(?:[ÜU]nvan[ıi]?|Soyad[ıi]?)\s*:?\s*/i, '')
+        .split(/\s+(?:[ÖO]DENECEK|TRAF[İI]K\s*FONU|GARANT[İI]\s*FONU|NET\s*PR[İI]M|BR[ÜU]T\s*PR[İI]M|TOPLAM\s*PR[İI]M|G[İI]DER\s*VERG[İI]S[İI]|TUTAR[I]?|T\.?C\.?\s*K[İI]ML[İI]K|TCKN|VKN|TC\s*K[İI]ML[İI]K|VERG[İI]\s*DA[İI]RES[İI]|S[İI]GORTALI\s*NO)(?:[\s/:]|$)/i)[0]
         .replace(/\s+-?\d[\d.,]*\s*(?:TL|TRY|USD|EUR|GBP|₺|€|\$).*$/i, '')
+        .trim();
+    }
+    if (typeof extractedData.description === 'string' && !(extractedData._manual_fields || []).includes('description')) {
+      extractedData.description = fixBrokenTurkishWords(extractedData.description)
+        .replace(/(?<!ANA)\s+POL[İI]ÇE$/i, '')
+        .replace(/\s+\d{1,3}(?:\.\d{3})+,\d{2}$/, '')
         .trim();
     }
     if (isEmptyVal(extractedData.adi_soyadi) && pdfText) {

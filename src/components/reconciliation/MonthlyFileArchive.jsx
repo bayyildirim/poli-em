@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { Archive, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Loader2, Table2 } from 'lucide-react';
+import { Archive, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Loader2, Table2, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { periodLabel } from '@/lib/reconciliationUtils';
@@ -15,6 +15,7 @@ const formatTL = (value) => `${new Intl.NumberFormat('tr-TR', { minimumFractionD
 export default function MonthlyFileArchive({ period, onSelectPeriod, source }) {
   const queryClient = useQueryClient();
   const [openingId, setOpeningId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
   const [collapsedIds, setCollapsedIds] = useState({});
 
   const { data: files = [], isLoading } = useQuery({
@@ -101,6 +102,42 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, source }) {
     queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
     queryClient.invalidateQueries({ queryKey: ['allCommissionRecordsForArchive'] });
     queryClient.invalidateQueries({ queryKey: ['commissionRecords'] });
+  };
+
+  const handleDeleteFile = async (file) => {
+    if (!window.confirm(`"${file.file_name}" belgesini ve içindeki tüm verileri silmek istediğinize emin misiniz?`)) {
+      return;
+    }
+    setDeletingId(file.id);
+    try {
+      if (file.source === 'banka') {
+        if (file.period && file.file_name) {
+          await base44.entities.BankTransaction.deleteMany({
+            period: file.period,
+            file_name: file.file_name,
+          });
+        }
+      } else {
+        if (file.period && file.source && file.file_name) {
+          await base44.entities.CommissionRecord.deleteMany({
+            period: file.period,
+            source: file.source,
+            file_name: file.file_name,
+          });
+        }
+      }
+      await base44.entities.ReconciliationFile.delete(file.id);
+      toast.success(`${file.file_name} ve bağlı verileri silindi`);
+      queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
+      queryClient.invalidateQueries({ queryKey: ['allCommissionRecordsForArchive'] });
+      queryClient.invalidateQueries({ queryKey: ['allBankTransactionsForArchive'] });
+      queryClient.invalidateQueries({ queryKey: ['commissionRecords'] });
+      queryClient.invalidateQueries({ queryKey: ['bankTransactions'] });
+    } catch (error) {
+      toast.error('Silme işlemi başarısız: ' + (error?.message || 'bilinmeyen hata'));
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const toggleTable = (fileId) => {
@@ -197,6 +234,16 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, source }) {
                             >
                               {openingId === file.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <ExternalLink className="w-3 h-3" />}
                               Belgeyi Aç
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              className="h-6 text-[11px] px-2 gap-1"
+                              disabled={deletingId === file.id}
+                              onClick={() => handleDeleteFile(file)}
+                            >
+                              {deletingId === file.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                              Sil
                             </Button>
                           </div>
                         </div>

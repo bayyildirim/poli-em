@@ -3,40 +3,20 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 const COMMISSION_SCHEMA = {
   type: 'object',
   properties: {
-    rows: {
-      type: 'array',
-      description: 'Belgedeki her şirket satırı',
-      items: {
-        type: 'object',
-        properties: {
-          company_name: { type: 'string', description: 'Sigorta şirketinin adı' },
-          commission_amount: { type: 'number', description: 'O şirket için aylık komisyon tutarı (TL)' },
-          period: { type: 'string', description: 'Belgenin dönemi (YYYY-MM)' },
-          note: { type: 'string', description: 'Belgedeki açıklama' },
-        },
-      },
-    },
+    company_name: { type: 'string', description: 'Sigorta şirketinin adı' },
+    commission_amount: { type: 'string', description: 'O şirket için aylık komisyon tutarı (TL); belgedeki yazımıyla, örn: 1.250,50' },
+    period: { type: 'string', description: 'Belgenin dönemi (YYYY-MM)' },
+    note: { type: 'string', description: 'Belgedeki açıklama' },
   },
-  required: ['rows'],
 };
 
 const BANK_SCHEMA = {
   type: 'object',
   properties: {
-    rows: {
-      type: 'array',
-      description: 'Hesap hareketi satırları',
-      items: {
-        type: 'object',
-        properties: {
-          date: { type: 'string', description: 'Hareket tarihi' },
-          description: { type: 'string', description: 'Hareket açıklaması' },
-          amount: { type: 'number', description: 'Tutar; hesaba giren pozitif, hesaptan çıkan negatif' },
-        },
-      },
-    },
+    date: { type: 'string', description: 'Hareket tarihi (GG.AA.YYYY)' },
+    description: { type: 'string', description: 'Hareket açıklaması' },
+    amount: { type: 'string', description: 'Tutar; hesaba giren pozitif, hesaptan çıkan negatif, örn: -1.250,50' },
   },
-  required: ['rows'],
 };
 
 const foldTr = (value) => String(value || '').toLocaleUpperCase('tr-TR')
@@ -123,9 +103,8 @@ Deno.serve(async (req) => {
           json_schema: jsonSchema,
         });
         if (extracted?.status !== 'success') throw new Error(extracted?.details || 'Dosya okunamadı');
-        const rows = Array.isArray(extracted.output)
-          ? extracted.output
-          : (Array.isArray(extracted.output?.rows) ? extracted.output.rows : []);
+        const output = extracted.output;
+        const rows = Array.isArray(output) ? output : (output && typeof output === 'object' ? [output] : []);
 
         if (source === 'banka') {
           const payload = rows.map(row => {

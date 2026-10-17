@@ -15,6 +15,8 @@ export default function CommissionReconciliation() {
   const queryClient = useQueryClient();
   const [period, setPeriod] = useState(currentPeriod());
   const [didAutoSelectPeriod, setDidAutoSelectPeriod] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const selectPeriod = (p) => { setShowAll(false); setPeriod(p); };
 
   const { data: companies = [] } = useQuery({
     queryKey: ['companies'],
@@ -27,14 +29,18 @@ export default function CommissionReconciliation() {
     refetchOnMount: 'always',
   });
   const { data: commissionRecords = [], isLoading: loadingCommissions } = useQuery({
-    queryKey: ['commissionRecords', period],
-    queryFn: () => base44.entities.CommissionRecord.filter({ period }, '-created_date', 500),
+    queryKey: ['commissionRecords', showAll ? 'all' : period],
+    queryFn: () => showAll
+      ? base44.entities.CommissionRecord.filter({}, '-created_date', 5000)
+      : base44.entities.CommissionRecord.filter({ period }, '-created_date', 500),
     staleTime: 0,
     refetchOnMount: 'always',
   });
   const { data: bankTransactions = [], isLoading: loadingBank } = useQuery({
-    queryKey: ['bankTransactions', period],
-    queryFn: () => base44.entities.BankTransaction.filter({ period }, '-transaction_date', 500),
+    queryKey: ['bankTransactions', showAll ? 'all' : period],
+    queryFn: () => showAll
+      ? base44.entities.BankTransaction.filter({}, '-transaction_date', 5000)
+      : base44.entities.BankTransaction.filter({ period }, '-transaction_date', 500),
     staleTime: 0,
     refetchOnMount: 'always',
   });
@@ -109,8 +115,8 @@ export default function CommissionReconciliation() {
       ...matchingCommissions.map(c => base44.entities.CommissionRecord.update(c.id, { company_id: company.id, company_name: company.name })),
       ...matchingBanks.map(t => base44.entities.BankTransaction.update(t.id, { company_id: company.id, company_name: company.name, matched: true })),
     ]);
-    queryClient.invalidateQueries({ queryKey: ['commissionRecords', period] });
-    queryClient.invalidateQueries({ queryKey: ['bankTransactions', period] });
+    queryClient.invalidateQueries({ queryKey: ['commissionRecords'] });
+    queryClient.invalidateQueries({ queryKey: ['bankTransactions'] });
     toast.success(`${company.name} olarak eşleştirildi`);
   };
 
@@ -118,18 +124,26 @@ export default function CommissionReconciliation() {
 
   return (
     <div className="p-4 md:p-6 space-y-4 md:space-y-6 w-full mx-auto">
-      <PeriodSelector period={period} onChange={setPeriod} years={years} />
+      <PeriodSelector period={period} onChange={selectPeriod} years={years} />
 
       {availablePeriods.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-semibold text-muted-foreground mr-1">Veri Yüklü Aylar:</span>
+          <Button
+            size="sm"
+            variant={showAll ? 'default' : 'outline'}
+            className="h-7 text-xs px-2.5 font-bold"
+            onClick={() => setShowAll(true)}
+          >
+            Tüm Aylar Toplamı
+          </Button>
           {availablePeriods.map(p => (
             <Button
               key={p}
               size="sm"
-              variant={p === period ? 'default' : 'outline'}
+              variant={!showAll && p === period ? 'default' : 'outline'}
               className="h-7 text-xs px-2.5"
-              onClick={() => setPeriod(p)}
+              onClick={() => selectPeriod(p)}
             >
               {periodLabel(p)}
             </Button>

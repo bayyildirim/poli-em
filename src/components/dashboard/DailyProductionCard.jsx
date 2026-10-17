@@ -85,18 +85,20 @@ export default function DailyProductionCard({ records, getPrimTRY, formatPrim, m
         </div>
 
         {stats.types.length > 0 && (
-          <div className="rounded-xl border border-border bg-muted/40 p-3 sm:p-4">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Branş Bazlı</p>
-            <div>
+          <div className="space-y-2">
+            <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Branş Bazlı</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
               {stats.types.map(t => (
-                <div key={t.name} className="flex items-center gap-2 text-sm py-2 border-b border-border/50 last:border-b-0">
-                  <span className="font-semibold text-foreground truncate">{t.name}</span>
-                  <span className="ml-auto tabular-nums text-muted-foreground shrink-0">
-                    {mask(t.count.toLocaleString('tr-TR'))} adet
-                  </span>
-                  <span className="tabular-nums font-bold text-primary text-right w-28 shrink-0">
-                    {mask(formatPrim(t.prim))}
-                  </span>
+                <div key={t.name} className="rounded-xl border border-border bg-card p-3 space-y-1">
+                  <p className="font-semibold text-foreground truncate text-sm">{t.name}</p>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {mask(t.count.toLocaleString('tr-TR'))} adet
+                    </span>
+                    <span className="tabular-nums font-bold text-primary text-sm">
+                      {mask(formatPrim(t.prim))}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>

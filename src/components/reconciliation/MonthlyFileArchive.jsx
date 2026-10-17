@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { Archive, AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
+import { Archive, AlertTriangle, CheckCircle2, ExternalLink, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { periodLabel } from '@/lib/reconciliationUtils';
@@ -11,6 +12,8 @@ const SOURCE_LABELS = { belge: 'Komisyon Belgesi', program: 'Program', banka: 'B
 const formatTL = (value) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(value || 0)} ₺`;
 
 export default function MonthlyFileArchive({ period, onSelectPeriod }) {
+  const [openingId, setOpeningId] = useState(null);
+
   const { data: files = [], isLoading } = useQuery({
     queryKey: ['reconciliationFiles'],
     queryFn: () => base44.entities.ReconciliationFile.filter({}, '-period', 500),
@@ -33,6 +36,26 @@ export default function MonthlyFileArchive({ period, onSelectPeriod }) {
       failed: list.filter(f => f.status === 'failed').length,
     }));
   }, [files]);
+
+  // Programda saklanan dosyayı imzalı bağlantıyla açar
+  const openFile = async (file) => {
+    if (!file.file_uri) {
+      toast.error('Bu kaydın dosyası bulunamadı');
+      return;
+    }
+    setOpeningId(file.id);
+    try {
+      const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
+        file_uri: file.file_uri,
+        expires_in: 900,
+      });
+      window.open(signed_url, '_blank', 'noopener');
+    } catch (error) {
+      toast.error('Dosya açılamadı: ' + (error?.message || 'bilinmeyen hata'));
+    } finally {
+      setOpeningId(null);
+    }
+  };
 
   return (
     <Card className="border border-border shadow-sm bg-muted/30">
@@ -94,6 +117,16 @@ export default function MonthlyFileArchive({ period, onSelectPeriod }) {
                       {file.status === 'failed' && (
                         <span className="text-red-600 truncate max-w-[360px]" title={file.error}>{file.error || 'okunamadı'}</span>
                       )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-6 text-[11px] px-2 gap-1 ml-auto"
+                        disabled={openingId === file.id || !file.file_uri}
+                        onClick={() => openFile(file)}
+                      >
+                        {openingId === file.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <ExternalLink className="w-3 h-3" />}
+                        Aç
+                      </Button>
                     </div>
                   ))}
                 </div>

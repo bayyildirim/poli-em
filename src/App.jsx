@@ -35,6 +35,7 @@ import Feedback from './pages/Feedback';
 import ExtractionPatterns from './pages/ExtractionPatterns';
 import Finance from './pages/Finance';
 import CommissionReconciliation from './pages/CommissionReconciliation';
+import ReconciliationUpload from './pages/ReconciliationUpload';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, user } = useAuth();
@@ -86,6 +87,7 @@ const AuthenticatedApp = () => {
           <Route path="/extraction-patterns" element={<ExtractionPatterns />} />
           <Route path="/finance" element={<Finance />} />
           <Route path="/commission-reconciliation" element={<CommissionReconciliation />} />
+          <Route path="/reconciliation-upload" element={<ReconciliationUpload />} />
         </Route>
         <Route path="/quota-widget" element={<QuotaWidget />} />
         <Route path="*" element={<PageNotFound />} />

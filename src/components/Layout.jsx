@@ -77,6 +77,7 @@ const navItems = [
   // En altta
   { to: '/finance', label: 'Finans', icon: Wallet, roles: ['admin'] },
   { to: '/commission-reconciliation', label: 'Komisyon Mutabakatı', icon: Coins, roles: ['admin'] },
+  { to: '/reconciliation-upload', label: 'Mutabakat Dosya Yükleme', icon: Upload, roles: ['admin'] },
 ];
 
 export default function Layout() {

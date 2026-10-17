@@ -26,6 +26,9 @@ const PAGE_TITLES = {
   '/theme-settings': 'Tema Ayarları',
   '/feedback': 'Geri Bildirimler',
   '/extraction-patterns': 'Çıkarım Kalıpları',
+  '/finance': 'Finans',
+  '/commission-reconciliation': 'Komisyon Mutabakatı',
+  '/reconciliation-upload': 'Mutabakat Dosya Yükleme',
 };
 
 export default function GlobalHeader() {

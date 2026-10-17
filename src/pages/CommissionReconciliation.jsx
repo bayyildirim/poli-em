@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { currentPeriod, toAmount } from '@/lib/reconciliationUtils';
-import { Coins, FileSpreadsheet, Landmark, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import PeriodSelector from '@/components/reconciliation/PeriodSelector';
-import ImportCard from '@/components/reconciliation/ImportCard';
 import ReconciliationSummary from '@/components/reconciliation/ReconciliationSummary';
 import ReconciliationTable from '@/components/reconciliation/ReconciliationTable';
 import UnmatchedBankList from '@/components/reconciliation/UnmatchedBankList';
@@ -14,8 +13,6 @@ import MonthlyFileArchive from '@/components/reconciliation/MonthlyFileArchive';
 export default function CommissionReconciliation() {
   const queryClient = useQueryClient();
   const [period, setPeriod] = useState(currentPeriod());
-  const [busy, setBusy] = useState({ belge: false, program: false, banka: false });
-  const [results, setResults] = useState({ belge: '', program: '', banka: '' });
 
   const { data: companies = [] } = useQuery({
     queryKey: ['companies'],
@@ -94,94 +91,11 @@ export default function CommissionReconciliation() {
     toast.success(`${company.name} olarak eşleştirildi`);
   };
 
-  const timersRef = useRef([]);
-  useEffect(() => () => timersRef.current.forEach(clearTimeout), []);
-
-  // Dosyalar gizli alana yüklenir, çıkarım arka planda sunucuda sürer; sayfa beklemez.
-  const handleFiles = async (files, source) => {
-    setBusy(b => ({ ...b, [source]: true }));
-    try {
-      const uploaded = [];
-      for (const file of files) {
-        const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
-        uploaded.push({ file_uri, file_name: file.name });
-      }
-
-      const chunks = [];
-      for (let i = 0; i < uploaded.length; i += 10) chunks.push(uploaded.slice(i, i + 10));
-
-      let done = 0;
-      let totalInserted = 0;
-      setResults(r => ({ ...r, [source]: `${chunks.length} grup arka planda işleniyor...` }));
-
-      chunks.forEach(chunk => {
-        base44.functions.invoke('importReconciliationFiles', { source, period, files: chunk })
-          .then(response => {
-            const summary = response?.data || {};
-            totalInserted += Number(summary.inserted) || 0;
-            done += 1;
-            const failure = summary.errors?.length ? ` • okunamayan: ${String(summary.errors[0]).slice(0, 80)}` : '';
-            setResults(r => ({ ...r, [source]: `${done}/${chunks.length} grup işlendi, ${totalInserted} satır eklendi${failure}` }));
-            queryClient.invalidateQueries({ queryKey: [source === 'banka' ? 'bankTransactions' : 'commissionRecords', period] });
-            queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
-          })
-          .catch(error => {
-            done += 1;
-            setResults(r => ({ ...r, [source]: `Hata: ${error?.message || 'işlem başarısız'}` }));
-          });
-      });
-
-      // Arka plan işi sürerken tablo birkaç kez tazelenir
-      [20000, 60000, 120000].forEach(delay => {
-        timersRef.current.push(setTimeout(() => {
-          queryClient.invalidateQueries({ queryKey: ['commissionRecords', period] });
-          queryClient.invalidateQueries({ queryKey: ['bankTransactions', period] });
-          queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
-        }, delay));
-      });
-    } catch (error) {
-      setResults(r => ({ ...r, [source]: `Yükleme başarısız: ${error?.message || 'bilinmeyen hata'}` }));
-      toast.error('Dosya yüklenemedi');
-    } finally {
-      setBusy(b => ({ ...b, [source]: false }));
-    }
-  };
-
   const isLoading = loadingCommissions || loadingBank;
 
   return (
     <div className="p-4 md:p-6 space-y-4 md:space-y-6 w-full mx-auto">
       <PeriodSelector period={period} onChange={setPeriod} years={years} />
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <ImportCard
-          title="Şirket Komisyon Belgeleri"
-          description="Şirketlerin aylık komisyon gider belgeleri"
-          hint="Excel veya PDF"
-          icon={FileSpreadsheet}
-          busy={busy.belge}
-          onFiles={(files) => handleFiles(files, 'belge')}
-          result={results.belge}
-        />
-        <ImportCard
-          title="Program Üretim & Komisyonu"
-          description="Diğer programdan alınan aylık komisyon listesi"
-          hint="Excel veya PDF"
-          icon={Coins}
-          busy={busy.program}
-          onFiles={(files) => handleFiles(files, 'program')}
-          result={results.program}
-        />
-        <ImportCard
-          title="Banka Hesap Hareketleri"
-          description="Aylık banka hesap hareketleri"
-          hint="Excel veya PDF"
-          icon={Landmark}
-          busy={busy.banka}
-          onFiles={(files) => handleFiles(files, 'banka')}
-          result={results.banka}
-        />
-      </div>
 
       {isLoading ? (
         <div className="flex items-center justify-center h-40">

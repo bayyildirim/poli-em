@@ -49,7 +49,114 @@ export function matchCompanyByName(text, companies) {
   if (full) return full;
   for (const company of named) {
     const first = foldTr(company.name).split(/[^A-Z0-9]+/)[0] || '';
-    if (first.length >= 4 && up.includes(first)) return company;
+    if (first.length >= 3 && up.includes(first)) return company;
   }
   return null;
+}
+
+const GENERIC_FOLDER_WORDS = [
+  'KOMISYON', 'BELGE', 'BELGELER', 'BELGELERI', 'GIDER', 'AYLIK',
+  'MUTABAKAT', 'PROGRAM', 'BANKA', 'LISTE', 'LISTESI', 'EVRAK', 'DOSYA', 'AY',
+];
+
+// Yüklenen klasör yolundan dönem (YYYY-MM) ve şirket bilgisini çıkarır.
+export function parseFolderMetadata(folderPath, fileName, companies, fallbackPeriod) {
+  const rawPath = String(folderPath || '').replace(/\\/g, '/').trim();
+  const segments = rawPath.split('/').map(s => s.trim()).filter(Boolean);
+  const dirSegments = segments.length > 0 && segments[segments.length - 1] === fileName
+    ? segments.slice(0, -1)
+    : segments;
+
+  const fallbackYear = (String(fallbackPeriod || '').match(/^(\d{4})/) || [])[1]
+    || String(new Date().getFullYear());
+
+  let detectedYear = null;
+  let detectedMonth = null;
+
+  for (const seg of dirSegments) {
+    const ym = seg.match(/(20\d{2})[._\-\s/]+(0?[1-9]|1[0-2])\b/);
+    if (ym) {
+      detectedYear = ym[1];
+      detectedMonth = Number(ym[2]);
+      break;
+    }
+    const my = seg.match(/\b(0?[1-9]|1[0-2])[._\-\s/]+(20\d{2})/);
+    if (my) {
+      detectedMonth = Number(my[1]);
+      detectedYear = my[2];
+      break;
+    }
+  }
+
+  for (const seg of dirSegments) {
+    if (!detectedYear) {
+      const y = seg.match(/\b(20\d{2})\b/);
+      if (y) detectedYear = y[1];
+    }
+    if (!detectedMonth) {
+      const upSeg = foldTr(seg);
+      const mIdx = MONTHS.findIndex(m => upSeg.includes(foldTr(m)));
+      if (mIdx >= 0) {
+        detectedMonth = mIdx + 1;
+      } else {
+        const onlyNum = seg.match(/^(0?[1-9]|1[0-2])(?:\s*[._-]?\s*AY)?$/i);
+        if (onlyNum) detectedMonth = Number(onlyNum[1]);
+      }
+    }
+  }
+
+  const period = detectedMonth
+    ? `${detectedYear || fallbackYear}-${String(detectedMonth).padStart(2, '0')}`
+    : null;
+
+  let matchedCompany = null;
+  let folderCompanyName = null;
+
+  const reversedDirs = [...dirSegments].reverse();
+  for (const seg of reversedDirs) {
+    const found = matchCompanyByName(seg, companies);
+    if (found) {
+      matchedCompany = found;
+      break;
+    }
+  }
+
+  if (!matchedCompany) {
+    for (const seg of reversedDirs) {
+      let cleaned = seg;
+      MONTHS.forEach(m => {
+        const re = new RegExp(m, 'gi');
+        cleaned = cleaned.replace(re, ' ');
+        const foldedM = foldTr(m);
+        cleaned = cleaned.replace(new RegExp(foldedM, 'gi'), ' ');
+      });
+      cleaned = cleaned
+        .replace(/\b20\d{2}\b/g, ' ')
+        .replace(/\b(0?[1-9]|1[0-2])\b/g, ' ')
+        .replace(/[._\-/()+]+/g, ' ')
+        .trim();
+
+      const words = cleaned.split(/\s+/).filter(w => {
+        const fw = foldTr(w);
+        return fw.length >= 2 && !GENERIC_FOLDER_WORDS.includes(fw);
+      });
+
+      if (words.length > 0) {
+        const candidate = words.join(' ');
+        const found = matchCompanyByName(candidate, companies);
+        if (found) {
+          matchedCompany = found;
+        } else {
+          folderCompanyName = candidate;
+        }
+        break;
+      }
+    }
+  }
+
+  return {
+    period,
+    company_id: matchedCompany?.id || null,
+    company_name: matchedCompany?.name || folderCompanyName || null,
+  };
 }

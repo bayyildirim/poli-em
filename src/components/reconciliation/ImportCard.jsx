@@ -1,10 +1,21 @@
 import { useRef } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, Upload } from 'lucide-react';
+import { FolderUp, Loader2, Upload } from 'lucide-react';
+
+const ALLOWED_EXT = /\.(xlsx|xls|csv|pdf)$/i;
+
+function filterValidFiles(fileList) {
+  return Array.from(fileList || []).filter(file => {
+    const name = file?.name || '';
+    if (!name || name.startsWith('.') || name.startsWith('~$')) return false;
+    return ALLOWED_EXT.test(name);
+  });
+}
 
 export default function ImportCard({ title, description, hint, icon: Icon, busy, onFiles, result }) {
   const inputRef = useRef(null);
+  const folderInputRef = useRef(null);
 
   return (
     <Card className="border border-border shadow-sm">
@@ -20,28 +31,55 @@ export default function ImportCard({ title, description, hint, icon: Icon, busy,
         </div>
 
         <input
+          ref={folderInputRef}
+          type="file"
+          webkitdirectory=""
+          directory=""
+          multiple
+          className="hidden"
+          onChange={(event) => {
+            const files = filterValidFiles(event.target.files);
+            event.target.value = '';
+            if (files.length > 0) onFiles(files);
+          }}
+        />
+
+        <input
           ref={inputRef}
           type="file"
           multiple
           accept=".xlsx,.xls,.csv,.pdf"
           className="hidden"
           onChange={(event) => {
-            const files = Array.from(event.target.files || []);
+            const files = filterValidFiles(event.target.files);
             event.target.value = '';
             if (files.length > 0) onFiles(files);
           }}
         />
 
-        <Button
-          variant="outline"
-          size="sm"
-          className="w-full gap-2"
-          disabled={busy}
-          onClick={() => inputRef.current?.click()}
-        >
-          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-          {busy ? 'Dosya okunuyor...' : 'Excel / PDF Yükle'}
-        </Button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <Button
+            variant="default"
+            size="sm"
+            className="w-full gap-2"
+            disabled={busy}
+            onClick={() => folderInputRef.current?.click()}
+          >
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderUp className="w-4 h-4" />}
+            {busy ? 'Okunuyor...' : 'Klasör Yükle (Şirket / Ay)'}
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full gap-2"
+            disabled={busy}
+            onClick={() => inputRef.current?.click()}
+          >
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+            {busy ? 'Okunuyor...' : 'Tekil Dosya Yükle'}
+          </Button>
+        </div>
 
         <p className="text-xs text-muted-foreground min-h-[16px]">{result || hint}</p>
       </CardContent>

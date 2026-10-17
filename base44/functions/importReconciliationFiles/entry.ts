@@ -1,5 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 
+const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+
+const GENERIC_FOLDER_WORDS = [
+  'KOMISYON', 'BELGE', 'BELGELER', 'BELGELERI', 'GIDER', 'AYLIK',
+  'MUTABAKAT', 'PROGRAM', 'BANKA', 'LISTE', 'LISTESI', 'EVRAK', 'DOSYA', 'AY',
+];
+
 const COMMISSION_SCHEMA = {
   type: 'object',
   properties: {
@@ -57,6 +64,9 @@ function toPeriod(raw) {
   if (full) return `${full[3]}-${String(full[2]).padStart(2, '0')}`;
   const monthYear = text.match(/(\d{1,2})[./-](\d{4})/);
   if (monthYear) return `${monthYear[2]}-${String(monthYear[1]).padStart(2, '0')}`;
+  const year = text.match(/20\d{2}/);
+  const monthIndex = MONTHS.findIndex(m => foldTr(text).includes(foldTr(m)));
+  if (year && monthIndex >= 0) return `${year[0]}-${String(monthIndex + 1).padStart(2, '0')}`;
   return null;
 }
 
@@ -76,9 +86,109 @@ function matchCompanyByName(text, companies) {
   if (full) return full;
   for (const company of named) {
     const first = foldTr(company.name).split(/[^A-Z0-9]+/)[0] || '';
-    if (first.length >= 4 && up.includes(first)) return company;
+    if (first.length >= 3 && up.includes(first)) return company;
   }
   return null;
+}
+
+function parseFolderMetadata(folderPath, fileName, companies, fallbackPeriod) {
+  const rawPath = String(folderPath || '').replace(/\\/g, '/').trim();
+  const segments = rawPath.split('/').map(s => s.trim()).filter(Boolean);
+  const dirSegments = segments.length > 0 && segments[segments.length - 1] === fileName
+    ? segments.slice(0, -1)
+    : segments;
+
+  const fallbackYear = (String(fallbackPeriod || '').match(/^(\d{4})/) || [])[1]
+    || String(new Date().getFullYear());
+
+  let detectedYear = null;
+  let detectedMonth = null;
+
+  for (const seg of dirSegments) {
+    const ym = seg.match(/(20\d{2})[._\-\s/]+(0?[1-9]|1[0-2])\b/);
+    if (ym) {
+      detectedYear = ym[1];
+      detectedMonth = Number(ym[2]);
+      break;
+    }
+    const my = seg.match(/\b(0?[1-9]|1[0-2])[._\-\s/]+(20\d{2})/);
+    if (my) {
+      detectedMonth = Number(my[1]);
+      detectedYear = my[2];
+      break;
+    }
+  }
+
+  for (const seg of dirSegments) {
+    if (!detectedYear) {
+      const y = seg.match(/\b(20\d{2})\b/);
+      if (y) detectedYear = y[1];
+    }
+    if (!detectedMonth) {
+      const upSeg = foldTr(seg);
+      const mIdx = MONTHS.findIndex(m => upSeg.includes(foldTr(m)));
+      if (mIdx >= 0) {
+        detectedMonth = mIdx + 1;
+      } else {
+        const onlyNum = seg.match(/^(0?[1-9]|1[0-2])(?:\s*[._-]?\s*AY)?$/i);
+        if (onlyNum) detectedMonth = Number(onlyNum[1]);
+      }
+    }
+  }
+
+  const period = detectedMonth
+    ? `${detectedYear || fallbackYear}-${String(detectedMonth).padStart(2, '0')}`
+    : null;
+
+  let matchedCompany = null;
+  let folderCompanyName = null;
+
+  const reversedDirs = [...dirSegments].reverse();
+  for (const seg of reversedDirs) {
+    const found = matchCompanyByName(seg, companies);
+    if (found) {
+      matchedCompany = found;
+      break;
+    }
+  }
+
+  if (!matchedCompany) {
+    for (const seg of reversedDirs) {
+      let cleaned = seg;
+      MONTHS.forEach(m => {
+        cleaned = cleaned.replace(new RegExp(m, 'gi'), ' ');
+        cleaned = cleaned.replace(new RegExp(foldTr(m), 'gi'), ' ');
+      });
+      cleaned = cleaned
+        .replace(/\b20\d{2}\b/g, ' ')
+        .replace(/\b(0?[1-9]|1[0-2])\b/g, ' ')
+        .replace(/[._\-/()+]+/g, ' ')
+        .trim();
+
+      const words = cleaned.split(/\s+/).filter(w => {
+        const fw = foldTr(w);
+        return fw.length >= 2 && !GENERIC_FOLDER_WORDS.includes(fw);
+      });
+
+      if (words.length > 0) {
+        const candidate = words.join(' ');
+        const found = matchCompanyByName(candidate, companies);
+        if (found) {
+          matchedCompany = found;
+        } else {
+          folderCompanyName = candidate;
+        }
+        break;
+      }
+    }
+  }
+
+  return {
+    period,
+    company: matchedCompany,
+    company_id: matchedCompany?.id || null,
+    company_name: matchedCompany?.name || folderCompanyName || null,
+  };
 }
 
 Deno.serve(async (req) => {
@@ -89,9 +199,9 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     const source = ['belge', 'program', 'banka'].includes(body.source) ? body.source : 'belge';
-    const period = String(body.period || '');
+    const fallbackPeriod = String(body.period || '');
     const files = (Array.isArray(body.files) ? body.files : []).slice(0, 10);
-    if (!period || files.length === 0) return Response.json({ error: 'Eksik parametre' }, { status: 400 });
+    if (!fallbackPeriod || files.length === 0) return Response.json({ error: 'Eksik parametre' }, { status: 400 });
 
     const companies = await base44.entities.Company.list();
     const jsonSchema = source === 'banka' ? BANK_SCHEMA : COMMISSION_SCHEMA;
@@ -102,6 +212,11 @@ Deno.serve(async (req) => {
       const fileUri = String(file?.file_uri || '');
       if (!fileUri) continue;
       const fileName = String(file?.file_name || '');
+      const folderPath = String(file?.folder_path || '');
+      const folderMeta = parseFolderMetadata(folderPath, fileName, companies, fallbackPeriod);
+      const filePeriod = folderMeta.period || file?.folder_period || fallbackPeriod;
+      const folderCompany = folderMeta.company || matchCompanyByName(file?.folder_company_name || '', companies);
+      const folderCompanyName = folderCompany?.name || folderMeta.company_name || file?.folder_company_name || null;
 
       try {
         const signed = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri, expires_in: 900 });
@@ -121,15 +236,16 @@ Deno.serve(async (req) => {
         if (source === 'banka') {
           const payload = rows.map(row => {
             const isoDate = toIsoDate(row.date);
-            const company = matchCompanyByName(row.description, companies);
+            const company = folderCompany || matchCompanyByName(row.description, companies);
+            const rowPeriod = folderMeta.period || (isoDate ? isoDate.slice(0, 7) : filePeriod);
             return {
-              period: isoDate ? isoDate.slice(0, 7) : period,
+              period: rowPeriod,
               transaction_date: isoDate,
               description: String(row.description || '').trim() || null,
               amount: toAmount(row.amount),
               company_id: company?.id || null,
-              company_name: company?.name || null,
-              matched: Boolean(company),
+              company_name: company?.name || folderCompanyName || null,
+              matched: Boolean(company || folderCompanyName),
               file_name: fileName,
             };
           }).filter(row => row.amount !== 0);
@@ -141,8 +257,10 @@ Deno.serve(async (req) => {
           fileTotal = payload.reduce((sum, row) => sum + row.amount, 0);
 
           await base44.entities.ReconciliationFile.create({
-            period,
+            period: filePeriod,
             source,
+            company_id: folderCompany?.id || null,
+            company_name: folderCompanyName,
             file_name: fileName,
             file_uri: fileUri,
             row_count: fileRows,
@@ -171,7 +289,12 @@ Deno.serve(async (req) => {
             const rawCompanyName = String(row.company_name || '').trim();
             const isOwnAgency = foldTr(rawCompanyName).includes('TSY SIGORTA');
             const cleanCompanyName = isOwnAgency ? '' : rawCompanyName;
-            const company = matchCompanyByName(cleanCompanyName, companies) || matchCompanyByName(fileName, companies);
+            const company = folderCompany
+              || matchCompanyByName(cleanCompanyName, companies)
+              || matchCompanyByName(fileName, companies);
+            const resolvedCompanyName = company?.name || folderCompanyName || cleanCompanyName || 'Tanımsız';
+            const resolvedPeriod = folderMeta.period || toPeriod(row.period) || filePeriod;
+
             const commission = toAmount(row.commission_amount ?? row.amount);
             const istihsal = toAmount(row.istihsal ?? row.production);
             const iptal = toAmount(row.iptal ?? row.cancellation);
@@ -179,10 +302,10 @@ Deno.serve(async (req) => {
             const useNetFromIstihsal = (istihsal > 0 || iptal > 0) && (commission === 0 || (iptal > 0 && Math.abs(commission - istihsal) < 0.01));
             const finalAmount = useNetFromIstihsal ? netProduction : (commission !== 0 ? commission : netProduction);
             return {
-              period: toPeriod(row.period) || period,
+              period: resolvedPeriod,
               source,
               company_id: company?.id || null,
-              company_name: company?.name || cleanCompanyName || 'Tanımsız',
+              company_name: resolvedCompanyName,
               brans: row.brans ? String(row.brans).trim() : null,
               sube_kodu: row.sube ? String(row.sube).trim() : null,
               kaynak_kodu: row.kaynak ? String(row.kaynak).trim() : null,
@@ -208,10 +331,10 @@ Deno.serve(async (req) => {
           const firstCompany = payload.find(r => r.company_id);
 
           await base44.entities.ReconciliationFile.create({
-            period,
+            period: filePeriod,
             source,
-            company_id: firstCompany?.company_id || null,
-            company_name: firstCompany?.company_name || payload[0]?.company_name || null,
+            company_id: folderCompany?.id || firstCompany?.company_id || null,
+            company_name: folderCompanyName || firstCompany?.company_name || payload[0]?.company_name || null,
             file_name: fileName,
             file_uri: fileUri,
             row_count: fileRows,
@@ -238,8 +361,10 @@ Deno.serve(async (req) => {
       } catch (error) {
         errors.push(`${fileName}: ${error.message}`);
         await base44.entities.ReconciliationFile.create({
-          period,
+          period: filePeriod,
           source,
+          company_id: folderCompany?.id || null,
+          company_name: folderCompanyName,
           file_name: fileName,
           file_uri: fileUri,
           row_count: 0,

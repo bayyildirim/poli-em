@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { currentPeriod, MONTHS, periodLabel } from '@/lib/reconciliationUtils';
+import { currentPeriod, MONTHS, parseFolderMetadata, periodLabel } from '@/lib/reconciliationUtils';
 import { ArrowRight, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -29,20 +29,38 @@ export default function SingleSourceUploadPage({ source, title, description, ico
     setBusy(true);
     try {
       const uploaded = [];
+      let firstDetectedPeriod = null;
+
       for (const file of files) {
+        const folderPath = file.webkitRelativePath || file.relativePath || '';
+        const meta = parseFolderMetadata(folderPath, file.name, [], period);
+        if (meta.period && !firstDetectedPeriod) {
+          firstDetectedPeriod = meta.period;
+        }
         const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
-        uploaded.push({ file_uri, file_name: file.name });
+        uploaded.push({
+          file_uri,
+          file_name: file.name,
+          folder_path: folderPath,
+          folder_period: meta.period || null,
+          folder_company_name: meta.company_name || null,
+        });
       }
+
+      if (firstDetectedPeriod && firstDetectedPeriod !== period) {
+        setPeriod(firstDetectedPeriod);
+      }
+      const effectivePeriod = firstDetectedPeriod || period;
 
       const chunks = [];
       for (let i = 0; i < uploaded.length; i += 10) chunks.push(uploaded.slice(i, i + 10));
 
       let done = 0;
       let totalInserted = 0;
-      setResult(`${chunks.length} grup arka planda işleniyor...`);
+      setResult(`${uploaded.length} dosya (${chunks.length} grup) arka planda işleniyor...`);
 
       chunks.forEach(chunk => {
-        base44.functions.invoke('importReconciliationFiles', { source, period, files: chunk })
+        base44.functions.invoke('importReconciliationFiles', { source, period: effectivePeriod, files: chunk })
           .then(response => {
             const summary = response?.data || {};
             totalInserted += Number(summary.inserted) || 0;
@@ -122,7 +140,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
         <ImportCard
           title={title}
           description={description}
-          hint="Excel veya PDF"
+          hint="Klasör seçtiğinizde şirket ve ay bilgisi klasör adından otomatik alınır"
           icon={icon}
           busy={busy}
           onFiles={handleFiles}

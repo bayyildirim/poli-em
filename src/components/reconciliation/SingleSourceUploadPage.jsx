@@ -137,23 +137,10 @@ export default function SingleSourceUploadPage({ source, title, description, ico
         <div>
           <h1 className="text-xl md:text-2xl font-bold text-foreground">{title}</h1>
           <p className="text-xs md:text-sm text-muted-foreground">{description}</p>
-          <p className="text-xs font-semibold text-primary mt-0.5">Seçili dönem: {periodLabel(period)}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Calendar className="w-4 h-4 text-muted-foreground" />
-          <Select value={month} onValueChange={(m) => setPeriod(`${year}-${m}`)}>
-            <SelectTrigger className="w-32 bg-card">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {MONTHS.map((label, idx) => {
-                const value = String(idx + 1).padStart(2, '0');
-                return <SelectItem key={value} value={value}>{label}</SelectItem>;
-              })}
-            </SelectContent>
-          </Select>
-
           <Select value={year} onValueChange={(y) => setPeriod(`${y}-${month}`)}>
             <SelectTrigger className="w-24 bg-card">
               <SelectValue />
@@ -176,7 +163,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
         <ImportCard
           title={title}
           description={description}
-          hint="Klasör seçtiğinizde şirket ve ay bilgisi klasör adından otomatik alınır"
+          hint="Klasör veya dosya seçtiğinizde şirket ve ay bilgisi belgeden/klasörden otomatik alınır"
           icon={icon}
           busy={busy}
           progress={progress}
@@ -185,7 +172,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
         />
       </div>
 
-      <MonthlyFileArchive period={period} onSelectPeriod={setPeriod} source={source} />
+      <MonthlyFileArchive selectedYear={year} source={source} />
     </div>
   );
 }

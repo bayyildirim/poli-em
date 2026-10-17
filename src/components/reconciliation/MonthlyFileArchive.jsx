@@ -2,17 +2,17 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { Archive, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Loader2, Table2, Trash2 } from 'lucide-react';
+import { Archive, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Loader2, Table2, Trash2, XCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { periodLabel } from '@/lib/reconciliationUtils';
+import { MONTHS, periodLabel } from '@/lib/reconciliationUtils';
 import UploadedDocumentTable from '@/components/reconciliation/UploadedDocumentTable';
 
 const SOURCE_LABELS = { belge: 'Komisyon Belgesi', program: 'Program', banka: 'Banka' };
 
 const formatTL = (value) => `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0)} ₺`;
 
-export default function MonthlyFileArchive({ period, onSelectPeriod, source }) {
+export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYear, source }) {
   const queryClient = useQueryClient();
   const [openingId, setOpeningId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
@@ -44,24 +44,50 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, source }) {
     queryFn: () => base44.entities.Company.list(),
   });
 
+  const activeYear = selectedYear || (period ? String(period).slice(0, 4) : String(new Date().getFullYear()));
+
   const months = useMemo(() => {
     const map = new Map();
-    const filtered = source ? files.filter(f => f.source === source) : files;
+    const filtered = (source ? files.filter(f => f.source === source) : files)
+      .filter(f => !selectedYear || String(f.period || '').startsWith(`${selectedYear}-`));
     filtered.forEach(file => {
       const key = file.period || 'Tanımsız';
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(file);
     });
 
-    return [...map.entries()].map(([key, list]) => ({
-      period: key,
-      label: periodLabel(key),
-      files: list,
-      rows: list.reduce((sum, f) => sum + (f.row_count || 0), 0),
-      amount: list.reduce((sum, f) => sum + (f.total_amount || 0), 0),
-      failed: list.filter(f => f.status === 'failed').length,
-    }));
-  }, [files, source]);
+    return [...map.entries()]
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([key, list]) => ({
+        period: key,
+        label: periodLabel(key),
+        files: list,
+        rows: list.reduce((sum, f) => sum + (f.row_count || 0), 0),
+        amount: list.reduce((sum, f) => sum + (f.total_amount || 0), 0),
+        failed: list.filter(f => f.status === 'failed').length,
+      }));
+  }, [files, source, selectedYear]);
+
+  const yearMonthStatus = useMemo(() => {
+    const uploadedSet = new Set(
+      (source ? files.filter(f => f.source === source) : files)
+        .filter(f => f.status !== 'failed' && String(f.period || '').startsWith(`${activeYear}-`))
+        .map(f => f.period)
+    );
+    return MONTHS.map((label, idx) => {
+      const mPeriod = `${activeYear}-${String(idx + 1).padStart(2, '0')}`;
+      return {
+        period: mPeriod,
+        label,
+        hasData: uploadedSet.has(mPeriod),
+      };
+    });
+  }, [files, source, activeYear]);
+
+  const missingMonths = useMemo(
+    () => yearMonthStatus.filter(m => !m.hasData),
+    [yearMonthStatus]
+  );
 
   const openFile = async (file) => {
     if (!file.file_uri) {
@@ -155,7 +181,47 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, source }) {
           Yüklenen belgeler ve içlerinden çıkarılan tüm tablo satırları ait oldukları ayın altında listelenir
         </p>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <div className="rounded-lg border border-border bg-background/70 p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              {activeYear} Yılı Ay Durumu ({12 - missingMonths.length}/12 Ay Yüklü)
+            </span>
+            {missingMonths.length > 0 ? (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Eksik Aylar ({missingMonths.length}): {missingMonths.map(m => m.label).join(', ')}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Tüm aylar yüklendi
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-12 gap-1.5">
+            {yearMonthStatus.map(m => (
+              <div
+                key={m.period}
+                className={`flex items-center justify-center gap-1 px-2 py-1.5 rounded border text-xs font-semibold ${
+                  m.hasData
+                    ? 'bg-emerald-50/80 border-emerald-300 text-emerald-700'
+                    : 'bg-red-50/70 border-red-200 text-red-600'
+                }`}
+                title={m.hasData ? `${m.label} ${activeYear}: Belge yüklü` : `${m.label} ${activeYear}: Belge yüklenmemiş`}
+              >
+                {m.hasData ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <XCircle className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                )}
+                <span className="truncate">{m.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {isLoading ? (
           <div className="flex items-center justify-center h-24">
             <Loader2 className="w-6 h-6 animate-spin text-primary" />
@@ -167,7 +233,7 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, source }) {
             {months.map(month => (
               <div
                 key={month.period}
-                className={`rounded-lg border p-3 ${month.period === period ? 'border-primary bg-primary/5' : 'border-border bg-card/60'}`}
+                className="rounded-lg border border-border bg-card/60 p-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-baseline gap-2">

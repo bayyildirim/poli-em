@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import BranchDailyMonthlyTracker from '@/components/dashboard/BranchDailyMonthlyTracker';
 import RecentPolicies from '@/components/dashboard/RecentPolicies';
 import ProductionSummaryCards from '@/components/dashboard/ProductionSummaryCards';
+import DailyProductionCard from '@/components/dashboard/DailyProductionCard';
 import DashboardHeroControls from '@/components/dashboard/DashboardHeroControls';
 import DashboardHeroStats from '@/components/dashboard/DashboardHeroStats';
 import WatcherStatusCard from '@/components/dashboard/WatcherStatusCard';
@@ -645,6 +646,18 @@ export default function Dashboard() {
         onReset={() => { setFilterYear('all'); setFilterMonth('all'); if (!branchLocked) setSelectedBranch('all'); }}
       />
 
+      {/* Günlük Üretim + Branş Bazlı Döküm */}
+      {showTotals && (
+        <DailyProductionCard
+          records={records}
+          getPrimTRY={getPrimTRY}
+          formatPrim={formatPrim}
+          mask={mask}
+          loading={loading}
+          getMainTypeName={getDashboardTypeName}
+        />
+      )}
+
        {/* Açıklamalar Kontrol Modali */}
        <Dialog open={!!descriptionStats} onOpenChange={() => setDescriptionStats(null)}>
          <DialogContent className="max-w-2xl">
@@ -1064,7 +1077,6 @@ export default function Dashboard() {
           formatPrim={formatPrim}
           mask={mask}
           loading={loading}
-          getMainTypeName={getDashboardTypeName}
         />
       )}
 

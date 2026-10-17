@@ -3,9 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { FileText, TrendingUp, Loader2 } from 'lucide-react';
 import { getRecordDateObj } from '@/lib/utils';
-import MainTypeBreakdownList from '@/components/dashboard/MainTypeBreakdownList';
 
-export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim, mask, loading, getMainTypeName }) {
+export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim, mask, loading }) {
   const navigate = useNavigate();
   // İstanbul timezone'una göre bugünün tarihini al
   const getIstanbulDateParts = (date) => {
@@ -15,7 +14,6 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
   };
 
   const istanbulToday = getIstanbulDateParts(new Date());
-  const todayStr = istanbulToday.str;
   const currentMonth = istanbulToday.month;
   const currentYear = istanbulToday.year;
 
@@ -30,39 +28,22 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
   };
 
   const stats = useMemo(() => {
-    const daily = { total: 0, prim: 0, byType: {} };
     const monthly = { total: 0, prim: 0 };
     const yearly = { total: 0, prim: 0 };
 
-    console.log('[ProductionSummary] todayStr:', todayStr, 'currentMonth:', currentMonth, 'currentYear:', currentYear, 'totalRecords:', records.length);
-
     records.forEach(r => {
       const d = getRecordDateStr(r);
-      if (!d) return;
+      if (!d || d.year !== currentYear) return;
 
-      const isToday = d.str === todayStr;
-      const isMonth = d.year === currentYear && d.month === currentMonth;
-      const isYear = d.year === currentYear;
       const prim = r.extraction_status === 'completed' ? getPrimTRY(r) : 0;
 
-      if (isToday) {
-        daily.total++;
-        daily.prim += prim;
-        const typeName = getMainTypeName?.(r.policy_type_name) || r.policy_type_name || 'Tanımsız';
-        if (!daily.byType[typeName]) daily.byType[typeName] = { name: typeName, count: 0, prim: 0 };
-        daily.byType[typeName].count += 1;
-        daily.byType[typeName].prim += prim;
-      }
-      if (isMonth) { monthly.total++; monthly.prim += prim; }
-      if (isYear) { yearly.total++; yearly.prim += prim; }
+      if (d.month === currentMonth) { monthly.total++; monthly.prim += prim; }
+      yearly.total++;
+      yearly.prim += prim;
     });
 
-    console.log('[ProductionSummary] daily:', daily.total, 'monthly:', monthly.total, 'yearly:', yearly.total);
-
-    daily.typeList = Object.values(daily.byType).sort((a, b) => b.prim - a.prim);
-
-    return { daily, monthly, yearly };
-  }, [records, todayStr, currentMonth, currentYear, getMainTypeName]);
+    return { monthly, yearly };
+  }, [records, currentMonth, currentYear]);
 
   const getTodayStr = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
 
@@ -83,7 +64,6 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
   };
 
   const periods = [
-    { label: 'Günlük Üretim', data: stats.daily, period: 'daily' },
     { label: 'Aylık Üretim', data: stats.monthly, period: 'monthly' },
     { label: 'Yıllık Üretim', data: stats.yearly, period: 'yearly' },
   ];
@@ -132,9 +112,6 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
               </CardContent>
             </Card>
           </div>
-          {period === 'daily' && (
-            <MainTypeBreakdownList items={data.typeList} formatPrim={formatPrim} mask={mask} />
-          )}
         </div>
       ))}
     </div>

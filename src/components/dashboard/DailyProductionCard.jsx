@@ -85,7 +85,7 @@ export default function DailyProductionCard({ records, getPrimTRY, formatPrim, m
         </div>
 
         {stats.types.length > 0 && (
-          <div className="pt-3 border-t border-border">
+          <div className="rounded-xl border border-border bg-muted/40 p-3 sm:p-4">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Branş Bazlı</p>
             <div>
               {stats.types.map(t => (

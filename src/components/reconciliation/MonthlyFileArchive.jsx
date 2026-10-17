@@ -5,6 +5,7 @@ import { base44 } from '@/api/base44Client';
 import { Archive, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Loader2, Table2, Trash2, XCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { MONTHS, periodLabel } from '@/lib/reconciliationUtils';
 import UploadedDocumentTable from '@/components/reconciliation/UploadedDocumentTable';
 
@@ -46,9 +47,16 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
 
   const activeYear = selectedYear || (period ? String(period).slice(0, 4) : String(new Date().getFullYear()));
 
+  const [companyFilter, setCompanyFilter] = useState('all');
+  const companyOptions = useMemo(() => [...new Set(
+    (source ? files.filter(f => f.source === source) : files).map(f => f.company_name).filter(Boolean)
+  )].sort((a, b) => a.localeCompare(b, 'tr')), [files, source]);
+  const matchCompany = (f) => companyFilter === 'all' || f.company_name === companyFilter;
+
   const months = useMemo(() => {
     const map = new Map();
     const filtered = (source ? files.filter(f => f.source === source) : files)
+      .filter(matchCompany)
       .filter(f => !selectedYear || String(f.period || '').startsWith(`${selectedYear}-`));
     filtered.forEach(file => {
       const key = file.period || 'Tanımsız';
@@ -66,12 +74,12 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
         amount: list.reduce((sum, f) => sum + (f.total_amount || 0), 0),
         failed: list.filter(f => f.status === 'failed').length,
       }));
-  }, [files, source, selectedYear]);
+  }, [files, source, selectedYear, companyFilter]);
 
   const yearMonthStatus = useMemo(() => {
     const uploadedSet = new Set(
       (source ? files.filter(f => f.source === source) : files)
-        .filter(f => f.status !== 'failed' && String(f.period || '').startsWith(`${activeYear}-`))
+        .filter(f => matchCompany(f) && f.status !== 'failed' && String(f.period || '').startsWith(`${activeYear}-`))
         .map(f => f.period)
     );
     return MONTHS.map((label, idx) => {
@@ -82,7 +90,7 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
         hasData: uploadedSet.has(mPeriod),
       };
     });
-  }, [files, source, activeYear]);
+  }, [files, source, activeYear, companyFilter]);
 
   const missingMonths = useMemo(
     () => yearMonthStatus.filter(m => !m.hasData),
@@ -182,6 +190,18 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-muted-foreground">Şirket:</span>
+          <Select value={companyFilter} onValueChange={setCompanyFilter}>
+            <SelectTrigger className="w-56 h-8 bg-card text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Şirketler</SelectItem>
+              {companyOptions.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
         <div className="rounded-lg border border-border bg-background/70 p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">

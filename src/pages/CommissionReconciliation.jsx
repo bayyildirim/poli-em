@@ -21,7 +21,6 @@ const COMMISSION_SCHEMA = {
         properties: {
           company_name: { type: 'string', description: 'Sigorta şirketinin adı' },
           commission_amount: { type: 'number', description: 'O şirket için aylık komisyon tutarı (TL)' },
-          production_amount: { type: 'number', description: 'O şirket için aylık üretim / brüt prim tutarı (TL); varsa' },
           period: { type: 'string', description: 'Belgenin dönemi (YYYY-MM)' },
           note: { type: 'string', description: 'Belgedeki açıklama' },
         },
@@ -78,7 +77,7 @@ export default function CommissionReconciliation() {
     const map = new Map();
     const ensure = (name, companyId) => {
       const key = name || 'Tanımsız';
-      if (!map.has(key)) map.set(key, { name: key, companyId: companyId || null, uretim: 0, belge: 0, program: 0, banka: 0 });
+      if (!map.has(key)) map.set(key, { name: key, companyId: companyId || null, belge: 0, program: 0, banka: 0 });
       const row = map.get(key);
       if (!row.companyId && companyId) row.companyId = companyId;
       return row;
@@ -88,7 +87,6 @@ export default function CommissionReconciliation() {
       const row = ensure(c.company_name, c.company_id);
       if (c.source === 'program') {
         row.program += toAmount(c.amount);
-        row.uretim += toAmount(c.production_amount);
       } else {
         row.belge += toAmount(c.amount);
       }
@@ -101,7 +99,6 @@ export default function CommissionReconciliation() {
   }, [commissionRecords, bankTransactions]);
 
   const totals = useMemo(() => ({
-    uretim: rows.reduce((sum, r) => sum + r.uretim, 0),
     belge: rows.reduce((sum, r) => sum + r.belge, 0),
     program: rows.reduce((sum, r) => sum + r.program, 0),
     banka: rows.reduce((sum, r) => sum + r.banka, 0),
@@ -140,11 +137,10 @@ export default function CommissionReconciliation() {
             company_id: company?.id || null,
             company_name: company?.name || String(row.company_name || '').trim() || 'Tanımsız',
             amount: toAmount(row.commission_amount ?? row.amount),
-            production_amount: source === 'program' ? toAmount(row.production_amount) : null,
             note: row.note || null,
             file_name: file.name,
           };
-        }).filter(row => row.amount !== 0 || row.production_amount);
+        }).filter(row => row.amount !== 0);
 
         if (payload.length > 0) inserted += (await base44.entities.CommissionRecord.bulkCreate(payload)).length;
       }
@@ -211,7 +207,7 @@ export default function CommissionReconciliation() {
         />
         <ImportCard
           title="Program Üretim & Komisyonu"
-          description="Diğer programdan alınan aylık üretim (prim) ve komisyon listesi"
+          description="Diğer programdan alınan aylık komisyon listesi"
           hint="Excel veya PDF"
           icon={Coins}
           busy={busy.program}

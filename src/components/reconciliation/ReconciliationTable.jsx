@@ -21,11 +21,10 @@ export default function ReconciliationTable({ rows, totals, formatTL }) {
           <p className="text-sm text-muted-foreground py-6 text-center">Bu dönem için veri yok. Yukarıdan dosya yükleyin.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-sm">
+            <table className="w-full min-w-[760px] text-sm">
               <thead>
                 <tr className="text-xs uppercase text-muted-foreground">
                   <th className="text-left px-2 py-2">Şirket</th>
-                  <th className="text-right px-2 py-2">Program Üretimi (Prim)</th>
                   <th className="text-right px-2 py-2">Belge Komisyonu</th>
                   <th className="text-right px-2 py-2">Program Komisyonu</th>
                   <th className="text-right px-2 py-2">Banka Tahsilatı</th>
@@ -41,7 +40,6 @@ export default function ReconciliationTable({ rows, totals, formatTL }) {
                   return (
                     <tr key={row.name}>
                       <td className="px-2 py-2 font-semibold text-foreground">{row.name}</td>
-                      <td className="px-2 py-2 text-right tabular-nums">{formatTL(row.uretim)}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{formatTL(row.belge)}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{formatTL(row.program)}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{formatTL(row.banka)}</td>
@@ -60,7 +58,6 @@ export default function ReconciliationTable({ rows, totals, formatTL }) {
               <tfoot>
                 <tr className="font-bold text-foreground">
                   <td className="px-2 py-2">TOPLAM</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.uretim)}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.belge)}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.program)}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.banka)}</td>

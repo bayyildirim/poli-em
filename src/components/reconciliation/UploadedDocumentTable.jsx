@@ -1,4 +1,5 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import MobileDocumentRows from '@/components/reconciliation/MobileDocumentRows';
 
 const formatTL = (value) =>
   `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0)} ₺`;
@@ -84,7 +85,8 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
         )}
       </div>
 
-      <div className="overflow-x-auto -mx-2 sm:mx-0">
+      <MobileDocumentRows rows={rows} isBank={isBank} isProgram={isProgram} totalIptal={totalIptal} totalIstihsal={totalIstihsal} totalNet={totalNet} />
+      <div className="hidden sm:block overflow-x-auto">
         {isBank ? (
           <table className="w-full min-w-[640px] text-xs">
             <thead>

@@ -4,7 +4,9 @@ const COMMISSION_SCHEMA = {
   type: 'object',
   properties: {
     company_name: { type: 'string', description: 'Sigorta şirketinin adı' },
-    commission_amount: { type: 'string', description: 'O şirket için aylık komisyon tutarı (TL); belgedeki yazımıyla, örn: 1.250,50' },
+    commission_amount: { type: 'string', description: 'Belgede ayrıca verilen aylık TOPLAM komisyon tutarı (TL). Belgede komisyon sütunu/toplamı yoksa boş bırak. Belgedeki yazımıyla, örn: 1.250,50' },
+    istihsal: { type: 'string', description: 'İstihsal/üretim tutarı (TL). Sütun başlığı "İstihsal", "Üretim" veya "Prim" olabilir. Belgedeki yazımıyla, örn: 18.790,63. Yoksa boş bırak' },
+    iptal: { type: 'string', description: 'İptal tutarı (TL). Sütun başlığı "İptal" olabilir. Belgedeki yazımıyla, örn: 6.415,78. Yoksa boş bırak' },
     period: { type: 'string', description: 'Belgenin dönemi (YYYY-MM)' },
     note: { type: 'string', description: 'Belgedeki açıklama' },
   },
@@ -133,12 +135,17 @@ Deno.serve(async (req) => {
         } else {
           const payload = rows.map(row => {
             const company = matchCompanyByName(row.company_name, companies);
+            // Belgede toplam komisyon verilmiyorsa istihsalden iptaller düşülür
+            const commission = toAmount(row.commission_amount ?? row.amount);
+            const istihsal = toAmount(row.istihsal ?? row.production);
+            const iptal = toAmount(row.iptal ?? row.cancellation);
+            const netProduction = istihsal - iptal;
             return {
               period: toPeriod(row.period) || period,
               source,
               company_id: company?.id || null,
               company_name: company?.name || String(row.company_name || '').trim() || 'Tanımsız',
-              amount: toAmount(row.commission_amount ?? row.amount),
+              amount: commission !== 0 ? commission : netProduction,
               note: row.note || null,
               file_name: fileName,
             };

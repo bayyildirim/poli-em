@@ -1,53 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { currentPeriod, matchCompanyByName, toAmount, toIsoDate, toPeriod } from '@/lib/reconciliationUtils';
+import { currentPeriod, toAmount } from '@/lib/reconciliationUtils';
 import { Coins, FileSpreadsheet, Landmark, Loader2 } from 'lucide-react';
 import PeriodSelector from '@/components/reconciliation/PeriodSelector';
 import ImportCard from '@/components/reconciliation/ImportCard';
 import ReconciliationSummary from '@/components/reconciliation/ReconciliationSummary';
 import ReconciliationTable from '@/components/reconciliation/ReconciliationTable';
 import UnmatchedBankList from '@/components/reconciliation/UnmatchedBankList';
-
-const COMMISSION_SCHEMA = {
-  type: 'object',
-  properties: {
-    rows: {
-      type: 'array',
-      description: 'Belgedeki her şirket satırı',
-      items: {
-        type: 'object',
-        properties: {
-          company_name: { type: 'string', description: 'Sigorta şirketinin adı' },
-          commission_amount: { type: 'number', description: 'O şirket için aylık komisyon tutarı (TL)' },
-          period: { type: 'string', description: 'Belgenin dönemi (YYYY-MM)' },
-          note: { type: 'string', description: 'Belgedeki açıklama' },
-        },
-      },
-    },
-  },
-  required: ['rows'],
-};
-
-const BANK_SCHEMA = {
-  type: 'object',
-  properties: {
-    rows: {
-      type: 'array',
-      description: 'Hesap hareketi satırları',
-      items: {
-        type: 'object',
-        properties: {
-          date: { type: 'string', description: 'Hareket tarihi' },
-          description: { type: 'string', description: 'Hareket açıklaması' },
-          amount: { type: 'number', description: 'Tutar; hesaba giren pozitif, hesaptan çıkan negatif' },
-        },
-      },
-    },
-  },
-  required: ['rows'],
-};
 
 export default function CommissionReconciliation() {
   const queryClient = useQueryClient();
@@ -114,78 +75,52 @@ export default function CommissionReconciliation() {
 
   const formatTL = (value) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(value || 0)} ₺`;
 
-  const extractRows = async (file, jsonSchema) => {
-    const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
-    const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri, expires_in: 900 });
-    const response = await base44.integrations.Core.ExtractDataFromUploadedFile({ file_url: signed_url, json_schema: jsonSchema });
-    if (response?.status !== 'success') throw new Error(response?.details || 'Dosya okunamadı');
-    if (Array.isArray(response.output)) return response.output;
-    return Array.isArray(response.output?.rows) ? response.output.rows : [];
-  };
+  const timersRef = useRef([]);
+  useEffect(() => () => timersRef.current.forEach(clearTimeout), []);
 
-  const importCommission = async (files, source) => {
+  // Dosyalar gizli alana yüklenir, çıkarım arka planda sunucuda sürer; sayfa beklemez.
+  const handleFiles = async (files, source) => {
     setBusy(b => ({ ...b, [source]: true }));
     try {
-      let inserted = 0;
+      const uploaded = [];
       for (const file of files) {
-        const extracted = await extractRows(file, COMMISSION_SCHEMA);
-        const payload = extracted.map(row => {
-          const company = matchCompanyByName(row.company_name, companies);
-          return {
-            period: toPeriod(row.period) || period,
-            source,
-            company_id: company?.id || null,
-            company_name: company?.name || String(row.company_name || '').trim() || 'Tanımsız',
-            amount: toAmount(row.commission_amount ?? row.amount),
-            note: row.note || null,
-            file_name: file.name,
-          };
-        }).filter(row => row.amount !== 0);
-
-        if (payload.length > 0) inserted += (await base44.entities.CommissionRecord.bulkCreate(payload)).length;
+        const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+        uploaded.push({ file_uri, file_name: file.name });
       }
-      setResults(r => ({ ...r, [source]: `${files.length} dosya okundu, ${inserted} satır eklendi` }));
-      await queryClient.invalidateQueries({ queryKey: ['commissionRecords', period] });
-      toast.success(`${inserted} komisyon satırı eklendi`);
+
+      const chunks = [];
+      for (let i = 0; i < uploaded.length; i += 10) chunks.push(uploaded.slice(i, i + 10));
+
+      let done = 0;
+      let totalInserted = 0;
+      setResults(r => ({ ...r, [source]: `${chunks.length} grup arka planda işleniyor...` }));
+
+      chunks.forEach(chunk => {
+        base44.functions.invoke('importReconciliationFiles', { source, period, files: chunk })
+          .then(response => {
+            totalInserted += Number(response?.data?.inserted) || 0;
+            done += 1;
+            setResults(r => ({ ...r, [source]: `${done}/${chunks.length} grup işlendi, ${totalInserted} satır eklendi` }));
+            queryClient.invalidateQueries({ queryKey: [source === 'banka' ? 'bankTransactions' : 'commissionRecords', period] });
+          })
+          .catch(error => {
+            done += 1;
+            setResults(r => ({ ...r, [source]: `Hata: ${error?.message || 'işlem başarısız'}` }));
+          });
+      });
+
+      // Arka plan işi sürerken tablo birkaç kez tazelenir
+      [20000, 60000, 120000].forEach(delay => {
+        timersRef.current.push(setTimeout(() => {
+          queryClient.invalidateQueries({ queryKey: ['commissionRecords', period] });
+          queryClient.invalidateQueries({ queryKey: ['bankTransactions', period] });
+        }, delay));
+      });
     } catch (error) {
       setResults(r => ({ ...r, [source]: `Yükleme başarısız: ${error?.message || 'bilinmeyen hata'}` }));
-      toast.error('Dosya okunamadı');
+      toast.error('Dosya yüklenemedi');
     } finally {
       setBusy(b => ({ ...b, [source]: false }));
-    }
-  };
-
-  const importBank = async (files) => {
-    setBusy(b => ({ ...b, banka: true }));
-    try {
-      let inserted = 0;
-      for (const file of files) {
-        const extracted = await extractRows(file, BANK_SCHEMA);
-        const payload = extracted.map(row => {
-          const isoDate = toIsoDate(row.date);
-          const company = matchCompanyByName(row.description, companies);
-          return {
-            period: isoDate ? isoDate.slice(0, 7) : period,
-            transaction_date: isoDate,
-            description: String(row.description || '').trim() || null,
-            amount: toAmount(row.amount),
-            company_id: company?.id || null,
-            company_name: company?.name || null,
-            matched: Boolean(company),
-            file_name: file.name,
-          };
-        }).filter(row => row.amount !== 0);
-
-        if (payload.length > 0) inserted += (await base44.entities.BankTransaction.bulkCreate(payload)).length;
-      }
-      setResults(r => ({ ...r, banka: `${files.length} dosya okundu, ${inserted} hareket eklendi` }));
-      await queryClient.invalidateQueries({ queryKey: ['bankTransactions', period] });
-      toast.success(`${inserted} banka hareketi eklendi`);
-    } catch (error) {
-      setResults(r => ({ ...r, banka: `Yükleme başarısız: ${error?.message || 'bilinmeyen hata'}` }));
-      toast.error('Dosya okunamadı');
-    } finally {
-      setBusy(b => ({ ...b, banka: false }));
     }
   };
 
@@ -202,7 +137,7 @@ export default function CommissionReconciliation() {
           hint="Excel veya PDF"
           icon={FileSpreadsheet}
           busy={busy.belge}
-          onFiles={(files) => importCommission(files, 'belge')}
+          onFiles={(files) => handleFiles(files, 'belge')}
           result={results.belge}
         />
         <ImportCard
@@ -211,7 +146,7 @@ export default function CommissionReconciliation() {
           hint="Excel veya PDF"
           icon={Coins}
           busy={busy.program}
-          onFiles={(files) => importCommission(files, 'program')}
+          onFiles={(files) => handleFiles(files, 'program')}
           result={results.program}
         />
         <ImportCard
@@ -220,7 +155,7 @@ export default function CommissionReconciliation() {
           hint="Excel veya PDF"
           icon={Landmark}
           busy={busy.banka}
-          onFiles={importBank}
+          onFiles={(files) => handleFiles(files, 'banka')}
           result={results.banka}
         />
       </div>

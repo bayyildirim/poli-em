@@ -3,19 +3,18 @@ import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { currentPeriod, periodLabel } from '@/lib/reconciliationUtils';
-import { ArrowRight, Calendar, Coins, FileSpreadsheet, Landmark } from 'lucide-react';
+import { currentPeriod, MONTHS, periodLabel } from '@/lib/reconciliationUtils';
+import { ArrowRight, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { MONTHS } from '@/lib/reconciliationUtils';
 import ImportCard from '@/components/reconciliation/ImportCard';
 import MonthlyFileArchive from '@/components/reconciliation/MonthlyFileArchive';
 
-export default function ReconciliationUpload() {
+export default function SingleSourceUploadPage({ source, title, description, icon }) {
   const queryClient = useQueryClient();
   const [period, setPeriod] = useState(currentPeriod());
-  const [busy, setBusy] = useState({ belge: false, program: false, banka: false });
-  const [results, setResults] = useState({ belge: '', program: '', banka: '' });
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState('');
 
   const [year, month] = (period || '').split('-');
   const years = useMemo(() => {
@@ -26,8 +25,8 @@ export default function ReconciliationUpload() {
   const timersRef = useRef([]);
   useEffect(() => () => timersRef.current.forEach(clearTimeout), []);
 
-  const handleFiles = async (files, source) => {
-    setBusy(b => ({ ...b, [source]: true }));
+  const handleFiles = async (files) => {
+    setBusy(true);
     try {
       const uploaded = [];
       for (const file of files) {
@@ -40,7 +39,7 @@ export default function ReconciliationUpload() {
 
       let done = 0;
       let totalInserted = 0;
-      setResults(r => ({ ...r, [source]: `${chunks.length} grup arka planda işleniyor...` }));
+      setResult(`${chunks.length} grup arka planda işleniyor...`);
 
       chunks.forEach(chunk => {
         base44.functions.invoke('importReconciliationFiles', { source, period, files: chunk })
@@ -49,13 +48,13 @@ export default function ReconciliationUpload() {
             totalInserted += Number(summary.inserted) || 0;
             done += 1;
             const failure = summary.errors?.length ? ` • okunamayan: ${String(summary.errors[0]).slice(0, 80)}` : '';
-            setResults(r => ({ ...r, [source]: `${done}/${chunks.length} grup işlendi, ${totalInserted} satır eklendi${failure}` }));
+            setResult(`${done}/${chunks.length} grup işlendi, ${totalInserted} satır eklendi${failure}`);
             queryClient.invalidateQueries({ queryKey: [source === 'banka' ? 'bankTransactions' : 'commissionRecords', period] });
             queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
           })
           .catch(error => {
             done += 1;
-            setResults(r => ({ ...r, [source]: `Hata: ${error?.message || 'işlem başarısız'}` }));
+            setResult(`Hata: ${error?.message || 'işlem başarısız'}`);
           });
       });
 
@@ -67,10 +66,10 @@ export default function ReconciliationUpload() {
         }, delay));
       });
     } catch (error) {
-      setResults(r => ({ ...r, [source]: `Yükleme başarısız: ${error?.message || 'bilinmeyen hata'}` }));
+      setResult(`Yükleme başarısız: ${error?.message || 'bilinmeyen hata'}`);
       toast.error('Dosya yüklenemedi');
     } finally {
-      setBusy(b => ({ ...b, [source]: false }));
+      setBusy(false);
     }
   };
 
@@ -78,10 +77,8 @@ export default function ReconciliationUpload() {
     <div className="p-4 md:p-6 space-y-4 md:space-y-6 w-full mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl md:text-2xl font-bold text-foreground">Mutabakat Dosya Yükleme</h1>
-          <p className="text-xs md:text-sm text-muted-foreground">
-            Seçili dönem için şirket komisyon belgelerini, program listesini ve banka hareketlerini yükleyin
-          </p>
+          <h1 className="text-xl md:text-2xl font-bold text-foreground">{title}</h1>
+          <p className="text-xs md:text-sm text-muted-foreground">{description}</p>
           <p className="text-xs font-semibold text-primary mt-0.5">Seçili dönem: {periodLabel(period)}</p>
         </div>
 
@@ -117,37 +114,19 @@ export default function ReconciliationUpload() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="max-w-xl">
         <ImportCard
-          title="Şirket Komisyon Belgeleri"
-          description="Şirketlerin aylık komisyon gider belgeleri"
+          title={title}
+          description={description}
           hint="Excel veya PDF"
-          icon={FileSpreadsheet}
-          busy={busy.belge}
-          onFiles={(files) => handleFiles(files, 'belge')}
-          result={results.belge}
-        />
-        <ImportCard
-          title="Program Üretim & Komisyonu"
-          description="Diğer programdan alınan aylık komisyon listesi"
-          hint="Excel veya PDF"
-          icon={Coins}
-          busy={busy.program}
-          onFiles={(files) => handleFiles(files, 'program')}
-          result={results.program}
-        />
-        <ImportCard
-          title="Banka Hesap Hareketleri"
-          description="Aylık banka hesap hareketleri"
-          hint="Excel veya PDF"
-          icon={Landmark}
-          busy={busy.banka}
-          onFiles={(files) => handleFiles(files, 'banka')}
-          result={results.banka}
+          icon={icon}
+          busy={busy}
+          onFiles={handleFiles}
+          result={result}
         />
       </div>
 
-      <MonthlyFileArchive period={period} onSelectPeriod={setPeriod} />
+      <MonthlyFileArchive period={period} onSelectPeriod={setPeriod} source={source} />
     </div>
   );
 }

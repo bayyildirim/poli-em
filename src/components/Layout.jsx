@@ -31,7 +31,9 @@ import {
   Goal,
   MessageSquare,
   Wallet,
-  Coins
+  Coins,
+  FileSpreadsheet,
+  Landmark
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -77,7 +79,9 @@ const navItems = [
   // En altta
   { to: '/finance', label: 'Finans', icon: Wallet, roles: ['admin'] },
   { to: '/commission-reconciliation', label: 'Komisyon Mutabakatı', icon: Coins, roles: ['admin'] },
-  { to: '/reconciliation-upload', label: 'Mutabakat Dosya Yükleme', icon: Upload, roles: ['admin'] },
+  { to: '/reconciliation-belge', label: 'Şirket Komisyon Belgeleri', icon: FileSpreadsheet, roles: ['admin'] },
+  { to: '/reconciliation-program', label: 'Program Üretim & Komisyonu', icon: Upload, roles: ['admin'] },
+  { to: '/reconciliation-banka', label: 'Banka Hesap Hareketleri', icon: Landmark, roles: ['admin'] },
 ];
 
 export default function Layout() {

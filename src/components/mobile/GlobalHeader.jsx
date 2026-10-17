@@ -28,7 +28,9 @@ const PAGE_TITLES = {
   '/extraction-patterns': 'Çıkarım Kalıpları',
   '/finance': 'Finans',
   '/commission-reconciliation': 'Komisyon Mutabakatı',
-  '/reconciliation-upload': 'Mutabakat Dosya Yükleme',
+  '/reconciliation-belge': 'Şirket Komisyon Belgeleri',
+  '/reconciliation-program': 'Program Üretim & Komisyonu',
+  '/reconciliation-banka': 'Banka Hesap Hareketleri',
 };
 
 export default function GlobalHeader() {

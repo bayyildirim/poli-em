@@ -11,7 +11,7 @@ const SOURCE_LABELS = { belge: 'Komisyon Belgesi', program: 'Program', banka: 'B
 
 const formatTL = (value) => `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0)} ₺`;
 
-export default function MonthlyFileArchive({ period, onSelectPeriod }) {
+export default function MonthlyFileArchive({ period, onSelectPeriod, source }) {
   const [openingId, setOpeningId] = useState(null);
 
   const { data: files = [], isLoading } = useQuery({
@@ -23,7 +23,8 @@ export default function MonthlyFileArchive({ period, onSelectPeriod }) {
 
   const months = useMemo(() => {
     const map = new Map();
-    files.forEach(file => {
+    const filtered = source ? files.filter(f => f.source === source) : files;
+    filtered.forEach(file => {
       const key = file.period || 'Tanımsız';
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(file);

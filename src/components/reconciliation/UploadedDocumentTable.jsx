@@ -39,6 +39,7 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
   if (rows.length === 0) return null;
 
   const isBank = file?.source === 'banka';
+  const isProgram = file?.source === 'program';
   const totalIstihsal = rows.reduce((s, r) => s + r.istihsal, 0);
   const totalIptal = rows.reduce((s, r) => s + r.iptal, 0);
   const totalNet = rows.reduce((s, r) => s + r.net, 0);
@@ -66,7 +67,7 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
           )}
         </div>
 
-        {!isBank && companies.length > 0 && onAssignCompany && (
+        {!isBank && !isProgram && companies.length > 0 && onAssignCompany && (
           <div className="flex items-center gap-1.5">
             <span className="text-muted-foreground font-medium">Sigorta Şirketi:</span>
             <Select value={currentCompanyId} onValueChange={(companyId) => onAssignCompany(file, companyId)}>
@@ -107,6 +108,31 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
             <tfoot>
               <tr className="font-bold bg-muted/30">
                 <td colSpan={3} className="px-2 py-1.5">TOPLAM ({rows.length} satır)</td>
+                <td className="px-2 py-1.5 text-right tabular-nums text-primary">{formatTL(totalNet)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        ) : isProgram ? (
+          <table className="w-full min-w-[520px] text-xs">
+            <thead>
+              <tr className="uppercase text-muted-foreground bg-muted/40">
+                <th className="text-left px-2 py-1.5">Şirket</th>
+                <th className="text-left px-2 py-1.5">Ürün / Branş</th>
+                <th className="text-right px-2 py-1.5">Komisyon</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(row => (
+                <tr key={row.id}>
+                  <td className="px-2 py-1.5 font-semibold">{row.company_name}</td>
+                  <td className="px-2 py-1.5">{row.brans}</td>
+                  <td className="px-2 py-1.5 text-right tabular-nums font-semibold text-emerald-700">{formatTL(row.net)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="font-bold bg-muted/30">
+                <td colSpan={2} className="px-2 py-1.5">TOPLAM ({rows.length} şirket)</td>
                 <td className="px-2 py-1.5 text-right tabular-nums text-primary">{formatTL(totalNet)}</td>
               </tr>
             </tfoot>

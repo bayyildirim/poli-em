@@ -190,11 +190,11 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
           Yüklenen belgeler ve içlerinden çıkarılan tüm tablo satırları ait oldukları ayın altında listelenir
         </p>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 p-3 md:p-6 pt-0 md:pt-0">
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-muted-foreground">Şirket:</span>
           <Select value={companyFilter} onValueChange={setCompanyFilter}>
-            <SelectTrigger className="w-56 h-8 bg-card text-xs">
+            <SelectTrigger className="flex-1 sm:flex-none sm:w-56 h-8 bg-card text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -296,13 +296,13 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
                           {file.company_name && (
                             <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold">{file.company_name}</span>
                           )}
-                          <span className="font-medium truncate max-w-[260px]" title={file.file_name}>{file.file_name}</span>
+                          <span className="font-medium truncate max-w-full sm:max-w-[260px] basis-full sm:basis-auto" title={file.file_name}>{file.file_name}</span>
                           <span className="text-muted-foreground">{(file.row_count || 0).toLocaleString('tr-TR')} satır</span>
                           <span className="text-muted-foreground tabular-nums font-semibold">{formatTL(file.total_amount)}</span>
                           {file.status === 'failed' && (
                             <span className="text-red-600 truncate max-w-[360px]" title={file.error}>{file.error || 'okunamadı'}</span>
                           )}
-                          <div className="flex items-center gap-1.5 ml-auto">
+                          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:ml-auto">
                             <Button
                               size="sm"
                               variant="ghost"

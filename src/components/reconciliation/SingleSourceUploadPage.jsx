@@ -132,14 +132,14 @@ export default function SingleSourceUploadPage({ source, title, description, ico
   };
 
   return (
-    <div className="p-4 md:p-6 space-y-4 md:space-y-6 w-full mx-auto">
+    <div className="p-3 md:p-6 space-y-4 md:space-y-6 w-full mx-auto overflow-x-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl md:text-2xl font-bold text-foreground">{title}</h1>
           <p className="text-xs md:text-sm text-muted-foreground">{description}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <Calendar className="w-4 h-4 text-muted-foreground" />
           <Select value={year} onValueChange={(y) => setPeriod(`${y}-${month}`)}>
             <SelectTrigger className="w-24 bg-card">
@@ -150,7 +150,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
             </SelectContent>
           </Select>
 
-          <Button asChild variant="outline" size="sm" className="gap-1.5">
+          <Button asChild variant="outline" size="sm" className="gap-1.5 flex-1 sm:flex-none">
             <Link to="/commission-reconciliation">
               Mutabakat Tablosu
               <ArrowRight className="w-3.5 h-3.5" />

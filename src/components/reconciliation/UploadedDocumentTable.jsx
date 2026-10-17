@@ -47,7 +47,7 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
   const currentCompanyName = file?.company_name || records.find(r => r.company_name)?.company_name || 'Tanımsız';
 
   return (
-    <div className="mt-2 rounded-lg border border-border bg-card/90 p-3 space-y-2.5">
+    <div className="mt-2 rounded-lg border border-border bg-card/90 p-2 sm:p-3 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           {headers.document_title && (
@@ -68,10 +68,10 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
         </div>
 
         {!isBank && !isProgram && companies.length > 0 && onAssignCompany && (
-          <div className="flex items-center gap-1.5">
-            <span className="text-muted-foreground font-medium">Sigorta Şirketi:</span>
+          <div className="flex items-center gap-1.5 w-full sm:w-auto">
+            <span className="text-muted-foreground font-medium shrink-0">Sigorta Şirketi:</span>
             <Select value={currentCompanyId} onValueChange={(companyId) => onAssignCompany(file, companyId)}>
-              <SelectTrigger className="h-7 w-44 text-xs bg-background">
+              <SelectTrigger className="h-7 flex-1 sm:flex-none sm:w-44 text-xs bg-background">
                 <SelectValue placeholder={currentCompanyName} />
               </SelectTrigger>
               <SelectContent>
@@ -84,7 +84,7 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
         )}
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto -mx-2 sm:mx-0">
         {isBank ? (
           <table className="w-full min-w-[640px] text-xs">
             <thead>

@@ -51,6 +51,8 @@ export default function SingleSourceUploadPage({ source, title, description, ico
             setResult(`${done}/${chunks.length} grup işlendi, ${totalInserted} satır eklendi${failure}`);
             queryClient.invalidateQueries({ queryKey: [source === 'banka' ? 'bankTransactions' : 'commissionRecords', period] });
             queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
+            queryClient.invalidateQueries({ queryKey: ['allCommissionRecordsForArchive'] });
+            queryClient.invalidateQueries({ queryKey: ['allBankTransactionsForArchive'] });
           })
           .catch(error => {
             done += 1;
@@ -63,6 +65,8 @@ export default function SingleSourceUploadPage({ source, title, description, ico
           queryClient.invalidateQueries({ queryKey: ['commissionRecords', period] });
           queryClient.invalidateQueries({ queryKey: ['bankTransactions', period] });
           queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
+          queryClient.invalidateQueries({ queryKey: ['allCommissionRecordsForArchive'] });
+          queryClient.invalidateQueries({ queryKey: ['allBankTransactionsForArchive'] });
         }, delay));
       });
     } catch (error) {

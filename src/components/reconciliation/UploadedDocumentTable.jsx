@@ -1,0 +1,157 @@
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+const formatTL = (value) =>
+  `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0)} ₺`;
+
+export default function UploadedDocumentTable({ file, records = [], companies = [], onAssignCompany }) {
+  const tableData = file?.extracted_table;
+  const headers = tableData?.headers || {};
+
+  // Satırları önce CommissionRecord / BankTransaction kayıtlarından, yoksa extracted_table.rows'tan al
+  const rows = records.length > 0
+    ? records.map(r => ({
+        id: r.id,
+        sube: r.sube_kodu || r.raw_row?.sube || '-',
+        kaynak: r.kaynak_kodu || r.raw_row?.kaynak || '-',
+        acente: r.acente_kodu || r.raw_row?.acente || '-',
+        adi: r.acente_adi || r.raw_row?.adi || '-',
+        brans: r.brans || r.description || r.note || '-',
+        date: r.transaction_date || '-',
+        company_name: r.company_name || file?.company_name || 'Tanımsız',
+        istihsal: Number(r.istihsal) || 0,
+        iptal: Number(r.iptal) || 0,
+        net: Number(r.amount) || 0,
+      }))
+    : (tableData?.rows || []).map((r, idx) => ({
+        id: idx,
+        sube: r.sube ?? r.Şube ?? '-',
+        kaynak: r.kaynak ?? r.Kaynak ?? '-',
+        acente: r.acente ?? r.Acente ?? '-',
+        adi: r.adi ?? r.Adı ?? '-',
+        brans: r.brans ?? r.Branş ?? r.Açıklama ?? '-',
+        date: r.Tarih ?? r.date ?? '-',
+        company_name: file?.company_name || r.Şirket || 'Tanımsız',
+        istihsal: Number(r.istihsal ?? r.İstihsal) || 0,
+        iptal: Number(r.iptal ?? r.İptal) || 0,
+        net: Number(r.net ?? r['Net Komisyon'] ?? r.Tutar) || 0,
+      }));
+
+  if (rows.length === 0) return null;
+
+  const isBank = file?.source === 'banka';
+  const totalIstihsal = rows.reduce((s, r) => s + r.istihsal, 0);
+  const totalIptal = rows.reduce((s, r) => s + r.iptal, 0);
+  const totalNet = rows.reduce((s, r) => s + r.net, 0);
+  const currentCompanyId = file?.company_id || records.find(r => r.company_id)?.company_id || '';
+  const currentCompanyName = file?.company_name || records.find(r => r.company_name)?.company_name || 'Tanımsız';
+
+  return (
+    <div className="mt-2 rounded-lg border border-border bg-card/90 p-3 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          {headers.document_title && (
+            <span className="px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold">
+              {headers.document_title}
+            </span>
+          )}
+          {headers.document_date && (
+            <span className="px-2 py-0.5 rounded bg-muted text-muted-foreground">
+              Belge Tarihi: <strong className="text-foreground">{headers.document_date}</strong>
+            </span>
+          )}
+          {headers.agency_code && (
+            <span className="px-2 py-0.5 rounded bg-muted text-muted-foreground">
+              Acente: <strong className="text-foreground">{headers.agency_code} - {headers.agency_name}</strong>
+            </span>
+          )}
+        </div>
+
+        {!isBank && companies.length > 0 && onAssignCompany && (
+          <div className="flex items-center gap-1.5">
+            <span className="text-muted-foreground font-medium">Sigorta Şirketi:</span>
+            <Select value={currentCompanyId} onValueChange={(companyId) => onAssignCompany(file, companyId)}>
+              <SelectTrigger className="h-7 w-44 text-xs bg-background">
+                <SelectValue placeholder={currentCompanyName} />
+              </SelectTrigger>
+              <SelectContent>
+                {companies.map(c => (
+                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+      </div>
+
+      <div className="overflow-x-auto">
+        {isBank ? (
+          <table className="w-full min-w-[640px] text-xs">
+            <thead>
+              <tr className="uppercase text-muted-foreground bg-muted/40">
+                <th className="text-left px-2 py-1.5">Tarih</th>
+                <th className="text-left px-2 py-1.5">Açıklama</th>
+                <th className="text-left px-2 py-1.5">Eşleşen Şirket</th>
+                <th className="text-right px-2 py-1.5">Tutar</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(row => (
+                <tr key={row.id}>
+                  <td className="px-2 py-1.5 whitespace-nowrap">{row.date}</td>
+                  <td className="px-2 py-1.5">{row.brans}</td>
+                  <td className="px-2 py-1.5 font-medium">{row.company_name}</td>
+                  <td className="px-2 py-1.5 text-right tabular-nums font-semibold">{formatTL(row.net)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="font-bold bg-muted/30">
+                <td colSpan={3} className="px-2 py-1.5">TOPLAM ({rows.length} satır)</td>
+                <td className="px-2 py-1.5 text-right tabular-nums text-primary">{formatTL(totalNet)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        ) : (
+          <table className="w-full min-w-[780px] text-xs">
+            <thead>
+              <tr className="uppercase text-muted-foreground bg-muted/40">
+                <th className="text-left px-2 py-1.5">Şirket</th>
+                <th className="text-center px-2 py-1.5">Şube</th>
+                <th className="text-center px-2 py-1.5">Kaynak</th>
+                <th className="text-center px-2 py-1.5">Acente</th>
+                <th className="text-left px-2 py-1.5">Adı / Unvanı</th>
+                <th className="text-left px-2 py-1.5">Branş</th>
+                <th className="text-right px-2 py-1.5">İptal</th>
+                <th className="text-right px-2 py-1.5">İstihsal</th>
+                <th className="text-right px-2 py-1.5">Net (İstihsal - İptal)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(row => (
+                <tr key={row.id}>
+                  <td className="px-2 py-1.5 font-semibold">{currentCompanyName}</td>
+                  <td className="px-2 py-1.5 text-center tabular-nums">{row.sube}</td>
+                  <td className="px-2 py-1.5 text-center tabular-nums">{row.kaynak}</td>
+                  <td className="px-2 py-1.5 text-center tabular-nums">{row.acente}</td>
+                  <td className="px-2 py-1.5 truncate max-w-[200px]" title={row.adi}>{row.adi}</td>
+                  <td className="px-2 py-1.5 font-medium">{row.brans}</td>
+                  <td className="px-2 py-1.5 text-right tabular-nums text-red-600">{formatTL(row.iptal)}</td>
+                  <td className="px-2 py-1.5 text-right tabular-nums">{formatTL(row.istihsal)}</td>
+                  <td className="px-2 py-1.5 text-right tabular-nums font-semibold text-emerald-700">{formatTL(row.net)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="font-bold bg-muted/30">
+                <td colSpan={6} className="px-2 py-1.5">TOPLAM ({rows.length} satır)</td>
+                <td className="px-2 py-1.5 text-right tabular-nums text-red-600">{formatTL(totalIptal)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{formatTL(totalIstihsal)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums text-primary">{formatTL(totalNet)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}

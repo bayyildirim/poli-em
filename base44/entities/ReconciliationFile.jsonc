@@ -15,6 +15,14 @@
       ],
       "description": "Kaynak: belge=komisyon belgesi, program=program komisyon listesi, banka=banka hareketleri"
     },
+    "company_id": {
+      "type": "string",
+      "description": "E\u015fle\u015fen sigorta \u015firketi ID"
+    },
+    "company_name": {
+      "type": "string",
+      "description": "E\u015fle\u015fen sigorta \u015firketi ad\u0131"
+    },
     "file_name": {
       "type": "string",
       "description": "Y\u00fcklenen dosya ad\u0131"
@@ -29,7 +37,19 @@
     },
     "total_amount": {
       "type": "number",
-      "description": "Dosyadaki toplam tutar (TL)"
+      "description": "Dosyadaki toplam net tutar (TL)"
+    },
+    "total_istihsal": {
+      "type": "number",
+      "description": "Dosyadaki toplam istihsal tutar\u0131 (TL)"
+    },
+    "total_iptal": {
+      "type": "number",
+      "description": "Dosyadaki toplam iptal tutar\u0131 (TL)"
+    },
+    "extracted_table": {
+      "type": "object",
+      "description": "Belgeden \u00e7\u0131kar\u0131lan t\u00fcm ba\u015fl\u0131k bilgisi, s\u00fctunlar ve sat\u0131rlar\u0131n tablo verisi"
     },
     "status": {
       "type": "string",

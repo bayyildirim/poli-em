@@ -22,13 +22,45 @@
       "type": "string",
       "description": "\u015eirket ad\u0131"
     },
+    "brans": {
+      "type": "string",
+      "description": "Bran\u015f / \u00dcr\u00fcn ad\u0131"
+    },
+    "sube_kodu": {
+      "type": "string",
+      "description": "Belgedeki \u015fube kodu"
+    },
+    "kaynak_kodu": {
+      "type": "string",
+      "description": "Belgedeki kaynak kodu"
+    },
+    "acente_kodu": {
+      "type": "string",
+      "description": "Belgedeki acente kodu"
+    },
+    "acente_adi": {
+      "type": "string",
+      "description": "Belgedeki acente unvan\u0131"
+    },
+    "istihsal": {
+      "type": "number",
+      "description": "\u0130stihsal / \u00fcretim tutar\u0131 (TL)"
+    },
+    "iptal": {
+      "type": "number",
+      "description": "\u0130ptal tutar\u0131 (TL)"
+    },
     "amount": {
       "type": "number",
-      "description": "Komisyon tutar\u0131 (TL)"
+      "description": "Net komisyon tutar\u0131 (TL)"
     },
     "note": {
       "type": "string",
       "description": "Belgedeki a\u00e7\u0131klama sat\u0131r\u0131"
+    },
+    "raw_row": {
+      "type": "object",
+      "description": "Belgedeki sat\u0131r\u0131n t\u00fcm ham s\u00fctun de\u011ferleri"
     },
     "file_name": {
       "type": "string",

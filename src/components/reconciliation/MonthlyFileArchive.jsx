@@ -1,24 +1,46 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { Archive, AlertTriangle, CheckCircle2, ExternalLink, Loader2 } from 'lucide-react';
+import { Archive, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Loader2, Table2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { periodLabel } from '@/lib/reconciliationUtils';
+import UploadedDocumentTable from '@/components/reconciliation/UploadedDocumentTable';
 
 const SOURCE_LABELS = { belge: 'Komisyon Belgesi', program: 'Program', banka: 'Banka' };
 
 const formatTL = (value) => `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0)} ₺`;
 
 export default function MonthlyFileArchive({ period, onSelectPeriod, source }) {
+  const queryClient = useQueryClient();
   const [openingId, setOpeningId] = useState(null);
+  const [collapsedIds, setCollapsedIds] = useState({});
 
   const { data: files = [], isLoading } = useQuery({
     queryKey: ['reconciliationFiles'],
     queryFn: () => base44.entities.ReconciliationFile.filter({}, '-period', 500),
     staleTime: 0,
     refetchOnMount: 'always',
+  });
+
+  const { data: commissionRecords = [] } = useQuery({
+    queryKey: ['allCommissionRecordsForArchive'],
+    queryFn: () => base44.entities.CommissionRecord.list('-created_date', 1000),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+
+  const { data: bankTransactions = [] } = useQuery({
+    queryKey: ['allBankTransactionsForArchive'],
+    queryFn: () => base44.entities.BankTransaction.list('-created_date', 1000),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+
+  const { data: companies = [] } = useQuery({
+    queryKey: ['companies'],
+    queryFn: () => base44.entities.Company.list(),
   });
 
   const months = useMemo(() => {
@@ -38,9 +60,8 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, source }) {
       amount: list.reduce((sum, f) => sum + (f.total_amount || 0), 0),
       failed: list.filter(f => f.status === 'failed').length,
     }));
-  }, [files]);
+  }, [files, source]);
 
-  // Programda saklanan dosyayı imzalı bağlantıyla açar
   const openFile = async (file) => {
     if (!file.file_uri) {
       toast.error('Bu kaydın dosyası bulunamadı');
@@ -60,15 +81,41 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, source }) {
     }
   };
 
+  const handleAssignCompany = async (file, companyId) => {
+    const company = companies.find(c => c.id === companyId);
+    if (!company) return;
+    await base44.entities.ReconciliationFile.update(file.id, {
+      company_id: company.id,
+      company_name: company.name,
+    });
+    const matching = commissionRecords.filter(
+      r => r.period === file.period && r.source === file.source && r.file_name === file.file_name
+    );
+    await Promise.all(
+      matching.map(r => base44.entities.CommissionRecord.update(r.id, {
+        company_id: company.id,
+        company_name: company.name,
+      }))
+    );
+    toast.success(`${file.file_name} → ${company.name} olarak güncellendi`);
+    queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
+    queryClient.invalidateQueries({ queryKey: ['allCommissionRecordsForArchive'] });
+    queryClient.invalidateQueries({ queryKey: ['commissionRecords'] });
+  };
+
+  const toggleTable = (fileId) => {
+    setCollapsedIds(prev => ({ ...prev, [fileId]: !prev[fileId] }));
+  };
+
   return (
     <Card className="border border-border shadow-sm bg-muted/30">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm md:text-lg font-bold tracking-tight flex items-center gap-2">
           <Archive className="w-4 h-4 text-primary" />
-          Aylık Dosya Arşivi
+          Aylık Dosya Arşivi & Çıkarılan Tablolar
         </CardTitle>
         <p className="text-xs text-muted-foreground">
-          Yüklenen komisyon belgesi, program ve banka dosyaları ait oldukları ayın altında listelenir
+          Yüklenen belgeler ve içlerinden çıkarılan tüm tablo satırları ait oldukları ayın altında listelenir
         </p>
       </CardHeader>
       <CardContent>
@@ -105,33 +152,66 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, source }) {
                   </div>
                 </div>
 
-                <div className="mt-2 space-y-1">
-                  {month.files.map(file => (
-                    <div key={file.id} className="flex flex-wrap items-center gap-2 text-xs bg-background/60 rounded px-2 py-1.5">
-                      {file.status === 'failed' ? (
-                        <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" />
-                      ) : (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                      )}
-                      <span className="px-1.5 py-0.5 rounded bg-muted font-semibold">{SOURCE_LABELS[file.source] || file.source}</span>
-                      <span className="font-medium truncate max-w-[260px]" title={file.file_name}>{file.file_name}</span>
-                      <span className="text-muted-foreground">{(file.row_count || 0).toLocaleString('tr-TR')} satır</span>
-                      <span className="text-muted-foreground tabular-nums">{formatTL(file.total_amount)}</span>
-                      {file.status === 'failed' && (
-                        <span className="text-red-600 truncate max-w-[360px]" title={file.error}>{file.error || 'okunamadı'}</span>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-6 text-[11px] px-2 gap-1 ml-auto"
-                        disabled={openingId === file.id || !file.file_uri}
-                        onClick={() => openFile(file)}
-                      >
-                        {openingId === file.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <ExternalLink className="w-3 h-3" />}
-                        Aç
-                      </Button>
-                    </div>
-                  ))}
+                <div className="mt-2 space-y-2">
+                  {month.files.map(file => {
+                    const fileRecords = file.source === 'banka'
+                      ? bankTransactions.filter(r => r.period === file.period && r.file_name === file.file_name)
+                      : commissionRecords.filter(r => r.period === file.period && r.source === file.source && r.file_name === file.file_name);
+                    const isCollapsed = Boolean(collapsedIds[file.id]);
+
+                    return (
+                      <div key={file.id} className="bg-background/60 rounded-lg p-2">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          {file.status === 'failed' ? (
+                            <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" />
+                          ) : (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                          )}
+                          <span className="px-1.5 py-0.5 rounded bg-muted font-semibold">{SOURCE_LABELS[file.source] || file.source}</span>
+                          {file.company_name && (
+                            <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold">{file.company_name}</span>
+                          )}
+                          <span className="font-medium truncate max-w-[260px]" title={file.file_name}>{file.file_name}</span>
+                          <span className="text-muted-foreground">{(file.row_count || 0).toLocaleString('tr-TR')} satır</span>
+                          <span className="text-muted-foreground tabular-nums font-semibold">{formatTL(file.total_amount)}</span>
+                          {file.status === 'failed' && (
+                            <span className="text-red-600 truncate max-w-[360px]" title={file.error}>{file.error || 'okunamadı'}</span>
+                          )}
+                          <div className="flex items-center gap-1.5 ml-auto">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 text-[11px] px-2 gap-1"
+                              onClick={() => toggleTable(file.id)}
+                            >
+                              <Table2 className="w-3 h-3" />
+                              {isCollapsed ? 'Tabloyu Göster' : 'Tabloyu Gizle'}
+                              {isCollapsed ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-6 text-[11px] px-2 gap-1"
+                              disabled={openingId === file.id || !file.file_uri}
+                              onClick={() => openFile(file)}
+                            >
+                              {openingId === file.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <ExternalLink className="w-3 h-3" />}
+                              Belgeyi Aç
+                            </Button>
+                          </div>
+                        </div>
+
+                        {!isCollapsed && file.status !== 'failed' && (
+                          <UploadedDocumentTable
+                            file={file}
+                            records={fileRecords}
+                            companies={companies}
+                            onAssignCompany={handleAssignCompany}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             ))}

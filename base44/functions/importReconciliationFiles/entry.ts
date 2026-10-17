@@ -4,11 +4,16 @@ const COMMISSION_SCHEMA = {
   type: 'object',
   properties: {
     company_name: { type: 'string', description: 'Belgeyi düzenleyen SİGORTA ŞİRKETİNİN adı (örn: Aksigorta, Anadolu Sigorta, Allianz). DİKKAT: "TSY SİGORTA" acentenin kendi adıdır, sigorta şirketi olarak kesinlikle TSY SİGORTA yazma; belgede sigorta şirketi adı yoksa boş bırak.' },
-    commission_amount: { type: 'string', description: 'Belgede net komisyon toplamı ayrıca yazıyorsa o tutar (TL). Belgede sadece İstihsal ve İptal sütunları varsa burayı BOŞ bırak (İstihsal tutarını buraya yazma).' },
-    istihsal: { type: 'string', description: 'Toplam İstihsal/üretim tutarı (TL). Sütun başlığı "İstihsal", "Üretim" veya "Prim" olabilir. Belgedeki yazımıyla, örn: 64,656.47. Yoksa boş bırak' },
-    iptal: { type: 'string', description: 'Toplam İptal tutarı (TL). Sütun başlığı "İptal" olabilir. Belgedeki yazımıyla, örn: 8,248.71. Yoksa boş bırak' },
-    period: { type: 'string', description: 'Belgenin dönemi (YYYY-MM)' },
-    note: { type: 'string', description: 'Belgedeki açıklama' },
+    sube: { type: 'string', description: 'Şube kodu veya adı (varsa)' },
+    kaynak: { type: 'string', description: 'Kaynak kodu (varsa)' },
+    acente: { type: 'string', description: 'Acente kodu (varsa)' },
+    adi: { type: 'string', description: 'Acente / unvan adı (varsa)' },
+    brans: { type: 'string', description: 'Branş / ürün adı (örn: KARA ARAÇLARI, YANGIN DOĞAL, HASTALIK/SAĞLIK)' },
+    commission_amount: { type: 'string', description: 'Belgede net komisyon sütunu ayrıca yazıyorsa o tutar (TL). Sadece İstihsal ve İptal sütunları varsa burayı BOŞ bırak.' },
+    istihsal: { type: 'string', description: 'İstihsal/üretim tutarı (TL). Sütun başlığı "İstihsal", "Üretim" veya "Prim" olabilir. Belgedeki yazımıyla, örn: 64,656.47' },
+    iptal: { type: 'string', description: 'İptal tutarı (TL). Sütun başlığı "İptal" olabilir. Belgedeki yazımıyla, örn: 8,248.71' },
+    period: { type: 'string', description: 'Belgenin dönemi (YYYY-MM veya AA/YYYY)' },
+    note: { type: 'string', description: 'Varsa satır açıklaması veya belge başlığı' },
   },
 };
 
@@ -110,6 +115,8 @@ Deno.serve(async (req) => {
 
         let fileRows = 0;
         let fileTotal = 0;
+        let fileIstihsal = 0;
+        let fileIptal = 0;
 
         if (source === 'banka') {
           const payload = rows.map(row => {
@@ -132,47 +139,102 @@ Deno.serve(async (req) => {
             fileRows += created.length;
           }
           fileTotal = payload.reduce((sum, row) => sum + row.amount, 0);
+
+          await base44.entities.ReconciliationFile.create({
+            period,
+            source,
+            file_name: fileName,
+            file_uri: fileUri,
+            row_count: fileRows,
+            total_amount: fileTotal,
+            extracted_table: {
+              columns: ['Tarih', 'Açıklama', 'Şirket', 'Tutar'],
+              rows: payload.map(r => ({
+                Tarih: r.transaction_date || '-',
+                Açıklama: r.description || '-',
+                Şirket: r.company_name || 'Eşleşmedi',
+                Tutar: r.amount,
+              })),
+            },
+            status: 'ok',
+            uploaded_by: user.email,
+          });
         } else {
-          const payload = rows.map(row => {
+          // Toplam satırlarını ayıkla (eğer hem alt satırlar hem TOPLAM satırı birlikte geldiyse çift sayılmasın)
+          const nonTotalRows = rows.filter(r => {
+            const bransText = foldTr(r.brans || r.note || '');
+            return !bransText.includes('TOPLAM');
+          });
+          const effectiveRows = nonTotalRows.length > 0 ? nonTotalRows : rows;
+
+          const payload = effectiveRows.map(row => {
             const rawCompanyName = String(row.company_name || '').trim();
             const isOwnAgency = foldTr(rawCompanyName).includes('TSY SIGORTA');
             const cleanCompanyName = isOwnAgency ? '' : rawCompanyName;
             const company = matchCompanyByName(cleanCompanyName, companies) || matchCompanyByName(fileName, companies);
-            // Belgede toplam komisyon verilmiyorsa (veya komisyon alanına yanlışlıkla istihsal yazılmışsa) istihsalden iptaller düşülür
             const commission = toAmount(row.commission_amount ?? row.amount);
             const istihsal = toAmount(row.istihsal ?? row.production);
             const iptal = toAmount(row.iptal ?? row.cancellation);
             const netProduction = Math.round((istihsal - iptal) * 100) / 100;
-            const useNetFromIstihsal = istihsal > 0 && (commission === 0 || (iptal > 0 && Math.abs(commission - istihsal) < 0.01));
+            const useNetFromIstihsal = (istihsal > 0 || iptal > 0) && (commission === 0 || (iptal > 0 && Math.abs(commission - istihsal) < 0.01));
             const finalAmount = useNetFromIstihsal ? netProduction : (commission !== 0 ? commission : netProduction);
             return {
               period: toPeriod(row.period) || period,
               source,
               company_id: company?.id || null,
               company_name: company?.name || cleanCompanyName || 'Tanımsız',
+              brans: row.brans ? String(row.brans).trim() : null,
+              sube_kodu: row.sube ? String(row.sube).trim() : null,
+              kaynak_kodu: row.kaynak ? String(row.kaynak).trim() : null,
+              acente_kodu: row.acente ? String(row.acente).trim() : null,
+              acente_adi: row.adi ? String(row.adi).trim() : null,
+              istihsal,
+              iptal,
               amount: finalAmount,
               note: row.note || null,
+              raw_row: row,
               file_name: fileName,
             };
-          }).filter(row => row.amount !== 0);
+          }).filter(row => row.amount !== 0 || row.istihsal !== 0 || row.iptal !== 0);
+
           for (let i = 0; i < payload.length; i += 500) {
             const created = await base44.entities.CommissionRecord.bulkCreate(payload.slice(i, i + 500));
             inserted += created.length;
             fileRows += created.length;
           }
-          fileTotal = payload.reduce((sum, row) => sum + row.amount, 0);
-        }
+          fileTotal = Math.round(payload.reduce((sum, row) => sum + row.amount, 0) * 100) / 100;
+          fileIstihsal = Math.round(payload.reduce((sum, row) => sum + (row.istihsal || 0), 0) * 100) / 100;
+          fileIptal = Math.round(payload.reduce((sum, row) => sum + (row.iptal || 0), 0) * 100) / 100;
+          const firstCompany = payload.find(r => r.company_id);
 
-        await base44.entities.ReconciliationFile.create({
-          period,
-          source,
-          file_name: fileName,
-          file_uri: fileUri,
-          row_count: fileRows,
-          total_amount: fileTotal,
-          status: 'ok',
-          uploaded_by: user.email,
-        });
+          await base44.entities.ReconciliationFile.create({
+            period,
+            source,
+            company_id: firstCompany?.company_id || null,
+            company_name: firstCompany?.company_name || payload[0]?.company_name || null,
+            file_name: fileName,
+            file_uri: fileUri,
+            row_count: fileRows,
+            total_amount: fileTotal,
+            total_istihsal: fileIstihsal,
+            total_iptal: fileIptal,
+            extracted_table: {
+              columns: ['Şube', 'Kaynak', 'Acente', 'Adı', 'Branş', 'İptal', 'İstihsal', 'Net Komisyon'],
+              rows: payload.map(r => ({
+                sube: r.sube_kodu || '-',
+                kaynak: r.kaynak_kodu || '-',
+                acente: r.acente_kodu || '-',
+                adi: r.acente_adi || '-',
+                brans: r.brans || r.note || '-',
+                iptal: r.iptal || 0,
+                istihsal: r.istihsal || 0,
+                net: r.amount || 0,
+              })),
+            },
+            status: 'ok',
+            uploaded_by: user.email,
+          });
+        }
       } catch (error) {
         errors.push(`${fileName}: ${error.message}`);
         await base44.entities.ReconciliationFile.create({

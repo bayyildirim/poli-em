@@ -11,7 +11,9 @@ const rowStatus = (row) => {
   return { label: 'Fark var', className: 'text-red-600', icon: XCircle };
 };
 
-export default function ReconciliationTable({ rows, totals, formatTL }) {
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+export default function ReconciliationTable({ rows, totals, formatTL, companies = [], onAssignCompany }) {
   return (
     <Card className="border border-border shadow-sm">
       <CardContent className="p-4 space-y-3">
@@ -39,7 +41,23 @@ export default function ReconciliationTable({ rows, totals, formatTL }) {
                   const difference = row.belge - row.program;
                   return (
                     <tr key={row.name}>
-                      <td className="px-2 py-2 font-semibold text-foreground">{row.name}</td>
+                      <td className="px-2 py-2 font-semibold text-foreground">
+                        <div className="flex items-center gap-2">
+                          <span>{row.name}</span>
+                          {!row.companyId && onAssignCompany && companies.length > 0 && (
+                            <Select onValueChange={(companyId) => onAssignCompany(row.name, companyId)}>
+                              <SelectTrigger className="h-7 w-40 text-xs font-normal">
+                                <SelectValue placeholder="Şirket seç..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {companies.map(c => (
+                                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-2 py-2 text-right tabular-nums">{formatTL(row.belge)}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{formatTL(row.program)}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{formatTL(row.banka)}</td>

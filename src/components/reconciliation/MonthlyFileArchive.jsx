@@ -9,7 +9,7 @@ import { periodLabel } from '@/lib/reconciliationUtils';
 
 const SOURCE_LABELS = { belge: 'Komisyon Belgesi', program: 'Program', banka: 'Banka' };
 
-const formatTL = (value) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(value || 0)} ₺`;
+const formatTL = (value) => `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0)} ₺`;
 
 export default function MonthlyFileArchive({ period, onSelectPeriod }) {
   const [openingId, setOpeningId] = useState(null);

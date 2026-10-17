@@ -3,10 +3,10 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 const COMMISSION_SCHEMA = {
   type: 'object',
   properties: {
-    company_name: { type: 'string', description: 'Sigorta şirketinin adı' },
-    commission_amount: { type: 'string', description: 'Belgede ayrıca verilen aylık TOPLAM komisyon tutarı (TL). Belgede komisyon sütunu/toplamı yoksa boş bırak. Belgedeki yazımıyla, örn: 1.250,50' },
-    istihsal: { type: 'string', description: 'İstihsal/üretim tutarı (TL). Sütun başlığı "İstihsal", "Üretim" veya "Prim" olabilir. Belgedeki yazımıyla, örn: 18.790,63. Yoksa boş bırak' },
-    iptal: { type: 'string', description: 'İptal tutarı (TL). Sütun başlığı "İptal" olabilir. Belgedeki yazımıyla, örn: 6.415,78. Yoksa boş bırak' },
+    company_name: { type: 'string', description: 'Belgeyi düzenleyen SİGORTA ŞİRKETİNİN adı (örn: Aksigorta, Anadolu Sigorta, Allianz). DİKKAT: "TSY SİGORTA" acentenin kendi adıdır, sigorta şirketi olarak kesinlikle TSY SİGORTA yazma; belgede sigorta şirketi adı yoksa boş bırak.' },
+    commission_amount: { type: 'string', description: 'Belgede net komisyon toplamı ayrıca yazıyorsa o tutar (TL). Belgede sadece İstihsal ve İptal sütunları varsa burayı BOŞ bırak (İstihsal tutarını buraya yazma).' },
+    istihsal: { type: 'string', description: 'Toplam İstihsal/üretim tutarı (TL). Sütun başlığı "İstihsal", "Üretim" veya "Prim" olabilir. Belgedeki yazımıyla, örn: 64,656.47. Yoksa boş bırak' },
+    iptal: { type: 'string', description: 'Toplam İptal tutarı (TL). Sütun başlığı "İptal" olabilir. Belgedeki yazımıyla, örn: 8,248.71. Yoksa boş bırak' },
     period: { type: 'string', description: 'Belgenin dönemi (YYYY-MM)' },
     note: { type: 'string', description: 'Belgedeki açıklama' },
   },
@@ -134,18 +134,23 @@ Deno.serve(async (req) => {
           fileTotal = payload.reduce((sum, row) => sum + row.amount, 0);
         } else {
           const payload = rows.map(row => {
-            const company = matchCompanyByName(row.company_name, companies);
-            // Belgede toplam komisyon verilmiyorsa istihsalden iptaller düşülür
+            const rawCompanyName = String(row.company_name || '').trim();
+            const isOwnAgency = foldTr(rawCompanyName).includes('TSY SIGORTA');
+            const cleanCompanyName = isOwnAgency ? '' : rawCompanyName;
+            const company = matchCompanyByName(cleanCompanyName, companies) || matchCompanyByName(fileName, companies);
+            // Belgede toplam komisyon verilmiyorsa (veya komisyon alanına yanlışlıkla istihsal yazılmışsa) istihsalden iptaller düşülür
             const commission = toAmount(row.commission_amount ?? row.amount);
             const istihsal = toAmount(row.istihsal ?? row.production);
             const iptal = toAmount(row.iptal ?? row.cancellation);
-            const netProduction = istihsal - iptal;
+            const netProduction = Math.round((istihsal - iptal) * 100) / 100;
+            const useNetFromIstihsal = istihsal > 0 && (commission === 0 || (iptal > 0 && Math.abs(commission - istihsal) < 0.01));
+            const finalAmount = useNetFromIstihsal ? netProduction : (commission !== 0 ? commission : netProduction);
             return {
               period: toPeriod(row.period) || period,
               source,
               company_id: company?.id || null,
-              company_name: company?.name || String(row.company_name || '').trim() || 'Tanımsız',
-              amount: commission !== 0 ? commission : netProduction,
+              company_name: company?.name || cleanCompanyName || 'Tanımsız',
+              amount: finalAmount,
               note: row.note || null,
               file_name: fileName,
             };

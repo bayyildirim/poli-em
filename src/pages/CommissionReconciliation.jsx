@@ -74,7 +74,21 @@ export default function CommissionReconciliation() {
     [bankTransactions],
   );
 
-  const formatTL = (value) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(value || 0)} ₺`;
+  const formatTL = (value) => `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0)} ₺`;
+
+  const handleAssignCompany = async (oldName, companyId) => {
+    const company = companies.find(c => c.id === companyId);
+    if (!company) return;
+    const matchingCommissions = commissionRecords.filter(c => (c.company_name || 'Tanımsız') === oldName);
+    const matchingBanks = bankTransactions.filter(t => (t.company_name || 'Tanımsız') === oldName);
+    await Promise.all([
+      ...matchingCommissions.map(c => base44.entities.CommissionRecord.update(c.id, { company_id: company.id, company_name: company.name })),
+      ...matchingBanks.map(t => base44.entities.BankTransaction.update(t.id, { company_id: company.id, company_name: company.name, matched: true })),
+    ]);
+    queryClient.invalidateQueries({ queryKey: ['commissionRecords', period] });
+    queryClient.invalidateQueries({ queryKey: ['bankTransactions', period] });
+    toast.success(`${company.name} olarak eşleştirildi`);
+  };
 
   const timersRef = useRef([]);
   useEffect(() => () => timersRef.current.forEach(clearTimeout), []);
@@ -172,7 +186,13 @@ export default function CommissionReconciliation() {
       ) : (
         <>
           <ReconciliationSummary totals={totals} formatTL={formatTL} />
-          <ReconciliationTable rows={rows} totals={totals} formatTL={formatTL} />
+          <ReconciliationTable
+            rows={rows}
+            totals={totals}
+            formatTL={formatTL}
+            companies={companies}
+            onAssignCompany={handleAssignCompany}
+          />
           <UnmatchedBankList transactions={unmatchedBank} formatTL={formatTL} />
           <MonthlyFileArchive period={period} onSelectPeriod={setPeriod} />
         </>

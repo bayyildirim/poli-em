@@ -29,7 +29,8 @@ import {
   Upload,
   Palette,
   Goal,
-  MessageSquare
+  MessageSquare,
+  Wallet
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -62,6 +63,7 @@ const navItems = [
   { to: '/production-share', label: 'Trafik Payı', icon: TrendingUp, roles: ['admin', 'operator', 'user', 'viewer'] },
 
   // Raporlar & Geçmiş
+  { to: '/finance', label: 'Finans', icon: Wallet, roles: ['admin'] },
   { to: '/monthly-reports', label: 'Aylık Branş Raporu', icon: BarChart3, roles: ['admin'] },
   { to: '/changelog', label: 'Değişiklikler', icon: History, roles: ['admin'] },
 

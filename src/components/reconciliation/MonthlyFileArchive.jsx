@@ -157,6 +157,7 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
             period: file.period,
             source: file.source,
             file_name: file.file_name,
+            ...(file.source !== 'program' && file.company_id ? { company_id: file.company_id } : {}),
           });
         }
       }
@@ -279,7 +280,8 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
                   {month.files.map(file => {
                     const fileRecords = file.source === 'banka'
                       ? bankTransactions.filter(r => r.period === file.period && r.file_name === file.file_name)
-                      : commissionRecords.filter(r => r.period === file.period && r.source === file.source && r.file_name === file.file_name);
+                      : commissionRecords.filter(r => r.period === file.period && r.source === file.source && r.file_name === file.file_name
+                          && (file.source === 'program' || !file.company_id || r.company_id === file.company_id));
                     const isCollapsed = Boolean(collapsedIds[file.id]);
 
                     return (

@@ -9,6 +9,7 @@ import ImportCard from '@/components/reconciliation/ImportCard';
 import ReconciliationSummary from '@/components/reconciliation/ReconciliationSummary';
 import ReconciliationTable from '@/components/reconciliation/ReconciliationTable';
 import UnmatchedBankList from '@/components/reconciliation/UnmatchedBankList';
+import MonthlyFileArchive from '@/components/reconciliation/MonthlyFileArchive';
 
 export default function CommissionReconciliation() {
   const queryClient = useQueryClient();
@@ -104,6 +105,7 @@ export default function CommissionReconciliation() {
             const failure = summary.errors?.length ? ` • okunamayan: ${String(summary.errors[0]).slice(0, 80)}` : '';
             setResults(r => ({ ...r, [source]: `${done}/${chunks.length} grup işlendi, ${totalInserted} satır eklendi${failure}` }));
             queryClient.invalidateQueries({ queryKey: [source === 'banka' ? 'bankTransactions' : 'commissionRecords', period] });
+            queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
           })
           .catch(error => {
             done += 1;
@@ -116,6 +118,7 @@ export default function CommissionReconciliation() {
         timersRef.current.push(setTimeout(() => {
           queryClient.invalidateQueries({ queryKey: ['commissionRecords', period] });
           queryClient.invalidateQueries({ queryKey: ['bankTransactions', period] });
+          queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
         }, delay));
       });
     } catch (error) {
@@ -171,6 +174,7 @@ export default function CommissionReconciliation() {
           <ReconciliationSummary totals={totals} formatTL={formatTL} />
           <ReconciliationTable rows={rows} totals={totals} formatTL={formatTL} />
           <UnmatchedBankList transactions={unmatchedBank} formatTL={formatTL} />
+          <MonthlyFileArchive period={period} onSelectPeriod={setPeriod} />
         </>
       )}
     </div>

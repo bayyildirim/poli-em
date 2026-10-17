@@ -106,6 +106,9 @@ Deno.serve(async (req) => {
         const output = extracted.output;
         const rows = Array.isArray(output) ? output : (output && typeof output === 'object' ? [output] : []);
 
+        let fileRows = 0;
+        let fileTotal = 0;
+
         if (source === 'banka') {
           const payload = rows.map(row => {
             const isoDate = toIsoDate(row.date);
@@ -122,8 +125,11 @@ Deno.serve(async (req) => {
             };
           }).filter(row => row.amount !== 0);
           for (let i = 0; i < payload.length; i += 500) {
-            inserted += (await base44.entities.BankTransaction.bulkCreate(payload.slice(i, i + 500))).length;
+            const created = await base44.entities.BankTransaction.bulkCreate(payload.slice(i, i + 500));
+            inserted += created.length;
+            fileRows += created.length;
           }
+          fileTotal = payload.reduce((sum, row) => sum + row.amount, 0);
         } else {
           const payload = rows.map(row => {
             const company = matchCompanyByName(row.company_name, companies);
@@ -138,11 +144,36 @@ Deno.serve(async (req) => {
             };
           }).filter(row => row.amount !== 0);
           for (let i = 0; i < payload.length; i += 500) {
-            inserted += (await base44.entities.CommissionRecord.bulkCreate(payload.slice(i, i + 500))).length;
+            const created = await base44.entities.CommissionRecord.bulkCreate(payload.slice(i, i + 500));
+            inserted += created.length;
+            fileRows += created.length;
           }
+          fileTotal = payload.reduce((sum, row) => sum + row.amount, 0);
         }
+
+        await base44.entities.ReconciliationFile.create({
+          period,
+          source,
+          file_name: fileName,
+          file_uri: fileUri,
+          row_count: fileRows,
+          total_amount: fileTotal,
+          status: 'ok',
+          uploaded_by: user.email,
+        });
       } catch (error) {
         errors.push(`${fileName}: ${error.message}`);
+        await base44.entities.ReconciliationFile.create({
+          period,
+          source,
+          file_name: fileName,
+          file_uri: fileUri,
+          row_count: 0,
+          total_amount: 0,
+          status: 'failed',
+          error: String(error.message || '').slice(0, 300),
+          uploaded_by: user.email,
+        }).catch(() => {});
       }
     }
 

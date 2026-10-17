@@ -1,0 +1,57 @@
+{
+  "name": "ReconciliationFile",
+  "type": "object",
+  "properties": {
+    "period": {
+      "type": "string",
+      "description": "Dosyan\u0131n ait oldu\u011fu ay (YYYY-MM)"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "belge",
+        "program",
+        "banka"
+      ],
+      "description": "Kaynak: belge=komisyon belgesi, program=program komisyon listesi, banka=banka hareketleri"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Y\u00fcklenen dosya ad\u0131"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "Y\u00fcklenen dosyan\u0131n gizli alan adresi"
+    },
+    "row_count": {
+      "type": "number",
+      "description": "Dosyadan eklenen sat\u0131r say\u0131s\u0131"
+    },
+    "total_amount": {
+      "type": "number",
+      "description": "Dosyadaki toplam tutar (TL)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "failed"
+      ],
+      "default": "ok",
+      "description": "\u0130\u015flenme durumu"
+    },
+    "error": {
+      "type": "string",
+      "description": "Okunamayan dosyalar i\u00e7in hata mesaj\u0131"
+    },
+    "uploaded_by": {
+      "type": "string",
+      "description": "Y\u00fckleyen kullan\u0131c\u0131 e-postas\u0131"
+    }
+  },
+  "required": [
+    "period",
+    "source",
+    "file_name"
+  ]
+}

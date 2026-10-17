@@ -15,6 +15,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
   const [period, setPeriod] = useState(currentPeriod());
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
+  const [progress, setProgress] = useState({ active: false, percent: 0, label: '' });
 
   const [year, month] = (period || '').split('-');
   const years = useMemo(() => {
@@ -26,17 +27,28 @@ export default function SingleSourceUploadPage({ source, title, description, ico
   useEffect(() => () => timersRef.current.forEach(clearTimeout), []);
 
   const handleFiles = async (files) => {
+    const totalFiles = files.length;
+    if (totalFiles === 0) return;
+
     setBusy(true);
+    setProgress({ active: true, percent: 2, label: `0/${totalFiles} dosya yükleniyor...` });
+
     try {
       const uploaded = [];
       let firstDetectedPeriod = null;
 
-      for (const file of files) {
+      for (let i = 0; i < totalFiles; i++) {
+        const file = files[i];
         const folderPath = file.webkitRelativePath || file.relativePath || '';
         const meta = parseFolderMetadata(folderPath, file.name, [], period);
         if (meta.period && !firstDetectedPeriod) {
           firstDetectedPeriod = meta.period;
         }
+        setProgress({
+          active: true,
+          percent: Math.round(((i + 0.3) / (totalFiles * 2)) * 100),
+          label: `Yükleniyor (${i + 1}/${totalFiles}): ${file.name}`,
+        });
         const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
         uploaded.push({
           file_uri,
@@ -45,6 +57,12 @@ export default function SingleSourceUploadPage({ source, title, description, ico
           folder_period: meta.period || null,
           folder_company_name: meta.company_name || null,
         });
+        const uploadPercent = Math.round(((i + 1) / (totalFiles * 2)) * 100);
+        setProgress({
+          active: true,
+          percent: uploadPercent,
+          label: `${i + 1}/${totalFiles} dosya yüklendi`,
+        });
       }
 
       if (firstDetectedPeriod && firstDetectedPeriod !== period) {
@@ -52,43 +70,61 @@ export default function SingleSourceUploadPage({ source, title, description, ico
       }
       const effectivePeriod = firstDetectedPeriod || period;
 
-      const chunks = [];
-      for (let i = 0; i < uploaded.length; i += 10) chunks.push(uploaded.slice(i, i + 10));
-
-      let done = 0;
+      let processedFiles = 0;
       let totalInserted = 0;
-      setResult(`${uploaded.length} dosya (${chunks.length} grup) arka planda işleniyor...`);
+      const allErrors = [];
 
-      chunks.forEach(chunk => {
-        base44.functions.invoke('importReconciliationFiles', { source, period: effectivePeriod, files: chunk })
-          .then(response => {
-            const summary = response?.data || {};
-            totalInserted += Number(summary.inserted) || 0;
-            done += 1;
-            const failure = summary.errors?.length ? ` • okunamayan: ${String(summary.errors[0]).slice(0, 80)}` : '';
-            setResult(`${done}/${chunks.length} grup işlendi, ${totalInserted} satır eklendi${failure}`);
-            queryClient.invalidateQueries({ queryKey: [source === 'banka' ? 'bankTransactions' : 'commissionRecords', period] });
-            queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
-            queryClient.invalidateQueries({ queryKey: ['allCommissionRecordsForArchive'] });
-            queryClient.invalidateQueries({ queryKey: ['allBankTransactionsForArchive'] });
-          })
-          .catch(error => {
-            done += 1;
-            setResult(`Hata: ${error?.message || 'işlem başarısız'}`);
-          });
+      setProgress({
+        active: true,
+        percent: 50,
+        label: `Belgeler okunuyor (0/${totalFiles})...`,
       });
 
-      [20000, 60000, 120000].forEach(delay => {
-        timersRef.current.push(setTimeout(() => {
-          queryClient.invalidateQueries({ queryKey: ['commissionRecords', period] });
-          queryClient.invalidateQueries({ queryKey: ['bankTransactions', period] });
-          queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
-          queryClient.invalidateQueries({ queryKey: ['allCommissionRecordsForArchive'] });
-          queryClient.invalidateQueries({ queryKey: ['allBankTransactionsForArchive'] });
-        }, delay));
+      for (let i = 0; i < uploaded.length; i++) {
+        const currentFile = uploaded[i];
+        setProgress({
+          active: true,
+          percent: Math.round(((totalFiles + processedFiles + 0.2) / (totalFiles * 2)) * 100),
+          label: `Belge okunuyor (${i + 1}/${totalFiles}): ${currentFile.file_name}`,
+        });
+
+        try {
+          const response = await base44.functions.invoke('importReconciliationFiles', {
+            source,
+            period: effectivePeriod,
+            files: [currentFile],
+          });
+          const summary = response?.data || {};
+          totalInserted += Number(summary.inserted) || 0;
+          if (summary.errors?.length) allErrors.push(...summary.errors);
+        } catch (error) {
+          allErrors.push(`${currentFile.file_name}: ${error?.message || 'işlem başarısız'}`);
+        }
+
+        processedFiles += 1;
+        const pct = Math.round(((totalFiles + processedFiles) / (totalFiles * 2)) * 100);
+        const failure = allErrors.length ? ` • okunamayan: ${String(allErrors[0]).slice(0, 80)}` : '';
+        setProgress({
+          active: true,
+          percent: pct,
+          label: `${processedFiles}/${totalFiles} belge işlendi (${totalInserted} satır)`,
+        });
+        setResult(`${processedFiles}/${totalFiles} belge işlendi, ${totalInserted} satır eklendi${failure}`);
+
+        queryClient.invalidateQueries({ queryKey: [source === 'banka' ? 'bankTransactions' : 'commissionRecords', effectivePeriod] });
+        queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
+        queryClient.invalidateQueries({ queryKey: ['allCommissionRecordsForArchive'] });
+        queryClient.invalidateQueries({ queryKey: ['allBankTransactionsForArchive'] });
+      }
+
+      setProgress({
+        active: false,
+        percent: 100,
+        label: `Tamamlandı (${totalFiles}/${totalFiles} belge)`,
       });
     } catch (error) {
       setResult(`Yükleme başarısız: ${error?.message || 'bilinmeyen hata'}`);
+      setProgress({ active: false, percent: 0, label: '' });
       toast.error('Dosya yüklenemedi');
     } finally {
       setBusy(false);
@@ -143,6 +179,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
           hint="Klasör seçtiğinizde şirket ve ay bilgisi klasör adından otomatik alınır"
           icon={icon}
           busy={busy}
+          progress={progress}
           onFiles={handleFiles}
           result={result}
         />

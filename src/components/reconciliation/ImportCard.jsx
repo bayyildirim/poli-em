@@ -13,9 +13,11 @@ function filterValidFiles(fileList) {
   });
 }
 
-export default function ImportCard({ title, description, hint, icon: Icon, busy, onFiles, result }) {
+export default function ImportCard({ title, description, hint, icon: Icon, busy, progress, onFiles, result }) {
   const inputRef = useRef(null);
   const folderInputRef = useRef(null);
+  const showProgress = Boolean(busy || progress?.active);
+  const percent = Math.max(0, Math.min(100, Math.round(progress?.percent ?? 0)));
 
   return (
     <Card className="border border-border shadow-sm">
@@ -62,24 +64,41 @@ export default function ImportCard({ title, description, hint, icon: Icon, busy,
             variant="default"
             size="sm"
             className="w-full gap-2"
-            disabled={busy}
+            disabled={showProgress}
             onClick={() => folderInputRef.current?.click()}
           >
-            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderUp className="w-4 h-4" />}
-            {busy ? 'Okunuyor...' : 'Klasör Yükle (Şirket / Ay)'}
+            {showProgress ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderUp className="w-4 h-4" />}
+            {showProgress ? `Yükleniyor %${percent}` : 'Klasör Yükle (Şirket / Ay)'}
           </Button>
 
           <Button
             variant="outline"
             size="sm"
             className="w-full gap-2"
-            disabled={busy}
+            disabled={showProgress}
             onClick={() => inputRef.current?.click()}
           >
-            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-            {busy ? 'Okunuyor...' : 'Tekil Dosya Yükle'}
+            {showProgress ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+            {showProgress ? `Yükleniyor %${percent}` : 'Tekil Dosya Yükle'}
           </Button>
         </div>
+
+        {showProgress && (
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="text-foreground truncate pr-2">
+                {progress?.label || 'Dosyalar işleniyor...'}
+              </span>
+              <span className="text-primary tabular-nums shrink-0">%{percent}</span>
+            </div>
+            <div className="w-full h-2.5 rounded-full bg-muted overflow-hidden border border-border">
+              <div
+                className="h-full theme-accent-bar transition-all duration-300 ease-out"
+                style={{ width: `${percent}%` }}
+              />
+            </div>
+          </div>
+        )}
 
         <p className="text-xs text-muted-foreground min-h-[16px]">{result || hint}</p>
       </CardContent>

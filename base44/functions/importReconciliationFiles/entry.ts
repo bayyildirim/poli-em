@@ -372,7 +372,9 @@ Deno.serve(async (req) => {
               file_name: fileName,
             };
           }).filter(row => row.amount !== 0 || row.istihsal !== 0 || row.iptal !== 0)
-            .filter(row => source !== 'program' || String(row.raw_row?.company_name || '').trim() !== '');
+            .filter((row, _i, all) => source !== 'program'
+              || !all.some(r => String(r.raw_row?.company_name || '').trim() !== '')
+              || String(row.raw_row?.company_name || '').trim() !== '');
 
           for (let i = 0; i < payload.length; i += 500) {
             const created = await base44.entities.CommissionRecord.bulkCreate(payload.slice(i, i + 500));

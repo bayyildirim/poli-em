@@ -87,7 +87,7 @@ export default function CommissionReconciliation() {
       ensure(t.company_name, t.company_id).banka += toAmount(t.amount);
     });
 
-    return [...map.values()].sort((a, b) => (b.belge - a.belge) || (b.program - a.program));
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
   }, [commissionRecords, bankTransactions]);
 
   const totals = useMemo(() => ({

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
@@ -345,7 +345,7 @@ export default function Dashboard() {
     }
   }, [typeGroupsStr]);
 
-  const getDashboardTypeName = (typeName = '') => {
+  const getDashboardTypeName = useCallback((typeName = '') => {
     const normalizedTypeName = String(typeName).trim();
     const lowerTypeName = normalizedTypeName.toLocaleLowerCase('tr-TR');
 
@@ -362,7 +362,7 @@ export default function Dashboard() {
 
     const mainTypeName = getMainPolicyTypeName(normalizedTypeName);
     return CORE_MAIN_TYPES.includes(mainTypeName) ? mainTypeName : null;
-  };
+  }, [parsedTypeGroups]);
 
 
 
@@ -1064,6 +1064,7 @@ export default function Dashboard() {
           formatPrim={formatPrim}
           mask={mask}
           loading={loading}
+          getMainTypeName={getDashboardTypeName}
         />
       )}
 

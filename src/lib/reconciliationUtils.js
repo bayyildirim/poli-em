@@ -42,14 +42,18 @@ export function toIsoDate(raw) {
 
 // Banka açıklaması veya belge metninden şirket adını bulur.
 export function matchCompanyByName(text, companies) {
-  const up = foldTr(text);
+  const up = foldTr(text).trim();
   if (!up) return null;
   const named = (companies || []).filter(c => c.name);
   const full = named.find(c => up.includes(foldTr(c.name)));
   if (full) return full;
+  const tokens = up.split(/[^A-Z0-9]+/).filter(Boolean);
+  const byCode = named.find(c => c.code && (foldTr(c.code) === up || tokens.includes(foldTr(c.code))));
+  if (byCode) return byCode;
   for (const company of named) {
     const first = foldTr(company.name).split(/[^A-Z0-9]+/)[0] || '';
     if (first.length >= 3 && up.includes(first)) return company;
+    if (up.length >= 2 && first.startsWith(up)) return company;
   }
   return null;
 }
@@ -59,13 +63,15 @@ const GENERIC_FOLDER_WORDS = [
   'MUTABAKAT', 'PROGRAM', 'BANKA', 'LISTE', 'LISTESI', 'EVRAK', 'DOSYA', 'AY',
 ];
 
-// Yüklenen klasör yolundan dönem (YYYY-MM) ve şirket bilgisini çıkarır.
+// Yüklenen klasör yolundan ve dosya adından dönem (YYYY-MM) ve şirket bilgisini çıkarır.
 export function parseFolderMetadata(folderPath, fileName, companies, fallbackPeriod) {
   const rawPath = String(folderPath || '').replace(/\\/g, '/').trim();
   const segments = rawPath.split('/').map(s => s.trim()).filter(Boolean);
   const dirSegments = segments.length > 0 && segments[segments.length - 1] === fileName
     ? segments.slice(0, -1)
     : segments;
+  const baseFileName = String(fileName || '').replace(/\.[^.]+$/, '').trim();
+  const periodSearchSegments = [...dirSegments, baseFileName].filter(Boolean);
 
   const fallbackYear = (String(fallbackPeriod || '').match(/^(\d{4})/) || [])[1]
     || String(new Date().getFullYear());
@@ -73,7 +79,7 @@ export function parseFolderMetadata(folderPath, fileName, companies, fallbackPer
   let detectedYear = null;
   let detectedMonth = null;
 
-  for (const seg of dirSegments) {
+  for (const seg of periodSearchSegments) {
     const ym = seg.match(/(20\d{2})[._\-\s/]+(0?[1-9]|1[0-2])\b/);
     if (ym) {
       detectedYear = ym[1];
@@ -88,7 +94,7 @@ export function parseFolderMetadata(folderPath, fileName, companies, fallbackPer
     }
   }
 
-  for (const seg of dirSegments) {
+  for (const seg of periodSearchSegments) {
     if (!detectedYear) {
       const y = seg.match(/\b(20\d{2})\b/);
       if (y) detectedYear = y[1];

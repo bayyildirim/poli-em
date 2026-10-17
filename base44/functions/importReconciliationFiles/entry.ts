@@ -7,21 +7,44 @@ const GENERIC_FOLDER_WORDS = [
   'MUTABAKAT', 'PROGRAM', 'BANKA', 'LISTE', 'LISTESI', 'EVRAK', 'DOSYA', 'AY',
 ];
 
-const COMMISSION_SCHEMA = {
+const COMMISSION_ROW_SCHEMA = {
   type: 'object',
   properties: {
     company_name: { type: 'string', description: 'Belgeyi düzenleyen SİGORTA ŞİRKETİNİN adı (örn: Aksigorta, Anadolu Sigorta, Allianz). DİKKAT: "TSY SİGORTA" acentenin kendi adıdır, sigorta şirketi olarak kesinlikle TSY SİGORTA yazma; belgede sigorta şirketi adı yoksa boş bırak.' },
-    sube: { type: 'string', description: 'Şube kodu veya adı (varsa)' },
-    kaynak: { type: 'string', description: 'Kaynak kodu (varsa)' },
-    acente: { type: 'string', description: 'Acente kodu (varsa)' },
+    sube: { type: 'string', description: 'Şube kodu veya adı (varsa, örn: 6)' },
+    kaynak: { type: 'string', description: 'Kaynak kodu (varsa, örn: 4)' },
+    acente: { type: 'string', description: 'Acente kodu (varsa, örn: 16152)' },
     adi: { type: 'string', description: 'Acente / unvan adı (varsa)' },
-    brans: { type: 'string', description: 'Branş / ürün adı (örn: KARA ARAÇLARI, YANGIN DOĞAL, HASTALIK/SAĞLIK)' },
+    brans: { type: 'string', description: 'Branş / ürün adı (örn: KARA ARAÇLARI, YANGIN DOĞAL, HASTALIK/SAĞLIK). Kesinlikle birden fazla branşı tek satırda birleştirme!' },
     commission_amount: { type: 'string', description: 'Belgede net komisyon sütunu ayrıca yazıyorsa o tutar (TL). Sadece İstihsal ve İptal sütunları varsa burayı BOŞ bırak.' },
-    istihsal: { type: 'string', description: 'İstihsal/üretim tutarı (TL). Sütun başlığı "İstihsal", "Üretim" veya "Prim" olabilir. Belgedeki yazımıyla, örn: 64,656.47' },
-    iptal: { type: 'string', description: 'İptal tutarı (TL). Sütun başlığı "İptal" olabilir. Belgedeki yazımıyla, örn: 8,248.71' },
+    istihsal: { type: 'string', description: 'Bu satırın İstihsal/üretim komisyonu tutarı (TL).' },
+    iptal: { type: 'string', description: 'Bu satırın İptal komisyonu tutarı (TL).' },
     period: { type: 'string', description: 'Belgenin dönemi (YYYY-MM veya AA/YYYY)' },
-    note: { type: 'string', description: 'Varsa satır açıklaması veya belge başlığı' },
+    note: { type: 'string', description: 'Varsa satır açıklaması' },
   },
+};
+
+const COMMISSION_PDF_SCHEMA = {
+  type: 'object',
+  properties: {
+    headers: {
+      type: 'object',
+      properties: {
+        document_title: { type: 'string', description: 'Belge başlığı (örn: KOMİSYON GİDER BELGESİ LİSTESİ veya SİGORTA KOMİSYON GİDER BELGESİ)' },
+        document_date: { type: 'string', description: 'Belge / rapor tarihi (örn: 15/05/2026)' },
+        period_text: { type: 'string', description: 'Belge dönemi (örn: 01/2026)' },
+        agency_code: { type: 'string', description: 'Acente kodu (örn: 16152)' },
+        agency_name: { type: 'string', description: 'Acente unvanı (örn: TSY SİGORTA ARA.HİZ.LTD.ŞTİ.)' },
+        company_name: { type: 'string', description: 'Belgeyi düzenleyen sigorta şirketi adı (TSY SİGORTA hariç)' },
+      },
+    },
+    rows: {
+      type: 'array',
+      description: 'Belgedeki tablonun TÜM satırları. Her bir branş satırını ayrı bir eleman olarak çıkar, kesinlikle tek satırda birleştirme. TOPLAM satırını dahil etme.',
+      items: COMMISSION_ROW_SCHEMA,
+    },
+  },
+  required: ['rows'],
 };
 
 const BANK_SCHEMA = {
@@ -41,16 +64,16 @@ function toAmount(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
   let text = String(value ?? '').replace(/\s/g, '').replace(/[^\d.,-]/g, '');
   if (!text) return 0;
-  const lastComma = text.lastIndexOf(',');
-  const lastDot = text.lastIndexOf('.');
-  if (lastComma > -1 && lastDot > -1) {
-    text = lastComma > lastDot
-      ? text.replace(/\./g, '').replace(',', '.')
-      : text.replace(/,/g, '');
-  } else if (lastComma > -1) {
-    text = text.replace(',', '.');
-  } else if (lastDot > -1 && text.length - lastDot - 1 === 3 && text.length > 4) {
-    text = text.replace(/\./g, '');
+  const lastSepIdx = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
+  if (lastSepIdx > -1) {
+    const decimals = text.length - lastSepIdx - 1;
+    if (decimals === 3 && text.replace(/[^\d]/g, '').length > 3) {
+      text = text.replace(/[.,]/g, '');
+    } else {
+      const intPart = text.slice(0, lastSepIdx).replace(/[.,]/g, '');
+      const decPart = text.slice(lastSepIdx + 1).replace(/[.,]/g, '');
+      text = `${intPart}.${decPart}`;
+    }
   }
   const parsed = Number(text);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -79,14 +102,18 @@ function toIsoDate(raw) {
 }
 
 function matchCompanyByName(text, companies) {
-  const up = foldTr(text);
+  const up = foldTr(text).trim();
   if (!up) return null;
   const named = (companies || []).filter(c => c.name);
   const full = named.find(c => up.includes(foldTr(c.name)));
   if (full) return full;
+  const tokens = up.split(/[^A-Z0-9]+/).filter(Boolean);
+  const byCode = named.find(c => c.code && (foldTr(c.code) === up || tokens.includes(foldTr(c.code))));
+  if (byCode) return byCode;
   for (const company of named) {
     const first = foldTr(company.name).split(/[^A-Z0-9]+/)[0] || '';
     if (first.length >= 3 && up.includes(first)) return company;
+    if (up.length >= 2 && first.startsWith(up)) return company;
   }
   return null;
 }
@@ -97,6 +124,8 @@ function parseFolderMetadata(folderPath, fileName, companies, fallbackPeriod) {
   const dirSegments = segments.length > 0 && segments[segments.length - 1] === fileName
     ? segments.slice(0, -1)
     : segments;
+  const baseFileName = String(fileName || '').replace(/\.[^.]+$/, '').trim();
+  const periodSearchSegments = [...dirSegments, baseFileName].filter(Boolean);
 
   const fallbackYear = (String(fallbackPeriod || '').match(/^(\d{4})/) || [])[1]
     || String(new Date().getFullYear());
@@ -104,7 +133,7 @@ function parseFolderMetadata(folderPath, fileName, companies, fallbackPeriod) {
   let detectedYear = null;
   let detectedMonth = null;
 
-  for (const seg of dirSegments) {
+  for (const seg of periodSearchSegments) {
     const ym = seg.match(/(20\d{2})[._\-\s/]+(0?[1-9]|1[0-2])\b/);
     if (ym) {
       detectedYear = ym[1];
@@ -119,7 +148,7 @@ function parseFolderMetadata(folderPath, fileName, companies, fallbackPeriod) {
     }
   }
 
-  for (const seg of dirSegments) {
+  for (const seg of periodSearchSegments) {
     if (!detectedYear) {
       const y = seg.match(/\b(20\d{2})\b/);
       if (y) detectedYear = y[1];
@@ -204,7 +233,6 @@ Deno.serve(async (req) => {
     if (!fallbackPeriod || files.length === 0) return Response.json({ error: 'Eksik parametre' }, { status: 400 });
 
     const companies = await base44.entities.Company.list();
-    const jsonSchema = source === 'banka' ? BANK_SCHEMA : COMMISSION_SCHEMA;
     const errors = [];
     let inserted = 0;
 
@@ -220,13 +248,7 @@ Deno.serve(async (req) => {
 
       try {
         const signed = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri, expires_in: 900 });
-        const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
-          file_url: signed.signed_url,
-          json_schema: jsonSchema,
-        });
-        if (extracted?.status !== 'success') throw new Error(extracted?.details || 'Dosya okunamadı');
-        const output = extracted.output;
-        const rows = Array.isArray(output) ? output : (output && typeof output === 'object' ? [output] : []);
+        const isPdf = fileName.toLowerCase().endsWith('.pdf');
 
         let fileRows = 0;
         let fileTotal = 0;
@@ -234,6 +256,14 @@ Deno.serve(async (req) => {
         let fileIptal = 0;
 
         if (source === 'banka') {
+          const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
+            file_url: signed.signed_url,
+            json_schema: BANK_SCHEMA,
+          });
+          if (extracted?.status !== 'success') throw new Error(extracted?.details || 'Dosya okunamadı');
+          const output = extracted.output;
+          const rows = Array.isArray(output) ? output : (output && typeof output === 'object' ? [output] : []);
+
           const payload = rows.map(row => {
             const isoDate = toIsoDate(row.date);
             const company = folderCompany || matchCompanyByName(row.description, companies);
@@ -278,22 +308,45 @@ Deno.serve(async (req) => {
             uploaded_by: user.email,
           });
         } else {
-          // Toplam satırlarını ayıkla (eğer hem alt satırlar hem TOPLAM satırı birlikte geldiyse çift sayılmasın)
+          let headers = {};
+          let rows = [];
+
+          if (isPdf) {
+            const llmRes = await base44.integrations.Core.InvokeLLM({
+              prompt: `Bu komisyon belgesindeki tablonun TÜM satırlarını (her bir branş satırını ayrı bir satır olarak, kesinlikle hiçbir satırı birleştirmeden) ve belge üst bilgilerini çıkar. TOPLAM / GENEL TOPLAM satırını rows dizisine dahil etme.`,
+              file_urls: [signed.signed_url],
+              response_json_schema: COMMISSION_PDF_SCHEMA,
+            });
+            headers = llmRes?.headers || {};
+            rows = Array.isArray(llmRes?.rows) ? llmRes.rows : [];
+          } else {
+            const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
+              file_url: signed.signed_url,
+              json_schema: COMMISSION_ROW_SCHEMA,
+            });
+            if (extracted?.status !== 'success') throw new Error(extracted?.details || 'Dosya okunamadı');
+            const output = extracted.output;
+            rows = Array.isArray(output) ? output : (output && typeof output === 'object' ? [output] : []);
+          }
+
           const nonTotalRows = rows.filter(r => {
             const bransText = foldTr(r.brans || r.note || '');
             return !bransText.includes('TOPLAM');
           });
           const effectiveRows = nonTotalRows.length > 0 ? nonTotalRows : rows;
 
+          const headerPeriod = toPeriod(headers.period_text);
+          const effectiveFilePeriod = folderMeta.period || headerPeriod || filePeriod;
+
           const payload = effectiveRows.map(row => {
-            const rawCompanyName = String(row.company_name || '').trim();
-            const isOwnAgency = foldTr(rawCompanyName).includes('TSY SIGORTA');
+            const rawCompanyName = String(row.company_name || headers.company_name || '').trim();
+            const isOwnAgency = foldTr(rawCompanyName).includes('TSY SIGORTA') || rawCompanyName === 'N/A';
             const cleanCompanyName = isOwnAgency ? '' : rawCompanyName;
             const company = folderCompany
               || matchCompanyByName(cleanCompanyName, companies)
               || matchCompanyByName(fileName, companies);
             const resolvedCompanyName = company?.name || folderCompanyName || cleanCompanyName || 'Tanımsız';
-            const resolvedPeriod = folderMeta.period || toPeriod(row.period) || filePeriod;
+            const resolvedPeriod = folderMeta.period || toPeriod(row.period) || headerPeriod || effectiveFilePeriod;
 
             const commission = toAmount(row.commission_amount ?? row.amount);
             const istihsal = toAmount(row.istihsal ?? row.production);
@@ -308,13 +361,13 @@ Deno.serve(async (req) => {
               company_name: resolvedCompanyName,
               brans: row.brans ? String(row.brans).trim() : null,
               sube_kodu: row.sube ? String(row.sube).trim() : null,
-              kaynak_kodu: row.kaynak ? String(row.kaynak).trim() : null,
-              acente_kodu: row.acente ? String(row.acente).trim() : null,
-              acente_adi: row.adi ? String(row.adi).trim() : null,
+              kaynak_kodu: row.kaynak ? String(row.kaynak).trim() : (headers.agency_code ? '4' : null),
+              acente_kodu: (row.acente ? String(row.acente).trim() : null) || headers.agency_code || null,
+              acente_adi: (row.adi ? String(row.adi).trim() : null) || headers.agency_name || null,
               istihsal,
               iptal,
               amount: finalAmount,
-              note: row.note || null,
+              note: row.note || row.brans || null,
               raw_row: row,
               file_name: fileName,
             };
@@ -331,7 +384,7 @@ Deno.serve(async (req) => {
           const firstCompany = payload.find(r => r.company_id);
 
           await base44.entities.ReconciliationFile.create({
-            period: filePeriod,
+            period: effectiveFilePeriod,
             source,
             company_id: folderCompany?.id || firstCompany?.company_id || null,
             company_name: folderCompanyName || firstCompany?.company_name || payload[0]?.company_name || null,
@@ -342,6 +395,7 @@ Deno.serve(async (req) => {
             total_istihsal: fileIstihsal,
             total_iptal: fileIptal,
             extracted_table: {
+              headers,
               columns: ['Şube', 'Kaynak', 'Acente', 'Adı', 'Branş', 'İptal', 'İstihsal', 'Net Komisyon'],
               rows: payload.map(r => ({
                 sube: r.sube_kodu || '-',

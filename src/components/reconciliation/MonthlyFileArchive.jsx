@@ -17,6 +17,8 @@ export default function MonthlyFileArchive({ period, onSelectPeriod }) {
   const { data: files = [], isLoading } = useQuery({
     queryKey: ['reconciliationFiles'],
     queryFn: () => base44.entities.ReconciliationFile.filter({}, '-period', 500),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const months = useMemo(() => {

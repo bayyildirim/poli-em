@@ -24,10 +24,14 @@ export default function CommissionReconciliation() {
   const { data: commissionRecords = [], isLoading: loadingCommissions } = useQuery({
     queryKey: ['commissionRecords', period],
     queryFn: () => base44.entities.CommissionRecord.filter({ period }, '-created_date', 500),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
   const { data: bankTransactions = [], isLoading: loadingBank } = useQuery({
     queryKey: ['bankTransactions', period],
     queryFn: () => base44.entities.BankTransaction.filter({ period }, '-transaction_date', 500),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const years = useMemo(() => {

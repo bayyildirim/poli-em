@@ -26,7 +26,13 @@ export const queryPersistenceOptions = {
   persister: indexedQueryPersister,
   maxAge: 1000 * 60 * 60 * 24,
   dehydrateOptions: {
-    shouldDehydrateQuery: query => query.state.data !== undefined,
+    shouldDehydrateQuery: query => {
+      const key = query.queryKey?.[0];
+      if (key === 'commissionRecords' || key === 'bankTransactions' || key === 'reconciliationFiles') {
+        return false;
+      }
+      return query.state.data !== undefined;
+    },
     shouldDehydrateMutation: () => false,
     serializeData: data => Array.isArray(data) ? data.map(stripHeavyFields) : data,
   },

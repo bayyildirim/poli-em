@@ -1,0 +1,34 @@
+import { Card, CardContent } from '@/components/ui/card';
+import { FileSpreadsheet, Coins, Landmark, Scale } from 'lucide-react';
+
+export default function ReconciliationSummary({ totals, formatTL }) {
+  const difference = totals.banka - totals.belge;
+
+  const cards = [
+    { label: 'Belge Komisyonu', value: formatTL(totals.belge), hint: `${totals.belgeCount} satır`, icon: FileSpreadsheet, valueClass: 'text-primary' },
+    { label: 'Program Komisyonu', value: formatTL(totals.program), hint: `${totals.programCount} satır`, icon: Coins, valueClass: 'text-primary' },
+    { label: 'Banka Tahsilatı', value: formatTL(totals.banka), hint: `${totals.bankaCount} gelen hareket`, icon: Landmark, valueClass: 'text-primary' },
+    { label: 'Fark (Banka − Belge)', value: formatTL(difference), hint: 'Tahsil edilmemiş tutar', icon: Scale, valueClass: difference < 0 ? 'text-destructive' : 'text-primary' },
+  ];
+
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+      {cards.map(({ label, value, hint, icon: Icon, valueClass }) => (
+        <Card key={label} className="border border-border shadow-sm">
+          <CardContent className="p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</p>
+                <div className={`text-lg sm:text-xl font-extrabold mt-1 tabular-nums ${valueClass}`}>{value}</div>
+                <p className="text-xs text-muted-foreground mt-1 truncate">{hint}</p>
+              </div>
+              <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                <Icon className="w-4 h-4 text-primary" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}

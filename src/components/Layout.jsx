@@ -30,7 +30,8 @@ import {
   Palette,
   Goal,
   MessageSquare,
-  Wallet
+  Wallet,
+  Coins
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -75,6 +76,7 @@ const navItems = [
 
   // En altta
   { to: '/finance', label: 'Finans', icon: Wallet, roles: ['admin'] },
+  { to: '/commission-reconciliation', label: 'Komisyon Mutabakatı', icon: Coins, roles: ['admin'] },
 ];
 
 export default function Layout() {

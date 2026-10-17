@@ -1,0 +1,77 @@
+import { Card, CardContent } from '@/components/ui/card';
+import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+
+const tolerance = (belge) => Math.max(1, belge * 0.005);
+
+const rowStatus = (row) => {
+  if (row.belge <= 0 && row.program <= 0) return { label: 'Veri yok', className: 'text-muted-foreground', icon: AlertTriangle };
+  if (row.belge <= 0) return { label: 'Belge eksik', className: 'text-amber-600', icon: AlertTriangle };
+  if (row.program <= 0) return { label: 'Programda yok', className: 'text-amber-600', icon: AlertTriangle };
+  if (Math.abs(row.belge - row.program) <= tolerance(row.belge)) return { label: 'Uyumlu', className: 'text-emerald-600', icon: CheckCircle2 };
+  return { label: 'Fark var', className: 'text-red-600', icon: XCircle };
+};
+
+export default function ReconciliationTable({ rows, totals, formatTL }) {
+  return (
+    <Card className="border border-border shadow-sm">
+      <CardContent className="p-4 space-y-3">
+        <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Şirket Bazlı Mutabakat</h3>
+
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground py-6 text-center">Bu dönem için veri yok. Yukarıdan dosya yükleyin.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] text-sm">
+              <thead>
+                <tr className="text-xs uppercase text-muted-foreground">
+                  <th className="text-left px-2 py-2">Şirket</th>
+                  <th className="text-right px-2 py-2">Program Üretimi (Prim)</th>
+                  <th className="text-right px-2 py-2">Belge Komisyonu</th>
+                  <th className="text-right px-2 py-2">Program Komisyonu</th>
+                  <th className="text-right px-2 py-2">Banka Tahsilatı</th>
+                  <th className="text-right px-2 py-2">Fark</th>
+                  <th className="text-center px-2 py-2">Durum</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(row => {
+                  const status = rowStatus(row);
+                  const StatusIcon = status.icon;
+                  const difference = row.belge - row.program;
+                  return (
+                    <tr key={row.name}>
+                      <td className="px-2 py-2 font-semibold text-foreground">{row.name}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{formatTL(row.uretim)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{formatTL(row.belge)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{formatTL(row.program)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{formatTL(row.banka)}</td>
+                      <td className={`px-2 py-2 text-right tabular-nums font-semibold ${Math.abs(difference) > tolerance(row.belge) ? 'text-red-600' : 'text-muted-foreground'}`}>
+                        {formatTL(difference)}
+                      </td>
+                      <td className="px-2 py-2 text-center">
+                        <span className={`inline-flex items-center gap-1 text-xs font-semibold ${status.className}`}>
+                          <StatusIcon className="w-3.5 h-3.5" /> {status.label}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="font-bold text-foreground">
+                  <td className="px-2 py-2">TOPLAM</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.uretim)}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.belge)}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.program)}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.banka)}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.belge - totals.program)}</td>
+                  <td className="px-2 py-2" />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

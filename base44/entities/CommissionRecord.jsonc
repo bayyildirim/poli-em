@@ -1,0 +1,43 @@
+{
+  "name": "CommissionRecord",
+  "type": "object",
+  "properties": {
+    "period": {
+      "type": "string",
+      "description": "D\u00f6nem (YYYY-MM)"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "belge",
+        "program"
+      ],
+      "description": "Kaynak: belge=\u015firketin ayl\u0131k komisyon gider belgesi, program=programdan al\u0131nan ayl\u0131k komisyon"
+    },
+    "company_id": {
+      "type": "string",
+      "description": "\u015eirket ID (e\u015fle\u015firse)"
+    },
+    "company_name": {
+      "type": "string",
+      "description": "\u015eirket ad\u0131"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Komisyon tutar\u0131 (TL)"
+    },
+    "note": {
+      "type": "string",
+      "description": "Belgedeki a\u00e7\u0131klama sat\u0131r\u0131"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Y\u00fcklendi\u011fi dosya ad\u0131"
+    }
+  },
+  "required": [
+    "period",
+    "source",
+    "amount"
+  ]
+}

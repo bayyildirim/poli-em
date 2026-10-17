@@ -1,0 +1,43 @@
+{
+  "name": "BankTransaction",
+  "type": "object",
+  "properties": {
+    "period": {
+      "type": "string",
+      "description": "D\u00f6nem (YYYY-MM)"
+    },
+    "transaction_date": {
+      "type": "string",
+      "description": "Hareket tarihi (YYYY-MM-DD)"
+    },
+    "description": {
+      "type": "string",
+      "description": "Hareket a\u00e7\u0131klamas\u0131"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Tutar (hesaba giren pozitif, hesaptan \u00e7\u0131kan negatif)"
+    },
+    "company_id": {
+      "type": "string",
+      "description": "A\u00e7\u0131klamadan e\u015fle\u015fen \u015firket ID"
+    },
+    "company_name": {
+      "type": "string",
+      "description": "A\u00e7\u0131klamadan e\u015fle\u015fen \u015firket ad\u0131"
+    },
+    "matched": {
+      "type": "boolean",
+      "default": false,
+      "description": "\u015eirket otomatik e\u015fle\u015fti mi"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Y\u00fcklendi\u011fi dosya ad\u0131"
+    }
+  },
+  "required": [
+    "period",
+    "amount"
+  ]
+}

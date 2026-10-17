@@ -12,7 +12,7 @@
         "belge",
         "program"
       ],
-      "description": "Kaynak: belge=\u015firketin ayl\u0131k komisyon gider belgesi, program=programdan al\u0131nan ayl\u0131k komisyon"
+      "description": "Kaynak: belge=\u015firketin ayl\u0131k komisyon gider belgesi, program=di\u011fer programdan al\u0131nan ayl\u0131k \u00fcretim/komisyon listesi"
     },
     "company_id": {
       "type": "string",
@@ -25,6 +25,10 @@
     "amount": {
       "type": "number",
       "description": "Komisyon tutar\u0131 (TL)"
+    },
+    "production_amount": {
+      "type": "number",
+      "description": "Program \u00fcretimi / br\u00fct prim tutar\u0131 (TL) - sadece program kayna\u011f\u0131 i\u00e7in"
     },
     "note": {
       "type": "string",

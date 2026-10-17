@@ -2,8 +2,6 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
-import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 import { currentPeriod, matchCompanyByName, toAmount, toIsoDate, toPeriod } from '@/lib/reconciliationUtils';
 import { Coins, FileSpreadsheet, Landmark, Loader2 } from 'lucide-react';
 import PeriodSelector from '@/components/reconciliation/PeriodSelector';
@@ -23,6 +21,7 @@ const COMMISSION_SCHEMA = {
         properties: {
           company_name: { type: 'string', description: 'Sigorta şirketinin adı' },
           commission_amount: { type: 'number', description: 'O şirket için aylık komisyon tutarı (TL)' },
+          production_amount: { type: 'number', description: 'O şirket için aylık üretim / brüt prim tutarı (TL); varsa' },
           period: { type: 'string', description: 'Belgenin dönemi (YYYY-MM)' },
           note: { type: 'string', description: 'Belgedeki açıklama' },
         },
@@ -61,10 +60,6 @@ export default function CommissionReconciliation() {
     queryKey: ['companies'],
     queryFn: () => base44.entities.Company.list(),
   });
-  const { data: allRecords = [] } = useQuery({
-    queryKey: ['policyRecords'],
-    queryFn: () => loadAllPolicyRecords(),
-  });
   const { data: commissionRecords = [], isLoading: loadingCommissions } = useQuery({
     queryKey: ['commissionRecords', period],
     queryFn: () => base44.entities.CommissionRecord.filter({ period }, '-created_date', 500),
@@ -75,30 +70,9 @@ export default function CommissionReconciliation() {
   });
 
   const years = useMemo(() => {
-    const set = new Set([Number(currentPeriod().slice(0, 4))]);
-    allRecords.forEach(r => {
-      const d = getRecordDateObj(r);
-      if (d) set.add(d.getFullYear());
-    });
-    return [...set].sort((a, b) => b - a);
-  }, [allRecords]);
-
-  // Programdan gelen aylık üretim: tamamlanmış kayıtların prim toplamı
-  const programProduction = useMemo(() => {
-    const map = new Map();
-    allRecords.forEach(r => {
-      if (r.extraction_status !== 'completed') return;
-      const d = getRecordDateObj(r);
-      if (!d) return;
-      const recordPeriod = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      if (recordPeriod !== period) return;
-      const key = r.company_name || 'Tanımsız';
-      const row = map.get(key) || { name: key, companyId: r.company_id || null, prim: 0 };
-      row.prim += getPrimTRY(r);
-      map.set(key, row);
-    });
-    return [...map.values()];
-  }, [allRecords, period]);
+    const thisYear = Number(currentPeriod().slice(0, 4));
+    return [thisYear, thisYear - 1, thisYear - 2, thisYear - 3];
+  }, []);
 
   const rows = useMemo(() => {
     const map = new Map();
@@ -110,17 +84,21 @@ export default function CommissionReconciliation() {
       return row;
     };
 
-    programProduction.forEach(p => { ensure(p.name, p.companyId).uretim = p.prim; });
     commissionRecords.forEach(c => {
-      const key = c.source === 'program' ? 'program' : 'belge';
-      ensure(c.company_name, c.company_id)[key] += toAmount(c.amount);
+      const row = ensure(c.company_name, c.company_id);
+      if (c.source === 'program') {
+        row.program += toAmount(c.amount);
+        row.uretim += toAmount(c.production_amount);
+      } else {
+        row.belge += toAmount(c.amount);
+      }
     });
     bankTransactions.filter(t => t.amount > 0).forEach(t => {
       ensure(t.company_name, t.company_id).banka += toAmount(t.amount);
     });
 
-    return [...map.values()].sort((a, b) => (b.belge - a.belge) || (b.uretim - a.uretim));
-  }, [programProduction, commissionRecords, bankTransactions]);
+    return [...map.values()].sort((a, b) => (b.belge - a.belge) || (b.program - a.program));
+  }, [commissionRecords, bankTransactions]);
 
   const totals = useMemo(() => ({
     uretim: rows.reduce((sum, r) => sum + r.uretim, 0),
@@ -162,10 +140,11 @@ export default function CommissionReconciliation() {
             company_id: company?.id || null,
             company_name: company?.name || String(row.company_name || '').trim() || 'Tanımsız',
             amount: toAmount(row.commission_amount ?? row.amount),
+            production_amount: source === 'program' ? toAmount(row.production_amount) : null,
             note: row.note || null,
             file_name: file.name,
           };
-        }).filter(row => row.amount !== 0);
+        }).filter(row => row.amount !== 0 || row.production_amount);
 
         if (payload.length > 0) inserted += (await base44.entities.CommissionRecord.bulkCreate(payload)).length;
       }
@@ -231,8 +210,8 @@ export default function CommissionReconciliation() {
           result={results.belge}
         />
         <ImportCard
-          title="Program Komisyonu"
-          description="Programdan alınan aylık üretim ve komisyon listesi"
+          title="Program Üretim & Komisyonu"
+          description="Diğer programdan alınan aylık üretim (prim) ve komisyon listesi"
           hint="Excel veya PDF"
           icon={Coins}
           busy={busy.program}

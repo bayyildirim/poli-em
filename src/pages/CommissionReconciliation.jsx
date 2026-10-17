@@ -2,21 +2,29 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { currentPeriod, toAmount } from '@/lib/reconciliationUtils';
+import { useEffect } from 'react';
+import { currentPeriod, periodLabel, toAmount } from '@/lib/reconciliationUtils';
 import { Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import PeriodSelector from '@/components/reconciliation/PeriodSelector';
 import ReconciliationSummary from '@/components/reconciliation/ReconciliationSummary';
 import ReconciliationTable from '@/components/reconciliation/ReconciliationTable';
 import UnmatchedBankList from '@/components/reconciliation/UnmatchedBankList';
-import MonthlyFileArchive from '@/components/reconciliation/MonthlyFileArchive';
 
 export default function CommissionReconciliation() {
   const queryClient = useQueryClient();
   const [period, setPeriod] = useState(currentPeriod());
+  const [didAutoSelectPeriod, setDidAutoSelectPeriod] = useState(false);
 
   const { data: companies = [] } = useQuery({
     queryKey: ['companies'],
     queryFn: () => base44.entities.Company.list(),
+  });
+  const { data: allFiles = [] } = useQuery({
+    queryKey: ['reconciliationFiles'],
+    queryFn: () => base44.entities.ReconciliationFile.filter({ status: 'ok' }, '-period', 500),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
   const { data: commissionRecords = [], isLoading: loadingCommissions } = useQuery({
     queryKey: ['commissionRecords', period],
@@ -30,6 +38,21 @@ export default function CommissionReconciliation() {
     staleTime: 0,
     refetchOnMount: 'always',
   });
+
+  const availablePeriods = useMemo(() => {
+    const set = new Set();
+    allFiles.forEach(f => {
+      if (f.period && /^\d{4}-\d{2}$/.test(f.period)) set.add(f.period);
+    });
+    return [...set].sort((a, b) => b.localeCompare(a));
+  }, [allFiles]);
+
+  useEffect(() => {
+    if (!didAutoSelectPeriod && availablePeriods.length > 0 && !availablePeriods.includes(period)) {
+      setPeriod(availablePeriods[0]);
+      setDidAutoSelectPeriod(true);
+    }
+  }, [availablePeriods, didAutoSelectPeriod, period]);
 
   const years = useMemo(() => {
     const thisYear = Number(currentPeriod().slice(0, 4));
@@ -97,6 +120,23 @@ export default function CommissionReconciliation() {
     <div className="p-4 md:p-6 space-y-4 md:space-y-6 w-full mx-auto">
       <PeriodSelector period={period} onChange={setPeriod} years={years} />
 
+      {availablePeriods.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-semibold text-muted-foreground mr-1">Veri Yüklü Aylar:</span>
+          {availablePeriods.map(p => (
+            <Button
+              key={p}
+              size="sm"
+              variant={p === period ? 'default' : 'outline'}
+              className="h-7 text-xs px-2.5"
+              onClick={() => setPeriod(p)}
+            >
+              {periodLabel(p)}
+            </Button>
+          ))}
+        </div>
+      )}
+
       {isLoading ? (
         <div className="flex items-center justify-center h-40">
           <Loader2 className="w-6 h-6 animate-spin text-primary" />
@@ -112,7 +152,6 @@ export default function CommissionReconciliation() {
             onAssignCompany={handleAssignCompany}
           />
           <UnmatchedBankList transactions={unmatchedBank} formatTL={formatTL} />
-          <MonthlyFileArchive period={period} onSelectPeriod={setPeriod} />
         </>
       )}
     </div>

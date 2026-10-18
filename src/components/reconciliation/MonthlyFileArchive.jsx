@@ -76,6 +76,31 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
       }));
   }, [files, source, selectedYear, companyFilter]);
 
+  // Şirket → aylar gruplaması
+  const companyGroups = useMemo(() => {
+    const map = new Map();
+    months.forEach(month => {
+      month.files.forEach(file => {
+        const name = file.company_name || 'Tanımsız Şirket';
+        if (!map.has(name)) map.set(name, new Map());
+        const mMap = map.get(name);
+        if (!mMap.has(month.period)) mMap.set(month.period, { ...month, files: [] });
+        mMap.get(month.period).files.push(file);
+      });
+    });
+    return [...map.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, 'tr'))
+      .map(([name, mMap]) => {
+        const list = [...mMap.values()].map(m => ({
+          ...m,
+          rows: m.files.reduce((s, f) => s + (f.row_count || 0), 0),
+          amount: m.files.reduce((s, f) => s + (f.total_amount || 0), 0),
+          failed: m.files.filter(f => f.status === 'failed').length,
+        }));
+        return { name, months: list, amount: list.reduce((s, m) => s + m.amount, 0) };
+      });
+  }, [months]);
+
   const yearMonthStatus = useMemo(() => {
     const uploadedSet = new Set(
       (source ? files.filter(f => f.source === source) : files)
@@ -250,8 +275,17 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
         ) : months.length === 0 ? (
           <p className="text-center text-sm text-muted-foreground py-8">Henüz arşivlenmiş dosya yok</p>
         ) : (
-          <div className="space-y-3">
-            {months.map(month => (
+          <div className="space-y-5">
+            {companyGroups.map(group => (
+            <div key={group.name} className="space-y-2">
+              <div className="flex items-center justify-between gap-2 border-b-2 border-primary/40 pb-1.5">
+                <span className="font-bold text-base md:text-lg text-primary">{group.name}</span>
+                <span className="text-xs text-muted-foreground">
+                  {group.months.length} ay • <strong className="text-foreground tabular-nums">{formatTL(group.amount)}</strong>
+                </span>
+              </div>
+              <div className="space-y-3 pl-0 md:pl-3">
+            {group.months.map(month => (
               <div
                 key={month.period}
                 className="rounded-lg border border-border bg-card/60 p-3"
@@ -349,6 +383,9 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
                   })}
                 </div>
               </div>
+            ))}
+              </div>
+            </div>
             ))}
           </div>
         )}

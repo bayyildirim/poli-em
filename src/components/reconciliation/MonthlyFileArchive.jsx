@@ -196,9 +196,8 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
     setDeletingId(file.id);
     try {
       if (file.source === 'banka') {
-        if (file.period && file.file_name) {
+        if (file.file_name) {
           await base44.entities.BankTransaction.deleteMany({
-            period: file.period,
             file_name: file.file_name,
           });
         }

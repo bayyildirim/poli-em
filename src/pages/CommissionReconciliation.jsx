@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { useEffect } from 'react';
-import { currentPeriod, periodLabel, toAmount } from '@/lib/reconciliationUtils';
+import { currentPeriod, nextPeriod, periodLabel, prevPeriod, toAmount } from '@/lib/reconciliationUtils';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import PeriodSelector from '@/components/reconciliation/PeriodSelector';
@@ -41,11 +41,13 @@ export default function CommissionReconciliation() {
     staleTime: 0,
     refetchOnMount: 'always',
   });
-  const { data: bankTransactions = [], isLoading: loadingBank } = useQuery({
-    queryKey: ['bankTransactions', showAll ? 'all' : period],
+  const bankTargetPeriod = useMemo(() => nextPeriod(period), [period]);
+
+  const { data: rawBankTransactions = [], isLoading: loadingBank } = useQuery({
+    queryKey: ['bankTransactions', showAll ? 'all' : bankTargetPeriod],
     queryFn: () => showAll
       ? base44.entities.BankTransaction.filter({}, '-transaction_date', 5000)
-      : base44.entities.BankTransaction.filter({ period }, '-transaction_date', 500),
+      : base44.entities.BankTransaction.filter({ period: bankTargetPeriod }, '-transaction_date', 500),
     staleTime: 0,
     refetchOnMount: 'always',
   });
@@ -53,10 +55,20 @@ export default function CommissionReconciliation() {
   const availablePeriods = useMemo(() => {
     const set = new Set();
     allFiles.forEach(f => {
-      if (f.period && /^\d{4}-\d{2}$/.test(f.period)) set.add(f.period);
+      if (!f.period || !/^\d{4}-\d{2}$/.test(f.period)) return;
+      if (f.source === 'banka') return;
+      set.add(f.period);
     });
     return [...set].sort((a, b) => b.localeCompare(a));
   }, [allFiles]);
+
+  // Seçili komisyon dönemlerine karşılık gelen (1 sonraki ay) banka hareketleri
+  const bankTransactions = useMemo(() => {
+    if (!showAll) return rawBankTransactions;
+    if (availablePeriods.length === 0) return rawBankTransactions;
+    const commPeriodSet = new Set(availablePeriods);
+    return rawBankTransactions.filter(t => commPeriodSet.has(prevPeriod(t.period)));
+  }, [rawBankTransactions, showAll, availablePeriods]);
 
   useEffect(() => {
     if (!didAutoSelectPeriod && availablePeriods.length > 0 && !availablePeriods.includes(period)) {
@@ -152,27 +164,34 @@ export default function CommissionReconciliation() {
       <PeriodSelector period={period} onChange={selectPeriod} years={years} />
 
       {availablePeriods.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold text-muted-foreground mr-1">Veri Yüklü Aylar:</span>
-          <Button
-            size="sm"
-            variant={showAll ? 'default' : 'outline'}
-            className="h-7 text-xs px-2.5 font-bold"
-            onClick={() => setShowAll(true)}
-          >
-            Tüm Aylar Toplamı
-          </Button>
-          {availablePeriods.map(p => (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-semibold text-muted-foreground mr-1">Komisyon Dönemi:</span>
             <Button
-              key={p}
               size="sm"
-              variant={!showAll && p === period ? 'default' : 'outline'}
-              className="h-7 text-xs px-2.5"
-              onClick={() => selectPeriod(p)}
+              variant={showAll ? 'default' : 'outline'}
+              className="h-7 text-xs px-2.5 font-bold"
+              onClick={() => setShowAll(true)}
             >
-              {periodLabel(p)}
+              Tüm Aylar Toplamı
             </Button>
-          ))}
+            {availablePeriods.map(p => (
+              <Button
+                key={p}
+                size="sm"
+                variant={!showAll && p === period ? 'default' : 'outline'}
+                className="h-7 text-xs px-2.5"
+                onClick={() => selectPeriod(p)}
+              >
+                {periodLabel(p)}
+              </Button>
+            ))}
+          </div>
+          <div className="text-xs font-semibold px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20">
+            {showAll
+              ? 'Banka Tahsilatı: Komisyon Aylarının +1 Sonraki Ay Ödemeleri'
+              : `Komisyon: ${periodLabel(period)} ↔ Banka Tahsilatı: ${periodLabel(bankTargetPeriod)} (+1 Ay)`}
+          </div>
         </div>
       )}
 
@@ -188,7 +207,9 @@ export default function CommissionReconciliation() {
             onSelectType={(type) => setDetailSelection({
               companyName: null,
               type,
-              periodText: showAll ? 'Tüm Aylar Toplamı' : periodLabel(period),
+              periodText: showAll
+                ? 'Tüm Aylar (Banka +1 Ay)'
+                : `Komisyon: ${periodLabel(period)} | Banka: ${periodLabel(bankTargetPeriod)}`,
             })}
           />
           <ReconciliationTable
@@ -199,7 +220,9 @@ export default function CommissionReconciliation() {
             onAssignCompany={handleAssignCompany}
             onSelectCell={(sel) => setDetailSelection({
               ...sel,
-              periodText: showAll ? 'Tüm Aylar Toplamı' : periodLabel(period),
+              periodText: showAll
+                ? 'Tüm Aylar (Banka +1 Ay)'
+                : `Komisyon: ${periodLabel(period)} | Banka: ${periodLabel(bankTargetPeriod)}`,
             })}
           />
           <UnmatchedBankList transactions={unmatchedBank} formatTL={formatTL} />

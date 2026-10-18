@@ -21,6 +21,26 @@ export const periodLabel = (period) => {
   return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : String(period || '');
 };
 
+// Verilen YYYY-MM döneminin 1 sonraki ayını döner (komisyon ödemesi 1 sonraki ay tahsil edilir).
+export const nextPeriod = (period) => {
+  const m = String(period || '').match(/^(\d{4})-(\d{2})$/);
+  if (!m) return period;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  if (month === 12) return `${year + 1}-01`;
+  return `${year}-${String(month + 1).padStart(2, '0')}`;
+};
+
+// Banka tahsilat ayından (YYYY-MM) ait olduğu komisyon ayını (1 önceki ay) döner.
+export const prevPeriod = (period) => {
+  const m = String(period || '').match(/^(\d{4})-(\d{2})$/);
+  if (!m) return period;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  if (month === 1) return `${year - 1}-12`;
+  return `${year}-${String(month - 1).padStart(2, '0')}`;
+};
+
 // Çeşitli dönem biçimlerini (2026-10, 10.2026, Ekim 2026, 01.10.2026) YYYY-MM'ye çevirir.
 export function toPeriod(raw) {
   const text = String(raw || '').trim();

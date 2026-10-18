@@ -2,7 +2,28 @@ const formatTL = (value) =>
   `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0)} ₺`;
 
 // Telefonda tablo yerine kompakt satır kartları
-export default function MobileDocumentRows({ rows, isBank, isProgram, totalIptal, totalIstihsal, totalNet }) {
+export default function MobileDocumentRows({ rows, isBank, isProgram, bankColumns, bankRawRows, totalIptal, totalIstihsal, totalNet }) {
+  if (isBank && bankColumns && bankRawRows) {
+    return (
+      <div className="sm:hidden space-y-1.5">
+        {bankRawRows.map((rawRow, idx) => (
+          <div key={idx} className="rounded-md border border-border bg-background/70 px-2.5 py-2 text-xs space-y-1">
+            {bankColumns.map(col => (
+              <div key={col} className="flex items-start justify-between gap-2">
+                <span className="text-muted-foreground font-medium shrink-0">{col}:</span>
+                <span className="font-semibold text-foreground text-right break-words">{rawRow[col] || '-'}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+        <div className="rounded-md bg-muted/40 px-2.5 py-2 text-xs font-bold flex justify-between">
+          <span>TOPLAM ({bankRawRows.length} satır)</span>
+          <span className="tabular-nums text-primary">{formatTL(totalNet)}</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="sm:hidden space-y-1.5">
       {rows.map(row => (

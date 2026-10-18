@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import * as XLSX from 'npm:xlsx@0.18.5';
 
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
@@ -256,38 +257,136 @@ Deno.serve(async (req) => {
         let fileIptal = 0;
 
         if (source === 'banka') {
-          const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
-            file_url: signed.signed_url,
-            json_schema: BANK_SCHEMA,
-          });
-          if (extracted?.status !== 'success') throw new Error(extracted?.details || 'Dosya okunamadı');
-          const output = extracted.output;
-          const rows = Array.isArray(output) ? output : (output && typeof output === 'object' ? [output] : []);
+          const isExcelOrCsv = /\.(xls|xlsx|csv)$/i.test(fileName);
+          let rawColumns = ['Tarih', 'Açıklama', 'Şirket', 'Tutar'];
+          let rawTableRows = [];
+          let payload = [];
 
-          const payload = rows.map(row => {
-            const isoDate = toIsoDate(row.date);
-            const company = folderCompany || matchCompanyByName(row.description, companies);
-            const rowPeriod = folderMeta.period || (isoDate ? isoDate.slice(0, 7) : filePeriod);
-            return {
-              period: rowPeriod,
-              transaction_date: isoDate,
-              description: String(row.description || '').trim() || null,
-              amount: toAmount(row.amount),
-              company_id: company?.id || null,
-              company_name: company?.name || folderCompanyName || null,
-              matched: Boolean(company || folderCompanyName),
-              file_name: fileName,
-            };
-          }).filter(row => row.amount !== 0);
+          if (isExcelOrCsv) {
+            const resp = await fetch(signed.signed_url, { signal: AbortSignal.timeout(20000) });
+            const ab = await resp.arrayBuffer();
+            const wb = XLSX.read(new Uint8Array(ab), { type: 'array', cellDates: false });
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            const grid = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' }) || [];
+            const nonEmpty = grid
+              .map(r => (Array.isArray(r) ? r.map(c => String(c ?? '').trim()) : []))
+              .filter(r => r.some(c => c !== ''));
+
+            let headerIdx = nonEmpty.findIndex(r => {
+              const filledCount = r.filter(c => c !== '').length;
+              if (filledCount < 3) return false;
+              const joined = foldTr(r.join(' '));
+              return joined.includes('TARIH') && (joined.includes('TUTAR') || joined.includes('ACIKLAMA') || joined.includes('BAKIYE') || joined.includes('HAREKET'));
+            });
+            if (headerIdx < 0) {
+              headerIdx = nonEmpty.findIndex(r => r.filter(c => c !== '').length >= 3);
+            }
+            if (headerIdx < 0) headerIdx = 0;
+
+            const headerRow = nonEmpty[headerIdx] || [];
+            const activeColIndices = [];
+            headerRow.forEach((col, idx) => {
+              const hasVal = col !== '' || nonEmpty.slice(headerIdx + 1).some(r => (r[idx] || '') !== '');
+              if (hasVal) activeColIndices.push(idx);
+            });
+
+            rawColumns = activeColIndices.map((colIdx, i) => headerRow[colIdx] || `Sütun ${i + 1}`);
+            const dataRows = nonEmpty.slice(headerIdx + 1).filter(r => {
+              const filled = activeColIndices.map(idx => r[idx] || '').filter(Boolean);
+              return filled.length >= 2;
+            });
+
+            const dateColPos = rawColumns.findIndex(c => foldTr(c).includes('TARIH'));
+            const descColPos = rawColumns.findIndex(c => {
+              const f = foldTr(c);
+              return f.includes('ACIKLAMA') || f.includes('DETAY') || f.includes('ISLEM');
+            });
+            const amtColPos = rawColumns.findIndex(c => {
+              const f = foldTr(c);
+              return f.includes('TUTAR') || f.includes('MIKTAR') || (f.includes('BORC') || f.includes('ALACAK'));
+            });
+
+            rawTableRows = dataRows.map(r => {
+              const obj = {};
+              activeColIndices.forEach((colIdx, pos) => {
+                obj[rawColumns[pos]] = r[colIdx] || '';
+              });
+              const descVal = descColPos >= 0 ? obj[rawColumns[descColPos]] : Object.values(obj).join(' ');
+              const dateVal = dateColPos >= 0 ? obj[rawColumns[dateColPos]] : '';
+              const amtVal = amtColPos >= 0 ? obj[rawColumns[amtColPos]] : '';
+              const company = folderCompany || matchCompanyByName(descVal, companies);
+              const isoDate = toIsoDate(dateVal);
+              const amountNum = toAmount(amtVal);
+              obj._date = isoDate || dateVal || '-';
+              obj._desc = descVal || '-';
+              obj._company = company?.name || folderCompanyName || '';
+              obj._amount = amountNum;
+              return obj;
+            });
+
+            payload = rawTableRows.map(r => {
+              const isoDate = toIsoDate(r._date);
+              const company = folderCompany || matchCompanyByName(r._desc, companies);
+              const rowPeriod = folderMeta.period || (isoDate ? isoDate.slice(0, 7) : filePeriod);
+              return {
+                period: rowPeriod,
+                transaction_date: isoDate,
+                description: String(r._desc || '').trim() || null,
+                amount: r._amount,
+                company_id: company?.id || null,
+                company_name: company?.name || folderCompanyName || null,
+                matched: Boolean(company || folderCompanyName),
+                file_name: fileName,
+              };
+            }).filter(row => row.amount !== 0);
+          } else {
+            const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
+              file_url: signed.signed_url,
+              json_schema: BANK_SCHEMA,
+            });
+            if (extracted?.status !== 'success') throw new Error(extracted?.details || 'Dosya okunamadı');
+            const output = extracted.output;
+            const rows = Array.isArray(output) ? output : (output && typeof output === 'object' ? [output] : []);
+
+            payload = rows.map(row => {
+              const isoDate = toIsoDate(row.date);
+              const company = folderCompany || matchCompanyByName(row.description, companies);
+              const rowPeriod = folderMeta.period || (isoDate ? isoDate.slice(0, 7) : filePeriod);
+              return {
+                period: rowPeriod,
+                transaction_date: isoDate,
+                description: String(row.description || '').trim() || null,
+                amount: toAmount(row.amount),
+                company_id: company?.id || null,
+                company_name: company?.name || folderCompanyName || null,
+                matched: Boolean(company || folderCompanyName),
+                file_name: fileName,
+              };
+            }).filter(row => row.amount !== 0);
+
+            rawTableRows = payload.map(r => ({
+              Tarih: r.transaction_date || '-',
+              Açıklama: r.description || '-',
+              Şirket: r.company_name || 'Eşleşmedi',
+              Tutar: r.amount,
+            }));
+          }
+
           for (let i = 0; i < payload.length; i += 500) {
             const created = await base44.entities.BankTransaction.bulkCreate(payload.slice(i, i + 500));
             inserted += created.length;
             fileRows += created.length;
           }
+          if (fileRows === 0 && rawTableRows.length > 0) {
+            fileRows = rawTableRows.length;
+          }
           fileTotal = payload.reduce((sum, row) => sum + row.amount, 0);
 
+          const detectedPeriods = payload.map(p => p.period).filter(Boolean);
+          const effectiveBankPeriod = folderMeta.period || detectedPeriods[0] || filePeriod;
+
           await base44.entities.ReconciliationFile.create({
-            period: filePeriod,
+            period: effectiveBankPeriod,
             source,
             company_id: folderCompany?.id || null,
             company_name: folderCompanyName,
@@ -296,13 +395,8 @@ Deno.serve(async (req) => {
             row_count: fileRows,
             total_amount: fileTotal,
             extracted_table: {
-              columns: ['Tarih', 'Açıklama', 'Şirket', 'Tutar'],
-              rows: payload.map(r => ({
-                Tarih: r.transaction_date || '-',
-                Açıklama: r.description || '-',
-                Şirket: r.company_name || 'Eşleşmedi',
-                Tutar: r.amount,
-              })),
+              columns: rawColumns,
+              rows: rawTableRows,
             },
             status: 'ok',
             uploaded_by: user.email,

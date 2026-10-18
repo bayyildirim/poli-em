@@ -41,6 +41,10 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
 
   const isBank = file?.source === 'banka';
   const isProgram = file?.source === 'program';
+  const bankColumns = isBank && Array.isArray(tableData?.columns) && tableData.columns.length > 0 && Array.isArray(tableData?.rows) && tableData.rows.length > 0
+    ? tableData.columns
+    : null;
+  const bankRawRows = bankColumns ? tableData.rows : null;
   const totalIstihsal = rows.reduce((s, r) => s + r.istihsal, 0);
   const totalIptal = rows.reduce((s, r) => s + r.iptal, 0);
   const totalNet = rows.reduce((s, r) => s + r.net, 0);
@@ -85,9 +89,34 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
         )}
       </div>
 
-      <MobileDocumentRows rows={rows} isBank={isBank} isProgram={isProgram} totalIptal={totalIptal} totalIstihsal={totalIstihsal} totalNet={totalNet} />
+      <MobileDocumentRows rows={rows} isBank={isBank} isProgram={isProgram} bankColumns={bankColumns} bankRawRows={bankRawRows} totalIptal={totalIptal} totalIstihsal={totalIstihsal} totalNet={totalNet} />
       <div className="hidden sm:block overflow-x-auto">
-        {isBank ? (
+        {isBank && bankColumns ? (
+          <table className="w-full min-w-[640px] text-xs">
+            <thead>
+              <tr className="uppercase text-muted-foreground bg-muted/40">
+                {bankColumns.map(col => (
+                  <th key={col} className="text-left px-2 py-1.5 whitespace-nowrap">{col}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {bankRawRows.map((rawRow, idx) => (
+                <tr key={idx}>
+                  {bankColumns.map(col => (
+                    <td key={col} className="px-2 py-1.5">{rawRow[col] ?? '-'}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="font-bold bg-muted/30">
+                <td colSpan={Math.max(1, bankColumns.length - 1)} className="px-2 py-1.5">TOPLAM ({bankRawRows.length} satır)</td>
+                <td className="px-2 py-1.5 text-right tabular-nums text-primary">{formatTL(totalNet)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        ) : isBank ? (
           <table className="w-full min-w-[640px] text-xs">
             <thead>
               <tr className="uppercase text-muted-foreground bg-muted/40">

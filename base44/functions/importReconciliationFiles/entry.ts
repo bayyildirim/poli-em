@@ -11,7 +11,7 @@ const GENERIC_FOLDER_WORDS = [
 const COMMISSION_ROW_SCHEMA = {
   type: 'object',
   properties: {
-    company_name: { type: 'string', description: 'Belgeyi düzenleyen SİGORTA ŞİRKETİNİN adı (örn: Aksigorta, Anadolu Sigorta, Allianz). DİKKAT: "TSY SİGORTA" acentenin kendi adıdır, sigorta şirketi olarak kesinlikle TSY SİGORTA yazma; belgede sigorta şirketi adı yoksa boş bırak.' },
+    company_name: { type: 'string', description: 'Belgeyi düzenleyen SİGORTA ŞİRKETİNİN adı (örn: Aksigorta, Anadolu Sigorta, Allianz, Türkiye Sigorta). DİKKAT: "TSY SİGORTA" acentenin kendi adıdır, "SETBAŞI" ise acentenin vergi dairesidir; sigorta şirketi olarak kesinlikle TSY SİGORTA veya SETBAŞI yazma.' },
     sube: { type: 'string', description: 'Şube kodu veya adı (varsa, örn: 6)' },
     kaynak: { type: 'string', description: 'Kaynak kodu (varsa, örn: 4)' },
     acente: { type: 'string', description: 'Acente kodu (varsa, örn: 16152)' },
@@ -36,7 +36,7 @@ const COMMISSION_PDF_SCHEMA = {
         period_text: { type: 'string', description: 'Belge dönemi (örn: 01/2026)' },
         agency_code: { type: 'string', description: 'Acente kodu (örn: 16152)' },
         agency_name: { type: 'string', description: 'Acente unvanı (örn: TSY SİGORTA ARA.HİZ.LTD.ŞTİ.)' },
-        company_name: { type: 'string', description: 'Belgeyi düzenleyen sigorta şirketi adı (TSY SİGORTA hariç)' },
+        company_name: { type: 'string', description: 'Belgeyi düzenleyen sigorta şirketi adı (TSY SİGORTA ve SETBAŞI vergi dairesi hariç; logodaki veya alt bilgideki sigorta şirketi adını yaz)' },
       },
     },
     rows: {
@@ -522,8 +522,11 @@ Deno.serve(async (req) => {
 
           const payload = effectiveRows.map(row => {
             const rawCompanyName = String(row.company_name || headers.company_name || '').trim();
-            const isOwnAgency = foldTr(rawCompanyName).includes('TSY SIGORTA') || rawCompanyName === 'N/A';
-            const cleanCompanyName = isOwnAgency ? '' : rawCompanyName;
+            const rawFold = foldTr(rawCompanyName);
+            const isOwnAgency = rawFold.includes('TSY SIGORTA') || rawCompanyName === 'N/A';
+            const cleanCompanyName = isOwnAgency
+              ? ''
+              : (rawFold === 'SETBASI' ? 'TÜRKIYE SIGORTA' : rawCompanyName);
             const company = folderCompany
               || matchCompanyByName(cleanCompanyName, companies)
               || matchCompanyByName(fileName, companies);

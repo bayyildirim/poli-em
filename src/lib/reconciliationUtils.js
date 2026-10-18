@@ -2,9 +2,13 @@ import { parseTurkishNumber } from '@/lib/utils';
 
 export const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
-export const foldTr = (value) => String(value || '').toLocaleUpperCase('tr-TR')
+export const foldTr = (value) => String(value || '')
+  .normalize('NFC')
+  .toLocaleUpperCase('tr-TR')
   .replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ç/g, 'C')
-  .replace(/Ğ/g, 'G').replace(/Ö/g, 'O').replace(/Ü/g, 'U');
+  .replace(/Ğ/g, 'G').replace(/Ö/g, 'O').replace(/Ü/g, 'U')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '');
 
 export const toAmount = (value) => parseTurkishNumber(value ?? 0);
 
@@ -105,7 +109,8 @@ export function parseFolderMetadata(folderPath, fileName, companies, fallbackPer
       if (mIdx >= 0) {
         detectedMonth = mIdx + 1;
       } else {
-        const onlyNum = seg.match(/^(0?[1-9]|1[0-2])(?:\s*[._-]?\s*AY)?$/i);
+        const onlyNum = seg.match(/^(0?[1-9]|1[0-2])(?:\s*[._-]?\s*AY)?$/i)
+          || seg.match(/^(0?[1-9]|1[0-2])[._\-\s]+[A-ZÇĞİÖŞÜa-zçğıöşü]/);
         if (onlyNum) detectedMonth = Number(onlyNum[1]);
       }
     }

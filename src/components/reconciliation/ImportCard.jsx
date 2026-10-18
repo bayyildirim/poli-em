@@ -13,10 +13,11 @@ function filterValidFiles(fileList) {
   });
 }
 
-export default function ImportCard({ title, description, hint, icon: Icon, busy, progress, onFiles, result }) {
+export default function ImportCard({ title, description, hint, icon: Icon, busy, progress, batches = [], onFiles, result }) {
   const inputRef = useRef(null);
   const folderInputRef = useRef(null);
-  const showProgress = Boolean(busy || progress?.active);
+  const activeBatches = batches.filter(b => b.status !== 'done');
+  const showProgress = Boolean(busy || progress?.active || activeBatches.length > 0);
   const percent = Math.max(0, Math.min(100, Math.round(progress?.percent ?? 0)));
 
   return (
@@ -81,21 +82,53 @@ export default function ImportCard({ title, description, hint, icon: Icon, busy,
           </Button>
         </div>
 
-        {showProgress && (
-          <div className="space-y-1.5 pt-1">
-            <div className="flex items-center justify-between text-xs font-semibold">
-              <span className="text-foreground truncate pr-2">
-                {progress?.label || 'Dosyalar işleniyor...'}
-              </span>
-              <span className="text-primary tabular-nums shrink-0">%{percent}</span>
-            </div>
-            <div className="w-full h-2.5 rounded-full bg-muted overflow-hidden border border-border">
-              <div
-                className="h-full theme-accent-bar transition-all duration-300 ease-out"
-                style={{ width: `${percent}%` }}
-              />
-            </div>
+        {batches.length > 0 ? (
+          <div className="space-y-2.5 pt-1">
+            {batches.map((batch) => {
+              const bPct = Math.max(0, Math.min(100, Math.round(batch.percent ?? 0)));
+              const isDone = batch.status === 'done';
+              return (
+                <div key={batch.id} className="space-y-1 rounded-md border border-border/70 bg-background/50 p-2">
+                  <div className="flex items-center justify-between text-xs font-semibold gap-2">
+                    <span className="text-foreground truncate flex items-center gap-1.5">
+                      {!isDone && <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" />}
+                      <span className="font-bold text-primary">{batch.title}:</span>
+                      <span className="truncate font-medium">{batch.label}</span>
+                    </span>
+                    <span className="text-primary tabular-nums shrink-0">
+                      {batch.done}/{batch.total} • %{bPct}
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-muted overflow-hidden border border-border">
+                    <div
+                      className="h-full theme-accent-bar transition-all duration-300 ease-out"
+                      style={{ width: `${bPct}%` }}
+                    />
+                  </div>
+                  {batch.subtext && (
+                    <p className="text-[11px] text-muted-foreground">{batch.subtext}</p>
+                  )}
+                </div>
+              );
+            })}
           </div>
+        ) : (
+          showProgress && (
+            <div className="space-y-1.5 pt-1">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-foreground truncate pr-2">
+                  {progress?.label || 'Dosyalar işleniyor...'}
+                </span>
+                <span className="text-primary tabular-nums shrink-0">%{percent}</span>
+              </div>
+              <div className="w-full h-2.5 rounded-full bg-muted overflow-hidden border border-border">
+                <div
+                  className="h-full theme-accent-bar transition-all duration-300 ease-out"
+                  style={{ width: `${percent}%` }}
+                />
+              </div>
+            </div>
+          )
         )}
 
         <p className="text-xs text-muted-foreground min-h-[16px]">{result || hint}</p>

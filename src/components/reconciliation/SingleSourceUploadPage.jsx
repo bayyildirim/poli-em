@@ -17,6 +17,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
   const [progress, setProgress] = useState({ active: false, percent: 0, label: '' });
+  const [batches, setBatches] = useState([]);
 
   const [year, month] = (period || '').split('-');
   const years = useMemo(() => {
@@ -25,9 +26,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
   }, []);
 
   const timersRef = useRef([]);
-  const queueRef = useRef([]);
-  const runningRef = useRef(false);
-  const statsRef = useRef({ total: 0, done: 0, inserted: 0, skipped: 0, errors: [] });
+  const hashesRef = useRef(null);
   useEffect(() => () => timersRef.current.forEach(clearTimeout), []);
 
   const computeFileHash = async (file) => {
@@ -38,62 +37,63 @@ export default function SingleSourceUploadPage({ source, title, description, ico
       .join('');
   };
 
-  const processQueue = async () => {
-    if (runningRef.current) return;
-    runningRef.current = true;
+  const updateBatch = (batchId, updater) => {
+    setBatches(prev => prev.map(b => (b.id === batchId ? { ...b, ...(typeof updater === 'function' ? updater(b) : updater) } : b)));
+  };
+
+  const runBatch = async (batchId, incoming, fallbackPeriod) => {
     setBusy(true);
-
     try {
-      const existingArchiveFiles = await base44.entities.ReconciliationFile.filter({ source }, '-created_date', 1000);
-      const existingHashes = new Set(
-        existingArchiveFiles
-          .filter(f => f.status !== 'failed' && f.extracted_table?.content_hash)
-          .map(f => f.extracted_table.content_hash)
-      );
+      if (!hashesRef.current) {
+        const existingArchiveFiles = await base44.entities.ReconciliationFile.filter({ source }, '-created_date', 1000);
+        hashesRef.current = new Set(
+          existingArchiveFiles
+            .filter(f => f.status !== 'failed' && f.extracted_table?.content_hash)
+            .map(f => f.extracted_table.content_hash)
+        );
+      }
+      const existingHashes = hashesRef.current;
 
-      while (queueRef.current.length > 0) {
-        const item = queueRef.current.shift();
-        const { file, fallbackPeriod } = item;
+      let done = 0;
+      let inserted = 0;
+      let skipped = 0;
+      const errors = [];
+      const total = incoming.length;
+
+      for (let i = 0; i < total; i++) {
+        const file = incoming[i];
         const folderPath = file.webkitRelativePath || file.relativePath || '';
         const meta = parseFolderMetadata(folderPath, file.name, [], fallbackPeriod);
         const targetPeriod = meta.period || fallbackPeriod;
-
-        const currentIdx = statsRef.current.done + 1;
-        const totalInRun = statsRef.current.total;
 
         let contentHash = null;
         if (source === 'belge') {
           contentHash = await computeFileHash(file);
           if (existingHashes.has(contentHash)) {
-            statsRef.current.skipped += 1;
-            statsRef.current.done += 1;
-            const pct = Math.round((statsRef.current.done / Math.max(1, statsRef.current.total)) * 100);
-            const skippedNote = ` (${statsRef.current.skipped} aynı içerikli dosya atlandı)`;
-            setProgress({
-              active: true,
+            skipped += 1;
+            done += 1;
+            const pct = Math.round((done / total) * 100);
+            updateBatch(batchId, {
+              done,
               percent: pct,
-              label: `Atlandı (${statsRef.current.done}/${statsRef.current.total}): ${file.name}`,
+              label: `Atlandı: ${file.name}`,
+              subtext: `${done}/${total} belge işlendi • ${inserted} satır eklendi (${skipped} aynı içerikli dosya atlandı)`,
             });
-            setResult(`${statsRef.current.done}/${statsRef.current.total} belge işlendi, ${statsRef.current.inserted} satır eklendi${skippedNote}`);
             continue;
           }
           existingHashes.add(contentHash);
         }
 
-        const uploadPct = Math.round(((statsRef.current.done + 0.3) / Math.max(1, totalInRun)) * 100);
-        setProgress({
-          active: true,
-          percent: uploadPct,
-          label: `Yükleniyor (${currentIdx}/${statsRef.current.total}): ${file.name}`,
+        updateBatch(batchId, {
+          percent: Math.round(((done + 0.3) / total) * 100),
+          label: `Yükleniyor (${done + 1}/${total}): ${file.name}`,
         });
 
         try {
           const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
-          const readPct = Math.round(((statsRef.current.done + 0.65) / Math.max(1, statsRef.current.total)) * 100);
-          setProgress({
-            active: true,
-            percent: readPct,
-            label: `Belge okunuyor (${currentIdx}/${statsRef.current.total}): ${file.name}`,
+          updateBatch(batchId, {
+            percent: Math.round(((done + 0.65) / total) * 100),
+            label: `Belge okunuyor (${done + 1}/${total}): ${file.name}`,
           });
 
           const response = await base44.functions.invoke('importReconciliationFiles', {
@@ -110,28 +110,27 @@ export default function SingleSourceUploadPage({ source, title, description, ico
           });
 
           const summary = response?.data || {};
-          statsRef.current.inserted += Number(summary.inserted) || 0;
-          if (summary.errors?.length) statsRef.current.errors.push(...summary.errors);
-          if (summary.skipped) statsRef.current.skipped += Number(summary.skipped) || 0;
+          inserted += Number(summary.inserted) || 0;
+          if (summary.errors?.length) errors.push(...summary.errors);
+          if (summary.skipped) skipped += Number(summary.skipped) || 0;
         } catch (error) {
-          statsRef.current.errors.push(`${file.name}: ${error?.message || 'işlem başarısız'}`);
+          errors.push(`${file.name}: ${error?.message || 'işlem başarısız'}`);
         }
 
-        statsRef.current.done += 1;
-        const pct = Math.round((statsRef.current.done / Math.max(1, statsRef.current.total)) * 100);
-        const failure = statsRef.current.errors.length
-          ? ` • okunamayan: ${String(statsRef.current.errors[0]).slice(0, 80)}`
-          : '';
-        const skippedNote = statsRef.current.skipped > 0
-          ? ` (${statsRef.current.skipped} aynı içerikli dosya atlandı)`
-          : '';
+        done += 1;
+        const pct = Math.round((done / total) * 100);
+        const skippedNote = skipped > 0 ? ` (${skipped} aynı içerikli atlandı)` : '';
+        const errNote = errors.length > 0 ? ` • hata: ${String(errors[0]).slice(0, 60)}` : '';
+        const summaryLine = `${done}/${total} belge işlendi, ${inserted} satır eklendi${skippedNote}${errNote}`;
 
-        setProgress({
-          active: true,
+        updateBatch(batchId, {
+          done,
           percent: pct,
-          label: `${statsRef.current.done}/${statsRef.current.total} belge işlendi (${statsRef.current.inserted} satır)${skippedNote}`,
+          label: done === total ? 'Tamamlandı' : `İşlendi (${done}/${total}): ${file.name}`,
+          subtext: summaryLine,
+          status: done === total ? 'done' : 'running',
         });
-        setResult(`${statsRef.current.done}/${statsRef.current.total} belge işlendi, ${statsRef.current.inserted} satır eklendi${skippedNote}${failure}`);
+        setResult(summaryLine);
 
         queryClient.invalidateQueries({ queryKey: [source === 'banka' ? 'bankTransactions' : 'commissionRecords', targetPeriod] });
         queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
@@ -139,19 +138,22 @@ export default function SingleSourceUploadPage({ source, title, description, ico
         queryClient.invalidateQueries({ queryKey: ['allBankTransactionsForArchive'] });
         queryClient.invalidateQueries({ queryKey: ['bankTransactionsForMatrix'] });
       }
-
-      setProgress({
-        active: false,
-        percent: 100,
-        label: `Tamamlandı (${statsRef.current.done}/${statsRef.current.total} belge)`,
-      });
     } catch (error) {
-      setResult(`Yükleme başarısız: ${error?.message || 'bilinmeyen hata'}`);
-      setProgress({ active: false, percent: 0, label: '' });
+      updateBatch(batchId, {
+        status: 'done',
+        label: `Hata: ${error?.message || 'bilinmeyen hata'}`,
+      });
       toast.error('Dosya yüklenemedi');
     } finally {
-      runningRef.current = false;
-      setBusy(false);
+      setBatches(prev => {
+        const stillRunning = prev.some(b => b.id !== batchId && b.status !== 'done');
+        if (!stillRunning) setBusy(false);
+        return prev;
+      });
+      const timer = setTimeout(() => {
+        setBatches(prev => prev.filter(b => b.id !== batchId));
+      }, 6000);
+      timersRef.current.push(timer);
     }
   };
 
@@ -159,27 +161,28 @@ export default function SingleSourceUploadPage({ source, title, description, ico
     const incoming = Array.from(files || []);
     if (incoming.length === 0) return;
 
-    if (!runningRef.current) {
-      statsRef.current = { total: incoming.length, done: 0, inserted: 0, skipped: 0, errors: [] };
-    } else {
-      statsRef.current.total += incoming.length;
-      toast.success(`${incoming.length} belge yükleme kuyruğuna eklendi (Toplam: ${statsRef.current.total})`);
-    }
+    const firstFile = incoming[0];
+    const firstPath = firstFile.webkitRelativePath || firstFile.relativePath || '';
+    const firstMeta = parseFolderMetadata(firstPath, firstFile.name, [], period);
+    const folderRoot = firstPath ? firstPath.split('/')[0] : '';
+    const batchTitle = firstMeta.company_name || folderRoot || (incoming.length === 1 ? firstFile.name : `${incoming.length} Belge`);
+    const batchId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
-    incoming.forEach(file => {
-      queueRef.current.push({ file, fallbackPeriod: period });
-    });
+    setBatches(prev => [
+      ...prev,
+      {
+        id: batchId,
+        title: batchTitle,
+        total: incoming.length,
+        done: 0,
+        percent: 2,
+        label: `Başlatılıyor (0/${incoming.length})...`,
+        subtext: '',
+        status: 'running',
+      },
+    ]);
 
-    const pct = Math.round((statsRef.current.done / Math.max(1, statsRef.current.total)) * 100);
-    setProgress(prev => ({
-      active: true,
-      percent: runningRef.current ? pct : 2,
-      label: prev.active && runningRef.current
-        ? `${prev.label.split('):')[0].replace(/\/\d+/, `/${statsRef.current.total}`)}): ${prev.label.split('): ')[1] || ''}`
-        : `0/${statsRef.current.total} dosya kuyruğa alındı...`,
-    }));
-
-    processQueue();
+    runBatch(batchId, incoming, period);
   };
 
   return (
@@ -218,6 +221,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
           icon={icon}
           busy={busy}
           progress={progress}
+          batches={batches}
           onFiles={handleFiles}
           result={result}
         />

@@ -201,7 +201,7 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
   };
 
   const toggleTable = (fileId) => {
-    setCollapsedIds(prev => ({ ...prev, [fileId]: !prev[fileId] }));
+    setCollapsedIds(prev => ({ ...prev, [fileId]: prev[fileId] === false }));
   };
 
   return (
@@ -316,7 +316,7 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
                       ? bankTransactions.filter(r => r.period === file.period && r.file_name === file.file_name)
                       : commissionRecords.filter(r => r.period === file.period && r.source === file.source && r.file_name === file.file_name
                           && (file.source === 'program' || !file.company_id || r.company_id === file.company_id));
-                    const isCollapsed = Boolean(collapsedIds[file.id]);
+                    const isCollapsed = collapsedIds[file.id] !== false;
 
                     return (
                       <div key={file.id} className="bg-background/60 rounded-lg p-2">

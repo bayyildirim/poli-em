@@ -1,20 +1,24 @@
 import { Card, CardContent } from '@/components/ui/card';
 import { FileSpreadsheet, Coins, Landmark, Scale } from 'lucide-react';
 
-export default function ReconciliationSummary({ totals, formatTL }) {
+export default function ReconciliationSummary({ totals, formatTL, onSelectType }) {
   const difference = totals.banka - totals.belge;
 
   const cards = [
-    { label: 'Belge Komisyonu', value: formatTL(totals.belge), hint: `${totals.belgeCount} satır`, icon: FileSpreadsheet, valueClass: 'text-primary' },
-    { label: 'Program Komisyonu', value: formatTL(totals.program), hint: `${totals.programCount} satır`, icon: Coins, valueClass: 'text-primary' },
-    { label: 'Banka Tahsilatı', value: formatTL(totals.banka), hint: `${totals.bankaCount} gelen hareket`, icon: Landmark, valueClass: 'text-primary' },
-    { label: 'Fark (Banka − Belge)', value: formatTL(difference), hint: 'Tahsil edilmemiş tutar', icon: Scale, valueClass: difference < 0 ? 'text-destructive' : 'text-emerald-600' },
+    { type: 'belge', label: 'Belge Komisyonu', value: formatTL(totals.belge), hint: `${totals.belgeCount} satır`, icon: FileSpreadsheet, valueClass: 'text-primary' },
+    { type: 'program', label: 'Program Komisyonu', value: formatTL(totals.program), hint: `${totals.programCount} satır`, icon: Coins, valueClass: 'text-primary' },
+    { type: 'banka', label: 'Banka Tahsilatı', value: formatTL(totals.banka), hint: `${totals.bankaCount} gelen hareket`, icon: Landmark, valueClass: 'text-primary' },
+    { type: 'diff_banka', label: 'Fark (Banka − Belge)', value: formatTL(difference), hint: 'Tahsil edilmemiş tutar', icon: Scale, valueClass: difference < 0 ? 'text-destructive' : 'text-emerald-600' },
   ];
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-      {cards.map(({ label, value, hint, icon: Icon, valueClass }) => (
-        <Card key={label} className="border border-border shadow-sm">
+      {cards.map(({ type, label, value, hint, icon: Icon, valueClass }) => (
+        <Card
+          key={label}
+          onClick={() => onSelectType && onSelectType(type)}
+          className="border border-border shadow-sm cursor-pointer hover:ring-2 hover:ring-primary/30 transition-all"
+        >
           <CardContent className="p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">

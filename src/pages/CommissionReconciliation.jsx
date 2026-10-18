@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import PeriodSelector from '@/components/reconciliation/PeriodSelector';
 import ReconciliationSummary from '@/components/reconciliation/ReconciliationSummary';
 import ReconciliationTable from '@/components/reconciliation/ReconciliationTable';
+import ReconciliationDetailDialog from '@/components/reconciliation/ReconciliationDetailDialog';
 import UnmatchedBankList from '@/components/reconciliation/UnmatchedBankList';
 
 export default function CommissionReconciliation() {
@@ -16,6 +17,7 @@ export default function CommissionReconciliation() {
   const [period, setPeriod] = useState(currentPeriod());
   const [didAutoSelectPeriod, setDidAutoSelectPeriod] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [detailSelection, setDetailSelection] = useState(null);
   const selectPeriod = (p) => { setShowAll(false); setPeriod(p); };
 
   const { data: companies = [] } = useQuery({
@@ -180,15 +182,35 @@ export default function CommissionReconciliation() {
         </div>
       ) : (
         <>
-          <ReconciliationSummary totals={totals} formatTL={formatTL} />
+          <ReconciliationSummary
+            totals={totals}
+            formatTL={formatTL}
+            onSelectType={(type) => setDetailSelection({
+              companyName: null,
+              type,
+              periodText: showAll ? 'Tüm Aylar Toplamı' : periodLabel(period),
+            })}
+          />
           <ReconciliationTable
             rows={rows}
             totals={totals}
             formatTL={formatTL}
             companies={companies}
             onAssignCompany={handleAssignCompany}
+            onSelectCell={(sel) => setDetailSelection({
+              ...sel,
+              periodText: showAll ? 'Tüm Aylar Toplamı' : periodLabel(period),
+            })}
           />
           <UnmatchedBankList transactions={unmatchedBank} formatTL={formatTL} />
+          <ReconciliationDetailDialog
+            selection={detailSelection}
+            onClose={() => setDetailSelection(null)}
+            commissionRecords={commissionRecords}
+            bankTransactions={bankTransactions}
+            allFiles={allFiles}
+            formatTL={formatTL}
+          />
         </>
       )}
     </div>

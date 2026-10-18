@@ -13,11 +13,18 @@ const rowStatus = (row) => {
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-export default function ReconciliationTable({ rows, totals, formatTL, companies = [], onAssignCompany }) {
+export default function ReconciliationTable({ rows, totals, formatTL, companies = [], onAssignCompany, onSelectCell }) {
+  const openDetail = (companyName, type) => {
+    if (onSelectCell) onSelectCell({ companyName, type });
+  };
+
   return (
     <Card className="border border-border shadow-sm">
       <CardContent className="p-4 space-y-3">
-        <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Şirket Bazlı Mutabakat</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Şirket Bazlı Mutabakat</h3>
+          <span className="text-[11px] text-muted-foreground">Detayları görmek için tablodaki değerlere tıklayın</span>
+        </div>
 
         {rows.length === 0 ? (
           <p className="text-sm text-muted-foreground py-6 text-center">
@@ -44,10 +51,16 @@ export default function ReconciliationTable({ rows, totals, formatTL, companies 
                   const diffProgram = row.belge - row.program;
                   const diffBanka = row.banka - row.belge;
                   return (
-                    <tr key={row.name}>
+                    <tr key={row.name} className="hover:bg-muted/20">
                       <td className="px-2 py-2 font-semibold text-foreground">
                         <div className="flex items-center gap-2">
-                          <span>{row.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => openDetail(row.name, 'company')}
+                            className="text-left hover:text-primary hover:underline cursor-pointer transition-colors"
+                          >
+                            {row.name}
+                          </button>
                           {!row.companyId && onAssignCompany && companies.length > 0 && (
                             <Select onValueChange={(companyId) => onAssignCompany(row.name, companyId)}>
                               <SelectTrigger className="h-7 w-40 text-xs font-normal">
@@ -62,16 +75,45 @@ export default function ReconciliationTable({ rows, totals, formatTL, companies 
                           )}
                         </div>
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums font-medium">{formatTL(row.belge)}</td>
-                      <td className="px-2 py-2 text-right tabular-nums font-medium">{formatTL(row.program)}</td>
-                      <td className={`px-2 py-2 text-right tabular-nums font-semibold ${Math.abs(diffProgram) > tolerance(row.belge) ? 'text-red-600' : 'text-emerald-600'}`}>
+                      <td
+                        onClick={() => openDetail(row.name, 'belge')}
+                        className="px-2 py-2 text-right tabular-nums font-medium cursor-pointer hover:bg-primary/10 hover:underline transition-colors"
+                        title={`${row.name} - Belge Komisyonu detayını aç`}
+                      >
+                        {formatTL(row.belge)}
+                      </td>
+                      <td
+                        onClick={() => openDetail(row.name, 'program')}
+                        className="px-2 py-2 text-right tabular-nums font-medium cursor-pointer hover:bg-primary/10 hover:underline transition-colors"
+                        title={`${row.name} - Program Komisyonu detayını aç`}
+                      >
+                        {formatTL(row.program)}
+                      </td>
+                      <td
+                        onClick={() => openDetail(row.name, 'diff_program')}
+                        className={`px-2 py-2 text-right tabular-nums font-semibold cursor-pointer hover:bg-primary/10 hover:underline transition-colors ${Math.abs(diffProgram) > tolerance(row.belge) ? 'text-red-600' : 'text-emerald-600'}`}
+                        title={`${row.name} - Belge ve Program karşılaştırma detayını aç`}
+                      >
                         {formatTL(diffProgram)}
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums font-medium">{formatTL(row.banka)}</td>
-                      <td className={`px-2 py-2 text-right tabular-nums font-semibold ${diffBanka < -tolerance(row.belge) ? 'text-red-600' : 'text-emerald-600'}`}>
+                      <td
+                        onClick={() => openDetail(row.name, 'banka')}
+                        className="px-2 py-2 text-right tabular-nums font-medium cursor-pointer hover:bg-primary/10 hover:underline transition-colors"
+                        title={`${row.name} - Banka Tahsilatı detayını aç`}
+                      >
+                        {formatTL(row.banka)}
+                      </td>
+                      <td
+                        onClick={() => openDetail(row.name, 'diff_banka')}
+                        className={`px-2 py-2 text-right tabular-nums font-semibold cursor-pointer hover:bg-primary/10 hover:underline transition-colors ${diffBanka < -tolerance(row.belge) ? 'text-red-600' : 'text-emerald-600'}`}
+                        title={`${row.name} - Banka ve Belge karşılaştırma detayını aç`}
+                      >
                         {formatTL(diffBanka)}
                       </td>
-                      <td className="px-2 py-2 text-center">
+                      <td
+                        onClick={() => openDetail(row.name, 'company')}
+                        className="px-2 py-2 text-center cursor-pointer hover:bg-primary/10 transition-colors"
+                      >
                         <span className={`inline-flex items-center gap-1 text-xs font-semibold ${status.className}`}>
                           <StatusIcon className="w-3.5 h-3.5" /> {status.label}
                         </span>
@@ -82,12 +124,42 @@ export default function ReconciliationTable({ rows, totals, formatTL, companies 
               </tbody>
               <tfoot>
                 <tr className="font-bold text-foreground">
-                  <td className="px-2 py-2">TOPLAM ({rows.length} şirket)</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.belge)}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.program)}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.belge - totals.program)}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.banka)}</td>
-                  <td className={`px-2 py-2 text-right tabular-nums ${(totals.banka - totals.belge) < 0 ? 'text-red-600' : 'text-emerald-600'}`}>{formatTL(totals.banka - totals.belge)}</td>
+                  <td
+                    onClick={() => openDetail(null, 'company')}
+                    className="px-2 py-2 cursor-pointer hover:text-primary hover:underline"
+                  >
+                    TOPLAM ({rows.length} şirket)
+                  </td>
+                  <td
+                    onClick={() => openDetail(null, 'belge')}
+                    className="px-2 py-2 text-right tabular-nums cursor-pointer hover:bg-primary/10 hover:underline"
+                  >
+                    {formatTL(totals.belge)}
+                  </td>
+                  <td
+                    onClick={() => openDetail(null, 'program')}
+                    className="px-2 py-2 text-right tabular-nums cursor-pointer hover:bg-primary/10 hover:underline"
+                  >
+                    {formatTL(totals.program)}
+                  </td>
+                  <td
+                    onClick={() => openDetail(null, 'diff_program')}
+                    className="px-2 py-2 text-right tabular-nums cursor-pointer hover:bg-primary/10 hover:underline"
+                  >
+                    {formatTL(totals.belge - totals.program)}
+                  </td>
+                  <td
+                    onClick={() => openDetail(null, 'banka')}
+                    className="px-2 py-2 text-right tabular-nums cursor-pointer hover:bg-primary/10 hover:underline"
+                  >
+                    {formatTL(totals.banka)}
+                  </td>
+                  <td
+                    onClick={() => openDetail(null, 'diff_banka')}
+                    className={`px-2 py-2 text-right tabular-nums cursor-pointer hover:bg-primary/10 hover:underline ${(totals.banka - totals.belge) < 0 ? 'text-red-600' : 'text-emerald-600'}`}
+                  >
+                    {formatTL(totals.banka - totals.belge)}
+                  </td>
                   <td className="px-2 py-2" />
                 </tr>
               </tfoot>

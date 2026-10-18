@@ -102,9 +102,40 @@ function toIsoDate(raw) {
   return iso ? iso[0] : null;
 }
 
+const AGENCY_CODE_COMPANY_HINTS = {
+  '930316101': 'NEOVA',
+  '0316101': 'NEOVA',
+  '6000997': 'TURKIYE',
+  '106635': 'TURKIYE',
+  '500423': 'ANKARA',
+  '2412': 'HDI',
+  '0316074': 'REFERANS',
+  '802067': 'DOGA',
+  '016148': 'KORU',
+  '2200360': 'CORPUS',
+  '83239': 'ZURICH',
+  '216089': 'MAGDEBURGER',
+  '010709': 'SEKER',
+  '7458': 'RAY',
+  '500188': 'QUICK',
+  '401378': 'HEPIYI',
+  '326301': 'ANADOLU',
+  '16035': 'ALLIANZ',
+  '16340': 'ALLIANZ',
+  '16152': 'AKSIGORTA',
+};
+
+function matchCompanyByAgencyCode(codeRaw, companies) {
+  const digits = String(codeRaw || '').replace(/[^0-9]/g, '');
+  if (!digits) return null;
+  const hint = AGENCY_CODE_COMPANY_HINTS[digits];
+  if (!hint) return null;
+  return matchCompanyByName(hint, companies);
+}
+
 function matchCompanyByName(text, companies) {
   const up = foldTr(text).trim();
-  if (!up) return null;
+  if (!up || up === 'BELIRTILMEMIS' || up === 'TANIMSIZ' || up === 'NULL' || up === 'N/A') return null;
   const named = (companies || []).filter(c => c.name);
   const full = named.find(c => up.includes(foldTr(c.name)));
   if (full) return full;
@@ -529,6 +560,7 @@ Deno.serve(async (req) => {
               : (rawFold === 'SETBASI' ? 'TÜRKIYE SIGORTA' : rawCompanyName);
             const company = folderCompany
               || matchCompanyByName(cleanCompanyName, companies)
+              || matchCompanyByAgencyCode(row.acente || headers.agency_code, companies)
               || matchCompanyByName(fileName, companies);
             const resolvedCompanyName = company?.name || folderCompanyName || cleanCompanyName || 'Tanımsız';
             const resolvedPeriod = folderMeta.period || toPeriod(row.period) || headerPeriod || effectiveFilePeriod;

@@ -13,7 +13,17 @@ const rowStatus = (row) => {
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-export default function ReconciliationTable({ rows, totals, formatTL, companies = [], onAssignCompany, onSelectCell }) {
+export default function ReconciliationTable({
+  rows,
+  totals,
+  formatTL,
+  companies = [],
+  companyOptions = [],
+  selectedCompany = 'all',
+  onSelectCompanyFilter,
+  onAssignCompany,
+  onSelectCell,
+}) {
   const openDetail = (companyName, type) => {
     if (onSelectCell) onSelectCell({ companyName, type });
   };
@@ -21,8 +31,23 @@ export default function ReconciliationTable({ rows, totals, formatTL, companies 
   return (
     <Card className="border border-border shadow-sm">
       <CardContent className="p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Şirket Bazlı Mutabakat</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Şirket Bazlı Mutabakat</h3>
+            {onSelectCompanyFilter && companyOptions.length > 0 && (
+              <Select value={selectedCompany} onValueChange={onSelectCompanyFilter}>
+                <SelectTrigger className="h-8 w-52 text-xs font-medium bg-background">
+                  <SelectValue placeholder="Tüm Şirketler" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tüm Şirketler ({companyOptions.length})</SelectItem>
+                  {companyOptions.map(name => (
+                    <SelectItem key={name} value={name}>{name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
           <span className="text-[11px] text-muted-foreground">Detayları görmek için tablodaki değerlere tıklayın</span>
         </div>
 

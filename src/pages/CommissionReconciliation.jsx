@@ -17,6 +17,7 @@ export default function CommissionReconciliation() {
   const [period, setPeriod] = useState(currentPeriod());
   const [didAutoSelectPeriod, setDidAutoSelectPeriod] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [selectedCompany, setSelectedCompany] = useState('all');
   const [detailSelection, setDetailSelection] = useState(null);
   const selectPeriod = (p) => { setShowAll(false); setPeriod(p); };
 
@@ -127,14 +128,27 @@ export default function CommissionReconciliation() {
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
   }, [commissionRecords, bankTransactions, allFiles, showAll, period]);
 
-  const totals = useMemo(() => ({
-    belge: rows.reduce((sum, r) => sum + r.belge, 0),
-    program: rows.reduce((sum, r) => sum + r.program, 0),
-    banka: rows.reduce((sum, r) => sum + r.banka, 0),
-    belgeCount: commissionRecords.filter(c => c.source !== 'program').length,
-    programCount: commissionRecords.filter(c => c.source === 'program').length,
-    bankaCount: bankTransactions.filter(t => t.amount > 0 && t.matched && t.company_name).length,
-  }), [rows, commissionRecords, bankTransactions]);
+  const companyOptions = useMemo(
+    () => rows.map(r => r.name),
+    [rows],
+  );
+
+  const filteredRows = useMemo(
+    () => (selectedCompany === 'all' ? rows : rows.filter(r => r.name === selectedCompany)),
+    [rows, selectedCompany],
+  );
+
+  const totals = useMemo(() => {
+    const matchCompany = (name) => selectedCompany === 'all' || (name || 'Tanımsız') === selectedCompany;
+    return {
+      belge: filteredRows.reduce((sum, r) => sum + r.belge, 0),
+      program: filteredRows.reduce((sum, r) => sum + r.program, 0),
+      banka: filteredRows.reduce((sum, r) => sum + r.banka, 0),
+      belgeCount: commissionRecords.filter(c => c.source !== 'program' && !/UN[İI]CO/i.test(c.company_name || '') && matchCompany(c.company_name)).length,
+      programCount: commissionRecords.filter(c => c.source === 'program' && !/UN[İI]CO/i.test(c.company_name || '') && matchCompany(c.company_name)).length,
+      bankaCount: bankTransactions.filter(t => t.amount > 0 && t.matched && t.company_name && matchCompany(t.company_name)).length,
+    };
+  }, [filteredRows, commissionRecords, bankTransactions, selectedCompany]);
 
   const unmatchedBank = useMemo(
     () => bankTransactions.filter(t => !t.matched && t.amount > 0),
@@ -195,6 +209,31 @@ export default function CommissionReconciliation() {
         </div>
       )}
 
+      {companyOptions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-semibold text-muted-foreground mr-1">Şirket Filtresi:</span>
+          <Button
+            size="sm"
+            variant={selectedCompany === 'all' ? 'default' : 'outline'}
+            className="h-7 text-xs px-2.5 font-bold"
+            onClick={() => setSelectedCompany('all')}
+          >
+            Tüm Şirketler ({companyOptions.length})
+          </Button>
+          {companyOptions.map(compName => (
+            <Button
+              key={compName}
+              size="sm"
+              variant={selectedCompany === compName ? 'default' : 'outline'}
+              className="h-7 text-xs px-2.5"
+              onClick={() => setSelectedCompany(compName)}
+            >
+              {compName}
+            </Button>
+          ))}
+        </div>
+      )}
+
       {isLoading ? (
         <div className="flex items-center justify-center h-40">
           <Loader2 className="w-6 h-6 animate-spin text-primary" />
@@ -205,7 +244,7 @@ export default function CommissionReconciliation() {
             totals={totals}
             formatTL={formatTL}
             onSelectType={(type) => setDetailSelection({
-              companyName: null,
+              companyName: selectedCompany === 'all' ? null : selectedCompany,
               type,
               periodText: showAll
                 ? 'Tüm Aylar (Banka +1 Ay)'
@@ -213,13 +252,17 @@ export default function CommissionReconciliation() {
             })}
           />
           <ReconciliationTable
-            rows={rows}
+            rows={filteredRows}
             totals={totals}
             formatTL={formatTL}
             companies={companies}
+            companyOptions={companyOptions}
+            selectedCompany={selectedCompany}
+            onSelectCompanyFilter={setSelectedCompany}
             onAssignCompany={handleAssignCompany}
             onSelectCell={(sel) => setDetailSelection({
-              ...sel,
+              companyName: sel.companyName ?? (selectedCompany === 'all' ? null : selectedCompany),
+              type: sel.type,
               periodText: showAll
                 ? 'Tüm Aylar (Banka +1 Ay)'
                 : `Komisyon: ${periodLabel(period)} | Banka: ${periodLabel(bankTargetPeriod)}`,

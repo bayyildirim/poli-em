@@ -230,33 +230,34 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
             </SelectContent>
           </Select>
         </div>
-        <div className="rounded-lg border border-border bg-background/70 divide-y divide-border/60">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-1.5">
           {companyYearStatusList.map(({ companyName, monthItems, missing }) => (
-            <div key={companyName} className="flex flex-wrap md:flex-nowrap items-center justify-between gap-2 px-2.5 py-1.5">
-              <div className="flex items-center gap-1.5 min-w-[170px] shrink-0">
-                <span className="text-xs font-semibold text-foreground truncate">{companyName}</span>
-                <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
-                  missing.length === 0
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : 'bg-muted text-muted-foreground'
-                }`}>
-                  {12 - missing.length}/12
+            <div
+              key={companyName}
+              className="flex items-center justify-between gap-1.5 rounded border border-border bg-background/70 px-2 py-1"
+            >
+              <div className="flex items-center gap-1 min-w-0 flex-1">
+                <span className="text-[11px] font-semibold text-foreground truncate" title={companyName}>
+                  {companyName}
+                </span>
+                <span className="text-[10px] text-muted-foreground shrink-0">
+                  ({12 - missing.length}/12)
                 </span>
               </div>
 
-              <div className="grid grid-cols-6 sm:grid-cols-12 gap-1 flex-1 w-full">
-                {monthItems.map(m => (
-                  <div
+              <div className="flex items-center gap-0.5 shrink-0">
+                {monthItems.map((m, idx) => (
+                  <span
                     key={m.period}
-                    className={`flex items-center justify-center gap-0.5 px-1.5 py-0.5 rounded border text-[11px] font-medium ${
+                    className={`w-4 h-4 rounded-sm flex items-center justify-center text-[9px] font-bold leading-none border ${
                       m.hasData
-                        ? 'bg-emerald-50/80 border-emerald-300 text-emerald-700'
-                        : 'bg-red-50/70 border-red-200 text-red-600 opacity-75'
+                        ? 'bg-emerald-500/15 border-emerald-400 text-emerald-700'
+                        : 'bg-red-500/10 border-red-200 text-red-500/80'
                     }`}
-                    title={m.hasData ? `${companyName} - ${m.label} ${activeYear}: Yüklü` : `${companyName} - ${m.label} ${activeYear}: Eksik`}
+                    title={`${companyName} - ${m.label} ${activeYear}: ${m.hasData ? 'Yüklü' : 'Eksik'}`}
                   >
-                    <span className="truncate">{m.label.slice(0, 3)}</span>
-                  </div>
+                    {idx + 1}
+                  </span>
                 ))}
               </div>
             </div>

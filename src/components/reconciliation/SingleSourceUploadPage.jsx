@@ -72,7 +72,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
       const existingHashes = new Set(
         existingArchiveFiles
           .filter(f => f.status !== 'failed' && f.extracted_table?.content_hash)
-          .map(f => f.extracted_table.content_hash)
+          .map(f => `${f.period || ''}:${f.extracted_table.content_hash}`)
       );
 
       // 2. Dosyaları depolamaya yükle (anında başlar, ilerleme çubuğu %5 -> %50 arası ilerler)
@@ -86,8 +86,9 @@ export default function SingleSourceUploadPage({ source, title, description, ico
         if (meta.period && !firstDetectedPeriod) {
           firstDetectedPeriod = meta.period;
         }
+        const itemPeriodKey = `${meta.period || fallbackPeriod}:${item.contentHash || ''}`;
 
-        if (source === 'belge' && item.contentHash && existingHashes.has(item.contentHash)) {
+        if (source === 'belge' && item.contentHash && existingHashes.has(itemPeriodKey)) {
           skippedCount += 1;
           const uploadPct = Math.round(((i + 1) / (totalFiles * 2)) * 100);
           updateBatch(batchId, {
@@ -98,7 +99,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
           });
           continue;
         }
-        if (item.contentHash) existingHashes.add(item.contentHash);
+        if (item.contentHash) existingHashes.add(itemPeriodKey);
 
         updateBatch(batchId, {
           percent: Math.max(4, Math.round(((i + 0.3) / (totalFiles * 2)) * 100)),

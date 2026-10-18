@@ -558,7 +558,12 @@ Deno.serve(async (req) => {
           });
           const effectiveRows = nonTotalRows.length > 0 ? nonTotalRows : rows;
 
-          const headerPeriod = toPeriod(headers.period_text);
+          const headerPeriod = toPeriod(headers.period_text) || toPeriod(effectiveRows[0]?.period);
+          if (source === 'belge' && folderMeta.period && headerPeriod && folderMeta.period !== headerPeriod) {
+            throw new Error(
+              `Dosya adındaki ay (${folderMeta.period}) ile belge içindeki dönem (${headers.period_text || headerPeriod}) aynı değil`
+            );
+          }
           const effectiveFilePeriod = folderMeta.period || headerPeriod || filePeriod;
 
           const payload = effectiveRows.map(row => {
@@ -650,6 +655,16 @@ Deno.serve(async (req) => {
             if (isSameContent) {
               skipped += 1;
               continue;
+            }
+
+            const oldFailed = periodExisting.filter(ef =>
+              ef.status === 'failed'
+              && ef.file_name === fileName
+              && ((resolvedCompanyId && ef.company_id === resolvedCompanyId)
+                || (resolvedCompanyNameForFile && ef.company_name && foldTr(ef.company_name) === foldTr(resolvedCompanyNameForFile)))
+            );
+            for (const ef of oldFailed) {
+              await base44.entities.ReconciliationFile.delete(ef.id).catch(() => {});
             }
           }
 

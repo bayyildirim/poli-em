@@ -6,7 +6,7 @@ import { Archive, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ExternalL
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { MONTHS, periodLabel } from '@/lib/reconciliationUtils';
+import { MONTHS, periodLabel, toPeriod } from '@/lib/reconciliationUtils';
 import UploadedDocumentTable from '@/components/reconciliation/UploadedDocumentTable';
 
 const SOURCE_LABELS = { belge: 'Komisyon Belgesi', program: 'Program', banka: 'Banka' };
@@ -103,7 +103,12 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
 
   const companyYearStatusList = useMemo(() => {
     const sourceFiles = (source ? files.filter(f => f.source === source) : files)
-      .filter(f => f.status !== 'failed' && String(f.period || '').startsWith(`${activeYear}-`));
+      .filter(f => {
+        if (f.status === 'failed' || !String(f.period || '').startsWith(`${activeYear}-`)) return false;
+        const internalPeriod = toPeriod(f.extracted_table?.headers?.period_text);
+        if (internalPeriod && internalPeriod !== f.period) return false;
+        return true;
+      });
 
     const names = companyFilter === 'all'
       ? (companyOptions.length > 0 ? companyOptions : ['Tüm Belgeler'])

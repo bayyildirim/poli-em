@@ -101,26 +101,28 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
       });
   }, [months]);
 
-  const yearMonthStatus = useMemo(() => {
-    const uploadedSet = new Set(
-      (source ? files.filter(f => f.source === source) : files)
-        .filter(f => matchCompany(f) && f.status !== 'failed' && String(f.period || '').startsWith(`${activeYear}-`))
-        .map(f => f.period)
-    );
-    return MONTHS.map((label, idx) => {
-      const mPeriod = `${activeYear}-${String(idx + 1).padStart(2, '0')}`;
-      return {
-        period: mPeriod,
-        label,
-        hasData: uploadedSet.has(mPeriod),
-      };
-    });
-  }, [files, source, activeYear, companyFilter]);
+  const companyYearStatusList = useMemo(() => {
+    const sourceFiles = (source ? files.filter(f => f.source === source) : files)
+      .filter(f => f.status !== 'failed' && String(f.period || '').startsWith(`${activeYear}-`));
 
-  const missingMonths = useMemo(
-    () => yearMonthStatus.filter(m => !m.hasData),
-    [yearMonthStatus]
-  );
+    const names = companyFilter === 'all'
+      ? (companyOptions.length > 0 ? companyOptions : ['Tüm Belgeler'])
+      : [companyFilter];
+
+    return names.map(companyName => {
+      const uploadedSet = new Set(
+        sourceFiles
+          .filter(f => companyOptions.length === 0 || f.company_name === companyName)
+          .map(f => f.period)
+      );
+      const monthItems = MONTHS.map((label, idx) => {
+        const mPeriod = `${activeYear}-${String(idx + 1).padStart(2, '0')}`;
+        return { period: mPeriod, label, hasData: uploadedSet.has(mPeriod) };
+      });
+      const missing = monthItems.filter(m => !m.hasData);
+      return { companyName, monthItems, missing };
+    });
+  }, [files, source, activeYear, companyFilter, companyOptions]);
 
   const openFile = async (file) => {
     if (!file.file_uri) {
@@ -228,44 +230,48 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
             </SelectContent>
           </Select>
         </div>
-        <div className="rounded-lg border border-border bg-background/70 p-3 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              {activeYear} Yılı Ay Durumu ({12 - missingMonths.length}/12 Ay Yüklü)
-            </span>
-            {missingMonths.length > 0 ? (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                Eksik Aylar ({missingMonths.length}): {missingMonths.map(m => m.label).join(', ')}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Tüm aylar yüklendi
-              </span>
-            )}
-          </div>
-
-          <div className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-12 gap-1.5">
-            {yearMonthStatus.map(m => (
-              <div
-                key={m.period}
-                className={`flex items-center justify-center gap-1 px-2 py-1.5 rounded border text-xs font-semibold ${
-                  m.hasData
-                    ? 'bg-emerald-50/80 border-emerald-300 text-emerald-700'
-                    : 'bg-red-50/70 border-red-200 text-red-600'
-                }`}
-                title={m.hasData ? `${m.label} ${activeYear}: Belge yüklü` : `${m.label} ${activeYear}: Belge yüklenmemiş`}
-              >
-                {m.hasData ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+        <div className="space-y-2.5">
+          {companyYearStatusList.map(({ companyName, monthItems, missing }) => (
+            <div key={companyName} className="rounded-lg border border-border bg-background/70 p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <strong className="text-foreground">{companyName}</strong> — {activeYear} Yılı Ay Durumu ({12 - missing.length}/12 Ay Yüklü)
+                </span>
+                {missing.length > 0 ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    Eksik Aylar ({missing.length}): {missing.map(m => m.label).join(', ')}
+                  </span>
                 ) : (
-                  <XCircle className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Tüm aylar yüklendi
+                  </span>
                 )}
-                <span className="truncate">{m.label}</span>
               </div>
-            ))}
-          </div>
+
+              <div className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-12 gap-1.5">
+                {monthItems.map(m => (
+                  <div
+                    key={m.period}
+                    className={`flex items-center justify-center gap-1 px-2 py-1.5 rounded border text-xs font-semibold ${
+                      m.hasData
+                        ? 'bg-emerald-50/80 border-emerald-300 text-emerald-700'
+                        : 'bg-red-50/70 border-red-200 text-red-600'
+                    }`}
+                    title={m.hasData ? `${companyName} - ${m.label} ${activeYear}: Belge yüklü` : `${companyName} - ${m.label} ${activeYear}: Belge yüklenmemiş`}
+                  >
+                    {m.hasData ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <XCircle className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                    )}
+                    <span className="truncate">{m.label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
 
         {isLoading ? (

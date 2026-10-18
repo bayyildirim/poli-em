@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, CheckCircle2, FolderUp, Loader2, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FolderUp, Loader2, Trash2, Upload } from 'lucide-react';
 
 const ALLOWED_EXT = /\.(xlsx|xls|csv|pdf)$/i;
 
@@ -34,7 +34,7 @@ async function cloneFilesBeforeReset(fileList) {
   );
 }
 
-export default function ImportCard({ title, description, hint, icon: Icon, busy, progress, batches = [], warnings = [], onFiles, result }) {
+export default function ImportCard({ title, description, hint, icon: Icon, busy, progress, batches = [], warnings = [], onDeleteWarning, onClearAllWarnings, onFiles, result }) {
   const inputRef = useRef(null);
   const folderInputRef = useRef(null);
   const activeBatches = batches.filter(b => b.status !== 'done');
@@ -177,18 +177,42 @@ export default function ImportCard({ title, description, hint, icon: Icon, busy,
 
         {warnings.length > 0 && (
           <div className="rounded-md border border-destructive/40 bg-destructive/10 p-2.5 space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-destructive">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>Dönem Uyumsuzluğu / Hatalı Belgeler ({warnings.length})</span>
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-destructive">
+              <div className="flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>Dönem Uyumsuzluğu / Hatalı Belgeler ({warnings.length})</span>
+              </div>
+              {onClearAllWarnings && warnings.length > 1 && (
+                <button
+                  type="button"
+                  onClick={onClearAllWarnings}
+                  className="text-[11px] font-semibold text-destructive hover:underline flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-destructive/15"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  Tümünü Sil
+                </button>
+              )}
             </div>
             <div className="space-y-1 max-h-40 overflow-y-auto pr-1">
               {warnings.map((w) => (
-                <div key={w.id} className="text-[11px] text-destructive flex flex-wrap items-center gap-1.5 bg-background/80 rounded px-2 py-1 border border-destructive/20">
-                  <span className="font-extrabold uppercase tracking-tight bg-destructive/15 px-1.5 py-0.5 rounded">
-                    {w.company_name || 'Belirtilmemiş Şirket'}
-                  </span>
-                  <span className="font-semibold">{w.file_name}</span>
-                  <span>— {w.error}</span>
+                <div key={w.id} className="text-[11px] text-destructive flex items-center justify-between gap-2 bg-background/80 rounded px-2 py-1 border border-destructive/20">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span className="font-extrabold uppercase tracking-tight bg-destructive/15 px-1.5 py-0.5 rounded">
+                      {w.company_name || 'Belirtilmemiş Şirket'}
+                    </span>
+                    <span className="font-semibold">{w.file_name}</span>
+                    <span>— {w.error}</span>
+                  </div>
+                  {onDeleteWarning && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteWarning(w)}
+                      title="Bu hata kaydını sil"
+                      className="shrink-0 p-1 rounded text-destructive hover:bg-destructive/15 transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

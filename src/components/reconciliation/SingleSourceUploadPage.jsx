@@ -54,6 +54,20 @@ export default function SingleSourceUploadPage({ source, title, description, ico
       .filter(Boolean);
   }, [archiveFiles, source, year]);
 
+  const handleDeleteWarning = async (warningItem) => {
+    if (!warningItem?.id) return;
+    await base44.entities.ReconciliationFile.delete(warningItem.id);
+    queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
+    toast.success(`${warningItem.company_name ? `${warningItem.company_name} - ` : ''}${warningItem.file_name} hata kaydı silindi`);
+  };
+
+  const handleClearAllWarnings = async () => {
+    if (!warnings.length) return;
+    await Promise.all(warnings.map(w => base44.entities.ReconciliationFile.delete(w.id)));
+    queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
+    toast.success(`${warnings.length} hata kaydı silindi`);
+  };
+
   const timersRef = useRef([]);
   const readQueueRef = useRef(Promise.resolve());
   useEffect(() => () => timersRef.current.forEach(clearTimeout), []);
@@ -329,6 +343,8 @@ export default function SingleSourceUploadPage({ source, title, description, ico
           progress={progress}
           batches={batches}
           warnings={warnings}
+          onDeleteWarning={handleDeleteWarning}
+          onClearAllWarnings={handleClearAllWarnings}
           onFiles={handleFiles}
           result={result}
         />

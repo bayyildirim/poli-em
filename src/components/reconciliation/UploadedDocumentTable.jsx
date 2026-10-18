@@ -6,6 +6,7 @@ const formatTL = (value) =>
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { isExtraCommissionRow } from '@/lib/reconciliationUtils';
 
 export default function UploadedDocumentTable({ file, records = [], companies = [], onAssignCompany }) {
   const tableData = file?.extracted_table;
@@ -59,11 +60,18 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
     ? (bankFilter === 'matched' ? matchedBankRawRows : bankFilter === 'incoming' ? incomingBankRawRows : allBankRawRows)
     : null;
 
-  const totalIstihsal = rows.reduce((s, r) => s + r.istihsal, 0);
-  const totalIptal = rows.reduce((s, r) => s + r.iptal, 0);
+  const isBelge = !isBank && !isProgram;
+  const standardRows = isBelge ? rows.filter(r => !isExtraCommissionRow(r)) : rows;
+  const extraRows = isBelge ? rows.filter(r => isExtraCommissionRow(r)) : [];
+
+  const totalIstihsal = standardRows.reduce((s, r) => s + r.istihsal, 0);
+  const totalIptal = standardRows.reduce((s, r) => s + r.iptal, 0);
   const totalNet = isBank && bankRawRows
     ? bankRawRows.reduce((s, r) => s + (Number(r._amount) || 0), 0)
-    : rows.reduce((s, r) => s + r.net, 0);
+    : standardRows.reduce((s, r) => s + r.net, 0);
+  const extraTotalIstihsal = extraRows.reduce((s, r) => s + r.istihsal, 0);
+  const extraTotalIptal = extraRows.reduce((s, r) => s + r.iptal, 0);
+  const extraTotalNet = extraRows.reduce((s, r) => s + r.net, 0);
   const currentCompanyId = file?.company_id || records.find(r => r.company_id)?.company_id || '';
   const currentCompanyName = file?.company_name || records.find(r => r.company_name)?.company_name || 'Tanımsız';
 
@@ -237,7 +245,7 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
               </tr>
             </thead>
             <tbody>
-              {rows.map(row => (
+              {standardRows.map(row => (
                 <tr key={row.id}>
                   <td className="px-2 py-1.5 font-semibold">{currentCompanyName}</td>
                   <td className="px-2 py-1.5 text-center tabular-nums">{row.sube}</td>
@@ -253,13 +261,53 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
             </tbody>
             <tfoot>
               <tr className="font-bold bg-muted/30">
-                <td colSpan={6} className="px-2 py-1.5">TOPLAM ({rows.length} satır)</td>
+                <td colSpan={6} className="px-2 py-1.5">MUTABAKAT TOPLAMI ({standardRows.length} satır)</td>
                 <td className="px-2 py-1.5 text-right tabular-nums text-red-600">{formatTL(totalIptal)}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums">{formatTL(totalIstihsal)}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums text-primary">{formatTL(totalNet)}</td>
               </tr>
             </tfoot>
           </table>
+        )}
+
+        {extraRows.length > 0 && (
+          <div className="mt-3 pt-2 border-t border-amber-500/30 space-y-1.5">
+            <div className="text-xs font-bold text-amber-700 uppercase tracking-wider">
+              Ek Komisyon Satırları (Mutabakat Dışı — {extraRows.length} satır)
+            </div>
+            <table className="w-full min-w-[780px] text-xs">
+              <thead>
+                <tr className="uppercase text-muted-foreground bg-amber-500/10">
+                  <th className="text-left px-2 py-1.5">Şirket</th>
+                  <th className="text-center px-2 py-1.5">Acente</th>
+                  <th className="text-left px-2 py-1.5">Ek Komisyon Açıklaması</th>
+                  <th className="text-right px-2 py-1.5">İptal</th>
+                  <th className="text-right px-2 py-1.5">İstihsal</th>
+                  <th className="text-right px-2 py-1.5">Net Ek Komisyon</th>
+                </tr>
+              </thead>
+              <tbody>
+                {extraRows.map(row => (
+                  <tr key={row.id}>
+                    <td className="px-2 py-1.5 font-semibold">{currentCompanyName}</td>
+                    <td className="px-2 py-1.5 text-center tabular-nums">{row.acente}</td>
+                    <td className="px-2 py-1.5 font-medium">{row.brans}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums text-red-600">{formatTL(row.iptal)}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{formatTL(row.istihsal)}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums font-bold text-amber-700">{formatTL(row.net)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="font-bold bg-amber-500/10">
+                  <td colSpan={3} className="px-2 py-1.5">EK KOMİSYON TOPLAMI ({extraRows.length} satır)</td>
+                  <td className="px-2 py-1.5 text-right tabular-nums text-red-600">{formatTL(extraTotalIptal)}</td>
+                  <td className="px-2 py-1.5 text-right tabular-nums">{formatTL(extraTotalIstihsal)}</td>
+                  <td className="px-2 py-1.5 text-right tabular-nums text-amber-700">{formatTL(extraTotalNet)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         )}
       </div>
     </div>

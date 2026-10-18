@@ -3,12 +3,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { useEffect } from 'react';
-import { currentPeriod, nextPeriod, periodLabel, prevPeriod, toAmount } from '@/lib/reconciliationUtils';
+import { currentPeriod, isExtraCommissionRow, nextPeriod, periodLabel, prevPeriod, toAmount } from '@/lib/reconciliationUtils';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import PeriodSelector from '@/components/reconciliation/PeriodSelector';
 import ReconciliationSummary from '@/components/reconciliation/ReconciliationSummary';
 import ReconciliationTable from '@/components/reconciliation/ReconciliationTable';
+import ExtraCommissionTable from '@/components/reconciliation/ExtraCommissionTable';
 import ReconciliationDetailDialog from '@/components/reconciliation/ReconciliationDetailDialog';
 import UnmatchedBankList from '@/components/reconciliation/UnmatchedBankList';
 
@@ -83,6 +84,16 @@ export default function CommissionReconciliation() {
     return [thisYear, thisYear - 1, thisYear - 2, thisYear - 3];
   }, []);
 
+  const standardCommissionRecords = useMemo(
+    () => commissionRecords.filter(c => !(c.source !== 'program' && isExtraCommissionRow(c))),
+    [commissionRecords],
+  );
+
+  const extraCommissionRecords = useMemo(
+    () => commissionRecords.filter(c => c.source !== 'program' && isExtraCommissionRow(c) && !/UN[İI]CO/i.test(c.company_name || '')),
+    [commissionRecords],
+  );
+
   const rows = useMemo(() => {
     const map = new Map();
     const ensure = (name, companyId) => {
@@ -93,7 +104,7 @@ export default function CommissionReconciliation() {
       return row;
     };
 
-    commissionRecords.forEach(c => {
+    standardCommissionRecords.forEach(c => {
       if (/UN[İI]CO/i.test(c.company_name || '')) return;
       const row = ensure(c.company_name, c.company_id);
       if (c.source === 'program') {
@@ -109,9 +120,13 @@ export default function CommissionReconciliation() {
     const filesByCompany = new Map();
     periodFiles.forEach(f => {
       const key = f.company_name || 'Tanımsız';
+      const extractedRows = Array.isArray(f.extracted_table?.rows) ? f.extracted_table.rows : [];
+      const nonExtraTotal = extractedRows.length > 0
+        ? extractedRows.filter(r => !isExtraCommissionRow(r)).reduce((s, r) => s + toAmount(r.net ?? r.amount), 0)
+        : toAmount(f.total_amount);
       filesByCompany.set(key, {
         companyId: f.company_id || null,
-        total: (filesByCompany.get(key)?.total || 0) + toAmount(f.total_amount),
+        total: (filesByCompany.get(key)?.total || 0) + nonExtraTotal,
       });
     });
     filesByCompany.forEach((info, key) => {
@@ -126,7 +141,7 @@ export default function CommissionReconciliation() {
     });
 
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
-  }, [commissionRecords, bankTransactions, allFiles, showAll, period]);
+  }, [standardCommissionRecords, bankTransactions, allFiles, showAll, period]);
 
   const companyOptions = useMemo(
     () => rows.map(r => r.name),
@@ -138,17 +153,47 @@ export default function CommissionReconciliation() {
     [rows, selectedCompany],
   );
 
+  const extraCommissionRows = useMemo(() => {
+    const map = new Map();
+    extraCommissionRecords.forEach(r => {
+      const name = r.company_name || 'Tanımsız';
+      if (selectedCompany !== 'all' && name !== selectedCompany) return;
+      if (!map.has(name)) {
+        map.set(name, { name, count: 0, istihsal: 0, iptal: 0, amount: 0, periodsSet: new Set(), labelsSet: new Set() });
+      }
+      const item = map.get(name);
+      item.count += 1;
+      item.istihsal += toAmount(r.istihsal);
+      item.iptal += toAmount(r.iptal);
+      item.amount += toAmount(r.amount);
+      if (r.period) item.periodsSet.add(r.period);
+      const label = (r.brans || r.note || 'Ek Komisyon').trim();
+      if (label) item.labelsSet.add(label);
+    });
+    return [...map.values()]
+      .map(item => ({
+        name: item.name,
+        count: item.count,
+        istihsal: item.istihsal,
+        iptal: item.iptal,
+        amount: item.amount,
+        periods: [...item.periodsSet].sort((a, b) => b.localeCompare(a)),
+        labels: [...item.labelsSet],
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+  }, [extraCommissionRecords, selectedCompany]);
+
   const totals = useMemo(() => {
     const matchCompany = (name) => selectedCompany === 'all' || (name || 'Tanımsız') === selectedCompany;
     return {
       belge: filteredRows.reduce((sum, r) => sum + r.belge, 0),
       program: filteredRows.reduce((sum, r) => sum + r.program, 0),
       banka: filteredRows.reduce((sum, r) => sum + r.banka, 0),
-      belgeCount: commissionRecords.filter(c => c.source !== 'program' && !/UN[İI]CO/i.test(c.company_name || '') && matchCompany(c.company_name)).length,
-      programCount: commissionRecords.filter(c => c.source === 'program' && !/UN[İI]CO/i.test(c.company_name || '') && matchCompany(c.company_name)).length,
+      belgeCount: standardCommissionRecords.filter(c => c.source !== 'program' && !/UN[İI]CO/i.test(c.company_name || '') && matchCompany(c.company_name)).length,
+      programCount: standardCommissionRecords.filter(c => c.source === 'program' && !/UN[İI]CO/i.test(c.company_name || '') && matchCompany(c.company_name)).length,
       bankaCount: bankTransactions.filter(t => t.amount > 0 && t.matched && t.company_name && matchCompany(t.company_name)).length,
     };
-  }, [filteredRows, commissionRecords, bankTransactions, selectedCompany]);
+  }, [filteredRows, standardCommissionRecords, bankTransactions, selectedCompany]);
 
   const unmatchedBank = useMemo(
     () => bankTransactions.filter(t => !t.matched && t.amount > 0),
@@ -268,11 +313,20 @@ export default function CommissionReconciliation() {
                 : `Komisyon: ${periodLabel(period)} | Banka: ${periodLabel(bankTargetPeriod)}`,
             })}
           />
+          <ExtraCommissionTable
+            rows={extraCommissionRows}
+            formatTL={formatTL}
+            onSelectCompany={(compName) => setDetailSelection({
+              companyName: compName ?? (selectedCompany === 'all' ? null : selectedCompany),
+              type: 'ek_komisyon',
+              periodText: showAll ? 'Tüm Aylar Toplamı' : periodLabel(period),
+            })}
+          />
           <UnmatchedBankList transactions={unmatchedBank} formatTL={formatTL} />
           <ReconciliationDetailDialog
             selection={detailSelection}
             onClose={() => setDetailSelection(null)}
-            commissionRecords={commissionRecords}
+            commissionRecords={detailSelection?.type === 'ek_komisyon' ? extraCommissionRecords : standardCommissionRecords}
             bankTransactions={bankTransactions}
             allFiles={allFiles}
             formatTL={formatTL}

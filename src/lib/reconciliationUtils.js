@@ -41,6 +41,17 @@ export const prevPeriod = (period) => {
   return `${year}-${String(month - 1).padStart(2, '0')}`;
 };
 
+// Komisyon gider belgesi satırının "Ek Komisyon / Ödül Komisyonu" olup olmadığını tespit eder.
+export const isExtraCommissionRow = (row) => {
+  if (!row) return false;
+  const b = foldTr(row.brans || '');
+  const n = foldTr(row.note || '');
+  return b.includes('EK KOM') || n.includes('EK KOM')
+    || b.includes('EKKOM') || n.includes('EKKOM')
+    || b.includes('ODUL') || n.includes('ODUL')
+    || /\bEK\b/.test(b) || /\bEK\b/.test(n);
+};
+
 // Çeşitli dönem biçimlerini (2026-10, 10.2026, Ekim 2026, 01.10.2026) YYYY-MM'ye çevirir.
 export function toPeriod(raw) {
   const text = String(raw || '').trim();

@@ -50,8 +50,16 @@ export function toIsoDate(raw) {
 export function matchCompanyByName(text, companies) {
   const up = foldTr(text).trim();
   if (!up) return null;
-  const named = (companies || []).filter(c => c.name);
-  const full = named.find(c => up.includes(foldTr(c.name)));
+  const isLifeOrPension = up.includes('YASAM') || up.includes('EMEKLILIK') || up.includes('HAYAT');
+  const named = (companies || []).filter(c => {
+    if (!c.name) return false;
+    const cf = foldTr(c.name);
+    const compIsLife = cf.includes('YASAM') || cf.includes('EMEKLILIK') || cf.includes('HAYAT');
+    if (isLifeOrPension !== compIsLife) return false;
+    return true;
+  });
+  const sortedByLen = [...named].sort((a, b) => foldTr(b.name).length - foldTr(a.name).length);
+  const full = sortedByLen.find(c => up.includes(foldTr(c.name)));
   if (full) return full;
   const tokens = up.split(/[^A-Z0-9]+/).filter(Boolean);
   const byCode = named.find(c => c.code && (foldTr(c.code) === up || tokens.includes(foldTr(c.code))));

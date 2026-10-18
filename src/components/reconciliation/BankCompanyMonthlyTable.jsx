@@ -15,14 +15,25 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
 
   const { data: bankTransactions = [], isLoading } = useQuery({
     queryKey: ['bankTransactionsForMatrix', activeYear],
-    queryFn: () => base44.entities.BankTransaction.filter({ matched: true }, '-transaction_date', 2000),
+    queryFn: () => base44.entities.BankTransaction.filter({ amount: { $gt: 0 } }, '-transaction_date', 2000),
     staleTime: 0,
     refetchOnMount: 'always',
   });
 
-  const { incomingList, companyRows, monthTotals, grandTotal, totalCount } = useMemo(() => {
-    const incoming = bankTransactions.filter(
-      t => t.matched && t.company_name && Number(t.amount) > 0 && String(t.period || '').startsWith(`${activeYear}-`)
+  const isNonCommissionOrPension = (t) => {
+    const desc = String(t.description || '').toUpperCase();
+    const co = String(t.company_name || '').toUpperCase();
+    return desc.includes('YAŞAM') || desc.includes('YASAM') || desc.includes('EMEKLİLİK') || desc.includes('EMEKLILIK')
+      || desc.includes('BES PEŞ') || desc.includes('BES PES') || co.includes('YAŞAM') || co.includes('EMEKLİLİK');
+  };
+
+  const { incomingList, separatePayments, companyRows, monthTotals, grandTotal, totalCount } = useMemo(() => {
+    const yearTxs = bankTransactions.filter(
+      t => Number(t.amount) > 0 && String(t.period || '').startsWith(`${activeYear}-`)
+    );
+    const separate = yearTxs.filter(t => isNonCommissionOrPension(t));
+    const incoming = yearTxs.filter(
+      t => t.matched && t.company_name && !isNonCommissionOrPension(t)
     );
 
     const companyMap = new Map();
@@ -48,7 +59,7 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
     });
 
     const sorted = [...companyMap.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
-    return { incomingList: incoming, companyRows: sorted, monthTotals: mTotals, grandTotal: gTotal, totalCount: incoming.length };
+    return { incomingList: incoming, separatePayments: separate, companyRows: sorted, monthTotals: mTotals, grandTotal: gTotal, totalCount: incoming.length };
   }, [bankTransactions, activeYear]);
 
   const detailRecords = useMemo(() => {
@@ -165,6 +176,43 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
                 </tr>
               </tfoot>
             </table>
+          </div>
+        )}
+
+        {separatePayments.length > 0 && (
+          <div className="mt-4 pt-3 border-t border-border space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                Komisyon Dışı / Ayrı Şirket Ödemeleri (Yaşam & Emeklilik / BES / Ödül)
+              </h4>
+              <span className="text-xs font-bold text-amber-700 bg-amber-500/10 px-2.5 py-0.5 rounded">
+                {separatePayments.length} İşlem • Toplam: {formatTL(separatePayments.reduce((s, r) => s + (Number(r.amount) || 0), 0))}
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="uppercase text-muted-foreground bg-muted/40">
+                    <th className="text-left px-2.5 py-1.5 whitespace-nowrap">Tarih</th>
+                    <th className="text-left px-2.5 py-1.5 whitespace-nowrap">Şirket</th>
+                    <th className="text-left px-2.5 py-1.5">Açıklama</th>
+                    <th className="text-left px-2.5 py-1.5 whitespace-nowrap">Kaynak Dosya</th>
+                    <th className="text-right px-2.5 py-1.5 whitespace-nowrap">Tutar</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {separatePayments.map((rec, idx) => (
+                    <tr key={rec.id || idx} className="hover:bg-muted/20">
+                      <td className="px-2.5 py-1.5 whitespace-nowrap tabular-nums font-medium">{rec.transaction_date || rec.period || '-'}</td>
+                      <td className="px-2.5 py-1.5 whitespace-nowrap font-bold text-amber-700">{rec.company_name || 'ALLİANZ YAŞAM VE EMEKLİLİK'}</td>
+                      <td className="px-2.5 py-1.5">{rec.description || '-'}</td>
+                      <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">{rec.file_name || '-'}</td>
+                      <td className="px-2.5 py-1.5 text-right whitespace-nowrap tabular-nums font-bold text-amber-700">{formatTL(rec.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </CardContent>

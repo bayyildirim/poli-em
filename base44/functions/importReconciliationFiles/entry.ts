@@ -142,7 +142,14 @@ function matchCompanyByAgencyCode(codeRaw, companies) {
 function matchCompanyByName(text, companies) {
   const up = foldTr(text).trim();
   if (!up || up === 'BELIRTILMEMIS' || up === 'TANIMSIZ' || up === 'NULL' || up === 'N/A' || up === 'SETBASI') return null;
-  const named = (companies || []).filter(c => c.name);
+  const isLifeOrPension = up.includes('YASAM') || up.includes('EMEKLILIK') || up.includes('HAYAT');
+  const named = (companies || []).filter(c => {
+    if (!c.name) return false;
+    const compFold = foldTr(c.name);
+    const compIsLife = compFold.includes('YASAM') || compFold.includes('EMEKLILIK') || compFold.includes('HAYAT');
+    if (isLifeOrPension !== compIsLife) return false;
+    return true;
+  });
   const sortedByLen = [...named].sort((a, b) => foldTr(b.name).length - foldTr(a.name).length);
   const full = sortedByLen.find(c => up.includes(foldTr(c.name)));
   if (full) return full;
@@ -151,7 +158,6 @@ function matchCompanyByName(text, companies) {
   if (byCode) return byCode;
   for (const company of named) {
     const compFold = foldTr(company.name);
-    if (compFold.includes('HAYAT') && !up.includes('HAYAT')) continue;
     const first = compFold.split(/[^A-Z0-9]+/)[0] || '';
     if (first.length >= 3 && up.includes(first)) return company;
     if (up.length >= 2 && first.startsWith(up)) return company;

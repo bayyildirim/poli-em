@@ -372,6 +372,14 @@ Deno.serve(async (req) => {
             }));
           }
 
+          if (fileName) {
+            await base44.entities.BankTransaction.deleteMany({ file_name: fileName });
+            const existingFiles = await base44.entities.ReconciliationFile.filter({ source: 'banka', file_name: fileName });
+            for (const ef of existingFiles) {
+              await base44.entities.ReconciliationFile.delete(ef.id);
+            }
+          }
+
           for (let i = 0; i < payload.length; i += 500) {
             const created = await base44.entities.BankTransaction.bulkCreate(payload.slice(i, i + 500));
             inserted += created.length;
@@ -380,7 +388,12 @@ Deno.serve(async (req) => {
           if (fileRows === 0 && rawTableRows.length > 0) {
             fileRows = rawTableRows.length;
           }
-          fileTotal = payload.reduce((sum, row) => sum + row.amount, 0);
+          const matchedIncomingTotal = payload
+            .filter(row => row.matched && row.amount > 0)
+            .reduce((sum, row) => sum + row.amount, 0);
+          fileTotal = matchedIncomingTotal > 0
+            ? Math.round(matchedIncomingTotal * 100) / 100
+            : Math.round(payload.reduce((sum, row) => sum + row.amount, 0) * 100) / 100;
 
           const detectedPeriods = payload.map(p => p.period).filter(Boolean);
           const effectiveBankPeriod = folderMeta.period || detectedPeriods[0] || filePeriod;

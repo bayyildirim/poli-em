@@ -83,7 +83,7 @@ export default function CommissionReconciliation() {
         row.belge += toAmount(c.amount);
       }
     });
-    bankTransactions.filter(t => t.amount > 0).forEach(t => {
+    bankTransactions.filter(t => t.amount > 0 && t.matched && t.company_name).forEach(t => {
       ensure(t.company_name, t.company_id).banka += toAmount(t.amount);
     });
 
@@ -96,7 +96,7 @@ export default function CommissionReconciliation() {
     banka: rows.reduce((sum, r) => sum + r.banka, 0),
     belgeCount: commissionRecords.filter(c => c.source !== 'program').length,
     programCount: commissionRecords.filter(c => c.source === 'program').length,
-    bankaCount: bankTransactions.filter(t => t.amount > 0).length,
+    bankaCount: bankTransactions.filter(t => t.amount > 0 && t.matched && t.company_name).length,
   }), [rows, commissionRecords, bankTransactions]);
 
   const unmatchedBank = useMemo(

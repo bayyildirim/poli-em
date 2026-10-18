@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CheckCircle2, FolderUp, Loader2, Upload } from 'lucide-react';
@@ -62,9 +63,14 @@ export default function ImportCard({ title, description, hint, icon: Icon, busy,
           className="hidden"
           onChange={async (event) => {
             const inputEl = event.target;
+            const rawCount = inputEl.files?.length || 0;
             const files = await cloneFilesBeforeReset(inputEl.files);
             inputEl.value = '';
-            if (files.length > 0) onFiles(files);
+            if (files.length > 0) {
+              onFiles(files);
+            } else {
+              toast.warning(rawCount === 0 ? 'Seçilen klasör boş' : 'Klasörde uygun PDF veya Excel belgesi bulunamadı');
+            }
           }}
         />
 

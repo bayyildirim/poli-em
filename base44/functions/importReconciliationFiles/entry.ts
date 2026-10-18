@@ -339,6 +339,78 @@ Deno.serve(async (req) => {
                 file_name: fileName,
               };
             }).filter(row => row.amount !== 0);
+          } else if (isPdf) {
+            const llmRes = await base44.integrations.Core.InvokeLLM({
+              model: 'gemini_3_flash',
+              prompt: 'Bu banka hesap ekstresi PDF belgesinin TÜM sayfalarını tara ve hesaba GELEN (pozitif tutarlı / Gelen Para Transferi) TÜM işlemleri eksiksiz çıkar. Giden işlemleri (negatif tutarlı olanları) dahil etme. Her gelen işlemin tarihini (GG.AA.YYYY), referans kodunu, açıklamasını, gönderen bilgisini, tutarını ve bakiyesini çıkar.',
+              file_urls: [signed.signed_url],
+              response_json_schema: {
+                type: 'object',
+                properties: {
+                  incoming_rows: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        date: { type: 'string' },
+                        ref: { type: 'string' },
+                        description: { type: 'string' },
+                        sender: { type: 'string' },
+                        amount: { type: 'string' },
+                        balance: { type: 'string' },
+                      },
+                    },
+                  },
+                },
+                required: ['incoming_rows'],
+              },
+            });
+
+            const incoming = Array.isArray(llmRes?.incoming_rows) ? llmRes.incoming_rows : [];
+            rawColumns = ['İşlem Tarihi', 'Referans Kodu', 'Gönderen', 'Açıklama', 'Tutar (TL)', 'Bakiye (TL)'];
+            rawTableRows = [];
+            payload = [];
+
+            for (const row of incoming) {
+              const isoDate = toIsoDate(row.date);
+              const amt = Math.abs(toAmount(row.amount));
+              if (amt <= 0) continue;
+              const senderStr = String(row.sender || '').trim();
+              const descStr = String(row.description || '').trim();
+              const fullDesc = senderStr && !foldTr(descStr).includes(foldTr(senderStr))
+                ? `${senderStr} - ${descStr}`
+                : descStr || senderStr;
+              const senderFold = foldTr(senderStr);
+              const isOwnTransfer = senderFold.includes('TSY SIGORTA') || senderFold.includes('SELIM YILDIRIM');
+              const company = isOwnTransfer
+                ? null
+                : (folderCompany || matchCompanyByName(senderStr, companies) || matchCompanyByName(descStr, companies));
+
+              rawTableRows.push({
+                'İşlem Tarihi': row.date || isoDate || '-',
+                'Referans Kodu': row.ref || '-',
+                'Gönderen': senderStr || '-',
+                'Açıklama': descStr || '-',
+                'Tutar (TL)': row.amount || String(amt),
+                'Bakiye (TL)': row.balance || '-',
+                _date: isoDate || row.date || '-',
+                _desc: fullDesc || '-',
+                _company: company?.name || folderCompanyName || '',
+                _amount: amt,
+              });
+
+              const rowPeriod = folderMeta.period || (isoDate ? isoDate.slice(0, 7) : filePeriod);
+              payload.push({
+                period: rowPeriod,
+                transaction_date: isoDate,
+                description: fullDesc || null,
+                amount: amt,
+                company_id: company?.id || null,
+                company_name: company?.name || folderCompanyName || null,
+                matched: Boolean(company || folderCompanyName),
+                file_name: fileName,
+              });
+            }
           } else {
             const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
               file_url: signed.signed_url,

@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { CheckCircle2, FolderUp, Loader2, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FolderUp, Loader2, Upload } from 'lucide-react';
 
 const ALLOWED_EXT = /\.(xlsx|xls|csv|pdf)$/i;
 
@@ -34,7 +34,7 @@ async function cloneFilesBeforeReset(fileList) {
   );
 }
 
-export default function ImportCard({ title, description, hint, icon: Icon, busy, progress, batches = [], onFiles, result }) {
+export default function ImportCard({ title, description, hint, icon: Icon, busy, progress, batches = [], warnings = [], onFiles, result }) {
   const inputRef = useRef(null);
   const folderInputRef = useRef(null);
   const activeBatches = batches.filter(b => b.status !== 'done');
@@ -142,6 +142,16 @@ export default function ImportCard({ title, description, hint, icon: Icon, busy,
                   {batch.subtext && (
                     <p className="text-[11px] text-muted-foreground">{batch.subtext}</p>
                   )}
+                  {batch.errors?.length > 0 && (
+                    <div className="rounded bg-destructive/10 border border-destructive/30 px-2 py-1.5 space-y-0.5">
+                      {batch.errors.map((err, idx) => (
+                        <p key={idx} className="text-[11px] font-medium text-destructive flex items-start gap-1">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                          <span>{err}</span>
+                        </p>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -163,6 +173,24 @@ export default function ImportCard({ title, description, hint, icon: Icon, busy,
               </div>
             </div>
           )
+        )}
+
+        {warnings.length > 0 && (
+          <div className="rounded-md border border-destructive/40 bg-destructive/10 p-2.5 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-destructive">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>Dönem Uyumsuzluğu / Hatalı Belgeler ({warnings.length})</span>
+            </div>
+            <div className="space-y-1 max-h-40 overflow-y-auto pr-1">
+              {warnings.map((w) => (
+                <div key={w.id} className="text-[11px] text-destructive flex flex-wrap items-center gap-1 bg-background/80 rounded px-2 py-1 border border-destructive/20">
+                  {w.company_name && <span className="font-bold">{w.company_name}:</span>}
+                  <span className="font-semibold">{w.file_name}</span>
+                  <span>— {w.error}</span>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
 
         <p className="text-xs text-muted-foreground min-h-[16px]">{result || hint}</p>

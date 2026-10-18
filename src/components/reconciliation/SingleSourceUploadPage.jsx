@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { currentPeriod, parseFolderMetadata } from '@/lib/reconciliationUtils';
+import { currentPeriod, parseFolderMetadata, toPeriod } from '@/lib/reconciliationUtils';
 import { ArrowRight, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -24,6 +24,35 @@ export default function SingleSourceUploadPage({ source, title, description, ico
     const thisYear = Number(currentPeriod().slice(0, 4));
     return [thisYear, thisYear - 1, thisYear - 2, thisYear - 3];
   }, []);
+
+  const { data: archiveFiles = [] } = useQuery({
+    queryKey: ['reconciliationFiles'],
+    queryFn: () => base44.entities.ReconciliationFile.filter({}, '-period', 500),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+
+  const warnings = useMemo(() => {
+    return archiveFiles
+      .filter(f => (!source || f.source === source) && String(f.period || '').startsWith(`${year}-`))
+      .map(f => {
+        const internalPeriod = toPeriod(f.extracted_table?.headers?.period_text);
+        const mismatch = internalPeriod && f.period && internalPeriod !== f.period
+          ? `Dosya adındaki ay (${f.period}) ile belge içindeki dönem (${f.extracted_table?.headers?.period_text || internalPeriod}) aynı değil`
+          : null;
+        if (f.status === 'failed' || mismatch) {
+          return {
+            id: f.id,
+            company_name: f.company_name,
+            file_name: f.file_name,
+            period: f.period,
+            error: f.error || mismatch || 'Belge okunamadı',
+          };
+        }
+        return null;
+      })
+      .filter(Boolean);
+  }, [archiveFiles, source, year]);
 
   const timersRef = useRef([]);
   const readQueueRef = useRef(Promise.resolve());
@@ -173,15 +202,20 @@ export default function SingleSourceUploadPage({ source, title, description, ico
                 });
                 const summary = response?.data || {};
                 totalInserted += Number(summary.inserted) || 0;
-                if (summary.errors?.length) allErrors.push(...summary.errors);
+                if (summary.errors?.length) {
+                  allErrors.push(...summary.errors);
+                  summary.errors.forEach(err => toast.error(`${batchTitle} - ${err}`, { duration: 8000 }));
+                }
                 if (summary.skipped) skippedCount += Number(summary.skipped) || 0;
               } catch (error) {
-                allErrors.push(`${currentFile.file_name}: ${error?.message || 'işlem başarısız'}`);
+                const errText = `${currentFile.file_name}: ${error?.message || 'işlem başarısız'}`;
+                allErrors.push(errText);
+                toast.error(`${batchTitle} - ${errText}`, { duration: 8000 });
               }
 
               processedFiles += 1;
               const pct = Math.round(((uploadCount + processedFiles) / (uploadCount * 2)) * 100);
-              const failure = allErrors.length ? ` • okunamayan: ${String(allErrors[0]).slice(0, 80)}` : '';
+              const failure = allErrors.length ? ` • ${allErrors.length} hatalı belge` : '';
               const skippedNote = skippedCount > 0 ? ` (${skippedCount} mükerrer atlandı)` : '';
               const subLine = `${processedFiles}/${uploadCount} belge işlendi, ${totalInserted} satır eklendi${skippedNote}${failure}`;
 
@@ -192,6 +226,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
                   ? `Tamamlandı (${uploadCount}/${uploadCount})`
                   : `Belge okunuyor (${processedFiles}/${uploadCount}): ${currentFile.file_name}`,
                 subtext: subLine,
+                errors: [...allErrors],
                 status: processedFiles === uploadCount ? 'done' : 'running',
               });
               setResult(`${batchTitle}: ${subLine}`);
@@ -293,6 +328,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
           busy={busy}
           progress={progress}
           batches={batches}
+          warnings={warnings}
           onFiles={handleFiles}
           result={result}
         />

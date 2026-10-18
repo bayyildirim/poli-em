@@ -102,13 +102,27 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
   }, [months]);
 
   const companyYearStatusList = useMemo(() => {
-    const sourceFiles = (source ? files.filter(f => f.source === source) : files)
-      .filter(f => {
-        if (f.status === 'failed' || !String(f.period || '').startsWith(`${activeYear}-`)) return false;
-        const internalPeriod = toPeriod(f.extracted_table?.headers?.period_text);
-        if (internalPeriod && internalPeriod !== f.period) return false;
-        return true;
-      });
+    const yearFiles = (source ? files.filter(f => f.source === source) : files)
+      .filter(f => String(f.period || '').startsWith(`${activeYear}-`));
+
+    const validFiles = yearFiles.filter(f => {
+      if (f.status === 'failed') return false;
+      const internalPeriod = toPeriod(f.extracted_table?.headers?.period_text);
+      if (internalPeriod && internalPeriod !== f.period) return false;
+      return true;
+    });
+
+    const failedMap = new Map();
+    yearFiles.forEach(f => {
+      const internalPeriod = toPeriod(f.extracted_table?.headers?.period_text);
+      const mismatch = internalPeriod && internalPeriod !== f.period
+        ? `Dosya adındaki ay (${f.period}) ile belge içindeki dönem (${f.extracted_table?.headers?.period_text || internalPeriod}) aynı değil`
+        : null;
+      if (f.status === 'failed' || mismatch) {
+        const key = `${f.company_name || ''}:${f.period}`;
+        failedMap.set(key, f.error || mismatch || 'Hatalı belge');
+      }
+    });
 
     const names = companyFilter === 'all'
       ? (companyOptions.length > 0 ? companyOptions : ['Tüm Belgeler'])
@@ -116,13 +130,15 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
 
     return names.map(companyName => {
       const uploadedSet = new Set(
-        sourceFiles
+        validFiles
           .filter(f => companyOptions.length === 0 || f.company_name === companyName)
           .map(f => f.period)
       );
       const monthItems = MONTHS.map((label, idx) => {
         const mPeriod = `${activeYear}-${String(idx + 1).padStart(2, '0')}`;
-        return { period: mPeriod, label, hasData: uploadedSet.has(mPeriod) };
+        const hasData = uploadedSet.has(mPeriod);
+        const errorMsg = !hasData ? failedMap.get(`${companyName}:${mPeriod}`) : null;
+        return { period: mPeriod, label, hasData, errorMsg };
       });
       const missing = monthItems.filter(m => !m.hasData);
       return { companyName, monthItems, missing };
@@ -260,11 +276,13 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
                     className={`w-4 h-4 rounded-sm flex items-center justify-center text-[9px] font-bold leading-none border ${
                       m.hasData
                         ? 'bg-emerald-500/15 border-emerald-400 text-emerald-700'
-                        : 'bg-red-500/10 border-red-200 text-red-500/80'
+                        : m.errorMsg
+                          ? 'bg-amber-500/25 border-amber-500 text-amber-800 ring-1 ring-destructive/50'
+                          : 'bg-red-500/10 border-red-200 text-red-500/80'
                     }`}
-                    title={`${companyName} - ${m.label} ${activeYear}: ${m.hasData ? 'Yüklü' : 'Eksik'}`}
+                    title={`${companyName} - ${m.label} ${activeYear}: ${m.hasData ? 'Yüklü' : (m.errorMsg ? `UYARI: ${m.errorMsg}` : 'Eksik')}`}
                   >
-                    {idx + 1}
+                    {m.errorMsg ? '!' : idx + 1}
                   </span>
                 ))}
               </div>

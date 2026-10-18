@@ -4,9 +4,13 @@ import MobileDocumentRows from '@/components/reconciliation/MobileDocumentRows';
 const formatTL = (value) =>
   `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0)} ₺`;
 
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+
 export default function UploadedDocumentTable({ file, records = [], companies = [], onAssignCompany }) {
   const tableData = file?.extracted_table;
   const headers = tableData?.headers || {};
+  const [bankFilter, setBankFilter] = useState('matched');
 
   // Satırları önce CommissionRecord / BankTransaction kayıtlarından, yoksa extracted_table.rows'tan al
   const rows = records.length > 0
@@ -44,15 +48,60 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
   const bankColumns = isBank && Array.isArray(tableData?.columns) && tableData.columns.length > 0 && Array.isArray(tableData?.rows) && tableData.rows.length > 0
     ? tableData.columns
     : null;
-  const bankRawRows = bankColumns ? tableData.rows : null;
+  const allBankRawRows = bankColumns ? tableData.rows : null;
+  const matchedBankRawRows = allBankRawRows
+    ? allBankRawRows.filter(r => r._company && Number(r._amount) > 0)
+    : null;
+  const incomingBankRawRows = allBankRawRows
+    ? allBankRawRows.filter(r => Number(r._amount) > 0)
+    : null;
+  const bankRawRows = allBankRawRows
+    ? (bankFilter === 'matched' ? matchedBankRawRows : bankFilter === 'incoming' ? incomingBankRawRows : allBankRawRows)
+    : null;
+
   const totalIstihsal = rows.reduce((s, r) => s + r.istihsal, 0);
   const totalIptal = rows.reduce((s, r) => s + r.iptal, 0);
-  const totalNet = rows.reduce((s, r) => s + r.net, 0);
+  const totalNet = isBank && bankRawRows
+    ? bankRawRows.reduce((s, r) => s + (Number(r._amount) || 0), 0)
+    : rows.reduce((s, r) => s + r.net, 0);
   const currentCompanyId = file?.company_id || records.find(r => r.company_id)?.company_id || '';
   const currentCompanyName = file?.company_name || records.find(r => r.company_name)?.company_name || 'Tanımsız';
 
   return (
     <div className="mt-2 rounded-lg border border-border bg-card/90 p-2 sm:p-3 space-y-2.5">
+      {isBank && allBankRawRows && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-border/60">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              size="sm"
+              variant={bankFilter === 'matched' ? 'default' : 'outline'}
+              className="h-7 text-xs px-2.5"
+              onClick={() => setBankFilter('matched')}
+            >
+              Sigorta Şirketlerinden Gelen ({matchedBankRawRows.length})
+            </Button>
+            <Button
+              size="sm"
+              variant={bankFilter === 'incoming' ? 'default' : 'outline'}
+              className="h-7 text-xs px-2.5"
+              onClick={() => setBankFilter('incoming')}
+            >
+              Tüm Gelen Transferler ({incomingBankRawRows.length})
+            </Button>
+            <Button
+              size="sm"
+              variant={bankFilter === 'all' ? 'default' : 'outline'}
+              className="h-7 text-xs px-2.5"
+              onClick={() => setBankFilter('all')}
+            >
+              Tüm Hesap Hareketleri ({allBankRawRows.length})
+            </Button>
+          </div>
+          <span className="text-xs font-bold text-primary tabular-nums">
+            Seçili Toplam: {formatTL(totalNet)}
+          </span>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           {headers.document_title && (
@@ -95,6 +144,7 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
           <table className="w-full min-w-[640px] text-xs">
             <thead>
               <tr className="uppercase text-muted-foreground bg-muted/40">
+                <th className="text-left px-2 py-1.5 whitespace-nowrap">Eşleşen Şirket</th>
                 {bankColumns.map(col => (
                   <th key={col} className="text-left px-2 py-1.5 whitespace-nowrap">{col}</th>
                 ))}
@@ -103,6 +153,9 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
             <tbody>
               {bankRawRows.map((rawRow, idx) => (
                 <tr key={idx}>
+                  <td className="px-2 py-1.5 font-semibold text-primary whitespace-nowrap">
+                    {rawRow._company || <span className="text-muted-foreground font-normal">-</span>}
+                  </td>
                   {bankColumns.map(col => (
                     <td key={col} className="px-2 py-1.5">{rawRow[col] ?? '-'}</td>
                   ))}
@@ -111,7 +164,7 @@ export default function UploadedDocumentTable({ file, records = [], companies = 
             </tbody>
             <tfoot>
               <tr className="font-bold bg-muted/30">
-                <td colSpan={Math.max(1, bankColumns.length - 1)} className="px-2 py-1.5">TOPLAM ({bankRawRows.length} satır)</td>
+                <td colSpan={bankColumns.length} className="px-2 py-1.5">TOPLAM ({bankRawRows.length} satır)</td>
                 <td className="px-2 py-1.5 text-right tabular-nums text-primary">{formatTL(totalNet)}</td>
               </tr>
             </tfoot>

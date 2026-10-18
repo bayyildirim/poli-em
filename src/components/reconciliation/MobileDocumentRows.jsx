@@ -8,6 +8,12 @@ export default function MobileDocumentRows({ rows, isBank, isProgram, bankColumn
       <div className="sm:hidden space-y-1.5">
         {bankRawRows.map((rawRow, idx) => (
           <div key={idx} className="rounded-md border border-border bg-background/70 px-2.5 py-2 text-xs space-y-1">
+            {rawRow._company && (
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-muted-foreground font-medium shrink-0">Eşleşen Şirket:</span>
+                <span className="font-bold text-primary text-right break-words">{rawRow._company}</span>
+              </div>
+            )}
             {bankColumns.map(col => (
               <div key={col} className="flex items-start justify-between gap-2">
                 <span className="text-muted-foreground font-medium shrink-0">{col}:</span>

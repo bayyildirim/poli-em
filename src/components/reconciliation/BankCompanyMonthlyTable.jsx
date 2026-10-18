@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { MONTHS } from '@/lib/reconciliationUtils';
 import { Landmark, Loader2 } from 'lucide-react';
 
@@ -10,6 +11,7 @@ const formatTL = (value) =>
 
 export default function BankCompanyMonthlyTable({ selectedYear }) {
   const activeYear = String(selectedYear || new Date().getFullYear());
+  const [selectedDetail, setSelectedDetail] = useState(null);
 
   const { data: bankTransactions = [], isLoading } = useQuery({
     queryKey: ['bankTransactionsForMatrix', activeYear],
@@ -18,7 +20,7 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
     refetchOnMount: 'always',
   });
 
-  const { companyRows, monthTotals, grandTotal, totalCount } = useMemo(() => {
+  const { incomingList, companyRows, monthTotals, grandTotal, totalCount } = useMemo(() => {
     const incoming = bankTransactions.filter(
       t => t.matched && t.company_name && Number(t.amount) > 0 && String(t.period || '').startsWith(`${activeYear}-`)
     );
@@ -46,8 +48,27 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
     });
 
     const sorted = [...companyMap.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
-    return { companyRows: sorted, monthTotals: mTotals, grandTotal: gTotal, totalCount: incoming.length };
+    return { incomingList: incoming, companyRows: sorted, monthTotals: mTotals, grandTotal: gTotal, totalCount: incoming.length };
   }, [bankTransactions, activeYear]);
+
+  const detailRecords = useMemo(() => {
+    if (!selectedDetail) return [];
+    return incomingList
+      .filter(t => {
+        if (selectedDetail.company && t.company_name !== selectedDetail.company) return false;
+        if (selectedDetail.monthIdx !== null && selectedDetail.monthIdx !== undefined) {
+          const mIdx = Number(String(t.period || '').slice(5, 7)) - 1;
+          if (mIdx !== selectedDetail.monthIdx) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => String(a.transaction_date || '').localeCompare(String(b.transaction_date || '')));
+  }, [incomingList, selectedDetail]);
+
+  const detailTotal = useMemo(
+    () => detailRecords.reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
+    [detailRecords]
+  );
 
   return (
     <Card className="border border-border shadow-sm bg-card">
@@ -93,22 +114,29 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
               <tbody>
                 {companyRows.map(row => (
                   <tr key={row.name} className="hover:bg-muted/20">
-                    <td className="px-2.5 py-2 font-bold text-foreground whitespace-nowrap">
+                    <td
+                      onClick={() => setSelectedDetail({ company: row.name, monthIdx: null, title: `${row.name} — ${activeYear} Yılı Tüm Ödemeler` })}
+                      className="px-2.5 py-2 font-bold text-foreground whitespace-nowrap cursor-pointer hover:text-primary"
+                    >
                       {row.name}
                       <span className="ml-1.5 text-[10px] font-normal text-muted-foreground">({row.count} işlem)</span>
                     </td>
                     {row.months.map((val, idx) => (
                       <td
                         key={idx}
+                        onClick={val > 0 ? () => setSelectedDetail({ company: row.name, monthIdx: idx, title: `${row.name} — ${MONTHS[idx]} ${activeYear}` }) : undefined}
                         className={`px-2 py-2 text-right tabular-nums whitespace-nowrap ${
-                          val > 0 ? 'font-semibold text-emerald-700' : 'text-muted-foreground/40'
+                          val > 0 ? 'font-semibold text-emerald-700 cursor-pointer hover:bg-primary/10 hover:underline' : 'text-muted-foreground/40'
                         }`}
-                        title={val > 0 ? `${row.name} - ${MONTHS[idx]} ${activeYear}: ${row.counts[idx]} ödeme` : undefined}
+                        title={val > 0 ? `${row.name} - ${MONTHS[idx]} ${activeYear}: ${row.counts[idx]} ödeme (Detay için tıklayın)` : undefined}
                       >
                         {val > 0 ? formatTL(val) : '-'}
                       </td>
                     ))}
-                    <td className="px-2.5 py-2 text-right tabular-nums font-bold text-primary whitespace-nowrap bg-primary/5">
+                    <td
+                      onClick={() => setSelectedDetail({ company: row.name, monthIdx: null, title: `${row.name} — ${activeYear} Yılı Tüm Ödemeler` })}
+                      className="px-2.5 py-2 text-right tabular-nums font-bold text-primary whitespace-nowrap bg-primary/5 cursor-pointer hover:bg-primary/15 hover:underline"
+                    >
                       {formatTL(row.total)}
                     </td>
                   </tr>
@@ -120,14 +148,18 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
                   {monthTotals.map((val, idx) => (
                     <td
                       key={idx}
+                      onClick={val > 0 ? () => setSelectedDetail({ company: null, monthIdx: idx, title: `${MONTHS[idx]} ${activeYear} — Tüm Şirket Ödemeleri` }) : undefined}
                       className={`px-2 py-2 text-right tabular-nums whitespace-nowrap ${
-                        val > 0 ? 'text-primary' : 'text-muted-foreground/40'
+                        val > 0 ? 'text-primary cursor-pointer hover:bg-primary/10 hover:underline' : 'text-muted-foreground/40'
                       }`}
                     >
                       {val > 0 ? formatTL(val) : '-'}
                     </td>
                   ))}
-                  <td className="px-2.5 py-2 text-right tabular-nums text-primary whitespace-nowrap bg-primary/10">
+                  <td
+                    onClick={() => setSelectedDetail({ company: null, monthIdx: null, title: `${activeYear} Yılı — Tüm Şirket Ödemeleri` })}
+                    className="px-2.5 py-2 text-right tabular-nums text-primary whitespace-nowrap bg-primary/10 cursor-pointer hover:bg-primary/20 hover:underline"
+                  >
                     {formatTL(grandTotal)}
                   </td>
                 </tr>
@@ -136,6 +168,61 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
           </div>
         )}
       </CardContent>
+
+      <Dialog open={Boolean(selectedDetail)} onOpenChange={(open) => !open && setSelectedDetail(null)}>
+        <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-6 text-sm sm:text-base">
+              <span>{selectedDetail?.title}</span>
+              <span className="text-xs sm:text-sm font-bold text-primary bg-primary/10 px-2.5 py-1 rounded">
+                {detailRecords.length} Ödeme • Toplam: {formatTL(detailTotal)}
+              </span>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="overflow-y-auto flex-1 mt-2">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="uppercase text-muted-foreground bg-muted/40">
+                  <th className="text-left px-2.5 py-2 whitespace-nowrap">Tarih</th>
+                  {!selectedDetail?.company && <th className="text-left px-2.5 py-2 whitespace-nowrap">Şirket</th>}
+                  <th className="text-left px-2.5 py-2">Açıklama</th>
+                  <th className="text-left px-2.5 py-2 whitespace-nowrap">Kaynak Dosya</th>
+                  <th className="text-right px-2.5 py-2 whitespace-nowrap">Tutar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {detailRecords.map((rec, idx) => (
+                  <tr key={rec.id || idx} className="hover:bg-muted/20">
+                    <td className="px-2.5 py-2 whitespace-nowrap tabular-nums font-medium">
+                      {rec.transaction_date || rec.period || '-'}
+                    </td>
+                    {!selectedDetail?.company && (
+                      <td className="px-2.5 py-2 whitespace-nowrap font-semibold text-primary">
+                        {rec.company_name}
+                      </td>
+                    )}
+                    <td className="px-2.5 py-2">{rec.description || '-'}</td>
+                    <td className="px-2.5 py-2 whitespace-nowrap text-muted-foreground">{rec.file_name || '-'}</td>
+                    <td className="px-2.5 py-2 text-right whitespace-nowrap tabular-nums font-bold text-emerald-700">
+                      {formatTL(rec.amount)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="font-bold bg-muted/40">
+                  <td colSpan={selectedDetail?.company ? 3 : 4} className="px-2.5 py-2">
+                    TOPLAM ({detailRecords.length} ödeme)
+                  </td>
+                  <td className="px-2.5 py-2 text-right tabular-nums text-primary whitespace-nowrap">
+                    {formatTL(detailTotal)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

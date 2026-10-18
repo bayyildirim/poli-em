@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ImportCard from '@/components/reconciliation/ImportCard';
 import MonthlyFileArchive from '@/components/reconciliation/MonthlyFileArchive';
+import BankCompanyMonthlyTable from '@/components/reconciliation/BankCompanyMonthlyTable';
 
 export default function SingleSourceUploadPage({ source, title, description, icon }) {
   const queryClient = useQueryClient();
@@ -115,6 +116,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
         queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
         queryClient.invalidateQueries({ queryKey: ['allCommissionRecordsForArchive'] });
         queryClient.invalidateQueries({ queryKey: ['allBankTransactionsForArchive'] });
+        queryClient.invalidateQueries({ queryKey: ['bankTransactionsForMatrix'] });
       }
 
       setProgress({
@@ -171,6 +173,8 @@ export default function SingleSourceUploadPage({ source, title, description, ico
           result={result}
         />
       </div>
+
+      {source === 'banka' && <BankCompanyMonthlyTable selectedYear={year} />}
 
       <MonthlyFileArchive selectedYear={year} source={source} />
     </div>

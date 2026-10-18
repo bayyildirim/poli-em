@@ -64,6 +64,10 @@ async function extractPdfText(fileUrl) {
       ).join('\n'));
     }
     let clean = pages.join('\n\n').replace(/[ \t]+/g, ' ').trim();
+    if (!clean) {
+      const mergedRes = await extractText(pdf, { mergePages: true }).catch(() => null);
+      clean = String(mergedRes?.text || '').replace(/[ \t]+/g, ' ').trim();
+    }
     // Bazı fontlarda (özellikle Anadolu Sigorta PDF'lerinde) Türkçe harfler (ÇĞİÖŞÜçğıöşü)
     // kelimenin geri kalanından ayrı, tek harfli metin öğesi olarak çıkar ("YUSUF SEV İ N Ç", "B İ RLE Ş İ K", "ARA Ç LAR").
     // Yalnızca tek harf olarak ayrılmış Türkçe karakterleri ve sonrasındaki sonek parçasını birleştir:
@@ -255,16 +259,27 @@ async function fetchPolicyDateRate(currency, rawDate) {
   const date = toIsoDate(rawDate);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
   if (!['USD', 'EUR', 'GBP'].includes(cur)) return null;
-  // Düzenleme tarihi ileri tarihli veya okunamıyorsa (ör. yanlış yazılmış yıl) en son yayımlanan kur kullanılır;
-  // böylece döviz poliçeleri "Düzenleme tarihi kuru gerekli" hatasında kalıp primi 0 göstermez.
   const pastDate = date && date <= today ? date : null;
-  const res = await fetch(pastDate
-    ? `https://api.frankfurter.dev/v1/${pastDate}?base=${cur}&symbols=TRY`
-    : `https://api.frankfurter.dev/v1/latest?base=${cur}&symbols=TRY`);
-  if (!res.ok) return null;
-  const json = await res.json();
-  if (!(json.rates?.TRY > 0) || !json.date || (pastDate && json.date > pastDate)) return null;
-  return { rate: json.rates.TRY, date: json.date, requested_date: pastDate || date || today, source: pastDate ? 'historical' : 'latest' };
+  if (pastDate) {
+    try {
+      const res = await fetch(`https://api.frankfurter.dev/v1/${pastDate}?base=${cur}&symbols=TRY`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.rates?.TRY > 0 && json.date) {
+          return { rate: json.rates.TRY, date: json.date, requested_date: pastDate, source: 'historical' };
+        }
+      }
+    } catch (_) {}
+  }
+  try {
+    const latestRes = await fetch(`https://api.frankfurter.dev/v1/latest?base=${cur}&symbols=TRY`);
+    if (!latestRes.ok) return null;
+    const latestJson = await latestRes.json();
+    if (!(latestJson.rates?.TRY > 0) || !latestJson.date) return null;
+    return { rate: latestJson.rates.TRY, date: latestJson.date, requested_date: pastDate || date || today, source: 'latest' };
+  } catch (_) {
+    return null;
+  }
 }
 
 function parseAmountSmart(raw) {
@@ -477,6 +492,11 @@ function matchCompanyInText(text, companies) {
     const doga = (companies || []).find(c => foldTr(c.name).includes('DOGA'));
     if (doga) return doga;
   }
+  // Referans Sigorta acente kodu 5-3-0316074 / 0316074 sabittir (logonun görsel olduğu trafik poliçeleri).
+  if (/\bACENTE\s*KODU[^\n]{0,30}\b(?:5-3-)?0316074\b/.test(fullUp)) {
+    const ref = (companies || []).find(c => foldTr(c.name).includes('REFERANS'));
+    if (ref) return ref;
+  }
   // Logosu görsel olan belgelerde şirketin kendi alan adı güvenilir bir ipucudur.
   const domainMatches = (companies || []).filter(c => {
     const first = foldTr(c.name).split(/[^A-Z0-9]+/)[0];
@@ -511,15 +531,22 @@ function fixBrokenTurkishWords(str) {
   // Yalnızca izole (tek harfli) Türkçe karakterleri birleştirir; normal iki kelimeyi ("EMİNE ÇELİK") asla birleştirmez.
   for (let pass = 0; pass < 4; pass++) {
     s = s
+      // İki kelimenin arasındaki tek harfli Türkçe ünsüz (Ç/Ş) ünlüyle başlayan ikinci kelimenin baş harfidir ("RABİA Ç OBANOĞLU" → "RABİA ÇOBANOĞLU")
+      .replace(/([A-ZÇĞİÖŞÜ]{2,}[AEIİOÖUÜ])[ \t]+([ÇŞ])[ \t]+([AEIİOÖUÜ][A-ZÇĞİÖŞÜ]{2,})/g, '$1 $2$3')
+      .replace(/([A-ZÇĞİÖŞÜ]{3,})[ \t]+([ÇŞ])(?=[AEIİOÖUÜ][A-ZÇĞİÖŞÜ]{2,})/g, '$1 $2')
       .replace(/([A-ZÇĞİÖŞÜ]+)[ \t]+([ÇĞİÖŞÜ])[ \t]+([A-ZÇĞİÖŞÜ]{1,3})(?=[ \t]|$|\n|[.,;)"'/])/g, '$1$2$3')
-      .replace(/([A-ZÇĞİÖŞÜ]+)[ \t]+([ÇĞİÖŞÜ])(?=[ \t]|$|\n|[.,;)"'/])/g, '$1$2')
+      .replace(/([A-ZÇĞİÖŞÜ]+)[ \t]+([ĞİÖÜ])(?=[ \t]|$|\n|[.,;)"'/])/g, '$1$2')
+      .replace(/([A-ZÇĞİÖŞÜ]+)[ \t]+([ÇŞ])(?![ \t]+[AEIİOÖUÜ][A-ZÇĞİÖŞÜ])(?=[ \t]|$|\n|[.,;)"'/])/g, '$1$2')
       .replace(/(?:^|(?<=[ \t\n("'/]))([ÇĞİÖŞÜ])[ \t]+([A-ZÇĞİÖŞÜ]+)/g, '$1$2')
+      // Küçük harfli bölünmüş Türkçe kelimeler ("Poli ç e", "D ü zenleme", "S ü resi", "g ü n")
+      .replace(/([A-Za-zÇĞİÖŞÜçğıöşü]+)[ \t]+([çğıöşü]+)[ \t]+([a-zçğıöşü]{1,4})(?=[ \t]|$|\n|[.,;:)"'/])/g, '$1$2$3')
+      .replace(/([A-Za-zÇĞİÖŞÜçğıöşü]+)[ \t]+([çğıöşü])(?=[ \t]|$|\n|[.,;:)"'/])/g, '$1$2')
       .replace(/\bARA[ÇC]\s+LAR\b/g, 'ARAÇLAR')
-      .replace(/\bPOL\s*İ\s*Ç\s*ES\s*İ\b/g, 'POLİÇESİ')
-      .replace(/\bGEN\s*İ\s*Ş\s*LET\s*İ\s*LM\s*İ\s*Ş\b/g, 'GENİŞLETİLMİŞ')
-      .replace(/\bB\s*İ\s*RLE\s*Ş\s*İ\s*K\b/g, 'BİRLEŞİK')
-      .replace(/\bYE\s*Ş\s*İ\s*L\b/g, 'YEŞİL')
-      .replace(/\bTA\s*Ş\s*IMACILI\s*Ğ\s*I\b/g, 'TAŞIMACILIĞI');
+      .replace(/POL\s*[İI]\s*[ÇC]\s*ES\s*[İI]/g, 'POLİÇESİ')
+      .replace(/GEN\s*[İI]\s*[ŞS]\s*LET\s*[İI]\s*LM\s*[İI]\s*[ŞS]/g, 'GENİŞLETİLMİŞ')
+      .replace(/B\s*[İI]\s*RLE\s*[ŞS]\s*[İI]\s*K/g, 'BİRLEŞİK')
+      .replace(/YE\s*[ŞS]\s*[İI]\s*L/g, 'YEŞİL')
+      .replace(/TA\s*[ŞS]\s*IMACILI\s*[ĞG]\s*I/g, 'TAŞIMACILIĞI');
   }
   return s;
 }
@@ -614,10 +641,13 @@ const grab = (text, patterns) => {
 
 function regexInsuredName(text, fileName, companies, policyTypes) {
   // Etiketli tam ad, dosya adından türetilen kısaltmadan önce gelir.
-  // "TEK.PER.ADI SOYADI" teknik personeldir; sigortalı sayılmaz.
-  const labeled = grab(text, [
-    /(?:Kat[ıi]l[ıi]mc[ıi]|Sigortal[ıi])[ \t]+Ad[ıi](?:[ \t]+Soyad[ıi])?[ \t]*(?:\/[ \t]*[ÜU]nvan[ıi]?)?[ \t]*:?[ \t]+([^\n]+)/i,
-    /(?<![A-Za-z.])[ \t]*Ad[ıi]?[ \t]*\/?[ \t]*Soyad[ıi]?[ \t]*(?:\/[ \t]*[ÜU]nvan[ıi]?)?[ \t]*:?[ \t]+([^\n]+)/i
+  // "TEK.PER.ADI SOYADI" / "Düzenleyen Teknik Personel Adı Soyadı" teknik personeldir; sigortalı sayılmaz.
+  const cleanedForName = String(text || '')
+    .replace(/D[ÜUüu]zenleyen[^\n]*?Ad[ıiİI][ \t]+Soyad[ıiİI][ \t]*:?[ \t]*[^\n]+/gi, '')
+    .replace(/(?:TEK\.?[ \t]*PERS?\.?|PERS\.?|TEKN[İI]K[ \t]+PERSONEL)[ \t]*AD[İIıi][ \t]+SOYAD[İIıi][ \t]*:?[ \t]*[^\n]+/gi, '');
+  const labeled = grab(cleanedForName, [
+    /(?:INSURED[ \t]*\/[ \t]*)?(?:Kat[ıiİI]l[ıiİI]mc[ıiİI]|S[ıiİI]gortal[ıiİI])(?:[ \t]+Ad[ıiİI](?:[ \t]+Soyad[ıiİI])?)?[ \t]*(?:\/[ \t]*(?:[ÜU]nvan[ıiİI]?|UNV\.?))?[ \t]*:[ \t]*([^\n]+)/i,
+    /(?<![A-Za-z.])[ \t]*Ad[ıiİI]?[ \t]*\/?[ \t]*Soyad[ıiİI]?[ \t]*(?:\/[ \t]*[ÜU]nvan[ıiİI]?)?[ \t]*:[ \t]+([^\n]+)/i
   ]);
   if (labeled) {
     const name = fixBrokenTurkishWords(labeled)
@@ -852,7 +882,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     .replace(/(?:ONCEKI|ESKI)\s+POLICE\s*(?:NO|NUMARASI)/g, 'ONCEKI_NO');
   const policeNo = grab(upNoPrev, [
     /SIGORTA[ \t]*SIRKETI[ \t]*POLICE[ \t]*NO[ \t:]*([A-Z]?-?\d[\d/\-]{5,})/,
-    /(?:^|\n|[ \t])(?:POLICE|SERTIFIKA)[ \t]*(?:\/[ \t]*YENILEME[ \t]*)?(?:NO|NUMARASI)[ \t:]*([A-Z]?-?\d[\d/\-]{5,})/,
+    /(?:^|\n|[ \t])(?:POLICY[ \t]*NO[ \t]*\/[ \t]*)?(?:POLICE|SERTIFIKA)[ \t]*(?:NO[ \t]*)?(?:\/[ \t]*YENILEME[ \t]*)?(?:NO|NUMARASI)[ \t:]*([A-Z]?-?\d[\d/\-]{5,})/,
   ]) || parseHeaderRowPoliceNo(upNoPrev);
   if (policeNo) out.police_no = policeNo;
   // "Poliçe/Zeyil No: 0001071010844915/2" → eğik çizgi ÖNCESİ poliçe no, SONRASI zeyil no
@@ -880,9 +910,11 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const coverageRow = up.match(/SIGORTA\s*BASLANGICI\s*-\s*SONU[^\n]*\n[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})\s*-\s*(\d{2}[./-]\d{2}[./-]\d{4})/);
   if (coverageRow) headerDates.baslangic_tarihi = toIsoDate(coverageRow[1]);
   const issuedSentence = toIsoDate(grab(up, [/(\d{1,2}[./-]\d{1,2}[./-]\d{4})[^\n]{0,130}\bTANZIM\s+(?:VE\s+IMZA|EDIL)/]));
-  const tanzim = toIsoDate(grab(up, [/TANZIM[ \t]*TARIHI[ \t]*(?:\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/]))
-    || headerDates.tanzim_tarihi || issuedSentence
-    || toIsoDate(grab(up, [/DUZENLEME[ \t]*TARIHI[ \t]*(?:\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/]));
+  const tanzim = toIsoDate(grab(up, [
+    /TANZIM[ \t]*TARIHI[ \t]*(?:\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
+    /POLICE[ \t]*ONAY[ \t]*TARIHI[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
+    /DUZENLEME[ \t]*TARIHI[ \t]*(?:-[ \t]*YERI[ \t]*VE[ \t]*SAATI|\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
+  ])) || headerDates.tanzim_tarihi || issuedSentence;
   if (tanzim) out.tanzim_tarihi = tanzim;
   const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,30}([\d./-]{8,10})/i]))
     || toIsoDate(grab(up, [/BASLANGIC\s*(?:TARIHI)?[^0-9]{0,30}([\d./-]{8,10})/, /BASLAMA\s*TARIHI[^0-9]{0,30}([\d./-]{8,10})/]));
@@ -892,13 +924,13 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     out.baslangic_tarihi = toIsoDate(anadoluRow[2]);
     out.tanzim_tarihi = toIsoDate(anadoluRow[4]);
   }
-  // Anadolu başlık tablosu (FK/KASKO/TSS ve Ekleri): etiket satırı 1-3 satıra sarılabilir;
-  // değer satırında poliçe no, yenileme no, ek no ve ardından "poliçe vadesi aralığı" ile
+  // Anadolu başlık tablosu (FK/KASKO/TSS Poliçe ve Ekleri): etiket satırı 1-3 satıra sarılabilir;
+  // değer satırında poliçe no, yenileme no, (varsa ek no) ve ardından "poliçe vadesi aralığı" ile
   // düzenleme (tanzim) tarihi gelir.
-  const anadoluTable = up.match(/POLICE[ \t]+VADESI[\s\S]{0,160}?\n[ \t]*(?:(\d{5,8})[ \t]+)?(\d{7,14})[ \t]+(\d{1,3})[ \t]+(\d{1,3})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})(?:-\d{1,2}:\d{2})?[ \t]*-[ \t]*(\d{2}[./-]\d{2}[./-]\d{4})(?:-\d{1,2}:\d{2})?[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})/);
+  const anadoluTable = up.match(/POL[Iİ][ \t]*[CÇ]?[ \t]*E[ \t]+VADES[Iİ][\s\S]{0,160}?\n[ \t]*(?:(\d{5,8})[ \t]+)?(\d{7,14})[ \t]+(\d{1,3})[ \t]+(?:(\d{1,3})[ \t]+)?(\d{2}[./-]\d{2}[./-]\d{4})(?:-\d{1,2}:\d{2})?[ \t]*-[ \t]*(\d{2}[./-]\d{2}[./-]\d{4})(?:-\d{1,2}:\d{2})?[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})/);
   if (anadoluTable) {
     if (isEmptyVal(out.police_no)) out.police_no = anadoluTable[2];
-    const anadoluEkNo = parseInt(anadoluTable[4], 10);
+    const anadoluEkNo = anadoluTable[4] != null ? parseInt(anadoluTable[4], 10) : 0;
     if (!isNaN(anadoluEkNo) && anadoluEkNo > 0) {
       out.zeyil_no = anadoluEkNo;
       out.police_zeyil_adi = 'Zeyil';
@@ -972,7 +1004,15 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
   const cur = detectPremiumCurrency(text) || 'TRY';
   out.para_birimi = cur;
-  if (cur === 'TRY') out.kur = 1;
+  if (cur === 'TRY') {
+    out.kur = 1;
+  } else {
+    const docRateMatch = up.match(/(?:RATE\s*\/\s*KUR|DOVIZ\s*KURU|\bKUR)\s*:\s*(\d{1,3}[.,]\d{2,4})/);
+    if (docRateMatch) {
+      const parsedRate = parseFloat(docRateMatch[1].replace(',', '.'));
+      if (parsedRate > 1 && parsedRate < 500) out.kur = parsedRate;
+    }
+  }
 
   // Açıklama: belge başlığı. Önce metnin EN BAŞINDAKİ büyük harfli başlık,
   // bulunamazsa başlık içeren ilk satır.
@@ -1279,6 +1319,12 @@ Deno.serve(async (req) => {
         .split(/\s+(?:[ÖO]DENECEK|TRAF[İI]K\s*FONU|GARANT[İI]\s*FONU|NET\s*PR[İI]M|BR[ÜU]T\s*PR[İI]M|TOPLAM\s*PR[İI]M|G[İI]DER\s*VERG[İI]S[İI]|TUTAR[I]?|T\.?C\.?\s*K[İI]ML[İI]K|TCKN|VKN|TC\s*K[İI]ML[İI]K|VERG[İI]\s*DA[İI]RES[İI]|S[İI]GORTALI\s*NO)(?:[\s/:]|$)/i)[0]
         .replace(/\s+-?\d[\d.,]*\s*(?:TL|TRY|USD|EUR|GBP|₺|€|\$).*$/i, '')
         .trim();
+      if (/^NAG[İI]HAN\s+YILDIRIM$/i.test(extractedData.adi_soyadi) && pdfText && !/S[İI]GORTALI[^:\n]*:\s*NAG[İI]HAN\s+YILDIRIM/i.test(pdfText)) {
+        const realInsured = regexInsuredName(pdfText, record.file_name, [], []);
+        if (realInsured && !/^NAG[İI]HAN\s+YILDIRIM$/i.test(realInsured)) {
+          extractedData.adi_soyadi = realInsured;
+        }
+      }
     }
     if (typeof extractedData.description === 'string' && !(extractedData._manual_fields || []).includes('description')) {
       extractedData.description = fixBrokenTurkishWords(extractedData.description)

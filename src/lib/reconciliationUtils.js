@@ -41,6 +41,22 @@ export const prevPeriod = (period) => {
   return `${year}-${String(month - 1).padStart(2, '0')}`;
 };
 
+// Türkiye Sigorta komisyon ödemesini 1 sonraki ay değil, aynı ay içinde yapar.
+export const isSameMonthPayer = (companyName) => {
+  const f = foldTr(companyName || '');
+  return f.includes('TURKIYE');
+};
+
+// Verilen komisyon döneminin (YYYY-MM) şirket bazında banka tahsilat ayını döner.
+export const bankPeriodForCommission = (commissionPeriod, companyName) => (
+  isSameMonthPayer(companyName) ? commissionPeriod : nextPeriod(commissionPeriod)
+);
+
+// Verilen banka tahsilat ayından (YYYY-MM) şirket bazında ait olduğu komisyon ayını döner.
+export const commissionPeriodForBank = (bankPeriod, companyName) => (
+  isSameMonthPayer(companyName) ? bankPeriod : prevPeriod(bankPeriod)
+);
+
 // Komisyon gider belgesi satırının "Ek Komisyon / Ödül Komisyonu" olup olmadığını tespit eder.
 export const isExtraCommissionRow = (row) => {
   if (!row) return false;

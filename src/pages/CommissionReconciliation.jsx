@@ -3,7 +3,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { useEffect } from 'react';
-import { currentPeriod, isExtraCommissionRow, nextPeriod, periodLabel, prevPeriod, toAmount } from '@/lib/reconciliationUtils';
+import {
+  bankPeriodForCommission,
+  commissionPeriodForBank,
+  currentPeriod,
+  isExtraCommissionRow,
+  isSameMonthPayer,
+  nextPeriod,
+  periodLabel,
+  toAmount,
+} from '@/lib/reconciliationUtils';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import PeriodSelector from '@/components/reconciliation/PeriodSelector';
@@ -46,10 +55,10 @@ export default function CommissionReconciliation() {
   const bankTargetPeriod = useMemo(() => nextPeriod(period), [period]);
 
   const { data: rawBankTransactions = [], isLoading: loadingBank } = useQuery({
-    queryKey: ['bankTransactions', showAll ? 'all' : bankTargetPeriod],
+    queryKey: ['bankTransactions', showAll ? 'all' : `${period}_${bankTargetPeriod}`],
     queryFn: () => showAll
       ? base44.entities.BankTransaction.filter({}, '-transaction_date', 5000)
-      : base44.entities.BankTransaction.filter({ period: bankTargetPeriod }, '-transaction_date', 500),
+      : base44.entities.BankTransaction.filter({ period: { $in: [period, bankTargetPeriod] } }, '-transaction_date', 1000),
     staleTime: 0,
     refetchOnMount: 'always',
   });
@@ -64,13 +73,15 @@ export default function CommissionReconciliation() {
     return [...set].sort((a, b) => b.localeCompare(a));
   }, [allFiles]);
 
-  // Seçili komisyon dönemlerine karşılık gelen (1 sonraki ay) banka hareketleri
+  // Seçili komisyon dönemlerine karşılık gelen banka hareketleri (Türkiye Sigorta aynı ay, diğer şirketler +1 sonraki ay)
   const bankTransactions = useMemo(() => {
-    if (!showAll) return rawBankTransactions;
+    if (!showAll) {
+      return rawBankTransactions.filter(t => commissionPeriodForBank(t.period, t.company_name) === period);
+    }
     if (availablePeriods.length === 0) return rawBankTransactions;
     const commPeriodSet = new Set(availablePeriods);
-    return rawBankTransactions.filter(t => commPeriodSet.has(prevPeriod(t.period)));
-  }, [rawBankTransactions, showAll, availablePeriods]);
+    return rawBankTransactions.filter(t => commPeriodSet.has(commissionPeriodForBank(t.period, t.company_name)));
+  }, [rawBankTransactions, showAll, availablePeriods, period]);
 
   useEffect(() => {
     if (!didAutoSelectPeriod && availablePeriods.length > 0 && !availablePeriods.includes(period)) {
@@ -248,8 +259,10 @@ export default function CommissionReconciliation() {
           </div>
           <div className="text-xs font-semibold px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20">
             {showAll
-              ? 'Banka Tahsilatı: Komisyon Aylarının +1 Sonraki Ay Ödemeleri'
-              : `Komisyon: ${periodLabel(period)} ↔ Banka Tahsilatı: ${periodLabel(bankTargetPeriod)} (+1 Ay)`}
+              ? 'Banka Tahsilatı: +1 Sonraki Ay (Türkiye Sigorta: Aynı Ay)'
+              : isSameMonthPayer(selectedCompany)
+                ? `Komisyon: ${periodLabel(period)} ↔ Banka Tahsilatı: ${periodLabel(period)} (Aynı Ay)`
+                : `Komisyon: ${periodLabel(period)} ↔ Banka Tahsilatı: ${periodLabel(bankTargetPeriod)} (+1 Ay • Türkiye Sigorta: ${periodLabel(period)})`}
           </div>
         </div>
       )}
@@ -288,13 +301,17 @@ export default function CommissionReconciliation() {
           <ReconciliationSummary
             totals={totals}
             formatTL={formatTL}
-            onSelectType={(type) => setDetailSelection({
-              companyName: selectedCompany === 'all' ? null : selectedCompany,
-              type,
-              periodText: showAll
-                ? 'Tüm Aylar (Banka +1 Ay)'
-                : `Komisyon: ${periodLabel(period)} | Banka: ${periodLabel(bankTargetPeriod)}`,
-            })}
+            onSelectType={(type) => {
+              const targetComp = selectedCompany === 'all' ? null : selectedCompany;
+              const bankPer = bankPeriodForCommission(period, targetComp);
+              setDetailSelection({
+                companyName: targetComp,
+                type,
+                periodText: showAll
+                  ? 'Tüm Aylar (Banka +1 Ay • Türkiye Sigorta: Aynı Ay)'
+                  : `Komisyon: ${periodLabel(period)} | Banka: ${periodLabel(bankPer)}`,
+              });
+            }}
           />
           <ReconciliationTable
             rows={filteredRows}
@@ -305,13 +322,17 @@ export default function CommissionReconciliation() {
             selectedCompany={selectedCompany}
             onSelectCompanyFilter={setSelectedCompany}
             onAssignCompany={handleAssignCompany}
-            onSelectCell={(sel) => setDetailSelection({
-              companyName: sel.companyName ?? (selectedCompany === 'all' ? null : selectedCompany),
-              type: sel.type,
-              periodText: showAll
-                ? 'Tüm Aylar (Banka +1 Ay)'
-                : `Komisyon: ${periodLabel(period)} | Banka: ${periodLabel(bankTargetPeriod)}`,
-            })}
+            onSelectCell={(sel) => {
+              const targetComp = sel.companyName ?? (selectedCompany === 'all' ? null : selectedCompany);
+              const bankPer = bankPeriodForCommission(period, targetComp);
+              setDetailSelection({
+                companyName: targetComp,
+                type: sel.type,
+                periodText: showAll
+                  ? 'Tüm Aylar (Banka +1 Ay • Türkiye Sigorta: Aynı Ay)'
+                  : `Komisyon: ${periodLabel(period)} | Banka: ${periodLabel(bankPer)}`,
+              });
+            }}
           />
           <ExtraCommissionTable
             rows={extraCommissionRows}

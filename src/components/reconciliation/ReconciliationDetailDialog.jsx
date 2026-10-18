@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { ExternalLink, FileSpreadsheet, Landmark, Loader2, Receipt } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { nextPeriod, periodLabel, prevPeriod, toAmount } from '@/lib/reconciliationUtils';
+import { bankPeriodForCommission, commissionPeriodForBank, isSameMonthPayer, periodLabel, toAmount } from '@/lib/reconciliationUtils';
 import { toast } from 'sonner';
 
 const TYPE_TITLES = {
@@ -82,7 +82,7 @@ export default function ReconciliationDetailDialog({
     };
     belgeRecords.forEach(r => { ensureMonth(r.period).belge += toAmount(r.amount); });
     programRecords.forEach(r => { ensureMonth(r.period).program += toAmount(r.amount); });
-    bankaRecords.forEach(t => { ensureMonth(prevPeriod(t.period)).banka += toAmount(t.amount); });
+    bankaRecords.forEach(t => { ensureMonth(commissionPeriodForBank(t.period, t.company_name)).banka += toAmount(t.amount); });
 
     const monthlyBreakdown = [...monthMap.values()].sort((a, b) => b.period.localeCompare(a.period));
 
@@ -175,7 +175,11 @@ export default function ReconciliationDetailDialog({
                   <thead>
                     <tr className="bg-muted/50 text-muted-foreground uppercase">
                       <th className="text-left px-2.5 py-1.5">Komisyon Dönemi</th>
-                      {data.showBanka && <th className="text-left px-2.5 py-1.5">Tahsilat Ayı (+1 Ay)</th>}
+                      {data.showBanka && (
+                        <th className="text-left px-2.5 py-1.5">
+                          {isSameMonthPayer(selection.companyName) ? 'Tahsilat Ayı (Aynı Ay)' : 'Tahsilat Ayı (+1 Ay)'}
+                        </th>
+                      )}
                       {data.showBelge && <th className="text-right px-2.5 py-1.5">Belge Komisyonu</th>}
                       {data.showProgram && <th className="text-right px-2.5 py-1.5">Program Komisyonu</th>}
                       {data.showBelge && data.showProgram && <th className="text-right px-2.5 py-1.5">Fark (Belge - Program)</th>}
@@ -191,7 +195,9 @@ export default function ReconciliationDetailDialog({
                         <tr key={m.period} className="hover:bg-muted/30">
                           <td className="px-2.5 py-1.5 font-semibold">{periodLabel(m.period)}</td>
                           {data.showBanka && (
-                            <td className="px-2.5 py-1.5 text-muted-foreground">{periodLabel(nextPeriod(m.period))}</td>
+                            <td className="px-2.5 py-1.5 text-muted-foreground">
+                              {periodLabel(bankPeriodForCommission(m.period, selection.companyName))}
+                            </td>
                           )}
                           {data.showBelge && <td className="px-2.5 py-1.5 text-right tabular-nums">{formatTL(m.belge)}</td>}
                           {data.showProgram && <td className="px-2.5 py-1.5 text-right tabular-nums">{formatTL(m.program)}</td>}
@@ -369,7 +375,7 @@ export default function ReconciliationDetailDialog({
                       {data.bankaRecords.map(t => (
                         <tr key={t.id} className="hover:bg-muted/30">
                           <td className="px-2 py-1.5 whitespace-nowrap font-medium">{t.transaction_date || '-'}</td>
-                          <td className="px-2 py-1.5 whitespace-nowrap">{periodLabel(prevPeriod(t.period))}</td>
+                          <td className="px-2 py-1.5 whitespace-nowrap">{periodLabel(commissionPeriodForBank(t.period, t.company_name))}</td>
                           {!selection.companyName && <td className="px-2 py-1.5 font-semibold">{t.company_name}</td>}
                           <td className="px-2 py-1.5">{t.description || '-'}</td>
                           <td className="px-2 py-1.5 text-muted-foreground truncate max-w-[160px]" title={t.file_name}>{t.file_name || '-'}</td>

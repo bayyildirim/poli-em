@@ -83,12 +83,31 @@ export default function CommissionReconciliation() {
         row.belge += toAmount(c.amount);
       }
     });
+
+    const periodFiles = allFiles.filter(
+      f => f.source === 'belge' && f.status !== 'failed' && (showAll || f.period === period)
+    );
+    const filesByCompany = new Map();
+    periodFiles.forEach(f => {
+      const key = f.company_name || 'Tanımsız';
+      filesByCompany.set(key, {
+        companyId: f.company_id || null,
+        total: (filesByCompany.get(key)?.total || 0) + toAmount(f.total_amount),
+      });
+    });
+    filesByCompany.forEach((info, key) => {
+      const row = ensure(key, info.companyId);
+      if (row.belge === 0 && info.total !== 0) {
+        row.belge = info.total;
+      }
+    });
+
     bankTransactions.filter(t => t.amount > 0 && t.matched && t.company_name).forEach(t => {
       ensure(t.company_name, t.company_id).banka += toAmount(t.amount);
     });
 
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
-  }, [commissionRecords, bankTransactions]);
+  }, [commissionRecords, bankTransactions, allFiles, showAll, period]);
 
   const totals = useMemo(() => ({
     belge: rows.reduce((sum, r) => sum + r.belge, 0),

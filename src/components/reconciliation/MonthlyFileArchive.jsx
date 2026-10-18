@@ -151,7 +151,10 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
       company_name: company.name,
     });
     const matching = commissionRecords.filter(
-      r => r.period === file.period && r.source === file.source && r.file_name === file.file_name
+      r => r.period === file.period
+        && r.source === file.source
+        && r.file_name === file.file_name
+        && (file.company_id ? r.company_id === file.company_id : !r.company_id)
     );
     await Promise.all(
       matching.map(r => base44.entities.CommissionRecord.update(r.id, {
@@ -184,7 +187,7 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
             period: file.period,
             source: file.source,
             file_name: file.file_name,
-            ...(file.source !== 'program' && file.company_id ? { company_id: file.company_id } : {}),
+            ...(file.source !== 'program' ? { company_id: file.company_id || null } : {}),
           });
         }
       }

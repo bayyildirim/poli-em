@@ -24,6 +24,8 @@ export const periodLabel = (period) => {
 // Çeşitli dönem biçimlerini (2026-10, 10.2026, Ekim 2026, 01.10.2026) YYYY-MM'ye çevirir.
 export function toPeriod(raw) {
   const text = String(raw || '').trim();
+  const compact = text.match(/\b(20\d{2})(0[1-9]|1[0-2])\b/);
+  if (compact) return `${compact[1]}-${compact[2]}`;
   const iso = text.match(/(\d{4})-(\d{1,2})/);
   if (iso) return `${iso[1]}-${String(iso[2]).padStart(2, '0')}`;
   const full = text.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);

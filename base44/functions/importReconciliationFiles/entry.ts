@@ -86,6 +86,8 @@ function toAmount(value) {
 
 function toPeriod(raw) {
   const text = String(raw || '').trim();
+  const compact = text.match(/\b(20\d{2})(0[1-9]|1[0-2])\b/);
+  if (compact) return `${compact[1]}-${compact[2]}`;
   const iso = text.match(/(\d{4})-(\d{1,2})/);
   if (iso) return `${iso[1]}-${String(iso[2]).padStart(2, '0')}`;
   const full = text.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);
@@ -570,8 +572,8 @@ Deno.serve(async (req) => {
               || rawCompanyName === 'N/A';
             const cleanCompanyName = isIgnoredName ? '' : rawCompanyName;
             const pdfCompany = matchCompanyByName(cleanCompanyName, companies);
-            const company = pdfCompany
-              || folderCompany
+            const company = folderCompany
+              || pdfCompany
               || matchCompanyByAgencyCode(row.acente || headers.agency_code, companies)
               || matchCompanyByName(fileName, companies);
             const resolvedCompanyName = company?.name || folderCompanyName || cleanCompanyName || 'Tanımsız';
@@ -609,8 +611,8 @@ Deno.serve(async (req) => {
           fileIstihsal = Math.round(payload.reduce((sum, row) => sum + (row.istihsal || 0), 0) * 100) / 100;
           fileIptal = Math.round(payload.reduce((sum, row) => sum + (row.iptal || 0), 0) * 100) / 100;
           const firstCompany = payload.find(r => r.company_id);
-          const resolvedCompanyId = firstCompany?.company_id || folderCompany?.id || null;
-          const resolvedCompanyNameForFile = firstCompany?.company_name || folderCompanyName || payload[0]?.company_name || null;
+          const resolvedCompanyId = folderCompany?.id || firstCompany?.company_id || null;
+          const resolvedCompanyNameForFile = folderCompany?.name || folderCompanyName || firstCompany?.company_name || payload[0]?.company_name || null;
 
           const extractedRowsSignature = payload
             .map(r => `${foldTr(r.brans || r.note || '')}:${r.istihsal || 0}:${r.iptal || 0}:${r.amount || 0}`)

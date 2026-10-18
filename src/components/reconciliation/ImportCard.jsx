@@ -42,7 +42,6 @@ export default function ImportCard({ title, description, hint, icon: Icon, busy,
           className="hidden"
           onChange={(event) => {
             const files = filterValidFiles(event.target.files);
-            event.target.value = '';
             if (files.length > 0) onFiles(files);
           }}
         />
@@ -55,7 +54,6 @@ export default function ImportCard({ title, description, hint, icon: Icon, busy,
           className="hidden"
           onChange={(event) => {
             const files = filterValidFiles(event.target.files);
-            event.target.value = '';
             if (files.length > 0) onFiles(files);
           }}
         />
@@ -65,20 +63,30 @@ export default function ImportCard({ title, description, hint, icon: Icon, busy,
             variant="default"
             size="sm"
             className="w-full gap-2"
-            onClick={() => folderInputRef.current?.click()}
+            onClick={() => {
+              if (folderInputRef.current) {
+                folderInputRef.current.value = '';
+                folderInputRef.current.click();
+              }
+            }}
           >
             <FolderUp className="w-4 h-4" />
-            {showProgress ? 'Klasör Ekle (Kuyruğa)' : 'Klasör Yükle (Şirket / Ay)'}
+            {showProgress ? 'Başka Şirket / Klasör Ekle' : 'Klasör Yükle (Şirket / Ay)'}
           </Button>
 
           <Button
             variant="outline"
             size="sm"
             className="w-full gap-2"
-            onClick={() => inputRef.current?.click()}
+            onClick={() => {
+              if (inputRef.current) {
+                inputRef.current.value = '';
+                inputRef.current.click();
+              }
+            }}
           >
             <Upload className="w-4 h-4" />
-            {showProgress ? 'Dosya Ekle (Kuyruğa)' : 'Tekil Dosya Yükle'}
+            {showProgress ? 'Başka Dosya Ekle' : 'Tekil Dosya Yükle'}
           </Button>
         </div>
 

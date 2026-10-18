@@ -26,33 +26,34 @@ export default function SingleSourceUploadPage({ source, title, description, ico
   }, []);
 
   const timersRef = useRef([]);
-  const hashesRef = useRef(null);
+  const batchQueueRef = useRef([]);
+  const processingRef = useRef(false);
   useEffect(() => () => timersRef.current.forEach(clearTimeout), []);
 
   const computeFileHash = async (file) => {
-    const buffer = await file.arrayBuffer();
-    const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
-    return Array.from(new Uint8Array(hashBuffer))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
+    try {
+      const buffer = await file.arrayBuffer();
+      const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+    } catch {
+      return null;
+    }
   };
 
   const updateBatch = (batchId, updater) => {
     setBatches(prev => prev.map(b => (b.id === batchId ? { ...b, ...(typeof updater === 'function' ? updater(b) : updater) } : b)));
   };
 
-  const runBatch = async (batchId, incoming, fallbackPeriod) => {
-    setBusy(true);
+  const executeSingleBatch = async ({ batchId, title, incoming, fallbackPeriod }) => {
     try {
-      if (!hashesRef.current) {
-        const existingArchiveFiles = await base44.entities.ReconciliationFile.filter({ source }, '-created_date', 1000);
-        hashesRef.current = new Set(
-          existingArchiveFiles
-            .filter(f => f.status !== 'failed' && f.extracted_table?.content_hash)
-            .map(f => f.extracted_table.content_hash)
-        );
-      }
-      const existingHashes = hashesRef.current;
+      const existingArchiveFiles = await base44.entities.ReconciliationFile.filter({ source }, '-created_date', 1000);
+      const existingHashes = new Set(
+        existingArchiveFiles
+          .filter(f => f.status !== 'failed' && f.extracted_table?.content_hash)
+          .map(f => f.extracted_table.content_hash)
+      );
 
       let done = 0;
       let inserted = 0;
@@ -69,30 +70,34 @@ export default function SingleSourceUploadPage({ source, title, description, ico
         let contentHash = null;
         if (source === 'belge') {
           contentHash = await computeFileHash(file);
-          if (existingHashes.has(contentHash)) {
+          if (contentHash && existingHashes.has(contentHash)) {
             skipped += 1;
             done += 1;
             const pct = Math.round((done / total) * 100);
+            const summaryLine = `${done}/${total} belge işlendi, ${inserted} satır eklendi (${skipped} aynı içerikli atlandı)`;
             updateBatch(batchId, {
               done,
               percent: pct,
-              label: `Atlandı: ${file.name}`,
-              subtext: `${done}/${total} belge işlendi • ${inserted} satır eklendi (${skipped} aynı içerikli dosya atlandı)`,
+              label: done === total ? 'Tamamlandı (Mevcut belgeler atlandı)' : `Atlandı (${done}/${total}): ${file.name}`,
+              subtext: summaryLine,
+              status: done === total ? 'done' : 'running',
             });
+            setResult(`${title}: ${summaryLine}`);
             continue;
           }
-          existingHashes.add(contentHash);
+          if (contentHash) existingHashes.add(contentHash);
         }
 
         updateBatch(batchId, {
-          percent: Math.round(((done + 0.3) / total) * 100),
+          status: 'running',
+          percent: Math.max(5, Math.round(((done + 0.3) / total) * 100)),
           label: `Yükleniyor (${done + 1}/${total}): ${file.name}`,
         });
 
         try {
           const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
           updateBatch(batchId, {
-            percent: Math.round(((done + 0.65) / total) * 100),
+            percent: Math.max(10, Math.round(((done + 0.65) / total) * 100)),
             label: `Belge okunuyor (${done + 1}/${total}): ${file.name}`,
           });
 
@@ -130,7 +135,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
           subtext: summaryLine,
           status: done === total ? 'done' : 'running',
         });
-        setResult(summaryLine);
+        setResult(`${title}: ${summaryLine}`);
 
         queryClient.invalidateQueries({ queryKey: [source === 'banka' ? 'bankTransactions' : 'commissionRecords', targetPeriod] });
         queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });
@@ -138,22 +143,38 @@ export default function SingleSourceUploadPage({ source, title, description, ico
         queryClient.invalidateQueries({ queryKey: ['allBankTransactionsForArchive'] });
         queryClient.invalidateQueries({ queryKey: ['bankTransactionsForMatrix'] });
       }
+
+      if (inserted === 0 && skipped > 0 && errors.length === 0) {
+        toast.info(`${title}: Seçilen ${skipped} belge zaten yüklü olduğu için atlandı.`);
+      } else if (inserted > 0) {
+        toast.success(`${title}: ${inserted} satır başarıyla eklendi.`);
+      }
     } catch (error) {
       updateBatch(batchId, {
         status: 'done',
         label: `Hata: ${error?.message || 'bilinmeyen hata'}`,
       });
-      toast.error('Dosya yüklenemedi');
+      toast.error(`${title} yüklenemedi: ${error?.message || 'hata'}`);
     } finally {
-      setBatches(prev => {
-        const stillRunning = prev.some(b => b.id !== batchId && b.status !== 'done');
-        if (!stillRunning) setBusy(false);
-        return prev;
-      });
       const timer = setTimeout(() => {
         setBatches(prev => prev.filter(b => b.id !== batchId));
-      }, 6000);
+      }, 8000);
       timersRef.current.push(timer);
+    }
+  };
+
+  const drainBatchQueue = async () => {
+    if (processingRef.current) return;
+    processingRef.current = true;
+    setBusy(true);
+    try {
+      while (batchQueueRef.current.length > 0) {
+        const nextBatch = batchQueueRef.current.shift();
+        await executeSingleBatch(nextBatch);
+      }
+    } finally {
+      processingRef.current = false;
+      setBusy(false);
     }
   };
 
@@ -167,6 +188,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
     const folderRoot = firstPath ? firstPath.split('/')[0] : '';
     const batchTitle = firstMeta.company_name || folderRoot || (incoming.length === 1 ? firstFile.name : `${incoming.length} Belge`);
     const batchId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const isQueued = processingRef.current;
 
     setBatches(prev => [
       ...prev,
@@ -175,14 +197,21 @@ export default function SingleSourceUploadPage({ source, title, description, ico
         title: batchTitle,
         total: incoming.length,
         done: 0,
-        percent: 2,
-        label: `Başlatılıyor (0/${incoming.length})...`,
-        subtext: '',
+        percent: isQueued ? 0 : 2,
+        label: isQueued ? `Sırada bekliyor (${incoming.length} belge)...` : `Başlatılıyor (0/${incoming.length})...`,
+        subtext: isQueued ? 'Mevcut şirket tamamlandığında otomatik başlayacak' : '',
         status: 'running',
       },
     ]);
 
-    runBatch(batchId, incoming, period);
+    batchQueueRef.current.push({
+      batchId,
+      title: batchTitle,
+      incoming,
+      fallbackPeriod: period,
+    });
+
+    drainBatchQueue();
   };
 
   return (

@@ -13,6 +13,7 @@ const TYPE_TITLES = {
   diff_program: 'Belge - Program Fark Detayı',
   banka: 'Banka Tahsilatı Detayı',
   diff_banka: 'Banka - Belge Fark Detayı',
+  ek_komisyon: 'Ek Komisyon Belge Satırları Detayı (Mutabakat Dışı)',
 };
 
 export default function ReconciliationDetailDialog({
@@ -89,7 +90,7 @@ export default function ReconciliationDetailDialog({
     const totalProgram = programRecords.reduce((s, r) => s + toAmount(r.amount), 0);
     const totalBanka = bankaRecords.reduce((s, t) => s + toAmount(t.amount), 0);
 
-    const showBelge = ['company', 'belge', 'diff_program', 'diff_banka'].includes(type);
+    const showBelge = ['company', 'belge', 'diff_program', 'diff_banka', 'ek_komisyon'].includes(type);
     const showProgram = ['company', 'program', 'diff_program'].includes(type);
     const showBanka = ['company', 'banka', 'diff_banka'].includes(type);
 

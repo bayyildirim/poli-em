@@ -288,6 +288,8 @@ Deno.serve(async (req) => {
       const filePeriod = folderMeta.period || file?.folder_period || fallbackPeriod;
       const folderCompany = folderMeta.company || matchCompanyByName(file?.folder_company_name || '', companies);
       const folderCompanyName = folderCompany?.name || folderMeta.company_name || file?.folder_company_name || null;
+      let detectedCompany = folderCompany;
+      let detectedCompanyName = folderCompanyName;
 
       const contentHash = file?.content_hash ? String(file.content_hash) : null;
 
@@ -558,6 +560,23 @@ Deno.serve(async (req) => {
           });
           const effectiveRows = nonTotalRows.length > 0 ? nonTotalRows : rows;
 
+          if (!detectedCompany) {
+            const sampleRow = effectiveRows[0] || {};
+            const rawHeaderCompany = String(sampleRow.company_name || headers.company_name || '').trim();
+            const rawFold = foldTr(rawHeaderCompany);
+            const isIgnored = rawFold.includes('TSY SIGORTA')
+              || rawFold === 'SETBASI'
+              || rawFold === 'BELIRTILMEMIS'
+              || rawFold === 'TANIMSIZ'
+              || rawFold === 'NULL'
+              || rawHeaderCompany === 'N/A';
+            const cleanHeaderCompany = isIgnored ? '' : rawHeaderCompany;
+            detectedCompany = matchCompanyByName(cleanHeaderCompany, companies)
+              || matchCompanyByAgencyCode(sampleRow.acente || headers.agency_code, companies)
+              || matchCompanyByName(fileName, companies);
+            detectedCompanyName = detectedCompany?.name || detectedCompanyName || cleanHeaderCompany || null;
+          }
+
           const headerPeriod = toPeriod(headers.period_text) || toPeriod(effectiveRows[0]?.period);
           if (source === 'belge' && folderMeta.period && headerPeriod && folderMeta.period !== headerPeriod) {
             throw new Error(
@@ -705,12 +724,13 @@ Deno.serve(async (req) => {
           });
         }
       } catch (error) {
-        errors.push(`${fileName}: ${error.message}`);
+        const errPrefix = detectedCompanyName ? `${detectedCompanyName} - ${fileName}` : fileName;
+        errors.push(`${errPrefix}: ${error.message}`);
         await base44.entities.ReconciliationFile.create({
           period: filePeriod,
           source,
-          company_id: folderCompany?.id || null,
-          company_name: folderCompanyName,
+          company_id: detectedCompany?.id || null,
+          company_name: detectedCompanyName,
           file_name: fileName,
           file_uri: fileUri,
           row_count: 0,

@@ -183,8 +183,10 @@ export default function ImportCard({ title, description, hint, icon: Icon, busy,
             </div>
             <div className="space-y-1 max-h-40 overflow-y-auto pr-1">
               {warnings.map((w) => (
-                <div key={w.id} className="text-[11px] text-destructive flex flex-wrap items-center gap-1 bg-background/80 rounded px-2 py-1 border border-destructive/20">
-                  {w.company_name && <span className="font-bold">{w.company_name}:</span>}
+                <div key={w.id} className="text-[11px] text-destructive flex flex-wrap items-center gap-1.5 bg-background/80 rounded px-2 py-1 border border-destructive/20">
+                  <span className="font-extrabold uppercase tracking-tight bg-destructive/15 px-1.5 py-0.5 rounded">
+                    {w.company_name || 'Belirtilmemiş Şirket'}
+                  </span>
                   <span className="font-semibold">{w.file_name}</span>
                   <span>— {w.error}</span>
                 </div>

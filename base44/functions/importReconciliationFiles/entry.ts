@@ -280,7 +280,8 @@ Deno.serve(async (req) => {
     const files = (Array.isArray(body.files) ? body.files : []).slice(0, 10);
     if (!fallbackPeriod || files.length === 0) return Response.json({ error: 'Eksik parametre' }, { status: 400 });
 
-    const companies = await base44.entities.Company.list();
+    const allCompanies = await base44.entities.Company.list();
+    const companies = (allCompanies || []).filter(c => c.is_active !== false);
     const errors = [];
     let inserted = 0;
     let skipped = 0;

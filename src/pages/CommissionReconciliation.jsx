@@ -20,7 +20,10 @@ export default function CommissionReconciliation() {
 
   const { data: companies = [] } = useQuery({
     queryKey: ['companies'],
-    queryFn: () => base44.entities.Company.list(),
+    queryFn: async () => {
+      const list = await base44.entities.Company.list();
+      return (list || []).filter(c => c.is_active !== false);
+    },
   });
   const { data: allFiles = [] } = useQuery({
     queryKey: ['reconciliationFiles'],
@@ -76,6 +79,7 @@ export default function CommissionReconciliation() {
     };
 
     commissionRecords.forEach(c => {
+      if (/UN[İI]CO/i.test(c.company_name || '')) return;
       const row = ensure(c.company_name, c.company_id);
       if (c.source === 'program') {
         row.program += toAmount(c.amount);

@@ -8,7 +8,7 @@ export default function ReconciliationSummary({ totals, formatTL }) {
     { label: 'Belge Komisyonu', value: formatTL(totals.belge), hint: `${totals.belgeCount} satır`, icon: FileSpreadsheet, valueClass: 'text-primary' },
     { label: 'Program Komisyonu', value: formatTL(totals.program), hint: `${totals.programCount} satır`, icon: Coins, valueClass: 'text-primary' },
     { label: 'Banka Tahsilatı', value: formatTL(totals.banka), hint: `${totals.bankaCount} gelen hareket`, icon: Landmark, valueClass: 'text-primary' },
-    { label: 'Fark (Banka − Belge)', value: formatTL(difference), hint: 'Tahsil edilmemiş tutar', icon: Scale, valueClass: difference < 0 ? 'text-destructive' : 'text-primary' },
+    { label: 'Fark (Banka − Belge)', value: formatTL(difference), hint: 'Tahsil edilmemiş tutar', icon: Scale, valueClass: difference < 0 ? 'text-destructive' : 'text-emerald-600' },
   ];
 
   return (

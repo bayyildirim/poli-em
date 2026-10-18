@@ -68,7 +68,7 @@ export default function ReconciliationTable({ rows, totals, formatTL, companies 
                         {formatTL(diffProgram)}
                       </td>
                       <td className="px-2 py-2 text-right tabular-nums font-medium">{formatTL(row.banka)}</td>
-                      <td className={`px-2 py-2 text-right tabular-nums font-semibold ${Math.abs(diffBanka) > tolerance(row.belge) ? 'text-red-600' : 'text-emerald-600'}`}>
+                      <td className={`px-2 py-2 text-right tabular-nums font-semibold ${diffBanka < -tolerance(row.belge) ? 'text-red-600' : 'text-emerald-600'}`}>
                         {formatTL(diffBanka)}
                       </td>
                       <td className="px-2 py-2 text-center">
@@ -87,7 +87,7 @@ export default function ReconciliationTable({ rows, totals, formatTL, companies 
                   <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.program)}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.belge - totals.program)}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.banka)}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{formatTL(totals.banka - totals.belge)}</td>
+                  <td className={`px-2 py-2 text-right tabular-nums ${(totals.banka - totals.belge) < 0 ? 'text-red-600' : 'text-emerald-600'}`}>{formatTL(totals.banka - totals.belge)}</td>
                   <td className="px-2 py-2" />
                 </tr>
               </tfoot>

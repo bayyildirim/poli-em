@@ -64,22 +64,20 @@ export default function ImportCard({ title, description, hint, icon: Icon, busy,
             variant="default"
             size="sm"
             className="w-full gap-2"
-            disabled={showProgress}
             onClick={() => folderInputRef.current?.click()}
           >
-            {showProgress ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderUp className="w-4 h-4" />}
-            {showProgress ? `Yükleniyor %${percent}` : 'Klasör Yükle (Şirket / Ay)'}
+            <FolderUp className="w-4 h-4" />
+            {showProgress ? 'Klasör Ekle (Kuyruğa)' : 'Klasör Yükle (Şirket / Ay)'}
           </Button>
 
           <Button
             variant="outline"
             size="sm"
             className="w-full gap-2"
-            disabled={showProgress}
             onClick={() => inputRef.current?.click()}
           >
-            {showProgress ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-            {showProgress ? `Yükleniyor %${percent}` : 'Tekil Dosya Yükle'}
+            <Upload className="w-4 h-4" />
+            {showProgress ? 'Dosya Ekle (Kuyruğa)' : 'Tekil Dosya Yükle'}
           </Button>
         </div>
 

@@ -236,6 +236,7 @@ Deno.serve(async (req) => {
     const companies = await base44.entities.Company.list();
     const errors = [];
     let inserted = 0;
+    let skipped = 0;
 
     for (const file of files) {
       const fileUri = String(file?.file_uri || '');
@@ -246,6 +247,21 @@ Deno.serve(async (req) => {
       const filePeriod = folderMeta.period || file?.folder_period || fallbackPeriod;
       const folderCompany = folderMeta.company || matchCompanyByName(file?.folder_company_name || '', companies);
       const folderCompanyName = folderCompany?.name || folderMeta.company_name || file?.folder_company_name || null;
+
+      if (source === 'belge' && fileName) {
+        const dupCandidates = await base44.entities.ReconciliationFile.filter({ source: 'belge', file_name: fileName });
+        const alreadyLoaded = dupCandidates.some(ef => {
+          if (ef.status === 'failed') return false;
+          if (folderMeta.period && ef.period !== filePeriod) return false;
+          if (folderCompany?.id && ef.company_id && ef.company_id !== folderCompany.id) return false;
+          if (folderCompanyName && ef.company_name && foldTr(ef.company_name) !== foldTr(folderCompanyName)) return false;
+          return true;
+        });
+        if (alreadyLoaded) {
+          skipped += 1;
+          continue;
+        }
+      }
 
       try {
         const signed = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri, expires_in: 900 });
@@ -517,6 +533,24 @@ Deno.serve(async (req) => {
           const headerPeriod = toPeriod(headers.period_text);
           const effectiveFilePeriod = folderMeta.period || headerPeriod || filePeriod;
 
+          if (source === 'belge' && fileName) {
+            const dupAfterParse = await base44.entities.ReconciliationFile.filter({
+              source: 'belge',
+              period: effectiveFilePeriod,
+              file_name: fileName,
+            });
+            const resolvedHeaderComp = folderCompany || matchCompanyByName(headers.company_name || '', companies);
+            const hasExactDup = dupAfterParse.some(ef => {
+              if (ef.status === 'failed') return false;
+              if (resolvedHeaderComp?.id && ef.company_id && ef.company_id !== resolvedHeaderComp.id) return false;
+              return true;
+            });
+            if (hasExactDup) {
+              skipped += 1;
+              continue;
+            }
+          }
+
           const payload = effectiveRows.map(row => {
             const rawCompanyName = String(row.company_name || headers.company_name || '').trim();
             const isOwnAgency = foldTr(rawCompanyName).includes('TSY SIGORTA') || rawCompanyName === 'N/A';
@@ -612,7 +646,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    return Response.json({ inserted, files: files.length, errors });
+    return Response.json({ inserted, skipped, files: files.length, errors });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

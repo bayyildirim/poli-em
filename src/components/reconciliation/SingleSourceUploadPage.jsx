@@ -35,7 +35,11 @@ export default function SingleSourceUploadPage({ source, title, description, ico
     setProgress({ active: true, percent: 2, label: `0/${totalFiles} dosya yükleniyor...` });
 
     try {
+      const existingArchiveFiles = await base44.entities.ReconciliationFile.filter({ source }, '-created_date', 1000);
+      const existingOkFiles = existingArchiveFiles.filter(f => f.status !== 'failed');
+
       const uploaded = [];
+      let skippedCount = 0;
       let firstDetectedPeriod = null;
 
       for (let i = 0; i < totalFiles; i++) {
@@ -45,6 +49,23 @@ export default function SingleSourceUploadPage({ source, title, description, ico
         if (meta.period && !firstDetectedPeriod) {
           firstDetectedPeriod = meta.period;
         }
+        const targetPeriod = meta.period || period;
+
+        if (source === 'belge') {
+          const isDuplicate = existingOkFiles.some(ef => {
+            if (ef.file_name !== file.name) return false;
+            if (meta.period && ef.period !== targetPeriod) return false;
+            if (meta.company_name && ef.company_name && ef.company_name.toLocaleUpperCase('tr-TR') !== meta.company_name.toLocaleUpperCase('tr-TR')) {
+              return false;
+            }
+            return true;
+          });
+          if (isDuplicate) {
+            skippedCount += 1;
+            continue;
+          }
+        }
+
         setProgress({
           active: true,
           percent: Math.round(((i + 0.3) / (totalFiles * 2)) * 100),
@@ -62,8 +83,15 @@ export default function SingleSourceUploadPage({ source, title, description, ico
         setProgress({
           active: true,
           percent: uploadPercent,
-          label: `${i + 1}/${totalFiles} dosya yüklendi`,
+          label: `${uploaded.length}/${totalFiles - skippedCount} dosya yüklendi`,
         });
+      }
+
+      if (uploaded.length === 0 && skippedCount > 0) {
+        setProgress({ active: false, percent: 100, label: 'Tamamlandı' });
+        setResult(`Seçilen ${skippedCount} belge zaten yüklü olduğu için atlandı.`);
+        toast.info(`Seçilen ${skippedCount} belge zaten mevcut, tekrar yüklenmedi.`);
+        return;
       }
 
       if (firstDetectedPeriod && firstDetectedPeriod !== period) {
@@ -74,19 +102,20 @@ export default function SingleSourceUploadPage({ source, title, description, ico
       let processedFiles = 0;
       let totalInserted = 0;
       const allErrors = [];
+      const uploadCount = uploaded.length;
 
       setProgress({
         active: true,
         percent: 50,
-        label: `Belgeler okunuyor (0/${totalFiles})...`,
+        label: `Belgeler okunuyor (0/${uploadCount})...`,
       });
 
-      for (let i = 0; i < uploaded.length; i++) {
+      for (let i = 0; i < uploadCount; i++) {
         const currentFile = uploaded[i];
         setProgress({
           active: true,
-          percent: Math.round(((totalFiles + processedFiles + 0.2) / (totalFiles * 2)) * 100),
-          label: `Belge okunuyor (${i + 1}/${totalFiles}): ${currentFile.file_name}`,
+          percent: Math.round(((uploadCount + processedFiles + 0.2) / (uploadCount * 2)) * 100),
+          label: `Belge okunuyor (${i + 1}/${uploadCount}): ${currentFile.file_name}`,
         });
 
         try {
@@ -98,19 +127,21 @@ export default function SingleSourceUploadPage({ source, title, description, ico
           const summary = response?.data || {};
           totalInserted += Number(summary.inserted) || 0;
           if (summary.errors?.length) allErrors.push(...summary.errors);
+          if (summary.skipped) skippedCount += Number(summary.skipped) || 0;
         } catch (error) {
           allErrors.push(`${currentFile.file_name}: ${error?.message || 'işlem başarısız'}`);
         }
 
         processedFiles += 1;
-        const pct = Math.round(((totalFiles + processedFiles) / (totalFiles * 2)) * 100);
+        const pct = Math.round(((uploadCount + processedFiles) / (uploadCount * 2)) * 100);
         const failure = allErrors.length ? ` • okunamayan: ${String(allErrors[0]).slice(0, 80)}` : '';
+        const skippedNote = skippedCount > 0 ? ` (${skippedCount} mükerrer dosya atlandı)` : '';
         setProgress({
           active: true,
           percent: pct,
-          label: `${processedFiles}/${totalFiles} belge işlendi (${totalInserted} satır)`,
+          label: `${processedFiles}/${uploadCount} belge işlendi (${totalInserted} satır)${skippedNote}`,
         });
-        setResult(`${processedFiles}/${totalFiles} belge işlendi, ${totalInserted} satır eklendi${failure}`);
+        setResult(`${processedFiles}/${uploadCount} belge işlendi, ${totalInserted} satır eklendi${skippedNote}${failure}`);
 
         queryClient.invalidateQueries({ queryKey: [source === 'banka' ? 'bankTransactions' : 'commissionRecords', effectivePeriod] });
         queryClient.invalidateQueries({ queryKey: ['reconciliationFiles'] });

@@ -248,20 +248,7 @@ Deno.serve(async (req) => {
       const folderCompany = folderMeta.company || matchCompanyByName(file?.folder_company_name || '', companies);
       const folderCompanyName = folderCompany?.name || folderMeta.company_name || file?.folder_company_name || null;
 
-      if (source === 'belge' && fileName) {
-        const dupCandidates = await base44.entities.ReconciliationFile.filter({ source: 'belge', file_name: fileName });
-        const alreadyLoaded = dupCandidates.some(ef => {
-          if (ef.status === 'failed') return false;
-          if (folderMeta.period && ef.period !== filePeriod) return false;
-          if (folderCompany?.id && ef.company_id && ef.company_id !== folderCompany.id) return false;
-          if (folderCompanyName && ef.company_name && foldTr(ef.company_name) !== foldTr(folderCompanyName)) return false;
-          return true;
-        });
-        if (alreadyLoaded) {
-          skipped += 1;
-          continue;
-        }
-      }
+      const contentHash = file?.content_hash ? String(file.content_hash) : null;
 
       try {
         const signed = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri, expires_in: 900 });
@@ -533,24 +520,6 @@ Deno.serve(async (req) => {
           const headerPeriod = toPeriod(headers.period_text);
           const effectiveFilePeriod = folderMeta.period || headerPeriod || filePeriod;
 
-          if (source === 'belge' && fileName) {
-            const dupAfterParse = await base44.entities.ReconciliationFile.filter({
-              source: 'belge',
-              period: effectiveFilePeriod,
-              file_name: fileName,
-            });
-            const resolvedHeaderComp = folderCompany || matchCompanyByName(headers.company_name || '', companies);
-            const hasExactDup = dupAfterParse.some(ef => {
-              if (ef.status === 'failed') return false;
-              if (resolvedHeaderComp?.id && ef.company_id && ef.company_id !== resolvedHeaderComp.id) return false;
-              return true;
-            });
-            if (hasExactDup) {
-              skipped += 1;
-              continue;
-            }
-          }
-
           const payload = effectiveRows.map(row => {
             const rawCompanyName = String(row.company_name || headers.company_name || '').trim();
             const isOwnAgency = foldTr(rawCompanyName).includes('TSY SIGORTA') || rawCompanyName === 'N/A';
@@ -589,21 +558,63 @@ Deno.serve(async (req) => {
               || !all.some(r => String(r.raw_row?.company_name || '').trim() !== '')
               || String(row.raw_row?.company_name || '').trim() !== '');
 
+          fileTotal = Math.round(payload.reduce((sum, row) => sum + row.amount, 0) * 100) / 100;
+          fileIstihsal = Math.round(payload.reduce((sum, row) => sum + (row.istihsal || 0), 0) * 100) / 100;
+          fileIptal = Math.round(payload.reduce((sum, row) => sum + (row.iptal || 0), 0) * 100) / 100;
+          const firstCompany = payload.find(r => r.company_id);
+          const resolvedCompanyId = folderCompany?.id || firstCompany?.company_id || null;
+          const resolvedCompanyNameForFile = folderCompanyName || firstCompany?.company_name || payload[0]?.company_name || null;
+
+          const extractedRowsSignature = payload
+            .map(r => `${foldTr(r.brans || r.note || '')}:${r.istihsal || 0}:${r.iptal || 0}:${r.amount || 0}`)
+            .sort()
+            .join('|');
+
+          if (source === 'belge') {
+            const periodExisting = await base44.entities.ReconciliationFile.filter({
+              source: 'belge',
+              period: effectiveFilePeriod,
+            });
+            const isSameContent = periodExisting.some(ef => {
+              if (ef.status === 'failed') return false;
+              if (contentHash && ef.extracted_table?.content_hash && ef.extracted_table.content_hash === contentHash) {
+                return true;
+              }
+              const sameCompany = (resolvedCompanyId && ef.company_id === resolvedCompanyId)
+                || (resolvedCompanyNameForFile && ef.company_name && foldTr(ef.company_name) === foldTr(resolvedCompanyNameForFile));
+              if (!sameCompany) return false;
+              if (ef.row_count !== payload.length) return false;
+              if (Math.abs((Number(ef.total_amount) || 0) - fileTotal) > 0.01) return false;
+              if (Math.abs((Number(ef.total_istihsal) || 0) - fileIstihsal) > 0.01) return false;
+              if (Math.abs((Number(ef.total_iptal) || 0) - fileIptal) > 0.01) return false;
+              const existingRows = Array.isArray(ef.extracted_table?.rows) ? ef.extracted_table.rows : [];
+              if (existingRows.length === payload.length && existingRows.length > 0) {
+                const existingSig = existingRows
+                  .map(r => `${foldTr(r.brans || '')}:${Number(r.istihsal) || 0}:${Number(r.iptal) || 0}:${Number(r.net) || 0}`)
+                  .sort()
+                  .join('|');
+                return existingSig === extractedRowsSignature;
+              }
+              return true;
+            });
+
+            if (isSameContent) {
+              skipped += 1;
+              continue;
+            }
+          }
+
           for (let i = 0; i < payload.length; i += 500) {
             const created = await base44.entities.CommissionRecord.bulkCreate(payload.slice(i, i + 500));
             inserted += created.length;
             fileRows += created.length;
           }
-          fileTotal = Math.round(payload.reduce((sum, row) => sum + row.amount, 0) * 100) / 100;
-          fileIstihsal = Math.round(payload.reduce((sum, row) => sum + (row.istihsal || 0), 0) * 100) / 100;
-          fileIptal = Math.round(payload.reduce((sum, row) => sum + (row.iptal || 0), 0) * 100) / 100;
-          const firstCompany = payload.find(r => r.company_id);
 
           await base44.entities.ReconciliationFile.create({
             period: effectiveFilePeriod,
             source,
-            company_id: folderCompany?.id || firstCompany?.company_id || null,
-            company_name: folderCompanyName || firstCompany?.company_name || payload[0]?.company_name || null,
+            company_id: resolvedCompanyId,
+            company_name: resolvedCompanyNameForFile,
             file_name: fileName,
             file_uri: fileUri,
             row_count: fileRows,
@@ -611,6 +622,7 @@ Deno.serve(async (req) => {
             total_istihsal: fileIstihsal,
             total_iptal: fileIptal,
             extracted_table: {
+              content_hash: contentHash,
               headers,
               columns: ['Şube', 'Kaynak', 'Acente', 'Adı', 'Branş', 'İptal', 'İstihsal', 'Net Komisyon'],
               rows: payload.map(r => ({

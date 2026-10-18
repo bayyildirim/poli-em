@@ -27,6 +27,14 @@ export default function SingleSourceUploadPage({ source, title, description, ico
   const timersRef = useRef([]);
   useEffect(() => () => timersRef.current.forEach(clearTimeout), []);
 
+  const computeFileHash = async (file) => {
+    const buffer = await file.arrayBuffer();
+    const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+    return Array.from(new Uint8Array(hashBuffer))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+  };
+
   const handleFiles = async (files) => {
     const totalFiles = files.length;
     if (totalFiles === 0) return;
@@ -36,7 +44,11 @@ export default function SingleSourceUploadPage({ source, title, description, ico
 
     try {
       const existingArchiveFiles = await base44.entities.ReconciliationFile.filter({ source }, '-created_date', 1000);
-      const existingOkFiles = existingArchiveFiles.filter(f => f.status !== 'failed');
+      const existingHashes = new Set(
+        existingArchiveFiles
+          .filter(f => f.status !== 'failed' && f.extracted_table?.content_hash)
+          .map(f => f.extracted_table.content_hash)
+      );
 
       const uploaded = [];
       let skippedCount = 0;
@@ -49,21 +61,15 @@ export default function SingleSourceUploadPage({ source, title, description, ico
         if (meta.period && !firstDetectedPeriod) {
           firstDetectedPeriod = meta.period;
         }
-        const targetPeriod = meta.period || period;
 
+        let contentHash = null;
         if (source === 'belge') {
-          const isDuplicate = existingOkFiles.some(ef => {
-            if (ef.file_name !== file.name) return false;
-            if (meta.period && ef.period !== targetPeriod) return false;
-            if (meta.company_name && ef.company_name && ef.company_name.toLocaleUpperCase('tr-TR') !== meta.company_name.toLocaleUpperCase('tr-TR')) {
-              return false;
-            }
-            return true;
-          });
-          if (isDuplicate) {
+          contentHash = await computeFileHash(file);
+          if (existingHashes.has(contentHash)) {
             skippedCount += 1;
             continue;
           }
+          existingHashes.add(contentHash);
         }
 
         setProgress({
@@ -78,6 +84,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
           folder_path: folderPath,
           folder_period: meta.period || null,
           folder_company_name: meta.company_name || null,
+          content_hash: contentHash,
         });
         const uploadPercent = Math.round(((i + 1) / (totalFiles * 2)) * 100);
         setProgress({

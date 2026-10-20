@@ -3,6 +3,19 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { FileText, TrendingUp, Loader2 } from 'lucide-react';
 import { getRecordDateObj } from '@/lib/utils';
+import BranchTypeCard from '@/components/dashboard/BranchTypeCard';
+
+// Poliçe / Zeyil / İptal sınıflandırması
+const classifyRecord = (r) => {
+  const text = String(
+    `${r.extracted_data?.police_zeyil_adi || ''} ${r.extracted_data?.zeyil_konusu || ''}`
+  ).toLocaleLowerCase('tr-TR');
+  if (r.document_type === 'Zeyil' && (r.zeyil_type === 'minus' || text.includes('iptal') || text.includes('satış') || text.includes('satis') || text.includes('fesih'))) {
+    return 'iptal';
+  }
+  if (r.document_type === 'Zeyil') return 'zeyil';
+  return 'police';
+};
 
 // Sayfanın en üstünde yer alan kart: günün toplam poliçe/prim özeti + branş (ana tür) bazlı dökümü
 export default function DailyProductionCard({ records, getPrimTRY, formatPrim, mask, loading, getMainTypeName }) {
@@ -28,12 +41,28 @@ export default function DailyProductionCard({ records, getPrimTRY, formatPrim, m
       prim += primVal;
 
       const typeName = getMainTypeName?.(r.policy_type_name) || r.policy_type_name || 'Tanımsız';
-      if (!byType[typeName]) byType[typeName] = { name: typeName, count: 0, prim: 0 };
-      byType[typeName].count += 1;
-      byType[typeName].prim += primVal;
+      if (!byType[typeName]) {
+        byType[typeName] = {
+          name: typeName,
+          police: { count: 0, prim: 0 },
+          zeyil: { count: 0, prim: 0 },
+          iptal: { count: 0, prim: 0 },
+        };
+      }
+      const bucket = byType[typeName][classifyRecord(r)];
+      bucket.count += 1;
+      bucket.prim += primVal;
     });
 
-    return { total, prim, types: Object.values(byType).sort((a, b) => b.prim - a.prim) };
+    const types = Object.values(byType)
+      .map(t => ({
+        ...t,
+        prim: t.police.prim + t.zeyil.prim + t.iptal.prim,
+        count: t.police.count + t.zeyil.count + t.iptal.count,
+      }))
+      .sort((a, b) => b.prim - a.prim);
+
+    return { total, prim, types };
   }, [records, getPrimTRY, getMainTypeName]);
 
   if (loading) {
@@ -89,17 +118,7 @@ export default function DailyProductionCard({ records, getPrimTRY, formatPrim, m
             <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Branş Bazlı</h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
               {stats.types.map(t => (
-                <div key={t.name} className="rounded-xl border border-border bg-card p-3 space-y-1">
-                  <p className="font-semibold text-foreground truncate text-sm">{t.name}</p>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {mask(t.count.toLocaleString('tr-TR'))} adet
-                    </span>
-                    <span className="tabular-nums font-bold text-primary text-sm">
-                      {mask(formatPrim(t.prim))}
-                    </span>
-                  </div>
-                </div>
+                <BranchTypeCard key={t.name} type={t} mask={mask} formatPrim={formatPrim} />
               ))}
             </div>
           </div>

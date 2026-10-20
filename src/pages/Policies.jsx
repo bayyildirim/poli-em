@@ -24,6 +24,7 @@ import PolicyReadStatus from '@/components/policies/PolicyReadStatus';
 import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 import { getTotalsBranchScopeId } from '@/lib/permissions';
 import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
+import MobilePolicySearch from '@/components/policies/MobilePolicySearch';
 import DuplicateCleanupModal from '@/components/policies/DuplicateCleanupModal';
 import DuplicateRecordsPanel from '@/components/policies/DuplicateRecordsPanel';
 import PaginationBar from '@/components/policies/PaginationBar';
@@ -1321,6 +1322,12 @@ export default function Policies() {
         </div>
       </div>
 
+      <MobilePolicySearch
+        search={search}
+        onSearchChange={setSearch}
+        resultCount={allFilteredAndSorted.length}
+      />
+
       <PolicyReadStatus error={recordsError} isFetching={recordsFetching} hasRecords={records.length > 0} />
 
       {showUpload && user && canUpload && (
@@ -1459,7 +1466,7 @@ export default function Policies() {
       <Card className="border border-border shadow-sm bg-muted/30">
         <CardContent className="p-2 md:p-4">
           <div className="policy-compact-filters grid grid-cols-2 gap-1.5 md:flex md:flex-wrap md:gap-3 md:items-end">
-            <div className="relative col-span-2 md:col-span-1 md:flex-1 md:min-w-48">
+            <div className="hidden md:block relative md:col-span-1 md:flex-1 md:min-w-48">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 md:w-4 md:h-4 text-muted-foreground" />
               <Input
                 placeholder="Ara..."

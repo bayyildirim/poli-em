@@ -82,19 +82,30 @@ export const resolveLogoUrl = (raw) => {
     return null;
   }
   if (!host.includes('.')) return null;
-  return `https://www.google.com/s2/favicons?domain=${host}&sz=128`;
+  return `https://logo.clearbit.com/${host}`;
 };
+
+const faviconUrl = (target) => target.includes('logo.clearbit.com')
+  ? `https://www.google.com/s2/favicons?domain=${target.split('/').pop()}&sz=128`
+  : `https://www.google.com/s2/favicons?domain=${String(target).replace(/^https?:\/\//, '').split('/')[0]}&sz=128`;
 
 export default function CompanyLogo({ name, url, className = 'w-full h-full' }) {
   const [errorLevel, setErrorLevel] = useState(0);
 
   const candidates = [];
   const explicit = resolveLogoUrl(url);
-  if (explicit) candidates.push(explicit);
+  if (explicit) {
+    candidates.push(explicit);
+    candidates.push(faviconUrl(explicit));
+  }
   const info = getCompanyLogoInfo(name);
   if (info) {
-    if (info.startsWith('http')) candidates.push(info);
-    else candidates.push(`https://www.google.com/s2/favicons?domain=${info}&sz=128`);
+    if (info.startsWith('http')) {
+      candidates.push(info);
+    } else {
+      candidates.push(`https://logo.clearbit.com/${info}`);
+      candidates.push(`https://www.google.com/s2/favicons?domain=${info}&sz=128`);
+    }
   }
 
   useEffect(() => { setErrorLevel(0); }, [url, name]);

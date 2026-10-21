@@ -133,7 +133,6 @@ export default function Companies() {
   const [mergeTo, setMergeTo] = useState(null);
   const [mergeCompanyId, setMergeCompanyId] = useState(null);
   const [form, setForm] = useState({});
-  const [logoLoading, setLogoLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [duplicates, setDuplicates] = useState([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -413,28 +412,12 @@ export default function Companies() {
     return () => clearInterval(timer);
   }, []);
 
-  // Site adresi girilmişse gerçek logo görselini bulup alanı doldurur
-  const findCompanyLogo = async (rawUrl) => {
-    const value = String(rawUrl || '').trim();
-    if (!value || /\.(png|jpe?g|svg|webp|gif|ico)(\?.*)?$/i.test(value)) return;
-    setLogoLoading(true);
-    try {
-      const res = await base44.functions.invoke('resolveCompanyLogo', { url: value });
-      if (res.data?.logo_url) setForm(f => ({ ...f, logo_url: res.data.logo_url }));
-    } catch (e) {
-      console.error('Logo bulunamadı:', e);
-    } finally {
-      setLogoLoading(false);
-    }
-  };
-
   const openCompanyModal = (company = null) => {
     setEditingCompany(company);
     setForm(company
       ? { name: company.name, code: company.code, logo_url: company.logo_url || '' }
       : { name: '', code: '', logo_url: '' });
     setShowCompanyModal(true);
-    if (company?.logo_url) findCompanyLogo(company.logo_url);
   };
 
   const openTypeModal = (company, type = null) => {
@@ -1043,22 +1026,10 @@ export default function Companies() {
             </div>
             <div>
               <Label>Logo URL</Label>
-              <div className="flex gap-2 mt-1">
-                <Input
-                  value={form.logo_url || ''}
-                  onChange={e => setForm(f => ({ ...f, logo_url: e.target.value }))}
-                  onBlur={e => findCompanyLogo(e.target.value)}
-                  placeholder="https://example.com/logo.png"
-                />
-                <Button variant="outline" size="sm" onClick={() => findCompanyLogo(form.logo_url)} disabled={logoLoading} className="shrink-0">
-                  {logoLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Getir'}
-                </Button>
-              </div>
+              <Input className="mt-1" value={form.logo_url || ''} onChange={e => setForm(f => ({ ...f, logo_url: e.target.value }))} placeholder="https://example.com/logo.png" />
               {form.logo_url && (
                 <div className="mt-2 p-2 bg-muted/30 rounded-lg flex items-center justify-center h-16">
-                  {logoLoading
-                    ? <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-                    : <CompanyLogo name={form.name} url={form.logo_url} className="max-h-14 max-w-full" />}
+                  <CompanyLogo name={form.name} url={form.logo_url} className="max-h-14 max-w-full" />
                 </div>
               )}
             </div>

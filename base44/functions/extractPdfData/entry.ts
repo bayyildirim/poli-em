@@ -1021,6 +1021,17 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     out.baslangic_tarihi = toIsoDate(aksigortaTssRow[2]);
     out.tanzim_tarihi = toIsoDate(aksigortaTssRow[4]);
   }
+  // ANA Sigorta: etiket satırı "Acente No Poliçe No Revizyon Zeyil No Tanzim Tarihi Süre Başlangıç Bitiş"
+  // (bir alt satıra "No Tarihi Tarihi" sarabilir); değer satırında sırayla
+  // acente no, poliçe no, revizyon, zeyil no, tanzim, süre, başlangıç, bitiş gelir.
+  const anaRow = up.match(/ACENTE[ \t]+NO[ \t]+POLICE[ \t]+NO[ \t]+REVIZYON[\s\S]{0,160}?\n[ \t]*(\d{3,})[ \t]+(\d{5,})[ \t]+([A-Z0-9\-]{1,4})[ \t]+([A-Z0-9\-]{1,4})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+\d{1,4}[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})/);
+  if (anaRow) {
+    if (isEmptyVal(out.police_no)) out.police_no = anaRow[2];
+    if (isEmptyVal(out.tanzim_tarihi)) out.tanzim_tarihi = toIsoDate(anaRow[5]);
+    if (isEmptyVal(out.baslangic_tarihi)) out.baslangic_tarihi = toIsoDate(anaRow[6]);
+    if (isEmptyVal(out.bitis_tarihi)) out.bitis_tarihi = toIsoDate(anaRow[7]);
+    if (/^\d+$/.test(anaRow[4]) && parseInt(anaRow[4], 10) > 0) out.zeyil_no = parseInt(anaRow[4], 10);
+  }
 
   const name = regexInsuredName(text, fileName, companies, policyTypes);
   if (name) out.adi_soyadi = name;

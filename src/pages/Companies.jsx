@@ -414,7 +414,9 @@ export default function Companies() {
 
   const openCompanyModal = (company = null) => {
     setEditingCompany(company);
-    setForm(company ? { name: company.name, code: company.code } : { name: '', code: '' });
+    setForm(company
+      ? { name: company.name, code: company.code, logo_url: company.logo_url || '' }
+      : { name: '', code: '', logo_url: '' });
     setShowCompanyModal(true);
   };
 
@@ -696,7 +698,7 @@ export default function Companies() {
                   >
                     <div className="flex items-center gap-2 md:gap-4 min-w-0 flex-1">
                       <div className="w-9 h-9 md:w-12 md:h-12 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden shrink-0">
-                        <CompanyLogo name={c.name} className="w-6 h-6 md:w-8 md:h-8" />
+                        <CompanyLogo name={c.name} url={c.logo_url} className="w-6 h-6 md:w-8 md:h-8" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -1027,7 +1029,7 @@ export default function Companies() {
               <Input className="mt-1" value={form.logo_url || ''} onChange={e => setForm(f => ({ ...f, logo_url: e.target.value }))} placeholder="https://example.com/logo.png" />
               {form.logo_url && (
                 <div className="mt-2 p-2 bg-muted/30 rounded-lg flex items-center justify-center h-16">
-                  <img src={form.logo_url} alt="Logo" className="max-h-14 max-w-full object-contain" onError={() => {}} />
+                  <CompanyLogo name={form.name} url={form.logo_url} className="max-h-14 max-w-full" />
                 </div>
               )}
             </div>

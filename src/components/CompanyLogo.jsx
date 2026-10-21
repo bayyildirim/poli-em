@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Building2 } from 'lucide-react';
 
 const COMPANY_LOGOS = {
@@ -68,29 +68,57 @@ export const getCompanyLogoInfo = (name) => {
   return null;
 };
 
-export default function CompanyLogo({ name, className = 'w-full h-full' }) {
+// Site adresi girilmişse (örn. https://www.anasigorta.com.tr/site/) görsel uzantısı
+// olmadığı için doğrudan gösterilemez; alan adından logo adresi üretilir.
+export const resolveLogoUrl = (raw) => {
+  const value = String(raw || '').trim();
+  if (!value) return null;
+  if (/\.(png|jpe?g|svg|webp|gif|ico)(\?.*)?$/i.test(value)) return value;
+  let host = '';
+  try {
+    const withProtocol = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+    host = new URL(withProtocol).hostname.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+  if (!host.includes('.')) return null;
+  return `https://logo.clearbit.com/${host}`;
+};
+
+const faviconUrl = (target) => target.includes('logo.clearbit.com')
+  ? `https://www.google.com/s2/favicons?domain=${target.split('/').pop()}&sz=128`
+  : `https://www.google.com/s2/favicons?domain=${String(target).replace(/^https?:\/\//, '').split('/')[0]}&sz=128`;
+
+export default function CompanyLogo({ name, url, className = 'w-full h-full' }) {
   const [errorLevel, setErrorLevel] = useState(0);
+
+  const candidates = [];
+  const explicit = resolveLogoUrl(url);
+  if (explicit) {
+    candidates.push(explicit);
+    candidates.push(faviconUrl(explicit));
+  }
   const info = getCompanyLogoInfo(name);
-
-  if (!info || errorLevel >= 2) {
-    return <Building2 className={`${className} text-primary`} />;
+  if (info) {
+    if (info.startsWith('http')) {
+      candidates.push(info);
+    } else {
+      candidates.push(`https://logo.clearbit.com/${info}`);
+      candidates.push(`https://www.google.com/s2/favicons?domain=${info}&sz=128`);
+    }
   }
 
-  const isUrl = info.startsWith('http');
-  if (isUrl && errorLevel > 0) {
-    return <Building2 className={`${className} text-primary`} />;
-  }
+  useEffect(() => { setErrorLevel(0); }, [url, name]);
 
-  const logoUrl = isUrl ? info : (errorLevel === 0 
-    ? `https://logo.clearbit.com/${info}`
-    : `https://www.google.com/s2/favicons?domain=${info}&sz=128`);
+  const src = candidates[errorLevel];
+  if (!src) return <Building2 className={`${className} text-primary`} />;
 
   return (
-    <img 
-      src={logoUrl} 
-      alt={name} 
+    <img
+      src={src}
+      alt={name}
       className={`${className} object-contain p-0.5 rounded-lg`}
-      onError={() => setErrorLevel(prev => prev + 1)} 
+      onError={() => setErrorLevel(prev => prev + 1)}
     />
   );
 }

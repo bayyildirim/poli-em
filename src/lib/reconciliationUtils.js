@@ -132,7 +132,8 @@ export function parseFolderMetadata(folderPath, fileName, companies, fallbackPer
     ? segments.slice(0, -1)
     : segments;
   const baseFileName = String(fileName || '').replace(/\.[^.]+$/, '').trim();
-  const periodSearchSegments = [...dirSegments, baseFileName].filter(Boolean);
+  // Dosya adı ve en alt klasör her zaman üst (şirket) klasöründen önceliklidir
+  const periodSearchSegments = [baseFileName, ...[...dirSegments].reverse()].filter(Boolean);
 
   const fallbackYear = (String(fallbackPeriod || '').match(/^(\d{4})/) || [])[1]
     || String(new Date().getFullYear());
@@ -155,6 +156,7 @@ export function parseFolderMetadata(folderPath, fileName, companies, fallbackPer
     }
   }
 
+  // 1. Önce açık ay isimlerini (OCAK, ŞUBAT vb.) ara (12-ORIENT gibi sıra numaralı şirket klasörleriyle karışmaması için)
   for (const seg of periodSearchSegments) {
     if (!detectedYear) {
       const y = seg.match(/\b(20\d{2})\b/);
@@ -165,10 +167,19 @@ export function parseFolderMetadata(folderPath, fileName, companies, fallbackPer
       const mIdx = MONTHS.findIndex(m => upSeg.includes(foldTr(m)));
       if (mIdx >= 0) {
         detectedMonth = mIdx + 1;
-      } else {
-        const onlyNum = seg.match(/^(0?[1-9]|1[0-2])(?:\s*[._-]?\s*AY)?$/i)
-          || seg.match(/^(0?[1-9]|1[0-2])[._\-\s]+[A-ZÇĞİÖŞÜa-zçğıöşü]/);
-        if (onlyNum) detectedMonth = Number(onlyNum[1]);
+      }
+    }
+  }
+
+  // 2. Ay adı bulunamadıysa sadece tek başına ay numarası ("02", "2. AY") veya dosya adındaki "02-..." kalıbına bak
+  if (!detectedMonth) {
+    for (const seg of periodSearchSegments) {
+      const isFileNameSeg = seg === baseFileName;
+      const onlyNum = seg.match(/^(0?[1-9]|1[0-2])(?:\s*[._-]?\s*AY)?$/i)
+        || (isFileNameSeg && !matchCompanyByName(seg, companies) && seg.match(/^(0?[1-9]|1[0-2])[._\-\s]+[A-ZÇĞİÖŞÜa-zçğıöşü]/));
+      if (onlyNum) {
+        detectedMonth = Number(onlyNum[1]);
+        break;
       }
     }
   }

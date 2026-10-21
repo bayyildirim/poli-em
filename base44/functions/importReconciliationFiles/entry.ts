@@ -129,6 +129,7 @@ const AGENCY_CODE_COMPANY_HINTS = {
   '16035': 'ALLIANZ',
   '16340': 'ALLIANZ',
   '16152': 'AKSIGORTA',
+  '103100562': 'ORIENT',
 };
 
 function matchCompanyByAgencyCode(codeRaw, companies) {
@@ -172,7 +173,7 @@ function parseFolderMetadata(folderPath, fileName, companies, fallbackPeriod) {
     ? segments.slice(0, -1)
     : segments;
   const baseFileName = String(fileName || '').replace(/\.[^.]+$/, '').trim();
-  const periodSearchSegments = [...dirSegments, baseFileName].filter(Boolean);
+  const periodSearchSegments = [baseFileName, ...[...dirSegments].reverse()].filter(Boolean);
 
   const fallbackYear = (String(fallbackPeriod || '').match(/^(\d{4})/) || [])[1]
     || String(new Date().getFullYear());
@@ -205,10 +206,18 @@ function parseFolderMetadata(folderPath, fileName, companies, fallbackPeriod) {
       const mIdx = MONTHS.findIndex(m => upSeg.includes(foldTr(m)));
       if (mIdx >= 0) {
         detectedMonth = mIdx + 1;
-      } else {
-        const onlyNum = seg.match(/^(0?[1-9]|1[0-2])(?:\s*[._-]?\s*AY)?$/i)
-          || seg.match(/^(0?[1-9]|1[0-2])[._\-\s]+[A-ZÇĞİÖŞÜa-zçğıöşü]/);
-        if (onlyNum) detectedMonth = Number(onlyNum[1]);
+      }
+    }
+  }
+
+  if (!detectedMonth) {
+    for (const seg of periodSearchSegments) {
+      const isFileNameSeg = seg === baseFileName;
+      const onlyNum = seg.match(/^(0?[1-9]|1[0-2])(?:\s*[._-]?\s*AY)?$/i)
+        || (isFileNameSeg && !matchCompanyByName(seg, companies) && seg.match(/^(0?[1-9]|1[0-2])[._\-\s]+[A-ZÇĞİÖŞÜa-zçğıöşü]/));
+      if (onlyNum) {
+        detectedMonth = Number(onlyNum[1]);
+        break;
       }
     }
   }
@@ -301,7 +310,7 @@ Deno.serve(async (req) => {
       const contentHash = file?.content_hash ? String(file.content_hash) : null;
 
       try {
-        const signed = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri, expires_in: 900 });
+        const signed = await base44.asServiceRole.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri, expires_in: 900 });
         const isPdf = fileName.toLowerCase().endsWith('.pdf');
 
         let fileRows = 0;
@@ -393,7 +402,7 @@ Deno.serve(async (req) => {
               };
             }).filter(row => row.amount !== 0);
           } else if (isPdf) {
-            const llmRes = await base44.integrations.Core.InvokeLLM({
+            const llmRes = await base44.asServiceRole.integrations.Core.InvokeLLM({
               model: 'gemini_3_flash',
               prompt: 'Bu banka hesap ekstresi PDF belgesinin TÜM sayfalarını tara ve hesaba GELEN (pozitif tutarlı / Gelen Para Transferi) TÜM işlemleri eksiksiz çıkar. Giden işlemleri (negatif tutarlı olanları) dahil etme. Her gelen işlemin tarihini (GG.AA.YYYY), referans kodunu, açıklamasını, gönderen bilgisini, tutarını ve bakiyesini çıkar.',
               file_urls: [signed.signed_url],
@@ -465,7 +474,7 @@ Deno.serve(async (req) => {
               });
             }
           } else {
-            const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
+            const extracted = await base44.asServiceRole.integrations.Core.ExtractDataFromUploadedFile({
               file_url: signed.signed_url,
               json_schema: BANK_SCHEMA,
             });
@@ -544,7 +553,7 @@ Deno.serve(async (req) => {
           let rows = [];
 
           if (isPdf) {
-            const llmRes = await base44.integrations.Core.InvokeLLM({
+            const llmRes = await base44.asServiceRole.integrations.Core.InvokeLLM({
               prompt: `Bu komisyon belgesindeki tablonun TÜM satırlarını (her bir branş satırını ayrı bir satır olarak, kesinlikle hiçbir satırı birleştirmeden) ve belge üst bilgilerini çıkar. TOPLAM / GENEL TOPLAM satırını rows dizisine dahil etme.`,
               file_urls: [signed.signed_url],
               response_json_schema: COMMISSION_PDF_SCHEMA,
@@ -552,7 +561,7 @@ Deno.serve(async (req) => {
             headers = llmRes?.headers || {};
             rows = Array.isArray(llmRes?.rows) ? llmRes.rows : [];
           } else {
-            const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
+            const extracted = await base44.asServiceRole.integrations.Core.ExtractDataFromUploadedFile({
               file_url: signed.signed_url,
               json_schema: COMMISSION_ROW_SCHEMA,
             });

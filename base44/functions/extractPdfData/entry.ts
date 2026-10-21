@@ -38,11 +38,26 @@ function scorePage(text) {
   return score;
 }
 
+// Yeni yüklenen dosyaların genel adresi birkaç saniye ulaşılamaz olabilir;
+// bu yüzden PDF indirme birkaç kez denenir.
+async function fetchPdfBuffer(fileUrl) {
+  let lastError = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const res = await fetch(fileUrl);
+      if (res.ok) return new Uint8Array(await res.arrayBuffer());
+      lastError = new Error(`HTTP ${res.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    await wait(1500 * (attempt + 1));
+  }
+  throw lastError || new Error('PDF indirilemedi');
+}
+
 async function extractPdfText(fileUrl) {
   try {
-    const res = await fetch(fileUrl);
-    if (!res.ok) return null;
-    const buffer = new Uint8Array(await res.arrayBuffer());
+    const buffer = await fetchPdfBuffer(fileUrl);
     const { extractText, getDocumentProxy } = await import('npm:unpdf@0.12.1');
     const pdf = await getDocumentProxy(buffer);
     // PDF içerik akışı sütunları karıştırabilir. Metni sayfadaki gerçek

@@ -155,7 +155,11 @@ export default function Policies() {
     const saved = Number(localStorage.getItem('policiesPageSize'));
     return [10, 25, 50, 100, 200, 500, 1000].includes(saved) ? saved : 10;
   });
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(() => {
+    const saved = Number(localStorage.getItem('policiesCurrentPage'));
+    return saved > 0 ? saved : 1;
+  });
+  const skipFilterPageResetRef = useRef(true);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [deletingSelected, setDeletingSelected] = useState(false);
   const [cleanupDupLoading, setCleanupDupLoading] = useState(false);
@@ -1045,9 +1049,20 @@ export default function Policies() {
     window.history.replaceState(null, '', newUrl);
   }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDatePreset, filterDescription, filterUploader, filterNewOnly]);
 
+  // Sayfa yenilendiğinde kullanıcı kaldığı sayfada kalsın: ilk çalıştırmada sayfayı sıfırlama
   useEffect(() => {
+    if (skipFilterPageResetRef.current) {
+      skipFilterPageResetRef.current = false;
+      return;
+    }
     setCurrentPage(1);
   }, [search, filterBranch, filterCompany, filterType, filterStatus, filterYear, filterMonth, filterDocumentType, filterZeyil, filterAudit, sortField, sortDir, pageSize, filterStartDate, filterEndDate, filterFolder, filterZeyilNo, filterDateField, filterDescription, filterUploader, filterNewOnly]);
+
+  // Mevcut sayfayı hatırla ve kayıt sayısı azaldıysa geçerli aralığa çek
+  useEffect(() => {
+    try { localStorage.setItem('policiesCurrentPage', String(currentPage)); } catch {}
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
 
   // Sayfa değişince seçimleri temizle
   useEffect(() => {

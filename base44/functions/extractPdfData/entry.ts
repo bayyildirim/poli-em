@@ -1490,6 +1490,18 @@ Deno.serve(async (req) => {
     extractedData.document_type = zeyilResult.document_type;
     extractedData.zeyil_type = zeyilResult.zeyil_type;
 
+    // Belgede başka poliçe numarası yoksa "SBM Poliçe No" değeri poliçe no olarak kullanılır (RAY Sigorta vb.)
+    if (isEmptyVal(extractedData.police_no) && pdfText && !(extractedData._manual_fields || []).includes('police_no')) {
+      const sbmNo = (String(pdfText).match(/SBM\s*Poli[çc]e\s*(?:No|Numaras[ıi])\s*[:\-]?\s*([0-9][0-9/\-]{5,})/i)
+        || foldTr(pdfText).match(/SBM[ \t]*POLICE[ \t]*(?:NO|NUMARASI)[ \t:]*([0-9][0-9/\-]{5,})/)
+        || [])[1];
+      if (sbmNo) {
+        extractedData.police_no = sbmNo.trim();
+        markAutoFilled('police_no');
+        console.log(`Poliçe no SBM numarasından alındı: ${extractedData.police_no}`);
+      }
+    }
+
     const policeNoRaw = extractedData.police_no || extractedData.policeno || '';
     const policeNo = String(policeNoRaw).replace(/\s/g, '').trim();
     const zeyilNoRaw = extractedData.zeyil_no ?? '';

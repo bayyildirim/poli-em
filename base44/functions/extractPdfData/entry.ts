@@ -531,6 +531,12 @@ function fixBrokenTurkishWords(str) {
   // Yalnızca izole (tek harfli) Türkçe karakterleri birleştirir; normal iki kelimeyi ("EMİNE ÇELİK") asla birleştirmez.
   for (let pass = 0; pass < 4; pass++) {
     s = s
+      // Tek harflere bölünmüş kelimeler ("E Ğİ T İ M" → "EĞİTİM")
+      .replace(/(?<![A-ZÇĞİÖŞÜ])([A-ZÇĞİÖŞÜ])((?:[ \t]+[A-ZÇĞİÖŞÜ]{1,2}){1,})(?![A-ZÇĞİÖŞÜ])/g, (m) => {
+        const merged = m.split(/[ \t]+/).join('');
+        if (merged.length < 4 || !/[ĞİÖŞÜÇ]/.test(merged)) return m;
+        return merged;
+      })
       // İki kelimenin arasındaki tek harfli Türkçe ünsüz (Ç/Ş) ünlüyle başlayan ikinci kelimenin baş harfidir ("RABİA Ç OBANOĞLU" → "RABİA ÇOBANOĞLU")
       .replace(/([A-ZÇĞİÖŞÜ]{2,}[AEIİOÖUÜ])[ \t]+([ÇŞ])[ \t]+([AEIİOÖUÜ][A-ZÇĞİÖŞÜ]{2,})/g, '$1 $2$3')
       .replace(/([A-ZÇĞİÖŞÜ]{3,})[ \t]+([ÇŞ])(?=[AEIİOÖUÜ][A-ZÇĞİÖŞÜ]{2,})/g, '$1 $2')
@@ -937,6 +943,22 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     }
     if (isEmptyVal(out.baslangic_tarihi)) out.baslangic_tarihi = toIsoDate(anadoluTable[5]);
     if (isEmptyVal(out.tanzim_tarihi)) out.tanzim_tarihi = toIsoDate(anadoluTable[7]);
+  }
+  // Anadolu paket/işyeri: vade aralığı satırlara bölünmüş gelir
+  // ("POLİÇE VADESİ DÜZENLEME TARİHİ ..." / "20/10/2026 -" / "26100279726 0 0 19/10/2026 16:03" / "20/10/2027")
+  if (isEmptyVal(out.tanzim_tarihi) || isEmptyVal(out.baslangic_tarihi)) {
+    const vadeIdx = up.search(/POLI[ \t]*C[ \t]*E[ \t]+VADESI/);
+    if (vadeIdx >= 0) {
+      const block = up.slice(vadeIdx, vadeIdx + 400);
+      const tanzimSaati = block.match(/(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+\d{1,2}:\d{2}/);
+      if (tanzimSaati && isEmptyVal(out.tanzim_tarihi)) out.tanzim_tarihi = toIsoDate(tanzimSaati[1]);
+      const vadeAraligi = block.match(/(\d{2}[./-]\d{2}[./-]\d{4})[ \t]*-[\s\S]{0,120}?(\d{2}[./-]\d{2}[./-]\d{4})/);
+      if (vadeAraligi && isEmptyVal(out.baslangic_tarihi)) out.baslangic_tarihi = toIsoDate(vadeAraligi[1]);
+      if (isEmptyVal(out.police_no)) {
+        const pnRow = block.match(/\n[ \t]*(\d{8,16})[ \t]+\d{1,3}[ \t]+\d{1,3}(?=[ \t\n])/);
+        if (pnRow) out.police_no = pnRow[1];
+      }
+    }
   }
   // Etiket satırı + değer satırı düzeni (Zürich vb.): "ACENTE NO POLİÇE NO ZEYİLNAME NO
   // TANZİM TARİHİ ..." satırının altındaki değer satırından kolon sırasıyla okunur.

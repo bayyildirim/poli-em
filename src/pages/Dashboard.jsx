@@ -44,12 +44,12 @@ const getMainPolicyTypeName = (typeName = '') => {
   if (tLower.includes('kasko')) return 'Kasko';
   if (tLower.includes('dask') || tLower.includes('doğal afet')) return 'DASK';
   if (tLower.includes('konut')) return 'Konut';
+  if (tLower.includes('hayat')) return 'Hayat';
+  if (tLower.includes('seyahat') || tLower === 's.sağlık' || tLower === 's.saglik' || tLower.startsWith('s.sağlık') || tLower.startsWith('s.saglik')) return 'Seyahat';
   if (tLower.includes('tamamlayıcı') || tLower.includes('sağlık')) return 'Sağlık';
   if (tLower.includes('işyeri')) return 'İşyeri';
   if (tLower.includes('imm') || tLower.includes('ihtiyari mali mesuliyet')) return 'İMM';
   if (tLower.includes('ferdi kaza') || tLower === 'fk') return 'FK';
-  if (tLower.includes('seyahat')) return 'Seyahat';
-  if (tLower.includes('hayat')) return 'Hayat';
   if (tLower.includes('nakliyat')) return 'Nakliyat';
   if (
     tLower.includes('mali mesuliyet') ||
@@ -346,12 +346,28 @@ export default function Dashboard() {
     }
   }, [typeGroupsStr]);
 
-  const getDashboardTypeName = useCallback((typeName = '') => {
+  const getDashboardTypeName = useCallback((typeName = '', record = null) => {
     const normalizedTypeName = String(typeName).trim();
     const lowerTypeName = normalizedTypeName.toLocaleLowerCase('tr-TR');
+    const descLower = String(record?.extracted_data?.description || '').toLocaleLowerCase('tr-TR');
+
+    // Hayat ve Seyahat Sağlık poliçeleri hiçbir zaman genel Sağlık altında birleşmesin, ayrı gösterilsin
+    if (lowerTypeName.includes('hayat') || descLower.includes('hayat sigortası') || descLower.includes('hayat sigortasi')) {
+      return 'Hayat';
+    }
+    if (
+      lowerTypeName.includes('seyahat') ||
+      lowerTypeName === 's.sağlık' ||
+      lowerTypeName === 's.saglik' ||
+      lowerTypeName.startsWith('s.sağlık') ||
+      lowerTypeName.startsWith('s.saglik') ||
+      descLower.includes('seyahat')
+    ) {
+      return 'Seyahat';
+    }
 
     const matchedGroup = Object.entries(parsedTypeGroups).find(([, typeNames]) =>
-      (typeNames || []).some((name) => String(name).trim().toLocaleLowerCase('tr-TR') === lowerTypeName)
+      Array.isArray(typeNames) && typeNames.some((name) => String(name).trim().toLocaleLowerCase('tr-TR') === lowerTypeName)
     );
 
     if (matchedGroup) {
@@ -551,7 +567,7 @@ export default function Dashboard() {
     filteredRecords.forEach(r => {
       if (r.extraction_status !== 'completed') return;
 
-      const mainTypeName = getDashboardTypeName(r.policy_type_name);
+      const mainTypeName = getDashboardTypeName(r.policy_type_name, r);
       if (!mainTypeName) return;
 
       if (!grouped[mainTypeName]) {

@@ -100,7 +100,7 @@ export default function RecentPolicies({ records = [], formatPrim, mask, loading
                         </p>
                         {r.policy_type_name && (
                           <p className="text-sm text-muted-foreground">
-                            {((getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name).toLocaleUpperCase('tr-TR')}
+                            {((getDashboardTypeName ? getDashboardTypeName(r.policy_type_name, r) : null) || r.policy_type_name).toLocaleUpperCase('tr-TR')}
                           </p>
                         )}
                       </div>
@@ -154,7 +154,7 @@ export default function RecentPolicies({ records = [], formatPrim, mask, loading
                         <td className="py-2.5 px-4 font-medium text-xs text-foreground">{r.branch_name || '-'}</td>
                         <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.folder_path || ''}>{r.folder_path || '-'}</td>
                         <td className="py-2.5 px-4 text-xs text-foreground/80">{r.company_name || '-'}</td>
-                        <td className="py-2.5 px-4 text-xs font-medium text-foreground">{((getDashboardTypeName ? getDashboardTypeName(r.policy_type_name) : null) || r.policy_type_name || '-').toLocaleUpperCase('tr-TR')}</td>
+                        <td className="py-2.5 px-4 text-xs font-medium text-foreground">{((getDashboardTypeName ? getDashboardTypeName(r.policy_type_name, r) : null) || r.policy_type_name || '-').toLocaleUpperCase('tr-TR')}</td>
                         <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.document_type || r.extracted_data?.police_zeyil_adi || ''}>{r.document_type || r.extracted_data?.police_zeyil_adi || '-'}</td>
                         <td className="py-2.5 px-4 text-xs text-muted-foreground max-w-[120px] truncate" title={r.zeyil_type || ''}>
                           {r.zeyil_type === 'plus' ? 'Artı Primli' : r.zeyil_type === 'minus' ? 'Eksi Primli' : r.zeyil_type === 'zero' ? 'Pirimsiz' : r.zeyil_type || '-'}

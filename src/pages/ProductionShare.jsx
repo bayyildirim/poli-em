@@ -16,12 +16,12 @@ const getMainPolicyTypeName = (typeName = '') => {
   if (tLower.includes('kasko')) return 'Kasko';
   if (tLower.includes('dask') || tLower.includes('doğal afet')) return 'DASK';
   if (tLower.includes('konut')) return 'Konut';
+  if (tLower.includes('hayat')) return 'Hayat';
+  if (tLower.includes('seyahat') || tLower === 's.sağlık' || tLower === 's.saglik' || tLower.startsWith('s.sağlık') || tLower.startsWith('s.saglik')) return 'Seyahat';
   if (tLower.includes('tamamlayıcı') || tLower.includes('sağlık')) return 'Sağlık';
   if (tLower.includes('işyeri')) return 'İşyeri';
   if (tLower.includes('imm') || tLower.includes('ihtiyari mali mesuliyet')) return 'İMM';
   if (tLower.includes('ferdi kaza') || tLower === 'fk') return 'FK';
-  if (tLower.includes('seyahat')) return 'Seyahat';
-  if (tLower.includes('hayat')) return 'Hayat';
   if (tLower.includes('nakliyat')) return 'Nakliyat';
   if (tLower.includes('mali mesuliyet') || tLower.includes('mesuliyet') || tLower.includes('işletme sorumluluğu') || tLower.includes('sorumluluk')) return 'Sorumluluk';
   return normalizedTypeName || 'Tanımsız';

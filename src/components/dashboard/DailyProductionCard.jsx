@@ -40,7 +40,7 @@ export default function DailyProductionCard({ records, getPrimTRY, formatPrim, m
       total += 1;
       prim += primVal;
 
-      const typeName = getMainTypeName?.(r.policy_type_name) || r.policy_type_name || 'Tanımsız';
+      const typeName = getMainTypeName?.(r.policy_type_name, r) || r.policy_type_name || 'Tanımsız';
       if (!byType[typeName]) {
         byType[typeName] = {
           name: typeName,

@@ -1576,6 +1576,16 @@ Deno.serve(async (req) => {
         const rZeyil = String(r.extracted_data?.zeyil_no ?? '').replace(/\s/g, '').trim();
         return rZeyil === zeyilNo;
       });
+      // Aynı şube + aynı klasör + aynı dosya adıyla 2 kez yüklenmişse (watcher çift gönderimi) mükerrer kopyayı doğrudan sil
+      if (
+        conflictRecord &&
+        conflictRecord.branch_id === record.branch_id &&
+        String(conflictRecord.file_name || '').trim().toLocaleUpperCase('tr-TR') === String(record.file_name || '').trim().toLocaleUpperCase('tr-TR') &&
+        String(conflictRecord.folder_path || '').trim().toLocaleUpperCase('tr-TR') === String(record.folder_path || '').trim().toLocaleUpperCase('tr-TR')
+      ) {
+        await base44.asServiceRole.entities.PolicyRecord.delete(record_id).catch(() => {});
+        return Response.json({ success: true, deleted_exact_file_duplicate: true });
+      }
       extractedData._duplicate_of = conflictRecord?.id || null;
       extractedData._duplicate_police_no = policeNo;
     }

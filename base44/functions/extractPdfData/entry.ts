@@ -1235,15 +1235,13 @@ Deno.serve(async (req) => {
       : 'Vision modu: metin çıkarılamadı, PDF gönderiliyor');
 
     const existingData = record.extracted_data || {};
-    if (!pdfText && use_llm !== true) {
-      await base44.asServiceRole.entities.PolicyRecord.update(record_id, {
-        extraction_status: 'incomplete_data',
-        extraction_error: 'PDF metni okunamadı; mevcut veriler korundu. Okunabilir PDF veya yerel OCR metni gerekli.'
-      });
-      return Response.json({ success: false, message: 'PDF metni okunamadı; mevcut veriler korundu.' });
+    // Metin katmanı yoksa (taranmış PDF) kayıt "Veri Eksik"te kalmasın: YZ vision moduna otomatik geç.
+    const visionFallback = !pdfText && use_llm !== true;
+    if (visionFallback) {
+      console.log('Metin katmanı yok; YZ vision modunda okunacak');
     }
     let extractionResult;
-    if (use_llm === true) {
+    if (use_llm === true || visionFallback) {
       extractionResult = await extractMissingFields(
         base44, existingData, STANDARD_EXTRACTION_FIELDS, file_url,
         ai_prompt || record.ai_prompt, zeyilTypeGroups,
@@ -1645,7 +1643,7 @@ Deno.serve(async (req) => {
         extractedData._auto_filled = afPirimsiz;
       }
     }
-    const missingRequired = requiredFieldKeys.filter(k => {
+    let missingRequired = requiredFieldKeys.filter(k => {
       if (k === 'police_no' && !isEmptyVal(extractedData.dask_police_no)) return false;
       return isEmptyVal(extractedData[k]);
     });
@@ -1696,6 +1694,40 @@ Deno.serve(async (req) => {
       const autoFilled = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];
       if (!autoFilled.includes('zeyil_no')) autoFilled.push('zeyil_no');
       extractedData._auto_filled = autoFilled;
+    }
+
+    // Tek seferlik YZ tamamlama turu: zorunlu alan eksik kaldıysa kaydı "Veri Eksik"e düşürmeden önce
+    // YZ ile (metin katmanı yoksa PDF görüntüsünden) eksik alanları doldurmayı dene.
+    if (missingRequired.length > 0) {
+      const fillable = STANDARD_EXTRACTION_FIELDS.filter(f => missingRequired.includes(f.key));
+      if (fillable.length > 0) {
+        try {
+          const fillRes = await extractMissingFields(
+            base44, extractedData, fillable, file_url,
+            ai_prompt || record.ai_prompt, zeyilTypeGroups, null, null,
+            pdfText ? pdfText.slice(0, MAX_TEXT_CHARS) : null
+          );
+          const filled = fillRes?.extracted_data || {};
+          for (const [k, v] of Object.entries(filled)) {
+            if (!isEmptyVal(v)) extractedData[k] = v;
+          }
+          missingRequired = requiredFieldKeys.filter(k => {
+            if (k === 'police_no' && !isEmptyVal(extractedData.dask_police_no)) return false;
+            return isEmptyVal(extractedData[k]);
+          });
+          console.log(`[LLM-FILL] ${record.file_name} → kalan eksik: ${missingRequired.join(', ') || 'yok'}`);
+        } catch (e) {
+          console.log('[LLM-FILL] başarısız:', e?.message);
+        }
+      }
+    }
+    // YZ tamamlama sonrası zeyil türü hâlâ boş kaldıysa prim işaretinden tamamla
+    if (zeyilResult.document_type === 'Zeyil' && isEmptyVal(zeyilResult.zeyil_type) && !isEmptyVal(extractedData['brüt_prim'])) {
+      const pVal = parseFloat(String(extractedData['brüt_prim']).replace(',', '.'));
+      if (!isNaN(pVal)) {
+        zeyilResult.zeyil_type = pVal > 0 ? 'plus' : pVal < 0 ? 'minus' : 'zero';
+        extractedData.zeyil_type = zeyilResult.zeyil_type;
+      }
     }
     const missingLabelsExtra = [];
     if (isEmptyVal(companyId)) missingLabelsExtra.push('ŞİRKET');

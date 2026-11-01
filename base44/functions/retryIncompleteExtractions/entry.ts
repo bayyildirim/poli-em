@@ -9,14 +9,16 @@ Deno.serve(async (req) => {
     const failedRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'failed' }, null, 50);
     const pendingRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, null, 10);
     const processingRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, null, 10);
+    const incompleteRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'incomplete_data' }, null, 20);
 
     const staleProcessingCutoff = Date.now() - 2 * 60 * 1000;
+    const incompleteCutoff = Date.now() - 30 * 60 * 1000; // eksik verili kayıt: 30 dk sonra bir kez
     const pendingCutoff = Date.now() - 90 * 1000;
     const temporaryFailureCutoff = Date.now() - 5 * 60 * 1000; // 502/timeout için 5 dk
     const failedCutoff = Date.now() - 60 * 60 * 1000;
     const uniqueRecords = new Map();
 
-    [...failedRecords, ...pendingRecords, ...processingRecords]
+    [...failedRecords, ...pendingRecords, ...processingRecords, ...incompleteRecords]
       .filter(r => r.file_url)
       .filter(r => {
         const updatedAt = new Date(r.updated_date || r.created_date || 0).getTime();
@@ -29,6 +31,11 @@ Deno.serve(async (req) => {
         if (!r.updated_date) return true;
         if (r.extraction_status === 'pending') return updatedAt < pendingCutoff;
         if (r.extraction_status === 'processing') return updatedAt < staleProcessingCutoff;
+        if (r.extraction_status === 'incomplete_data') {
+          // Eksik verili kayıtlar yalnızca BİR kez otomatik denenir (sonsuz döngü/ekstra kredi olmasın)
+          if (String(r.extraction_error || '').startsWith('[auto-retry]')) return false;
+          return !r.updated_date || updatedAt < incompleteCutoff;
+        }
         return false;
       })
       .forEach(r => {
@@ -52,7 +59,9 @@ Deno.serve(async (req) => {
       try {
         await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
           extraction_status: 'pending',
-          extraction_error: 'Otomatik yeniden deneme sıraya alındı.',
+          extraction_error: record.extraction_status === 'incomplete_data'
+            ? '[auto-retry] Eksik veri tekrar denemesi sıraya alındı.'
+            : 'Otomatik yeniden deneme sıraya alındı.',
           rerun_batch_id: `retry_${Date.now()}_${crypto.randomUUID()}`
         });
 

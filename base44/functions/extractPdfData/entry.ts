@@ -150,7 +150,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Düzenleme tarihi (YYYY-MM-DD)', is_required: true },
   { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Kapsam başlangıç tarihi (YYYY-MM-DD)', is_required: true },
   { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı ad-soyad. "ADI SOYADI/ÜNVANI" satırına bak. YILDIZLI/MASKELİ adlar (örn: İ*******N, A*****Y) GEÇERLİDİR — yıldızlarıyla AYNEN yaz, ASLA null yapma.', is_required: true },
-  { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe no (rakam+çizgi, sıfırları koru). DASK\'ta "Sigorta Şirketi Poliçe No" al, boşsa null ver.', is_required: true },
+  { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe no (rakam+çizgi, sıfırları koru). DASK\'ta "Sigorta Şirketi Poliçe No" al, boşsa null ver. Hayat/Sertifika belgelerinde "Sertifika Numarası" al ("Aracı Sicil No", "Müşteri İletişim Merkezi" veya "Telefon No" ASLA alma).', is_required: true },
   { key: 'dask_police_no', label: 'DASK POLİÇE NO', type: 'text', extraction_hint: 'Sadece DASK (Zorunlu Deprem) poliçelerinde: "DASK Poliçe No" alanının değeri. Diğer poliçe türlerinde null.', is_required: false },
   { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123). RİZİKO/ARAÇ satırına bak.', is_required: false },
   { key: 'brüt_prim', label: 'BRÜT PRİM', type: 'currency', extraction_hint: 'Brüt prim (negatif=İADE/İPTAL)', is_required: true },
@@ -667,8 +667,8 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
     .replace(/D[ÜUüu]zenleyen[^\n]*?Ad[ıiİI][ \t]+Soyad[ıiİI][ \t]*:?[ \t]*[^\n]+/gi, '')
     .replace(/(?:TEK\.?[ \t]*PERS?\.?|PERS\.?|TEKN[İI]K[ \t]+PERSONEL)[ \t]*AD[İIıi][ \t]+SOYAD[İIıi][ \t]*:?[ \t]*[^\n]+/gi, '');
   const labeled = grab(cleanedForName, [
-    /(?:INSURED[ \t]*\/[ \t]*)?(?:Kat[ıiİI]l[ıiİI]mc[ıiİI]|S[ıiİI]gortal[ıiİI])(?:[ \t]+Ad[ıiİI](?:[ \t]+Soyad[ıiİI])?)?[ \t]*(?:\/[ \t]*(?:[ÜU]nvan[ıiİI]?|UNV\.?))?[ \t]*:[ \t]*([^\n]+)/i,
-    /(?<![A-Za-z.])[ \t]*Ad[ıiİI]?[ \t]*\/?[ \t]*Soyad[ıiİI]?[ \t]*(?:\/[ \t]*[ÜU]nvan[ıiİI]?)?[ \t]*:[ \t]+([^\n]+)/i
+    /(?<![A-Za-z.])[ \t]*Ad[ \t]*[ıiİI]?[ \t]*\/?[ \t]*Soyad[ \t]*[ıiİI]?[ \t]*(?:\/[ \t]*[ÜU]nvan[ \t]*[ıiİI]?)?[ \t]*:[ \t]+([^\n]+)/i,
+    /(?:INSURED[ \t]*\/[ \t]*)?(?:Kat[ıiİI]l[ıiİI]mc[ıiİI]|S[ıiİI]gortal[ıiİI])(?:[ \t]+Ad[ıiİI](?:[ \t]+Soyad[ıiİI])?)?[ \t]*(?:\/[ \t]*(?:[ÜU]nvan[ıiİI]?|UNV\.?))?[ \t]*:[ \t]*([^\n]+)/i
   ]);
   if (labeled) {
     const name = fixBrokenTurkishWords(labeled)
@@ -903,7 +903,8 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     .replace(/(?:ONCEKI|ESKI)\s+POLICE\s*(?:NO|NUMARASI)/g, 'ONCEKI_NO');
   const policeNo = grab(upNoPrev, [
     /SIGORTA[ \t]*SIRKETI[ \t]*POLICE[ \t]*NO[ \t:]*([A-Z]?-?\d[\d/\-]{5,})/,
-    /(?:^|\n|[ \t])(?:POLICY[ \t]*NO[ \t]*\/[ \t]*)?(?:POLICE|SERTIFIKA)[ \t]*(?:NO[ \t]*)?(?:\/[ \t]*YENILEME[ \t]*)?(?:NO|NUMARASI)[ \t:]*([A-Z]?-?\d[\d/\-]{5,})/,
+    /(?:^|\n|[ \t])(?:POLICY[ \t]*NO[ \t]*\/[ \t]*)?(?:POLICE|SERTIFIKA)[ \t]*(?:NO[ \t]*)?(?:\/[ \t]*YENILEME[ \t]*)?(?:NO|NUMARASI|NUMARAS\s*I)[ \t:]*([A-Z]?-?\d[\d/\-]{5,})/,
+    /SERT[Iİ\s]*F[Iİ\s]*KA[ \t]+NUMARAS[Iİ\s]*:[ \t]*(\d{5,})/,
   ]) || parseHeaderRowPoliceNo(upNoPrev);
   if (policeNo) out.police_no = policeNo;
   // "Poliçe/Zeyil No: 0001071010844915/2" → eğik çizgi ÖNCESİ poliçe no, SONRASI zeyil no

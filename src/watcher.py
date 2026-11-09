@@ -21,7 +21,12 @@ from watchdog.events import FileSystemEventHandler, DirModifiedEvent
 # ============================================================================
 CONFIG = {
     "config_url": "https://pdf-pulse-track.base44.app/api/functions/getWatcherConfig",
-    "agent_token": "Kj8uYTVmRzEyM3E0dzVyczZkN2Y4ZzloMGowazFscG9tbmJ2Y3h6YXM",
+    # Token koda YAZILMAZ. Bilgisayarınızda AGENT_TOKEN ortam değişkeni olarak
+    # tanımlayın (Windows: setx AGENT_TOKEN "..."), ya da bu dosyanın yanına
+    # agent_token.txt koyup içine sadece token'ı yazın.
+    "agent_token": os.environ.get("AGENT_TOKEN", "").strip()
+    or (Path(__file__).with_name("agent_token.txt").read_text(encoding="utf-8").strip()
+        if Path(__file__).with_name("agent_token.txt").exists() else ""),
 }
 
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"

@@ -22,7 +22,8 @@ const withRetry = async (operation, maxAttempts = 5) => {
 Deno.serve(async (req) => {
   try {
     const body = req.method === 'GET' ? null : await req.json().catch(() => null);
-    const agentToken = req.headers.get('x-watcher-token') || body?.agent_token || new URL(req.url).searchParams.get('agent_token');
+    // Token yalnızca başlıktan veya POST gövdesinden kabul edilir (URL sorgu parametresi loglara sızar)
+    const agentToken = req.headers.get('x-watcher-token') || body?.agent_token;
     const expectedToken = Deno.env.get('AGENT_SECRET_TOKEN');
 
     if (!expectedToken) {

@@ -41,6 +41,16 @@ Deno.serve(async (req) => {
             'extracted_data.tanzim_tarihi': { $gte: startStr, $lt: endStr }
         };
 
+        // Şube kapsamı: admin ve MERKEZ tüm şubeleri, diğer kullanıcılar kendi şubelerini görür
+        const isAllBranches = user.role === 'admin' || (user.branch_name || user.data?.branch_name) === 'MERKEZ';
+        if (!isAllBranches) {
+            const allowedBranches = [
+                user.branch_id || user.data?.branch_id,
+                ...(user.extra_branch_ids || user.data?.extra_branch_ids || [])
+            ].filter(Boolean);
+            filterQuery.branch_id = { $in: allowedBranches };
+        }
+
         let monthRecords = [];
         let skip = 0;
         const pageSize = 500;

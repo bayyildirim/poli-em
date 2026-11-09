@@ -23,7 +23,11 @@ Deno.serve(async (req) => {
 
   try {
     const user = await base44.auth.me().catch(() => null);
-    if (user && user.role !== 'admin') {
+    const watcherToken = req.headers.get('x-watcher-token');
+    const expectedToken = Deno.env.get('AGENT_SECRET_TOKEN');
+    const isWatcher = !!(watcherToken && expectedToken && watcherToken === expectedToken);
+    if (!isWatcher && !user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!isWatcher && user.role !== 'admin') {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
 

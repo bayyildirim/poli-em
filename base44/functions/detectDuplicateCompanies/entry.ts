@@ -8,6 +8,9 @@ Deno.serve(async (req) => {
     if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    if (user.role !== 'admin') {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     const companies = await base44.asServiceRole.entities.Company.list();
     const policyTypes = await base44.asServiceRole.entities.PolicyType.list();

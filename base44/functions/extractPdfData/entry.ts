@@ -1210,11 +1210,11 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch (_) {}
   console.log(`[${FN_VERSION}] use_llm=${body?.use_llm === true}`);
 
-  const { record_id, file_url, force_extract, ai_prompt, use_llm } = body;
+  let { record_id, file_url, force_extract, ai_prompt, use_llm } = body;
   let extractedData = null;
 
   try {
-    if (!record_id || !file_url) {
+    if (!record_id) {
       return Response.json({ error: 'Eksik parametreler' }, { status: 400 });
     }
 
@@ -1223,6 +1223,21 @@ Deno.serve(async (req) => {
     
     if (!record) {
       return Response.json({ error: 'Kayıt bulunamadı' }, { status: 404 });
+    }
+
+    // Yetki: kullanıcı yalnızca kendi şubesinin (veya MERKEZ/admin'in) kaydını işleyebilir
+    const authBranch = authUser.branch_id || authUser.data?.branch_id;
+    const authExtra = authUser.extra_branch_ids || authUser.data?.extra_branch_ids || [];
+    const canAccessRecord = authUser.role === 'admin' ||
+      !record.branch_id || record.branch_id === authBranch || authExtra.includes(record.branch_id);
+    if (!canAccessRecord) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    // SSRF koruması: dosya adresi çağırandan değil, kaydın kendisinden alınır
+    file_url = record.file_url || file_url;
+    if (!/^https:\/\/[^\s]+$/i.test(String(file_url || ''))) {
+      return Response.json({ error: 'Geçersiz dosya adresi' }, { status: 400 });
     }
 
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, { extraction_status: 'processing' });

@@ -14,13 +14,21 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'file_names array required' }, { status: 400 });
     }
 
+    // Şube kapsamı: admin ve MERKEZ tüm kayıtları, diğer kullanıcılar yalnızca kendi şubelerini görür
+    const isAllBranches = user.role === 'admin' || (user.branch_name || user.data?.branch_name) === 'MERKEZ';
+    const allowedBranches = [
+      user.branch_id || user.data?.branch_id,
+      ...(user.extra_branch_ids || user.data?.extra_branch_ids || [])
+    ].filter(Boolean);
+    const scopeQuery = isAllBranches ? {} : { branch_id: { $in: allowedBranches } };
+
     const allRecords = [];
     let skip = 0;
     const limit = 1000;
     let batch = [];
 
     do {
-      batch = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', limit, skip);
+      batch = await base44.asServiceRole.entities.PolicyRecord.filter(scopeQuery, '-created_date', limit, skip);
       allRecords.push(...batch);
       skip += limit;
     } while (batch.length === limit);

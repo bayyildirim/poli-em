@@ -20,6 +20,9 @@ const withRateLimitRetry = async (operation, maxAttempts = 8) => {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch(() => null);
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
     
     // We already know the bad template numbers
     const targetNumbers = ["DOGA-010", "SBL-260", "SBL-009"];

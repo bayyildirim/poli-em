@@ -88,6 +88,10 @@ Deno.serve(async (req) => {
     const description = ed.description || ed.aciklama || '';
 
     // HTML email oluştur
+    // PDF'ten çıkan değerler kullanıcı denetiminde olduğundan HTML'e yazılmadan önce kaçışlanır
+    const esc = (v) => String(v ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     const subject = `Yeni Poliçe: ${companyName} - ${policyTypeName} - ${sigortali}`;
     
     const htmlBody = `
@@ -99,33 +103,33 @@ Deno.serve(async (req) => {
           
           <h3 style="color: #1e40af; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">Temel Bilgiler</h3>
           <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-            <tr><td style="padding: 6px 0; color: #64748b; width: 140px;">Şirket:</td><td style="padding: 6px 0; font-weight: 600;">${companyName}</td></tr>
-            <tr><td style="padding: 6px 0; color: #64748b;">Şube:</td><td style="padding: 6px 0;">${branchName}</td></tr>
-            <tr><td style="padding: 6px 0; color: #64748b;">Poliçe Türü:</td><td style="padding: 6px 0; font-weight: 600;">${policyTypeName}</td></tr>
-            <tr><td style="padding: 6px 0; color: #64748b;">Poliçe No:</td><td style="padding: 6px 0;">${policeNo}</td></tr>
-            <tr><td style="padding: 6px 0; color: #64748b;">Sigortalı:</td><td style="padding: 6px 0; font-weight: 600;">${sigortali}</td></tr>
-            ${plaka ? `<tr><td style="padding: 6px 0; color: #64748b;">Plaka:</td><td style="padding: 6px 0;">${plaka}</td></tr>` : ''}
-            <tr><td style="padding: 6px 0; color: #64748b;">Tanzim Tarihi:</td><td style="padding: 6px 0;">${tanzimTarihi}</td></tr>
-            <tr><td style="padding: 6px 0; color: #64748b;">Başlangıç Tarihi:</td><td style="padding: 6px 0;">${baslangicTarihi}</td></tr>
-            <tr><td style="padding: 6px 0; color: #64748b;">Brüt Prim:</td><td style="padding: 6px 0; font-weight: 700; color: #1e40af; font-size: 16px;">${brutPrim} ${paraBirimi}</td></tr>
+            <tr><td style="padding: 6px 0; color: #64748b; width: 140px;">Şirket:</td><td style="padding: 6px 0; font-weight: 600;">${esc(companyName)}</td></tr>
+            <tr><td style="padding: 6px 0; color: #64748b;">Şube:</td><td style="padding: 6px 0;">${esc(branchName)}</td></tr>
+            <tr><td style="padding: 6px 0; color: #64748b;">Poliçe Türü:</td><td style="padding: 6px 0; font-weight: 600;">${esc(policyTypeName)}</td></tr>
+            <tr><td style="padding: 6px 0; color: #64748b;">Poliçe No:</td><td style="padding: 6px 0;">${esc(policeNo)}</td></tr>
+            <tr><td style="padding: 6px 0; color: #64748b;">Sigortalı:</td><td style="padding: 6px 0; font-weight: 600;">${esc(sigortali)}</td></tr>
+            ${plaka ? `<tr><td style="padding: 6px 0; color: #64748b;">Plaka:</td><td style="padding: 6px 0;">${esc(plaka)}</td></tr>` : ''}
+            <tr><td style="padding: 6px 0; color: #64748b;">Tanzim Tarihi:</td><td style="padding: 6px 0;">${esc(tanzimTarihi)}</td></tr>
+            <tr><td style="padding: 6px 0; color: #64748b;">Başlangıç Tarihi:</td><td style="padding: 6px 0;">${esc(baslangicTarihi)}</td></tr>
+            <tr><td style="padding: 6px 0; color: #64748b;">Brüt Prim:</td><td style="padding: 6px 0; font-weight: 700; color: #1e40af; font-size: 16px;">${esc(brutPrim)} ${esc(paraBirimi)}</td></tr>
           </table>
 
           <h3 style="color: #1e40af; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">Muafiyet</h3>
-          <p style="color: #334155; line-height: 1.6; white-space: pre-wrap;">${muafiyet}</p>
+          <p style="color: #334155; line-height: 1.6; white-space: pre-wrap;">${esc(muafiyet)}</p>
 
           <h3 style="color: #1e40af; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">Özel Şartlar</h3>
-          <p style="color: #334155; line-height: 1.6; white-space: pre-wrap;">${ozelSartlar}</p>
+          <p style="color: #334155; line-height: 1.6; white-space: pre-wrap;">${esc(ozelSartlar)}</p>
 
           <h3 style="color: #1e40af; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">Teminatlar</h3>
-          <p style="color: #334155; line-height: 1.6; white-space: pre-wrap;">${typeof teminatlar === 'object' ? JSON.stringify(teminatlar, null, 2) : teminatlar}</p>
+          <p style="color: #334155; line-height: 1.6; white-space: pre-wrap;">${esc(typeof teminatlar === 'object' ? JSON.stringify(teminatlar, null, 2) : teminatlar)}</p>
 
           ${description ? `
           <h3 style="color: #1e40af; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">Açıklama</h3>
-          <p style="color: #334155; line-height: 1.6; white-space: pre-wrap;">${description}</p>
+          <p style="color: #334155; line-height: 1.6; white-space: pre-wrap;">${esc(description)}</p>
           ` : ''}
 
           <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid #e2e8f0; color: #94a3b8; font-size: 12px;">
-            Dosya: ${fileName}
+            Dosya: ${esc(fileName)}
           </div>
         </div>
       </div>

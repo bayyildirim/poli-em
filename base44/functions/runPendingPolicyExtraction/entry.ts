@@ -30,6 +30,11 @@ const MAX_CONCURRENT_EXTRACTIONS = 6;
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch(() => null);
+    const watcherToken = req.headers.get('x-watcher-token');
+    const expectedToken = Deno.env.get('AGENT_SECRET_TOKEN');
+    const isWatcher = !!(watcherToken && expectedToken && watcherToken === expectedToken);
+    if (!isWatcher && !user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     let body = {};
     try {
@@ -56,6 +61,14 @@ Deno.serve(async (req) => {
       : [body.data];
 
     const record = records[0];
+
+    if (!isWatcher && user.role !== 'admin' && record?.branch_id) {
+      const uBranch = user.branch_id || user.data?.branch_id;
+      const uExtra = user.extra_branch_ids || user.data?.extra_branch_ids || [];
+      if (record.branch_id !== uBranch && !uExtra.includes(record.branch_id)) {
+        return Response.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
 
     if (!record) {
       return Response.json({ skipped: true, reason: 'Record not found', record_id: recordId });

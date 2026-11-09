@@ -71,7 +71,7 @@ except ImportError as e:
 
 CONFIG = {
     "config_url": "https://pdf-pulse-track.base44.app/api/functions/getWatcherConfig",
-    "agent_token": "38017203856b478294cd6087b41e3f67",
+    "agent_token": "YONETICI_TOKENI",  # Yönetici hesabıyla Watcher kurulum sayfasındaki değeri buraya yapıştırın
 }
 
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdfV10"

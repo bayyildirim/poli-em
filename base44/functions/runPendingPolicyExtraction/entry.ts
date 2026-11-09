@@ -62,10 +62,12 @@ Deno.serve(async (req) => {
 
     const record = records[0];
 
-    if (!isWatcher && user.role !== 'admin' && record?.branch_id) {
+    if (!isWatcher && user.role !== 'admin') {
       const uBranch = user.branch_id || user.data?.branch_id;
       const uExtra = user.extra_branch_ids || user.data?.extra_branch_ids || [];
-      if (record.branch_id !== uBranch && !uExtra.includes(record.branch_id)) {
+      // branch_id boş kayıtlar da erişime kapalıdır (admin veya watcher tokenı gerekir).
+      const canAccessRecord = record?.branch_id && (record.branch_id === uBranch || uExtra.includes(record.branch_id));
+      if (!canAccessRecord) {
         return Response.json({ error: 'Forbidden' }, { status: 403 });
       }
     }

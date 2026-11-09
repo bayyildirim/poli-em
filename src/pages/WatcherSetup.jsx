@@ -62,9 +62,20 @@ export default function WatcherSetup() {
     return base44.functions.invoke('updateWatcherVersionIfChanged', { script_url: upload.file_url });
   };
 
+  const [agentToken, setAgentToken] = useState('');
+
   useEffect(() => {
     let mounted = true;
     base44.auth.me().then(u => { if (mounted) setIsAdmin(u?.role === 'admin'); }).catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
+  // Token istemci paketine gömülmez: yalnızca admin oturumunda sunucudan alınır.
+  useEffect(() => {
+    let mounted = true;
+    base44.functions.invoke('getWatcherConfig', {})
+      .then(res => { if (mounted && res.data?.agent_token) setAgentToken(res.data.agent_token); })
+      .catch(() => {});
     return () => { mounted = false; };
   }, []);
 
@@ -154,7 +165,7 @@ export default function WatcherSetup() {
 
   const configExample = `CONFIG = {
     "config_url": "https://pdf-pulse-track.base44.app/api/functions/getWatcherConfig",
-    "agent_token": "38017203856b478294cd6087b41e3f67",
+    "agent_token": "${agentToken || 'YONETICI_TOKENI'}",
 }
 # Script tokeni otomatik query param ve header ile gönderir
 PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
@@ -261,7 +272,11 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
                 <Key className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
                 <div>
                   <p className="font-medium text-foreground">agent_token</p>
-                  <p>agent_token değerini örnek configte göründüğü gibi aynen kullanın.</p>
+                  <p>
+                    {agentToken
+                      ? 'agent_token değerini aşağıdaki örnek configte göründüğü gibi aynen kullanın.'
+                      : 'agent_token gizli bir değerdir; yalnızca yönetici hesabıyla bu sayfada görünür. Bu değeri sistem yöneticinizden isteyin.'}
+                  </p>
                 </div>
               </div>
             </div>

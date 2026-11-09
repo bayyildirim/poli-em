@@ -5,9 +5,10 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const authUser = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!authUser) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    // Çağıran, ücretli YZ çağrısının parametrelerini belirlediği için yalnızca admin kullanabilir.
+    if (authUser.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
     const { file_url, companies, policyTypes, globalCategories } = await req.json();
-    
-    // Auth kontrolü yok - doğrudan InvokeLLM çağrısı yapıyoruz
+
     const result = await detectCompanyAndType(base44, file_url, companies, policyTypes, globalCategories);
     return Response.json(result);
   } catch (error) {

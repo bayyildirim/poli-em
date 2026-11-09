@@ -28,7 +28,9 @@ Deno.serve(async (req) => {
     const record = records[0];
     const uBranch = user.branch_id || user.data?.branch_id;
     const uExtra = user.extra_branch_ids || user.data?.extra_branch_ids || [];
-    if (user.role !== 'admin' && record.branch_id && record.branch_id !== uBranch && !uExtra.includes(record.branch_id)) {
+    // branch_id boş kayıtlar da erişime kapalıdır: admin olmayan kullanıcı yalnızca kendi şubesinin kaydını işler.
+    const canAccessRecord = record.branch_id && (record.branch_id === uBranch || uExtra.includes(record.branch_id));
+    if (user.role !== 'admin' && !canAccessRecord) {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
     const fileUrl = record.file_url;

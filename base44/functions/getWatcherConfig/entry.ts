@@ -30,21 +30,18 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'AGENT_SECRET_TOKEN missing' }, { status: 500 });
     }
 
-    if (!agentToken) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    const base44 = createClientFromRequest(req);
+    const isWatcher = !!(agentToken && agentToken.trim() === expectedToken.trim());
+
+    // Panelden gelen çağrı: token istemciye gömülmez, yalnızca admin oturumuna verilir.
+    let adminUser = null;
+    if (!isWatcher) {
+      adminUser = await base44.auth.me().catch(() => null);
+      if (adminUser?.role !== 'admin') {
+        console.error('getWatcherConfig unauthorized caller');
+        return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      }
     }
-
-    const normalizedAgentToken = agentToken.trim();
-    const normalizedExpectedToken = expectedToken.trim();
-
-    if (normalizedAgentToken !== normalizedExpectedToken) {
-      console.error('getWatcherConfig token mismatch');
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    // Token auth geçti, dummy request ile SDK client oluştur
-    const dummyReq = new Request(req.url, { headers: req.headers });
-    const base44 = createClientFromRequest(dummyReq);
     
     // asServiceRole ile istekleri yap - auth'e ihtiyaç yok
     const activeBranches = await withRetry(() => 
@@ -76,6 +73,8 @@ Deno.serve(async (req) => {
         folder_paths: b.folder_paths || []
       }))
     };
+
+    if (adminUser) config.agent_token = expectedToken;
 
     return Response.json(config);
   } catch (error) {

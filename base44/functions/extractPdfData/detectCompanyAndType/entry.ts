@@ -3,6 +3,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const authUser = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!authUser) return Response.json({ error: 'Unauthorized' }, { status: 401 });
     const { file_url, companies, policyTypes, globalCategories } = await req.json();
     
     // Auth kontrolü yok - doğrudan InvokeLLM çağrısı yapıyoruz

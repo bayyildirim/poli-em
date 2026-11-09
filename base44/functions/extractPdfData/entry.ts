@@ -1204,6 +1204,8 @@ const FN_VERSION = 'extractPdfData-v15-clean-descriptions';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
+  const authUser = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+  if (!authUser) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   let body = {};
   try { body = await req.json(); } catch (_) {}
   console.log(`[${FN_VERSION}] use_llm=${body?.use_llm === true}`);

@@ -14,17 +14,38 @@
     },
     "branch_id": {
       "type": "string",
-      "description": "Atand\u0131\u011f\u0131 \u015fube (operat\u00f6rler i\u00e7in)"
+      "description": "Atand\u0131\u011f\u0131 \u015fube (operat\u00f6rler i\u00e7in)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "branch_name": {
       "type": "string",
-      "description": "\u015eube ad\u0131 (denormalize)"
+      "description": "\u015eube ad\u0131 (denormalize)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "extra_branch_ids": {
       "type": "array",
       "description": "Ek olarak eri\u015febilece\u011fi/poli\u00e7e kesebilece\u011fi \u015fube ID'leri",
       "items": {
         "type": "string"
+      },
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
       }
     },
     "extra_branch_names": {
@@ -32,6 +53,13 @@
       "description": "Ek \u015fube adlar\u0131 (denormalize)",
       "items": {
         "type": "string"
+      },
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
       }
     },
     "notes": {

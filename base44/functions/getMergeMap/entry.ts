@@ -17,6 +17,9 @@ const normalize = (value) => String(value || '')
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
+  const authUser = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+  if (!authUser) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (authUser.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
   
   try {
     const allRecords = [];

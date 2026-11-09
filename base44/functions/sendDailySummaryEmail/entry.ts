@@ -3,6 +3,9 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const authUser = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!authUser) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (authUser.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
 
     // Email adresini ayarlardan oku
     const settings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'policy_notification_email' });

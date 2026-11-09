@@ -111,5 +111,80 @@
   },
   "required": [
     "branch_id"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.branch_name": "MERKEZ"
+          }
+        },
+        {
+          "data.branch_id": "{{user.data.branch_id}}"
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.branch_name": "MERKEZ"
+          }
+        },
+        {
+          "data.branch_id": "{{user.data.branch_id}}"
+        },
+        {
+          "data.branch_id": {
+            "$in": "{{user.data.extra_branch_ids}}"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.branch_name": "MERKEZ"
+          }
+        },
+        {
+          "data.branch_id": "{{user.data.branch_id}}"
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.branch_name": "MERKEZ"
+          }
+        },
+        {
+          "data.branch_id": "{{user.data.branch_id}}"
+        }
+      ]
+    }
+  }
 }

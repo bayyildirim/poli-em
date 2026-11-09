@@ -26,6 +26,11 @@ Deno.serve(async (req) => {
     }
 
     const record = records[0];
+    const uBranch = user.branch_id || user.data?.branch_id;
+    const uExtra = user.extra_branch_ids || user.data?.extra_branch_ids || [];
+    if (user.role !== 'admin' && record.branch_id && record.branch_id !== uBranch && !uExtra.includes(record.branch_id)) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
     const fileUrl = record.file_url;
 
     if (!fileUrl) {

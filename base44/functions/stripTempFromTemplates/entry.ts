@@ -22,6 +22,8 @@ async function retry(fn, maxRetries = 5, initialDelay = 1000) {
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
+  const authUser = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+  if (!authUser) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     let updatedTemplates = 0;
     let updatedRecords = 0;

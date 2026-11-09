@@ -5,6 +5,9 @@ const isTemporaryExtractionError = (message = '') => /rate limit|too many reques
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const authUser = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!authUser) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (authUser.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
     
     const failedRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'failed' }, null, 50);
     const pendingRecords = await base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'pending' }, null, 10);

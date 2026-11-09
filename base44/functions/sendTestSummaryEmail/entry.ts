@@ -1,5 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
+// PDF'den çıkarılan / YZ tarafından üretilen değerler mail HTML'ine yazılmadan
+// önce kaçırılır (HTML enjeksiyonu koruması).
+const esc = (value) => String(value ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -117,11 +126,11 @@ SADECE dikkat edilmesi gereken durumları yaz. Her madde için hangi şube ve po
 
         const itemsHtml = items.map(item => `
           <tr>
-            <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px; font-weight: 600;">${item.sube || '-'}</td>
-            <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px;">${item.police_bilgi || '-'}</td>
-            <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px;">${item.uyari || '-'}</td>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px; font-weight: 600;">${esc(item.sube || '-')}</td>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px;">${esc(item.police_bilgi || '-')}</td>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px;">${esc(item.uyari || '-')}</td>
             <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px; text-align: center;">
-              <span style="color: ${onemColors[item.onem] || '#64748b'}; font-weight: 600;">${onemLabels[item.onem] || item.onem}</span>
+              <span style="color: ${onemColors[item.onem] || '#64748b'}; font-weight: 600;">${esc(onemLabels[item.onem] || item.onem)}</span>
             </td>
           </tr>
         `).join('');
@@ -130,7 +139,7 @@ SADECE dikkat edilmesi gereken durumları yaz. Her madde için hangi şube ve po
           <div style="margin-bottom: 24px; border: 2px solid #fbbf24; border-radius: 8px; overflow: hidden;">
             <div style="background: #fffbeb; padding: 14px 20px; border-bottom: 1px solid #fbbf24;">
               <h3 style="margin: 0; color: #92400e; font-size: 16px;">🔍 Dikkat Edilmesi Gerekenler</h3>
-              ${genelOzet ? `<p style="margin: 6px 0 0 0; color: #78716c; font-size: 13px;">${genelOzet}</p>` : ''}
+              ${genelOzet ? `<p style="margin: 6px 0 0 0; color: #78716c; font-size: 13px;">${esc(genelOzet)}</p>` : ''}
             </div>
             ${items.length > 0 ? `
             <table style="width: 100%; border-collapse: collapse;">
@@ -191,13 +200,13 @@ SADECE dikkat edilmesi gereken durumları yaz. Her madde için hangi şube ve po
           const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
           const displayVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
           if (displayVal.trim()) {
-            detailRows.push(`<tr><td style="color: #64748b; padding: 3px 0; width: 140px; vertical-align: top; font-size: 11px;">${label}:</td><td style="padding: 3px 0; font-size: 11px;">${displayVal}</td></tr>`);
+            detailRows.push(`<tr><td style="color: #64748b; padding: 3px 0; width: 140px; vertical-align: top; font-size: 11px;">${esc(label)}:</td><td style="padding: 3px 0; font-size: 11px;">${esc(displayVal)}</td></tr>`);
           }
         }
 
         return `
           <div style="margin-bottom: 12px; padding: 12px; background: white; border-radius: 6px; border: 1px solid #e2e8f0;">
-            <h5 style="margin: 0 0 6px 0; color: #334155; font-size: 13px; font-weight: 600;">${item.row.company} — ${item.row.type}</h5>
+            <h5 style="margin: 0 0 6px 0; color: #334155; font-size: 13px; font-weight: 600;">${esc(item.row.company)} — ${esc(item.row.type)}</h5>
             <table style="width: 100%;">${detailRows.join('')}</table>
           </div>
         `;
@@ -206,7 +215,7 @@ SADECE dikkat edilmesi gereken durumları yaz. Her madde için hangi şube ve po
       return `
         <div style="margin-bottom: 24px;">
           <div style="background: #1e40af; color: white; padding: 10px 16px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-size: 15px; font-weight: 700;">📍 ${branch}</span>
+            <span style="font-size: 15px; font-weight: 700;">📍 ${esc(branch)}</span>
             <span style="font-size: 13px; opacity: 0.9;">${items.length} poliçe · ${formattedBranchPrim} ₺</span>
           </div>
           <div style="background: #f1f5f9; padding: 12px; border-radius: 0 0 8px 8px; border: 1px solid #e2e8f0; border-top: none;">

@@ -16,6 +16,41 @@ const withRateLimitRetry = async (operation, maxAttempts = 5) => {
   throw lastError;
 };
 
+// --- SSRF KORUMASI ---
+// Kayıttaki dosya adresi kullanıcı kontrolünde olabildiği için sunucu yalnızca
+// herkese açık https adreslerine istek atar; iç ağ / loopback / metadata adresleri reddedilir.
+const BLOCKED_HOST_SUFFIXES = ['.local', '.localhost', '.internal', '.intranet', '.corp', '.home.arpa'];
+
+const isPrivateIpv4 = (host) => {
+  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  return a >= 224;
+};
+
+const assertPublicHttpsUrl = (raw) => {
+  let url;
+  try {
+    url = new URL(String(raw || '').trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  if (url.username || url.password) return null;
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || !host.includes('.')) return null;
+  if (host === 'localhost' || BLOCKED_HOST_SUFFIXES.some(s => host.endsWith(s))) return null;
+  if (host.includes(':')) return null;
+  if (isPrivateIpv4(host)) return null;
+  return url.href;
+};
+
 // --- PDF METİN ÇIKARIMI (KREDİ TASARRUFU) ---
 const MIN_USABLE_TEXT_LENGTH = 800;
 const MAX_TEXT_CHARS = 15000;
@@ -41,10 +76,12 @@ function scorePage(text) {
 // Yeni yüklenen dosyaların genel adresi birkaç saniye ulaşılamaz olabilir;
 // bu yüzden PDF indirme birkaç kez denenir.
 async function fetchPdfBuffer(fileUrl) {
+  const safeUrl = assertPublicHttpsUrl(fileUrl);
+  if (!safeUrl) throw new Error('Geçersiz dosya adresi');
   let lastError = null;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const res = await fetch(fileUrl);
+      const res = await fetch(safeUrl);
       if (res.ok) return new Uint8Array(await res.arrayBuffer());
       lastError = new Error(`HTTP ${res.status}`);
     } catch (error) {
@@ -1235,10 +1272,11 @@ Deno.serve(async (req) => {
     }
 
     // SSRF koruması: dosya adresi çağırandan değil, kaydın kendisinden alınır
-    file_url = record.file_url || file_url;
-    if (!/^https:\/\/[^\s]+$/i.test(String(file_url || ''))) {
+    const safeFileUrl = assertPublicHttpsUrl(record.file_url || file_url);
+    if (!safeFileUrl) {
       return Response.json({ error: 'Geçersiz dosya adresi' }, { status: 400 });
     }
+    file_url = safeFileUrl;
 
     await base44.asServiceRole.entities.PolicyRecord.update(record_id, { extraction_status: 'processing' });
 

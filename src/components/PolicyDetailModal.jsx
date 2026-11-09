@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import { formatSpecialContent } from '@/components/shared/SpecialFieldContent.jsx';
+import { safeHttpUrl } from '@/lib/safeUrl';
 import AiInsightsPanel from '@/components/AiInsightsPanel';
 import { parseTurkishNumber } from '@/lib/utils';
 
@@ -126,7 +127,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     }
   };
 
-  const pdfUrl = record?.template_file_url || record?.file_url || '';
+  // Kayıttan gelen adres yalnızca http(s) ise kullanılır (javascript:/data: reddedilir)
+  const pdfUrl = safeHttpUrl(record?.template_file_url || record?.file_url || '');
   const isMobile = typeof window !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   
   // PDF.js hosted viewer — #search= hash parametresiyle vurgulama (highlight) destekler.
@@ -1096,7 +1098,7 @@ Sadece JSON döndür.`,
     }
   };
 
-  const showPdf = Boolean(record?.template_file_url || record?.file_url);
+  const showPdf = Boolean(pdfUrl);
 
   const handleCreateType = async () => {
     const finalTypeName = selectedTypeName === 'new' ? newTypeName.trim() : selectedTypeName;

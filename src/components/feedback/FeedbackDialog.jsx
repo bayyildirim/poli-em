@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ImagePlus, X, Loader2, Bug, Camera } from 'lucide-react';
 import { toast } from 'sonner';
+import { safeHttpUrl } from '@/lib/safeUrl';
 
 const TYPE_OPTIONS = [
   { value: 'hata', label: 'Hata / Sorun' },
@@ -46,7 +47,7 @@ export default function FeedbackDialog({ open, onClose, user, capturedBlob, onCo
     setUploading(true);
     try {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      setScreenshotUrl(file_url);
+      setScreenshotUrl(safeHttpUrl(file_url));
     } catch {
       toast.error('Görsel yüklenemedi');
     }

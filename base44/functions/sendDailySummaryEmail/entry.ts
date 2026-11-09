@@ -1,5 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
+// PDF'den çıkarılan / kullanıcı düzenlemesinden gelen değerler mail HTML'ine
+// yazılmadan önce kaçırılır (HTML enjeksiyonu koruması).
+const esc = (value) => String(value ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -136,13 +145,13 @@ Deno.serve(async (req) => {
           const label = knownLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
           const displayVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
           if (displayVal.trim()) {
-            detailRows.push(`<tr><td style="color: #64748b; padding: 3px 0; width: 140px; vertical-align: top; font-size: 11px;">${label}:</td><td style="padding: 3px 0; font-size: 11px;">${displayVal}</td></tr>`);
+            detailRows.push(`<tr><td style="color: #64748b; padding: 3px 0; width: 140px; vertical-align: top; font-size: 11px;">${esc(label)}:</td><td style="padding: 3px 0; font-size: 11px;">${esc(displayVal)}</td></tr>`);
           }
         }
 
         return `
           <div style="margin-bottom: 12px; padding: 12px; background: white; border-radius: 6px; border: 1px solid #e2e8f0;">
-            <h5 style="margin: 0 0 6px 0; color: #334155; font-size: 13px; font-weight: 600;">${item.row.company} — ${item.row.type}</h5>
+            <h5 style="margin: 0 0 6px 0; color: #334155; font-size: 13px; font-weight: 600;">${esc(item.row.company)} — ${esc(item.row.type)}</h5>
             <table style="width: 100%;">${detailRows.join('')}</table>
           </div>
         `;
@@ -151,7 +160,7 @@ Deno.serve(async (req) => {
       return `
         <div style="margin-bottom: 24px;">
           <div style="background: #1e40af; color: white; padding: 10px 16px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-size: 15px; font-weight: 700;">📍 ${branch}</span>
+            <span style="font-size: 15px; font-weight: 700;">📍 ${esc(branch)}</span>
             <span style="font-size: 13px; opacity: 0.9;">${items.length} poliçe · ${formattedBranchPrim} ₺</span>
           </div>
           <div style="background: #f1f5f9; padding: 12px; border-radius: 0 0 8px 8px; border: 1px solid #e2e8f0; border-top: none;">
@@ -193,7 +202,7 @@ Deno.serve(async (req) => {
           ${skippedItems.length > 0 ? `
           <div style="margin-top: 16px; padding: 12px; background: #fef3c7; border-radius: 8px; font-size: 12px; color: #92400e;">
             <strong>Hariç tutulan ${skippedItems.length} kayıt:</strong> 
-            ${skippedItems.map(s => `${s.record.company_name || '-'} (${s.reason})`).join(', ')}
+            ${skippedItems.map(s => `${esc(s.record.company_name || '-')} (${esc(s.reason)})`).join(', ')}
           </div>
           ` : ''}
 

@@ -49,8 +49,43 @@ async function fetchPolicyDateRate(currency, rawDate) {
   return { rate: json.rates.TRY, date: json.date, requested_date: pastDate || date || today, source: pastDate ? 'historical' : 'latest' };
 }
 
+const BLOCKED_HOST_SUFFIXES = ['.local', '.localhost', '.internal', '.intranet', '.corp', '.home.arpa'];
+
+const isPrivateIpv4 = (host) => {
+  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  return a >= 224;
+};
+
+// Kayıttaki dosya adresi kullanıcı kontrolünde olabilir; iç ağ adreslerine istek atılmaz (SSRF).
+const assertPublicFileUrl = (raw) => {
+  let url;
+  try {
+    url = new URL(String(raw || '').trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  if (url.username || url.password) return null;
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || !host.includes('.')) return null;
+  if (host === 'localhost' || BLOCKED_HOST_SUFFIXES.some(s => host.endsWith(s))) return null;
+  if (host.includes(':')) return null;
+  if (isPrivateIpv4(host)) return null;
+  return url.href;
+};
+
 async function extractTextFromUrl(url) {
-  const res = await fetch(url);
+  const safeUrl = assertPublicFileUrl(url);
+  if (!safeUrl) return null;
+  const res = await fetch(safeUrl);
   if (!res.ok) return null;
   const buffer = new Uint8Array(await res.arrayBuffer());
   const { extractText } = await import('npm:unpdf@0.12.1');

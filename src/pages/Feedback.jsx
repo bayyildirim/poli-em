@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { MessageSquare, Loader2, Trash2, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
+import { safeHttpUrl } from '@/lib/safeUrl';
 
 const TYPE_LABEL = { hata: 'Hata', eksik: 'Eksik', oneri: 'Öneri', diger: 'Diğer' };
 const TYPE_COLOR = { hata: 'bg-red-100 text-red-700', eksik: 'bg-amber-100 text-amber-700', oneri: 'bg-blue-100 text-blue-700', diger: 'bg-muted/40 text-slate-600' };
@@ -91,6 +92,7 @@ export default function Feedback() {
   function FeedbackCard({ item, isAdmin, onStatus, onNote, onDelete }) {
     const [note, setNote] = useState(item.admin_note || '');
     const fmt = (s) => s ? new Date(s).toLocaleString('tr-TR') : '';
+    const screenshotUrl = safeHttpUrl(item.screenshot_url);
 
     return (
       <Card className="border border-border/60 bg-card">
@@ -106,9 +108,9 @@ export default function Feedback() {
           {item.title && <h3 className="font-semibold text-foreground">{item.title}</h3>}
           <p className="text-sm text-foreground whitespace-pre-wrap">{item.description}</p>
 
-          {item.screenshot_url && (
-            <a href={item.screenshot_url} target="_blank" rel="noopener noreferrer" className="inline-block">
-              <img src={item.screenshot_url} alt="ekran görüntüsü" className="max-h-48 rounded-md border hover:opacity-90" />
+          {screenshotUrl && (
+            <a href={screenshotUrl} target="_blank" rel="noopener noreferrer" className="inline-block">
+              <img src={screenshotUrl} alt="ekran görüntüsü" className="max-h-48 rounded-md border hover:opacity-90" />
             </a>
           )}
 

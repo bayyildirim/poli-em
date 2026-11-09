@@ -4,9 +4,11 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     const { company_id, document_title, expected_doc_type } = await req.json();
-    
-    const user = await base44.auth.me();
+
+    const user = await base44.auth.me().catch((e) => (e?.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    // Şablonlar (ve içlerindeki çıkarılmış veriler) yalnızca adminlere açıktır.
+    if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
 
     const result = await checkTemplateMatch(base44, company_id, document_title, expected_doc_type);
     return Response.json(result);

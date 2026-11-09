@@ -49,15 +49,10 @@ const deriveFromValue = (value, templateNumber) => {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    let body = {};
 
-    try {
-      body = await req.json();
-    } catch (_) {}
-
-    const user = await base44.auth.me();
-
-    if (user?.role !== 'admin' && body?.internal_secret !== Deno.env.get('AGENT_SECRET_TOKEN')) {
+    const authUser = await base44.auth.me().catch((e) => (e?.status === 401 ? null : Promise.reject(e)));
+    if (!authUser) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (authUser.role !== 'admin') {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
@@ -86,13 +81,6 @@ Deno.serve(async (req) => {
     }
 
     const remaining = Math.max(remainingTemplates.length - updated, 0);
-
-    if (remaining > 0) {
-      await withRetry(() => base44.asServiceRole.functions.invoke('backfillTemplateDocumentTypes', {
-        internal_secret: Deno.env.get('AGENT_SECRET_TOKEN'),
-        override: 'test'
-      }), 2);
-    }
 
     return Response.json({ success: true, updated, remaining, completed: remaining === 0 });
   } catch (error) {

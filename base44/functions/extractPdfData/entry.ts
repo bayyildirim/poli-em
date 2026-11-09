@@ -123,6 +123,27 @@ const decodeHtmlEntities = (str) => String(str)
 
 const isEmptyVal = (v) => v === undefined || v === null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
 
+// Mükerrer tespiti: aynı poliçe no'ya sahip iki belge ancak AYNI belge türünde
+// (Poliçe/Poliçe veya Zeyil/Zeyil) ve AYNI zeyil numarasında mükerrerdir.
+// Zeyil numarası belgede yazmıyorsa (boş) eşleşme yapılmaz; aksi halde bir poliçe
+// ile bir zeyil aynı kayıt sanılıyordu.
+const normZeyilKey = (zeyilNo, documentType) => {
+  const digits = String(zeyilNo ?? '').replace(/[^0-9]/g, '').replace(/^0+/, '');
+  if (documentType === 'Poliçe') return '0';
+  return digits || '';
+};
+
+const findConflictRecord = (records, recordId, documentType, zeyilNo) => {
+  const key = normZeyilKey(zeyilNo, documentType);
+  if (!key) return null;
+  return (records || []).find(r => {
+    if (r.id === recordId) return false;
+    if (r.extraction_status === 'duplicate' || r.extraction_status === 'failed') return false;
+    if ((r.document_type || null) !== (documentType || null)) return false;
+    return normZeyilKey(r.extracted_data?.zeyil_no, r.document_type) === key;
+  }) || null;
+};
+
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const _cache = { companies: null, policyTypes: null, companiesAt: 0, policyTypesAt: 0 };
 
@@ -1553,29 +1574,18 @@ Deno.serve(async (req) => {
     const policeNo = String(policeNoRaw).replace(/\s/g, '').trim();
     const zeyilNoRaw = extractedData.zeyil_no ?? '';
     const zeyilNo = String(zeyilNoRaw).replace(/\s/g, '').trim();
-    let isDuplicate = false;
+    let sameNoRecords = [];
     if (policeNo) {
-      const sameNoRecords = await withRateLimitRetry(() =>
+      sameNoRecords = await withRateLimitRetry(() =>
         base44.asServiceRole.entities.PolicyRecord.filter({ 'extracted_data.police_no': policeNo }, null, 50)
-      ).catch(() => []);
-      const conflict = (sameNoRecords || []).find(r => {
-        if (r.id === record_id) return false;
-        if (r.extraction_status === 'duplicate' || r.extraction_status === 'failed') return false;
-        const rZeyil = String(r.extracted_data?.zeyil_no ?? '').replace(/\s/g, '').trim();
-        return rZeyil === zeyilNo;
-      });
-      if (conflict) isDuplicate = true;
+      ).catch(() => []) || [];
     }
+    const conflictRecord = policeNo
+      ? findConflictRecord(sameNoRecords, record_id, zeyilResult.document_type, zeyilNo)
+      : null;
+    const isDuplicate = !!conflictRecord;
 
     if (isDuplicate) {
-      const conflictRecord = (await withRateLimitRetry(() =>
-        base44.asServiceRole.entities.PolicyRecord.filter({ 'extracted_data.police_no': policeNo }, null, 50)
-      ).catch(() => []) || []).find(r => {
-        if (r.id === record_id) return false;
-        if (r.extraction_status === 'duplicate' || r.extraction_status === 'failed') return false;
-        const rZeyil = String(r.extracted_data?.zeyil_no ?? '').replace(/\s/g, '').trim();
-        return rZeyil === zeyilNo;
-      });
       // Aynı şube + aynı klasör + aynı dosya adıyla 2 kez yüklenmişse (watcher çift gönderimi) mükerrer kopyayı doğrudan sil
       if (
         conflictRecord &&

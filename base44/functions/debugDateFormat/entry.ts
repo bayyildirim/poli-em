@@ -7,6 +7,10 @@ Deno.serve(async (req) => {
   if (!user) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
+  // Service-role okuması RLS'i atladığı için yalnızca adminlere açıktır.
+  if (user.role !== 'admin') {
+    return Response.json({ error: 'Forbidden' }, { status: 403 });
+  }
 
   try {
     const records = await base44.asServiceRole.entities.PolicyRecord.list('-created_date', 1);

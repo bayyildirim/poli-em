@@ -51,6 +51,50 @@ const assertPublicHttpsUrl = (raw) => {
   return url.href;
 };
 
+// --- SSRF: DNS ÇÖZÜMLEMESİ ---
+// Metin kontrolü tek başına yetmez: kullanıcı kendi alan adını iç ağa yönlendirebilir.
+// Bu yüzden adres, istek atılmadan ÖNCE gerçekten çözümlenir ve dönen tüm IP'ler denetlenir.
+const isPrivateIp = (ip) => {
+  const v = String(ip || '').trim().toLowerCase();
+  if (!v) return true;
+  if (!v.includes(':')) return isPrivateIpv4(v);
+  if (v === '::1' || v === '::') return true;
+  if (v.startsWith('fe80') || v.startsWith('fc') || v.startsWith('fd')) return true; // link-local + unique local
+  if (v.startsWith('::ffff:')) return isPrivateIpv4(v.slice(7));
+  return false;
+};
+
+const resolveHostIps = async (host) => {
+  try {
+    if (typeof Deno !== 'undefined' && typeof Deno.resolveDns === 'function') {
+      const [a, aaaa] = await Promise.all([
+        Deno.resolveDns(host, 'A').catch(() => []),
+        Deno.resolveDns(host, 'AAAA').catch(() => [])
+      ]);
+      const all = [...a, ...aaaa].map(String);
+      if (all.length > 0) return all;
+    }
+  } catch (_) {}
+  // Çözümleyici yedeği (DNS-over-HTTPS)
+  const ips = [];
+  for (const type of ['A', 'AAAA']) {
+    const res = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(host)}&type=${type}`);
+    if (!res.ok) continue;
+    const json = await res.json().catch(() => null);
+    for (const answer of json?.Answer || []) {
+      if (answer?.type === 1 || answer?.type === 28) ips.push(String(answer.data));
+    }
+  }
+  return ips;
+};
+
+const assertResolvedPublicHost = async (safeUrl) => {
+  const host = new URL(safeUrl).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const ips = await resolveHostIps(host);
+  if (ips.length === 0) throw new Error('Adres çözümlenemedi');
+  if (ips.some(isPrivateIp)) throw new Error('Geçersiz dosya adresi');
+};
+
 // --- PDF METİN ÇIKARIMI (KREDİ TASARRUFU) ---
 const MIN_USABLE_TEXT_LENGTH = 800;
 const MAX_TEXT_CHARS = 15000;
@@ -78,6 +122,7 @@ function scorePage(text) {
 async function fetchPdfBuffer(fileUrl) {
   const safeUrl = assertPublicHttpsUrl(fileUrl);
   if (!safeUrl) throw new Error('Geçersiz dosya adresi');
+  await assertResolvedPublicHost(safeUrl);
   let lastError = null;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {

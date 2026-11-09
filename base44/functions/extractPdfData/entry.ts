@@ -1310,11 +1310,14 @@ Deno.serve(async (req) => {
     // Yetki: kullanıcı yalnızca kendi şubesinin (veya MERKEZ/admin'in) kaydını işleyebilir
     const authBranch = authUser.branch_id || authUser.data?.branch_id;
     const authExtra = authUser.extra_branch_ids || authUser.data?.extra_branch_ids || [];
+    // Şubesi atanmamış kayıtlar yalnızca admin tarafından işlenebilir.
     const canAccessRecord = authUser.role === 'admin' ||
-      !record.branch_id || record.branch_id === authBranch || authExtra.includes(record.branch_id);
+      (!!record.branch_id && (record.branch_id === authBranch || authExtra.includes(record.branch_id)));
     if (!canAccessRecord) {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
+    // YZ'ye gönderilecek özel talimat istemciden değil, yalnızca kayıttan (veya admin'den) alınır.
+    if (authUser.role !== 'admin') ai_prompt = null;
 
     // SSRF koruması: dosya adresi çağırandan değil, kaydın kendisinden alınır
     const safeFileUrl = assertPublicHttpsUrl(record.file_url || file_url);

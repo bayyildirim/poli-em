@@ -14,6 +14,14 @@ Deno.serve(async (req) => {
     const record = await base44.entities.PolicyRecord.filter({ id: record_id }, null, 1).then(r => r?.[0]).catch(() => null);
     if (!record) return Response.json({ error: 'Record not found' }, { status: 404 });
 
+    // Yetki: kullanıcı yalnızca kendi şubesinin (veya MERKEZ/admin'in) kaydını işleyebilir
+    const authBranch = authUser.branch_id || authUser.data?.branch_id;
+    const authExtra = authUser.extra_branch_ids || authUser.data?.extra_branch_ids || [];
+    const canAccess = authUser.role === 'admin' ||
+      (record.branch_name || '').toUpperCase() === 'MERKEZ' ||
+      (!!record.branch_id && (record.branch_id === authBranch || authExtra.includes(record.branch_id)));
+    if (!canAccess) return Response.json({ error: 'Forbidden' }, { status: 403 });
+
     const extractedData = record.extracted_data || {};
     const rawZeyil = String(extractedData.police_zeyil_adi || record.document_type || '').trim();
     const rawNorm = rawZeyil.toLocaleLowerCase('tr-TR');

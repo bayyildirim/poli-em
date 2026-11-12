@@ -82,8 +82,8 @@ Deno.serve(async (req) => {
         // 403/yetki ya da geçici hata: kaydı "failed" yapma, "pending"e geri al ki
         // tekrar denensin (kayıt kaybolmasın).
         const msg = String(e?.message || '').toLowerCase();
-        const isAuthOrTransient = e?.status === 403 || e?.status === 429 || e?.status === 502 ||
-          msg.includes('403') || msg.includes('rate limit') || msg.includes('429') || msg.includes('502');
+        const isAuthOrTransient = e?.status === 403 || e?.status === 429 || e?.status === 500 || e?.status === 502 || e?.status === 503 || e?.status === 504 ||
+          msg.includes('403') || msg.includes('rate limit') || msg.includes('429') || msg.includes('500') || msg.includes('502') || msg.includes('503') || msg.includes('504') || msg.includes('timeout');
         await base44.asServiceRole.entities.PolicyRecord.update(record.id, {
           extraction_status: isAuthOrTransient ? 'pending' : 'failed',
           extraction_error: isAuthOrTransient ? null : e.message

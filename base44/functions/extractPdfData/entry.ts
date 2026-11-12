@@ -464,7 +464,10 @@ function findPrimInText(text) {
     new RegExp('SIGORTA\\s*PRIMI\\s*:?[^0-9\\-]{0,20}' + amount),
     new RegExp('PRIM\\s*TUTARI\\s*:?[^0-9\\-]{0,20}' + amount),
     new RegExp('SIGORTA\\s*UCRETI[^0-9\\-]{0,20}' + amount),
-    new RegExp('ODEME\\s*PLANI[\\s\\S]{0,120}?PESIN(?:AT)?[ \\t]+\\d{2}[./-]\\d{2}[./-]\\d{4}[ \\t]+' + amount),
+    new RegExp('GROSS\\s*PREMIUM(?:\\s*\\([A-Z]{3}\\))?[ \\t:]*' + amount),
+    new RegExp('TARIFE[^\\n]{0,45}?\\bPRIM[ \\t]*:[ \\t]*' + amount),
+    new RegExp('(?:^|\\n)[ \\t]*PRIM[ \\t]*:[ \\t]*' + amount + '[ \\t]*(?:TL|TRY|EUR|USD|GBP)\\b'),
+    new RegExp('ODEME\\s*PLANI[\\s\\S]{0,120}?PESIN(?:AT)?[ \\t]+\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}[ \\t]+' + amount),
     new RegExp('ODEME\\s*TIPI[ \\t]+ODEME\\s*PLANI[ \\t]+TOPLAM\\s*PRIM(?:\\s*\\((?:TL|TRY)\\))?[\\s\\S]{0,80}?' + amount),
     new RegExp('TOPLAM\\s*NET\\s*PRIM[ \\t:]*' + amount),
   ]) {
@@ -474,12 +477,11 @@ function findPrimInText(text) {
       if (v != null) return v;
     }
   }
-  // Taksit tablosu olup toplam satırı yazmayan belgeler (örn: Neova Bilgilendirme Metni):
-  // "Peşinat <tarih> <tutar>" ve "N. Taksit <tarih> <tutar>" satırlarının toplamını al.
+  // Taksit tablosu olup toplam satırı yazmayan belgeler (örn: Neova Bilgilendirme Metni — tek çekim Peşinat dahil):
   const taksitBlock = up.match(/TAKSITLER[ \t]+ODEME[ \t]+TARIHI[ \t]+ODEME[ \t]+MIKTARI[\s\S]{0,600}/);
   if (taksitBlock) {
     const rows = [...taksitBlock[0].matchAll(/(?:PESINAT|\d+\.[ \t]*TAKSIT)[ \t]+\d{1,2}[./-]\d{1,2}[./-]\d{4}[ \t]+(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2}))/g)];
-    if (rows.length >= 2) {
+    if (rows.length >= 1) {
       const sum = rows.reduce((acc, m) => acc + (parseAmountSmart(m[1]) || 0), 0);
       if (sum > 0) return Math.round(sum * 100) / 100;
     }
@@ -545,8 +547,8 @@ const TYPE_ALIASES = {
   TRF: 'TRAFIK', TRAFIK: 'TRAFIK', KASKO: 'KASKO', KSK: 'KASKO', DASK: 'DASK', KONUT: 'KONUT',
   ESYA: 'KONUT', MUHTEVIYAT: 'KONUT',
   YESILKART: 'YESILK', YESILK: 'YESILK',
-  ISY: 'ISYERI', ISYERI: 'ISYERI', FK: 'FK', FERDI: 'FK', ZKFK: 'FK', IMM: 'IMM', HAYAT: 'HAYAT',
-  NAKLIYAT: 'NAKLIYAT', TARSIM: 'TARSIM', OSS: 'OSS', YSS: 'YSAGLIK',
+  ISY: 'ISYERI', ISYERI: 'ISYERI', FK: 'FK', ZKFK: 'FK', IMM: 'IMM', HAYAT: 'HAYAT',
+  NAKLIYAT: 'NAKLIYAT', NAKLIYE: 'NAKLIYAT', TARSIM: 'TARSIM', OSS: 'OSS', TSS: 'TSAGLIK', YSS: 'YSAGLIK',
   SORUMLULUK: 'SORUMLULUK', SEYAHAT: 'SSAGLIK', SYHT: 'SSAGLIK',
 };
 
@@ -559,6 +561,7 @@ const KEYWORD_TYPE_RULES = [
   { require: /ZORUNLU\s*DEPREM/, typeNames: ['DASK'] },
   { require: /IHTIYARI\s*MALI\s*SORUMLULUK/, typeNames: ['İMM'] },
   { require: /FERDI\s*KAZA|\bZKFK\b/, typeNames: ['FK'] },
+  { require: /MARINE\s*CARGO|\bEMTEA\b|\bEMTIA\b/, typeNames: ['NAKLİYAT'] },
   { require: /TIBBI\s*KOTU\s*UYGULAMA|TEHLIKELI\s*MADDE|MESLEKI\s*SORUMLULUK|UCUNCU\s*SAHIS\s*MALI\s*SORUMLULUK/, typeNames: ['SORUMLULUK'] },
   { require: /KARAYOLLARI\s*MOTORLU\s*ARACLAR\s*ZORUNLU\s*MALI\s*SORUMLULUK|ZORUNLU\s*MALI\s*SORUMLULUK\s*SIGORTASI\s*ARAC/, typeNames: ['TRAFİK'] },
 ];
@@ -575,15 +578,29 @@ function matchTypeByKeyword(text, policyTypes) {
 
 function matchCompanyByName(fileName, companies) {
   const f = foldTr(fileName);
-  const named = (companies || []).filter(c => c.name);
-  const full = named.find(c => f.includes(foldTr(c.name)));
+  const fileTokens = f.split(/[^A-Z0-9]+/).filter(Boolean);
+  const named = (companies || []).filter(c => c.name).slice()
+    .sort((a, b) => foldTr(b.name).length - foldTr(a.name).length);
+  const full = named.find(c => {
+    const cn = foldTr(c.name).replace(/\bA\.?\s*S\.?$/i, '').trim();
+    return cn.length >= 4 && new RegExp(`(?<![A-Z0-9])${cn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Z0-9])`).test(f);
+  });
   if (full) return full;
-  for (const c of named) {
-    const first = foldTr(c.name).split(/[^A-Z0-9]+/)[0] || '';
-    if (first.length >= 3 && f.includes(first)) return c;
+  // Tam kelime (token) eşleşmesi — sondan başa tara ki sigortalı adındaki kelimeler ("KANAT"→"ANA" vb.) karışmasın
+  const byFirstLen = named.slice().sort((a, b) => {
+    const fa = foldTr(a.name).split(/[^A-Z0-9]+/)[0] || '';
+    const fb = foldTr(b.name).split(/[^A-Z0-9]+/)[0] || '';
+    return fb.length - fa.length;
+  });
+  for (let i = fileTokens.length - 1; i >= 0; i--) {
+    const tok = fileTokens[i];
+    if (tok.length < 3) continue;
+    const exact = byFirstLen.find(c => (foldTr(c.name).split(/[^A-Z0-9]+/)[0] || '') === tok);
+    if (exact) return exact;
   }
-  const tokens = f.split(/[^A-Z0-9]+/).filter(t => /^[A-Z]{2,}$/.test(t) && !TYPE_ALIASES[t]);
-  for (const tok of tokens) {
+  const shortTokens = fileTokens.filter(t => /^[A-Z]{2,}$/.test(t) && !TYPE_ALIASES[t]);
+  for (let i = shortTokens.length - 1; i >= 0; i--) {
+    const tok = shortTokens[i];
     const hits = named.filter(c => (foldTr(c.name).split(/[^A-Z0-9]+/)[0] || '').startsWith(tok));
     if (hits.length === 1) return hits[0];
   }
@@ -591,9 +608,9 @@ function matchCompanyByName(fileName, companies) {
 }
 
 function matchCompanyInText(text, companies) {
-  // "ÖNCEKİ POLİÇE ŞİRKET ADI : ANKARA..." ifadeleri önceki sigortacıyı gösterir;
+  // "ÖNCEKİ POLİÇE ŞİRKET ADI : ANKARA..." / "ÖNCEKİ ŞİRK.NO : 096 KORU..." ifadeleri önceki sigortacıyı gösterir;
   // mevcut poliçenin şirketi olarak seçilmemesi için şirket aramasından çıkarılır.
-  const fullUp = foldTr(text).replace(/(?:ONCEKI|ESKI)\s+POLICE\s+SIRKET[^\n]*/g, '');
+  const fullUp = foldTr(text).replace(/(?:ONCEKI|ESKI|\bO\.)\s*(?:POLICE\s+)?SIRK[^\n]*/g, '');
   const up = fullUp.slice(0, 12000);
   const label = up.match(/(?<!ONCEKI\s+POLICE\s+)SIGORTA(?:CI(?:NIN)?|\s*SIRKETI(?:NIN)?)\s*(?:UNVANI|UNVAN|ADI)?\s*:?\s*([^\n]{3,80})/);
   if (label) {
@@ -614,6 +631,11 @@ function matchCompanyInText(text, companies) {
   if (/\bACENTE\s*KODU[^\n]{0,30}\b(?:5-3-)?0316074\b/.test(fullUp)) {
     const ref = (companies || []).find(c => foldTr(c.name).includes('REFERANS'));
     if (ref) return ref;
+  }
+  // Koru Sigorta İngilizce nakliyat poliçelerinde şirket adı görseldir; çağrı hattı 0850 340 34 34 / Agency No 016148 sabittir.
+  if (/0850[\s-]*340[\s-]*34[\s-]*34/.test(fullUp) || /\bAGENCY\s*NO\b[\s\S]{0,80}?\b016148\b/.test(fullUp)) {
+    const koru = (companies || []).find(c => foldTr(c.name).includes('KORU'));
+    if (koru) return koru;
   }
   // Logosu görsel olan belgelerde şirketin kendi alan adı güvenilir bir ipucudur.
   const domainMatches = (companies || []).filter(c => {
@@ -641,7 +663,7 @@ const stripFold = (s) => foldTr(s).replace(/[^A-Z0-9]/g, '');
 
 // Belgenin başlığını bulur: teminat/açıklama/teşekkür/beyan paragraflarını ve tablo alt başlıklarını başlık saymaz.
 const CLAUSE_DESC_RE = /(İŞBU|ISBU|İSTİNADEN|ISTINADEN|BEYANINA|TARAFINDAN|GENEL\s*ŞART|GENEL\s*SART|YUKARIDA|AŞAĞIDA|ASAGIDA|TERC[İI]H|TE[ŞS\s]*EKK[ÜU\s]*R|EDER[İI]Z|DE[ĞG\s]*ERL[İI]|OKUDUM|ANLADIM|SAYFALARINI|TESL[İI]M\s*ALDIM|L[İI]M[İI]TLER[İI]\s*ÇERÇEVES[İI]NDE|L[İI]M[İI]TLER[İI]\s*CERCEVES[İI]NDE|2918\s*SAYILI|SÖZLEŞMES[İI]N[İI]N\s*TARAFLARI|SOZLESMESININ\s*TARAFLARI|MOTORLU\s*ARACIN\s*[İI]ŞLET[İI]LMES[İI]|MOTORLU\s*ARACIN\s*ISLETILMESI|[ÜU]Ç[ÜU]NC[ÜU]\s*ŞAHIS|UCUNCU\s*SAHIS|S[İI]GORTALI\s*\/\s*POL[İI]ÇE\s*B[İI]LG[İI]LER[İI]|SIGORTALI\s*\/\s*POLICE\s*BILGILERI|ESAS\s*ALINACAKTIR|SINIRLIDIR|AKSESUARLAR|S[İI]GORTANIN\s*KAPSAMI|SIGORTANIN\s*KAPSAMI|B[İI]LG[İI]LEND[İI]RME\s*METN[İI]|BILGILENDIRME\s*METNI|\(\d{4}-\d{4}\)|1\s*N[ÜU]SHA\s*OLARAK|^(?:POL[İI]ÇE|ZEY[İI]L|ZEY[İI]LNAME)$)/i;
-const TITLE_END_RE = /(?:POLICESI|SERTIFIKASI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|EK BELGESI|EKBELGESI|POLICE)(?:\s*"[^"]+")?/;
+const TITLE_END_RE = /(?:POLICESI|SERTIFIKASI|SIGORTASI|ZEYLNAMESI|ZEYILNAMESI|ZEYL TEKLIFI|ZEYIL TEKLIFI|INSURANCE POLICY|EK BELGESI|EKBELGESI|POLICE)(?:\s*"[^"]+")?/;
 const TITLE_BAD_RE = /ISBU|ISTINADEN|BEYANINA|TARAFINDAN|ADRES|ACENTE|URUN KODU|POLICE NO|POLICENIZ|POLICEMIZ|TERCIH|TESEKKUR|EDERIZ|DEGERLI|KITAPCIG|UNVAN|VERG|OKUDUM|ANLADIM|SAYFALARINI|TESLIM|LIMITLERI|CERCEVESINDE|GENEL SART|2918|SOZLESME|ISLETILMESI|UCUNCU|BILGILERI|ESAS ALINACAKTIR|SINIRLIDIR|AKSESUAR|KAPSAMI|DUZENLENMISTIR|IPTAL EDILMISTIR|LUTFEN|1 NUSHA|\(\d{4}-\d{4}\)|\d{7,}/;
 
 function fixBrokenTurkishWords(str) {
@@ -679,12 +701,17 @@ function findDocumentTitle(text) {
   const clean = fixBrokenTurkishWords(String(text || '')).replace(/\b[A-Fa-f0-9]{16,}\b/g, '')
     .split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean);
   if (clean.length === 0) return null;
-  // 1) İlk 120 satırda gerçek poliçe/zeyil başlığı (kapak mektubu ve genel şart cümlelerini atlar)
-  const lines = clean.slice(0, 120);
-  const idx = lines.findIndex(l =>
-    l.length >= 12 &&
-    !/[a-zçğıöşü]{4,}/.test(l.replace(/\([^)]*\)/g, '')) &&
-    /(SIGORTA|KASKO|TRAFIK|DEPREM|YESILKART|YESIL KART|YUVAM|ZEYLNAMESI|ZEYILNAMESI)/.test(foldTr(l)) &&
+  // 1) İlk 220 satırda gerçek poliçe/zeyil başlığı (kapak broşürlerini ve genel şart cümlelerini atlar)
+  const lines = clean.slice(0, 220);
+  const isTitleCaseHeading = (s) => {
+    const words = s.replace(/\([^)]*\)/g, '').trim().split(/\s+/).filter(Boolean);
+    return words.length >= 2 && words.length <= 10 && !/[.,;!?]/.test(s) &&
+      words.every(w => /^[A-ZÇĞİÖŞÜ0-9]/.test(w));
+  };
+  const idx = lines.findIndex((l, lineIdx) =>
+    l.length >= 12 && l.length <= 140 &&
+    (!/[a-zçğıöşü]{4,}/.test(l.replace(/\([^)]*\)/g, '')) || (lineIdx < 5 && isTitleCaseHeading(l))) &&
+    /(SIGORTA|KASKO|TRAFIK|DEPREM|YESILKART|YESIL KART|YUVAM|ZEYLNAMESI|ZEYILNAMESI|INSURANCE POLICY)/.test(foldTr(l)) &&
     TITLE_END_RE.test(foldTr(l)) &&
     !TITLE_BAD_RE.test(foldTr(l)));
   if (idx >= 0) {
@@ -729,7 +756,9 @@ function matchTypeByName(fileName, description, policyTypes) {
     const s = stripFold(pt.name);
     if (s.length >= 3 && !byStripped.has(s)) byStripped.set(s, pt);
   }
-  for (const rawTok of foldTr(fileName).split(/[^A-Z0-9]+/).filter(Boolean)) {
+  const fileToks = foldTr(fileName).split(/[^A-Z0-9]+/).filter(Boolean);
+  for (let i = fileToks.length - 1; i >= 0; i--) {
+    const rawTok = fileToks[i];
     const alias = TYPE_ALIASES[rawTok];
     if (alias) {
       const byAlias = byFold.get(alias) || byStripped.get(stripFold(alias));
@@ -771,7 +800,10 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
     .replace(/(?:TEK\.?[ \t]*PERS?\.?|PERS\.?|TEKN[İI]K[ \t]+PERSONEL)[ \t]*AD[İIıi][ \t]+SOYAD[İIıi][ \t]*:?[ \t]*[^\n]+/gi, '');
   const labeled = grab(cleanedForName, [
     /(?<![A-Za-z.])[ \t]*Ad[ \t]*[ıiİI]?[ \t]*\/?[ \t]*Soyad[ \t]*[ıiİI]?[ \t]*(?:\/[ \t]*[ÜU]nvan[ \t]*[ıiİI]?)?[ \t]*:[ \t]+([^\n]+)/i,
-    /(?:INSURED[ \t]*\/[ \t]*)?(?:Kat[ıiİI]l[ıiİI]mc[ıiİI]|S[ıiİI]gortal[ıiİI])(?:[ \t]+Ad[ıiİI](?:[ \t]+Soyad[ıiİI])?)?[ \t]*(?:\/[ \t]*(?:[ÜU]nvan[ıiİI]?|UNV\.?))?[ \t]*:[ \t]*([^\n]+)/i
+    /(?<![A-Za-z.])[ \t]*Ad[ \t]*[ıiİI]?[ \t]+Soyad[ \t]*[ıiİI]?[ \t]*\/[ \t]*[ÜU]nvan[ \t]*[ıiİI]?[ \t]*:?[ \t]+([^\n]+)/i,
+    /(?:INSURED[ \t]*\/[ \t]*)?(?:Kat[ıiİI]l[ıiİI]mc[ıiİI]|S[ıiİI]gortal[ıiİI]|S[ıiİI]gorta[ \t]+Ett[ıiİI]ren)(?:[ \t]+Ad[ıiİI]?(?:[ \t]+Soyad[ıiİI]?)?)?[ \t]*(?:\/[ \t]*(?:[ÜU]nvan[ıiİI]?|UNV\.?))?[ \t]*:[ \t]*([^\n]+)/i,
+    /S[ıiİI]gortal[ıiİI][ \t]+Ad[ıiİI]?[ \t]+Soyad[ıiİI]?[ \t]*\/[ \t]*[ÜU]nvan[ıiİI]?[ \t]*:?[ \t]+([^\n]+)/i,
+    /(?:Policy[ \t]+Holder[ \t]+Name|Assured's[ \t]+Name)[ \t:]+([^\n]+)/i,
   ]);
   if (labeled) {
     const name = fixBrokenTurkishWords(labeled)
@@ -1021,28 +1053,56 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   if (slashRow && isEmptyVal(out.police_no)) {
     out.police_no = slashRow[1];
   }
-  // Koru nakliyat: "Müşteri No Acente No Kati Poliçe No Abonman Poliçe No ..." satırının
-  // altındaki değer satırında 3. sayı kati poliçe numarasıdır.
+  // Koru nakliyat (TR & EN): "Müşteri No Acente No Kati Poliçe No..." veya "Client No Agency No Policy No Open Cover No ... Proposal Date Loading Date"
   const koruRow = up.match(/KATI[ \t]*POLICE[ \t]*NO[ \t]+ABONMAN[ \t]*POLICE[ \t]*NO[^\n]*\n(?:[^\n]*\n)?([0-9][0-9 \t]{8,})/);
   if (koruRow && isEmptyVal(out.police_no)) {
     const koruTokens = koruRow[1].trim().split(/[ \t]+/);
     if (koruTokens[2] && /^\d{6,}$/.test(koruTokens[2])) out.police_no = koruTokens[2];
   }
-  const dask = grab(text, [/DASK\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i]);
+  const koruEngRow = up.match(/CLIENT[ \t]+NO[ \t]+AGENCY[ \t]+NO[ \t]+POLICY[ \t]+NO[^\n]*\n[ \t]*\d+[ \t]+\d+[ \t]+(\d{6,})(?:[ \t]+\d+)*[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})/);
+  if (koruEngRow) {
+    if (isEmptyVal(out.police_no)) out.police_no = koruEngRow[1];
+    if (isEmptyVal(out.tanzim_tarihi)) out.tanzim_tarihi = toIsoDate(koruEngRow[2]);
+    if (isEmptyVal(out.baslangic_tarihi)) out.baslangic_tarihi = toIsoDate(koruEngRow[3]);
+  }
+  // HDI tablo başlığı: "ARACI NO POLİÇE NO BAŞLANGIÇ-BİTİŞ TARİHİ DÜZENLEME TARİHİ VE SAATİ SÜRE\n2412 2000383515211/0/0 09/11/2026-09/11/2027 09/11/2026 12:08 365"
+  const hdiHeaderRow = up.match(/ARACI[ \t]+NO[ \t]+POLICE[ \t]+NO[ \t]+BASLANGIC[ \t]*-[ \t]*BITIS[ \t]+TARIHI[^\n]*\n[ \t]*\d+[ \t]+(\d{6,})(?:\/(\d+)\/(\d+))?[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})[ \t]*-[ \t]*(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})/);
+  if (hdiHeaderRow) {
+    out.police_no = hdiHeaderRow[1];
+    if (hdiHeaderRow[3] != null && parseInt(hdiHeaderRow[3], 10) > 0) out.zeyil_no = parseInt(hdiHeaderRow[3], 10);
+    out.baslangic_tarihi = toIsoDate(hdiHeaderRow[4]);
+    out.tanzim_tarihi = toIsoDate(hdiHeaderRow[6]);
+  }
+  // RAY Sigorta Zeyl Teklifi: belgede "POLİÇE NO" yerine "TEKLİF / YENİLEME NO : 1652882322 / 0" yazar
+  if (isEmptyVal(out.police_no)) {
+    const teklifYenileme = upNoPrev.match(/TEKLIF[ \t]*\/[ \t]*YENILEME[ \t]*NO[ \t:]*(\d{6,})/);
+    if (teklifYenileme) out.police_no = teklifYenileme[1];
+  }
+  const dask = grab(up, [/DASK[ \t]*POLICE[ \t]*(?:NO|NUMARASI)[ \t:]*([\d/\-]{6,})/]) || grab(text, [/DASK\s*Poli[çc]e\s*No[^0-9]{0,20}([\d/\-]{6,})/i]);
   if (dask) out.dask_police_no = dask;
 
   const headerDates = parseHeaderRowDates(up);
   const coverageRow = up.match(/SIGORTA\s*BASLANGICI\s*-\s*SONU[^\n]*\n[^\n]*?(\d{2}[./-]\d{2}[./-]\d{4})\s*-\s*(\d{2}[./-]\d{2}[./-]\d{4})/);
   if (coverageRow) headerDates.baslangic_tarihi = toIsoDate(coverageRow[1]);
-  const issuedSentence = toIsoDate(grab(up, [/(\d{1,2}[./-]\d{1,2}[./-]\d{4})[^\n]{0,130}\bTANZIM\s+(?:VE\s+IMZA|EDIL)/]));
-  const tanzim = toIsoDate(grab(up, [
-    /TANZIM[ \t]*TARIHI[ \t]*(?:\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
+  const issuedSentence = toIsoDate(grab(up, [
+    /(\d{1,2}[./-]\d{1,2}[./-]\d{4})[^\n]{0,130}\bTANZIM\s+(?:VE\s+IMZA|EDIL)/,
+    /(\d{1,2}[./-]\d{1,2}[./-]\d{4})[ \t]+TARIHINDE[ \t]+DUZENLENMISTIR/,
+    /SISTEME[ \t]+GIRIS[ \t]+TARIHI[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
+  ]));
+  const tanzim = out.tanzim_tarihi || toIsoDate(grab(up, [
+    /TANZIM[ \t]*TARIHI[ \t]*(?:SAATI[ \t]*VE[ \t]*YERI|\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
     /POLICE[ \t]*ONAY[ \t]*TARIHI[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
-    /DUZENLEME[ \t]*TARIHI[ \t]*(?:-[ \t]*YERI[ \t]*VE[ \t]*SAATI|\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
+    /DUZENLEME[ \t]*TARIHI[ \t]*(?:-[ \t]*YERI[ \t]*VE[ \t]*SAATI|VE[ \t]*SAATI|-[ \t]*SAATI|\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
   ])) || headerDates.tanzim_tarihi || issuedSentence;
   if (tanzim) out.tanzim_tarihi = tanzim;
-  const baslangic = headerDates.baslangic_tarihi || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,30}([\d./-]{8,10})/i]))
-    || toIsoDate(grab(up, [/BASLANGIC\s*(?:TARIHI)?[^0-9]{0,30}([\d./-]{8,10})/, /BASLAMA\s*TARIHI[^0-9]{0,30}([\d./-]{8,10})/]));
+  const baslangic = out.baslangic_tarihi || headerDates.baslangic_tarihi
+    || toIsoDate(grab(up, [
+      /ZEYI?LNAMENIN[\s\S]{0,40}?BASLA(?:MA|NGIC)[ \t]*TARIHI[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
+      /(?:ZEYIL[ \t]+|SIGORTA[ \t]+|POLICE[ \t]+)?BASLANGIC[ \t]*(?:VE[ \t]*|-)[ \t]*BITIS[ \t]*TARIHI[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
+      /BASLANGIC\s*(?:TARIHI)?[^0-9]{0,30}([\d./-]{8,10})/,
+      /BASLAMA\s*TARIHI[^0-9]{0,30}([\d./-]{8,10})/,
+    ]))
+    || toIsoDate(grab(text, [/Ba[şs]lang[ıi][çc]\s*(?:Tarihi)?[^0-9]{0,30}([\d./-]{8,10})/i]));
   if (baslangic) out.baslangic_tarihi = baslangic;
   if (anadoluRow) {
     out.police_no = anadoluRow[1];
@@ -1097,7 +1157,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   }
   // "Poliçe No [Önceki Poliçe No / Ürün Kodu] Başlangıç Tarihi Bitiş Tarihi" etiket satırı + alt satırda değerler
   // (Allianz seyahat/işyeri, Aksigorta trafik iptal/primsiz vb.)
-  const firstLabelRow = up.match(/(?:^|\n)[ \t]*POLICE[ \t]*(?:NO|NUMARASI)[ \t]+(?:(?:ONCEKI[ \t]*POLICE[ \t]*NO|URUN[ \t]*KODU)[ \t]+)?BASLANGIC[ \t]*TARIHI[ \t]+BITIS[ \t]*TARIHI[^\n]*\n[ \t]*([0-9][0-9A-Z\-/]{4,})[ \t]+(?:[0-9A-Z\-/]+[ \t]+)?(\d{2}[./-]\d{2}[./-]\d{4})/);
+  const firstLabelRow = up.match(/(?:^|\n)[ \t]*POLICE[ \t]*(?:NO|NUMARASI)[ \t]+(?:(?:ONCEKI[ \t]*POLICE[ \t]*NO|URUN[ \t]*KODU)[ \t]+)?(?:POLICE[ \t]+)?BASLANGIC[ \t]*TARIHI[ \t]+(?:POLICE[ \t]+)?BITIS[ \t]*TARIHI[^\n]*\n[ \t]*([0-9][0-9A-Z\-/]{4,})[ \t]+(?:[0-9A-Z\-/]+[ \t]+)?(\d{2}[./-]\d{2}[./-]\d{4})/);
   if (firstLabelRow) {
     if (isEmptyVal(out.police_no)) out.police_no = firstLabelRow[1];
     if (isEmptyVal(out.baslangic_tarihi)) out.baslangic_tarihi = toIsoDate(firstLabelRow[2]);
@@ -1143,6 +1203,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   const plate = grab(up, [
     // Rakam grubu olmayan özel plakalar da (örn: "16 YK") yakalanır
     /PLAKA(?:\s*NO)?\s*:?\s*0?(\d{2}\s?[A-Z]{1,3}(?:\s?\d{2,4})?)\b/,
+    /TRUCK\s*NUMBER\s*:?\s*(\d{2}\s?[A-Z]{1,3}(?:\s?\d{2,4})?)\b/,
     // RAY Sigorta vb.: değer etiketten ÖNCE gelir ("16 BPA186PLAKA NO :")
     /(\d{2}\s?[A-Z]{1,3}(?:\s?\d{2,4})?)\s*PLAKA\s*(?:NO|NUMARASI)?/,
   ]) || grab(text, [
@@ -1213,7 +1274,10 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
   const hepiyiRow = up.match(/MUSTERI\s*NO\.?\s*ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+\d+\s+\d+\s+(\d{1,3})\b/);
   const ankaraRow = up.match(/URUN\s*KODU\s*POLICE\s*NO\s*YENILEME\s*NO\s*ZEYIL\s*NO[^\n]*\n\s*\d+\s+\d+\s+\d+\s+(\d{1,3})\b/);
-  const zeyilNo = hepiyiRow?.[1] ?? ankaraRow?.[1] ?? zeyilLabelRow?.[1] ?? slashRow?.[3] ?? grab(up, [/(?:ZEYIL|ZEYL|EK\s*BELGE)\s*NO[ \t:]*(\d{1,3})\b/]);
+  const zeyilNo = out.zeyil_no ?? hepiyiRow?.[1] ?? ankaraRow?.[1] ?? zeyilLabelRow?.[1] ?? slashRow?.[3] ?? grab(up, [
+    /(?:ZEYIL|ZEYL|EK\s*BELGE|EK\s*ZEYIL)\s*NO[ \t:]*(\d{1,3})\b/,
+    /EK\s*\/\s*YENILEME\s*NO[ \t:]*(\d{1,3})\s*\/\s*\d+/,
+  ]);
   // "Poliçe/Zeyil No: X/N" varsa eğik çizgiden SONRAKİ değer kesin zeyil no'dur
   const zeyilNoNum = policeZeyilSplit
     ? parseInt(policeZeyilSplit[2], 10)
@@ -1253,6 +1317,8 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     out.description = 'GENİŞLETİLMİŞ KASKO SİGORTA ZEYLNAMESİ (ARAÇ SATIŞINDAN DOLAYI İPTAL)';
   } else if (/525-\s*ZEYLNAMESI/.test(up) && (isEmptyVal(out.description) || /^525-\s*ZEYLNAMES[İI]$/i.test(out.description))) {
     out.description = 'KARA ARAÇLARI KASKO SİGORTA ZEYLNAMESİ (SATIŞ NEDENİYLE İPTAL)';
+  } else if (!isEmptyVal(out.dask_police_no) && (isEmptyVal(out.description) || /^SOMPO\s+S[İI]GORTA$/i.test(out.description))) {
+    out.description = 'ZORUNLU DEPREM SİGORTASI POLİÇESİ';
   }
   const subject = grab(text, [/(?:ZEYL|ZEYİL|ZEYIL)[ \t]*KONUSU[ \t:]*([^\n]+)/]);
   if (subject) out.zeyil_konusu = subject;
@@ -1282,15 +1348,18 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v15-clean-descriptions';
+const FN_VERSION = 'extractPdfData-v16-watcher-auth-and-layouts';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
-  const authUser = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
-  if (!authUser) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   let body = {};
   try { body = await req.json(); } catch (_) {}
-  console.log(`[${FN_VERSION}] use_llm=${body?.use_llm === true}`);
+  const authUser = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+  const expectedSecret = Deno.env.get('AGENT_SECRET_TOKEN');
+  const incomingSecret = req.headers.get('x-watcher-token') || body?.internal_secret;
+  const isInternalWatcher = Boolean(expectedSecret && incomingSecret && incomingSecret === expectedSecret);
+  if (!isInternalWatcher && !authUser) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  console.log(`[${FN_VERSION}] use_llm=${body?.use_llm === true} watcher=${isInternalWatcher}`);
 
   let { record_id, file_url, force_extract, ai_prompt, use_llm } = body;
   let extractedData = null;
@@ -1307,17 +1376,18 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Kayıt bulunamadı' }, { status: 404 });
     }
 
-    // Yetki: kullanıcı yalnızca kendi şubesinin (veya MERKEZ/admin'in) kaydını işleyebilir
-    const authBranch = authUser.branch_id || authUser.data?.branch_id;
-    const authExtra = authUser.extra_branch_ids || authUser.data?.extra_branch_ids || [];
-    // Şubesi atanmamış kayıtlar yalnızca admin tarafından işlenebilir.
-    const canAccessRecord = authUser.role === 'admin' ||
-      (!!record.branch_id && (record.branch_id === authBranch || authExtra.includes(record.branch_id)));
-    if (!canAccessRecord) {
-      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    // Yetki: watcher gizli anahtarı veya yetkili kullanıcı (admin / kendi şubesi)
+    if (!isInternalWatcher) {
+      const authBranch = authUser.branch_id || authUser.data?.branch_id;
+      const authExtra = authUser.extra_branch_ids || authUser.data?.extra_branch_ids || [];
+      const canAccessRecord = authUser.role === 'admin' ||
+        (!!record.branch_id && (record.branch_id === authBranch || authExtra.includes(record.branch_id)));
+      if (!canAccessRecord) {
+        return Response.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
     // YZ'ye gönderilecek özel talimat istemciden değil, yalnızca kayıttan (veya admin'den) alınır.
-    if (authUser.role !== 'admin') ai_prompt = null;
+    if (!authUser || authUser.role !== 'admin') ai_prompt = null;
 
     // SSRF koruması: dosya adresi çağırandan değil, kaydın kendisinden alınır
     const safeFileUrl = assertPublicHttpsUrl(record.file_url || file_url);
@@ -1385,15 +1455,24 @@ Deno.serve(async (req) => {
       const customPatterns = await base44.asServiceRole.entities.ExtractionPattern.filter({ is_active: true }, 'priority', 200).catch(() => []);
       const patternData = applyCustomPatterns(pdfText, customPatterns, companyId, policyTypeName);
       const regexData = { ...regexExtractFields(pdfText, record.file_name, allCompanies, allTypes), ...patternData };
-      // Dosya adı 'CORPUS TRF EK' / 'TRF EK FK' içerse bile belgenin kendi başlığı ve içindeki şirket esastır.
-      const textCompany = matchCompanyInText(pdfText, allCompanies);
+      // Eski alt-dizi hatasıyla ("KANAT"/"ANADOLU" → "ANA SİGORTA") yanlış atanmış şirketi temizle
+      if (companyName && foldTr(companyName) === 'ANA SIGORTA') {
+        const fnameTokens = foldTr(record.file_name || '').split(/[^A-Z0-9]+/);
+        if (!fnameTokens.includes('ANA') && !/\bANA\s+SIGORTA\b/.test(foldTr(pdfText))) {
+          companyId = null;
+          companyName = null;
+        }
+      }
+      // Dosya adı 'CORPUS TRF EK' / 'FERDİ CİNEK İMM' içerse bile belgenin kendi başlığı ve içindeki şirket esastır.
+      const textCompany = matchCompanyInText(pdfText, allCompanies) || (!companyId ? matchCompanyByName(record.file_name, allCompanies) : null);
       if (textCompany && textCompany.id !== companyId) {
         companyId = textCompany.id;
         companyName = textCompany.name;
       }
-      if (/FERDI\s*KAZA\s*SIGORTA(?:SI)?\s*POLICESI/.test(foldTr(regexData.description))) {
-        const fk = allTypes.find(t => ['fk', 'ferdikaza'].includes(normalizeText(t.name)));
-        if (fk) { policyTypeId = fk.id; policyTypeName = fk.name; }
+      const titleMatchedType = regexData.description ? matchTypeByKeyword(regexData.description, allTypes) : null;
+      if (titleMatchedType && titleMatchedType.id !== policyTypeId) {
+        policyTypeId = titleMatchedType.id;
+        policyTypeName = titleMatchedType.name;
       } else if (/HAYAT\s*SIGORTASI\s*SERTIFIKASI/.test(foldTr(regexData.description))) {
         const hayat = allTypes.find(t => normalizeText(t.name) === 'hayat');
         if (hayat) { policyTypeId = hayat.id; policyTypeName = hayat.name; }
@@ -1798,7 +1877,11 @@ Deno.serve(async (req) => {
         markAutoFilled('plaka');
       }
     }
-    if (isVehiclePolicy && isEmptyVal(extractedData.plaka) && zeyilResult.document_type !== 'Zeyil' && !missingRequired.includes('plaka')) {
+    if (isVehiclePolicy && isEmptyVal(extractedData.plaka) && isBilgilendirme) {
+      extractedData.plaka = 'BELGEDE YAZMIYOR';
+      markAutoFilled('plaka');
+    }
+    if (isVehiclePolicy && isEmptyVal(extractedData.plaka) && zeyilResult.document_type !== 'Zeyil' && !isBilgilendirme && !missingRequired.includes('plaka')) {
       missingRequired.push('plaka');
     }
     if (zeyilResult.document_type === 'Zeyil' && isEmptyVal(extractedData.zeyil_no)) {

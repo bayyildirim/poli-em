@@ -6,15 +6,17 @@
 // tablosu (TRF→TRAFİK, AK→AKSİGORTA) ile yapılır → çoğu belge LLM'siz 'completed' olur.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-const FN_VERSION = 'createPolicyRecord-v3.2';
+const FN_VERSION = 'createPolicyRecord-v3.3';
 
 const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
 
 // Dosya adı / şirket adı kısaltma eşlemeleri (Türkçe-normalize edilmiş ASCII büyük harf)
 const TYPE_ALIASES = {
   TRF: 'TRAFIK', TRAFIK: 'TRAFIK', KASKO: 'KASKO', KSK: 'KASKO', DASK: 'DASK', KONUT: 'KONUT',
-  ISY: 'ISYERI', ISYERI: 'ISYERI', FK: 'FK', FERDI: 'FK', IMM: 'IMM', HAYAT: 'HAYAT',
-  NAKLIYAT: 'NAKLIYAT', TARSIM: 'TARSIM', OSS: 'OSS', SORUMLULUK: 'SORUMLULUK',
+  ESYA: 'KONUT', MUHTEVIYAT: 'KONUT', YESILKART: 'YESILK', YESILK: 'YESILK',
+  ISY: 'ISYERI', ISYERI: 'ISYERI', FK: 'FK', ZKFK: 'FK', IMM: 'IMM', HAYAT: 'HAYAT',
+  NAKLIYAT: 'NAKLIYAT', NAKLIYE: 'NAKLIYAT', TARSIM: 'TARSIM', OSS: 'OSS',
+  TSS: 'TSAGLIK', YSS: 'YSAGLIK', SEYAHAT: 'SSAGLIK', SYHT: 'SSAGLIK', SORUMLULUK: 'SORUMLULUK',
 };
 const VEHICLE_TYPES = ['TRAFIK', 'KASKO', 'IMM'];
 
@@ -109,19 +111,29 @@ async function getPolicyTypesCached(base44) {
   return _policyTypesCache;
 }
 
-// Şirket: tam ad → ilk kelime → dosya adındaki kısaltma (AK → AKSIGORTA) tek eşleşirse.
+const stripFold = (value) => fold(value).replace(/[^A-Z0-9]/g, '');
+
+// Şirket: tam ad → tam token (sondan başa, uzun ad öncelikli) → benzersiz önek kısaltması (AK → AKSIGORTA).
 function matchCompany(fileName, companies) {
   const fileFold = fold(fileName);
-  const tokens = tokensOf(fileName).filter((t) => /^[A-Z]{2,}$/.test(t) && !TYPE_ALIASES[t]);
-  const named = companies.filter((c) => c.name);
-  const full = named.find((c) => fileFold.includes(fold(c.name)));
+  const allTokens = tokensOf(fileName);
+  const named = companies.filter((c) => c.name).slice()
+    .sort((a, b) => fold(b.name).length - fold(a.name).length);
+  const full = named.find((c) => {
+    const cn = fold(c.name).replace(/\bA\.?\s*S\.?$/i, '').trim();
+    return cn.length >= 4 && new RegExp(`(?<![A-Z0-9])${cn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Z0-9])`).test(fileFold);
+  });
   if (full) return full;
-  for (const c of named) {
-    const first = fold(c.name).split(/[^A-Z0-9]+/)[0] || '';
-    if (first.length >= 3 && fileFold.includes(first)) return c;
+  for (let i = allTokens.length - 1; i >= 0; i--) {
+    const tok = allTokens[i];
+    if (tok.length < 3) continue;
+    const exact = named.find((c) => (fold(c.name).split(/[^A-Z0-9]+/)[0] || '') === tok);
+    if (exact) return exact;
   }
-  for (const tok of tokens) {
-    const hits = companies.filter((c) => {
+  const shortTokens = allTokens.filter((t) => /^[A-Z]{2,}$/.test(t) && !TYPE_ALIASES[t]);
+  for (let i = shortTokens.length - 1; i >= 0; i--) {
+    const tok = shortTokens[i];
+    const hits = named.filter((c) => {
       const first = fold(c.name).split(/[^A-Z0-9]+/)[0] || '';
       return first.startsWith(tok);
     });
@@ -130,20 +142,33 @@ function matchCompany(fileName, companies) {
   return null;
 }
 
-// Tür: dosya adı token'ları kısaltma tablosuyla → tür adı; olmazsa regex açıklamasından.
+// Tür: dosya adı token'ları (sondan başa) kısaltma tablosuyla ve noktalama-arındırılmış adlarla eşleştirilir.
 function matchPolicyType(fileName, description, policyTypes) {
   const byFold = new Map();
+  const byStripped = new Map();
   for (const pt of policyTypes) {
-    if (pt.name && !byFold.has(fold(pt.name))) byFold.set(fold(pt.name), pt);
+    if (!pt.name) continue;
+    if (!byFold.has(fold(pt.name))) byFold.set(fold(pt.name), pt);
+    const s = stripFold(pt.name);
+    if (s.length >= 3 && !byStripped.has(s)) byStripped.set(s, pt);
   }
-  for (const tok of tokensOf(fileName)) {
+  if (/FERDI\s+KAZA/.test(fold(fileName)) && byStripped.has('FK')) return byStripped.get('FK');
+  if (/YESIL\s+KART/.test(fold(fileName)) && byStripped.has('YESILK')) return byStripped.get('YESILK');
+  const fileToks = tokensOf(fileName);
+  for (let i = fileToks.length - 1; i >= 0; i--) {
+    const tok = fileToks[i];
     const alias = TYPE_ALIASES[tok];
-    if (alias && byFold.has(alias)) return byFold.get(alias);
-    if (byFold.has(tok) && tok.length >= 4) return byFold.get(tok);
+    if (alias) {
+      const found = byFold.get(alias) || byStripped.get(stripFold(alias));
+      if (found) return found;
+    }
+    if (tok.length >= 4 && (byFold.has(tok) || byStripped.has(tok))) {
+      return byFold.get(tok) || byStripped.get(tok);
+    }
   }
-  const descFold = fold(description);
-  if (descFold) {
-    const found = [...byFold.entries()].filter(([name]) => name.length >= 4 && descFold.includes(name));
+  const descStripped = stripFold(description);
+  if (descStripped) {
+    const found = [...byStripped.entries()].filter(([name]) => name.length >= 4 && descStripped.includes(name));
     if (found.length === 1) return found[0][1];
   }
   return null;
@@ -322,11 +347,22 @@ Deno.serve(async (req) => {
       'Policy record create'
     );
 
-    // Kayıt açılır açılmaz "Kredisiz Çıkar" ile aynı okuma yapılır (LLM yok).
-    // Başarısız olursa kayıt pending kalır, kuyruk sonra yeniden dener.
-    await base44.functions.invoke('extractPdfData', {
-      record_id: record.id, file_url, use_llm: false, force_extract: true
-    }).catch(e => console.log(`[AUTO-EXTRACT] ${file_name} kuyruğa bırakıldı: ${e?.message}`));
+    // Kayıt açılır açılmaz sunucu içi gizli anahtar ile okuma yapılır (401/yetki kopukluğunu önler).
+    // Geçici ağ/hız sınırı hatasında bir kez yeniden denenir.
+    const invokePayload = {
+      record_id: record.id,
+      file_url,
+      use_llm: false,
+      force_extract: true,
+      internal_secret: secretToken,
+    };
+    try {
+      await base44.functions.invoke('extractPdfData', invokePayload);
+    } catch (firstErr) {
+      await wait(1500);
+      await base44.functions.invoke('extractPdfData', invokePayload)
+        .catch(e => console.log(`[AUTO-EXTRACT] ${file_name} kuyruğa bırakıldı: ${e?.message || firstErr?.message}`));
+    }
 
     return Response.json({ success: true, record_id: record.id, status: finalStatus, reasons, fn_version: FN_VERSION });
   } catch (error) {

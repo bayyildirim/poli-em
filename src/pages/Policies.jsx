@@ -399,12 +399,15 @@ export default function Policies() {
     setProcessingIds(prev => new Set([...prev, ...ids]));
     try {
       await base44.functions.invoke('queuePolicyReruns', { record_ids: ids, force_requeue_pending: true });
-      base44.functions.invoke('processPendingQueue', {}).catch(() => {});
       const pendingCount = incompleteRecords.filter(r => r.extraction_status === 'pending').length;
       const incompleteDoneCount = incompleteRecords.length - pendingCount;
-      toast.success(`${incompleteRecords.length} kayıt kuyruğa alındı (${pendingCount} bekleyen + ${incompleteDoneCount} eksik)`);
-      await wait(1500);
-      await loadData();
+      toast.success(`${incompleteRecords.length} kayıt işleniyor (${pendingCount} bekleyen + ${incompleteDoneCount} eksik)...`);
+      const maxRounds = Math.min(12, Math.ceil(incompleteRecords.length / 20) + 2);
+      for (let round = 0; round < maxRounds; round++) {
+        const qRes = await base44.functions.invoke('processPendingQueue', {}).catch(() => null);
+        await loadData();
+        if (!qRes?.data?.processed) break;
+      }
     } catch (e) {
       toast.error('Hata: ' + e.message);
     } finally {
@@ -461,11 +464,13 @@ export default function Policies() {
       await base44.functions.invoke('queuePolicyReruns', {
         record_ids: retryableIds
       });
-      // Kuyruğu hemen tetikle — 5 dakikalık otomasyonu beklemeden işlenmeye başlasın
-      base44.functions.invoke('processPendingQueue', {}).catch(() => {});
-      toast.success(`${retryableRecords.length} kayıt kuyruğa alındı, işleniyor`);
-      await wait(1500);
-      await loadData();
+      toast.success(`${retryableRecords.length} kayıt kuyruğa alındı, işleniyor...`);
+      const maxRounds = Math.min(12, Math.ceil(retryableRecords.length / 20) + 2);
+      for (let round = 0; round < maxRounds; round++) {
+        const qRes = await base44.functions.invoke('processPendingQueue', {}).catch(() => null);
+        await loadData();
+        if (!qRes?.data?.processed) break;
+      }
     } catch (e) {
       toast.error('Hata: ' + e.message);
       await loadData();

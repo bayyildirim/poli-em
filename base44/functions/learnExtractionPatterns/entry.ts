@@ -8,10 +8,33 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 const MAX_TEXT_CHARS = 20000;
 const MAX_PATTERN_LENGTH = 500;
 
+const isPrivateIpv4 = (host) => {
+  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  const a = Number(m[1]), b = Number(m[2]);
+  return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127) || a >= 224;
+};
+
+const assertPublicHttpsUrl = (raw) => {
+  try {
+    const u = new URL(String(raw || '').trim());
+    const h = u.hostname.toLowerCase();
+    if (u.protocol !== 'https:' || u.username || u.password || !h.includes('.') || h === 'localhost' || h.includes(':') || isPrivateIpv4(h)) return null;
+    if (['.local', '.localhost', '.internal', '.intranet', '.corp', '.home.arpa'].some(s => h.endsWith(s))) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+};
+
 // extractPdfData ile aynı konum tabanlı PDF metin okuma
 async function extractPdfText(fileUrl) {
   try {
-    const res = await fetch(fileUrl);
+    const safeUrl = assertPublicHttpsUrl(fileUrl);
+    if (!safeUrl) return null;
+    const res = await fetch(safeUrl, { signal: AbortSignal.timeout(15000) });
     if (!res.ok) return null;
     const buffer = new Uint8Array(await res.arrayBuffer());
     const { getDocumentProxy } = await import('npm:unpdf@0.12.1');
@@ -132,13 +155,17 @@ Deno.serve(async (req) => {
     const records = await base44.asServiceRole.entities.PolicyRecord.filter({ id: record_id }, null, 1);
     const record = records[0];
     if (!record) return Response.json({ error: 'Kayıt bulunamadı' }, { status: 404 });
-    if (!record.company_id) return Response.json({ error: 'Şirket tanımlı olmadan kalıp öğrenilemez' }, { status: 400 });
 
     const fileUrl = record.file_url || record.template_file_url;
     if (!fileUrl) return Response.json({ error: 'Belge dosyası bulunamadı' }, { status: 400 });
 
     const extracted = record.extracted_data || {};
     const pdfText = await extractPdfText(fileUrl);
+    if (body?.preview_text === true) {
+      const start = Number(body?.offset) || 0;
+      return Response.json({ success: Boolean(pdfText), text_length: pdfText?.length || 0, text: pdfText ? pdfText.slice(start, start + MAX_TEXT_CHARS) : null });
+    }
+    if (!record.company_id) return Response.json({ error: 'Şirket tanımlı olmadan kalıp öğrenilemez' }, { status: 400 });
     if (!pdfText) return Response.json({ error: 'PDF metni okunamadı (taranmış belge olabilir)' }, { status: 400 });
 
     const candidates = Object.keys(extracted)

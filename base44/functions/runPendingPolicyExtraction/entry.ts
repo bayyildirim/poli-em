@@ -153,6 +153,10 @@ Deno.serve(async (req) => {
       });
     } catch (invokeError) {
       console.error('extractPdfData invoke error:', invokeError?.response?.data || invokeError.message);
+      await base44.asServiceRole.entities.PolicyRecord.update(recordId, {
+        extraction_status: 'pending',
+        extraction_error: null
+      }).catch(() => {});
       return Response.json({
         success: false,
         record_id: record.id,

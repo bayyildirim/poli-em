@@ -9,6 +9,9 @@ import { Landmark, Loader2 } from 'lucide-react';
 const formatTL = (value) =>
   `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0)} ₺`;
 
+// Matris hücrelerinde yer kazanmak için kuruşsuz kısa gösterim (tam tutar ipucu/detayda görünür)
+const formatShort = (value) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(Math.round(Number(value) || 0));
+
 export default function BankCompanyMonthlyTable({ selectedYear }) {
   const activeYear = String(selectedYear || new Date().getFullYear());
   const [selectedDetail, setSelectedDetail] = useState(null);
@@ -92,6 +95,7 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
             </CardTitle>
             <p className="text-xs text-muted-foreground">
               Banka hesap hareketlerinden tespit edilen sigorta şirketi komisyon ödemelerinin aylık dağılımı
+              <span className="ml-1 opacity-70">(tutarlar ₺, kuruşsuz — tam tutar için hücreye gelin)</span>
             </p>
           </div>
           {companyRows.length > 0 && (
@@ -111,15 +115,15 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
             {activeYear} yılı için sigorta şirketlerinden gelen komisyon ödemesi bulunamadı.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1100px] text-xs">
+          <div className="w-full min-w-0 overflow-x-auto">
+            <table className="w-full table-fixed text-[10px] lg:text-[11px]">
               <thead>
                 <tr className="uppercase text-muted-foreground bg-muted/40">
-                  <th className="text-left px-2.5 py-2 whitespace-nowrap">Sigorta Şirketi</th>
+                  <th className="w-[15%] text-left px-1.5 py-2 truncate">Sigorta Şirketi</th>
                   {MONTHS.map(m => (
-                    <th key={m} className="text-right px-2 py-2 whitespace-nowrap">{m}</th>
+                    <th key={m} className="text-right px-1 py-2 truncate" title={m}>{m}</th>
                   ))}
-                  <th className="text-right px-2.5 py-2 whitespace-nowrap bg-primary/10 text-primary">Yıllık Toplam</th>
+                  <th className="w-[9%] text-right px-1.5 py-2 bg-primary/10 text-primary truncate">Yıllık</th>
                 </tr>
               </thead>
               <tbody>
@@ -127,51 +131,55 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
                   <tr key={row.name} className="hover:bg-muted/20">
                     <td
                       onClick={() => setSelectedDetail({ company: row.name, monthIdx: null, title: `${row.name} — ${activeYear} Yılı Tüm Ödemeler` })}
-                      className="px-2.5 py-2 font-bold text-foreground whitespace-nowrap cursor-pointer hover:text-primary"
+                      className="px-1.5 py-1.5 font-bold text-foreground truncate cursor-pointer hover:text-primary"
+                      title={`${row.name} (${row.count} işlem)`}
                     >
                       {row.name}
-                      <span className="ml-1.5 text-[10px] font-normal text-muted-foreground">({row.count} işlem)</span>
+                      <span className="ml-1 text-[9px] font-normal text-muted-foreground">({row.count})</span>
                     </td>
                     {row.months.map((val, idx) => (
                       <td
                         key={idx}
                         onClick={val > 0 ? () => setSelectedDetail({ company: row.name, monthIdx: idx, title: `${row.name} — ${MONTHS[idx]} ${activeYear}` }) : undefined}
-                        className={`px-2 py-2 text-right tabular-nums whitespace-nowrap ${
+                        className={`px-1 py-1.5 text-right tabular-nums truncate ${
                           val > 0 ? 'font-semibold text-emerald-700 cursor-pointer hover:bg-primary/10 hover:underline' : 'text-muted-foreground/40'
                         }`}
-                        title={val > 0 ? `${row.name} - ${MONTHS[idx]} ${activeYear}: ${row.counts[idx]} ödeme (Detay için tıklayın)` : undefined}
+                        title={val > 0 ? `${row.name} - ${MONTHS[idx]} ${activeYear}: ${row.counts[idx]} ödeme • ${formatTL(val)} (Detay için tıklayın)` : undefined}
                       >
-                        {val > 0 ? formatTL(val) : '-'}
+                        {val > 0 ? formatShort(val) : '-'}
                       </td>
                     ))}
                     <td
                       onClick={() => setSelectedDetail({ company: row.name, monthIdx: null, title: `${row.name} — ${activeYear} Yılı Tüm Ödemeler` })}
-                      className="px-2.5 py-2 text-right tabular-nums font-bold text-primary whitespace-nowrap bg-primary/5 cursor-pointer hover:bg-primary/15 hover:underline"
+                      className="px-1.5 py-1.5 text-right tabular-nums font-bold text-primary truncate bg-primary/5 cursor-pointer hover:bg-primary/15 hover:underline"
+                      title={formatTL(row.total)}
                     >
-                      {formatTL(row.total)}
+                      {formatShort(row.total)}
                     </td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr className="font-bold bg-muted/40 text-foreground">
-                  <td className="px-2.5 py-2 whitespace-nowrap">AYLIK TOPLAM ({companyRows.length} Şirket)</td>
+                  <td className="px-1.5 py-2 truncate" title={`AYLIK TOPLAM (${companyRows.length} Şirket)`}>TOPLAM ({companyRows.length})</td>
                   {monthTotals.map((val, idx) => (
                     <td
                       key={idx}
                       onClick={val > 0 ? () => setSelectedDetail({ company: null, monthIdx: idx, title: `${MONTHS[idx]} ${activeYear} — Tüm Şirket Ödemeleri` }) : undefined}
-                      className={`px-2 py-2 text-right tabular-nums whitespace-nowrap ${
+                      className={`px-1 py-2 text-right tabular-nums truncate ${
                         val > 0 ? 'text-primary cursor-pointer hover:bg-primary/10 hover:underline' : 'text-muted-foreground/40'
                       }`}
+                      title={val > 0 ? `${MONTHS[idx]} ${activeYear}: ${formatTL(val)}` : undefined}
                     >
-                      {val > 0 ? formatTL(val) : '-'}
+                      {val > 0 ? formatShort(val) : '-'}
                     </td>
                   ))}
                   <td
                     onClick={() => setSelectedDetail({ company: null, monthIdx: null, title: `${activeYear} Yılı — Tüm Şirket Ödemeleri` })}
-                    className="px-2.5 py-2 text-right tabular-nums text-primary whitespace-nowrap bg-primary/10 cursor-pointer hover:bg-primary/20 hover:underline"
+                    className="px-1.5 py-2 text-right tabular-nums text-primary truncate bg-primary/10 cursor-pointer hover:bg-primary/20 hover:underline"
+                    title={formatTL(grandTotal)}
                   >
-                    {formatTL(grandTotal)}
+                    {formatShort(grandTotal)}
                   </td>
                 </tr>
               </tfoot>

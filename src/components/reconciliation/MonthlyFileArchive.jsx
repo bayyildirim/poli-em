@@ -48,15 +48,38 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
   const activeYear = selectedYear || (period ? String(period).slice(0, 4) : String(new Date().getFullYear()));
 
   const [companyFilter, setCompanyFilter] = useState('all');
-  const companyOptions = useMemo(() => [...new Set(
-    (source ? files.filter(f => f.source === source) : files).map(f => f.company_name).filter(Boolean)
-  )].sort((a, b) => a.localeCompare(b, 'tr')), [files, source]);
-  const matchCompany = (f) => companyFilter === 'all' || f.company_name === companyFilter;
+
+  // Program listeleri aylıktır ve içinde tüm şirketlerin satırları bulunur.
+  const programRecords = useMemo(() => commissionRecords.filter(r => r.source === 'program'), [commissionRecords]);
+  const programCompanyMonth = useMemo(() => {
+    const map = new Map();
+    programRecords.forEach(r => {
+      if (!r.period || !r.company_name) return;
+      const key = `${r.company_name}|${r.period}`;
+      const cur = map.get(key) || { amount: 0, rows: 0 };
+      cur.amount += r.amount || 0;
+      cur.rows += 1;
+      map.set(key, cur);
+    });
+    return map;
+  }, [programRecords]);
+
+  const companyOptions = useMemo(() => {
+    const names = source === 'program'
+      ? programRecords.map(r => r.company_name)
+      : (source ? files.filter(f => f.source === source) : files).map(f => f.company_name);
+    return [...new Set(names.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
+  }, [files, source, programRecords]);
 
   const months = useMemo(() => {
     const map = new Map();
     const filtered = (source ? files.filter(f => f.source === source) : files)
-      .filter(matchCompany)
+      .filter(f => {
+        if (companyFilter === 'all') return true;
+        return source === 'program'
+          ? programCompanyMonth.has(`${companyFilter}|${f.period}`)
+          : f.company_name === companyFilter;
+      })
       .filter(f => !selectedYear || String(f.period || '').startsWith(`${selectedYear}-`));
     filtered.forEach(file => {
       const key = file.period || 'Tanımsız';
@@ -66,18 +89,26 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
 
     return [...map.entries()]
       .sort(([a], [b]) => b.localeCompare(a))
-      .map(([key, list]) => ({
-        period: key,
-        label: periodLabel(key),
-        files: list,
-        rows: list.reduce((sum, f) => sum + (f.row_count || 0), 0),
-        amount: list.reduce((sum, f) => sum + (f.total_amount || 0), 0),
-        failed: list.filter(f => f.status === 'failed').length,
-      }));
-  }, [files, source, selectedYear, companyFilter]);
+      .map(([key, list]) => {
+        const agg = source === 'program' && companyFilter !== 'all'
+          ? programCompanyMonth.get(`${companyFilter}|${key}`)
+          : null;
+        return {
+          period: key,
+          label: periodLabel(key),
+          files: list,
+          rows: agg ? agg.rows : list.reduce((sum, f) => sum + (f.row_count || 0), 0),
+          amount: agg ? agg.amount : list.reduce((sum, f) => sum + (f.total_amount || 0), 0),
+          failed: list.filter(f => f.status === 'failed').length,
+        };
+      });
+  }, [files, source, selectedYear, companyFilter, programCompanyMonth]);
 
   // Şirket → aylar gruplaması
   const companyGroups = useMemo(() => {
+    if (source === 'program') {
+      return [{ name: null, months, amount: months.reduce((s, m) => s + m.amount, 0) }];
+    }
     const map = new Map();
     months.forEach(month => {
       month.files.forEach(file => {
@@ -99,9 +130,19 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
         }));
         return { name, months: list, amount: list.reduce((s, m) => s + m.amount, 0) };
       });
-  }, [months]);
+  }, [months, source]);
 
   const companyYearStatusList = useMemo(() => {
+    if (source === 'program') {
+      const programNames = companyFilter === 'all' ? companyOptions : [companyFilter];
+      return programNames.map(companyName => {
+        const monthItems = MONTHS.map((label, idx) => {
+          const mPeriod = `${activeYear}-${String(idx + 1).padStart(2, '0')}`;
+          return { period: mPeriod, label, hasData: programCompanyMonth.has(`${companyName}|${mPeriod}`), errorMsg: null };
+        });
+        return { companyName, monthItems, missing: monthItems.filter(m => !m.hasData) };
+      });
+    }
     const yearFiles = (source ? files.filter(f => f.source === source) : files)
       .filter(f => String(f.period || '').startsWith(`${activeYear}-`));
 
@@ -143,7 +184,7 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
       const missing = monthItems.filter(m => !m.hasData);
       return { companyName, monthItems, missing };
     });
-  }, [files, source, activeYear, companyFilter, companyOptions]);
+  }, [files, source, activeYear, companyFilter, companyOptions, programCompanyMonth]);
 
   const openFile = async (file) => {
     if (!file.file_uri) {
@@ -298,13 +339,15 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
         ) : (
           <div className="space-y-5">
             {companyGroups.map(group => (
-            <div key={group.name} className="space-y-2">
-              <div className="flex items-center justify-between gap-2 border-b-2 border-primary/40 pb-1.5">
-                <span className="font-bold text-base md:text-lg text-primary">{group.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {group.months.length} ay • <strong className="text-foreground tabular-nums">{formatTL(group.amount)}</strong>
-                </span>
-              </div>
+            <div key={group.name || 'all'} className="space-y-2">
+              {group.name && (
+                <div className="flex items-center justify-between gap-2 border-b-2 border-primary/40 pb-1.5">
+                  <span className="font-bold text-base md:text-lg text-primary">{group.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {group.months.length} ay • <strong className="text-foreground tabular-nums">{formatTL(group.amount)}</strong>
+                  </span>
+                </div>
+              )}
               <div className="space-y-3 pl-0 md:pl-3">
             {group.months.map(month => (
               <div

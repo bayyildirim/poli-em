@@ -538,6 +538,46 @@ Deno.serve(async (req) => {
             }));
           }
 
+          // Aynı hareket başka bir dosyadan (xls/pdf) tekrar geldiyse mükerrer eklenmesin
+          const bankKey = (r: any) => `${r.transaction_date || ''}|${Math.round((r.amount || 0) * 100)}`;
+          const bankPeriods = [...new Set(payload.map(p => p.period).filter(Boolean))];
+          const existingByKey = new Map<string, any>();
+          for (const per of bankPeriods) {
+            const existingRows = await base44.entities.BankTransaction.filter({ period: per });
+            for (const ex of existingRows) {
+              if (ex.file_name === fileName || (ex.amount || 0) <= 0) continue;
+              const k = bankKey(ex);
+              const prev = existingByKey.get(k);
+              if (!prev || (!prev.matched && ex.matched)) existingByKey.set(k, ex);
+            }
+          }
+          const supersededIds: string[] = [];
+          const keptKeys = new Set<string>();
+          const beforeDedupe = payload.length;
+          payload = payload.filter(row => {
+            if ((row.amount || 0) <= 0) return true;
+            const k = bankKey(row);
+            const ex = existingByKey.get(k);
+            if (ex) {
+              if (ex.matched && !row.matched) return false;
+              if (!ex.matched && row.matched) {
+                supersededIds.push(ex.id);
+                return true;
+              }
+              return false;
+            }
+            if (keptKeys.has(k)) return false;
+            keptKeys.add(k);
+            return true;
+          });
+          for (const id of supersededIds) {
+            await base44.entities.BankTransaction.delete(id).catch(() => {});
+          }
+          if (payload.length === 0 && beforeDedupe > 0) {
+            skipped += 1;
+            continue;
+          }
+
           if (fileName) {
             await base44.entities.BankTransaction.deleteMany({ file_name: fileName });
             const existingFiles = await base44.entities.ReconciliationFile.filter({ source: 'banka', file_name: fileName });

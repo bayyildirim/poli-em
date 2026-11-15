@@ -199,16 +199,22 @@ export default function ReconciliationTable({
                       >
                         <div className="flex flex-col items-start gap-0.5">
                           <span
-                            title={`${row.name} - Belge ↔ Program: ${doc.label.replace('B/P ', '')}`}
+                            title={`${row.name} - Belge ↔ Program: ${doc.label.replace('B/P ', '')} • Fark: ${formatTL(diffProgram)}`}
                             className={`inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap ${doc.className}`}
                           >
                             <DocIcon className="w-3 h-3" /> {doc.label}
+                            {Math.abs(diffProgram) > tolerance(row.belge) && (
+                              <span className="font-normal text-muted-foreground tabular-nums">({formatTL(diffProgram)})</span>
+                            )}
                           </span>
                           <span
-                            title={`${row.name} - Banka ↔ Belge+Ek: ${bank.label.replace('Banka ', '')}`}
+                            title={`${row.name} - Banka ↔ Belge+Ek: ${bank.label.replace('Banka ', '')} • Fark: ${formatTL(diffBanka)}`}
                             className={`inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap ${bank.className}`}
                           >
                             <BankIcon className="w-3 h-3" /> {bank.label}
+                            {Math.abs(diffBanka) > tolerance(totalBelgeAll) && (
+                              <span className="font-normal text-muted-foreground tabular-nums">({formatTL(diffBanka)})</span>
+                            )}
                           </span>
                         </div>
                       </td>

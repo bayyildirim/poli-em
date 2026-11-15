@@ -3,12 +3,21 @@ import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 
 const tolerance = (belge) => Math.max(1, belge * 0.005);
 
-const rowStatus = (row) => {
-  if (row.belge <= 0 && row.program <= 0) return { label: 'Veri yok', className: 'text-muted-foreground', icon: AlertTriangle };
-  if (row.belge <= 0) return { label: 'Belge eksik', className: 'text-amber-600', icon: AlertTriangle };
-  if (row.program <= 0) return { label: 'Programda yok', className: 'text-amber-600', icon: AlertTriangle };
-  if (Math.abs(row.belge - row.program) <= tolerance(row.belge)) return { label: 'Uyumlu', className: 'text-emerald-600', icon: CheckCircle2 };
-  return { label: 'Fark var', className: 'text-red-600', icon: XCircle };
+// Belge ↔ Program karşılaştırması
+const docStatus = (row) => {
+  if (row.belge <= 0 && row.program <= 0) return { label: 'B/P veri yok', className: 'text-muted-foreground', icon: AlertTriangle };
+  if (row.belge <= 0) return { label: 'B/P belge eksik', className: 'text-amber-600', icon: AlertTriangle };
+  if (row.program <= 0) return { label: 'B/P programda yok', className: 'text-amber-600', icon: AlertTriangle };
+  if (Math.abs(row.belge - row.program) <= tolerance(row.belge)) return { label: 'B/P uyumlu', className: 'text-emerald-600', icon: CheckCircle2 };
+  return { label: 'B/P fark var', className: 'text-red-600', icon: XCircle };
+};
+
+// Banka ↔ (Belge + Ek Komisyon) karşılaştırması
+const bankStatus = (row, totalBelgeAll) => {
+  if ((row.banka || 0) === 0) return { label: 'Banka veri yok', className: 'text-muted-foreground', icon: AlertTriangle };
+  if (totalBelgeAll <= 0) return { label: 'Banka belge eksik', className: 'text-amber-600', icon: AlertTriangle };
+  if (Math.abs(row.banka - totalBelgeAll) <= tolerance(totalBelgeAll)) return { label: 'Banka uyumlu', className: 'text-emerald-600', icon: CheckCircle2 };
+  return { label: 'Banka fark var', className: 'text-red-600', icon: XCircle };
 };
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -72,10 +81,12 @@ export default function ReconciliationTable({
               </thead>
               <tbody>
                 {rows.map(row => {
-                  const status = rowStatus(row);
-                  const StatusIcon = status.icon;
                   const extra = row.extra || 0;
                   const totalBelgeAll = row.belge + extra;
+                  const doc = docStatus(row);
+                  const bank = bankStatus(row, totalBelgeAll);
+                  const DocIcon = doc.icon;
+                  const BankIcon = bank.icon;
                   const diffProgram = row.belge - row.program;
                   const diffBanka = row.banka - totalBelgeAll;
                   return (
@@ -149,9 +160,20 @@ export default function ReconciliationTable({
                         onClick={() => openDetail(row.name, 'company')}
                         className="px-2 py-2 text-center cursor-pointer hover:bg-primary/10 transition-colors"
                       >
-                        <span className={`inline-flex items-center gap-1 text-xs font-semibold ${status.className}`}>
-                          <StatusIcon className="w-3.5 h-3.5" /> {status.label}
-                        </span>
+                        <div className="flex flex-col items-start gap-0.5">
+                          <span
+                            title={`${row.name} - Belge ↔ Program: ${doc.label.replace('B/P ', '')}`}
+                            className={`inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap ${doc.className}`}
+                          >
+                            <DocIcon className="w-3 h-3" /> {doc.label}
+                          </span>
+                          <span
+                            title={`${row.name} - Banka ↔ Belge+Ek: ${bank.label.replace('Banka ', '')}`}
+                            className={`inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap ${bank.className}`}
+                          >
+                            <BankIcon className="w-3 h-3" /> {bank.label}
+                          </span>
+                        </div>
                       </td>
                     </tr>
                   );

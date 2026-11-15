@@ -93,6 +93,11 @@ export default function CommissionReconciliation() {
       if (f.source === 'banka') return;
       set.add(f.period);
     });
+    // Belgesi henüz yüklenmemiş olsa da içinde bulunulan ay ve sonraki ay seçilebilir olsun
+    const now = currentPeriod();
+    set.add(now);
+    const nowMonth = Number(now.slice(5, 7));
+    if (nowMonth < 12) set.add(`${now.slice(0, 4)}-${String(nowMonth + 1).padStart(2, '0')}`);
     return [...set].sort((a, b) => b.localeCompare(a));
   }, [allFiles]);
 

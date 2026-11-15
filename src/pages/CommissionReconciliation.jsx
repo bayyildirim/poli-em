@@ -174,7 +174,17 @@ export default function CommissionReconciliation() {
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
   }, [standardCommissionRecords, extraCommissionRecords, bankTransactions, allFiles, showAll, period]);
 
-  // Şirket adı üzerine gelindiğinde gösterilecek banka ödemeleri (hangi hesap/banka, tarih, tutar)
+  // Ekstre dosyası → banka adı eşleşmesi (ReconciliationFile üzerinde saklanır)
+  const bankNameByFile = useMemo(() => {
+    const map = {};
+    allFiles.forEach(f => {
+      if (f.source !== 'banka' || !f.file_name || !f.bank_name) return;
+      map[f.file_name] = f.bank_name;
+    });
+    return map;
+  }, [allFiles]);
+
+  // Şirket adı üzerine gelindiğinde gösterilecek banka ödemeleri (hangi banka, tarih, tutar)
   const bankDetailsByCompany = useMemo(() => {
     const map = {};
     bankTransactions
@@ -184,7 +194,7 @@ export default function CommissionReconciliation() {
         if (!map[key]) map[key] = [];
         const d = String(t.transaction_date || '');
         map[key].push({
-          source: bankSourceLabel(t.file_name),
+          source: bankSourceLabel(t.file_name, bankNameByFile[t.file_name]),
           amount: toAmount(t.amount),
           date: d,
           dateLabel: /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : (d || '-'),
@@ -192,7 +202,7 @@ export default function CommissionReconciliation() {
       });
     Object.values(map).forEach(list => list.sort((a, b) => b.date.localeCompare(a.date)));
     return map;
-  }, [bankTransactions]);
+  }, [bankTransactions, bankNameByFile]);
 
   const companyOptions = useMemo(
     () => rows.map(r => r.name),

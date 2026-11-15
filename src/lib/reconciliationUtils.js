@@ -22,7 +22,9 @@ export const periodLabel = (period) => {
 };
 
 // Banka hareketinin geldiği hesabı/ekstre kaynağını okunur bir etikete çevirir.
-export const bankSourceLabel = (fileName) => {
+export const bankSourceLabel = (fileName, bankName) => {
+  const known = String(bankName || '').trim();
+  if (known) return known;
   const raw = String(fileName || '').trim();
   const f = foldTr(raw.replace(/\.[^.]+$/, ''));
   if (!f) return 'Banka';

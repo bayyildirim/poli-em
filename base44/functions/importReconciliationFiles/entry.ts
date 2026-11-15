@@ -578,9 +578,11 @@ Deno.serve(async (req) => {
             continue;
           }
 
+          let knownBankName: string | null = null;
           if (fileName) {
-            await base44.entities.BankTransaction.deleteMany({ file_name: fileName });
             const existingFiles = await base44.entities.ReconciliationFile.filter({ source: 'banka', file_name: fileName });
+            knownBankName = existingFiles.find(ef => ef.bank_name)?.bank_name || null;
+            await base44.entities.BankTransaction.deleteMany({ file_name: fileName });
             for (const ef of existingFiles) {
               await base44.entities.ReconciliationFile.delete(ef.id);
             }
@@ -607,6 +609,7 @@ Deno.serve(async (req) => {
           await base44.entities.ReconciliationFile.create({
             period: effectiveBankPeriod,
             source,
+            bank_name: knownBankName,
             company_id: folderCompany?.id || null,
             company_name: folderCompanyName,
             file_name: fileName,

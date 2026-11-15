@@ -15,6 +15,14 @@
       ],
       "description": "Kaynak: belge=komisyon belgesi, program=program komisyon listesi, banka=banka hareketleri"
     },
+    "bank_name": {
+      "type": "string",
+      "description": "Banka hesap ekstresinin ait oldu\u011fu banka ad\u0131 (\u00f6rn: Enpara)"
+    },
+    "account_iban": {
+      "type": "string",
+      "description": "Hesap ekstresine ait IBAN (varsa)"
+    },
     "company_id": {
       "type": "string",
       "description": "E\u015fle\u015fen sigorta \u015firketi ID"

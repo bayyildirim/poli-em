@@ -21,9 +21,11 @@ const bankStatus = (row, totalBelgeAll) => {
 };
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 export default function ReconciliationTable({
   rows,
+  bankDetailsByCompany = {},
   totals,
   formatTL,
   companies = [],
@@ -89,17 +91,52 @@ export default function ReconciliationTable({
                   const BankIcon = bank.icon;
                   const diffProgram = row.belge - row.program;
                   const diffBanka = row.banka - totalBelgeAll;
+                  const payments = bankDetailsByCompany[row.name] || [];
                   return (
                     <tr key={row.name} className="hover:bg-muted/20">
                       <td className="px-2 py-2 font-semibold text-foreground">
                         <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openDetail(row.name, 'company')}
-                            className="text-left hover:text-primary hover:underline cursor-pointer transition-colors"
-                          >
-                            {row.name}
-                          </button>
+                          <TooltipProvider delayDuration={120}>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <button
+                                  type="button"
+                                  onClick={() => openDetail(row.name, 'company')}
+                                  className="text-left hover:text-primary hover:underline cursor-pointer transition-colors"
+                                >
+                                  {row.name}
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent
+                                side="right"
+                                align="start"
+                                className="max-w-[300px] whitespace-normal bg-popover text-popover-foreground border border-border shadow-lg px-3 py-2"
+                              >
+                                <p className="text-[11px] font-bold uppercase tracking-wide">Banka Ödemeleri</p>
+                                {payments.length === 0 ? (
+                                  <p className="mt-1 text-[11px] text-muted-foreground">Bu dönem banka ödemesi yok</p>
+                                ) : (
+                                  <div className="mt-1.5 space-y-1.5">
+                                    {payments.slice(0, 6).map((p, i) => (
+                                      <div key={`${p.source}-${p.date}-${i}`} className="text-[11px] leading-tight">
+                                        <div className="flex items-center justify-between gap-3">
+                                          <span className="font-semibold text-primary">{p.source}</span>
+                                          <span className="tabular-nums font-semibold">{formatTL(p.amount)}</span>
+                                        </div>
+                                        <div className="text-muted-foreground">{p.dateLabel}</div>
+                                      </div>
+                                    ))}
+                                    {payments.length > 6 && (
+                                      <div className="text-[10px] text-muted-foreground">+{payments.length - 6} ödeme daha</div>
+                                    )}
+                                  </div>
+                                )}
+                                <div className="mt-1.5 border-t border-border pt-1.5 text-[10px] text-muted-foreground">
+                                  Toplam: {formatTL(row.banka)}
+                                </div>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
                           {!row.companyId && onAssignCompany && companies.length > 0 && (
                             <Select onValueChange={(companyId) => onAssignCompany(row.name, companyId)}>
                               <SelectTrigger className="h-7 w-40 text-xs font-normal">

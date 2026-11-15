@@ -21,6 +21,17 @@ export const periodLabel = (period) => {
   return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : String(period || '');
 };
 
+// Banka hareketinin geldiği hesabı/ekstre kaynağını okunur bir etikete çevirir.
+export const bankSourceLabel = (fileName) => {
+  const raw = String(fileName || '').trim();
+  const f = foldTr(raw.replace(/\.[^.]+$/, ''));
+  if (!f) return 'Banka';
+  if (f.includes('ENPARA')) return 'Enpara';
+  if (f.includes('HESAPOZETI')) return 'Hesap Özeti';
+  if (f.includes('HESAPEKSTRESI')) return 'Hesap Ekstresi';
+  return raw.replace(/\.[^.]+$/, '');
+};
+
 // Verilen YYYY-MM döneminin 1 sonraki ayını döner (komisyon ödemesi 1 sonraki ay tahsil edilir).
 export const nextPeriod = (period) => {
   const m = String(period || '').match(/^(\d{4})-(\d{2})$/);

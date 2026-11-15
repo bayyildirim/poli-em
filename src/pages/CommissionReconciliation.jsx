@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import {
   bankPeriodForCommission,
+  bankSourceLabel,
   commissionPeriodForBank,
   currentPeriod,
   defaultReconciliationPeriod,
@@ -172,6 +173,26 @@ export default function CommissionReconciliation() {
 
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
   }, [standardCommissionRecords, extraCommissionRecords, bankTransactions, allFiles, showAll, period]);
+
+  // Şirket adı üzerine gelindiğinde gösterilecek banka ödemeleri (hangi hesap/banka, tarih, tutar)
+  const bankDetailsByCompany = useMemo(() => {
+    const map = {};
+    bankTransactions
+      .filter(t => t.amount > 0 && t.matched && t.company_name && !isNonCommissionOrPension(t))
+      .forEach(t => {
+        const key = t.company_name;
+        if (!map[key]) map[key] = [];
+        const d = String(t.transaction_date || '');
+        map[key].push({
+          source: bankSourceLabel(t.file_name),
+          amount: toAmount(t.amount),
+          date: d,
+          dateLabel: /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : (d || '-'),
+        });
+      });
+    Object.values(map).forEach(list => list.sort((a, b) => b.date.localeCompare(a.date)));
+    return map;
+  }, [bankTransactions]);
 
   const companyOptions = useMemo(
     () => rows.map(r => r.name),
@@ -432,6 +453,7 @@ export default function CommissionReconciliation() {
               />
               <ReconciliationTable
                 rows={filteredRows}
+                bankDetailsByCompany={bankDetailsByCompany}
                 totals={totals}
                 formatTL={formatTL}
                 companies={companies}

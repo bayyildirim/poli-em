@@ -68,10 +68,15 @@ export default function ReconciliationDetailDialog({
     const relatedFiles = allFiles.filter(f => f.status !== 'failed' && matchName(f.company_name));
     const fileMap = new Map();
     allFiles.forEach(f => {
-      if (f.file_uri && f.file_name) {
-        fileMap.set(`${f.source}:${f.period}:${f.file_name}`, f.file_uri);
-        fileMap.set(`${f.source}:${f.file_name}`, f.file_uri);
-      }
+      if (!f.file_uri || !f.file_name) return;
+      // Aynı dosya adı farklı şirketlerde geçebilir; şirket bilgisiyle eşleştirip
+      // şirketsiz anahtarları sadece ilk bulunanla dolduruyoruz (yanlış dosya açılmasın).
+      const keys = [
+        `${f.source}:${f.period}:${f.company_name || ''}:${f.file_name}`,
+        `${f.source}:${f.period}:${f.file_name}`,
+        `${f.source}:${f.file_name}`,
+      ];
+      keys.forEach(k => { if (!fileMap.has(k)) fileMap.set(k, f.file_uri); });
     });
 
     const extraRecords = (type === 'ek_komisyon' ? [] : extraCommissionRecords)
@@ -256,7 +261,9 @@ export default function ReconciliationDetailDialog({
                     </thead>
                     <tbody>
                       {data.belgeRecords.map(r => {
-                        const uri = data.fileMap.get(`belge:${r.period}:${r.file_name}`) || data.fileMap.get(`belge:${r.file_name}`);
+                        const uri = data.fileMap.get(`belge:${r.period}:${r.company_name || ''}:${r.file_name}`)
+                          || data.fileMap.get(`belge:${r.period}:${r.file_name}`)
+                          || data.fileMap.get(`belge:${r.file_name}`);
                         return (
                           <tr key={r.id} className="hover:bg-muted/30">
                             <td className="px-2 py-1.5 whitespace-nowrap font-medium">{periodLabel(r.period)}</td>
@@ -319,7 +326,9 @@ export default function ReconciliationDetailDialog({
                     </thead>
                     <tbody>
                       {data.programRecords.map(r => {
-                        const uri = data.fileMap.get(`program:${r.period}:${r.file_name}`) || data.fileMap.get(`program:${r.file_name}`);
+                        const uri = data.fileMap.get(`program:${r.period}:${r.company_name || ''}:${r.file_name}`)
+                          || data.fileMap.get(`program:${r.period}:${r.file_name}`)
+                          || data.fileMap.get(`program:${r.file_name}`);
                         return (
                           <tr key={r.id} className="hover:bg-muted/30">
                             <td className="px-2 py-1.5 whitespace-nowrap font-medium">{periodLabel(r.period)}</td>

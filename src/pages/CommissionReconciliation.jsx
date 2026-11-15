@@ -1,19 +1,21 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { useEffect } from 'react';
 import {
   bankPeriodForCommission,
   commissionPeriodForBank,
   currentPeriod,
+  defaultReconciliationPeriod,
+  foldTr,
   isExtraCommissionRow,
   isSameMonthPayer,
   nextPeriod,
   periodLabel,
   toAmount,
 } from '@/lib/reconciliationUtils';
-import { Loader2 } from 'lucide-react';
+import { Coins, FileSpreadsheet, Landmark, Loader2, Scale, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import PeriodSelector from '@/components/reconciliation/PeriodSelector';
 import ReconciliationSummary from '@/components/reconciliation/ReconciliationSummary';
@@ -21,11 +23,31 @@ import ReconciliationTable from '@/components/reconciliation/ReconciliationTable
 import ExtraCommissionTable from '@/components/reconciliation/ExtraCommissionTable';
 import ReconciliationDetailDialog from '@/components/reconciliation/ReconciliationDetailDialog';
 import UnmatchedBankList from '@/components/reconciliation/UnmatchedBankList';
+import SingleSourceUploadPage from '@/components/reconciliation/SingleSourceUploadPage';
+
+const TABS = [
+  { key: 'mutabakat', label: 'Mutabakat Tablosu', icon: Scale },
+  { key: 'belge', label: 'Şirket Komisyon Belgeleri', icon: FileSpreadsheet },
+  { key: 'program', label: 'Program Üretim & Komisyonu', icon: Coins },
+  { key: 'banka', label: 'Banka Hesap Hareketleri', icon: Landmark },
+];
+
+const isNonCommissionOrPension = (t) => {
+  const d = foldTr(t.description || '');
+  const c = foldTr(t.company_name || '');
+  return d.includes('YASAM') || d.includes('EMEKLILIK') || d.includes('BES PES') || c.includes('YASAM') || c.includes('EMEKLILIK');
+};
 
 export default function CommissionReconciliation() {
   const queryClient = useQueryClient();
-  const [period, setPeriod] = useState(currentPeriod());
-  const [didAutoSelectPeriod, setDidAutoSelectPeriod] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab') || 'mutabakat';
+  const activeTab = TABS.some(t => t.key === rawTab) ? rawTab : 'mutabakat';
+  const setActiveTab = (tab) => {
+    setSearchParams(tab === 'mutabakat' ? {} : { tab }, { replace: true });
+  };
+
+  const [period, setPeriod] = useState(() => defaultReconciliationPeriod());
   const [showAll, setShowAll] = useState(false);
   const [selectedCompany, setSelectedCompany] = useState('all');
   const [detailSelection, setDetailSelection] = useState(null);
@@ -83,13 +105,6 @@ export default function CommissionReconciliation() {
     return rawBankTransactions.filter(t => commPeriodSet.has(commissionPeriodForBank(t.period, t.company_name)));
   }, [rawBankTransactions, showAll, availablePeriods, period]);
 
-  useEffect(() => {
-    if (!didAutoSelectPeriod && availablePeriods.length > 0 && !availablePeriods.includes(period)) {
-      setPeriod(availablePeriods[0]);
-      setDidAutoSelectPeriod(true);
-    }
-  }, [availablePeriods, didAutoSelectPeriod, period]);
-
   const years = useMemo(() => {
     const thisYear = Number(currentPeriod().slice(0, 4));
     return [thisYear, thisYear - 1, thisYear - 2, thisYear - 3];
@@ -109,7 +124,7 @@ export default function CommissionReconciliation() {
     const map = new Map();
     const ensure = (name, companyId) => {
       const key = name || 'Tanımsız';
-      if (!map.has(key)) map.set(key, { name: key, companyId: companyId || null, belge: 0, program: 0, banka: 0 });
+      if (!map.has(key)) map.set(key, { name: key, companyId: companyId || null, belge: 0, extra: 0, program: 0, banka: 0 });
       const row = map.get(key);
       if (!row.companyId && companyId) row.companyId = companyId;
       return row;
@@ -123,6 +138,10 @@ export default function CommissionReconciliation() {
       } else {
         row.belge += toAmount(c.amount);
       }
+    });
+
+    extraCommissionRecords.forEach(c => {
+      ensure(c.company_name, c.company_id).extra += toAmount(c.amount);
     });
 
     const periodFiles = allFiles.filter(
@@ -147,12 +166,12 @@ export default function CommissionReconciliation() {
       }
     });
 
-    bankTransactions.filter(t => t.amount > 0 && t.matched && t.company_name).forEach(t => {
+    bankTransactions.filter(t => t.amount > 0 && t.matched && t.company_name && !isNonCommissionOrPension(t)).forEach(t => {
       ensure(t.company_name, t.company_id).banka += toAmount(t.amount);
     });
 
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
-  }, [standardCommissionRecords, bankTransactions, allFiles, showAll, period]);
+  }, [standardCommissionRecords, extraCommissionRecords, bankTransactions, allFiles, showAll, period]);
 
   const companyOptions = useMemo(
     () => rows.map(r => r.name),
@@ -198,16 +217,22 @@ export default function CommissionReconciliation() {
     const matchCompany = (name) => selectedCompany === 'all' || (name || 'Tanımsız') === selectedCompany;
     return {
       belge: filteredRows.reduce((sum, r) => sum + r.belge, 0),
+      extra: filteredRows.reduce((sum, r) => sum + (r.extra || 0), 0),
       program: filteredRows.reduce((sum, r) => sum + r.program, 0),
       banka: filteredRows.reduce((sum, r) => sum + r.banka, 0),
       belgeCount: standardCommissionRecords.filter(c => c.source !== 'program' && !/UN[İI]CO/i.test(c.company_name || '') && matchCompany(c.company_name)).length,
       programCount: standardCommissionRecords.filter(c => c.source === 'program' && !/UN[İI]CO/i.test(c.company_name || '') && matchCompany(c.company_name)).length,
-      bankaCount: bankTransactions.filter(t => t.amount > 0 && t.matched && t.company_name && matchCompany(t.company_name)).length,
+      bankaCount: bankTransactions.filter(t => t.amount > 0 && t.matched && t.company_name && !isNonCommissionOrPension(t) && matchCompany(t.company_name)).length,
     };
   }, [filteredRows, standardCommissionRecords, bankTransactions, selectedCompany]);
 
   const unmatchedBank = useMemo(
-    () => bankTransactions.filter(t => !t.matched && t.amount > 0),
+    () => bankTransactions.filter(t => !t.matched && !t.ignored && t.amount > 0),
+    [bankTransactions],
+  );
+
+  const ignoredBank = useMemo(
+    () => bankTransactions.filter(t => !t.matched && t.ignored && t.amount > 0),
     [bankTransactions],
   );
 
@@ -227,131 +252,235 @@ export default function CommissionReconciliation() {
     toast.success(`${company.name} olarak eşleştirildi`);
   };
 
+  const handleAssignBankTx = async (tx, companyId) => {
+    const company = companies.find(c => c.id === companyId);
+    if (!company || !tx?.id) return;
+    await base44.entities.BankTransaction.update(tx.id, {
+      company_id: company.id,
+      company_name: company.name,
+      matched: true,
+      ignored: false,
+    });
+    queryClient.invalidateQueries({ queryKey: ['bankTransactions'] });
+    queryClient.invalidateQueries({ queryKey: ['financeBankTransactions'] });
+    toast.success(`${company.name} olarak eşleştirildi`);
+  };
+
+  const handleIgnoreBankTx = async (tx) => {
+    if (!tx?.id) return;
+    await base44.entities.BankTransaction.update(tx.id, { ignored: true });
+    queryClient.invalidateQueries({ queryKey: ['bankTransactions'] });
+    toast.success('Hareket komisyon dışı olarak gizlendi');
+  };
+
+  const handleBulkIgnoreBankTx = async (ids) => {
+    if (!ids?.length) return;
+    await base44.entities.BankTransaction.bulkUpdate(ids.map(id => ({ id, ignored: true })));
+    queryClient.invalidateQueries({ queryKey: ['bankTransactions'] });
+    toast.success(`${ids.length} hareket gizlendi`);
+  };
+
+  const handleRestoreBankTx = async (tx) => {
+    if (!tx?.id) return;
+    await base44.entities.BankTransaction.update(tx.id, { ignored: false });
+    queryClient.invalidateQueries({ queryKey: ['bankTransactions'] });
+    toast.success('Hareket geri alındı');
+  };
+
   const isLoading = loadingCommissions || loadingBank;
 
   return (
     <div className="p-4 md:p-6 space-y-4 md:space-y-6 w-full mx-auto">
-      <PeriodSelector period={period} onChange={selectPeriod} years={years} />
-
-      {availablePeriods.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold text-muted-foreground mr-1">Komisyon Dönemi:</span>
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-3">
+        {TABS.map(tab => {
+          const Icon = tab.icon;
+          const isCurrent = activeTab === tab.key;
+          return (
             <Button
+              key={tab.key}
               size="sm"
-              variant={showAll ? 'default' : 'outline'}
-              className="h-7 text-xs px-2.5 font-bold"
-              onClick={() => setShowAll(true)}
+              variant={isCurrent ? 'default' : 'outline'}
+              className="gap-1.5 h-8 text-xs font-semibold"
+              onClick={() => setActiveTab(tab.key)}
             >
-              Tüm Aylar Toplamı
+              <Icon className="w-3.5 h-3.5" />
+              {tab.label}
             </Button>
-            {availablePeriods.map(p => (
-              <Button
-                key={p}
-                size="sm"
-                variant={!showAll && p === period ? 'default' : 'outline'}
-                className="h-7 text-xs px-2.5"
-                onClick={() => selectPeriod(p)}
-              >
-                {periodLabel(p)}
-              </Button>
-            ))}
-          </div>
-          <div className="text-xs font-semibold px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20">
-            {showAll
-              ? 'Banka Tahsilatı: +1 Sonraki Ay (Türkiye Sigorta: Aynı Ay)'
-              : isSameMonthPayer(selectedCompany)
-                ? `Komisyon: ${periodLabel(period)} ↔ Banka Tahsilatı: ${periodLabel(period)} (Aynı Ay)`
-                : `Komisyon: ${periodLabel(period)} ↔ Banka Tahsilatı: ${periodLabel(bankTargetPeriod)} (+1 Ay • Türkiye Sigorta: ${periodLabel(period)})`}
-          </div>
-        </div>
+          );
+        })}
+      </div>
+
+      {activeTab === 'belge' && (
+        <SingleSourceUploadPage
+          embedded
+          initialPeriod={period}
+          onSwitchToTable={() => setActiveTab('mutabakat')}
+          source="belge"
+          title="Şirket Komisyon Belgeleri"
+          description="Şirketlerin aylık komisyon gider belgelerini yükleyin ve kontrol edin"
+          icon={FileSpreadsheet}
+        />
       )}
 
-      {companyOptions.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold text-muted-foreground mr-1">Şirket Filtresi:</span>
-          <Button
-            size="sm"
-            variant={selectedCompany === 'all' ? 'default' : 'outline'}
-            className="h-7 text-xs px-2.5 font-bold"
-            onClick={() => setSelectedCompany('all')}
-          >
-            Tüm Şirketler ({companyOptions.length})
-          </Button>
-          {companyOptions.map(compName => (
-            <Button
-              key={compName}
-              size="sm"
-              variant={selectedCompany === compName ? 'default' : 'outline'}
-              className="h-7 text-xs px-2.5"
-              onClick={() => setSelectedCompany(compName)}
-            >
-              {compName}
-            </Button>
-          ))}
-        </div>
+      {activeTab === 'program' && (
+        <SingleSourceUploadPage
+          embedded
+          initialPeriod={period}
+          onSwitchToTable={() => setActiveTab('mutabakat')}
+          source="program"
+          title="Program Üretim & Komisyonu"
+          description="Diğer programdan alınan aylık komisyon listesini yükleyin ve kontrol edin"
+          icon={Upload}
+        />
       )}
 
-      {isLoading ? (
-        <div className="flex items-center justify-center h-40">
-          <Loader2 className="w-6 h-6 animate-spin text-primary" />
-        </div>
-      ) : (
+      {activeTab === 'banka' && (
+        <SingleSourceUploadPage
+          embedded
+          initialPeriod={period}
+          onSwitchToTable={() => setActiveTab('mutabakat')}
+          source="banka"
+          title="Banka Hesap Hareketleri"
+          description="Aylık banka hesap hareketlerini yükleyin ve kontrol edin"
+          icon={Landmark}
+        />
+      )}
+
+      {activeTab === 'mutabakat' && (
         <>
-          <ReconciliationSummary
-            totals={totals}
-            formatTL={formatTL}
-            onSelectType={(type) => {
-              const targetComp = selectedCompany === 'all' ? null : selectedCompany;
-              const bankPer = bankPeriodForCommission(period, targetComp);
-              setDetailSelection({
-                companyName: targetComp,
-                type,
-                periodText: showAll
-                  ? 'Tüm Aylar (Banka +1 Ay • Türkiye Sigorta: Aynı Ay)'
-                  : `Komisyon: ${periodLabel(period)} | Banka: ${periodLabel(bankPer)}`,
-              });
-            }}
-          />
-          <ReconciliationTable
-            rows={filteredRows}
-            totals={totals}
-            formatTL={formatTL}
-            companies={companies}
-            companyOptions={companyOptions}
-            selectedCompany={selectedCompany}
-            onSelectCompanyFilter={setSelectedCompany}
-            onAssignCompany={handleAssignCompany}
-            onSelectCell={(sel) => {
-              const targetComp = sel.companyName ?? (selectedCompany === 'all' ? null : selectedCompany);
-              const bankPer = bankPeriodForCommission(period, targetComp);
-              setDetailSelection({
-                companyName: targetComp,
-                type: sel.type,
-                periodText: showAll
-                  ? 'Tüm Aylar (Banka +1 Ay • Türkiye Sigorta: Aynı Ay)'
-                  : `Komisyon: ${periodLabel(period)} | Banka: ${periodLabel(bankPer)}`,
-              });
-            }}
-          />
-          <ExtraCommissionTable
-            rows={extraCommissionRows}
-            formatTL={formatTL}
-            onSelectCompany={(compName) => setDetailSelection({
-              companyName: compName ?? (selectedCompany === 'all' ? null : selectedCompany),
-              type: 'ek_komisyon',
-              periodText: showAll ? 'Tüm Aylar Toplamı' : periodLabel(period),
-            })}
-          />
-          <UnmatchedBankList transactions={unmatchedBank} formatTL={formatTL} />
-          <ReconciliationDetailDialog
-            selection={detailSelection}
-            onClose={() => setDetailSelection(null)}
-            commissionRecords={detailSelection?.type === 'ek_komisyon' ? extraCommissionRecords : standardCommissionRecords}
-            bankTransactions={bankTransactions}
-            allFiles={allFiles}
-            formatTL={formatTL}
-          />
+          <PeriodSelector period={period} onChange={selectPeriod} years={years} />
+
+          {availablePeriods.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-semibold text-muted-foreground mr-1">Komisyon Dönemi:</span>
+                <Button
+                  size="sm"
+                  variant={showAll ? 'default' : 'outline'}
+                  className="h-7 text-xs px-2.5 font-bold"
+                  onClick={() => setShowAll(true)}
+                >
+                  Tüm Aylar Toplamı
+                </Button>
+                {availablePeriods.map(p => (
+                  <Button
+                    key={p}
+                    size="sm"
+                    variant={!showAll && p === period ? 'default' : 'outline'}
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => selectPeriod(p)}
+                  >
+                    {periodLabel(p)}
+                  </Button>
+                ))}
+              </div>
+              <div className="text-xs font-semibold px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20">
+                {showAll
+                  ? 'Banka Tahsilatı: +1 Sonraki Ay (Türkiye Sigorta: Aynı Ay)'
+                  : isSameMonthPayer(selectedCompany)
+                    ? `Komisyon: ${periodLabel(period)} ↔ Banka Tahsilatı: ${periodLabel(period)} (Aynı Ay)`
+                    : `Komisyon: ${periodLabel(period)} ↔ Banka Tahsilatı: ${periodLabel(bankTargetPeriod)} (+1 Ay • Türkiye Sigorta: ${periodLabel(period)})`}
+              </div>
+            </div>
+          )}
+
+          {companyOptions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-muted-foreground mr-1">Şirket Filtresi:</span>
+              <Button
+                size="sm"
+                variant={selectedCompany === 'all' ? 'default' : 'outline'}
+                className="h-7 text-xs px-2.5 font-bold"
+                onClick={() => setSelectedCompany('all')}
+              >
+                Tüm Şirketler ({companyOptions.length})
+              </Button>
+              {companyOptions.map(compName => (
+                <Button
+                  key={compName}
+                  size="sm"
+                  variant={selectedCompany === compName ? 'default' : 'outline'}
+                  className="h-7 text-xs px-2.5"
+                  onClick={() => setSelectedCompany(compName)}
+                >
+                  {compName}
+                </Button>
+              ))}
+            </div>
+          )}
+
+          {isLoading ? (
+            <div className="flex items-center justify-center h-40">
+              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+            </div>
+          ) : (
+            <>
+              <ReconciliationSummary
+                totals={totals}
+                formatTL={formatTL}
+                onSelectType={(type) => {
+                  const targetComp = selectedCompany === 'all' ? null : selectedCompany;
+                  const bankPer = bankPeriodForCommission(period, targetComp);
+                  setDetailSelection({
+                    companyName: targetComp,
+                    type,
+                    periodText: showAll
+                      ? 'Tüm Aylar (Banka +1 Ay • Türkiye Sigorta: Aynı Ay)'
+                      : `Komisyon: ${periodLabel(period)} | Banka: ${periodLabel(bankPer)}`,
+                  });
+                }}
+              />
+              <ReconciliationTable
+                rows={filteredRows}
+                totals={totals}
+                formatTL={formatTL}
+                companies={companies}
+                companyOptions={companyOptions}
+                selectedCompany={selectedCompany}
+                onSelectCompanyFilter={setSelectedCompany}
+                onAssignCompany={handleAssignCompany}
+                onSelectCell={(sel) => {
+                  const targetComp = sel.companyName ?? (selectedCompany === 'all' ? null : selectedCompany);
+                  const bankPer = bankPeriodForCommission(period, targetComp);
+                  setDetailSelection({
+                    companyName: targetComp,
+                    type: sel.type,
+                    periodText: showAll
+                      ? 'Tüm Aylar (Banka +1 Ay • Türkiye Sigorta: Aynı Ay)'
+                      : `Komisyon: ${periodLabel(period)} | Banka: ${periodLabel(bankPer)}`,
+                  });
+                }}
+              />
+              <ExtraCommissionTable
+                rows={extraCommissionRows}
+                formatTL={formatTL}
+                onSelectCompany={(compName) => setDetailSelection({
+                  companyName: compName ?? (selectedCompany === 'all' ? null : selectedCompany),
+                  type: 'ek_komisyon',
+                  periodText: showAll ? 'Tüm Aylar Toplamı' : periodLabel(period),
+                })}
+              />
+              <UnmatchedBankList
+                transactions={unmatchedBank}
+                ignoredTransactions={ignoredBank}
+                companies={companies}
+                formatTL={formatTL}
+                onAssignCompany={handleAssignBankTx}
+                onIgnore={handleIgnoreBankTx}
+                onBulkIgnore={handleBulkIgnoreBankTx}
+                onRestore={handleRestoreBankTx}
+              />
+              <ReconciliationDetailDialog
+                selection={detailSelection}
+                onClose={() => setDetailSelection(null)}
+                commissionRecords={detailSelection?.type === 'ek_komisyon' ? extraCommissionRecords : standardCommissionRecords}
+                extraCommissionRecords={extraCommissionRecords}
+                bankTransactions={bankTransactions}
+                allFiles={allFiles}
+                formatTL={formatTL}
+              />
+            </>
+          )}
         </>
       )}
     </div>

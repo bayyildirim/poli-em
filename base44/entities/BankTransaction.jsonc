@@ -31,6 +31,11 @@
       "default": false,
       "description": "\u015eirket otomatik e\u015fle\u015fti mi"
     },
+    "ignored": {
+      "type": "boolean",
+      "default": false,
+      "description": "Komisyon d\u0131\u015f\u0131 hareket olarak gizlendi mi"
+    },
     "file_name": {
       "type": "string",
       "description": "Y\u00fcklendi\u011fi dosya ad\u0131"

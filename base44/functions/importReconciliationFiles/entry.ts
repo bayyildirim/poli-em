@@ -118,6 +118,7 @@ const AGENCY_CODE_COMPANY_HINTS = {
   '0316074': 'REFERANS',
   '802067': 'DOGA',
   '016148': 'KORU',
+  '016069': 'ANA SIGORTA',
   '2200360': 'CORPUS',
   '83239': 'ZURICH',
   '216089': 'MAGDEBURGER',
@@ -131,6 +132,14 @@ const AGENCY_CODE_COMPANY_HINTS = {
   '16152': 'AKSIGORTA',
   '103100562': 'ORIENT',
 };
+
+function isOwnOrNonCommissionTx(text) {
+  const f = foldTr(text || '');
+  return f.includes('TSY SIGORTA')
+    || f.includes('SELIM YILDIRIM')
+    || f.includes('KREDI KULLANDIRIM')
+    || f.includes('ARAC SATIS BEDELI');
+}
 
 function matchCompanyByAgencyCode(codeRaw, companies) {
   const digits = String(codeRaw || '').replace(/[^0-9]/g, '');
@@ -151,17 +160,38 @@ function matchCompanyByName(text, companies) {
     if (isLifeOrPension !== compIsLife) return false;
     return true;
   });
+  const tokens = up.split(/[^A-Z0-9]+/).filter(Boolean);
+  for (const tok of tokens) {
+    if (/^\d{4,}$/.test(tok) && AGENCY_CODE_COMPANY_HINTS[tok]) {
+      const hint = AGENCY_CODE_COMPANY_HINTS[tok];
+      const byHint = named.find(c => foldTr(c.name).startsWith(hint));
+      if (byHint) return byHint;
+    }
+  }
   const sortedByLen = [...named].sort((a, b) => foldTr(b.name).length - foldTr(a.name).length);
   const full = sortedByLen.find(c => up.includes(foldTr(c.name)));
   if (full) return full;
-  const tokens = up.split(/[^A-Z0-9]+/).filter(Boolean);
-  const byCode = named.find(c => c.code && (foldTr(c.code) === up || tokens.includes(foldTr(c.code))));
+  const byCode = named.find(c => {
+    if (!c.code) return false;
+    const code = foldTr(c.code);
+    if (code === 'ANA' && /\bANA\s+SIGORTA\b/.test(up)) return false;
+    return code === up || (tokens.length <= 2 && tokens.includes(code));
+  });
   if (byCode) return byCode;
-  for (const company of named) {
+  const sortedByFirst = [...named].sort((a, b) => {
+    const fa = (foldTr(a.name).split(/[^A-Z0-9]+/)[0] || '').length;
+    const fb = (foldTr(b.name).split(/[^A-Z0-9]+/)[0] || '').length;
+    return fb - fa;
+  });
+  for (const company of sortedByFirst) {
     const compFold = foldTr(company.name);
     const first = compFold.split(/[^A-Z0-9]+/)[0] || '';
-    if (first.length >= 3 && up.includes(first)) return company;
-    if (up.length >= 2 && first.startsWith(up)) return company;
+    if (first === 'ANA') {
+      if (/\bANA\s+SIGORTA\b/.test(up) || up === 'ANA') return company;
+      continue;
+    }
+    if (first.length >= 3 && tokens.includes(first)) return company;
+    if (tokens.length === 1 && up.length >= 3 && first.startsWith(up)) return company;
   }
   return null;
 }
@@ -388,7 +418,8 @@ Deno.serve(async (req) => {
 
             payload = rawTableRows.map(r => {
               const isoDate = toIsoDate(r._date);
-              const company = folderCompany || matchCompanyByName(r._desc, companies);
+              const ownTx = isOwnOrNonCommissionTx(r._desc);
+              const company = ownTx ? null : (folderCompany || matchCompanyByName(r._desc, companies));
               const rowPeriod = folderMeta.period || (isoDate ? isoDate.slice(0, 7) : filePeriod);
               return {
                 period: rowPeriod,
@@ -396,8 +427,9 @@ Deno.serve(async (req) => {
                 description: String(r._desc || '').trim() || null,
                 amount: r._amount,
                 company_id: company?.id || null,
-                company_name: company?.name || folderCompanyName || null,
-                matched: Boolean(company || folderCompanyName),
+                company_name: ownTx ? null : (company?.name || folderCompanyName || null),
+                matched: !ownTx && Boolean(company || folderCompanyName),
+                ignored: ownTx,
                 file_name: fileName,
               };
             }).filter(row => row.amount !== 0);
@@ -442,11 +474,10 @@ Deno.serve(async (req) => {
               const fullDesc = senderStr && !foldTr(descStr).includes(foldTr(senderStr))
                 ? `${senderStr} - ${descStr}`
                 : descStr || senderStr;
-              const senderFold = foldTr(senderStr);
-              const isOwnTransfer = senderFold.includes('TSY SIGORTA') || senderFold.includes('SELIM YILDIRIM');
+              const isOwnTransfer = isOwnOrNonCommissionTx(senderStr) || isOwnOrNonCommissionTx(descStr);
               const company = isOwnTransfer
                 ? null
-                : (folderCompany || matchCompanyByName(senderStr, companies) || matchCompanyByName(descStr, companies));
+                : (folderCompany || matchCompanyByName(descStr, companies) || matchCompanyByName(senderStr, companies));
 
               rawTableRows.push({
                 'İşlem Tarihi': row.date || isoDate || '-',
@@ -468,8 +499,9 @@ Deno.serve(async (req) => {
                 description: fullDesc || null,
                 amount: amt,
                 company_id: company?.id || null,
-                company_name: company?.name || folderCompanyName || null,
-                matched: Boolean(company || folderCompanyName),
+                company_name: isOwnTransfer ? null : (company?.name || folderCompanyName || null),
+                matched: !isOwnTransfer && Boolean(company || folderCompanyName),
+                ignored: isOwnTransfer,
                 file_name: fileName,
               });
             }
@@ -699,6 +731,18 @@ Deno.serve(async (req) => {
                 || (resolvedCompanyNameForFile && ef.company_name && foldTr(ef.company_name) === foldTr(resolvedCompanyNameForFile)))
             );
             for (const ef of oldFailed) {
+              await base44.entities.ReconciliationFile.delete(ef.id).catch(() => {});
+            }
+          } else if (source === 'program' && effectiveFilePeriod) {
+            await base44.entities.CommissionRecord.deleteMany({
+              source: 'program',
+              period: effectiveFilePeriod,
+            });
+            const existingProgramFiles = await base44.entities.ReconciliationFile.filter({
+              source: 'program',
+              period: effectiveFilePeriod,
+            });
+            for (const ef of existingProgramFiles) {
               await base44.entities.ReconciliationFile.delete(ef.id).catch(() => {});
             }
           }

@@ -2,13 +2,29 @@ import { Card, CardContent } from '@/components/ui/card';
 import { FileSpreadsheet, Coins, Landmark, Scale } from 'lucide-react';
 
 export default function ReconciliationSummary({ totals, formatTL, onSelectType }) {
-  const difference = totals.banka - totals.belge;
+  const extra = totals.extra || 0;
+  const totalBelgeAll = totals.belge + extra;
+  const difference = totals.banka - totalBelgeAll;
 
   const cards = [
-    { type: 'belge', label: 'Belge Komisyonu', value: formatTL(totals.belge), hint: `${totals.belgeCount} satır`, icon: FileSpreadsheet, valueClass: 'text-primary' },
+    {
+      type: 'belge',
+      label: 'Belge Komisyonu',
+      value: formatTL(totals.belge),
+      hint: extra > 0 ? `${totals.belgeCount} satır • +${formatTL(extra)} ek komisyon` : `${totals.belgeCount} satır`,
+      icon: FileSpreadsheet,
+      valueClass: 'text-primary',
+    },
     { type: 'program', label: 'Program Komisyonu', value: formatTL(totals.program), hint: `${totals.programCount} satır`, icon: Coins, valueClass: 'text-primary' },
     { type: 'banka', label: 'Banka Tahsilatı', value: formatTL(totals.banka), hint: `${totals.bankaCount} gelen hareket`, icon: Landmark, valueClass: 'text-primary' },
-    { type: 'diff_banka', label: 'Fark (Banka − Belge)', value: formatTL(difference), hint: 'Tahsil edilmemiş tutar', icon: Scale, valueClass: difference < 0 ? 'text-destructive' : 'text-emerald-600' },
+    {
+      type: 'diff_banka',
+      label: extra > 0 ? 'Fark (Banka − Belge+Ek)' : 'Fark (Banka − Belge)',
+      value: formatTL(difference),
+      hint: extra > 0 ? `Toplam belge: ${formatTL(totalBelgeAll)}` : 'Tahsilat farkı',
+      icon: Scale,
+      valueClass: difference < -1 ? 'text-destructive' : 'text-emerald-600',
+    },
   ];
 
   return (

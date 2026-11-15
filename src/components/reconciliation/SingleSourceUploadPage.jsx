@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { currentPeriod, parseFolderMetadata, toPeriod } from '@/lib/reconciliationUtils';
+import { currentPeriod, defaultReconciliationPeriod, parseFolderMetadata, toPeriod } from '@/lib/reconciliationUtils';
 import { ArrowRight, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -11,9 +11,17 @@ import ImportCard from '@/components/reconciliation/ImportCard';
 import MonthlyFileArchive from '@/components/reconciliation/MonthlyFileArchive';
 import BankCompanyMonthlyTable from '@/components/reconciliation/BankCompanyMonthlyTable';
 
-export default function SingleSourceUploadPage({ source, title, description, icon }) {
+export default function SingleSourceUploadPage({
+  source,
+  title,
+  description,
+  icon,
+  embedded = false,
+  initialPeriod,
+  onSwitchToTable,
+}) {
   const queryClient = useQueryClient();
-  const [period, setPeriod] = useState(currentPeriod());
+  const [period, setPeriod] = useState(() => initialPeriod || defaultReconciliationPeriod());
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
   const [progress, setProgress] = useState({ active: false, percent: 0, label: '' });
@@ -24,6 +32,11 @@ export default function SingleSourceUploadPage({ source, title, description, ico
     const thisYear = Number(currentPeriod().slice(0, 4));
     return [thisYear, thisYear - 1, thisYear - 2, thisYear - 3];
   }, []);
+
+  const { data: companies = [] } = useQuery({
+    queryKey: ['companies'],
+    queryFn: () => base44.entities.Company.list(),
+  });
 
   const { data: archiveFiles = [] } = useQuery({
     queryKey: ['reconciliationFiles'],
@@ -125,7 +138,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
 
       for (let i = 0; i < totalFiles; i++) {
         const item = preparedFiles[i];
-        const meta = parseFolderMetadata(item.folderPath, item.fileName, [], fallbackPeriod);
+        const meta = parseFolderMetadata(item.folderPath, item.fileName, companies, fallbackPeriod);
         if (meta.period && !firstDetectedPeriod) {
           firstDetectedPeriod = meta.period;
         }
@@ -283,7 +296,7 @@ export default function SingleSourceUploadPage({ source, title, description, ico
 
     const firstFile = incoming[0];
     const firstPath = firstFile.webkitRelativePath || firstFile.relativePath || '';
-    const firstMeta = parseFolderMetadata(firstPath, firstFile.name, [], period);
+    const firstMeta = parseFolderMetadata(firstPath, firstFile.name, companies, period);
     const folderRoot = firstPath ? firstPath.split('/')[0] : '';
     const batchTitle = firstMeta.company_name || folderRoot || (incoming.length === 1 ? firstFile.name : `${incoming.length} Belge`);
     const batchId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -306,10 +319,10 @@ export default function SingleSourceUploadPage({ source, title, description, ico
   };
 
   return (
-    <div className="p-3 md:p-6 space-y-4 md:space-y-6 w-full mx-auto overflow-x-hidden">
+    <div className={embedded ? 'space-y-4 md:space-y-6 w-full mx-auto overflow-x-hidden' : 'p-3 md:p-6 space-y-4 md:space-y-6 w-full mx-auto overflow-x-hidden'}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl md:text-2xl font-bold text-foreground">{title}</h1>
+          <h2 className="text-lg md:text-xl font-bold text-foreground">{title}</h2>
           <p className="text-xs md:text-sm text-muted-foreground">{description}</p>
         </div>
 
@@ -324,12 +337,19 @@ export default function SingleSourceUploadPage({ source, title, description, ico
             </SelectContent>
           </Select>
 
-          <Button asChild variant="outline" size="sm" className="gap-1.5 flex-1 sm:flex-none">
-            <Link to="/commission-reconciliation">
+          {onSwitchToTable ? (
+            <Button variant="outline" size="sm" className="gap-1.5 flex-1 sm:flex-none" onClick={onSwitchToTable}>
               Mutabakat Tablosu
               <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </Button>
+            </Button>
+          ) : (
+            <Button asChild variant="outline" size="sm" className="gap-1.5 flex-1 sm:flex-none">
+              <Link to="/commission-reconciliation">
+                Mutabakat Tablosu
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 

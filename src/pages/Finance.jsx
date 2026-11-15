@@ -9,6 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Loader2, ShieldAlert } from 'lucide-react';
 import FinanceFilters from '@/components/finance/FinanceFilters';
 import FinanceKpiCards from '@/components/finance/FinanceKpiCards';
+import FinanceCommissionSection from '@/components/finance/FinanceCommissionSection';
 import PremiumShareList from '@/components/finance/PremiumShareList';
 import CurrencyBreakdown from '@/components/finance/CurrencyBreakdown';
 
@@ -63,6 +64,10 @@ export default function Finance() {
 
   const companyRows = useMemo(() => groupRecords(records, r => r.company_name), [records]);
   const mainTypeRows = useMemo(() => groupRecords(records, r => getMainPolicyTypeName(r.policy_type_name)), [records]);
+  const totalPrim = useMemo(
+    () => records.reduce((s, r) => s + (r.extraction_status === 'completed' ? getPrimTRY(r) : 0), 0),
+    [records]
+  );
 
   if (user && user.role !== 'admin') {
     return (
@@ -101,6 +106,16 @@ export default function Finance() {
       ) : (
         <>
           <FinanceKpiCards records={records} formatPrim={formatPrim} mask={mask} />
+
+          <FinanceCommissionSection
+            filterYear={filterYear}
+            filterMonth={filterMonth}
+            selectedBranch={selectedBranch}
+            companyRows={companyRows}
+            totalPrim={totalPrim}
+            formatPrim={formatPrim}
+            mask={mask}
+          />
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <PremiumShareList title="Şirket Bazlı Prim" items={companyRows} formatPrim={formatPrim} mask={mask} />

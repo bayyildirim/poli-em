@@ -20,6 +20,7 @@ export default function ReconciliationDetailDialog({
   selection,
   onClose,
   commissionRecords = [],
+  extraCommissionRecords = [],
   bankTransactions = [],
   allFiles = [],
   formatTL,
@@ -73,20 +74,25 @@ export default function ReconciliationDetailDialog({
       }
     });
 
+    const extraRecords = (type === 'ek_komisyon' ? [] : extraCommissionRecords)
+      .filter(r => matchName(r.company_name));
+
     // Monthly summary breakdown (banka ödemesi 1 sonraki ay olduğu için komisyon ayına göre eşleştirilir)
     const monthMap = new Map();
     const ensureMonth = (p) => {
       const key = p || 'Tanımsız';
-      if (!monthMap.has(key)) monthMap.set(key, { period: key, belge: 0, program: 0, banka: 0 });
+      if (!monthMap.has(key)) monthMap.set(key, { period: key, belge: 0, extra: 0, program: 0, banka: 0 });
       return monthMap.get(key);
     };
     belgeRecords.forEach(r => { ensureMonth(r.period).belge += toAmount(r.amount); });
+    extraRecords.forEach(r => { ensureMonth(r.period).extra += toAmount(r.amount); });
     programRecords.forEach(r => { ensureMonth(r.period).program += toAmount(r.amount); });
     bankaRecords.forEach(t => { ensureMonth(commissionPeriodForBank(t.period, t.company_name)).banka += toAmount(t.amount); });
 
     const monthlyBreakdown = [...monthMap.values()].sort((a, b) => b.period.localeCompare(a.period));
 
     const totalBelge = belgeRecords.reduce((s, r) => s + toAmount(r.amount), 0);
+    const totalExtra = extraRecords.reduce((s, r) => s + toAmount(r.amount), 0);
     const totalProgram = programRecords.reduce((s, r) => s + toAmount(r.amount), 0);
     const totalBanka = bankaRecords.reduce((s, t) => s + toAmount(t.amount), 0);
 
@@ -102,13 +108,14 @@ export default function ReconciliationDetailDialog({
       fileMap,
       monthlyBreakdown,
       totalBelge,
+      totalExtra,
       totalProgram,
       totalBanka,
       showBelge,
       showProgram,
       showBanka,
     };
-  }, [selection, commissionRecords, bankTransactions, allFiles]);
+  }, [selection, commissionRecords, extraCommissionRecords, bankTransactions, allFiles]);
 
   if (!selection || !data) return null;
 
@@ -190,7 +197,7 @@ export default function ReconciliationDetailDialog({
                   <tbody>
                     {data.monthlyBreakdown.map(m => {
                       const diffProg = m.belge - m.program;
-                      const diffBank = m.banka - m.belge;
+                      const diffBank = m.banka - (m.belge + (m.extra || 0));
                       return (
                         <tr key={m.period} className="hover:bg-muted/30">
                           <td className="px-2.5 py-1.5 font-semibold">{periodLabel(m.period)}</td>

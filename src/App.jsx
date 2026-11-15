@@ -89,9 +89,9 @@ const AuthenticatedApp = () => {
           <Route path="/extraction-patterns" element={<ExtractionPatterns />} />
           <Route path="/finance" element={<Finance />} />
           <Route path="/commission-reconciliation" element={<CommissionReconciliation />} />
-          <Route path="/reconciliation-belge" element={<ReconciliationBelgeUpload />} />
-          <Route path="/reconciliation-program" element={<ReconciliationProgramUpload />} />
-          <Route path="/reconciliation-banka" element={<ReconciliationBankaUpload />} />
+          <Route path="/reconciliation-belge" element={<Navigate to="/commission-reconciliation?tab=belge" replace />} />
+          <Route path="/reconciliation-program" element={<Navigate to="/commission-reconciliation?tab=program" replace />} />
+          <Route path="/reconciliation-banka" element={<Navigate to="/commission-reconciliation?tab=banka" replace />} />
         </Route>
         <Route path="/quota-widget" element={<QuotaWidget />} />
         <Route path="*" element={<PageNotFound />} />

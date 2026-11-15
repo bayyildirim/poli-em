@@ -64,8 +64,9 @@ export default function ReconciliationTable({
                   <th className="text-right px-2 py-2">Belge Komisyonu</th>
                   <th className="text-right px-2 py-2">Program Komisyonu</th>
                   <th className="text-right px-2 py-2">Fark (Belge - Program)</th>
+                  <th className="text-right px-2 py-2">Ek Komisyon</th>
                   <th className="text-right px-2 py-2">Banka Tahsilatı</th>
-                  <th className="text-right px-2 py-2">Fark (Banka - Belge)</th>
+                  <th className="text-right px-2 py-2">Fark (Banka - Belge+Ek)</th>
                   <th className="text-center px-2 py-2">Durum</th>
                 </tr>
               </thead>
@@ -73,8 +74,10 @@ export default function ReconciliationTable({
                 {rows.map(row => {
                   const status = rowStatus(row);
                   const StatusIcon = status.icon;
+                  const extra = row.extra || 0;
+                  const totalBelgeAll = row.belge + extra;
                   const diffProgram = row.belge - row.program;
-                  const diffBanka = row.banka - row.belge;
+                  const diffBanka = row.banka - totalBelgeAll;
                   return (
                     <tr key={row.name} className="hover:bg-muted/20">
                       <td className="px-2 py-2 font-semibold text-foreground">
@@ -122,6 +125,13 @@ export default function ReconciliationTable({
                         {formatTL(diffProgram)}
                       </td>
                       <td
+                        onClick={() => extra !== 0 && openDetail(row.name, 'ek_komisyon')}
+                        className={`px-2 py-2 text-right tabular-nums font-medium transition-colors ${extra !== 0 ? 'text-amber-700 cursor-pointer hover:bg-primary/10 hover:underline' : 'text-muted-foreground/50'}`}
+                        title={extra !== 0 ? `${row.name} - Ek Komisyon detayını aç` : undefined}
+                      >
+                        {extra !== 0 ? formatTL(extra) : '-'}
+                      </td>
+                      <td
                         onClick={() => openDetail(row.name, 'banka')}
                         className="px-2 py-2 text-right tabular-nums font-medium cursor-pointer hover:bg-primary/10 hover:underline transition-colors"
                         title={`${row.name} - Banka Tahsilatı detayını aç`}
@@ -130,8 +140,8 @@ export default function ReconciliationTable({
                       </td>
                       <td
                         onClick={() => openDetail(row.name, 'diff_banka')}
-                        className={`px-2 py-2 text-right tabular-nums font-semibold cursor-pointer hover:bg-primary/10 hover:underline transition-colors ${diffBanka < -tolerance(row.belge) ? 'text-red-600' : 'text-emerald-600'}`}
-                        title={`${row.name} - Banka ve Belge karşılaştırma detayını aç`}
+                        className={`px-2 py-2 text-right tabular-nums font-semibold cursor-pointer hover:bg-primary/10 hover:underline transition-colors ${diffBanka < -tolerance(totalBelgeAll) ? 'text-red-600' : 'text-emerald-600'}`}
+                        title={`${row.name} - Banka ve Toplam Belge karşılaştırma detayını aç`}
                       >
                         {formatTL(diffBanka)}
                       </td>
@@ -174,6 +184,12 @@ export default function ReconciliationTable({
                     {formatTL(totals.belge - totals.program)}
                   </td>
                   <td
+                    onClick={() => (totals.extra || 0) !== 0 && openDetail(null, 'ek_komisyon')}
+                    className="px-2 py-2 text-right tabular-nums text-amber-700 cursor-pointer hover:bg-primary/10 hover:underline"
+                  >
+                    {(totals.extra || 0) !== 0 ? formatTL(totals.extra) : '-'}
+                  </td>
+                  <td
                     onClick={() => openDetail(null, 'banka')}
                     className="px-2 py-2 text-right tabular-nums cursor-pointer hover:bg-primary/10 hover:underline"
                   >
@@ -181,9 +197,9 @@ export default function ReconciliationTable({
                   </td>
                   <td
                     onClick={() => openDetail(null, 'diff_banka')}
-                    className={`px-2 py-2 text-right tabular-nums cursor-pointer hover:bg-primary/10 hover:underline ${(totals.banka - totals.belge) < 0 ? 'text-red-600' : 'text-emerald-600'}`}
+                    className={`px-2 py-2 text-right tabular-nums cursor-pointer hover:bg-primary/10 hover:underline ${(totals.banka - (totals.belge + (totals.extra || 0))) < -1 ? 'text-red-600' : 'text-emerald-600'}`}
                   >
-                    {formatTL(totals.banka - totals.belge)}
+                    {formatTL(totals.banka - (totals.belge + (totals.extra || 0)))}
                   </td>
                   <td className="px-2 py-2" />
                 </tr>

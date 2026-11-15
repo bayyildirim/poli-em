@@ -79,9 +79,6 @@ const navItems = [
   // En altta
   { to: '/finance', label: 'Finans', icon: Wallet, roles: ['admin'] },
   { to: '/commission-reconciliation', label: 'Komisyon Mutabakatı', icon: Coins, roles: ['admin'] },
-  { to: '/reconciliation-belge', label: 'Şirket Komisyon Belgeleri', icon: FileSpreadsheet, roles: ['admin'] },
-  { to: '/reconciliation-program', label: 'Program Üretim & Komisyonu', icon: Upload, roles: ['admin'] },
-  { to: '/reconciliation-banka', label: 'Banka Hesap Hareketleri', icon: Landmark, roles: ['admin'] },
 ];
 
 export default function Layout() {

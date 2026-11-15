@@ -41,6 +41,9 @@ export const prevPeriod = (period) => {
   return `${year}-${String(month - 1).padStart(2, '0')}`;
 };
 
+// Komisyon mutabakatında varsayılan dönem içinde bulunulan ayın 1 önceki ayıdır.
+export const defaultReconciliationPeriod = () => prevPeriod(currentPeriod());
+
 // Türkiye Sigorta komisyon ödemesini 1 sonraki ay değil, aynı ay içinde yapar.
 export const isSameMonthPayer = (companyName) => {
   const f = foldTr(companyName || '');
@@ -93,6 +96,40 @@ export function toIsoDate(raw) {
   return iso ? iso[0] : null;
 }
 
+export const AGENCY_CODE_COMPANY_HINTS = {
+  '930316101': 'NEOVA',
+  '0316101': 'NEOVA',
+  '6000997': 'TURKIYE',
+  '106635': 'TURKIYE',
+  '500423': 'ANKARA',
+  '2412': 'HDI',
+  '0316074': 'REFERANS',
+  '802067': 'DOGA',
+  '016148': 'KORU',
+  '016069': 'ANA SIGORTA',
+  '2200360': 'CORPUS',
+  '83239': 'ZURICH',
+  '216089': 'MAGDEBURGER',
+  '010709': 'SEKER',
+  '7458': 'RAY',
+  '500188': 'QUICK',
+  '401378': 'HEPIYI',
+  '326301': 'ANADOLU',
+  '16035': 'ALLIANZ',
+  '16340': 'ALLIANZ',
+  '16152': 'AKSIGORTA',
+  '103100562': 'ORIENT',
+};
+
+export function isOwnOrNonCommissionBankTx(description) {
+  const up = foldTr(description || '');
+  if (!up) return false;
+  return up.includes('TSY SIGORTA')
+    || up.includes('SELIM YILDIRIM')
+    || up.includes('KREDI KULLANDIRIM')
+    || up.includes('ARAC SATIS BEDELI');
+}
+
 // Banka açıklaması veya belge metninden şirket adını bulur.
 export function matchCompanyByName(text, companies) {
   const up = foldTr(text).trim();
@@ -105,16 +142,37 @@ export function matchCompanyByName(text, companies) {
     if (isLifeOrPension !== compIsLife) return false;
     return true;
   });
+  const tokens = up.split(/[^A-Z0-9]+/).filter(Boolean);
+  for (const tok of tokens) {
+    if (/^\d{4,}$/.test(tok) && AGENCY_CODE_COMPANY_HINTS[tok]) {
+      const hint = AGENCY_CODE_COMPANY_HINTS[tok];
+      const byHint = named.find(c => foldTr(c.name).startsWith(hint));
+      if (byHint) return byHint;
+    }
+  }
   const sortedByLen = [...named].sort((a, b) => foldTr(b.name).length - foldTr(a.name).length);
   const full = sortedByLen.find(c => up.includes(foldTr(c.name)));
   if (full) return full;
-  const tokens = up.split(/[^A-Z0-9]+/).filter(Boolean);
-  const byCode = named.find(c => c.code && (foldTr(c.code) === up || tokens.includes(foldTr(c.code))));
+  const byCode = named.find(c => {
+    if (!c.code) return false;
+    const code = foldTr(c.code);
+    if (code === 'ANA' && /\bANA\s+SIGORTA\b/.test(up)) return false;
+    return code === up || (tokens.length <= 2 && tokens.includes(code));
+  });
   if (byCode) return byCode;
-  for (const company of named) {
+  const sortedByFirst = [...named].sort((a, b) => {
+    const fa = (foldTr(a.name).split(/[^A-Z0-9]+/)[0] || '').length;
+    const fb = (foldTr(b.name).split(/[^A-Z0-9]+/)[0] || '').length;
+    return fb - fa;
+  });
+  for (const company of sortedByFirst) {
     const first = foldTr(company.name).split(/[^A-Z0-9]+/)[0] || '';
-    if (first.length >= 3 && up.includes(first)) return company;
-    if (up.length >= 2 && first.startsWith(up)) return company;
+    if (first === 'ANA') {
+      if (/\bANA\s+SIGORTA\b/.test(up) || up === 'ANA') return company;
+      continue;
+    }
+    if (first.length >= 3 && tokens.includes(first)) return company;
+    if (tokens.length === 1 && up.length >= 3 && first.startsWith(up)) return company;
   }
   return null;
 }

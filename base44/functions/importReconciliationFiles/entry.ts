@@ -724,6 +724,25 @@ Deno.serve(async (req) => {
               continue;
             }
 
+            // Aynı belge yeniden yüklendiğinde satırlar ikilenmesin: aynı dönem + dosya adına ait eski satırları temizle
+            if (effectiveFilePeriod) {
+              const priorRows = await base44.entities.CommissionRecord.filter({
+                source: 'belge',
+                period: effectiveFilePeriod,
+                file_name: fileName,
+              });
+              if (priorRows.length > 0) {
+                await base44.entities.CommissionRecord.deleteMany({
+                  source: 'belge',
+                  period: effectiveFilePeriod,
+                  file_name: fileName,
+                });
+                for (const ef of periodExisting.filter(x => x.file_name === fileName)) {
+                  await base44.entities.ReconciliationFile.delete(ef.id).catch(() => {});
+                }
+              }
+            }
+
             const oldFailed = periodExisting.filter(ef =>
               ef.status === 'failed'
               && ef.file_name === fileName

@@ -2,9 +2,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { CalendarDays } from 'lucide-react';
 import { MONTHS, periodLabel } from '@/lib/reconciliationUtils';
 
-export default function PeriodSelector({ period, onChange, years }) {
+export default function PeriodSelector({ period, onChange, years, selectedPeriods = [] }) {
   const [year, month] = String(period).split('-');
   const setPeriod = (nextYear, nextMonth) => onChange(`${nextYear}-${String(Number(nextMonth)).padStart(2, '0')}`);
+  const selectionText = selectedPeriods.length > 1
+    ? `${selectedPeriods.map(periodLabel).join(' + ')} (${selectedPeriods.length} dönem)`
+    : periodLabel(period);
 
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -13,7 +16,7 @@ export default function PeriodSelector({ period, onChange, years }) {
         <p className="text-sm text-muted-foreground">
           Aylık komisyon belgeleri, program komisyonu ve banka hareketlerini karşılaştırır
         </p>
-        <p className="text-xs text-muted-foreground mt-1">Seçili dönem: {periodLabel(period)}</p>
+        <p className="text-xs text-muted-foreground mt-1">Seçili dönem: {selectionText}</p>
       </div>
 
       <div className="flex items-center gap-2">

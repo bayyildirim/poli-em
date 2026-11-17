@@ -57,8 +57,9 @@ export default function WatcherSetup() {
   const [syncResult, setSyncResult] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
 
-  const publishWatcherScript = async (scriptContent = getWatcherScriptContent()) => {
-    const file = new File([scriptContent], 'watcher.py', { type: 'text/x-python' });
+  // Yama yayınlanan içeriğe de uygulanır: betik değişikliği hash'e yansısın ve sürüm artsın.
+  const publishWatcherScript = async (scriptContent = applyWatcherStartupPatch(getWatcherScriptContent())) => {
+    const file = new File([applyWatcherStartupPatch(scriptContent)], 'watcher.py', { type: 'text/x-python' });
     const upload = await base44.integrations.Core.UploadFile({ file });
     return base44.functions.invoke('updateWatcherVersionIfChanged', { script_url: upload.file_url });
   };

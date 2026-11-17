@@ -38,11 +38,20 @@ Deno.serve(async (req) => {
       applyStartupPatch(text).replaceAll('"YONETICI_TOKENI"', JSON.stringify(expectedToken));
 
     const latestChunks = await base44.asServiceRole.entities.WatcherScriptChunk.filter({}, '-created_date', 1);
-    const version = latestChunks[0]?.version;
+    const settings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_script_url' });
+    const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_version' });
+    const scriptUrl = settings[0]?.value;
+    const publishedVersion = versionSettings[0]?.value;
+
+    // Yayınlanan sürüm (AppSettings) tek doğru kaynaktır. Parçalar yalnızca aynı
+    // sürüme aitse kullanılır: aksi halde bayat parçalar watcher'ı eski betiğe
+    // geri düşürüyor ve "izlenecek klasör yok" hatasıyla pencere kapanıyordu.
+    const version = publishedVersion || latestChunks[0]?.version;
+    const chunkVersion = latestChunks[0]?.version;
 
     let script = '';
 
-    if (version) {
+    if (version && chunkVersion === version) {
       const chunks = await base44.asServiceRole.entities.WatcherScriptChunk.filter({ version }, 'index', 200);
       script = (chunks || [])
         .slice()
@@ -52,23 +61,19 @@ Deno.serve(async (req) => {
     }
 
     if (!script) {
-      // Eski yöntem: betik tek dosya olarak public depoda saklanıyordu.
-      const settings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_script_url' });
-      const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_version' });
-      const scriptUrl = settings[0]?.value;
-      const fileVersion = versionSettings[0]?.value;
-      if (!scriptUrl || !fileVersion) {
+      // Güncel betik tek dosya olarak public depoda saklanıyor.
+      if (!scriptUrl || !version) {
         return Response.json({ error: 'Watcher update is not published yet' }, { status: 404 });
       }
       const scriptResponse = await fetch(scriptUrl, { signal: AbortSignal.timeout(20000) });
       if (!scriptResponse.ok) {
         return Response.json({ error: 'Watcher update file could not be loaded' }, { status: 502 });
       }
-      script = withToken((await scriptResponse.text()).replaceAll('__WATCHER_VERSION__', fileVersion));
+      script = withToken((await scriptResponse.text()).replaceAll('__WATCHER_VERSION__', version));
       return new Response(script, {
         headers: {
           'Content-Type': 'text/x-python; charset=utf-8',
-          'X-Watcher-Version': fileVersion,
+          'X-Watcher-Version': version,
           'Cache-Control': 'no-store'
         }
       });

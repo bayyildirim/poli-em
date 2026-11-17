@@ -159,7 +159,7 @@ export default function SingleSourceUploadPage({
 
         updateBatch(batchId, {
           percent: Math.max(4, Math.round(((i + 0.3) / (totalFiles * 2)) * 100)),
-          label: `Yükleniyor (${i + 1}/${totalFiles}): ${item.fileName}`,
+          label: `Yükleniyor (${i + 1}/${totalFiles}): ${meta.company_name ? `${meta.company_name} · ` : ''}${item.fileName}`,
         });
 
         const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file: item.file });
@@ -217,7 +217,7 @@ export default function SingleSourceUploadPage({
               updateBatch(batchId, {
                 done: processedFiles + skippedCount,
                 percent: pctBefore,
-                label: `Belge okunuyor (${i + 1}/${uploadCount}): ${currentFile.file_name}`,
+                label: `Belge okunuyor (${i + 1}/${uploadCount}): ${currentFile.folder_company_name ? `${currentFile.folder_company_name} · ` : ''}${currentFile.file_name}`,
                 subtext: `${processedFiles}/${uploadCount} belge işlendi, ${totalInserted} satır eklendi`,
               });
 
@@ -251,7 +251,7 @@ export default function SingleSourceUploadPage({
                 percent: pct,
                 label: processedFiles === uploadCount
                   ? `Tamamlandı (${uploadCount}/${uploadCount})`
-                  : `Belge okunuyor (${processedFiles}/${uploadCount}): ${currentFile.file_name}`,
+                  : `Belge okunuyor (${processedFiles}/${uploadCount}): ${currentFile.folder_company_name ? `${currentFile.folder_company_name} · ` : ''}${currentFile.file_name}`,
                 subtext: subLine,
                 errors: [...allErrors],
                 status: processedFiles === uploadCount ? 'done' : 'running',
@@ -298,7 +298,15 @@ export default function SingleSourceUploadPage({
     const firstPath = firstFile.webkitRelativePath || firstFile.relativePath || '';
     const firstMeta = parseFolderMetadata(firstPath, firstFile.name, companies, period);
     const folderRoot = firstPath ? firstPath.split('/')[0] : '';
-    const batchTitle = firstMeta.company_name || folderRoot || (incoming.length === 1 ? firstFile.name : `${incoming.length} Belge`);
+    // Toplu seçimde birden fazla şirket klasörü olabilir; başlık tek şirketi göstermesin
+    const batchCompanies = [...new Set(
+      incoming
+        .map(f => parseFolderMetadata(f.webkitRelativePath || f.relativePath || '', f.name, companies, period)?.company_name)
+        .filter(Boolean)
+    )];
+    const batchTitle = batchCompanies.length > 1
+      ? `${batchCompanies.length} Şirket · ${incoming.length} belge`
+      : (batchCompanies[0] || firstMeta.company_name || folderRoot || (incoming.length === 1 ? firstFile.name : `${incoming.length} Belge`));
     const batchId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
     setBatches(prev => [

@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 
+// Watcher betiğinin güncel sürümünü döndürür. Betik, platform dosya yükleme servisi
+// büyük dosyada zaman aşımına düştüğü için WatcherScriptChunk kayıtlarında parçalı saklanır.
 Deno.serve(async (req) => {
   try {
     const incomingToken = req.headers.get('x-watcher-token');
@@ -10,19 +12,34 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
-    const settings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_script_url' });
     const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_version' });
-    const scriptUrl = settings[0]?.value;
     const version = versionSettings[0]?.value;
 
-    if (!scriptUrl || !version) {
+    if (!version) {
       return Response.json({ error: 'Watcher update is not published yet' }, { status: 404 });
     }
-    const scriptResponse = await fetch(scriptUrl);
-    if (!scriptResponse.ok) {
-      return Response.json({ error: 'Watcher update file could not be loaded' }, { status: 502 });
+
+    const chunks = await base44.asServiceRole.entities.WatcherScriptChunk.filter({ version }, 'index', 200);
+    let script = '';
+
+    if (Array.isArray(chunks) && chunks.length > 0) {
+      script = chunks
+        .slice()
+        .sort((a, b) => (a.index || 0) - (b.index || 0))
+        .map((chunk) => chunk.data || '')
+        .join('');
+    } else {
+      const settings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_script_url' });
+      const scriptUrl = settings[0]?.value;
+      if (!scriptUrl) {
+        return Response.json({ error: 'Watcher update is not published yet' }, { status: 404 });
+      }
+      const scriptResponse = await fetch(scriptUrl, { signal: AbortSignal.timeout(20000) });
+      if (!scriptResponse.ok) {
+        return Response.json({ error: 'Watcher update file could not be loaded' }, { status: 502 });
+      }
+      script = await scriptResponse.text();
     }
-    const script = await scriptResponse.text();
 
     return new Response(script.replaceAll('__WATCHER_VERSION__', version), {
       headers: {

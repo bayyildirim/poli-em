@@ -1,0 +1,45 @@
+{
+  "name": "WatcherScriptChunk",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "string",
+      "description": "Beti\u011fin s\u00fcr\u00fcm\u00fc (watcher_version ile ayn\u0131)"
+    },
+    "index": {
+      "type": "number",
+      "description": "Par\u00e7a s\u0131ras\u0131 (0'dan ba\u015flar)"
+    },
+    "data": {
+      "type": "string",
+      "description": "Betik metninin bir par\u00e7as\u0131"
+    }
+  },
+  "required": [
+    "version",
+    "index",
+    "data"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

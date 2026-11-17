@@ -153,9 +153,12 @@ Deno.serve(async (req) => {
       });
     } catch (invokeError) {
       console.error('extractPdfData invoke error:', invokeError?.response?.data || invokeError.message);
+      // Sonsuz tetikleme döngüsünü önlemek için "pending"e geri dönmüyoruz:
+      // pending'e dönmek anlık tetikleyiciyi yeniden çalıştırıp sürekli tekrar denemeye yol açıyordu.
+      // Kayıt "failed" olarak işaretlenir, elle yeniden çalıştırılabilir.
       await base44.asServiceRole.entities.PolicyRecord.update(recordId, {
-        extraction_status: 'pending',
-        extraction_error: null
+        extraction_status: 'failed',
+        extraction_error: invokeError?.response?.data?.error || invokeError.message || 'Çıkarım çalıştırılamadı'
       }).catch(() => {});
       return Response.json({
         success: false,

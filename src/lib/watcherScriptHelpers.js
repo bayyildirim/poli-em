@@ -49,8 +49,22 @@ def run_heartbeat_loop(watcher_id, watched_folders, stop_event):
             break
 
 
-def check_for_update():
-    """Sunucudaki yeni watcher sürümünü atomik olarak indirir ve işlemi yeniden başlatır."""
+def _restart_watcher(current_path):
+    """Windows'ta os.execv konsol penceresini kapatır ve boşluklu dosya yollarını böler.
+    subprocess.call yeni sürümü AYNI PENCEREDE çalıştırır; pencere asla kapanmaz."""
+    import subprocess
+    sys.stdout.flush()
+    sys.stderr.flush()
+    if sys.platform == "win32":
+        exit_code = subprocess.call([sys.executable, str(current_path)])
+        os._exit(exit_code if isinstance(exit_code, int) else 0)
+    else:
+        os.execv(sys.executable, [sys.executable, str(current_path)])
+
+
+def check_for_update(restart_immediately=True):
+    """Sunucudaki yeni watcher sürümünü atomik olarak indirir ve aynı pencerede yeniden başlatır."""
+    global _update_restart_requested
     try:
         response = requests.get(
             WATCHER_UPDATE_URL,
@@ -76,10 +90,13 @@ def check_for_update():
         py_compile.compile(str(update_path), doraise=True)
         os.replace(update_path, current_path)
         print(f"[UPDATE] Watcher güncellendi: {WATCHER_VERSION} → {latest_version}", flush=True)
-        print("[UPDATE] Yeni sürümü etkinleştirmek için watcher kendini yeniden başlatıyor...", flush=True)
+        if not restart_immediately:
+            print("[UPDATE] Aktif izleyiciler durdurulup aynı pencerede yeni sürüme geçiliyor...", flush=True)
+            _update_restart_requested = True
+            return True
+        print("[UPDATE] Yeni sürüm aynı pencerede başlatılıyor...", flush=True)
         try:
-            sys.stdout.flush()
-            os.execv(sys.executable, [sys.executable, str(current_path)])
+            _restart_watcher(current_path)
         except Exception as restart_err:
             print(f"[UPDATE] Otomatik yeniden başlatma yapılamadı ({restart_err}); güncel sürüm bir sonraki başlangıçta çalışacak.", flush=True)
         return True

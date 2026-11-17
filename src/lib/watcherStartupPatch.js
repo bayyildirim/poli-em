@@ -16,7 +16,7 @@ const REPLACE = `    if not watched_folders:
         print("       Şube ayarlarındaki klasör yollarının bu bilgisayarda gerçekten var olduğundan emin olun.", flush=True)
         sys.stdout.flush()
         time.sleep(60)
-        os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve())])`;
+        _restart_watcher(Path(__file__).resolve())`;
 
 export function applyWatcherStartupPatch(script) {
   if (!script || !script.includes(FIND)) return script;

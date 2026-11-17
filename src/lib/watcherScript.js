@@ -626,6 +626,7 @@ def _get_debounce_seconds():
 
 
 _watcher_ready_at = None  # Initial scan tamamlandıktan sonra event handler'lar aktif olur
+_update_restart_requested = False  # Periyodik taramada yeni sürüm inerse ana döngü aynı pencerede yeniden başlatır
 
 class PDFEventHandler(FileSystemEventHandler):
     def __init__(self, branch_id, branch_name=""):
@@ -902,7 +903,9 @@ def run_periodic_scan(watched_folders, folder_branch_map, branch_name_map, stop_
         should_verify = (_periodic_scan_counter % CACHE_VERIFY_EVERY_N_SCANS == 0)
         should_reverse_sync = (_periodic_scan_counter % REVERSE_SYNC_EVERY_N_SCANS == 0)
         if _periodic_scan_counter % 2 == 0:
-            check_for_update()
+            if check_for_update(restart_immediately=False):
+                stop_event.set()
+                break
         print(f"[INFO] Periyodik mini tarama başlatılıyor... (#{_periodic_scan_counter}){' [REVERSE-SYNC]' if should_reverse_sync else ''}", flush=True)
         try:
             scan_and_sync(watched_folders, folder_branch_map, branch_name_map=branch_name_map, is_initial=should_reverse_sync, verify_cache=should_verify)
@@ -1024,12 +1027,10 @@ def main():
             print(f"[WATCH] {folder_path} [{branch_name}]", flush=True)
 
     if not watched_folders:
-        print("\\n[ERROR] İzlenecek klasör bulunamadı.", flush=True)
-        try:
-            input("Çıkmak için Enter'a basın...")
-        except (EOFError, KeyboardInterrupt):
-            pass
-        sys.exit(1)
+        print("\\n[WARN] İzlenecek klasör henüz erişilebilir değil (Google Drive/Yandex bağlanıyor olabilir).", flush=True)
+        print("       Watcher kapanmayacak; 60 saniye sonra klasörler aynı pencerede yeniden kontrol edilecek...", flush=True)
+        time.sleep(60)
+        _restart_watcher(Path(__file__).resolve())
 
     import socket as _socket
     watcher_id = _socket.gethostname()
@@ -1070,8 +1071,9 @@ def main():
     print("Çıkmak için CTRL+C tuşuna basın.\\n", flush=True)
 
     try:
-        while True:
+        while not _update_restart_requested:
             time.sleep(1)
+        observer.stop()
     except KeyboardInterrupt:
         print("\\n[INFO] Kapatılıyor...", flush=True)
         observer.stop()
@@ -1084,6 +1086,8 @@ def main():
             observer.join()
         except Exception:
             pass
+        if _update_restart_requested:
+            _restart_watcher(Path(__file__).resolve())
         print("[OK] Script durduruldu.", flush=True)
         try:
             input("Pencereyi kapatmak için Enter'a basın...")

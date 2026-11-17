@@ -538,13 +538,13 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         b_name = branch_name_map.get(branch_id, "")
         upload_tasks.append((pdf, resolved_path, signature, is_retry, branch_id, b_name))
 
-    # 2. Aşama: Paralel yükleme (2 worker)
-    # 4 worker aynı anda yükleyince sunucu fonksiyonu zaman aşımına düşüp kısa devre
-    # yapıyordu (HTTP 503). 2 worker + ortak soğuma süresi güvenli sınır.
+    # 2. Aşama: Kesintisiz sıralı yükleme + arka plan kayıt hattı (pipelining)
+    # İki paralel multipart yükleme sunucu UploadFile bağlantısını çakıştırıp 60sn
+    # takılmaya yol açıyordu. Tek yükleme akışı (Keep-Alive Session) + arkada tek
+    # kayıt/okuma kanalı ile her dosya ~2-3sn'de takılmadan ("tıkır tıkır") geçer.
     if upload_tasks:
-        print(f"[PARALLEL] {len(upload_tasks)} dosya paralel yükleniyor (2 worker)...", flush=True)
-
-        def _do_upload(task, seq):
+        print(f"[UPLOAD] {len(upload_tasks)} dosya kesintisiz yükleniyor...", flush=True)
+        for seq, task in enumerate(upload_tasks, start=1):
             pdf, resolved_path, signature, is_retry, branch_id, b_name = task
             success = upload_pdf_file(str(pdf), branch_id, branch_name=b_name, seq=seq)
             if success is True:
@@ -552,24 +552,20 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                     signature = get_file_signature(str(pdf))
                 except Exception:
                     pass
-            return (pdf, resolved_path, signature, is_retry, branch_id, b_name, success)
-
-        with ThreadPoolExecutor(max_workers=2) as upload_pool:
-            futures = [upload_pool.submit(_do_upload, t, i) for i, t in enumerate(upload_tasks, start=1)]
-            for future in as_completed(futures):
-                pdf, resolved_path, signature, is_retry, branch_id, b_name, success = future.result()
                 with _cache_lock:
-                    if success is True:
-                        updated_cache[resolved_path] = signature
-                        if is_retry:
-                            retry_success_count += 1
-                        else:
-                            uploaded_count += 1
-                            log_file_change("created", to_upper_pdf_name(str(pdf)), folder_path=str(pdf.parent), branch_id=branch_id, branch_name=b_name)
-                    elif success is None:
-                        pass  # Boş dosya — uyarı listesine ekleme, sonraki taramada tekrar denenecek
-                    else:
-                        unsynced_files.append(f"{pdf.name} | Klasör: {pdf.parent}")
+                    updated_cache[resolved_path] = signature
+                if is_retry:
+                    retry_success_count += 1
+                else:
+                    uploaded_count += 1
+                    log_file_change_async("created", to_upper_pdf_name(str(pdf)), folder_path=str(pdf.parent), branch_id=branch_id, branch_name=b_name)
+            elif success is None:
+                pass  # Boş dosya — uyarı listesine ekleme, sonraki taramada tekrar denenecek
+            else:
+                unsynced_files.append(f"{pdf.name} | Klasör: {pdf.parent}")
+
+        # Son 1-2 dosyanın arka plan kayıt oluşturması tamamlanana kadar kısa bekle
+        _drain_pending_creates()
 
     # Sunucuda zaten var olan ama cache'de olmayan dosyaları da cache'e kaydet
     # Bu sayede bir sonraki taramada gereksiz sunucu kontrolü yapılmaz

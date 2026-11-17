@@ -3,6 +3,7 @@
 // FALLBACK_VERSION: sadece DB'den çekilemezse kullanılır, güncellemeye gerek YOK
 
 import { WATCHER_SCAN_SECTION } from '@/lib/watcherScriptScan';
+import { WATCHER_HELPERS_SECTION } from '@/lib/watcherScriptHelpers';
 
 const VERSION_PLACEHOLDER = '__WATCHER_VERSION__';
 
@@ -115,20 +116,40 @@ YELLOW = "\\033[93m"
 RED = "\\033[91m"
 BLUE = "\\033[94m"
 RESET = "\\033[0m"
+CLEAR_LINE = "\\033[K"
+BULK_REQUEST_GAP_SECONDS = 0.35
 _print_lock = threading.Lock()
 # JSON durum dosyaları (cache + failed queue) paralel worker'lardan aynı anda yazılıyordu.
 _state_file_lock = threading.RLock()
 _progress_lock = threading.Lock()
-_ocr_init_lock = threading.Lock()
-# EasyOCR readtext thread-safe değil ve 300 DPI render CPU'yu tüketiyor —
-# 4 upload worker aynı anda OCR yapınca makine kilitleniyordu. Tek seferde bir OCR.
-_ocr_run_lock = threading.Lock()
+_http_local = threading.local()
 
-# Sunucu tarafı yükleme fonksiyonu (pushPdfV10) üst üste zaman aşımına uğrayınca platform
-# onu kısa devre yapıyor (HTTP 503 "repeatedly failed to respond"). Bu durumda hemen
-# tekrar denemek kısa devreyi uzatıyordu. Aşağıdaki ortak soğuma süresi, 503 aldığında
-# TÜM worker'ları bekletir; böylece tek bir dosya bile boşa düşmez.
-SERVICE_COOLDOWN_STEPS = (45, 90)  # 1. ve 2. tekrar öncesi bekleme (saniye)
+
+def _get_http_session():
+    """Thread başına kalıcı HTTP Keep-Alive oturumu: her dosyada yeni TLS el sıkışması yapmaz."""
+    sess = getattr(_http_local, "session", None)
+    if sess is None:
+        sess = requests.Session()
+        adapter = requests.adapters.HTTPAdapter(pool_connections=4, pool_maxsize=4)
+        sess.mount("https://", adapter)
+        sess.mount("http://", adapter)
+        _http_local.session = sess
+    return sess
+
+
+def _reset_http_session():
+    """Zaman aşımı veya bağlantı kopmasında bozuk soketi kapatıp temiz oturuma geç."""
+    sess = getattr(_http_local, "session", None)
+    if sess is not None:
+        try:
+            sess.close()
+        except Exception:
+            pass
+        _http_local.session = None
+
+
+# Sunucu tarafı yükleme fonksiyonu gerçekten HTTP 502/503/504 döndürürse kısa ortak soğuma uygula.
+SERVICE_COOLDOWN_STEPS = (15, 35)
 _service_cooldown_until = 0.0
 _cooldown_lock = threading.Lock()
 
@@ -191,363 +212,6 @@ def get_upload_progress_label():
     if total > 0 and current > 0:
         return f" [{total}-{current}]"
     return ""
-
-
-# ============================================================================
-# OCR (EasyOCR) - Taranmış PDF'lerden metin çıkarma (kredi tasarrufu)
-# ============================================================================
-
-_ocr_reader = None
-_ocr_initialized = False
-
-def get_ocr_reader():
-    """EasyOCR reader'ı lazy olarak başlat (ilk çağrıda model indirir)"""
-    global _ocr_reader, _ocr_initialized
-    # 4 paralel worker aynı anda Reader kurmaya çalışınca model indirme yarışı
-    # yaşanıyor ve RAM 4'e katlanıyordu — tek sefer, kilit altında kur.
-    with _ocr_init_lock:
-        if _ocr_initialized:
-            return _ocr_reader
-        _ocr_initialized = True
-        try:
-            import easyocr
-            _ocr_reader = easyocr.Reader(['tr', 'en'], gpu=False)
-            print(f"{GREEN}[OCR] EasyOCR başlatıldı (tr+en, CPU modu){RESET}", flush=True)
-            return _ocr_reader
-        except ImportError:
-            print(f"{YELLOW}[WARN] EasyOCR kurulu değil. Taranmış PDF'ler için vision LLM kullanılacak.{RESET}", flush=True)
-            print(f"        Kurmak için: pip install easyocr PyMuPDF Pillow numpy", flush=True)
-            return None
-        except Exception as e:
-            print(f"{YELLOW}[WARN] EasyOCR başlatılamadı: {e}{RESET}", flush=True)
-            return None
-
-
-def extract_pdf_text_with_ocr(file_path):
-    """
-    PDF'den metin çıkar. Önce dijital metni dener (PyMuPDF),
-    başarısız olursa (taranmış PDF) EasyOCR ile OCR yapar.
-    Başarılı olursa metni, olmazsa None döner.
-    Kredi harcamaz — tamamen yerel CPU'da çalışır.
-    """
-    file_name = os.path.basename(file_path)
-
-    # Adım 1: Dijital metin çıkarma (PyMuPDF ile — hızlı)
-    text = None
-    try:
-        # PyMuPDF 1.24+ 'fitz' adını kullanımdan kaldırıyor → önce pymupdf dene
-        import warnings as _w
-        _w.filterwarnings("ignore", message=".*fitz.*deprecated.*")
-        try:
-            import pymupdf as fitz
-        except ImportError:
-            import fitz
-        doc = fitz.open(file_path)
-        pages_text = []
-        for page_num in range(min(len(doc), 5)):
-            page = doc[page_num]
-            page_text = page.get_text("text") or ''
-            if page_text.strip():
-                pages_text.append(page_text.strip())
-        doc.close()
-        text = '\\n\\n'.join(pages_text).strip() if pages_text else None
-    except ImportError:
-        pass
-    except Exception:
-        pass
-
-    # Dijital metin yeterli ise OCR yapma
-    if text and len(text) >= 800:
-        return text
-
-    # Adım 2: Dijital metin yetersiz — EasyOCR ile taranmış PDF'i oku
-    print(f"{BLUE}[OCR] {file_name} → dijital metin yetersiz ({len(text or '')} karakter), OCR deneniyor...{RESET}")
-    reader = get_ocr_reader()
-    if not reader:
-        return None
-
-    try:
-        import warnings as _w
-        _w.filterwarnings("ignore", message=".*fitz.*deprecated.*")
-        try:
-            import pymupdf as fitz
-        except ImportError:
-            import fitz
-        import io
-        import numpy as np
-        from PIL import Image
-
-        doc = fitz.open(file_path)
-        all_text = []
-        with _ocr_run_lock:
-            for page_num in range(min(len(doc), 5)):
-                page = doc[page_num]
-                # Sayfayı görüntüye dönüştür (300 DPI — OCR için yeterli çözünürlük)
-                pix = page.get_pixmap(dpi=300)
-                img_bytes = pix.tobytes("png")
-                img = Image.open(io.BytesIO(img_bytes))
-                # EasyOCR numpy array bekler
-                results = reader.readtext(np.array(img))
-                page_text = ' '.join([result[1] for result in results])
-                if page_text.strip():
-                    all_text.append(page_text.strip())
-
-        doc.close()
-        ocr_text = '\\n\\n'.join(all_text).strip()
-
-        if ocr_text and len(ocr_text) >= 100:
-            print(f"{GREEN}[OCR] {file_name} → OCR başarılı ({len(ocr_text)} karakter){RESET}")
-            return ocr_text
-        else:
-            print(f"{YELLOW}[OCR] {file_name} → OCR yetersiz ({len(ocr_text)} karakter){RESET}")
-            return None
-    except ImportError:
-        print(f"{YELLOW}[WARN] PyMuPDF/Pillow/numpy kurulu değil. OCR yapılamıyor.{RESET}")
-        print(f"        Kurmak için: pip install PyMuPDF Pillow numpy")
-        return None
-    except Exception as e:
-        print(f"{YELLOW}[OCR] {file_name} → OCR hatası: {e}{RESET}")
-        return None
-
-
-def _tr_upper_keep_length(text):
-    """Türkçe kurallı büyük harf — karakter sayısını DEĞİŞTİRMEZ (indeks eşleme için şart)."""
-    out = []
-    for ch in text:
-        if ch == 'i':
-            out.append('İ')
-        elif ch == 'ı':
-            out.append('I')
-        else:
-            u = ch.upper()
-            out.append(u if len(u) == 1 else ch)
-    return ''.join(out)
-
-
-_ASCII_FOLD = str.maketrans('İÇĞÖŞÜ', 'ICGOSU')
-
-# Tutar: hem TR (17.222,28) hem US (17,222.28) formatı; öncesinde/sonrasında rakam olmasın
-_AMOUNT_RE = r'(?<![\\d.,])(-?(?:\\d+[.,]\\d{2}(?!\\d)|\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{2})?))(?![\\d.,])'
-_DATE_RE = r'(\\d{2}[./-]\\d{2}[./-]\\d{4}|\\d{4}-\\d{2}-\\d{2})'
-# Etiket ile değer arasında: boşluk, iki nokta, en fazla bir satır sonu (tablo düzeni)
-_SEP = r'[ \\t:.=]*\\n?[ \\t:.=]*'
-_NAME_STOPWORDS = {
-    'BILGILERI', 'UNVANI', 'UNVAN', 'ADI', 'SOYADI', 'SIGORTALI', 'SIGORTALININ', 'SIGORTA',
-    'ETTIREN', 'TC', 'TCKN', 'KIMLIK', 'NO', 'ADRES', 'ADRESI', 'VERGI', 'TEL', 'TELEFON',
-    'DAIRESI', 'NUMARASI', 'ILCE', 'IL', 'MAH', 'CAD', 'SOK',
-}
-
-
-def _parse_amount(raw):
-    """'17,222.28' → 17222.28 ; '6.066,03' → 6066.03 ; '1500.50' → 1500.5 ; '5,000' → 5000."""
-    s = str(raw).strip().replace(' ', '')
-    neg = s.startswith('-')
-    s = s.lstrip('-')
-    if ',' in s and '.' in s:
-        if s.rfind(',') > s.rfind('.'):
-            s = s.replace('.', '').replace(',', '.')
-        else:
-            s = s.replace(',', '')
-    elif ',' in s:
-        head, _, tail = s.rpartition(',')
-        s = (head.replace(',', '') + '.' + tail) if len(tail) == 2 else s.replace(',', '')
-    elif '.' in s:
-        head, _, tail = s.rpartition('.')
-        s = (head.replace('.', '') + '.' + tail) if len(tail) == 2 else s.replace('.', '')
-    try:
-        value = float(s)
-    except ValueError:
-        return None
-    return -value if neg else value
-
-
-def extract_fields_with_regex(text, file_name):
-    """PDF metninden regex ile alanlari cikarir. LLM cagrisi yapmadan kredisiz calisir.
-    Basarili olursa dict, olmazsa bos dict doner.
-    Kural: emin olunamayan alan BOŞ bırakılır (sunucu LLM ile tamamlar). Yanlış değer
-    yazmak, boş bırakmaktan çok daha zararlı — kayıt 'tamamlandı' olup raporu bozuyor."""
-    import re
-    from datetime import datetime as _dt
-
-    result = {}
-    if not text or len(text) < 50:
-        return result
-
-    # text_tr: Türkçe harfler korunur (çıktı için) — text_up: ASCII (arama için).
-    # İkisi de aynı uzunlukta → text_up'ta bulunan indeks text_tr'de aynı yeri gösterir.
-    text_tr = _tr_upper_keep_length(text)
-    text_up = text_tr.translate(_ASCII_FOLD)
-    fname_up = _tr_upper_keep_length(str(file_name or '')).translate(_ASCII_FOLD)
-
-    # --- PLAKA ---
-    # Sadece PLAKA etiketinin yanındaki, aynı satırdaki TAM plaka (16 EU 344). Satır
-    # sonuna taşan eşleşmeler "16YK" gibi yarım plaka üretiyordu.
-    plate_match = re.search(r'PLAKA(?:\\s*NO)?' + _SEP + r'(\\d{2}[ \\t]?[A-Z]{1,3}[ \\t]?\\d{2,5})(?![\\dA-Z])', text_up)
-    if plate_match:
-        plate = re.sub(r'\\s+', '', plate_match.group(1))
-        if re.fullmatch(r'\\d{2}[A-Z]{1,3}\\d{2,5}', plate):
-            result['plaka'] = plate
-    if 'plaka' not in result:
-        fn_plate = re.search(r'(?<![A-Z\\d])(\\d{2}[A-Z]{1,3}\\d{2,5})(?![A-Z\\d])', fname_up)
-        if fn_plate:
-            result['plaka'] = fn_plate.group(1)
-
-    # --- POLICE NO ---
-    # Etiketsiz tahmin YOK. "SBM POLİÇE NO" farklı bir numaradır — atla.
-    for pm in re.finditer(r'(?:POLICE|POLI[CÇ]E)\\s*(?:NO|NUMARASI)(?:\\s*/\\s*ZEYIL\\s*NO)?' + _SEP + r'([A-Z]{0,2}-?\\d[\\d\\-/]{5,24})', text_up):
-        before = text_up[max(0, pm.start() - 6):pm.start()]
-        if 'SBM' in before:
-            continue
-        candidate = pm.group(1).strip('-/')
-        if len(re.sub(r'\\D', '', candidate)) >= 6:
-            result['police_no'] = candidate
-            break
-
-    # --- DASK POLICE NO (DASK poliçelerine özel ayrı alan) ---
-    dask_match = re.search(r'DASK\\s*POLICE\\s*NO' + _SEP + r'(\\d{6,12})', text_up)
-    if dask_match:
-        result['dask_police_no'] = dask_match.group(1)
-
-    # --- BRUT PRIM ---
-    # Önce "BRÜT PRİM <tutar>" (TOPLAM BRÜT PRİM öncelikli), sonra "<tutar> BRÜT PRİM"
-    # (tablo düzeninde değer etiketten önce gelir). Genel "TL'li herhangi bir tutar"
-    # tahmini KALDIRILDI — rastgele vergi/komisyon tutarını prim sanıyordu.
-    prim_val = None
-    prim_label = r'(?:TOPLAM\\s*)?BRUT\\s*PRIM(?:I|\\s*TUTARI)?(?:\\s*\\((?:TL|TRY)\\))?'
-    for pat in (
-        r'TOPLAM\\s*BRUT\\s*PRIM(?:I|\\s*TUTARI)?(?:\\s*\\((?:TL|TRY)\\))?' + _SEP + _AMOUNT_RE,
-        prim_label + _SEP + _AMOUNT_RE,
-        _AMOUNT_RE + r'\\s*(?:TL|TRY)?\\s*' + prim_label,
-    ):
-        m = re.search(pat, text_up)
-        if m:
-            prim_val = _parse_amount(m.group(1))
-            if prim_val is not None:
-                break
-    if prim_val is not None:
-        result['brüt_prim'] = prim_val
-
-    # --- PARA BIRIMI ---
-    if re.search(r'\\b(EUR|EURO)\\b', text_up):
-        result['para_birimi'] = 'EUR'
-    elif re.search(r'\\b(USD|DOLAR)\\b', text_up):
-        result['para_birimi'] = 'USD'
-    else:
-        result['para_birimi'] = 'TRY'
-
-    # --- TARIHLER ---
-    def _normalize_date(date_str):
-        for fmt in ['%d.%m.%Y', '%d-%m-%Y', '%d/%m/%Y']:
-            try:
-                return _dt.strptime(date_str, fmt).strftime('%Y-%m-%d')
-            except:
-                pass
-        return date_str
-
-    tanzim_match = re.search(r'(?:TANZIM|DUZENLEME\\s*TARIHI)' + _SEP + _DATE_RE, text_up)
-    if tanzim_match:
-        result['tanzim_tarihi'] = _normalize_date(tanzim_match.group(1))
-
-    baslangic_match = re.search(r'(?:BASLANGIC\\s*TARIHI|BASLAMA\\s*TARIHI|BASLANGIC)' + _SEP + _DATE_RE, text_up)
-    if baslangic_match:
-        result['baslangic_tarihi'] = _normalize_date(baslangic_match.group(1))
-    elif 'tanzim_tarihi' in result:
-        result['baslangic_tarihi'] = result['tanzim_tarihi']
-
-    bitis_match = re.search(r'(?:BITIS\\s*TARIHI|BITIM\\s*TARIHI|SONA\\s*ERME\\s*TARIHI|BITIS)' + _SEP + _DATE_RE, text_up)
-    if bitis_match:
-        result['bitis_tarihi'] = _normalize_date(bitis_match.group(1))
-
-    # --- ADI SOYADI ---
-    # Değer TEK SATIRDA aranır (satır sonu geçilmez → "AHMET YILMAZ\\nTCKN" hatası biter).
-    # Etiket kelimesine (TC, KIMLIK, ADRES, VERGI...) rastlanınca isim orada kesilir.
-    # Türkçe harfler korunur (text_tr'den alınır).
-    name_label = r'(?:ADI\\s*SOYADI|AD\\s*SOYAD|SIGORTALI(?:NIN)?\\s*ADI|SIGORTA\\s*ETTIREN)(?:\\s*/\\s*UNVANI?)?'
-    for nm in re.finditer(name_label + _SEP + r'([A-Z][A-Z.\\-]*(?:[ \\t]+[A-Z][A-Z.\\-]*){1,6})', text_up):
-        start = nm.start(1)
-        tokens_up = nm.group(1).split()
-        kept = []
-        for tok in tokens_up:
-            if tok.strip('.-') in _NAME_STOPWORDS:
-                break
-            kept.append(tok)
-        if len(kept) < 2:
-            continue
-        kept_len = len(' '.join(tokens_up[:len(kept)]))
-        # text_up'taki konum text_tr'de aynı — boşluk sayısı korunmuş olsun diye
-        # orijinal aralığı (birden fazla boşluk olabilir) yeniden hesapla
-        seg_up = nm.group(1)
-        idx = 0
-        for _ in range(len(kept)):
-            mt = re.compile(r'[A-Z][A-Z.\\-]*').search(seg_up, idx)
-            idx = mt.end()
-        candidate = re.sub(r'[ \\t]+', ' ', text_tr[start:start + idx]).strip()
-        if len(candidate) >= 5:
-            result['adi_soyadi'] = candidate
-            break
-
-    # --- DESCRIPTION (Türkçe harfler korunarak) ---
-    pos = 0
-    for line_up in text_up.splitlines():
-        stripped = line_up.strip()
-        if len(stripped) > 20 and 'SIGORTA' in stripped and ('POLICE' in stripped or 'SIGORTASI' in stripped):
-            lead = len(line_up) - len(line_up.lstrip())
-            result['description'] = re.sub(r'\\s+', ' ', text_tr[pos + lead:pos + lead + len(stripped)]).strip()
-            break
-        pos += len(line_up) + 1
-    if 'description' not in result:
-        desc_match = re.search(r'([A-Z ]{10,80}SIGORTA\\s*(?:POLICE|SIGORTASI))', text_up)
-        if desc_match:
-            result['description'] = re.sub(r'\\s+', ' ', text_tr[desc_match.start(1):desc_match.end(1)]).strip()
-
-    # --- BELGE TURU ---
-    # Güçlü sinyal ara (ZEYILNAME / ZEYIL NO / ZEYIL TARIHI). Ayrıca iptal/iade/fesih
-    # belgeleri (dosya adı veya metin) her zaman eksi primli zeyildir.
-    is_zeyil = bool(re.search(r'ZEYILNAME|ZEYIL\\s*(?:NO|NUMARASI|TARIHI|TIPI|TURU)', text_up))
-    is_cancel = bool(re.search(r'\\b(IPTAL|IADE|FESIH|TENZIL)\\b', fname_up)) or bool(
-        re.search(r'(IPTAL|FESIH)\\s*(?:ZEYIL|ZEYLI|ZEYILNAME|BELGESI)', text_up)
-    )
-    if is_cancel:
-        is_zeyil = True
-        if result.get('brüt_prim') is not None:
-            result['brüt_prim'] = -abs(result['brüt_prim'])
-    if is_zeyil:
-        result['police_zeyil_adi'] = 'Zeyil'
-        result['document_type'] = 'Zeyil'
-    else:
-        result['police_zeyil_adi'] = 'Poliçe'
-        result['document_type'] = 'Poliçe'
-
-    # --- ZEYIL NO ---
-    zeyil_no_match = re.search(r'(?:ZEYIL\\s*NO|EK\\s*BELGE\\s*NO)' + _SEP + r'(\\d{1,3})(?!\\d)', text_up)
-    if zeyil_no_match and is_zeyil:
-        result['zeyil_no'] = zeyil_no_match.group(1)
-    else:
-        result['zeyil_no'] = None
-
-    result['zeyil_konusu'] = None
-
-    # --- KUR ---
-    kur_match = re.search(r'(?:KUR|DOVIZ\\s*KURU)' + _SEP + r'(\\d+[.,]\\d+)', text_up)
-    if kur_match and result.get('para_birimi') != 'TRY':
-        try:
-            result['kur'] = float(kur_match.group(1).replace(',', '.'))
-        except:
-            result['kur'] = 1
-    else:
-        result['kur'] = 1
-
-    # --- ZEYIL TURU ---
-    if is_zeyil and result.get('brüt_prim') is not None:
-        prim = result['brüt_prim']
-        if prim == 0:
-            result['zeyil_type'] = 'zero'
-        elif prim < 0:
-            result['zeyil_type'] = 'minus'
-        else:
-            result['zeyil_type'] = 'plus'
-
-    return result
 
 
 def normalize_path(path):
@@ -672,27 +336,24 @@ def clear_failed_file(file_path):
 
 
 def warm_up_push_endpoints():
-    """Yükleme fonksiyonlarını GERÇEKTEN ısındırır — token'lı boş bir POST atar.
-    Böylece fonksiyon sadece uyanmakla kalmaz, veritabanı/yetki bağlantısını da
-    kurar (ilk gerçek dosya isteği 500/502 yaşamasın). Beklenen yanıt 400
-    'Eksik parametreler' — bu, tüm hattın hazır olduğunu gösterir."""
-    for url in (PUSH_URL, PUSH_FALLBACK_URL):
+    """Yükleme fonksiyonunu ısıtır ve Keep-Alive bağlantısını hazırlar."""
+    session = _get_http_session()
+    for url in dict.fromkeys((PUSH_URL, PUSH_FALLBACK_URL)):
         try:
-            requests.post(
+            session.post(
                 url,
                 json={},
                 headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                timeout=90,
+                timeout=(10, 20),
             )
         except Exception:
-            pass
+            _reset_http_session()
 
 
 def throttle_upload_request():
     global _last_request_at
     with _request_lock:
-        # Bulk upload modunda throttle'ı tamamen kapat — paralel worker'lar serbest çalışsın
-        gap = 0 if _bulk_upload_mode else REQUEST_GAP_SECONDS
+        gap = BULK_REQUEST_GAP_SECONDS if _bulk_upload_mode else REQUEST_GAP_SECONDS
         now = time.monotonic()
         wait_seconds = gap - (now - _last_request_at)
         if wait_seconds > 0:
@@ -728,449 +389,24 @@ def wait_for_file_ready(file_path, max_wait=20):
     return False
 
 
-def check_yandex_disk_status(watched_folders):
-    """
-    Yandex Disk'in çalışıp çalışmadığını ve senkronize olduğunu teyit et.
-    İzlenen klasörlerden herhangi biri Yandex Disk altındaysa kontrol yapılır.
-    Sonuçları bir dict olarak döner (sunucuya heartbeat ile gönderilir).
-    """
-    print("\\n" + "=" * 60, flush=True)
-    print("YANDEX DISK DURUM KONTROLÜ", flush=True)
-    print("=" * 60, flush=True)
-
-    result_status = {
-        "checked": False,
-        "process_running": False,
-        "status_file_age_minutes": None,
-        "yandex_folders_total": 0,
-        "yandex_folders_accessible": 0,
-        "yandex_folders_empty": 0,
-        "overall_ok": True,
-        "message": ""
-    }
-
-    yandex_paths = []
-    for folder in watched_folders:
-        folder_lower = str(folder).lower()
-        if 'yandex' in folder_lower or 'yandexdisk' in folder_lower:
-            yandex_paths.append(folder)
-
-    if not yandex_paths:
-        print("[INFO] İzlenen klasörler Yandex Disk altında değil, kontrol atlanıyor", flush=True)
-        result_status["message"] = "Yandex Disk klasörü tespit edilmedi"
-        return result_status
-
-    result_status["checked"] = True
-    result_status["yandex_folders_total"] = len(yandex_paths)
-    print(f"[INFO] {len(yandex_paths)} Yandex Disk klasörü tespit edildi", flush=True)
-
-    # 1) Yandex Disk işleminin (process) çalışıp çalışmadığını kontrol et
-    process_running = False
-    try:
-        import subprocess
-        if sys.platform == 'win32':
-            # Görev Yöneticisi'nde "Yandex Disk" olarak görünür (executable: YandexDisk.exe, YandexDisk2.exe, vb.)
-            # En güvenilir yöntem: PowerShell Get-Process — hem process name hem de window title eşleşmesi yapar
-            try:
-                ps_cmd = (
-                    "Get-Process | Where-Object { "
-                    "$_.ProcessName -like '*yandex*' -or "
-                    "$_.ProcessName -like '*yadisk*' -or "
-                    "$_.MainWindowTitle -like '*Yandex*Disk*' -or "
-                    "$_.Description -like '*Yandex*Disk*' "
-                    "} | Select-Object -First 1 ProcessName"
-                )
-                ps_result = subprocess.run(
-                    ['powershell', '-NoProfile', '-Command', ps_cmd],
-                    capture_output=True, timeout=15
-                )
-                ps_text = (ps_result.stdout or b'').decode('utf-8', errors='ignore').strip()
-                if ps_text and 'processname' in ps_text.lower():
-                    # Header satırlarından sonra veri varsa eşleşme bulundu demektir
-                    lines = [l.strip() for l in ps_text.split('\\n') if l.strip() and not l.strip().startswith('-') and l.strip().lower() != 'processname']
-                    if lines:
-                        process_running = True
-                        print(f"[OK] Yandex Disk işlemi çalışıyor: {lines[0]}", flush=True)
-            except Exception as ps_err:
-                print(f"[WARN] PowerShell process kontrolü hata: {ps_err}", flush=True)
-
-            # Fallback: tasklist /v ile pencere başlıklarını da tara
-            if not process_running:
-                try:
-                    result = subprocess.run(
-                        ['tasklist', '/v', '/fo', 'csv'],
-                        capture_output=True, timeout=15
-                    )
-                    raw_output = result.stdout or b''
-                    output_lower = raw_output.decode('utf-8', errors='ignore').lower()
-                    # "yandex disk" (boşluklu, pencere başlığı), "yandexdisk", "yadisk" hepsini yakala
-                    yandex_keywords = ['yandex disk', 'yandexdisk', 'yadisk', 'yandex.disk']
-                    if any(k in output_lower for k in yandex_keywords):
-                        process_running = True
-                        print("[OK] Yandex Disk işlemi tespit edildi (tasklist /v)", flush=True)
-                    else:
-                        print("[INFO] Yandex Disk process'i tespit edilemedi (UWP/yeni sürüm olabilir)", flush=True)
-                except Exception as tl_err:
-                    print(f"[WARN] tasklist kontrolü hata: {tl_err}", flush=True)
-        else:
-            result = subprocess.run(['pgrep', '-fi', 'yandex'], capture_output=True, text=True, timeout=5)
-            if result.stdout.strip():
-                process_running = True
-                print("[OK] Yandex Disk işlemi çalışıyor", flush=True)
-            else:
-                print("[UYARI] Yandex Disk işlemi bulunamadı", flush=True)
-    except Exception as e:
-        print(f"[WARN] Process kontrolü yapılamadı: {e}", flush=True)
-    result_status["process_running"] = process_running
-
-    # 2) Yandex Disk durum dosyasını ve sync durumunu kontrol et (Windows)
-    sync_status = "unknown"
-    last_sync_text = ""
-    try:
-        if sys.platform == 'win32':
-            local_appdata = os.environ.get('LOCALAPPDATA', '')
-            possible_status_files = [
-                Path(local_appdata) / 'Yandex' / 'YandexDisk2' / 'status.dat',
-                Path(local_appdata) / 'Yandex' / 'YandexDisk' / 'status.dat',
-            ]
-            for status_file in possible_status_files:
-                if status_file.exists():
-                    mtime = status_file.stat().st_mtime
-                    age_minutes = (time.time() - mtime) / 60
-                    result_status["status_file_age_minutes"] = round(age_minutes, 1)
-                    if age_minutes < 10:
-                        print(f"[OK] Yandex Disk durum dosyası güncel ({age_minutes:.1f} dakika önce)", flush=True)
-                    else:
-                        print(f"[UYARI] Yandex Disk durum dosyası {age_minutes:.0f} dakikadır güncellenmemiş!", flush=True)
-
-                    # status.dat içeriğini okuyup sync durumunu çıkar
-                    try:
-                        with open(status_file, 'rb') as fh:
-                            raw = fh.read()
-                        text = raw.decode('utf-8', errors='ignore')
-                        lower = text.lower()
-                        # Yandex Disk status.dat içinde "Synchronization core status: idle/busy/index/paused/error" benzeri ifadeler bulunur
-                        match = re.search(r'(?:synchronization\\s*core\\s*status|status)\\s*[:=]\\s*([a-z_]+)', lower)
-                        if match:
-                            raw_state = match.group(1).strip()
-                            last_sync_text = raw_state
-                            if 'idle' in raw_state or 'synchronized' in raw_state:
-                                sync_status = 'idle'
-                            elif 'pause' in raw_state:
-                                sync_status = 'paused'
-                            elif 'index' in raw_state:
-                                sync_status = 'index'
-                            elif 'busy' in raw_state or 'sync' in raw_state:
-                                sync_status = 'busy'
-                            elif 'error' in raw_state or 'fail' in raw_state:
-                                sync_status = 'error'
-                            else:
-                                sync_status = raw_state
-                            print(f"[OK] Yandex Disk sync durumu: {sync_status} ({raw_state})", flush=True)
-                        else:
-                            # Tüm dosyayı tarayıp anahtar kelimeleri ara
-                            if 'idle' in lower:
-                                sync_status = 'idle'
-                                last_sync_text = 'idle'
-                                print("[OK] Yandex Disk durumu: idle (eşitlendi)", flush=True)
-                            elif 'paused' in lower:
-                                sync_status = 'paused'
-                                last_sync_text = 'paused'
-                            elif 'busy' in lower or 'syncing' in lower:
-                                sync_status = 'busy'
-                                last_sync_text = 'busy'
-                    except Exception as parse_err:
-                        print(f"[WARN] status.dat parse edilemedi: {parse_err}", flush=True)
-                    break
-            else:
-                print("[INFO] Yandex Disk durum dosyası bulunamadı", flush=True)
-    except Exception as e:
-        print(f"[WARN] Durum dosyası kontrolü yapılamadı: {e}", flush=True)
-    result_status["sync_status"] = sync_status
-    result_status["last_sync_text"] = last_sync_text
-
-    # 3) İzlenen Yandex klasörlerinin gerçekten okunabilir ve dolu olduğunu kontrol et
-    accessible_count = 0
-    empty_count = 0
-    for folder in yandex_paths:
-        try:
-            if not os.path.exists(folder):
-                print(f"[HATA] Klasör erişilemez: {folder}", flush=True)
-                continue
-            entries = os.listdir(folder)
-            if not entries:
-                print(f"[UYARI] Klasör BOŞ — Yandex Disk senkronize değil olabilir: {folder}", flush=True)
-                empty_count += 1
-            else:
-                accessible_count += 1
-                print(f"[OK] {folder} → {len(entries)} öğe görünüyor", flush=True)
-        except PermissionError:
-            print(f"[HATA] Klasöre erişim izni yok: {folder}", flush=True)
-        except Exception as e:
-            print(f"[HATA] {folder}: {e}", flush=True)
-
-    result_status["yandex_folders_accessible"] = accessible_count
-    result_status["yandex_folders_empty"] = empty_count
-
-    if empty_count == len(yandex_paths):
-        result_status["overall_ok"] = False
-        result_status["message"] = f"Tüm {len(yandex_paths)} Yandex klasörü boş - senkronizasyon sorunu olabilir"
-        print("\\n[KRİTİK] Tüm Yandex Disk klasörleri boş görünüyor!", flush=True)
-        print("         Yandex Disk uygulamasının çalıştığından ve senkronize olduğundan emin olun.", flush=True)
-        print("[INFO] Watcher kapanmayacak — Yandex hazır olana kadar bekleyecek.", flush=True)
-        return result_status
-
-    # Esas sağlık göstergesi: klasörler erişilebilir ve dolu + status.dat güncel
-    # Process tespit edilemese bile klasörler doluysa Yandex çalışıyor demektir (UWP sürümleri vb.)
-    if empty_count > 0:
-        result_status["overall_ok"] = False
-        result_status["message"] = f"{empty_count}/{len(yandex_paths)} Yandex klasörü boş"
-    else:
-        msg = f"{accessible_count}/{len(yandex_paths)} Yandex klasörü erişilebilir ve dolu"
-        if sync_status == 'idle':
-            msg += " • Yandex eşitlendi ✓"
-        elif sync_status in ('busy', 'index'):
-            msg += f" • Yandex eşitleniyor ({sync_status})"
-            result_status["overall_ok"] = False
-        elif sync_status == 'paused':
-            msg += " • Yandex duraklatıldı"
-            result_status["overall_ok"] = False
-        elif sync_status == 'error':
-            msg += " • Yandex senkronizasyon hatası"
-            result_status["overall_ok"] = False
-        result_status["message"] = msg
-
-    # Process hiç çalışmıyorsa ve sync durumu da idle değilse — Yandex yok say
-    if not process_running and sync_status not in ('idle',):
-        # Sadece klasörler erişilebilir VE dolu ise idle kabul et (eski davranış)
-        if accessible_count == 0 or empty_count > 0:
-            result_status["overall_ok"] = False
-            result_status["message"] = (result_status["message"] or "") + " • Yandex process çalışmıyor"
-
-    print(f"\\n[ÖZET] {result_status['message']}", flush=True)
-    print("=" * 60, flush=True)
-    return result_status
+${WATCHER_HELPERS_SECTION}
 
 
-def send_heartbeat(watcher_id, watched_folders_count, yandex_status):
-    try:
-        requests.post(
-            HEARTBEAT_URL,
-            json={
-                "watcher_id": watcher_id,
-                "version": WATCHER_VERSION,
-                "watched_folders": watched_folders_count,
-                "yandex_status": yandex_status,
-            },
-            headers={"X-Watcher-Token": CONFIG["agent_token"]},
-            timeout=30,
-        )
-    except Exception as err:
-        print(f"[WARN] Heartbeat gönderilemedi: {err}", flush=True)
-
-
-def run_heartbeat_loop(watcher_id, watched_folders, stop_event):
-    """Periyodik olarak Yandex durumunu kontrol edip heartbeat gönderir."""
-    while not stop_event.is_set():
-        try:
-            send_heartbeat(watcher_id, len(watched_folders), None)
-            # Warm-up kaldırıldı: her 5 dakikada 2 endpoint = ~576 kredi/gün israf.
-            # Yükleme fonksiyonları zaten scan_and_sync sırasında (dosya varsa) ısınıyor.
-        except Exception as err:
-            print(f"[WARN] Heartbeat döngüsü hatası: {err}", flush=True)
-        if stop_event.wait(HEARTBEAT_INTERVAL_SECONDS):
-            break
-
-
-def check_for_update():
-    """Sunucudaki yeni watcher sürümünü atomik olarak indirir ve işlemi yeniden başlatır."""
-    try:
-        response = requests.get(
-            WATCHER_UPDATE_URL,
-            headers={"X-Watcher-Token": CONFIG["agent_token"]},
-            timeout=60,
-        )
-        if response.status_code == 404:
-            return False
-        response.raise_for_status()
-        latest_version = response.headers.get("X-Watcher-Version", "").strip()
-        if not latest_version or latest_version == WATCHER_VERSION:
-            return False
-
-        script_content = response.text
-        if not script_content.startswith("#!/usr/bin/env python3"):
-            print("[UPDATE] Geçersiz güncelleme içeriği alındı; güncelleme iptal edildi.", flush=True)
-            return False
-
-        current_path = Path(__file__).resolve()
-        update_path = current_path.with_suffix(".py.new")
-        with open(update_path, "w", encoding="utf-8", newline="\\n") as update_file:
-            update_file.write(script_content)
-        # Dosyayı çalıştırmadan önce sözdizimini doğrula. Eksik veya bozuk güncelleme
-        # mevcut watcher dosyasının üzerine asla yazılmaz.
-        py_compile.compile(str(update_path), doraise=True)
-        os.replace(update_path, current_path)
-        print(f"[UPDATE] Watcher güncellendi: {WATCHER_VERSION} → {latest_version}", flush=True)
-        print("[UPDATE] Yeni sürümü etkinleştirmek için watcher kendini yeniden başlatıyor...", flush=True)
-        try:
-            # Çalışan process'i yeni sürümle değiştir. Aynı komut satırıyla (aynı .bat/loop
-            # içinde) yeniden başlar; böylece kullanıcı hiçbir şey yapmadan güncel sürüme geçilir.
-            sys.stdout.flush()
-            os.execv(sys.executable, [sys.executable, str(current_path)])
-        except Exception as restart_err:
-            # execv başarısız olursa (nadir) eski davranışa dön: dosya güncel,
-            # bir sonraki başlangıçta etkinleşir.
-            print(f"[UPDATE] Otomatik yeniden başlatma yapılamadı ({restart_err}); güncel sürüm bir sonraki başlangıçta çalışacak.", flush=True)
-        return True
-    except Exception as error:
-        print(f"[UPDATE] Güncelleme kontrolü başarısız: {error}", flush=True)
-    return False
-
-
-def load_config():
-    try:
-        print("[INFO] Sunucudan yapılandırma indiriliyor...", flush=True)
-        response = requests.get(
-            CONFIG["config_url"],
-            params={"agent_token": CONFIG["agent_token"]},
-            headers={"X-Watcher-Token": CONFIG["agent_token"]},
-            timeout=45,
-        )
-
-        if response.status_code == 200:
-            config_data = response.json()
-            print(f"[OK] {len(config_data.get('branches', []))} şube bulundu", flush=True)
-            return config_data
-
-        print(f"[ERROR] Yapılandırma indirilemedi: {response.status_code}", flush=True)
-        print(response.text[:200], flush=True)
-        return None
-    except Exception as error:
-        print(f"[ERROR] Yapılandırma indirme hatası: {error}", flush=True)
-        return None
-
-
-def get_existing_file_names(file_names, branch_id=None):
-    if not file_names:
-        return set()
-
-    # Sunucuya HAM dosya adlarını gönder — sunucu (getExistingFileNames) artık
-    # reportDiskFiles ile aynı agresif norm_match_name ile eşleştiriyor. Yanıt da
-    # norm_match_name ile saklanır. Böylece prefix/boşluk/tire farkları eşleşmeyi bozmaz.
-    #
-    # ÖNEMLİ: branch_id verilirse sunucu SADECE o şubenin kayıtlarını çeker.
-    # branch_id verilmezse sunucu 21 şubenin TÜM kayıtlarını yükler → 502/timeout ve
-    # 0 eşleşme. Bu yüzden çağıranlar dosyaları şube bazlı gruplayıp branch_id ile çağırır.
-    normalized_names = list(set(str(n).strip() for n in file_names if n))
-    existing = set()
-    # Tek şubenin kayıtları çekildiği için batch'i küçük tutmaya gerek yok
-    batch_size = 1500
-
-    try:
-        for index in range(0, len(normalized_names), batch_size):
-            batch = normalized_names[index:index + batch_size]
-            attempt = 0
-            max_retries = 6  # 502/503 için daha fazla deneme
-            batch_success = False
-            current_batch_size = len(batch)
-
-            while attempt < max_retries and not batch_success:
-                try:
-                    payload = {"file_names": batch}
-                    if branch_id:
-                        payload["branch_id"] = branch_id
-                    response = requests.post(
-                        GET_EXISTING_FILES_URL,
-                        json=payload,
-                        headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                        timeout=60,
-                    )
-
-                    if response.status_code == 200:
-                        data = response.json()
-                        # Yanıtı agresif norm_match_name ile sakla (sunucu ile aynı eşleştirme)
-                        for name in data.get("existing_file_names", []):
-                            existing.add(norm_match_name(name))
-                        batch_success = True
-                    elif response.status_code in [429, 500, 502, 503, 504]:
-                        attempt += 1
-                        # 502/503/504 (gateway hataları) için: batch'i ikiye böl ve daha uzun bekle
-                        if response.status_code in [502, 503, 504] and current_batch_size > 25 and attempt >= 2:
-                            half = current_batch_size // 2
-                            print(f"[RETRY] {response.status_code} ısrar ediyor, batch ikiye bölünüyor ({current_batch_size} → {half})...", flush=True)
-                            sub_a = batch[:half]
-                            sub_b = batch[half:]
-                            # Recursive: küçük batch'lerle tekrar dene
-                            existing.update(get_existing_file_names(sub_a, branch_id))
-                            existing.update(get_existing_file_names(sub_b, branch_id))
-                            batch_success = True
-                            continue
-                        if attempt < max_retries:
-                            # Exponential backoff with jitter, max 30s
-                            wait_time = min(2 ** attempt + (attempt * 0.5), 30)
-                            print(f"[RETRY] Batch kontrol hatası ({response.status_code}), {wait_time:.0f}s sonra yeniden deneniyor... ({attempt}/{max_retries})", flush=True)
-                            time.sleep(wait_time)
-                        else:
-                            print(f"[WARN] Batch kontrol başarısız ({response.status_code}) {max_retries} denemeden sonra, atlanıyor", flush=True)
-                            batch_success = True
-                    else:
-                        print(f"[WARN] Batch kontrol başarısız: {response.status_code}", flush=True)
-                        batch_success = True
-                except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as net_error:
-                    attempt += 1
-                    if attempt < max_retries:
-                        wait_time = min(2 ** attempt + (attempt * 0.5), 30)
-                        print(f"[WARN] Ağ hatası (deneme {attempt}/{max_retries}): {net_error}, {wait_time:.0f}s sonra yeniden deneniyor...", flush=True)
-                        time.sleep(wait_time)
-                    else:
-                        print(f"[WARN] Batch kontrol ağ hatası, atlanıyor: {net_error}", flush=True)
-                        batch_success = True
-                except Exception as batch_error:
-                    attempt += 1
-                    if attempt < max_retries:
-                        wait_time = min(2 ** attempt, 30)
-                        print(f"[WARN] Batch hatası (deneme {attempt}/{max_retries}): {batch_error}, {wait_time:.0f}s sonra yeniden deneniyor...", flush=True)
-                        time.sleep(wait_time)
-                    else:
-                        print(f"[WARN] Batch kontrol başarısız, atlanıyor: {batch_error}", flush=True)
-                        batch_success = True
-
-        return existing
-    except Exception as error:
-        print(f"[WARN] Dosya kontrol hatası: {error}", flush=True)
-        return existing
-
-
-def resolve_branch_for_path(pdf_path, folder_branch_map):
-    """Bir PDF yolunun hangi şubeye ait olduğunu üst klasörlerine bakarak bulur."""
-    for parent in [pdf_path.parent, *pdf_path.parents]:
-        parent_key = normalize_path(str(parent))
-        if parent_key in folder_branch_map:
-            return folder_branch_map[parent_key]
-    return None
-
-
-def check_existing_grouped_by_branch(name_branch_pairs):
-    """Dosyaları şube bazlı gruplayıp sunucuyu HER ŞUBE İÇİN AYRI sorgular.
-    name_branch_pairs: [(upload_name, branch_id), ...]
-    Sunucu branch_id ile çağrılınca sadece o şubenin kayıtlarını çeker → hızlı,
-    502'ye girmez ve doğru eşleşme döner. Şubesi bilinmeyen dosyalar branch_id'siz
-    (tüm DB) sorgulanır ama bu grup genelde küçüktür.
-    Dönen: norm_match_name'lerin set'i."""
-    groups = {}
-    for upload_name, branch_id in name_branch_pairs:
-        groups.setdefault(branch_id or "", []).append(upload_name)
-
-    existing = set()
-    for branch_id, names in groups.items():
-        result = get_existing_file_names(names, branch_id=branch_id or None)
-        existing.update(result)
-    return existing
+from concurrent.futures import ThreadPoolExecutor, as_completed
+# Tek arka plan kayıt kanalı + geri-basınç (en fazla 2 bekleyen kayıt):
+# Bir dosya yüklenirken önceki dosyanın createPolicyRecord+extractPdfData işlemi arkada biter;
+# aynı anda 10+ sunucu fonksiyonu birikip pushPdfV10'u tıkamaz.
+_create_record_pool = ThreadPoolExecutor(max_workers=1)
+_create_backpressure = threading.Semaphore(2)
+_pending_create_futures = []
+_pending_create_lock = threading.Lock()
+_log_pool = ThreadPoolExecutor(max_workers=1)
+_cache_lock = threading.Lock()
 
 
 def log_file_change(event_type, file_name, folder_path=None, branch_id=None, branch_name=None, old_file_name=None):
     try:
-        requests.post(
+        _get_http_session().post(
             LOG_CHANGE_URL,
             json={
                 "event_type": event_type,
@@ -1181,62 +417,60 @@ def log_file_change(event_type, file_name, folder_path=None, branch_id=None, bra
                 "branch_name": branch_name,
             },
             headers={"X-Watcher-Token": CONFIG["agent_token"]},
-            timeout=15,
+            timeout=(8, 15),
         )
-    except Exception as err:
-        print(f"[WARN] Log kaydı gönderilemedi: {err}", flush=True)
+    except Exception:
+        _reset_http_session()
+
+
+def log_file_change_async(event_type, file_name, folder_path=None, branch_id=None, branch_name=None, old_file_name=None):
+    _log_pool.submit(log_file_change, event_type, file_name, folder_path, branch_id, branch_name, old_file_name)
 
 
 def create_policy_record(upload_data):
-    """pushPdfV10 upload-only döndüğü için kayıt oluşturmayı ayrı çağrıda yap.
-    Erez önerisi: upload + create aynı istekte olunca yürütme süresi sınırını aşıyor.
-    Bu fonksiyon file_url + metadata alır, createPolicyRecord endpoint'ine gönderir."""
-    try:
-        payload = {
-            "file_url": upload_data.get("file_url"),
-            "branch_id": upload_data.get("branch_id"),
-            "branch_name": upload_data.get("branch_name", ""),
-            "file_name": upload_data.get("file_name", ""),
-            "folder_path": upload_data.get("folder_path", ""),
-            "uploaded_by": upload_data.get("uploaded_by", "watcher-agent"),
-        }
-        # OCR metni ARTIK GÖNDERİLMİYOR: sunucu bu metni kaydetmiyor ve alan boyut
-        # limitini aştığı için createPolicyRecord 500 hatası veriyordu
-        # ("Field 'extracted_data._ocr_text' exceeds the maximum allowed size").
-        # Metin gerekirse sunucu PDF'ten kendisi çıkarıyor.
-        # Regex ile çıkarılmış alanlar gönderilir (LLM çağrısını önler).
-        extracted_data = upload_data.get("extracted_data")
-        if extracted_data:
-            payload["extracted_data"] = {
-                k: v for k, v in extracted_data.items() if not str(k).startswith("_ocr")
-            }
-        resp = requests.post(
-            CREATE_URL,
-            json=payload,
-            headers={"X-Watcher-Token": CONFIG["agent_token"]},
-            timeout=60,
-        )
-        if resp.status_code == 200:
-            data = resp.json()
-            if data.get("record_id") or data.get("success"):
-                return True
-        print(f"[WARN] createPolicyRecord {resp.status_code}: {resp.text[:200]}", flush=True)
-        return False
-    except Exception as err:
-        print(f"[WARN] createPolicyRecord hatası: {err}", flush=True)
-        return False
+    """pushPdfV10 upload-only döndüğü için kayıt oluşturmayı ayrı çağrıda yapar."""
+    payload = {
+        "file_url": upload_data.get("file_url"),
+        "branch_id": upload_data.get("branch_id"),
+        "branch_name": upload_data.get("branch_name", ""),
+        "file_name": upload_data.get("file_name", ""),
+        "folder_path": upload_data.get("folder_path", ""),
+        "uploaded_by": upload_data.get("uploaded_by", "watcher-agent"),
+    }
+    for attempt in range(2):
+        try:
+            resp = _get_http_session().post(
+                CREATE_URL,
+                json=payload,
+                headers={"X-Watcher-Token": CONFIG["agent_token"]},
+                timeout=(12, 55),
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                if data.get("record_id") or data.get("success"):
+                    return True
+            if resp.status_code in (429, 500, 502, 503, 504) and attempt == 0:
+                _reset_http_session()
+                time.sleep(2)
+                continue
+            with _print_lock:
+                print(f"[WARN] createPolicyRecord {resp.status_code}: {resp.text[:200]}{CLEAR_LINE}", flush=True)
+            return False
+        except Exception as err:
+            _reset_http_session()
+            if attempt == 0:
+                time.sleep(2)
+                continue
+            with _print_lock:
+                print(f"[WARN] createPolicyRecord hatası: {err}{CLEAR_LINE}", flush=True)
+            return False
+    return False
 
 
-# Arka plan thread havuzu: createPolicyRecord'u bloklamadan gönder.
-# Böylece upload biter bitmez sonraki dosya hemen başlar.
-from concurrent.futures import ThreadPoolExecutor, as_completed
-_create_record_pool = ThreadPoolExecutor(max_workers=3)
-_cache_lock = threading.Lock()
+def create_policy_record_async(upload_data, file_path, branch_id):
+    """createPolicyRecord'u kontrollü arka plan kanalında çalıştırır (en fazla 2 iş birikir)."""
+    _create_backpressure.acquire()
 
-
-def create_policy_record_async(upload_data, file_path, branch_id, upload_name, branch_label, folder_label):
-    """createPolicyRecord'u arka planda gönder. Ana upload döngüsünü bloklamaz.
-    Başarısız olursa failed_queue'a eklenir, sonraki taramada tekrar denenir."""
     def _bg():
         try:
             if create_policy_record(upload_data):
@@ -1245,15 +479,35 @@ def create_policy_record_async(upload_data, file_path, branch_id, upload_name, b
                 mark_failed_file(file_path, branch_id, "create_failed")
         except Exception:
             mark_failed_file(file_path, branch_id, "create_failed")
-    _create_record_pool.submit(_bg)
+        finally:
+            _create_backpressure.release()
+
+    fut = _create_record_pool.submit(_bg)
+    with _pending_create_lock:
+        _pending_create_futures[:] = [f for f in _pending_create_futures if not f.done()]
+        _pending_create_futures.append(fut)
+
+
+def _drain_pending_creates():
+    """Toplu tarama sonunda arkadaki son kayıt isteklerinin tamamlanmasını bekler."""
+    with _pending_create_lock:
+        pending = list(_pending_create_futures)
+        _pending_create_futures.clear()
+    for fut in pending:
+        try:
+            fut.result(timeout=70)
+        except Exception:
+            pass
 
 
 def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0, seq=None):
+    upload_name = to_upper_pdf_name(file_path)
+    progress_label = ""
     try:
         if os.path.getsize(file_path) == 0:
-            # Bulut sürücüler (Yandex/Google Drive) dosyayı önce 0 byte olarak oluşturup
-            # içeriği sonra indiriyor. Hemen vazgeçmek yerine dosyanın hazır olmasını bekle.
-            wait_for_file_ready(file_path, max_wait=30)
+            # Toplu taramada 0 byte bulut yer-tutucu dosyalar 30sn kuyruğu kilitlemesin (2sn kontrol yeterli);
+            # canlı yeni dosya olayında process_file zaten öncesinde wait_for_file_ready çağırıyor.
+            wait_for_file_ready(file_path, max_wait=2 if seq is not None else 15)
             try:
                 still_empty = os.path.getsize(file_path) == 0
             except OSError:
@@ -1262,14 +516,12 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
                 _empty_branch = f" [{branch_name}]" if branch_name else ""
                 _empty_folder = str(Path(file_path).parent)
                 with _print_lock:
-                    print(f"{BLUE}[⏭] Boş dosya, içerik henüz inmemiş (bekleniyor){_empty_branch} 📁 {_empty_folder} → {os.path.basename(file_path)}{RESET}", flush=True)
+                    print(f"\\r{BLUE}[⏭] Boş dosya, içerik henüz inmemiş (bekleniyor){_empty_branch} 📁 {_empty_folder} → {os.path.basename(file_path)}{RESET}{CLEAR_LINE}", flush=True)
                 mark_failed_file(file_path, branch_id, "empty_file")
                 return None
 
-        upload_name = to_upper_pdf_name(file_path)
         folder = str(Path(file_path).parent)
         folder_display = os.path.basename(folder) or folder
-        # seq verilmişse sabit sıra numarası kullan (paralel worker'larda numara tekrarını önler)
         if seq is not None:
             current_index, total_count = seq, _upload_progress.get("total", 0)
         elif _timeout_retry_count == 0:
@@ -1280,10 +532,8 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
         branch_label = f" [{branch_name}]" if branch_name else ""
         folder_label = f" 📁 {folder_display}"
         with _print_lock:
-            print(f"{YELLOW}[⏳]{progress_label} {upload_name}{branch_label}{folder_label}{RESET}", end='\\r', flush=True)
+            print(f"\\r{YELLOW}[⏳]{progress_label} {upload_name}{branch_label}{folder_label}{RESET}{CLEAR_LINE}", end='', flush=True)
 
-        # 502/503/504: fonksiyon zaman aşımına uğrayıp kısa devre yapmış olabilir.
-        # Hemen tekrar denemek yerine ortak soğuma süresi kadar bekle, sonra tekrar dene.
         _upload_t0 = time.time()
         endpoints = [PUSH_URL, PUSH_FALLBACK_URL]
         response = None
@@ -1293,89 +543,71 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
             _wait_service_cooldown()
             with open(file_path, "rb") as file_handle:
                 throttle_upload_request()
-                response = requests.post(
+                response = _get_http_session().post(
                     target_url,
                     data={"branch_id": branch_id, "folder_path": folder},
                     files={"file": (upload_name, file_handle, "application/pdf")},
                     headers={"X-Watcher-Token": CONFIG["agent_token"]},
-                    timeout=(10, 60),
+                    timeout=(12, 25),
                 )
             if response.status_code not in (500, 502, 503, 504):
                 break
             _retry_count += 1
+            _reset_http_session()
             if gw_attempt < len(SERVICE_COOLDOWN_STEPS):
                 wait_s = SERVICE_COOLDOWN_STEPS[gw_attempt]
                 with _print_lock:
-                    print(f"\\r{YELLOW}[⏳]{progress_label} {upload_name} → {response.status_code}, {wait_s}s bekleyip tekrar denenecek...{RESET}", flush=True)
+                    print(f"\\r{YELLOW}[⏳]{progress_label} {upload_name} → HTTP {response.status_code}, {wait_s}s bekleyip tekrar denenecek...{RESET}{CLEAR_LINE}", flush=True)
                 _set_service_cooldown(wait_s, f"HTTP {response.status_code}")
         _upload_elapsed = time.time() - _upload_t0
 
         if response.status_code == 200:
             upload_data = response.json()
-            # pushPdfV10 upload-only: file_url döndürür, create ayrı çağrıda.
-            # Eski pushPdfV7 formatı (record_id direkt) ile geri uyumlu.
             _speed_tag = f" ({_upload_elapsed:.1f}s)" + (f" retry:{_retry_count}" if _retry_count else "")
             record_upload_timing(_upload_elapsed, _retry_count)
             if upload_data.get("record_id"):
                 with _print_lock:
-                    print(f"\\r{GREEN}[✓]{progress_label} {upload_name}{branch_label}{folder_label} ✓{_speed_tag}{RESET}", flush=True)
+                    print(f"\\r{GREEN}[✓]{progress_label} {upload_name}{branch_label}{folder_label} ✓{_speed_tag}{RESET}{CLEAR_LINE}", flush=True)
                 clear_failed_file(file_path)
                 return True
-            # Duplicate skip: pushPdfV10 dosyayı zaten mevcut buldu, atla.
             if upload_data.get("skipped"):
                 with _print_lock:
-                    print(f"\\r{BLUE}[⏭]{progress_label} {upload_name}{branch_label} zaten mevcut{_speed_tag}{RESET}", flush=True)
+                    print(f"\\r{BLUE}[⏭]{progress_label} {upload_name}{branch_label} zaten mevcut{_speed_tag}{RESET}{CLEAR_LINE}", flush=True)
                 clear_failed_file(file_path)
                 return True
-            # Yeni split format: file_url var, create ayrı çağrılacak.
             if not upload_data.get("file_url"):
                 with _print_lock:
-                    print(f"\\r{RED}[✗]{progress_label} {upload_name} file_url alınamadı{RESET}", flush=True)
+                    print(f"\\r{RED}[✗]{progress_label} {upload_name} file_url alınamadı{RESET}{CLEAR_LINE}", flush=True)
                 mark_failed_file(file_path, branch_id, "no_file_url")
                 return False
-            # OCR metnini çıkar + regex ile alanları ayrıştır (kredisiz)
-            try:
-                ocr_text = extract_pdf_text_with_ocr(file_path)
-                if ocr_text:
-                    upload_data["ocr_text"] = ocr_text
-                    # Regex ile alanları çıkar — LLM çağrısı olmadan kredisiz
-                    extracted = extract_fields_with_regex(ocr_text, upload_name)
-                    if extracted:
-                        upload_data["extracted_data"] = extracted
-                        _field_count = len([k for k in extracted if extracted[k] is not None])
-                        with _print_lock:
-                            print(f"{GREEN}[REGEX] {upload_name} → {_field_count} alan çıkarıldı{RESET}", flush=True)
-            except Exception as ocr_err:
-                with _print_lock:
-                    print(f"{YELLOW}[OCR] {upload_name} OCR hatası (atlanıyor): {ocr_err}{RESET}", flush=True)
 
-            # Create adımı — arka planda gönder, ana döngüyü bloklama
-            create_policy_record_async(upload_data, file_path, branch_id, upload_name, branch_label, folder_label)
+            # Kayıt + sunucu tarafı PDF okuma arka planda kontrollü kanalda ilerler
+            create_policy_record_async(upload_data, file_path, branch_id)
             with _print_lock:
-                print(f"\\r{GREEN}[✓]{progress_label} {upload_name}{branch_label}{folder_label} ✓{_speed_tag}{RESET}", flush=True)
+                print(f"\\r{GREEN}[✓]{progress_label} {upload_name}{branch_label}{folder_label} ✓{_speed_tag}{RESET}{CLEAR_LINE}", flush=True)
             return True
 
         with _print_lock:
-            print(f"\\r{RED}[✗]{progress_label} {upload_name} HTTP {response.status_code}{RESET}", flush=True)
+            print(f"\\r{RED}[✗]{progress_label} {upload_name} HTTP {response.status_code}{RESET}{CLEAR_LINE}", flush=True)
             print(response.text[:200], flush=True)
         mark_failed_file(file_path, branch_id, f"http_{response.status_code}")
         return False
-    except (requests.exceptions.Timeout, requests.exceptions.ReadTimeout) as timeout_err:
-        # Zaman aşımı: geçici ağ/gateway asması olabilir — 3 kez hemen tekrar dene.
-        # 3 denemede de timeout olursa failed_queue'a at, 5 dk sonra tekrar dene.
+    except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as timeout_err:
+        # Takılan soketi derhal kapat, 20sn tüm sistemi dondurmadan 1.5sn sonra temiz oturumla tekrar dene
+        _reset_http_session()
         if _timeout_retry_count < 3:
             with _print_lock:
-                print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} timeout — tekrar ({_timeout_retry_count + 1}/3)...{RESET}", flush=True)
-            _set_service_cooldown(20, "zaman aşımı")
-            _wait_service_cooldown()
+                print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} bağlantı yenileniyor ({_timeout_retry_count + 1}/3)...{RESET}{CLEAR_LINE}", end='', flush=True)
+            time.sleep(1.5 * (_timeout_retry_count + 1))
             return upload_pdf_file(file_path, branch_id, branch_name, _timeout_retry_count=_timeout_retry_count + 1, seq=seq)
         with _print_lock:
-            print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} timeout (3x denendi, 5dk sonra tekrar){RESET}", flush=True)
+            print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} zaman aşımı (3x denendi, 5dk sonra tekrar){RESET}{CLEAR_LINE}", flush=True)
         mark_failed_file(file_path, branch_id, "timeout")
         return False
     except Exception as error:
+        _reset_http_session()
         with _print_lock:
-            print(f"\\r{RED}[✗] {os.path.basename(file_path)} hata: {error}{RESET}", flush=True)
+            print(f"\\r{RED}[✗] {os.path.basename(file_path)} hata: {error}{RESET}{CLEAR_LINE}", flush=True)
         mark_failed_file(file_path, branch_id, str(error))
         return False
 

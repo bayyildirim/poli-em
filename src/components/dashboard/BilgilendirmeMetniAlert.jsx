@@ -41,6 +41,9 @@ export default function BilgilendirmeMetniAlert({ records, onView }) {
                     {r.branch_name} • {r.company_name || '-'}
                     {r.extracted_data?.description && <span className="ml-1">• {r.extracted_data.description}</span>}
                   </div>
+                  <div className="text-[11px] text-muted-foreground/80 truncate font-mono" title={r.folder_path || 'Klasör bilgisi yok'}>
+                    📁 {r.folder_path || 'Klasör bilgisi yok'}
+                  </div>
                 </div>
                 <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => onView(r)} title="Görüntüle">
                   <Eye className="w-4 h-4" />

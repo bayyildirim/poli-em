@@ -114,6 +114,22 @@ export default function WatcherSetup() {
 
   const downloadScript = async () => {
     const fileName = getSafeWatcherFileName();
+
+    // Ajan anahtarı indirilen dosyaya gömülür; ayrıca token dosyası gerekmez.
+    let token = agentToken;
+    if (!token) {
+      try {
+        const res = await base44.functions.invoke('getWatcherConfig', {});
+        token = res.data?.agent_token || '';
+        if (token) setAgentToken(token);
+      } catch (e) {
+        console.warn('Ajan anahtarı alınamadı:', e);
+      }
+    }
+    if (!token) {
+      toast.error('Ajan anahtarı alınamadı. Sayfayı yenileyip tekrar deneyin.');
+      return;
+    }
     
     // 1) Script içeriğini al (placeholder'lı hali)
     let text = getWatcherScriptContent();
@@ -132,8 +148,9 @@ export default function WatcherSetup() {
       console.warn('Versiyon kontrolü yapılamadı, mevcut versiyon kullanılıyor:', e);
     }
     
-    // 3) Placeholder'ı gerçek versiyonla değiştir
+    // 3) Placeholder'ı gerçek versiyonla değiştir, ajan anahtarını dosyaya göm
     text = text.replaceAll('__WATCHER_VERSION__', version);
+    text = text.replaceAll('"YONETICI_TOKENI"', JSON.stringify(token));
     
     const blob = new Blob([text], { type: 'text/x-python' });
     const url = URL.createObjectURL(blob);
@@ -273,9 +290,7 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
                 <div>
                   <p className="font-medium text-foreground">agent_token</p>
                   <p>
-                    {agentToken
-                      ? 'agent_token değerini aşağıdaki örnek configte göründüğü gibi aynen kullanın.'
-                      : 'agent_token gizli bir değerdir; yalnızca yönetici hesabıyla bu sayfada görünür. Bu değeri sistem yöneticinizden isteyin.'}
+                    İndirdiğiniz dosyaya ajan anahtarı otomatik gömülür; ayrıca bir token dosyası oluşturmanıza gerek yok. Elle düzenleme yapmayın.
                   </p>
                 </div>
               </div>

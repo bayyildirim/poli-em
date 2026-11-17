@@ -14,6 +14,12 @@ Deno.serve(async (req) => {
 
     const base44 = createClientFromRequest(req);
 
+    // Ajan anahtarı betiğe sunucuda gömülür: indirilen/güncellenen her kopya
+    // agent_token.txt olmadan da yetki sahibi olur. Depolanan betikte yalnızca
+    // yer tutucu bulunur, anahtar istemciye yalnızca doğru token ile verilir.
+    const withToken = (text: string) =>
+      text.replaceAll('"YONETICI_TOKENI"', JSON.stringify(expectedToken));
+
     const latestChunks = await base44.asServiceRole.entities.WatcherScriptChunk.filter({}, '-created_date', 1);
     const version = latestChunks[0]?.version;
 
@@ -41,7 +47,7 @@ Deno.serve(async (req) => {
       if (!scriptResponse.ok) {
         return Response.json({ error: 'Watcher update file could not be loaded' }, { status: 502 });
       }
-      script = (await scriptResponse.text()).replaceAll('__WATCHER_VERSION__', fileVersion);
+      script = withToken((await scriptResponse.text()).replaceAll('__WATCHER_VERSION__', fileVersion));
       return new Response(script, {
         headers: {
           'Content-Type': 'text/x-python; charset=utf-8',
@@ -51,7 +57,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    return new Response(script.replaceAll('__WATCHER_VERSION__', version), {
+    return new Response(withToken(script.replaceAll('__WATCHER_VERSION__', version)), {
       headers: {
         'Content-Type': 'text/x-python; charset=utf-8',
         'X-Watcher-Version': version,

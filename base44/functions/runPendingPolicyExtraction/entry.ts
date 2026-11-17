@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
     // 5 dakikalık kuyruk akışı işler.
     const pendingCount = await base44.asServiceRole.entities.PolicyRecord.count({ extraction_status: 'pending' })
       .catch(() => 0);
-    if (pendingCount > 12) {
+    if (pendingCount > 25) {
       return Response.json({
         skipped: true,
         reason: 'Toplu yükleme yoğunluğu — kuyruk işleyecek',

@@ -124,6 +124,34 @@ _ocr_init_lock = threading.Lock()
 # 4 upload worker aynı anda OCR yapınca makine kilitleniyordu. Tek seferde bir OCR.
 _ocr_run_lock = threading.Lock()
 
+# Sunucu tarafı yükleme fonksiyonu (pushPdfV10) üst üste zaman aşımına uğrayınca platform
+# onu kısa devre yapıyor (HTTP 503 "repeatedly failed to respond"). Bu durumda hemen
+# tekrar denemek kısa devreyi uzatıyordu. Aşağıdaki ortak soğuma süresi, 503 aldığında
+# TÜM worker'ları bekletir; böylece tek bir dosya bile boşa düşmez.
+SERVICE_COOLDOWN_STEPS = (45, 90)  # 1. ve 2. tekrar öncesi bekleme (saniye)
+_service_cooldown_until = 0.0
+_cooldown_lock = threading.Lock()
+
+
+def _set_service_cooldown(seconds, reason=""):
+    global _service_cooldown_until
+    with _cooldown_lock:
+        target = time.monotonic() + seconds
+        if target <= _service_cooldown_until:
+            return
+        _service_cooldown_until = target
+    with _print_lock:
+        print(f"\\n{YELLOW}[COOLDOWN] Sunucu yükü yüksek ({reason}). Tüm yüklemeler {seconds}s duraklatıldı.{RESET}", flush=True)
+
+
+def _wait_service_cooldown():
+    while True:
+        with _cooldown_lock:
+            remaining = _service_cooldown_until - time.monotonic()
+        if remaining <= 0:
+            return
+        time.sleep(min(remaining, 3))
+
 
 def set_upload_progress(total, current=0):
     with _progress_lock:
@@ -1252,14 +1280,15 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
         with _print_lock:
             print(f"{YELLOW}[⏳]{progress_label} {upload_name}{branch_label}{folder_label}{RESET}", end='\\r', flush=True)
 
-        # 502/503/504 durumunda kısa retry — uzun bekleme toplu yüklemeyi durduruyor.
+        # 502/503/504: fonksiyon zaman aşımına uğrayıp kısa devre yapmış olabilir.
+        # Hemen tekrar denemek yerine ortak soğuma süresi kadar bekle, sonra tekrar dene.
         _upload_t0 = time.time()
         endpoints = [PUSH_URL, PUSH_FALLBACK_URL]
-        gateway_backoffs = [2, 5]
         response = None
         _retry_count = 0
         for gw_attempt in range(3):
             target_url = endpoints[gw_attempt % 2]
+            _wait_service_cooldown()
             with open(file_path, "rb") as file_handle:
                 throttle_upload_request()
                 response = requests.post(
@@ -1272,11 +1301,11 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
             if response.status_code not in (500, 502, 503, 504):
                 break
             _retry_count += 1
-            if gw_attempt < len(gateway_backoffs):
-                wait_s = gateway_backoffs[gw_attempt]
+            if gw_attempt < len(SERVICE_COOLDOWN_STEPS):
+                wait_s = SERVICE_COOLDOWN_STEPS[gw_attempt]
                 with _print_lock:
-                    print(f"\\r{YELLOW}[⏳]{progress_label} {upload_name} → {response.status_code}, {wait_s}s retry...{RESET}", end='\\r', flush=True)
-                time.sleep(wait_s)
+                    print(f"\\r{YELLOW}[⏳]{progress_label} {upload_name} → {response.status_code}, {wait_s}s bekleyip tekrar denenecek...{RESET}", flush=True)
+                _set_service_cooldown(wait_s, f"HTTP {response.status_code}")
         _upload_elapsed = time.time() - _upload_t0
 
         if response.status_code == 200:
@@ -1334,8 +1363,9 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
         # 3 denemede de timeout olursa failed_queue'a at, 5 dk sonra tekrar dene.
         if _timeout_retry_count < 3:
             with _print_lock:
-                print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} timeout — tekrar ({_timeout_retry_count + 1}/3)...{RESET}", end='\\r', flush=True)
-            time.sleep(2)
+                print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} timeout — tekrar ({_timeout_retry_count + 1}/3)...{RESET}", flush=True)
+            _set_service_cooldown(20, "zaman aşımı")
+            _wait_service_cooldown()
             return upload_pdf_file(file_path, branch_id, branch_name, _timeout_retry_count=_timeout_retry_count + 1, seq=seq)
         with _print_lock:
             print(f"\\r{YELLOW}[⏱]{progress_label} {upload_name} timeout (3x denendi, 5dk sonra tekrar){RESET}", flush=True)

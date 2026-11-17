@@ -538,9 +538,11 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
         b_name = branch_name_map.get(branch_id, "")
         upload_tasks.append((pdf, resolved_path, signature, is_retry, branch_id, b_name))
 
-    # 2. Aşama: Paralel yükleme (4 worker)
+    # 2. Aşama: Paralel yükleme (2 worker)
+    # 4 worker aynı anda yükleyince sunucu fonksiyonu zaman aşımına düşüp kısa devre
+    # yapıyordu (HTTP 503). 2 worker + ortak soğuma süresi güvenli sınır.
     if upload_tasks:
-        print(f"[PARALLEL] {len(upload_tasks)} dosya paralel yükleniyor (4 worker)...", flush=True)
+        print(f"[PARALLEL] {len(upload_tasks)} dosya paralel yükleniyor (2 worker)...", flush=True)
 
         def _do_upload(task, seq):
             pdf, resolved_path, signature, is_retry, branch_id, b_name = task
@@ -552,7 +554,7 @@ def scan_and_sync(watched_folders, folder_branch_map, branch_name_map=None, is_i
                     pass
             return (pdf, resolved_path, signature, is_retry, branch_id, b_name, success)
 
-        with ThreadPoolExecutor(max_workers=4) as upload_pool:
+        with ThreadPoolExecutor(max_workers=2) as upload_pool:
             futures = [upload_pool.submit(_do_upload, t, i) for i, t in enumerate(upload_tasks, start=1)]
             for future in as_completed(futures):
                 pdf, resolved_path, signature, is_retry, branch_id, b_name, success = future.result()

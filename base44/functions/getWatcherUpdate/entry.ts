@@ -1,7 +1,8 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 
 // Watcher betiğinin güncel sürümünü döndürür. Betik, platform dosya yükleme servisi
 // büyük dosyada zaman aşımına düştüğü için WatcherScriptChunk kayıtlarında parçalı saklanır.
+// Güncel sürüm, en son yazılan parçanın version alanından okunur.
 Deno.serve(async (req) => {
   try {
     const incomingToken = req.headers.get('x-watcher-token');
@@ -12,33 +13,42 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
-    const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_version' });
-    const version = versionSettings[0]?.value;
 
-    if (!version) {
-      return Response.json({ error: 'Watcher update is not published yet' }, { status: 404 });
-    }
+    const latestChunks = await base44.asServiceRole.entities.WatcherScriptChunk.filter({}, '-created_date', 1);
+    const version = latestChunks[0]?.version;
 
-    const chunks = await base44.asServiceRole.entities.WatcherScriptChunk.filter({ version }, 'index', 200);
     let script = '';
 
-    if (Array.isArray(chunks) && chunks.length > 0) {
-      script = chunks
+    if (version) {
+      const chunks = await base44.asServiceRole.entities.WatcherScriptChunk.filter({ version }, 'index', 200);
+      script = (chunks || [])
         .slice()
         .sort((a, b) => (a.index || 0) - (b.index || 0))
         .map((chunk) => chunk.data || '')
         .join('');
-    } else {
+    }
+
+    if (!script) {
+      // Eski yöntem: betik tek dosya olarak public depoda saklanıyordu.
       const settings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_script_url' });
+      const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ key: 'watcher_version' });
       const scriptUrl = settings[0]?.value;
-      if (!scriptUrl) {
+      const fileVersion = versionSettings[0]?.value;
+      if (!scriptUrl || !fileVersion) {
         return Response.json({ error: 'Watcher update is not published yet' }, { status: 404 });
       }
       const scriptResponse = await fetch(scriptUrl, { signal: AbortSignal.timeout(20000) });
       if (!scriptResponse.ok) {
         return Response.json({ error: 'Watcher update file could not be loaded' }, { status: 502 });
       }
-      script = await scriptResponse.text();
+      script = (await scriptResponse.text()).replaceAll('__WATCHER_VERSION__', fileVersion);
+      return new Response(script, {
+        headers: {
+          'Content-Type': 'text/x-python; charset=utf-8',
+          'X-Watcher-Version': fileVersion,
+          'Cache-Control': 'no-store'
+        }
+      });
     }
 
     return new Response(script.replaceAll('__WATCHER_VERSION__', version), {

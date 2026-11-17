@@ -6,7 +6,7 @@
 // tablosu (TRF→TRAFİK, AK→AKSİGORTA) ile yapılır → çoğu belge LLM'siz 'completed' olur.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-const FN_VERSION = 'createPolicyRecord-v3.3';
+const FN_VERSION = 'createPolicyRecord-v3.6';
 
 const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
 
@@ -220,14 +220,14 @@ function sanitizeExtracted(raw, policyTypeName) {
 
 Deno.serve(async (req) => {
   const secretToken = Deno.env.get('AGENT_SECRET_TOKEN');
-  const incomingToken = req.headers.get('x-watcher-token');
+  const body = await req.json().catch(() => ({}));
+  const incomingToken = req.headers.get('x-watcher-token') || body?.internal_secret;
 
   if (!secretToken || incomingToken !== secretToken) {
-    return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    return Response.json({ error: 'Unauthorized', fn_version: FN_VERSION }, { status: 401 });
   }
 
   try {
-    const body = await req.json();
     const { file_url, branch_id, branch_name, file_name, folder_path, uploaded_by, extracted_data } = body;
 
     if (!file_url || !branch_id || !file_name) {
@@ -347,8 +347,15 @@ Deno.serve(async (req) => {
       'Policy record create'
     );
 
-    // Kayıt açılır açılmaz sunucu içi gizli anahtar ile okuma yapılır (401/yetki kopukluğunu önler).
-    // Geçici ağ/hız sınırı hatasında bir kez yeniden denenir.
+    // Kayıt açılır açılmaz okuma yapılır. Watcher çağrısında platform kullanıcı oturumu
+    // olmadığı için SDK'nın fonksiyon çağrısı yetkisiz dönüyor ve kayıtlar 5 dakikalık
+    // kuyruğa kalıyordu. extractPdfData, x-watcher-token başlığını kabul ediyor:
+    // kendi genel adresimize doğrudan HTTP isteği ile çağırıyoruz.
+    // Başarısız olursa kayıt 'pending' kalır, zamanlanmış kuyruk devralır.
+    const forwardHost = req.headers.get('x-forwarded-host') || req.headers.get('host') || '';
+    const appBaseUrl = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(forwardHost) && !forwardHost.includes(':8000')
+      ? `https://${forwardHost}`
+      : 'https://pdf-pulse-track.base44.app';
     const invokePayload = {
       record_id: record.id,
       file_url,
@@ -356,11 +363,21 @@ Deno.serve(async (req) => {
       force_extract: true,
       internal_secret: secretToken,
     };
+    const callExtract = async () => {
+      const res = await fetch(`${appBaseUrl}/functions/extractPdfData`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-watcher-token': secretToken },
+        body: JSON.stringify(invokePayload),
+        signal: AbortSignal.timeout(75000),
+      });
+      if (!res.ok) throw new Error(`extractPdfData HTTP ${res.status}`);
+      return res.json();
+    };
     try {
-      await base44.functions.invoke('extractPdfData', invokePayload);
+      await callExtract();
     } catch (firstErr) {
       await wait(1500);
-      await base44.functions.invoke('extractPdfData', invokePayload)
+      await callExtract()
         .catch(e => console.log(`[AUTO-EXTRACT] ${file_name} kuyruğa bırakıldı: ${e?.message || firstErr?.message}`));
     }
 

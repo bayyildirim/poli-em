@@ -125,6 +125,36 @@ Deno.serve(async (req) => {
     });
 
     const orphanIds = new Set(orphans.map(r => r.id));
+
+    // Dosya diskte yeniden adlandırılmışsa (fiyat eklenmiş, düzeltilmiş vb.) yeni kayıt
+    // "mükerrer" damgası alırken dosyası silinmiş ESKİ kayıt "orijinal" kabul ediliyordu.
+    // Bu durumda poliçeyi gerçek dosyayı taşıyan kayıtta tutmak için mükerrer işaretini
+    // kaldırıyoruz; dosyası olmayan eski kayıt orphan listesinde kalır.
+    // Disk raporu şüpheliyse (çok yüksek orphan oranı) hiçbir kayda dokunmuyoruz.
+    const orphanRatio = allRecords.length ? orphans.length / allRecords.length : 0;
+    let promoted = 0;
+    if (orphanRatio <= 0.1) {
+      const byId = new Map(allRecords.map(r => [r.id, r]));
+      const promoteCandidates = allRecords.filter(r => {
+        if (orphanIds.has(r.id)) return false;
+        const dupOf = r.extracted_data?._duplicate_of;
+        if (!dupOf) return false;
+        const orig = byId.get(dupOf);
+        return !!orig && orphanIds.has(orig.id);
+      });
+      for (const r of promoteCandidates) {
+        const data = { ...(r.extracted_data || {}) };
+        delete data._duplicate_of;
+        delete data._duplicate_police_no;
+        const patch = { extracted_data: data };
+        if (r.extraction_status === 'duplicate') patch.extraction_status = 'completed';
+        if (String(r.extraction_error || '').includes('Mükerrer')) patch.extraction_error = '';
+        await base44.asServiceRole.entities.PolicyRecord.update(r.id, patch);
+        promoted++;
+      }
+      if (promoted > 0) console.log(`[REPORT-DISK] ${promoted} kaydın mükerrer işareti kaldırıldı (dosyası yeniden adlandırılmış)`);
+    }
+
     let folderFilled = 0;
     let folderMoved = 0;
     const folderUpdates = allRecords.filter(r => {
@@ -176,6 +206,7 @@ Deno.serve(async (req) => {
       orphan_count: orphans.length,
       folder_filled: folderFilled,
       folder_moved: folderMoved,
+      promoted,
       orphans: orphanData.slice(0, 50)
     });
   } catch (error) {

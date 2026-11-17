@@ -48,6 +48,20 @@ Deno.serve(async (req) => {
       await base44.asServiceRole.entities.AppSettings.create({ key: 'watcher_script_url', value: scriptUrl });
     }
 
+    const syncChunks = async (targetVersion) => {
+      const CHUNK_SIZE = 3500;
+      const chunks = [];
+      for (let i = 0; i < scriptContent.length; i += CHUNK_SIZE) {
+        chunks.push({
+          version: targetVersion,
+          index: Math.floor(i / CHUNK_SIZE),
+          data: scriptContent.slice(i, i + CHUNK_SIZE),
+        });
+      }
+      await base44.asServiceRole.entities.WatcherScriptChunk.deleteMany({ version: { $exists: true } });
+      await base44.asServiceRole.entities.WatcherScriptChunk.bulkCreate(chunks);
+    };
+
     // Mevcut version'u al
     const versionSettings = await base44.asServiceRole.entities.AppSettings.filter({ 
       key: 'watcher_version' 
@@ -90,6 +104,8 @@ Deno.serve(async (req) => {
         });
       }
 
+      await syncChunks(newVersion);
+
       return Response.json({ 
         success: true, 
         version_updated: true,
@@ -97,6 +113,11 @@ Deno.serve(async (req) => {
         new_version: newVersion,
         script_hash: newHash 
       });
+    }
+
+    const latestChunk = await base44.asServiceRole.entities.WatcherScriptChunk.filter({}, '-created_date', 1);
+    if (latestChunk[0]?.version !== currentVersion) {
+      await syncChunks(currentVersion);
     }
 
     return Response.json({ 

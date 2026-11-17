@@ -17,8 +17,25 @@ Deno.serve(async (req) => {
     // Ajan anahtarı betiğe sunucuda gömülür: indirilen/güncellenen her kopya
     // agent_token.txt olmadan da yetki sahibi olur. Depolanan betikte yalnızca
     // yer tutucu bulunur, anahtar istemciye yalnızca doğru token ile verilir.
+    // Aynı yama src/lib/watcherStartupPatch.js içinde de uygulanır (panelden indirilen dosya).
+    const STARTUP_FIND = `    if not watched_folders:
+        print("\\n[ERROR] İzlenecek klasör bulunamadı.", flush=True)
+        try:
+            input("Çıkmak için Enter'a basın...")
+        except (EOFError, KeyboardInterrupt):
+            pass
+        sys.exit(1)`;
+    const STARTUP_REPLACE = `    if not watched_folders:
+        print("\\n[WARN] İzlenecek klasör bulunamadı. Watcher kapanmayacak; 60 saniye sonra yollar yeniden denenecek.", flush=True)
+        print("       Şube ayarlarındaki klasör yollarının bu bilgisayarda gerçekten var olduğundan emin olun.", flush=True)
+        sys.stdout.flush()
+        time.sleep(60)
+        os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve())])`;
+    const applyStartupPatch = (text: string) =>
+      text.includes(STARTUP_FIND) ? text.replace(STARTUP_FIND, STARTUP_REPLACE) : text;
+
     const withToken = (text: string) =>
-      text.replaceAll('"YONETICI_TOKENI"', JSON.stringify(expectedToken));
+      applyStartupPatch(text).replaceAll('"YONETICI_TOKENI"', JSON.stringify(expectedToken));
 
     const latestChunks = await base44.asServiceRole.entities.WatcherScriptChunk.filter({}, '-created_date', 1);
     const version = latestChunks[0]?.version;

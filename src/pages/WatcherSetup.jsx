@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Download, Copy, Check, Terminal, FolderOpen, Key, Link, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { getWatcherScriptContent, WATCHER_VERSION } from '@/lib/watcherScript';
+import { applyWatcherStartupPatch } from '@/lib/watcherStartupPatch';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -150,6 +151,7 @@ export default function WatcherSetup() {
     
     // 3) Placeholder'ı gerçek versiyonla değiştir, ajan anahtarını dosyaya göm
     text = text.replaceAll('__WATCHER_VERSION__', version);
+    text = applyWatcherStartupPatch(text);
     text = text.replaceAll('"YONETICI_TOKENI"', JSON.stringify(token));
     
     const blob = new Blob([text], { type: 'text/x-python' });

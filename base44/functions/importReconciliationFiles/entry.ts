@@ -65,6 +65,13 @@ const foldTr = (value) => String(value || '')
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '');
 
+// Klasör adı yalnızca ay adıysa (NİSAN, EKİM, HAZİRAN...) şirket adı olarak kullanılmamalı
+const isMonthOnlyName = (value) => {
+  const folded = foldTr(value).replace(/[^A-Z0-9]/g, '');
+  if (!folded) return false;
+  return MONTHS.some(m => foldTr(m).replace(/[^A-Z0-9]/g, '') === folded);
+};
+
 function toAmount(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
   let text = String(value ?? '').replace(/\s/g, '').replace(/[^\d.,-]/g, '');
@@ -291,9 +298,10 @@ function parseFolderMetadata(folderPath, fileName, companies, fallbackPeriod) {
         const found = matchCompanyByName(candidate, companies);
         if (found) {
           matchedCompany = found;
-        } else {
-          folderCompanyName = candidate;
+          break;
         }
+        if (isMonthOnlyName(candidate)) continue;
+        folderCompanyName = candidate;
         break;
       }
     }
@@ -661,11 +669,11 @@ Deno.serve(async (req) => {
               || rawFold === 'TANIMSIZ'
               || rawFold === 'NULL'
               || rawHeaderCompany === 'N/A';
-            const cleanHeaderCompany = isIgnored ? '' : rawHeaderCompany;
+            const cleanHeaderCompany = isIgnored || isMonthOnlyName(rawHeaderCompany) ? '' : rawHeaderCompany;
             detectedCompany = matchCompanyByName(cleanHeaderCompany, companies)
               || matchCompanyByAgencyCode(sampleRow.acente || headers.agency_code, companies)
               || matchCompanyByName(fileName, companies);
-            detectedCompanyName = detectedCompany?.name || detectedCompanyName || cleanHeaderCompany || null;
+            detectedCompanyName = detectedCompany?.name || cleanHeaderCompany || detectedCompanyName || null;
           }
 
           const headerPeriod = toPeriod(headers.period_text) || toPeriod(effectiveRows[0]?.period);
@@ -686,12 +694,13 @@ Deno.serve(async (req) => {
               || rawFold === 'NULL'
               || rawCompanyName === 'N/A';
             const cleanCompanyName = isIgnoredName ? '' : rawCompanyName;
-            const pdfCompany = matchCompanyByName(cleanCompanyName, companies);
-            const company = folderCompany
-              || pdfCompany
+            const usablePdfName = isMonthOnlyName(cleanCompanyName) ? '' : cleanCompanyName;
+            const pdfCompany = matchCompanyByName(usablePdfName, companies);
+            const company = pdfCompany
+              || folderCompany
               || matchCompanyByAgencyCode(row.acente || headers.agency_code, companies)
               || matchCompanyByName(fileName, companies);
-            const resolvedCompanyName = company?.name || folderCompanyName || cleanCompanyName || 'Tanımsız';
+            const resolvedCompanyName = company?.name || usablePdfName || folderCompanyName || 'Tanımsız';
             const resolvedPeriod = folderMeta.period || toPeriod(row.period) || headerPeriod || effectiveFilePeriod;
 
             const commission = toAmount(row.commission_amount ?? row.amount);
@@ -726,8 +735,10 @@ Deno.serve(async (req) => {
           fileIstihsal = Math.round(payload.reduce((sum, row) => sum + (row.istihsal || 0), 0) * 100) / 100;
           fileIptal = Math.round(payload.reduce((sum, row) => sum + (row.iptal || 0), 0) * 100) / 100;
           const firstCompany = payload.find(r => r.company_id);
-          const resolvedCompanyId = folderCompany?.id || firstCompany?.company_id || null;
-          const resolvedCompanyNameForFile = folderCompany?.name || folderCompanyName || firstCompany?.company_name || payload[0]?.company_name || null;
+          // Belge kaydının şirketi: klasörde eşleşen şirket yoksa belgenin kendi satırlarındaki şirket esas alınır.
+          const rowCompany = source === 'belge' ? (firstCompany || payload.find(r => r.company_name)) : null;
+          const resolvedCompanyId = folderCompany?.id || rowCompany?.company_id || null;
+          const resolvedCompanyNameForFile = folderCompany?.name || rowCompany?.company_name || folderCompanyName || null;
 
           const extractedRowsSignature = payload
             .map(r => `${foldTr(r.brans || r.note || '')}:${r.istihsal || 0}:${r.iptal || 0}:${r.amount || 0}`)

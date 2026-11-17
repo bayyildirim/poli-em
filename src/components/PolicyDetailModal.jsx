@@ -75,6 +75,7 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
   const [newCompanyName, setNewCompanyName] = useState('');
   const [selectedTypeName, setSelectedTypeName] = useState('');
   const [newTypeName, setNewTypeName] = useState('');
+  const [newTypeInput, setNewTypeInput] = useState('');
   const [isCreatingType, setIsCreatingType] = useState(false);
 
   const defaultTypeNames = ['Trafik Sigortası', 'Kasko Poliçesi', 'Sağlık Sigortası', 'Hayat Sigortası', 'Konut Sigortası'];
@@ -1139,6 +1140,34 @@ Sadece JSON döndür.`,
     }
   };
 
+  // "+ Yeni Tanımla": modal kapatılmadan yeni ana tür oluşturulup kayda atanır
+  const handleCreateInlineType = async () => {
+    const name = newTypeInput.trim();
+    if (!name) {
+      toast.error('Lütfen tür adı girin');
+      return;
+    }
+    setIsCreatingType(true);
+    try {
+      let type = policyTypes.find(pt => String(pt.name || '').trim().toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+      if (!type) {
+        type = await base44.entities.PolicyType.create({ name, extraction_fields: STANDARD_EXTRACTION_FIELDS });
+      }
+      if (canPersistTemplateChanges) {
+        await entityAPI.update(record.id, { policy_type_id: type.id, policy_type_name: type.name });
+      }
+      setRecord(prev => ({ ...prev, policy_type_id: type.id, policy_type_name: type.name }));
+      toast.success(`"${type.name}" türü tanımlandı ve atandı.`);
+      setNewTypeInput('');
+      setShowNewTypeForm(false);
+      if (onRefresh) onRefresh();
+    } catch (e) {
+      toast.error('Hata: ' + (e?.response?.data?.error || e.message));
+    } finally {
+      setIsCreatingType(false);
+    }
+  };
+
   const visibleOtherFields = otherFieldsToDisplay;
 
   const renderEditableFields = () => {
@@ -1243,6 +1272,35 @@ Sadece JSON döndür.`,
                   })}
                 </SelectContent>
               </Select>
+
+              {showNewTypeForm && (
+                <div className="mt-2 flex items-center gap-1.5">
+                  <Input
+                    autoFocus
+                    value={newTypeInput}
+                    disabled={isCreatingType}
+                    onChange={(e) => setNewTypeInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleCreateInlineType();
+                      if (e.key === 'Escape') { setShowNewTypeForm(false); setNewTypeInput(''); }
+                    }}
+                    placeholder="Yeni ana tür adı (örn: Kasko)"
+                    className="h-7 text-xs flex-1 bg-card"
+                  />
+                  <Button size="sm" className="h-7 text-xs px-2" onClick={handleCreateInlineType} disabled={isCreatingType || !newTypeInput.trim()}>
+                    {isCreatingType ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Ekle'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-xs px-2"
+                    disabled={isCreatingType}
+                    onClick={() => { setShowNewTypeForm(false); setNewTypeInput(''); }}
+                  >
+                    İptal
+                  </Button>
+                </div>
+              )}
             </div>
 
             <div className={`p-2.5 border rounded-lg group transition-colors shadow-sm ${record.extracted_data?._auto_assigned_document_type ? 'bg-muted/40 border-yellow-400 hover:border-yellow-500 text-yellow-950 ring-2 ring-yellow-300' : getColorForKey('document_type')}`}>

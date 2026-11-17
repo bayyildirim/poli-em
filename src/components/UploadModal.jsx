@@ -169,12 +169,22 @@ export default function UploadModal({ branches, companies, policyTypes, user, on
       toast.info(`${skipped} dosya zaten sistemde bulunduğu için atlandı`);
     }
 
-    // Yeni kayıtların veri çıkarma işlemini hemen tetikle (kuyruğu beklemeden)
+    // Yeni kayıtların veri çıkarma işlemini hemen arka planda (2'şerli) çalıştır
     if (createdIds.length > 0) {
-      for (const id of createdIds) {
-        base44.functions.invoke('runPendingPolicyExtraction', { record_id: id }).catch(() => {});
-        await wait(300);
-      }
+      (async () => {
+        for (let i = 0; i < createdIds.length; i += 2) {
+          const pair = createdIds.slice(i, i + 2);
+          await Promise.allSettled(
+            pair.map((id) =>
+              base44.functions.invoke('extractPdfData', {
+                record_id: id,
+                use_llm: false,
+                force_extract: true,
+              })
+            )
+          );
+        }
+      })();
     }
 
     setUploading(false);

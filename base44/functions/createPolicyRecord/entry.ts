@@ -352,9 +352,9 @@ Deno.serve(async (req) => {
     // kuyruğa kalıyordu. extractPdfData, x-watcher-token başlığını kabul ediyor:
     // kendi genel adresimize doğrudan HTTP isteği ile çağırıyoruz.
     // Başarısız olursa kayıt 'pending' kalır, zamanlanmış kuyruk devralır.
-    const forwardHost = req.headers.get('x-forwarded-host') || req.headers.get('host') || '';
-    const appBaseUrl = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(forwardHost) && !forwardHost.includes(':8000')
-      ? `https://${forwardHost}`
+    const rawAppUrl = (req.headers.get('x-base44-app-url') || '').trim().replace(/\/+$/, '');
+    const appBaseUrl = rawAppUrl.startsWith('https://')
+      ? rawAppUrl
       : 'https://pdf-pulse-track.base44.app';
     const invokePayload = {
       record_id: record.id,
@@ -364,24 +364,30 @@ Deno.serve(async (req) => {
       internal_secret: secretToken,
     };
     const callExtract = async () => {
-      const res = await fetch(`${appBaseUrl}/functions/extractPdfData`, {
+      const res = await fetch(`${appBaseUrl}/api/functions/extractPdfData`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-watcher-token': secretToken },
         body: JSON.stringify(invokePayload),
-        signal: AbortSignal.timeout(75000),
+        signal: AbortSignal.timeout(45000),
       });
-      if (!res.ok) throw new Error(`extractPdfData HTTP ${res.status}`);
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`extractPdfData HTTP ${res.status}: ${errText.slice(0, 120)}`);
+      }
       return res.json();
     };
+    let outStatus = finalStatus;
     try {
       await callExtract();
+      outStatus = 'extracted';
     } catch (firstErr) {
       await wait(1500);
       await callExtract()
+        .then(() => { outStatus = 'extracted'; })
         .catch(e => console.log(`[AUTO-EXTRACT] ${file_name} kuyruğa bırakıldı: ${e?.message || firstErr?.message}`));
     }
 
-    return Response.json({ success: true, record_id: record.id, status: finalStatus, reasons, fn_version: FN_VERSION });
+    return Response.json({ success: true, record_id: record.id, status: outStatus, reasons, fn_version: FN_VERSION });
   } catch (error) {
     console.error('createPolicyRecord error:', error.message);
     return Response.json({ error: error.message }, { status: 500 });

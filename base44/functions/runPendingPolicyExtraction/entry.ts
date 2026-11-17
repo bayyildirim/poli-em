@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const isRateLimitError = (error) => {
@@ -8,7 +8,6 @@ const isRateLimitError = (error) => {
 
 const withRateLimitRetry = async (operation, maxAttempts = 3) => {
   let lastError;
-
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
       return await operation();
@@ -17,75 +16,81 @@ const withRateLimitRetry = async (operation, maxAttempts = 3) => {
       if (!isRateLimitError(error) || attempt === maxAttempts - 1) {
         throw error;
       }
-      // Sabit 1sn bekle — uzun exponential backoff yürütme süresini aşırı uzatıyor.
       await wait(1000);
     }
   }
-
   throw lastError;
 };
 
-const MAX_CONCURRENT_EXTRACTIONS = 3;
+const MAX_CONCURRENT_EXTRACTIONS = 4;
 
 Deno.serve(async (req) => {
   try {
-    const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch(() => null);
-    const watcherToken = req.headers.get('x-watcher-token');
-    const expectedToken = Deno.env.get('AGENT_SECRET_TOKEN');
-    const isWatcher = !!(watcherToken && expectedToken && watcherToken === expectedToken);
-    if (!isWatcher && !user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-
     let body = {};
     try {
       body = await req.json();
     } catch (_) {}
 
-    const recordId = body?.record_id || body?.event?.entity_id;
-    const eventType = body?.event?.type;
-    const changedFields = Array.isArray(body?.changed_fields) ? body.changed_fields : [];
+    const dummyReq = new Request(req.url, { headers: req.headers });
+    const base44 = createClientFromRequest(dummyReq);
+
+    const watcherToken = req.headers.get('x-watcher-token') || body?.internal_secret;
+    const expectedToken = Deno.env.get('AGENT_SECRET_TOKEN');
+    const isWatcher = Boolean(watcherToken && expectedToken && String(watcherToken).trim() === String(expectedToken).trim());
+    const user = isWatcher ? null : await base44.auth.me().catch(() => null);
+
+    if (!isWatcher && !user) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const recordId = body?.record_id || body?.event?.entity_id || body?.data?.id;
+    const eventType = body?.event?.type || body?.event_type;
 
     if (!recordId) {
       return Response.json({ skipped: true, reason: 'No automation payload' });
     }
 
+    // Toplu güncelleme / durum geri alma olaylarında sonsuz döngüyü önlemek için
+    // otomasyon yalnızca yeni oluşturulan kayıtlarda veya doğrudan çağrılarda çalışır.
     if (eventType === 'update') {
-      const shouldRun = changedFields.includes('extraction_status') || changedFields.includes('policy_type_id') || changedFields.includes('file_url');
-      if (!shouldRun) {
-        return Response.json({ skipped: true, reason: 'Irrelevant update', record_id: recordId });
-      }
+      return Response.json({ skipped: true, reason: 'Updates handled by queue', record_id: recordId });
     }
 
-    const records = body?.payload_too_large || !body?.data
-      ? await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ id: recordId }, null, 1))
-      : [body.data];
+    // Watcher kayıt açarken aynı anda kendi anlık okumasını başlatır; çakışmaması için kısa bekle
+    if (eventType === 'create' && body?.data?.uploaded_by === 'watcher-agent') {
+      await wait(2500);
+    }
 
-    const record = records[0];
+    // Her zaman veritabanındaki güncel durumu kontrol et (bayat otomasyon verisine güvenme)
+    const records = await withRateLimitRetry(() =>
+      base44.asServiceRole.entities.PolicyRecord.filter({ id: recordId }, null, 1)
+    );
+    const record = records?.[0];
+
+    if (!record) {
+      return Response.json({ skipped: true, reason: 'Record not found', record_id: recordId });
+    }
 
     if (!isWatcher && user.role !== 'admin') {
       const uBranch = user.branch_id || user.data?.branch_id;
       const uExtra = user.extra_branch_ids || user.data?.extra_branch_ids || [];
-      // branch_id boş kayıtlar da erişime kapalıdır (admin veya watcher tokenı gerekir).
       const canAccessRecord = record?.branch_id && (record.branch_id === uBranch || uExtra.includes(record.branch_id));
       if (!canAccessRecord) {
         return Response.json({ error: 'Forbidden' }, { status: 403 });
       }
     }
 
-    if (!record) {
-      return Response.json({ skipped: true, reason: 'Record not found', record_id: recordId });
-    }
-
     if (record.extraction_status !== 'pending') {
-      return Response.json({ skipped: true, reason: 'Status is not pending', record_id: recordId });
+      return Response.json({ skipped: true, reason: 'Status is not pending', status: record.extraction_status, record_id: recordId });
     }
 
-    // YÜK KORUMASI: Watcher toplu yükleme yaparken her yeni kayıt anlık çıkarımı başlatınca
-    // yükleme fonksiyonu (pushPdf) platform zaman aşımına düşüp 503 devre kesicisini tetikliyordu.
-    // Kuyruk belirli bir uzunluğa ulaştıysa anlık çıkarım yapılmaz; kayıt "pending" kalır ve
-    // 5 dakikalık kuyruk akışı işler.
-    const pendingCount = await base44.asServiceRole.entities.PolicyRecord.count({ extraction_status: 'pending' })
-      .catch(() => 0);
+    // YÜK KORUMASI: Çok büyük toplu yükleme sırasında kuyruğa devret
+    let pendingCount = 0;
+    try {
+      pendingCount = await base44.asServiceRole.entities.PolicyRecord.count({ extraction_status: 'pending' });
+    } catch (_) {
+      pendingCount = 0;
+    }
     if (pendingCount > 25) {
       return Response.json({
         skipped: true,
@@ -103,35 +108,15 @@ Deno.serve(async (req) => {
       return Response.json({ skipped: true, reason: 'Missing file_url', record_id: recordId });
     }
 
-    // 🛡️ FAST-SKIP (LLM'siz): Kayıt zaten tam ve şirket/tür atanmışsa LLM çağırma.
-    // Sadece otomatik tetiklemelerde devreye girer; force_extract/rerun_batch_id varsa atlanır.
-    const hasValue = (v) => {
-      if (v === null || v === undefined) return false;
-      if (typeof v === 'string') return v.trim() !== '';
-      return true;
-    };
-    const ex = record.extracted_data || {};
-    if (!record.rerun_batch_id && record.company_id && record.policy_type_id) {
-      const cn = String(record.company_name || '').toLocaleLowerCase('tr-TR');
-      const tn = String(record.policy_type_name || '').toLocaleLowerCase('tr-TR');
-      const isAllianzSaglik = cn.includes('allianz') && (tn.includes('sağlık') || tn.includes('saglik') || tn.includes('tamamlay'));
-      const rzt = String(record.zeyil_type || '').trim().toLocaleLowerCase('tr-TR');
-      const isZeyilGeneric = record.document_type === 'Zeyil' && (!rzt || rzt === 'zeyil');
-      const hasCore = hasValue(ex.police_no) && hasValue(ex.adi_soyadi || ex.sigortali_adi) && hasValue(ex.tanzim_tarihi) && hasValue(ex.brüt_prim ?? ex.prim) && hasValue(ex.description) && hasValue(ex.police_zeyil_adi) && hasValue(ex.para_birimi);
-      if (hasCore && !isAllianzSaglik && !isZeyilGeneric) {
-        const newStatus = record.used_template_number ? 'completed' : 'pending_template';
-        const newError = record.used_template_number ? null : 'Şablon eşleşmesi bekleniyor.';
-        console.log(`[RUNPENDING FAST-SKIP] ${recordId} → ${newStatus} (LLM çağrılmadı)`);
-        await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(recordId, {
-          extraction_status: newStatus,
-          extraction_error: newError
-        }));
-        return Response.json({ success: true, skipped: true, fast_skip: true, record_id: recordId, status: newStatus });
-      }
-    }
-
-    const processingRecords = await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 20));
-    const activeProcessingCount = processingRecords.filter(item => item.id !== recordId).length;
+    const processingRecords = await withRateLimitRetry(() =>
+      base44.asServiceRole.entities.PolicyRecord.filter({ extraction_status: 'processing' }, '-updated_date', 20)
+    );
+    const staleCutoff = Date.now() - 3 * 60 * 1000;
+    const activeProcessingCount = (processingRecords || []).filter(item => {
+      if (item.id === recordId) return false;
+      const t = new Date(item.updated_date || item.created_date || 0).getTime();
+      return !t || t >= staleCutoff;
+    }).length;
 
     if (activeProcessingCount >= MAX_CONCURRENT_EXTRACTIONS) {
       return Response.json({
@@ -143,43 +128,50 @@ Deno.serve(async (req) => {
       });
     }
 
-    await withRateLimitRetry(() => base44.asServiceRole.entities.PolicyRecord.update(recordId, {
-      extraction_status: 'processing',
-      extraction_error: null
-    }));
-
-    const rerunBatchId = record.rerun_batch_id || null;
+    const invokePayload = {
+      record_id: record.id,
+      file_url: record.file_url,
+      policy_type_id: record.policy_type_id,
+      use_llm: false,
+      force_extract: true,
+      rerun_batch_id: record.rerun_batch_id || null,
+      internal_secret: expectedToken
+    };
 
     try {
-      const response = await withRateLimitRetry(() => base44.asServiceRole.functions.invoke('extractPdfData', {
-        record_id: record.id,
-        file_url: record.file_url,
-        policy_type_id: record.policy_type_id,
-        use_llm: false,
-        force_extract: true,
-        rerun_batch_id: rerunBatchId,
-        internal_secret: Deno.env.get('AGENT_SECRET_TOKEN')
-      }), 3);
+      let resultData = null;
+      if (user) {
+        const response = await withRateLimitRetry(() => base44.functions.invoke('extractPdfData', invokePayload), 2);
+        resultData = response?.data || null;
+      } else {
+        const rawAppUrl = (req.headers.get('x-base44-app-url') || '').trim().replace(/\/+$/, '');
+        const appBaseUrl = rawAppUrl.startsWith('https://') ? rawAppUrl : 'https://pdf-pulse-track.base44.app';
+        const res = await fetch(`${appBaseUrl}/api/functions/extractPdfData`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-watcher-token': expectedToken || '' },
+          body: JSON.stringify(invokePayload),
+          signal: AbortSignal.timeout(45000),
+        });
+        if (!res.ok) throw new Error(`extractPdfData HTTP ${res.status}`);
+        resultData = await res.json();
+      }
 
       return Response.json({
         success: true,
         record_id: record.id,
-        result: response?.data || null
+        result: resultData
       });
     } catch (invokeError) {
       console.error('extractPdfData invoke error:', invokeError?.response?.data || invokeError.message);
-      // Sonsuz tetikleme döngüsünü önlemek için "pending"e geri dönmüyoruz:
-      // pending'e dönmek anlık tetikleyiciyi yeniden çalıştırıp sürekli tekrar denemeye yol açıyordu.
-      // Kayıt "failed" olarak işaretlenir, elle yeniden çalıştırılabilir.
       await base44.asServiceRole.entities.PolicyRecord.update(recordId, {
-        extraction_status: 'failed',
-        extraction_error: invokeError?.response?.data?.error || invokeError.message || 'Çıkarım çalıştırılamadı'
+        extraction_status: 'pending',
+        extraction_error: null
       }).catch(() => {});
       return Response.json({
         success: false,
+        queued_for_retry: true,
         record_id: record.id,
-        error: invokeError?.response?.data?.error || invokeError.message,
-        details: invokeError?.response?.data || null
+        error: invokeError?.response?.data?.error || invokeError.message
       });
     }
   } catch (error) {

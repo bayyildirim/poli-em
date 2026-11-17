@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 
 // --- YARDIMCI ARAÇLAR ---
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -1366,23 +1366,28 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v16-watcher-auth-and-layouts';
+const FN_VERSION = 'extractPdfData-v17-instant-auth-fix';
 
 Deno.serve(async (req) => {
-  const base44 = createClientFromRequest(req);
   let body = {};
   try { body = await req.json(); } catch (_) {}
-  const authUser = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
-  const expectedSecret = Deno.env.get('AGENT_SECRET_TOKEN');
-  const incomingSecret = req.headers.get('x-watcher-token') || body?.internal_secret;
-  const isInternalWatcher = Boolean(expectedSecret && incomingSecret && incomingSecret === expectedSecret);
-  if (!isInternalWatcher && !authUser) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  console.log(`[${FN_VERSION}] use_llm=${body?.use_llm === true} watcher=${isInternalWatcher}`);
+  const dummyReq = new Request(req.url, { headers: req.headers });
+  const base44 = createClientFromRequest(dummyReq);
 
   let { record_id, file_url, force_extract, ai_prompt, use_llm } = body;
   let extractedData = null;
 
   try {
+    const expectedSecret = Deno.env.get('AGENT_SECRET_TOKEN');
+    const incomingSecret = req.headers.get('x-watcher-token') || body?.internal_secret;
+    const isInternalWatcher = Boolean(expectedSecret && incomingSecret && String(incomingSecret).trim() === String(expectedSecret).trim());
+    const authUser = isInternalWatcher
+      ? null
+      : await base44.auth.me().catch(() => null);
+    if (!isInternalWatcher && !authUser) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    console.log(`[${FN_VERSION}] use_llm=${body?.use_llm === true} watcher=${isInternalWatcher}`);
     if (!record_id) {
       return Response.json({ error: 'Eksik parametreler' }, { status: 400 });
     }

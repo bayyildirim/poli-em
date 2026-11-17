@@ -184,7 +184,7 @@ async function extractPdfText(fileUrl) {
     // kelimenin geri kalanından ayrı, tek harfli metin öğesi olarak çıkar ("YUSUF SEV İ N Ç", "B İ RLE Ş İ K", "ARA Ç LAR").
     // Yalnızca tek harf olarak ayrılmış Türkçe karakterleri ve sonrasındaki sonek parçasını birleştir:
     clean = fixBrokenTurkishWords(clean);
-    const labels = ['POLİÇESİ', 'POLİÇE', 'SERTİFİKASI', 'SERTİFİKA', 'ZEYİLNAMESİ', 'ZEYLNAMESİ', 'SİGORTASI', 'SİGORTA', 'SİGORTALI', 'NUMARASI', 'DÜZENLEME', 'BAŞLANGIÇ', 'BAŞLAMA', 'BİTİŞ', 'TANZİM', 'TARİHİ', 'TUTARI', 'PRİMİ', 'PRİM', 'BRÜT', 'ÖDENECEK', 'TUTAR', 'ÜNVANI', 'ANONİM', 'TÜRK', 'ŞİRKETİ', 'TEMİNATLI', 'TEMİNATI', 'EŞYA', 'BİNA'];
+    const labels = ['POLİÇESİ', 'POLİÇE', 'SERTİFİKASI', 'SERTİFİKA', 'ZEYİLNAMESİ', 'ZEYLNAMESİ', 'SİGORTASI', 'SİGORTA', 'SİGORTALI', 'NUMARASI', 'DÜZENLENME', 'DÜZENLEME', 'BAŞLANGIÇ', 'BAŞLAMA', 'BİTİŞ', 'TANZİM', 'TARİHİ', 'TUTARI', 'PRİMİ', 'PRİM', 'BRÜT', 'ÖDENECEK', 'TUTAR', 'ÜNVANI', 'ANONİM', 'TÜRK', 'ŞİRKETİ', 'TEMİNATLI', 'TEMİNATI', 'EŞYA', 'BİNA'];
     for (const label of labels) {
       const letters = [...label].map(c => ({ 'İ': '[İIıi]', 'I': '[İIıi]', 'Ç': '[Çç]', 'Ş': '[Şş]', 'Ğ': '[Ğğ]', 'Ü': '[Üü]', 'Ö': '[Öö]' }[c] || c));
       const re = new RegExp('(?<![A-Za-zÇĞİıÖŞÜçğöşü])' + letters.join('[ \\t]*') + '(?![A-Za-zÇĞİıÖŞÜçğöşü])', 'gi');
@@ -265,7 +265,7 @@ async function getPolicyTypesCached(base44) {
 const STANDARD_EXTRACTION_FIELDS = [
   { key: 'police_zeyil_adi', label: 'POLİÇE/ZEYİL', type: 'text', extraction_hint: 'Belge "Poliçe" mi "Zeyil" mi?', is_required: true },
   { key: 'description', label: 'AÇIKLAMA', type: 'text', extraction_hint: 'Belgenin EN ÜSTÜNDEKİ başlığı (örn: "SOMPO SİGORTA TRAFİK SİGORTA POLİÇESİ", "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK SİGORTASI POLİÇESİ"). Teminat/açıklama PARAGRAFLARINI yazma: "…beyanına istinaden işbu poliçede belirtilen…", "…tarafından…", genel şartlar ve teminat listeleri AÇIKLAMA değildir.', is_required: true },
-  { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Düzenleme tarihi (YYYY-MM-DD)', is_required: true },
+  { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Belgenin düzenleme / düzenlenme / tanzim tarihi (YYYY-MM-DD). İptal/fesih/iade ek belgelerinde poliçe başlangıç veya iptal yürürlük tarihini DEĞİL, mutlaka "Düzenlenme Tarihi ve Saati / Düzenleme Tarihi / Tanzim Tarihi" alanındaki tarihi al.', is_required: true },
   { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Kapsam başlangıç tarihi (YYYY-MM-DD)', is_required: true },
   { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı ad-soyad. "ADI SOYADI/ÜNVANI" satırına bak. YILDIZLI/MASKELİ adlar (örn: İ*******N, A*****Y) GEÇERLİDİR — yıldızlarıyla AYNEN yaz, ASLA null yapma.', is_required: true },
   { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe no (rakam+çizgi, sıfırları koru). DASK\'ta "Sigorta Şirketi Poliçe No" al, boşsa null ver. Hayat/Sertifika belgelerinde "Sertifika Numarası" al ("Aracı Sicil No", "Müşteri İletişim Merkezi" veya "Telefon No" ASLA alma).', is_required: true },
@@ -901,14 +901,14 @@ function applyCustomPatterns(text, patterns, companyId, policyTypeName) {
 // "21/09/2026415753". Sondaki \b bu durumda eşleşmeyi engeller (2027 ile 00
 // arasında word boundary yok) → \b kaldırıldı, \d{4} tam 4 hane alır.
 const DATE_RE = /\b\d{1,2}[./-]\d{1,2}[./-]\d{4}/g;
-const DATE_LABELS = ['TANZIM', 'DUZENLEME', 'BASLANGIC', 'BASLAMA', 'BITIS'];
+const DATE_LABELS = ['TANZIM', 'DUZENLENME', 'DUZENLEME', 'BASLANGIC', 'BASLAMA', 'BITIS'];
 function applyDateLabels(labels, dates) {
   const out = {};
   let bitis = null;
   labels.forEach((l, i) => {
     const iso = toIsoDate(dates[i]);
     if (!iso) return;
-    if (l === 'TANZIM' || l === 'DUZENLEME') out.tanzim_tarihi = iso;
+    if (l === 'TANZIM' || l === 'DUZENLENME' || l === 'DUZENLEME') out.tanzim_tarihi = iso;
     else if (l === 'BASLANGIC' || l === 'BASLAMA') out.baslangic_tarihi = iso;
     else if (l === 'BITIS') bitis = iso;
   });
@@ -923,9 +923,9 @@ function applyDateLabels(labels, dates) {
 function parseHeaderRowDates(up) {
   const out = {};
   // Düzen 1: ardışık TARIHI etiketleri (Koru, Aksigorta vb.)
-  const header = up.match(/((?:(?:TANZIM|DUZENLEME|BASLANGIC|BASLAMA|BITIS)\s*TARIHI\s*){2,3})/);
+  const header = up.match(/((?:(?:TANZIM|DUZENLEN?ME|BASLANGIC|BASLAMA|BITIS)\s*TARIHI\s*){2,3})/);
   if (header) {
-    const labels = [...header[1].matchAll(/(TANZIM|DUZENLEME|BASLANGIC|BASLAMA|BITIS)/g)].map(m => m[1]);
+    const labels = [...header[1].matchAll(/(TANZIM|DUZENLEN?ME|BASLANGIC|BASLAMA|BITIS)/g)].map(m => m[1]);
     const after = up.slice(header.index + header[0].length, header.index + header[0].length + 250);
     const dates = after.match(DATE_RE) || [];
     if (dates.length >= labels.length) {
@@ -1044,7 +1044,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   if (!text) return out;
   const up = foldTr(text);
   const reversedRow = parseReversedInfoRow(up);
-  const anadoluRow = up.match(/POLICE[ \t]+NO[ \t]+POLICE[ \t]+VADESI[^\n]*DUZENLEME[ \t]+TARIHI[^\n]*\n[ \t]*(\d{6,})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})[ \t]*-[ \t]*(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+\d+[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})/);
+  const anadoluRow = up.match(/POLICE[ \t]+NO[ \t]+POLICE[ \t]+VADESI[^\n]*DUZENLEN?ME[ \t]+TARIHI[^\n]*\n[ \t]*(\d{6,})[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})[ \t]*-[ \t]*(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+\d+[ \t]+(\d{2}[./-]\d{2}[./-]\d{4})/);
 
   const textNoPrev = text
     .replace(/DASK\s+Poli[çc]e\s*(?:No|Numaras[ıi])/gi, 'DASK_NO')
@@ -1106,12 +1106,20 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     /(\d{1,2}[./-]\d{1,2}[./-]\d{4})[^\n]{0,130}\bTANZIM\s+(?:VE\s+IMZA|EDIL)/,
     /(\d{1,2}[./-]\d{1,2}[./-]\d{4})[ \t]+TARIHINDE[ \t]+DUZENLENMISTIR/,
     /SISTEME[ \t]+GIRIS[ \t]+TARIHI[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
+  ])) || toIsoDate(grab(text, [
+    // Ankara Sigorta zeyil altbilgi zaman damgası (örn: "MzAyMDExNTc1 / 03/11/2026 10:53:50")
+    /(?:^|\n)[ \t]*[A-Za-z0-9+/]{8,}={0,2}[ \t]*\/[ \t]*(\d{2}[./-]\d{2}[./-]\d{4})[ \t]+\d{2}:\d{2}:\d{2}/,
   ]));
-  const tanzim = out.tanzim_tarihi || toIsoDate(grab(up, [
-    /TANZIM[ \t]*TARIHI[ \t]*(?:SAATI[ \t]*VE[ \t]*YERI|\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
-    /POLICE[ \t]*ONAY[ \t]*TARIHI[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
-    /DUZENLEME[ \t]*TARIHI[ \t]*(?:-[ \t]*YERI[ \t]*VE[ \t]*SAATI|VE[ \t]*SAATI|-[ \t]*SAATI|\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
-  ])) || headerDates.tanzim_tarihi || issuedSentence;
+  const rawBasimIso = toIsoDate(grab(up, [
+    /BASIM[ \t]*TARIHI[ \t]*(?:\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
+  ]));
+  const basimIso = rawBasimIso && rawBasimIso >= '2000-01-01' ? rawBasimIso : null;
+  const explicitIssueDate = toIsoDate(grab(up, [
+    /DUZENLEN?ME[ \t]*TAR(?:IHI|\.)[ \t]*(?:-[ \t]*YERI[ \t]*VE[ \t]*SAATI|VE[ \t]*SAATI|-[ \t]*SAATI|\/[ \t]*SAATI)?[ \t:]*(?:\d{1,2}:\d{2}(?::\d{2})?[ \t]+)?(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
+    /TANZIM[ \t]*TAR(?:IHI|\.)[ \t]*(?:SAAT(?:I)?(?:[ \t]*VE[ \t]*YERI)?|\/[ \t]*SAATI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
+    /(?:POLICY[ \t]*APPROVAL[ \t]*DATE[ \t]*\/[ \t]*)?POLICE[ \t]*ONAY(?:[ \t]*TARIHI)?[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/,
+  ]));
+  const tanzim = out.tanzim_tarihi || explicitIssueDate || headerDates.tanzim_tarihi || issuedSentence || basimIso;
   if (tanzim) out.tanzim_tarihi = tanzim;
   const baslangic = out.baslangic_tarihi || headerDates.baslangic_tarihi
     || toIsoDate(grab(up, [
@@ -1361,12 +1369,30 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
       } else if (dates.length >= 2) out.baslangic_tarihi = toIsoDate(dates[0]);
     }
   }
+  // İptal / fesih / iade zeyillerinde düzenlenme (basım) tarihi kontrolü:
+  // 1) İleri vadeli poliçenin mebdeinden/başlangıçtan iptalinde üst tablodaki TANZİM TARİHİ ileri vade
+  //    başlangıcıyla aynıyken BASIM TARİHİ daha önceyse gerçek düzenlenme tarihi basım tarihidir (örn: Zurich).
+  // 2) Belgede hiç tanzim/düzenleme tarihi olmayıp hem ana poliçe hem zeyil "BAŞLAMA TARİHİ" satırı varsa
+  //    (örn: Unico devirden fesih zeyili), eski poliçe başlangıcı yerine zeyilin başlama tarihi kullanılır.
+  const isCancelDoc = /\b(IPTAL|FESIH|IADE|TENZIL|MEBDEINDEN)\b/.test(upFile + ' ' + up.slice(0, 2500));
+  if (isCancelDoc) {
+    if (basimIso && out.tanzim_tarihi && out.tanzim_tarihi === out.baslangic_tarihi && basimIso < out.tanzim_tarihi) {
+      out.tanzim_tarihi = basimIso;
+    } else if (isEmptyVal(out.tanzim_tarihi)) {
+      const startMatches = [...up.matchAll(/BASLA(?:MA|NGIC)[ \t]*TARIHI[ \t:]*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/g)]
+        .map(m => toIsoDate(m[1])).filter(Boolean);
+      const distinctStarts = [...new Set(startMatches)];
+      if (distinctStarts.length >= 2) {
+        out.tanzim_tarihi = distinctStarts[distinctStarts.length - 1];
+      }
+    }
+  }
   return out;
 }
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v17-instant-auth-fix';
+const FN_VERSION = 'extractPdfData-v18-cancel-issue-date';
 
 Deno.serve(async (req) => {
   let body = {};

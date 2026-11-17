@@ -257,13 +257,13 @@ Deno.serve(async (req) => {
       'Duplicate check by file_name'
     );
     if (matches.length > 0) {
+      // Dosya taşınmış / adı değişmiş olabilir: aynı isimli dosya için ikinci kayıt açma,
+      // mevcut kaydın klasör bilgisini dosyanın güncel konumuna göre düzelt.
       const existing = matches[0];
       if (folder_path) {
-        const currentFP = existing.folder_path || '';
-        const isAlreadyMonth = MONTHS_TR.includes(currentFP.toLocaleUpperCase('tr-TR'));
-        if (!isAlreadyMonth) {
-          const branches = await base44.asServiceRole.entities.Branch.filter({ id: branch_id });
-          const shortFP = computeShortFolderPath(folder_path, branches[0]?.folder_paths || []);
+        const branches = await base44.asServiceRole.entities.Branch.filter({ id: branch_id });
+        const shortFP = computeShortFolderPath(folder_path, branches[0]?.folder_paths || []);
+        if (shortFP && shortFP !== (existing.folder_path || '')) {
           await withRateLimitRetry(
             () => base44.asServiceRole.entities.PolicyRecord.update(existing.id, { folder_path: shortFP }),
             'Update folder_path'

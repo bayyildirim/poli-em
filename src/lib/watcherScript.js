@@ -1259,8 +1259,10 @@ def upload_pdf_file(file_path, branch_id, branch_name="", _timeout_retry_count=0
             except OSError:
                 still_empty = True
             if still_empty:
+                _empty_branch = f" [{branch_name}]" if branch_name else ""
+                _empty_folder = str(Path(file_path).parent)
                 with _print_lock:
-                    print(f"{BLUE}[⏭] Boş dosya, içerik henüz inmemiş (bekleniyor): {os.path.basename(file_path)}{RESET}", flush=True)
+                    print(f"{BLUE}[⏭] Boş dosya, içerik henüz inmemiş (bekleniyor){_empty_branch} 📁 {_empty_folder} → {os.path.basename(file_path)}{RESET}", flush=True)
                 mark_failed_file(file_path, branch_id, "empty_file")
                 return None
 

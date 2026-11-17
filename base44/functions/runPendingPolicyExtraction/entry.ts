@@ -25,7 +25,7 @@ const withRateLimitRetry = async (operation, maxAttempts = 3) => {
   throw lastError;
 };
 
-const MAX_CONCURRENT_EXTRACTIONS = 6;
+const MAX_CONCURRENT_EXTRACTIONS = 3;
 
 Deno.serve(async (req) => {
   try {
@@ -78,6 +78,21 @@ Deno.serve(async (req) => {
 
     if (record.extraction_status !== 'pending') {
       return Response.json({ skipped: true, reason: 'Status is not pending', record_id: recordId });
+    }
+
+    // YÜK KORUMASI: Watcher toplu yükleme yaparken her yeni kayıt anlık çıkarımı başlatınca
+    // yükleme fonksiyonu (pushPdf) platform zaman aşımına düşüp 503 devre kesicisini tetikliyordu.
+    // Kuyruk belirli bir uzunluğa ulaştıysa anlık çıkarım yapılmaz; kayıt "pending" kalır ve
+    // 5 dakikalık kuyruk akışı işler.
+    const pendingCount = await base44.asServiceRole.entities.PolicyRecord.count({ extraction_status: 'pending' })
+      .catch(() => 0);
+    if (pendingCount > 12) {
+      return Response.json({
+        skipped: true,
+        reason: 'Toplu yükleme yoğunluğu — kuyruk işleyecek',
+        pending: pendingCount,
+        record_id: recordId
+      });
     }
 
     if (!record.file_url) {

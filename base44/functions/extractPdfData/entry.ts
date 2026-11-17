@@ -154,11 +154,26 @@ async function extractPdfText(fileUrl) {
         const y = item.transform[5];
         let row = rows.find(r => Math.abs(r.y - y) < 2);
         if (!row) { row = { y, items: [] }; rows.push(row); }
-        row.items.push({ x: item.transform[4], text: item.str });
+        const fontSize = Math.abs(item.transform?.[3]) || item.height || 0;
+        const width = item.width || (fontSize ? fontSize * 0.5 * item.str.length : 0);
+        row.items.push({ x: item.transform[4], text: item.str, width, fontSize });
       }
-      pages.push(rows.sort((a, b) => b.y - a.y).map(r =>
-        r.items.sort((a, b) => a.x - b.x).map(i => i.text).join(' ')
-      ).join('\n'));
+      pages.push(rows.sort((a, b) => b.y - a.y).map((r) => {
+        const sorted = r.items.sort((a, b) => a.x - b.x);
+        // Aynı satırdaki parçalar arasında GERÇEK boşluk yoksa birleştir.
+        // Aksi halde tek kelime parçalara bölünüp yanlış heceleniyordu ("PAT İM GÜ VENDE").
+        let line = '';
+        sorted.forEach((item, i) => {
+          if (i > 0) {
+            const prev = sorted[i - 1];
+            const gap = item.x - (prev.x + prev.width);
+            const size = Math.max(prev.fontSize || 0, item.fontSize || 0, 6);
+            if (gap > size * 0.25 && !line.endsWith(' ') && !item.text.startsWith(' ')) line += ' ';
+          }
+          line += item.text;
+        });
+        return line;
+      }).join('\n'));
     }
     let clean = pages.join('\n\n').replace(/[ \t]+/g, ' ').trim();
     if (!clean) {

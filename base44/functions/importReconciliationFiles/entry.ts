@@ -767,20 +767,21 @@ Deno.serve(async (req) => {
               continue;
             }
 
-            // Aynı belge yeniden yüklendiğinde satırlar ikilenmesin: aynı dönem + dosya adına ait eski satırları temizle
+            // Aynı belge yeniden yüklendiğinde satırlar ikilenmesin: aynı dönem + dosya adına ait eski satırları temizle.
+            // Klasör yapısı "Ay / Şirket / belge.pdf" olduğu için dosya adları tüm şirketlerde aynı olabilir;
+            // bu yüzden temizlik SADECE bu belgenin şirketine ait satırlarla sınırlı tutulur.
             if (effectiveFilePeriod) {
+              const belongsToSameCompany = (rec) => (resolvedCompanyId && rec.company_id === resolvedCompanyId)
+                || (resolvedCompanyNameForFile && rec.company_name && foldTr(rec.company_name) === foldTr(resolvedCompanyNameForFile));
               const priorRows = await base44.entities.CommissionRecord.filter({
                 source: 'belge',
                 period: effectiveFilePeriod,
                 file_name: fileName,
               });
-              if (priorRows.length > 0) {
-                await base44.entities.CommissionRecord.deleteMany({
-                  source: 'belge',
-                  period: effectiveFilePeriod,
-                  file_name: fileName,
-                });
-                for (const ef of periodExisting.filter(x => x.file_name === fileName)) {
+              const priorIds = priorRows.filter(belongsToSameCompany).map(r => r.id);
+              if (priorIds.length > 0) {
+                await base44.entities.CommissionRecord.deleteMany({ id: { $in: priorIds } });
+                for (const ef of periodExisting.filter(x => x.file_name === fileName && belongsToSameCompany(x))) {
                   await base44.entities.ReconciliationFile.delete(ef.id).catch(() => {});
                 }
               }

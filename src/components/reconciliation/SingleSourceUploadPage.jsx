@@ -357,7 +357,9 @@ export default function SingleSourceUploadPage({
         <ImportCard
           title={title}
           description={description}
-          hint="Klasör veya dosya seçtiğinizde şirket ve ay bilgisi belgeden/klasörden otomatik alınır"
+          hint={source === 'belge'
+            ? 'Klasör yapısı: Ay klasörü › Şirket adı › belge.pdf — ay ve şirket, klasör adlarından otomatik alınır'
+            : 'Klasör veya dosya seçtiğinizde şirket ve ay bilgisi belgeden/klasörden otomatik alınır'}
           icon={icon}
           busy={busy}
           progress={progress}

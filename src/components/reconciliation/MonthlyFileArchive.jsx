@@ -239,17 +239,24 @@ export default function MonthlyFileArchive({ period, onSelectPeriod, selectedYea
       if (file.source === 'banka') {
         if (file.file_name) {
           await base44.entities.BankTransaction.deleteMany({
+            period: file.period,
             file_name: file.file_name,
           });
         }
-      } else {
-        if (file.period && file.source && file.file_name) {
-          await base44.entities.CommissionRecord.deleteMany({
-            period: file.period,
-            source: file.source,
-            file_name: file.file_name,
-            ...(file.source !== 'program' ? { company_id: file.company_id || null } : {}),
-          });
+      } else if (file.period && file.source && file.file_name) {
+        // DİKKAT: Belge dosya adları tüm şirketlerde aynı olabilir (örn "03-MART.pdf").
+        // Bu yüzden kayıtlar yalnızca bu dosyaya ait şirketle eşleşenler arasından seçilip
+        // tek tek id ile silinir; aksi halde tek belge silindiğinde tüm şirketlerin o ayı gider.
+        const candidates = await base44.entities.CommissionRecord.filter({
+          period: file.period,
+          source: file.source,
+          file_name: file.file_name,
+        }, '-created_date', 2000, 0);
+        const targetIds = (candidates || [])
+          .filter(r => file.source === 'program' || (r.company_id || null) === (file.company_id || null))
+          .map(r => r.id);
+        if (targetIds.length > 0) {
+          await base44.entities.CommissionRecord.deleteMany({ id: { $in: targetIds } });
         }
       }
       await base44.entities.ReconciliationFile.delete(file.id);

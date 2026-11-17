@@ -564,11 +564,14 @@ const TYPE_ALIASES = {
   YESILKART: 'YESILK', YESILK: 'YESILK',
   ISY: 'ISYERI', ISYERI: 'ISYERI', FK: 'FK', ZKFK: 'FK', IMM: 'IMM', HAYAT: 'HAYAT',
   NAKLIYAT: 'NAKLIYAT', NAKLIYE: 'NAKLIYAT', TARSIM: 'TARSIM', OSS: 'OSS', TSS: 'TSAGLIK', YSS: 'YSAGLIK',
-  SORUMLULUK: 'SORUMLULUK', SEYAHAT: 'SSAGLIK', SYHT: 'SSAGLIK',
+  SORUMLULUK: 'SORUMLULUK', SEYAHAT: 'SSAGLIK', SYHT: 'SSAGLIK', PATIM: 'PATIM',
 };
 
 // Belge başlığındaki ifadelere göre kesin ana tür eşleşmeleri (LLM tahminini geçersiz kılar)
 const KEYWORD_TYPE_RULES = [
+  // Anadolu Sigorta "PATİM GÜVENDE" ürünü kendi türüdür; gövdedeki "üçüncü şahıs mali sorumluluk"
+  // ifadesi yüzünden SORUMLULUK'a düşmemesi için en önce kontrol edilir.
+  { require: /PATIM\s*GUVENDE|PAT\s*IMGU/, typeNames: ['PATİM'] },
   { require: /(SEYAHAT|SEYEHAT|YURTDISI|YURT DISI|\bSYHT\b)/, typeNames: ['S.SAĞLIK'] },
   { require: /YABANCI\s*SAGLIK|YABANCILAR\s*ICIN\s*OZEL\s*SAGLIK|\bYSS\b/, typeNames: ['Y.SAĞLIK'] },
   { require: /MUHTEVIYAT\s*\/?\s*ESYA|ESYA\s*PAKET/, typeNames: ['KONUT'] },

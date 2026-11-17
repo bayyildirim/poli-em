@@ -45,6 +45,18 @@ Deno.serve(async (req) => {
       return v ? [v] : [];
     };
 
+    // Klasör adı normalizasyonu — computeShortFolderPath ile aynı mantık:
+    // son klasör segmenti, ay adı içeriyorsa yalnızca ay adına indirgenir.
+    const MONTHS_TR = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
+    const normFolder = (s) => {
+      const last = String(s || '').replace(/[/\\]+$/, '').split(/[/\\]/).filter(Boolean).pop() || '';
+      const upper = last.toLocaleUpperCase('tr-TR');
+      for (const m of MONTHS_TR) {
+        if (upper.includes(m)) return m;
+      }
+      return upper;
+    };
+
     // Disk dosya adlarını normalize et
     const diskNorm = new Set();
     diskFiles.forEach(f => nameVariants(f.name).forEach(v => diskNorm.add(v)));
@@ -99,22 +111,45 @@ Deno.serve(async (req) => {
       console.log(`  ⚠️  ${f.name} | Şube: ${f.branch_id} | Klasör: ${f.folder}`);
     });
 
-    // Klasörü boş olan kayıtları diskteki gerçek klasörle doldur
-    const diskFolderByNorm = new Map();
+    // Dosya artık eski klasöründe olmayabilir (taşınmış): kaydın klasör bilgisini
+    // dosyanın diskteki GÜNCEL klasörüne taşı. Aynı isim birden fazla klasörde
+    // görünüyorsa (belirsiz durum) dokunma.
+    const diskFoldersByNorm = new Map();
     diskFiles.forEach(f => {
-      const folderName = String(f.folder || '').replace(/[/\\]+$/, '').split(/[/\\]/).filter(Boolean).pop();
-      if (!folderName) return;
-      nameVariants(f.name).forEach(v => { if (!diskFolderByNorm.has(v)) diskFolderByNorm.set(v, folderName); });
+      const folder = normFolder(f.folder);
+      if (!folder) return;
+      nameVariants(f.name).forEach(v => {
+        if (!diskFoldersByNorm.has(v)) diskFoldersByNorm.set(v, new Set());
+        diskFoldersByNorm.get(v).add(folder);
+      });
     });
 
+    const orphanIds = new Set(orphans.map(r => r.id));
     let folderFilled = 0;
-    const needFolder = allRecords.filter(r => !r.folder_path && r.file_name).slice(0, 200);
-    for (const r of needFolder) {
-      const match = nameVariants(r.file_name).map(v => diskFolderByNorm.get(v)).find(Boolean);
-      if (!match) continue;
-      await base44.asServiceRole.entities.PolicyRecord.update(r.id, { folder_path: match });
-      folderFilled++;
+    let folderMoved = 0;
+    const folderUpdates = allRecords.filter(r => {
+      if (!r.file_name || orphanIds.has(r.id)) return false;
+      const folders = new Set();
+      nameVariants(r.file_name).forEach(v => {
+        const set = diskFoldersByNorm.get(v);
+        if (set) set.forEach(f => folders.add(f));
+      });
+      if (folders.size !== 1) return false;
+      return normFolder(r.folder_path) !== [...folders][0];
+    }).slice(0, 200);
+
+    for (const r of folderUpdates) {
+      const folders = new Set();
+      nameVariants(r.file_name).forEach(v => {
+        const set = diskFoldersByNorm.get(v);
+        if (set) set.forEach(f => folders.add(f));
+      });
+      if (folders.size !== 1) continue;
+      const target = [...folders][0];
+      await base44.asServiceRole.entities.PolicyRecord.update(r.id, { folder_path: target });
+      if (r.folder_path) folderMoved++; else folderFilled++;
     }
+    if (folderMoved > 0) console.log(`[REPORT-DISK] ${folderMoved} kaydın klasörü dosyanın güncel konumuna taşındı`);
     if (folderFilled > 0) console.log(`[REPORT-DISK] ${folderFilled} kaydın boş klasör alanı diskten dolduruldu`);
 
     // AppSettings'e orphan listesini kaydet (UI'dan görülebilsin)
@@ -140,6 +175,7 @@ Deno.serve(async (req) => {
       server_count: allRecords.length,
       orphan_count: orphans.length,
       folder_filled: folderFilled,
+      folder_moved: folderMoved,
       orphans: orphanData.slice(0, 50)
     });
   } catch (error) {

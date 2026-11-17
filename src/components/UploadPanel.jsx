@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -12,33 +12,14 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import UploadResultSummary from '@/components/policies/UploadResultSummary';
-
-const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-// pushPdf (watcher) ile aynı format: dosya adı büyük harfle saklanır
-const toUpperName = (name) => String(name || '').trim().toUpperCase();
-// Harf duyarsız + Türkçe İ/I/ı eşitlemeli + uzantısız karşılaştırma anahtarı
-const normNameKey = (name) => String(name || '').trim()
-  .replace(/\.pdf$/i, '')
-  .replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i')
-  .toLocaleLowerCase('tr-TR');
-const isRateLimitError = (error) => {
-  const errStr = String(error?.response?.data?.error || error?.response?.data?.message || error?.response?.data?.detail || error?.message || '').toLowerCase();
-  return errStr.includes('rate limit') || error?.response?.status === 429;
-};
-
-const withRateLimitRetry = async (operation) => {
-  let lastError;
-  for (let attempt = 0; attempt < 8; attempt++) {
-    try {
-      return await operation();
-    } catch (error) {
-      lastError = error;
-      if (!isRateLimitError(error) || attempt === 7) throw error;
-      await wait(2000 * (attempt + 1));
-    }
-  }
-  throw lastError;
-};
+import {
+  clearPolicyUploadResult,
+  getPolicyUploadState,
+  normNameKey,
+  startPolicyUpload,
+  subscribePolicyUpload,
+  withRateLimitRetry,
+} from '@/lib/policyUploadStore';
 
 export default function UploadPanel({ branches, companies, policyTypes, user, onUploaded }) {
   // Ana şube yoksa ama tek bir ek şube varsa onu varsayılan seç
@@ -52,8 +33,8 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
   const [companyId] = useState('');
   const [policyTypeId] = useState('');
   const [files, setFiles] = useState([]);
-  const [uploading, setUploading] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [uploading, setUploading] = useState(() => getPolicyUploadState().uploading);
+  const [progress, setProgress] = useState(() => getPolicyUploadState().progress);
   const [checking, setChecking] = useState(false);
   const [sigortali, setSigortali] = useState('');
   const [plaka, setPlaka] = useState('');
@@ -62,8 +43,20 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
   const [duplicateFiles, setDuplicateFiles] = useState([]);
   const [dupDialog, setDupDialog] = useState(null); // { dupNames: [], filtered: [] }
   const [confirmDialog, setConfirmDialog] = useState(null); // { filesToUpload: [] }
-  const [uploadResult, setUploadResult] = useState(null); // yükleme sonrası kalıcı özet
+  const [uploadResult, setUploadResult] = useState(() => getPolicyUploadState().result); // yükleme sonrası kalıcı özet
   const fileRef = useRef();
+
+  // Yükleme arka planda sürdüğü için durumu merkezi depodan dinle
+  useEffect(() => {
+    const sync = () => {
+      const s = getPolicyUploadState();
+      setUploading(s.uploading);
+      setProgress(s.progress);
+      setUploadResult(s.result);
+    };
+    sync();
+    return subscribePolicyUpload(sync);
+  }, []);
 
   const selectedCompany = companies?.find(c => c.id === companyId);
   const selectedBranch = branches.find(b => b.id === branchId);
@@ -100,7 +93,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
 
   const filterDuplicates = async (newFiles) => {
     if (newFiles.length === 0) return;
-    setUploadResult(null);
+    clearPolicyUploadResult();
     setChecking(true);
     try {
       // Seçilen şubedeki kayıtları çek, harf duyarsız (uzantı dahil) karşılaştır
@@ -165,112 +158,22 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
       toast.error('Lütfen şube seçin ve en az bir PDF seçin');
       return;
     }
-    setUploading(true);
-    setProgress(0);
-    setUploadResult(null);
-    let done = 0, skipped = 0;
-    const errors = [];
-    const createdIds = [];
-    const addedNames = [];
-    const skippedNames = [];
-    const CONCURRENCY_LIMIT = 2;
-
-    for (let i = 0; i < uploadList.length; i += CONCURRENCY_LIMIT) {
-      const batch = uploadList.slice(i, i + CONCURRENCY_LIMIT);
-      await Promise.all(batch.map(async (file) => {
-        try {
-          // Harf duyarsız mükerrer kontrolü (uzantı .pdf/.PDF farkı dahil)
-          const branchRecords = await withRateLimitRetry(() => base44.entities.PolicyRecord.filter({ branch_id: branchId }, null, 5000).catch(() => []));
-          const fileKey = normNameKey(file.name);
-          const existing = (branchRecords || []).filter(r => normNameKey(r.file_name) === fileKey);
-          if (existing && existing.length > 0) {
-            skipped++;
-            skippedNames.push(file.name);
-            setDuplicateFiles(prev => Array.from(new Set([...prev, file.name])));
-            return;
-          }
-          const { file_url } = await withRateLimitRetry(() => base44.integrations.Core.UploadFile({ file }));
-          const manualExtracted = {};
-          if (sigortali.trim()) manualExtracted.adi_soyadi = sigortali.trim();
-          if (plaka.trim()) manualExtracted.plaka = plaka.trim().toLocaleUpperCase('tr-TR');
-          // Dosya adının başındaki 3 haneli sayıdan sonra gelen harfe göre ekleyeni belirle (örn: 029Y -> Yağız)
-          let fileUploadedBy = user?.email;
-          const creatorMatch = String(file.name).match(/^\d{3}([YAEZ])/i);
-          if (creatorMatch) {
-            const ch = creatorMatch[1].toUpperCase();
-            if (ch === 'Y') fileUploadedBy = 'yagiz@tsy.com.tr';
-            else if (ch === 'A') fileUploadedBy = 'ahmet@tsy.com.tr';
-            else if (ch === 'E') fileUploadedBy = 'erkan@tsy.com.tr';
-            else if (ch === 'Z') fileUploadedBy = 'azra@tsy.com.tr';
-          }
-          const created = await withRateLimitRetry(() => base44.entities.PolicyRecord.create({
-            branch_id: branchId,
-            branch_name: selectedBranch?.name,
-            file_name: toUpperName(file.name),
-            file_url,
-            extraction_status: 'pending',
-            uploaded_by: fileUploadedBy,
-            ...(Object.keys(manualExtracted).length > 0 ? { extracted_data: manualExtracted } : {}),
-            ...(documentType ? { document_type: documentType } : {}),
-            ...(documentType === 'Zeyil' && zeyilType ? { zeyil_type: zeyilType } : {}),
-          }));
-          if (created?.id) {
-            createdIds.push(created.id);
-            addedNames.push(toUpperName(file.name));
-          }
-        } catch (e) {
-          errors.push(`${file.name}: ${e.message}`);
-        } finally {
-          done++;
-          setProgress(Math.round((done / uploadList.length) * 100));
-        }
-      }));
-      if (i + CONCURRENCY_LIMIT < uploadList.length) await wait(1500);
-    }
-
-    if (errors.length > 0) toast.error(`${errors.length} dosya yüklenirken hata oluştu`);
-    const success = done - errors.length - skipped;
-    if (success > 0) toast.success(`${success} dosya başarıyla yüklendi ve işleme alındı`);
-    if (skipped > 0) toast.info(`${skipped} dosya zaten sistemde bulunduğu için atlandı`);
-
-    // Kalıcı sonuç özeti (kullanıcı kapatana kadar ekranda kalır)
-    setUploadResult({
-      total: done,
-      success,
-      skipped,
-      errors,
-      branchName: selectedBranch?.name,
-      addedNames,
-      skippedNames,
-      createdIds: [...createdIds],
-    });
-
-    // Yeni kayıtların veri çıkarma işlemini hemen arka planda (2'şerli) çalıştır ve bitince listeyi yenile
-    if (createdIds.length > 0) {
-      (async () => {
-        for (let i = 0; i < createdIds.length; i += 2) {
-          const pair = createdIds.slice(i, i + 2);
-          await Promise.allSettled(
-            pair.map((id) =>
-              base44.functions.invoke('extractPdfData', {
-                record_id: id,
-                use_llm: false,
-                force_extract: true,
-              })
-            )
-          );
-          onUploaded?.();
-        }
-      })();
-    }
-
-    setUploading(false);
     setFiles([]);
-    setProgress(0);
     setSigortali('');
     setPlaka('');
     setDocumentType('');
     setZeyilType('');
+    // Yükleme arka planda çalışır: sayfa değişse de devam eder
+    await startPolicyUpload({
+      files: uploadList,
+      branchId,
+      branchName: selectedBranch?.name,
+      documentType,
+      zeyilType,
+      sigortali,
+      plaka,
+      userEmail: user?.email,
+    });
     onUploaded?.();
   };
 
@@ -386,7 +289,7 @@ export default function UploadPanel({ branches, companies, policyTypes, user, on
         </div>
 
         {uploadResult && (
-          <UploadResultSummary result={uploadResult} onClose={() => setUploadResult(null)} />
+          <UploadResultSummary result={uploadResult} onClose={clearPolicyUploadResult} />
         )}
       </CardContent>
 

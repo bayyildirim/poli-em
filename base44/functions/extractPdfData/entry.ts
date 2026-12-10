@@ -1696,6 +1696,20 @@ Deno.serve(async (req) => {
       delete extractedData._is_bilgilendirme;
     }
 
+    // Poliçe yerine TEKLİF yüklenen belgeleri işaretle:
+    // metinde "TEKLİF" geçiyor ama "POLİÇE NO" etiketi yoksa ve belge zeyil değilse tekliftir.
+    if (pdfText) {
+      const upTeklif = String(pdfText).toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
+      const hasTeklifWord = /TEKLIF/.test(upTeklif);
+      const hasPoliceNoLabel = /POLICE\s*(NO|NUMARASI)/.test(upTeklif);
+      const hasZeyilWord = /ZEYIL|ZEYLNAME|EK\s*BELGE/.test(upTeklif);
+      if (hasTeklifWord && !hasPoliceNoLabel && !hasZeyilWord) {
+        extractedData._is_teklif = true;
+      } else if (extractedData._is_teklif) {
+        delete extractedData._is_teklif;
+      }
+    }
+
     if (!companyId) {
       if (!documentTitle) {
         await base44.asServiceRole.entities.PolicyRecord.update(record_id, {

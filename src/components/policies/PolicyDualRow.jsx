@@ -215,11 +215,16 @@ export default function PolicyDualRow({
 
       {/* Durum */}
       <td className="py-1.5 px-1 md:px-2 border-l border-white/5 align-middle">
-        <div className="flex justify-center">
+        <div className="flex flex-col items-center gap-1">
           <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] md:text-[10px] font-semibold tracking-wide ${status.bg} ${status.color}`}>
             <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
             {status.label}
           </div>
+          {r.extracted_data?._is_teklif && (
+            <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] md:text-[10px] font-semibold tracking-wide bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300" title="Bu belge poliçe değil, teklif olarak yüklenmiş">
+              TEKLİF
+            </div>
+          )}
         </div>
       </td>
 

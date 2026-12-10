@@ -20,6 +20,7 @@ import NotificationEmailSetting from '@/components/settings/NotificationEmailSet
 import LLMUsageCard from '@/components/dashboard/LLMUsageCard';
 import StatusChangeAnalytics from '@/components/dashboard/StatusChangeAnalytics';
 import BilgilendirmeMetniAlert from '@/components/dashboard/BilgilendirmeMetniAlert';
+import TeklifBelgesiAlert from '@/components/dashboard/TeklifBelgesiAlert';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
@@ -993,6 +994,12 @@ export default function Dashboard() {
 
       {/* ACİL: Bilgilendirme Metni olan kayıtlar */}
       <BilgilendirmeMetniAlert
+        records={records}
+        onView={(r) => { setSelectedRecord(r); setShowPolicyModal(true); }}
+      />
+
+      {/* UYARI: Teklif belgesi olarak yüklenen kayıtlar */}
+      <TeklifBelgesiAlert
         records={records}
         onView={(r) => { setSelectedRecord(r); setShowPolicyModal(true); }}
       />

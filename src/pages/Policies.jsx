@@ -771,7 +771,7 @@ export default function Policies() {
     return record[field] || '';
   };
 
-  // "No" sıralaması: ay (klasör) → tanzim tarihi → sisteme eklenme zamanı → dosya no
+  // "No" sıralaması: sisteme eklenme zamanı → ay (klasör) → tanzim tarihi → dosya no
   const getTanzimSortNum = (record) => {
     const data = record.extracted_data || {};
     const s = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || '';
@@ -784,9 +784,9 @@ export default function Policies() {
     if (!key) {
       const created = record.created_date ? new Date(record.created_date).getTime() : 0;
       key = [
+        isNaN(created) ? 0 : created,
         getRecordMonthKey(record),
         getTanzimSortNum(record),
-        isNaN(created) ? 0 : created,
         getFileNumberForSort(record.file_name) || 0,
       ];
       rowSortKeyCache.set(record.id, key);

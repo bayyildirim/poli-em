@@ -1,5 +1,6 @@
 import { FileText, Eye, RefreshCw, Trash2 } from 'lucide-react';
 import { getBranchColor } from '@/lib/branchColors';
+import { folderMonth } from '@/lib/folderMonth';
 
 // Tek bir poliçe kaydını ÇİFT SIRALI (iki <tr>) olarak gösterir.
 // Her hücre: üstte birincil, altta ikincil bilgi.
@@ -119,24 +120,11 @@ export default function PolicyDualRow({
                 </span>
               );
             })()}
-            {r.folder_path && (() => {
-              const segs = r.folder_path.split(/[/\\]/).filter(Boolean);
-              const last = segs[segs.length - 1] || '';
-              const isPolitasis = last.replace(/İ/g, 'I').replace(/ı/g, 'i').toUpperCase().includes('POLITASIS');
-              let parent = segs.length >= 2 ? segs[segs.length - 2] : '';
-              // POLİTASİS kayıtlarında üst klasör (ay) kaydedilmemiş; dosya adındaki NNN-GG-AA deseninden ayı türet
-              if (isPolitasis && !parent) {
-                const MONTHS = ['', 'OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
-                const m = String(r.file_name || '').match(/^\d+[-.]\d{1,2}[-.](\d{1,2})/);
-                if (m) { const mo = parseInt(m[1], 10); if (mo >= 1 && mo <= 12) parent = MONTHS[mo]; }
-              }
-              const display = isPolitasis && parent ? `${parent}/${last}` : last;
-              return (
-                <span className="text-[10px] md:text-[11px] text-primary/70 font-medium truncate" title={r.folder_path}>
-                  · {display.toLocaleUpperCase('tr-TR')}
-                </span>
-              );
-            })()}
+            {r.folder_path && (
+              <span className="text-[10px] md:text-[11px] text-primary/70 font-medium truncate" title={r.folder_path}>
+                · {folderMonth(r.folder_path, r.file_name)}
+              </span>
+            )}
             {uploaderName && (
               <span className="text-[10px] md:text-[11px] text-slate-500 font-medium truncate" title={uploaderName}>
                 · {String(uploaderName).toLocaleUpperCase('tr-TR')}
@@ -146,26 +134,13 @@ export default function PolicyDualRow({
         </div>
       </td>
 
-      {/* Klasör Yolu — POLİTASİS kayıtlarında üst klasör ile birlikte göster */}
+      {/* Klasör Yolu — sadece ay bilgisi gösterilir */}
       <td className="py-1.5 px-2 md:px-3 max-w-[180px]">
-        {r.folder_path ? (() => {
-          const segs = r.folder_path.split(/[/\\]/).filter(Boolean);
-          const last = segs[segs.length - 1] || '';
-          const isPolitasis = last.replace(/İ/g, 'I').replace(/ı/g, 'i').toUpperCase().includes('POLITASIS');
-          let parent = segs.length >= 2 ? segs[segs.length - 2] : '';
-          // POLİTASİS kayıtlarında üst klasör (ay) kaydedilmemiş; dosya adındaki NNN-GG-AA deseninden ayı türet
-          if (isPolitasis && !parent) {
-            const MONTHS = ['', 'OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
-            const m = String(r.file_name || '').match(/^\d+[-.]\d{1,2}[-.](\d{1,2})/);
-            if (m) { const mo = parseInt(m[1], 10); if (mo >= 1 && mo <= 12) parent = MONTHS[mo]; }
-          }
-          const display = isPolitasis && parent ? `${parent}/${last}` : r.folder_path;
-          return (
-            <span className="text-[10px] md:text-[11px] text-muted-foreground font-mono break-all line-clamp-2" title={r.folder_path}>
-              {display.toLocaleUpperCase('tr-TR')}
-            </span>
-          );
-        })() : (
+        {r.folder_path ? (
+          <span className="text-[10px] md:text-[11px] text-muted-foreground font-mono break-all line-clamp-2" title={r.folder_path}>
+            {folderMonth(r.folder_path, r.file_name)}
+          </span>
+        ) : (
           <span className="text-muted-foreground italic text-[10px]">—</span>
         )}
       </td>

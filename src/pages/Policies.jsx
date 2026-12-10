@@ -22,6 +22,7 @@ import PullToRefresh from '@/components/mobile/PullToRefresh';
 import { loadAllPolicyRecords, refreshPolicyRecord } from '@/lib/loadAllRecords';
 import PolicyReadStatus from '@/components/policies/PolicyReadStatus';
 import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
+import { folderMonth, MONTHS_TR } from '@/lib/folderMonth';
 import { getTotalsBranchScopeId } from '@/lib/permissions';
 import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
 import MobilePolicySearch from '@/components/policies/MobilePolicySearch';
@@ -655,15 +656,19 @@ export default function Policies() {
     });
   })();
 
+  // Klasör listesi sadece ay bilgisiyle gösterilir (OCAK, ŞUBAT, ...)
   const availableFolders = (() => {
     const folders = new Set();
     records.forEach(r => {
-      if (r.folder_path) {
-        const name = r.folder_path.split(/[/\\]/).filter(Boolean).pop();
-        if (name) folders.add(name);
-      }
+      if (r.folder_path) folders.add(folderMonth(r.folder_path, r.file_name));
     });
-    return Array.from(folders).sort((a, b) => a.localeCompare(b, 'tr'));
+    return Array.from(folders).sort((a, b) => {
+      const ia = MONTHS_TR.indexOf(a), ib = MONTHS_TR.indexOf(b);
+      if (ia >= 0 && ib >= 0) return ia - ib;
+      if (ia >= 0) return -1;
+      if (ib >= 0) return 1;
+      return a.localeCompare(b, 'tr');
+    });
   })();
 
   const availableUploaders = (() => {
@@ -751,7 +756,7 @@ export default function Policies() {
       return typeof primVal === 'number' ? primVal : 0;
     }
     if (field === 'folder_path') {
-      return record.folder_path ? record.folder_path.split(/[/\\]/).filter(Boolean).pop()?.toLowerCase() || '' : '';
+      return record.folder_path ? folderMonth(record.folder_path, record.file_name).toLowerCase() : '';
     }
     if (field.startsWith('extracted_')) {
       const extractKey = field.replace('extracted_', '');
@@ -814,7 +819,7 @@ export default function Policies() {
         const ed = r.extracted_data || {};
         const searchFields = [
           r.file_name, r.branch_name, r.company_name, r.policy_type_name,
-          r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '',
+          r.folder_path ? folderMonth(r.folder_path, r.file_name) : '',
           r.document_type, r.zeyil_type,
           ed.adi_soyadi, ed.sigortali_adi, ed.ad_soyad,
           ed.police_no, ed.policeno, ed.yenileme_no,
@@ -831,7 +836,7 @@ export default function Policies() {
       if (filterCompany === '__empty__' && r.company_id) return false;
       if (filterCompany !== 'all' && filterCompany !== '__empty__' && r.company_id !== filterCompany) return false;
       if (filterFolder !== 'all') {
-        const folderName = r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '';
+        const folderName = r.folder_path ? folderMonth(r.folder_path, r.file_name) : '';
         if (filterFolder === '__empty__') {
           if (folderName) return false;
         } else if (folderName !== filterFolder) return false;

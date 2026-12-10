@@ -2,6 +2,7 @@ import React from 'react';
 import { FileText, Eye, RefreshCw, Trash2, CheckCircle, Clock, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getBranchColor } from '@/lib/branchColors';
+import { folderMonth } from '@/lib/folderMonth';
 
 const STATUS_CONFIG = {
   completed: { label: 'OK', icon: CheckCircle, color: 'text-green-700', bg: 'bg-green-100' },
@@ -78,7 +79,7 @@ export default function MobilePolicyCard({
     });
   })?.[0] || r.policy_type_name || '').toLocaleUpperCase('tr-TR');
 
-  const folderName = r.folder_path ? r.folder_path.split(/[/\\]/).filter(Boolean).pop() : '';
+  const folderName = r.folder_path ? folderMonth(r.folder_path, r.file_name) : '';
 
   const isProcessing = r.extraction_status === 'processing';
   const isPending = ['pending', 'pending_template', 'pending_type'].includes(r.extraction_status);

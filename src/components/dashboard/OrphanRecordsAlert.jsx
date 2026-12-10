@@ -50,6 +50,7 @@ export default function OrphanRecordsAlert() {
   if (loading || records.length === 0) return null;
 
   const confirmCount = confirmIds?.length || 0;
+  const replacedRecords = records.filter(r => r.replaced_by);
 
   return (
     <Card className="border-2 border-orange-400 dark:border-orange-500/50 bg-orange-50/60 dark:bg-orange-500/10 shadow-sm">
@@ -65,11 +66,26 @@ export default function OrphanRecordsAlert() {
         </div>
         <p className="text-xs md:text-sm text-orange-700/90 dark:text-orange-300/80 mb-3">
           Bu kayıtların PDF'i diskte yok (silinmiş veya adı değişmiş). Doğrusu yüklendiyse eskisini silebilirsiniz.
+          {replacedRecords.length > 0 && (
+            <span className="font-semibold text-emerald-700 dark:text-emerald-400"> {replacedRecords.length} tanesinin yeni adıyla kaydı sistemde var.</span>
+          )}
         </p>
 
         {expanded && (
           <>
-            <div className="flex justify-end mb-2">
+            <div className="flex justify-end gap-2 mb-2 flex-wrap">
+              {replacedRecords.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-300"
+                  disabled={busy}
+                  onClick={() => setConfirmIds(replacedRecords.map(r => r.id))}
+                >
+                  <Trash2 className="w-4 h-4 mr-1" />
+                  Yenisi Sistemde Olanları Sil ({replacedRecords.length})
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="outline"
@@ -82,7 +98,7 @@ export default function OrphanRecordsAlert() {
               </Button>
             </div>
             <div className="space-y-2 max-h-72 overflow-y-auto">
-              {records.map((r) => (
+              {[...records].sort((a, b) => Number(!!b.replaced_by) - Number(!!a.replaced_by)).map((r) => (
                 <div key={r.id} className="bg-card rounded-lg px-3 py-2 border border-orange-200 dark:border-orange-500/30 flex items-center gap-2">
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium text-foreground truncate" title={r.file_name}>{r.file_name}</div>
@@ -92,6 +108,11 @@ export default function OrphanRecordsAlert() {
                     <div className="text-[11px] text-muted-foreground/80 truncate font-mono" title={r.folder_path || 'Klasör bilgisi yok'}>
                       📁 {r.folder_path || 'Klasör bilgisi yok'}
                     </div>
+                    {r.replaced_by && (
+                      <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 truncate" title={r.replaced_by.file_name}>
+                        ✓ {r.replaced_by.match_type === 'renamed' ? 'Yeni adıyla sistemde var' : 'Aynı numaralı kayıt sistemde var'}: {r.replaced_by.file_name}
+                      </div>
+                    )}
                   </div>
                   <Button
                     variant="ghost"

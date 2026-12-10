@@ -47,6 +47,41 @@ Deno.serve(async (req) => {
     const byId = new Map();
     pages.forEach((p) => (p?.items || []).forEach((r) => byId.set(r.id, r)));
 
+    // Dosya adı değişmiş olabilir: aynı numaralı (örn. 006A) kayıt sistemde var mı?
+    const normName = (n) => String(n || '')
+      .toLowerCase()
+      .replace(/\.pdf$/i, '')
+      .replace(/\s*\(\d+\)\s*$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const prefixOf = (n) => (String(n || '').match(/^(\d{3}[A-Za-z]?)/) || [])[1]?.toUpperCase() || '';
+
+    const matches = new Map();
+    const targets = listed
+      .map((o) => byId.get(o.id))
+      .filter((r) => r && prefixOf(r.file_name));
+
+    for (let i = 0; i < targets.length; i += 10) {
+      const batch = targets.slice(i, i + 10);
+      await Promise.all(batch.map(async (r) => {
+        const query = { file_name: { $regex: `^${prefixOf(r.file_name)}` } };
+        if (r.branch_id) query.branch_id = r.branch_id;
+        const res = await base44.asServiceRole.entities.PolicyRecord.filter(query, { limit: 20 }).catch(() => null);
+        const items = (res?.items || []).filter((c) => c.id !== r.id);
+        if (items.length === 0) return;
+        const exact = items.find((c) => normName(c.file_name) === normName(r.file_name));
+        const pick = exact || (items.length === 1 ? items[0] : null);
+        if (pick) {
+          matches.set(r.id, {
+            id: pick.id,
+            file_name: pick.file_name || '',
+            extraction_status: pick.extraction_status || '',
+            match_type: exact ? 'renamed' : 'same_number',
+          });
+        }
+      }));
+    }
+
     const records = listed
       .map((o) => {
         const r = byId.get(o.id);
@@ -59,6 +94,7 @@ Deno.serve(async (req) => {
           company_name: r.company_name || '',
           extraction_status: r.extraction_status || '',
           created_date: r.created_date || '',
+          replaced_by: matches.get(r.id) || null,
         };
       })
       .filter(Boolean);

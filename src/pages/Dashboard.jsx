@@ -21,6 +21,7 @@ import LLMUsageCard from '@/components/dashboard/LLMUsageCard';
 import StatusChangeAnalytics from '@/components/dashboard/StatusChangeAnalytics';
 import BilgilendirmeMetniAlert from '@/components/dashboard/BilgilendirmeMetniAlert';
 import TeklifBelgesiAlert from '@/components/dashboard/TeklifBelgesiAlert';
+import OrphanRecordsAlert from '@/components/dashboard/OrphanRecordsAlert';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
@@ -1003,6 +1004,9 @@ export default function Dashboard() {
         records={records}
         onView={(r) => { setSelectedRecord(r); setShowPolicyModal(true); }}
       />
+
+      {/* UYARI: Diskte bulunamayan dosyalara ait kayıtlar (tek tıkla silme) */}
+      {user?.role === 'admin' && <OrphanRecordsAlert />}
 
       {/* KPI Cards */}
       {showTotals && (

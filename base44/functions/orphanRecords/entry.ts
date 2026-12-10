@@ -1,0 +1,70 @@
+// orphanRecords: Watcher'ın disk raporunda "sunucuda var, diskte yok" olarak işaretlediği
+// (orphan) kayıtları listeler ve admin onayıyla tek tek / toplu siler.
+// Otomatik silme YOKTUR — silme yalnızca kullanıcı isteğiyle çalışır.
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+
+Deno.serve(async (req) => {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+
+    const body = await req.json().catch(() => ({}));
+    const action = body.action || 'list';
+
+    const setting = (await base44.asServiceRole.entities.AppSettings.filter({ key: 'orphan_files' }))?.[0];
+    let listed = [];
+    try {
+      listed = setting?.value ? JSON.parse(setting.value) : [];
+    } catch {
+      listed = [];
+    }
+    if (!Array.isArray(listed)) listed = [];
+
+    if (action === 'delete') {
+      const ids = Array.isArray(body.ids) ? body.ids.filter(Boolean) : [];
+      if (ids.length === 0) return Response.json({ error: 'ids is required' }, { status: 400 });
+      if (ids.length > 500) return Response.json({ error: 'En fazla 500 kayıt silinebilir' }, { status: 400 });
+
+      const result = await base44.asServiceRole.entities.PolicyRecord.deleteMany({ id: { $in: ids } });
+      const remaining = listed.filter((o) => !ids.includes(o.id));
+      if (setting) {
+        await base44.asServiceRole.entities.AppSettings.update(setting.id, { value: JSON.stringify(remaining) });
+      }
+      return Response.json({ deleted: result?.deleted ?? ids.length, remaining: remaining.length });
+    }
+
+    const ids = listed.map((o) => o.id).filter(Boolean);
+    if (ids.length === 0) return Response.json({ records: [], total: 0 });
+
+    const chunks = [];
+    for (let i = 0; i < ids.length; i += 150) chunks.push(ids.slice(i, i + 150));
+    const pages = await Promise.all(
+      chunks.map((c) => base44.asServiceRole.entities.PolicyRecord.filter({ id: { $in: c } }, { limit: 150 }))
+    );
+
+    const byId = new Map();
+    pages.forEach((p) => (p?.items || []).forEach((r) => byId.set(r.id, r)));
+
+    const records = listed
+      .map((o) => {
+        const r = byId.get(o.id);
+        if (!r) return null;
+        return {
+          id: r.id,
+          file_name: r.file_name || o.file_name || '',
+          branch_name: r.branch_name || o.branch_name || '',
+          folder_path: r.folder_path || o.folder_path || '',
+          company_name: r.company_name || '',
+          extraction_status: r.extraction_status || '',
+          created_date: r.created_date || '',
+        };
+      })
+      .filter(Boolean);
+
+    return Response.json({ records, total: records.length });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+});

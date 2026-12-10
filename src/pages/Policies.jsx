@@ -23,6 +23,7 @@ import { loadAllPolicyRecords, refreshPolicyRecord } from '@/lib/loadAllRecords'
 import PolicyReadStatus from '@/components/policies/PolicyReadStatus';
 import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 import { folderMonth, MONTHS_TR as MONTHS_TR_UPPER } from '@/lib/folderMonth';
+import { getRecordMonthKey } from '@/lib/policyMonthSort';
 import { getTotalsBranchScopeId } from '@/lib/permissions';
 import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
 import MobilePolicySearch from '@/components/policies/MobilePolicySearch';
@@ -742,12 +743,9 @@ export default function Policies() {
 
   const getSortValue = (record, field) => {
     if (field === 'row_number') {
-      // Önce tanzim yıl-ayına göre (en yeni ay üstte), sonra dosya numarasına göre sırala.
+      // Önce KLASÖR ayına göre (en yeni ay üstte), sonra dosya numarasına göre (en son dosya üstte) sırala.
       // Birleşik sayısal anahtar: YYYYMM * 100000 + dosyaNo
-      const data = record.extracted_data || {};
-      const tanzimStr = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || '';
-      const m = String(tanzimStr).match(/^(\d{4})-(\d{2})/);
-      const monthKey = m ? parseInt(m[1], 10) * 100 + parseInt(m[2], 10) : 0;
+      const monthKey = getRecordMonthKey(record);
       const fileNum = getFileNumberForSort(record.file_name) || 0;
       return monthKey * 100000 + fileNum;
     }

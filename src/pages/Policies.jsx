@@ -771,6 +771,29 @@ export default function Policies() {
     return record[field] || '';
   };
 
+  // "No" sıralaması: ay (klasör) → tanzim tarihi → sisteme eklenme zamanı → dosya no
+  const getTanzimSortNum = (record) => {
+    const data = record.extracted_data || {};
+    const s = data['tanzim_tarihi'] || data['düzenleme_tarihi'] || data['duzenleme_tarihi'] || '';
+    const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? parseInt(m[1], 10) * 10000 + parseInt(m[2], 10) * 100 + parseInt(m[3], 10) : 0;
+  };
+  const rowSortKeyCache = new Map();
+  const getRowSortKey = (record) => {
+    let key = rowSortKeyCache.get(record.id);
+    if (!key) {
+      const created = record.created_date ? new Date(record.created_date).getTime() : 0;
+      key = [
+        getRecordMonthKey(record),
+        getTanzimSortNum(record),
+        isNaN(created) ? 0 : created,
+        getFileNumberForSort(record.file_name) || 0,
+      ];
+      rowSortKeyCache.set(record.id, key);
+    }
+    return key;
+  };
+
   // Build a set of matching policy_type_ids AND policy_type_names for the type filter
   const matchingTypeFilter = (() => {
     if (filterType === 'all') return null;
@@ -948,6 +971,17 @@ export default function Policies() {
       return true;
     })
     .sort((a, b) => {
+      if (sortField === 'row_number') {
+        const ka = getRowSortKey(a);
+        const kb = getRowSortKey(b);
+        for (let i = 0; i < ka.length; i++) {
+          if (ka[i] !== kb[i]) {
+            const diff = ka[i] - kb[i];
+            return sortDir === 'asc' ? diff : -diff;
+          }
+        }
+        return 0;
+      }
       let av = getSortValue(a, sortField);
       let bv = getSortValue(b, sortField);
       

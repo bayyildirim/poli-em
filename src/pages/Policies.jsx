@@ -22,7 +22,7 @@ import PullToRefresh from '@/components/mobile/PullToRefresh';
 import { loadAllPolicyRecords, refreshPolicyRecord } from '@/lib/loadAllRecords';
 import PolicyReadStatus from '@/components/policies/PolicyReadStatus';
 import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
-import { folderMonth, MONTHS_TR } from '@/lib/folderMonth';
+import { folderMonth, MONTHS_TR as MONTHS_TR_UPPER } from '@/lib/folderMonth';
 import { getTotalsBranchScopeId } from '@/lib/permissions';
 import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
 import MobilePolicySearch from '@/components/policies/MobilePolicySearch';
@@ -663,7 +663,7 @@ export default function Policies() {
       if (r.folder_path) folders.add(folderMonth(r.folder_path, r.file_name));
     });
     return Array.from(folders).sort((a, b) => {
-      const ia = MONTHS_TR.indexOf(a), ib = MONTHS_TR.indexOf(b);
+      const ia = MONTHS_TR_UPPER.indexOf(a), ib = MONTHS_TR_UPPER.indexOf(b);
       if (ia >= 0 && ib >= 0) return ia - ib;
       if (ia >= 0) return -1;
       if (ib >= 0) return 1;

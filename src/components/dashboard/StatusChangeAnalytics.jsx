@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Activity, ArrowRight, RefreshCw, CheckCircle, XCircle, Clock, AlertTriangle, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -124,38 +123,36 @@ export default function StatusChangeAnalytics({ mask }) {
   }, [filteredLogs]);
 
   return (
-    <Card className="border-0 shadow-sm">
-      <CardHeader className="pb-2">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-base md:text-lg font-bold tracking-tight flex items-center gap-2">
-            <Activity className="w-4 h-4 md:w-5 md:h-5 text-indigo-500" />
-            İşlem Analizi
-            <span className="text-xs font-normal text-muted-foreground ml-1">(gerçek zamanlı)</span>
-          </CardTitle>
-          <div className="flex items-center gap-2">
-            <Select value={dateRange} onValueChange={setDateRange}>
-              <SelectTrigger className="w-28 h-7 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="today">Bugün</SelectItem>
-                <SelectItem value="3days">3 Gün</SelectItem>
-                <SelectItem value="7days">7 Gün</SelectItem>
-                <SelectItem value="all">Tümü</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button variant="ghost" size="sm" onClick={() => refetch()} className="h-7 w-7 p-0">
-              <RefreshCw className="w-3.5 h-3.5" />
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setExpanded(e => !e)} className="h-7 w-7 p-0">
-              {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </Button>
-          </div>
+    <div className="sv-card">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Activity className="w-4 h-4 md:w-5 md:h-5" style={{ color: '#FF7A59' }} />
+          İşlem Analizi
+          <span className="sv-lbl">(gerçek zamanlı)</span>
+        </h3>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Select value={dateRange} onValueChange={setDateRange}>
+            <SelectTrigger className="sv-pill sv-sel" style={{ height: 34, fontSize: 12 }}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="today">Bugün</SelectItem>
+              <SelectItem value="3days">3 Gün</SelectItem>
+              <SelectItem value="7days">7 Gün</SelectItem>
+              <SelectItem value="all">Tümü</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button variant="ghost" size="sm" onClick={() => refetch()} className="h-8 w-8 p-0" style={{ color: '#FF7A59' }}>
+            <RefreshCw className="w-4 h-4" />
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setExpanded(e => !e)} className="h-8 w-8 p-0" style={{ color: '#FF7A59' }}>
+            {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          </Button>
         </div>
-      </CardHeader>
+      </div>
 
       {expanded && (
-        <CardContent>
+        <div>
           {isLoading ? (
             <div className="flex items-center justify-center h-32">
               <Loader2 className="w-5 h-5 animate-spin text-primary" />
@@ -169,26 +166,26 @@ export default function StatusChangeAnalytics({ mask }) {
           ) : (
             <div className="space-y-4">
               {/* Summary KPIs */}
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-                <div className="bg-indigo-50 rounded-lg p-2.5 text-center">
-                  <p className="text-[10px] font-semibold text-indigo-600 uppercase">Toplam İşlem</p>
-                  <p className="text-lg font-extrabold text-indigo-700 tabular-nums">{mask(stats.totalChanges.toLocaleString('tr-TR'))}</p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(110px,1fr))', gap: 8, marginTop: 18 }}>
+                <div className="sv-box" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: '12px 14px', borderRadius: 16 }}>
+                  <div className="sv-lbl">Toplam İşlem</div>
+                  <div className="sv-num" style={{ fontSize: 20 }}>{mask(stats.totalChanges.toLocaleString('tr-TR'))}</div>
                 </div>
-                <div className="bg-muted/40 rounded-lg p-2.5 text-center">
-                  <p className="text-[10px] font-semibold text-emerald-600 uppercase">Tamamlanan</p>
-                  <p className="text-lg font-extrabold text-emerald-700 tabular-nums">{mask(stats.completedCount.toLocaleString('tr-TR'))}</p>
+                <div className="sv-box" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: '12px 14px', borderRadius: 16 }}>
+                  <div className="sv-lbl">Tamamlanan</div>
+                  <div className="sv-num" style={{ fontSize: 20, color: '#1f8f55' }}>{mask(stats.completedCount.toLocaleString('tr-TR'))}</div>
                 </div>
-                <div className="bg-muted/40 rounded-lg p-2.5 text-center">
-                  <p className="text-[10px] font-semibold text-red-600 uppercase">Hatalı</p>
-                  <p className="text-lg font-extrabold text-red-700 tabular-nums">{mask(stats.failedCount.toLocaleString('tr-TR'))}</p>
+                <div className="sv-box" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: '12px 14px', borderRadius: 16 }}>
+                  <div className="sv-lbl">Hatalı</div>
+                  <div className="sv-num" style={{ fontSize: 20, color: '#e4503c' }}>{mask(stats.failedCount.toLocaleString('tr-TR'))}</div>
                 </div>
-                <div className="bg-muted/40 rounded-lg p-2.5 text-center">
-                  <p className="text-[10px] font-semibold text-amber-600 uppercase">Takılan Reset</p>
-                  <p className="text-lg font-extrabold text-amber-700 tabular-nums">{mask(stats.resetCount.toLocaleString('tr-TR'))}</p>
+                <div className="sv-box" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: '12px 14px', borderRadius: 16 }}>
+                  <div className="sv-lbl">Takılan Reset</div>
+                  <div className="sv-num" style={{ fontSize: 20, color: '#F2A65A' }}>{mask(stats.resetCount.toLocaleString('tr-TR'))}</div>
                 </div>
-                <div className="bg-purple-50 rounded-lg p-2.5 text-center">
-                  <p className="text-[10px] font-semibold text-purple-600 uppercase">Başarı Oranı</p>
-                  <p className="text-lg font-extrabold text-purple-700 tabular-nums">{mask(`%${stats.successRate}`)}</p>
+                <div className="sv-box" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: '12px 14px', borderRadius: 16 }}>
+                  <div className="sv-lbl">Başarı Oranı</div>
+                  <div className="sv-num" style={{ fontSize: 20, color: '#FF7A59' }}>{mask(`%${stats.successRate}`)}</div>
                 </div>
               </div>
 
@@ -231,8 +228,8 @@ export default function StatusChangeAnalytics({ mask }) {
               {stats.byDate.length > 0 && (
                 <div>
                   <h4 className="text-xs font-bold text-foreground mb-2">Günlük Dağılım</h4>
-                  <div className="border border-border rounded-lg overflow-hidden">
-                    <table className="w-full text-[10px] md:text-xs">
+                  <div className="rounded-lg overflow-x-auto">
+                    <table className="sv-tbl w-full text-[10px] md:text-xs">
                       <thead>
                         <tr className="bg-muted/50">
                           <th className="text-left py-1.5 px-2 font-semibold text-muted-foreground">Tarih</th>
@@ -259,8 +256,8 @@ export default function StatusChangeAnalytics({ mask }) {
               )}
             </div>
           )}
-        </CardContent>
+        </div>
       )}
-    </Card>
+    </div>
   );
 }

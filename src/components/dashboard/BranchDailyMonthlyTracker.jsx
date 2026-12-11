@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, CalendarDays, Calendar } from 'lucide-react';
 
@@ -74,40 +73,38 @@ export default function BranchDailyMonthlyTracker({ branches, records, getPrimTR
   }, [branchData]);
 
   return (
-    <Card className="border-0 shadow-sm">
-      <CardHeader className="pb-3">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <CardTitle className="text-lg font-bold tracking-tight flex items-center gap-2">
-            <CalendarDays className="w-5 h-5 text-primary" />
-            Günlük & Aylık Şube Takibi
-          </CardTitle>
-          <div className="flex gap-2">
-            <Select value={selectedYear} onValueChange={setSelectedYear}>
-              <SelectTrigger className="w-24">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {availableYears.map(y => (
-                  <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger className="w-32">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MONTHS_FULL.map((m, i) => (
-                  <SelectItem key={i} value={String(i)}>{m}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+    <div className="sv-card">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <CalendarDays className="w-5 h-5" style={{ color: '#FF7A59' }} />
+          Günlük &amp; Aylık Şube Takibi
+        </h3>
+        <div className="sv-sel" style={{ marginTop: 0 }}>
+          <Select value={selectedYear} onValueChange={setSelectedYear}>
+            <SelectTrigger className="sv-pill sv-sel">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {availableYears.map(y => (
+                <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+            <SelectTrigger className="sv-pill sv-sel">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MONTHS_FULL.map((m, i) => (
+                <SelectItem key={i} value={String(i)}>{m}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-      </CardHeader>
-      <CardContent className="px-0 pb-0">
+      </div>
+      <div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
+          <table className="sv-tbl w-full text-sm border-collapse">
             <thead>
               <tr>
                 <th className="text-left py-2 px-2 md:py-3 md:px-5 text-[10px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider bg-card" rowSpan={2}>Şube</th>
@@ -157,7 +154,7 @@ export default function BranchDailyMonthlyTracker({ branches, records, getPrimTR
             )}
           </table>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
 import { FileText, Building2, TrendingUp, AlertCircle, CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, Eye, EyeOff, Trash2, Sparkles, ArrowRight, BadgeEuro, Copy, Download } from 'lucide-react';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -22,6 +20,8 @@ import StatusChangeAnalytics from '@/components/dashboard/StatusChangeAnalytics'
 import BilgilendirmeMetniAlert from '@/components/dashboard/BilgilendirmeMetniAlert';
 import TeklifBelgesiAlert from '@/components/dashboard/TeklifBelgesiAlert';
 import OrphanRecordsAlert from '@/components/dashboard/OrphanRecordsAlert';
+import BranchRankBars from '@/components/dashboard/BranchRankBars';
+import '@/components/dashboard/showcase.css';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
@@ -534,6 +534,18 @@ export default function Dashboard() {
     return flat;
   }, [records, chartBranches, chartYear, chartMonth]);
 
+  // Aylık şube üretim grafiği: seçili yıl/ay için şube bazlı prim sıralaması
+  const monthlyChartRankData = useMemo(() => {
+    const totals = {};
+    monthlyBranchChartData.forEach(d => {
+      if (chartMonth !== 'all' && d.month !== Number(chartMonth)) return;
+      totals[d.branchId] = (totals[d.branchId] || 0) + d.prim;
+    });
+    return chartBranches
+      .map(b => ({ id: b.id, name: b.name, prim: totals[b.id] || 0 }))
+      .sort((a, b) => b.prim - a.prim);
+  }, [monthlyBranchChartData, chartBranches, chartMonth]);
+
   // Build color map: branch name -> color (stable based on chartBranches order)
   const branchColorMap = useMemo(() => {
     const map = {};
@@ -647,7 +659,11 @@ export default function Dashboard() {
 
   return (
     <PullToRefresh onRefresh={handlePullRefresh}>
-    <div className="p-4 md:p-6 space-y-4 md:space-y-6 w-full mx-auto">
+    <div className="dash-showcase">
+      <div className="sv-hero">
+        <img src="https://media.base44.com/images/public/69c2ce2cf8e636f77b0b3d3d/8df54522209b7ef2d6fcd549554361ce_generated_5727883d.jpg" alt="" />
+      </div>
+      <div className="sv-wrap">
       <DashboardHeroControls
         hideNumbers={hideNumbers}
         onToggleNumbers={() => setHideNumbers(h => !h)}
@@ -664,16 +680,39 @@ export default function Dashboard() {
         onReset={() => { setFilterYear('all'); setFilterMonth('all'); if (!branchLocked) setSelectedBranch('all'); }}
       />
 
-      {/* Günlük Üretim + Branş Bazlı Döküm */}
       {showTotals && (
-        <DailyProductionCard
-          records={records}
-          getPrimTRY={getPrimTRY}
-          formatPrim={formatPrim}
-          mask={mask}
+        <DashboardHeroStats
           loading={loading}
-          getMainTypeName={getDashboardTypeName}
+          mask={mask}
+          formatPrim={formatPrim}
+          totalPremium={totalPremium}
+          normalCount={normalRecordCount}
+          duplicateCount={duplicateRecordCount}
+          totalCount={filteredRecords.length}
+          completedCount={completedRecords.length}
+          pendingCount={pendingRecords.length}
+          failedCount={failedRecords.length}
         />
+      )}
+
+      {/* Toplam Prim + Günlük Üretim */}
+      {showTotals && (
+        <div className="sv-row2">
+          <div className="sv-card sv-big sv-a sv-d2">
+            <div className="sv-lbl">Toplam Prim</div>
+            <div className="sv-num">
+              {loading ? <Loader2 className="h-7 w-7 animate-spin" /> : mask(formatPrim(totalPremium))}
+            </div>
+          </div>
+          <DailyProductionCard
+            records={records}
+            getPrimTRY={getPrimTRY}
+            formatPrim={formatPrim}
+            mask={mask}
+            loading={loading}
+            getMainTypeName={getDashboardTypeName}
+          />
+        </div>
       )}
 
        {/* Açıklamalar Kontrol Modali */}
@@ -979,19 +1018,6 @@ export default function Dashboard() {
          </DialogContent>
        </Dialog>
 
-      {/* Mobile: Son Eklenen Poliçeler - sadece mobilde en üstte */}
-      {showTotals && (
-      <div className="md:hidden">
-        <RecentPolicies
-          records={records}
-          formatPrim={formatPrim}
-          mask={mask}
-          loading={loading}
-          getPrimTRY={getPrimTRY}
-          getDashboardTypeName={getDashboardTypeName}
-        />
-      </div>
-      )}
 
       {/* ACİL: Bilgilendirme Metni olan kayıtlar */}
       <BilgilendirmeMetniAlert
@@ -1008,83 +1034,10 @@ export default function Dashboard() {
       {/* UYARI: Diskte bulunamayan dosyalara ait kayıtlar (tek tıkla silme) */}
       {user?.role === 'admin' && <OrphanRecordsAlert />}
 
-      {/* KPI Cards */}
-      {showTotals && (
-        <DashboardHeroStats
-          loading={loading}
-          mask={mask}
-          formatPrim={formatPrim}
-          totalPremium={totalPremium}
-          normalCount={normalRecordCount}
-          duplicateCount={duplicateRecordCount}
-          totalCount={filteredRecords.length}
-          completedCount={completedRecords.length}
-          pendingCount={pendingRecords.length}
-          failedCount={failedRecords.length}
-        />
-      )}
 
-      {/* Şube Bazlı Üretim - Yeni eklenen poliçelerin üstünde */}
+      {/* Yeni Eklenen Poliçeler */}
       {showTotals && (
-      <Card className="border border-border shadow-sm bg-muted/30">
-        <CardHeader className="pb-2 gap-3">
-          <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Şube Bazlı Üretim</CardTitle>
-          <div className="flex flex-wrap gap-2">
-            <Select value={branchChartYear} onValueChange={setBranchChartYear}>
-              <SelectTrigger className="w-28">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tüm Yıllar</SelectItem>
-                {availableYears.map(y => (
-                  <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={branchChartMonth} onValueChange={setBranchChartMonth}>
-              <SelectTrigger className="w-36">
-                <SelectValue placeholder="Ay" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tüm Aylar</SelectItem>
-                {MONTHS_FULL.map((m, i) => (
-                  <SelectItem key={i} value={String(i)}>{m}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex items-center justify-center h-40"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
-          ) : filteredBranchStats.length === 0 ? (
-            <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
-          ) : (
-            <ResponsiveContainer width="100%" height={Math.max(280, filteredBranchStats.length * 32)}>
-              <BarChart data={filteredBranchStats} layout="vertical" margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
-                <XAxis type="number" tick={{ fontSize: 11 }} scale="sqrt" domain={[0, 'auto']} tickFormatter={(v) => {
-                  if (hideNumbers) return '•••';
-                  if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M ₺';
-                  if (v >= 1000) return (v / 1000).toFixed(0) + 'K ₺';
-                  return v + ' ₺';
-                }} />
-                <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={110} interval={0} tickMargin={2} />
-                <Tooltip formatter={(v) => hideNumbers ? '•••••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
-                <Bar dataKey="prim" name="Brüt Prim" radius={[0, 6, 6, 0]} isAnimationActive={false}>
-                  {filteredBranchStats.map((_, i) => (
-                    <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </CardContent>
-      </Card>
-      )}
-
-      {/* Son Eklenen Poliçeler - desktop */}
-      {showTotals && (
-      <div className="hidden md:block">
+      <div>
         <RecentPolicies
           records={records}
           formatPrim={formatPrim}
@@ -1095,6 +1048,43 @@ export default function Dashboard() {
         />
       </div>
       )}
+
+      {/* Şube Bazlı Üretim */}
+      {showTotals && (
+      <div className="sv-card sv-a sv-d5">
+        <h2>Şube Bazlı Üretim</h2>
+        <div className="sv-sel">
+          <Select value={branchChartYear} onValueChange={setBranchChartYear}>
+            <SelectTrigger className="sv-pill sv-sel"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Yıllar</SelectItem>
+              {availableYears.map(y => (
+                <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={branchChartMonth} onValueChange={setBranchChartMonth}>
+            <SelectTrigger className="sv-pill sv-sel"><SelectValue placeholder="Ay" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm Aylar</SelectItem>
+              {MONTHS_FULL.map((m, i) => (
+                <SelectItem key={i} value={String(i)}>{m}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div style={{ marginTop: 18 }}>
+          {loading ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '32px 0' }}><Loader2 className="h-6 w-6 animate-spin" style={{ color: '#FF7A59' }} /></div>
+          ) : filteredBranchStats.length === 0 ? (
+            <div className="sv-lbl" style={{ padding: '16px 0' }}>Henüz veri yok</div>
+          ) : (
+            <BranchRankBars items={filteredBranchStats} mask={mask} formatPrim={formatPrim} />
+          )}
+        </div>
+      </div>
+      )}
+
 
       {/* Günlük / Aylık / Yıllık Üretim Kartları */}
       {showTotals && (
@@ -1107,200 +1097,67 @@ export default function Dashboard() {
         />
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:gap-6">
-        {/* Monthly Branch Production Chart */}
-        <Card className="border border-border shadow-sm bg-muted/30">
-          <CardHeader className="pb-2 gap-3">
-            <div className="flex flex-row items-center justify-between">
-              <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Aylık Şube Üretim Grafiği</CardTitle>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Select value={chartYear} onValueChange={setChartYear}>
-                <SelectTrigger className="w-28">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableYears.map(y => (
-                    <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={chartMonth} onValueChange={setChartMonth}>
-                <SelectTrigger className="w-36">
-                  <SelectValue placeholder="Ay" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tüm Aylar</SelectItem>
-                  {MONTHS_FULL.map((m, i) => (
-                    <SelectItem key={i} value={String(i)}>{m}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={chartBranch} onValueChange={setChartBranch}>
-                <SelectTrigger className="w-44">
-                  <SelectValue placeholder="Şube" />
-                </SelectTrigger>
-                <SelectContent>
-                  {!branchLocked && <SelectItem value="all">Tüm Şubeler</SelectItem>}
-                  {branches.map(b => (
-                    <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </CardHeader>
-          <CardContent>
+      <div className="sv-row2 sv-a sv-d7">
+        <div className="sv-card">
+          <h2>Aylık Şube Üretim Grafiği</h2>
+          <div className="sv-sel">
+            <Select value={chartYear} onValueChange={setChartYear}>
+              <SelectTrigger className="sv-pill sv-sel"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {availableYears.map(y => (
+                  <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={chartMonth} onValueChange={setChartMonth}>
+              <SelectTrigger className="sv-pill sv-sel"><SelectValue placeholder="Ay" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tüm Aylar</SelectItem>
+                {MONTHS_FULL.map((m, i) => (
+                  <SelectItem key={i} value={String(i)}>{m}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={chartBranch} onValueChange={setChartBranch}>
+              <SelectTrigger className="sv-pill sv-sel"><SelectValue placeholder="Şube" /></SelectTrigger>
+              <SelectContent>
+                {!branchLocked && <SelectItem value="all">Tüm Şubeler</SelectItem>}
+                {branches.map(b => (
+                  <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div style={{ marginTop: 20 }}>
             {loading ? (
-              <div className="flex items-center justify-center h-48"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
-            ) : (() => {
-              const isSingleMonth = chartMonth !== 'all';
-              const months = isSingleMonth
-                ? [Number(chartMonth)]
-                : Array.from({ length: 12 }, (_, m) => m);
+              <div style={{ display: 'flex', justifyContent: 'center', padding: '32px 0' }}><Loader2 className="h-6 w-6 animate-spin" style={{ color: '#FF7A59' }} /></div>
+            ) : monthlyChartRankData.length === 0 ? (
+              <div className="sv-lbl" style={{ padding: '16px 0' }}>Henüz veri yok</div>
+            ) : (
+              <BranchRankBars items={monthlyChartRankData} mask={mask} formatPrim={formatPrim} />
+            )}
+          </div>
+        </div>
 
-              if (isSingleMonth) {
-                // Single month: each branch is a separate bar on X axis
-                const m = Number(chartMonth);
-                const singleMonthData = chartBranches
-                  .map((b, idx) => {
-                    const prim = monthlyBranchChartData
-                      .filter(d => d.month === m && d.branchId === b.id)
-                      .reduce((s, d) => s + d.prim, 0);
-                    return { name: b.name, prim, color: COLORS[idx % COLORS.length] };
-                  })
-                  .filter(d => d.prim > 0)
-                  .sort((a, b) => b.prim - a.prim);
-
-                return (
-                  <ResponsiveContainer width="100%" height={320}>
-                    <BarChart data={singleMonthData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-                      <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-25} textAnchor="end" height={60} />
-                      <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => {
-                        if (hideNumbers) return '•••';
-                        if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M ₺';
-                        if (v >= 1000) return (v / 1000).toFixed(0) + 'K ₺';
-                        return v + ' ₺';
-                      }} />
-                      <Tooltip formatter={(v) => hideNumbers ? '•••••' : formatPrim(v)} />
-                      <Bar dataKey="prim" name="Brüt Prim" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                        {singleMonthData.map((entry, i) => (
-                          <Cell key={i} fill={entry.color} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                );
-              }
-
-              // Multiple months: grouped bars per month
-              const perMonthData = months.map(m => {
-                const entry = { name: MONTHS_TR[m] };
-                const monthRows = monthlyBranchChartData
-                  .filter(d => d.month === m && d.prim > 0)
-                  .sort((a, b) => b.prim - a.prim);
-                monthRows.forEach((row, i) => {
-                  entry[`b${i}`] = row.prim;
-                  entry[`n${i}`] = row.branch;
-                  entry[`c${i}`] = branchColorMap[row.branch] || COLORS[i % COLORS.length];
-                });
-                entry._count = monthRows.length;
-                return entry;
-              });
-
-              const maxBars = Math.max(...perMonthData.map(d => d._count || 0), 0);
-
-              return (
-                <>
-                  <ResponsiveContainer width="100%" height={320}>
-                    <BarChart data={perMonthData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                      <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => {
-                        if (hideNumbers) return '•••';
-                        if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M ₺';
-                        if (v >= 1000) return (v / 1000).toFixed(0) + 'K ₺';
-                        return v + ' ₺';
-                      }} />
-                      <Tooltip
-                        content={({ active, payload, label }) => {
-                          if (!active || !payload?.length) return null;
-                          const items = payload
-                            .filter(p => p.value > 0)
-                            .map(p => {
-                              const idx = p.dataKey.replace('b', '');
-                              return { name: p.payload[`n${idx}`], value: p.value, color: p.payload[`c${idx}`] };
-                            })
-                            .sort((a, b) => b.value - a.value);
-                          return (
-                            <div className="bg-card border border-border rounded-lg shadow-lg p-3 text-xs">
-                              <p className="font-bold mb-2">{label}</p>
-                              {items.map((item, i) => (
-                                <div key={i} className="flex items-center gap-2 py-0.5">
-                                  <span className="w-3 h-3 rounded-sm shrink-0" style={{ backgroundColor: item.color }} />
-                                  <span className="font-medium">{item.name}</span>
-                                  <span className="ml-auto font-bold">{hideNumbers ? '•••••' : formatPrim(item.value)}</span>
-                                </div>
-                              ))}
-                            </div>
-                          );
-                        }}
-                      />
-                      {Array.from({ length: maxBars }, (_, i) => (
-                        <Bar key={`b${i}`} dataKey={`b${i}`} radius={[3, 3, 0, 0]} isAnimationActive={false}>
-                          {perMonthData.map((entry, j) => (
-                            <Cell key={j} fill={entry[`c${i}`] || '#e5e7eb'} />
-                          ))}
-                        </Bar>
-                      ))}
-                    </BarChart>
-                  </ResponsiveContainer>
-                  {/* Legend */}
-                  <div className="flex flex-wrap gap-3 mt-3 justify-center">
-                    {chartBranches.map((b, idx) => (
-                      <div key={b.id} className="flex items-center gap-1.5 text-xs">
-                        <span className="w-3 h-3 rounded-sm shrink-0" style={{ backgroundColor: COLORS[idx % COLORS.length] }} />
-                        <span>{b.name}</span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              );
-            })()}
-          </CardContent>
-        </Card>
-
-        {/* Policy Type Chart */}
-        <Card className="border border-border shadow-sm bg-muted/30">
-          <CardHeader className="pb-2 flex items-center justify-between">
-            <CardTitle className="text-sm md:text-lg font-bold tracking-tight">
-              {selectedBranch === 'all' ? 'Ana Tür Dağılımı' : `Ana Tür - ${branches.find(b => b.id === selectedBranch)?.name}`}
-            </CardTitle>
-             <Button variant="ghost" size="sm" onClick={() => setExpandedTypes(!expandedTypes)} className="p-1 h-auto">
-               {expandedTypes ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-             </Button>
-           </CardHeader>
-           {expandedTypes && (
-             <CardContent>
-               {loading ? (
-                 <div className="flex items-center justify-center h-40"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
-               ) : typeStats.length === 0 ? (
-                 <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">Henüz veri yok</div>
-               ) : (
-                 <ResponsiveContainer width="100%" height={220}>
-                   <BarChart data={typeStats} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-                     <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                     <YAxis tick={{ fontSize: 12 }} scale="sqrt" domain={[0, 'auto']} tickFormatter={(v) => hideNumbers ? '•••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
-                     <Tooltip formatter={(v) => hideNumbers ? '•••••' : new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ₺'} />
-                     <Bar dataKey="prim" name="Brüt Prim" radius={[6, 6, 0, 0]} isAnimationActive={false}>
-                       {typeStats.map((_, i) => (
-                         <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                       ))}
-                     </Bar>
-                   </BarChart>
-                 </ResponsiveContainer>
-               )}
-             </CardContent>
-           )}
-         </Card>
+        <div className="sv-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <h2>{selectedBranch === 'all' ? 'Ana Tür Dağılımı' : `Ana Tür - ${branches.find(b => b.id === selectedBranch)?.name}`}</h2>
+            <button type="button" className="sv-pill" style={{ height: 34, padding: '0 12px' }} onClick={() => setExpandedTypes(!expandedTypes)}>
+              {expandedTypes ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            </button>
+          </div>
+          {expandedTypes && (
+            <div style={{ marginTop: 20 }}>
+              {loading ? (
+                <div style={{ display: 'flex', justifyContent: 'center', padding: '32px 0' }}><Loader2 className="h-6 w-6 animate-spin" style={{ color: '#FF7A59' }} /></div>
+              ) : typeStats.length === 0 ? (
+                <div className="sv-lbl" style={{ padding: '16px 0' }}>Henüz veri yok</div>
+              ) : (
+                <BranchRankBars items={typeStats} mask={mask} formatPrim={formatPrim} compactName />
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Daily & Monthly Branch Tracker */}
@@ -1313,128 +1170,67 @@ export default function Dashboard() {
         loading={loading}
       />
 
-      {/* Branch Summary Table */}
+      {/* Şube Detay Tablosu */}
       {showTotals && (
-      <Card className="border border-border shadow-sm bg-muted/30 overflow-hidden">
-        <CardHeader className="pb-2 md:pb-3">
-          <CardTitle className="text-sm md:text-lg font-bold tracking-tight">Şube Detay Tablosu</CardTitle>
-        </CardHeader>
-        <CardContent className="px-0 pb-0">
-          {/* Mobil kompakt liste görünümü */}
-          <div className="md:hidden divide-y divide-border">
-            {loading ? (
-              <div className="py-12 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></div>
-            ) : (
-              <>
-                {branchTableStats.map((branch) => (
-                  <div key={branch.id} className="px-3.5 py-2.5 space-y-1.5 bg-card/60">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-xs text-foreground truncate">{branch.name}</span>
-                      <span className="font-bold text-xs text-primary tabular-nums shrink-0">{mask(formatPrim(branch.prim))}</span>
-                    </div>
-                    <div className="grid grid-cols-4 gap-1.5 text-[11px] tabular-nums">
-                      <div className="rounded bg-muted/60 px-2 py-1 flex items-center justify-between">
-                        <span className="text-muted-foreground">Top.</span>
-                        <span className="font-bold text-foreground">{mask(branch.total.toLocaleString('tr-TR'))}</span>
-                      </div>
-                      <div className="rounded bg-emerald-500/10 px-2 py-1 flex items-center justify-between">
-                        <span className="text-emerald-700">Ok</span>
-                        <span className="font-bold text-emerald-600">{mask(branch.completed.toLocaleString('tr-TR'))}</span>
-                      </div>
-                      <div className="rounded bg-amber-500/10 px-2 py-1 flex items-center justify-between">
-                        <span className="text-amber-700">Bek.</span>
-                        <span className="font-bold text-amber-600">{mask(branch.pending.toLocaleString('tr-TR'))}</span>
-                      </div>
-                      <div className="rounded bg-red-500/10 px-2 py-1 flex items-center justify-between">
-                        <span className="text-red-700">Hata</span>
-                        <span className="font-bold text-red-600">{mask(branch.failed.toLocaleString('tr-TR'))}</span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-                {showTotals && (
-                  <div className="px-3.5 py-3 space-y-1.5 bg-muted/60 border-t-2 border-primary/40">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-extrabold text-xs text-foreground uppercase">Toplam</span>
-                      <span className="font-extrabold text-sm text-primary tabular-nums shrink-0">{mask(formatPrim(totalPremium))}</span>
-                    </div>
-                    <div className="grid grid-cols-4 gap-1.5 text-[11px] tabular-nums">
-                      <div className="rounded bg-background/80 px-2 py-1 flex items-center justify-between">
-                        <span className="text-muted-foreground">Top.</span>
-                        <span className="font-extrabold text-foreground">{mask(records.length.toLocaleString('tr-TR'))}</span>
-                      </div>
-                      <div className="rounded bg-emerald-500/15 px-2 py-1 flex items-center justify-between">
-                        <span className="text-emerald-700">Ok</span>
-                        <span className="font-extrabold text-emerald-600">{mask(records.filter(r => r.extraction_status === 'completed').length.toLocaleString('tr-TR'))}</span>
-                      </div>
-                      <div className="rounded bg-amber-500/15 px-2 py-1 flex items-center justify-between">
-                        <span className="text-amber-700">Bek.</span>
-                        <span className="font-extrabold text-amber-600">{mask(records.filter(r => ['pending','processing','pending_template','pending_type'].includes(r.extraction_status)).length.toLocaleString('tr-TR'))}</span>
-                      </div>
-                      <div className="rounded bg-red-500/15 px-2 py-1 flex items-center justify-between">
-                        <span className="text-red-700">Hata</span>
-                        <span className="font-extrabold text-red-600">{mask(records.filter(r => r.extraction_status === 'failed').length.toLocaleString('tr-TR'))}</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* Masaüstü tablo görünümü */}
-          <div className="hidden md:block overflow-x-auto -mx-0">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b-2 border-border">
-                  <th className="text-left py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Şube</th>
-                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Top.</th>
-                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Ok</th>
-                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Bek.</th>
-                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Hata</th>
-                  <th className="text-right py-3.5 px-5 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">Brüt Prim</th>
+      <div className="sv-card sv-a sv-d7">
+        <div className="sv-illu">
+          <h2>Şube Detay Tablosu</h2>
+          <img src="https://media.base44.com/images/public/69c2ce2cf8e636f77b0b3d3d/ac6469d0657f83906abb3195b3f3608c_generated_5f31985a.jpg" alt="" />
+        </div>
+        <div style={{ overflowX: 'auto' }}>
+          <table className="sv-tbl">
+            <thead>
+              <tr>
+                <th>Şube</th>
+                <th>Top.</th>
+                <th>Ok</th>
+                <th>Bek.</th>
+                <th>Hata</th>
+                <th>Brüt Prim</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={6} style={{ textAlign: 'center', padding: '32px 0' }}><Loader2 className="h-6 w-6 animate-spin" style={{ color: '#FF7A59', margin: '0 auto' }} /></td></tr>
+              ) : branchTableStats.map(branch => (
+                <tr key={branch.id}>
+                  <td>{branch.name}</td>
+                  <td>{mask(branch.total.toLocaleString('tr-TR'))}</td>
+                  <td>{mask(branch.completed.toLocaleString('tr-TR'))}</td>
+                  <td>{mask(branch.pending.toLocaleString('tr-TR'))}</td>
+                  <td>{mask(branch.failed.toLocaleString('tr-TR'))}</td>
+                  <td>{mask(formatPrim(branch.prim))}</td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-border/40">
-                {loading ? (
-                  <tr><td colSpan={6} className="py-12 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-primary" /></td></tr>
-                ) : branchTableStats.map((branch) => (
-                  <tr key={branch.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="py-3.5 px-5 font-semibold">{branch.name}</td>
-                    <td className="py-3.5 px-5 text-right font-bold tabular-nums">{mask(branch.total.toLocaleString('tr-TR'))}</td>
-                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1 text-emerald-600 font-semibold"><span className="w-2 h-2 rounded-full bg-emerald-500" />{mask(branch.completed.toLocaleString('tr-TR'))}</span></td>
-                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1 text-amber-500 font-semibold"><span className="w-2 h-2 rounded-full bg-amber-400" />{mask(branch.pending.toLocaleString('tr-TR'))}</span></td>
-                    <td className="py-3.5 px-5 text-right tabular-nums"><span className="inline-flex items-center gap-1 text-red-500 font-semibold"><span className="w-2 h-2 rounded-full bg-red-500" />{mask(branch.failed.toLocaleString('tr-TR'))}</span></td>
-                    <td className="py-3.5 px-5 text-right font-bold tabular-nums text-primary whitespace-nowrap">{mask(formatPrim(branch.prim))}</td>
-                  </tr>
-                ))}
-              </tbody>
-              {showTotals && (
-              <tfoot>
-                <tr className="border-t-2 border-border bg-muted/30">
-                  <td className="py-4 px-5 font-extrabold text-sm">Toplam</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums">{mask(records.length.toLocaleString('tr-TR'))}</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-emerald-600">{mask(records.filter(r => r.extraction_status === 'completed').length.toLocaleString('tr-TR'))}</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-amber-500">{mask(records.filter(r => ['pending','processing','pending_template','pending_type'].includes(r.extraction_status)).length.toLocaleString('tr-TR'))}</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-red-500">{mask(records.filter(r => r.extraction_status === 'failed').length.toLocaleString('tr-TR'))}</td>
-                  <td className="py-4 px-5 text-right font-extrabold tabular-nums text-primary whitespace-nowrap">{mask(formatPrim(totalPremium))}</td>
-                </tr>
-              </tfoot>
-              )}
-            </table>
+              ))}
+              <tr>
+                <td style={{ color: '#FF7A59' }}>Toplam</td>
+                <td>{mask(records.length.toLocaleString('tr-TR'))}</td>
+                <td>{mask(records.filter(r => r.extraction_status === 'completed').length.toLocaleString('tr-TR'))}</td>
+                <td>{mask(records.filter(r => ['pending','processing','pending_template','pending_type'].includes(r.extraction_status)).length.toLocaleString('tr-TR'))}</td>
+                <td>{mask(records.filter(r => r.extraction_status === 'failed').length.toLocaleString('tr-TR'))}</td>
+                <td>{mask(formatPrim(totalPremium))}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {!loading && branchTableStats.length > 0 && (
+          <div style={{ marginTop: 20 }}>
+            <BranchRankBars items={branchTableStats} mask={mask} formatPrim={formatPrim} showRank />
           </div>
-        </CardContent>
-      </Card>
+        )}
+      </div>
       )}
 
 
-      {/* İşlem Analizi */}
-      {showTotals && <StatusChangeAnalytics mask={mask} />}
+      <div className="sv-an">
+        {/* İşlem Analizi */}
+        {showTotals && <StatusChangeAnalytics mask={mask} />}
 
-      {/* LLM Kredi Kullanımı */}
-      {user?.role === 'admin' && (
-        <LLMUsageCard records={records} loading={loading} mask={mask} />
-      )}
+        {/* LLM Kredi Kullanımı */}
+        {user?.role === 'admin' && (
+          <LLMUsageCard records={records} loading={loading} mask={mask} />
+        )}
+      </div>
 
       {/* Email Bildirim Ayarı */}
       {showTotals && <NotificationEmailSetting />}
@@ -1461,6 +1257,7 @@ export default function Dashboard() {
         />
       )}
 
+      </div>
     </div>
     </PullToRefresh>
   );

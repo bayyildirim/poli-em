@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Zap, FileText, Wand2, Mail } from 'lucide-react';
 
 const CREDIT_PER_EXTRACTION = 1;    // extractPdfData: 1 LLM call per policy
@@ -86,41 +85,37 @@ export default function LLMUsageCard({ records = [], loading, mask }) {
   ];
 
   return (
-    <Card className="border-0 shadow-sm">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base md:text-lg font-bold tracking-tight flex items-center gap-2">
-          <Zap className="w-4 h-4 md:w-5 md:h-5 text-yellow-500" />
-          LLM Kredi Kullanımı
-          <span className="text-xs font-normal text-muted-foreground ml-1">(tahmini)</span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {/* Total */}
-          <div className="bg-gradient-to-br from-yellow-50 to-orange-50 border border-yellow-200 rounded-xl p-3 md:p-4 text-center">
-            <p className="text-xs font-semibold text-yellow-700 uppercase tracking-wider mb-1">Toplam Çağrı</p>
-            <p className="text-2xl md:text-3xl font-extrabold text-yellow-600 tabular-nums">
-              {loading ? '...' : mask(stats.totalCalls.toLocaleString('tr-TR'))}
-            </p>
+    <div className="sv-card">
+      <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Zap className="w-4 h-4 md:w-5 md:h-5" style={{ color: '#FF7A59' }} />
+        LLM Kredi Kullanımı
+        <span className="sv-lbl">(tahmini)</span>
+      </h3>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 12, marginTop: 18 }}>
+        {/* Total */}
+        <div className="sv-box" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: '16px 18px', borderRadius: 18 }}>
+          <div className="sv-lbl">Toplam Çağrı</div>
+          <div className="sv-num" style={{ fontSize: 26, color: '#FF7A59' }}>
+            {loading ? '...' : mask(stats.totalCalls.toLocaleString('tr-TR'))}
           </div>
-
-          {items.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div key={item.label} className={`${item.bg} rounded-xl p-3 md:p-4`}>
-                <div className="flex items-center gap-1.5 mb-1">
-                  <Icon className={`w-3.5 h-3.5 ${item.color}`} />
-                  <p className={`text-xs font-semibold ${item.color} uppercase tracking-wider`}>{item.label}</p>
-                </div>
-                <p className={`text-xl md:text-2xl font-extrabold ${item.color} tabular-nums`}>
-                  {loading ? '...' : mask(item.value.toLocaleString('tr-TR'))}
-                </p>
-                <p className="text-[10px] md:text-xs text-muted-foreground mt-0.5">{item.detail}</p>
-              </div>
-            );
-          })}
         </div>
-      </CardContent>
-    </Card>
+
+        {items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div key={item.label} className="sv-box" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: '16px 18px', borderRadius: 18 }}>
+              <div className="sv-lbl" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Icon className="w-3.5 h-3.5" style={{ color: '#FF7A59' }} />
+                {item.label}
+              </div>
+              <div className="sv-num" style={{ fontSize: 22 }}>
+                {loading ? '...' : mask(item.value.toLocaleString('tr-TR'))}
+              </div>
+              <div className="sv-lbl" style={{ fontSize: 11 }}>{item.detail}</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }

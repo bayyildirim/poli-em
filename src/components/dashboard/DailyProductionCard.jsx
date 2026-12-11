@@ -1,9 +1,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, CardContent } from '@/components/ui/card';
 import { FileText, TrendingUp, Loader2 } from 'lucide-react';
 import { getRecordDateObj } from '@/lib/utils';
-import BranchTypeCard from '@/components/dashboard/BranchTypeCard';
 
 // Poliçe / Zeyil / İptal sınıflandırması
 const classifyRecord = (r) => {
@@ -17,7 +15,7 @@ const classifyRecord = (r) => {
   return 'police';
 };
 
-// Sayfanın en üstünde yer alan kart: günün toplam poliçe/prim özeti + branş (ana tür) bazlı dökümü
+// Sayfanın üst bloğu: günün toplam poliçe/prim özeti + branş (ana tür) bazlı dökümü
 export default function DailyProductionCard({ records, getPrimTRY, formatPrim, mask, loading, getMainTypeName }) {
   const navigate = useNavigate();
 
@@ -65,65 +63,58 @@ export default function DailyProductionCard({ records, getPrimTRY, formatPrim, m
     return { total, prim, types };
   }, [records, getPrimTRY, getMainTypeName]);
 
-  if (loading) {
-    return (
-      <Card className="border border-border shadow-sm">
-        <CardContent className="flex items-center justify-center h-32">
-          <Loader2 className="w-6 h-6 animate-spin text-primary" />
-        </CardContent>
-      </Card>
-    );
-  }
-
   const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
   const dailyUrl = `/policies?datePreset=today&startDate=${todayStr}&endDate=${todayStr}&dateField=tanzim`;
 
   return (
-    <Card className="border border-border shadow-sm">
-      <CardContent className="p-4 space-y-3">
-        <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Günlük Üretim</h3>
+    <div className="sv-card sv-a sv-d3">
+      <h2>Günlük Üretim</h2>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-          <div
-            className="rounded-xl border border-border bg-card p-4 flex items-start justify-between cursor-pointer hover:shadow-md transition-shadow"
-            onClick={() => navigate(dailyUrl)}
-          >
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Poliçe</p>
-              <div className="text-2xl font-extrabold text-foreground mt-1 tabular-nums">
-                {mask(stats.total.toLocaleString('tr-TR'))}
-              </div>
-            </div>
-            <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-              <FileText className="w-4 h-4 text-primary" />
-            </div>
+      {loading ? (
+        <div className="sv-boxes">
+          <div className="sv-box" style={{ alignItems: 'center', justifyContent: 'center', minHeight: 110 }}>
+            <Loader2 className="h-6 w-6 animate-spin" style={{ color: '#FF7A59' }} />
           </div>
-
-          <div
-            className="rounded-xl border border-border bg-card p-4 flex items-start justify-between cursor-pointer hover:shadow-md transition-shadow"
-            onClick={() => navigate(dailyUrl)}
-          >
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Toplam Prim</p>
-              <div className="text-xl font-extrabold text-primary mt-1 tabular-nums">{mask(formatPrim(stats.prim))}</div>
-            </div>
-            <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-              <TrendingUp className="w-4 h-4 text-primary" />
-            </div>
+          <div className="sv-box" style={{ alignItems: 'center', justifyContent: 'center', minHeight: 110 }}>
+            <Loader2 className="h-6 w-6 animate-spin" style={{ color: '#FF7A59' }} />
           </div>
         </div>
+      ) : (
+        <>
+          <div className="sv-boxes">
+            <div className="sv-box" style={{ cursor: 'pointer' }} onClick={() => navigate(dailyUrl)}>
+              <div>
+                <div className="sv-lbl">Toplam Poliçe</div>
+                <div className="sv-num">{mask(stats.total.toLocaleString('tr-TR'))}</div>
+              </div>
+              <div className="sv-ic"><FileText className="h-[18px] w-[18px]" style={{ color: '#FF7A59' }} /></div>
+            </div>
 
-        {stats.types.length > 0 && (
-          <div className="space-y-2">
-            <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Branş Bazlı</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
-              {stats.types.map(t => (
-                <BranchTypeCard key={t.name} type={t} mask={mask} formatPrim={formatPrim} />
-              ))}
+            <div className="sv-box" style={{ cursor: 'pointer' }} onClick={() => navigate(dailyUrl)}>
+              <div>
+                <div className="sv-lbl">Toplam Prim</div>
+                <div className="sv-num">{mask(formatPrim(stats.prim))}</div>
+              </div>
+              <div className="sv-ic"><TrendingUp className="h-[18px] w-[18px]" style={{ color: '#FF7A59' }} /></div>
             </div>
           </div>
-        )}
-      </CardContent>
-    </Card>
+
+          {stats.types.length > 0 && (
+            <div className="sv-chipbar">
+              <span className="sv-lbl">Branş Bazlı</span>
+              {stats.types.map(t => (
+                <span
+                  key={t.name}
+                  className="sv-chip"
+                  title={`Poliçe: ${t.police.count} • Zeyil: ${t.zeyil.count} • İptal: ${t.iptal.count}`}
+                >
+                  {t.name} · {mask(formatPrim(t.prim))}
+                </span>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }

@@ -37,7 +37,7 @@
 }
 
 /* Başlık + filtreler */
-.dash-showcase .sv-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.dash-showcase .sv-top { display: flex; justify-content: flex-end; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .dash-showcase h1 { font-size: 30px; font-weight: 700; line-height: 1.2; margin: 0; }
 .dash-showcase .sv-sub { font-size: 14px; color: #6b7a94; margin-top: 4px; }
 .dash-showcase .sv-fl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

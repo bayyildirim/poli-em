@@ -6,10 +6,6 @@ export default function DashboardHeroControls({ hideNumbers, onToggleNumbers, br
   const hasFilters = filterYear !== 'all' || filterMonth !== 'all' || (!branchLocked && selectedBranch !== 'all');
   return (
     <div className="sv-top sv-a">
-      <div>
-        <h1>Dashboard</h1>
-        <div className="sv-sub">Şube üretim özeti ve performans analizi</div>
-      </div>
       <div className="sv-fl">
         <Button type="button" variant="ghost" className="sv-pill" onClick={onToggleNumbers}>
           {hideNumbers ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

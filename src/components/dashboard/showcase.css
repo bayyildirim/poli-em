@@ -97,42 +97,44 @@
 .dash-showcase .sv-lbl { font-size: 12px; font-weight: 500; color: #6b7a94; }
 .dash-showcase .sv-num { font-weight: 800; font-variant-numeric: tabular-nums; }
 
-.dash-showcase .sv-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+.dash-showcase .sv-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.dash-showcase .sv-row2 h2 { font-size: 20px; }
 .dash-showcase .sv-big {
-  background: linear-gradient(135deg, #FF7A59, #FFB08F);
-  color: #fff;
+  background: #FFF6F2;
+  color: #2B3A55;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: 300px;
+  min-height: 200px;
+  padding: 28px;
 }
-.dash-showcase .sv-big .sv-lbl { color: #fff; font-size: 16px; font-weight: 700; }
-.dash-showcase .sv-big .sv-num { font-size: 76px; line-height: 1.1; margin-top: 10px; }
+.dash-showcase .sv-big .sv-lbl { color: #6b7a94; font-size: 13px; font-weight: 600; }
+.dash-showcase .sv-big .sv-num { font-size: 44px; line-height: 1.15; margin-top: 6px; color: #2B3A55; letter-spacing: -.5px; }
 
 /* Günlük üretim kutuları */
-.dash-showcase .sv-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
+.dash-showcase .sv-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
 .dash-showcase .sv-box {
-  background: #FFF6F2;
-  border-radius: 20px;
-  padding: 20px;
+  background: #FAFBFC;
+  border-radius: 16px;
+  padding: 16px;
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
 }
-.dash-showcase .sv-box .sv-num { font-size: 34px; margin-top: 6px; }
+.dash-showcase .sv-box .sv-num { font-size: 26px; margin-top: 4px; color: #2B3A55; }
 .dash-showcase .sv-ic {
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  background: #FFE2D8;
+  background: #FFF1EA;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
 }
-.dash-showcase .sv-chipbar { margin-top: 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.dash-showcase .sv-chip { padding: 8px 16px; border-radius: 999px; background: #FFE2D8; font-size: 12px; font-weight: 500; color: #2B3A55; }
+.dash-showcase .sv-chipbar { margin-top: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dash-showcase .sv-chip { padding: 6px 12px; border-radius: 999px; background: #F4F6F9; font-size: 11.5px; font-weight: 500; color: #4A5875; }
 
 /* Yeni eklenen poliçeler şeridi */
 .dash-showcase .sv-strip { display: flex; gap: 20px; overflow-x: auto; padding: 6px 4px 20px; margin-top: 20px; }

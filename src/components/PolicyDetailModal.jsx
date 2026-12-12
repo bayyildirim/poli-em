@@ -800,6 +800,7 @@ Sadece JSON döndür.`,
 
       const newData = { ...record.extracted_data, ...fieldValues };
       delete newData._auto_assigned_document_type;
+      delete newData._is_bilgilendirme;
       
       const newPrompt = aiPrompt.trim() || null;
 
@@ -1356,6 +1357,7 @@ Sadece JSON döndür.`,
                     };
                     // Kullanıcı manuel değiştirdi, otomatik atama işaretini kaldır
                     delete newData._auto_assigned_document_type;
+                    delete newData._is_bilgilendirme;
                     
                     if (newDocumentType === 'Zeyil' && !nextZeyilType) {
                       toast.info('Lütfen Zeyil Türü seçiniz.');

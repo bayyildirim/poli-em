@@ -695,24 +695,16 @@ export default function Dashboard() {
         />
       )}
 
-      {/* Toplam Prim + Günlük Üretim */}
+      {/* Günlük Üretim */}
       {showTotals && (
-        <div className="sv-row2">
-          <div className="sv-card sv-big sv-a sv-d2">
-            <div className="sv-lbl">Toplam Prim</div>
-            <div className="sv-num">
-              {loading ? <Loader2 className="h-7 w-7 animate-spin" /> : mask(formatPrim(totalPremium))}
-            </div>
-          </div>
-          <DailyProductionCard
-            records={records}
-            getPrimTRY={getPrimTRY}
-            formatPrim={formatPrim}
-            mask={mask}
-            loading={loading}
-            getMainTypeName={getDashboardTypeName}
-          />
-        </div>
+        <DailyProductionCard
+          records={records}
+          getPrimTRY={getPrimTRY}
+          formatPrim={formatPrim}
+          mask={mask}
+          loading={loading}
+          getMainTypeName={getDashboardTypeName}
+        />
       )}
 
        {/* Açıklamalar Kontrol Modali */}

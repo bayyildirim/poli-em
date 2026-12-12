@@ -99,18 +99,6 @@
 
 .dash-showcase .sv-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
 .dash-showcase .sv-row2 h2 { font-size: 20px; }
-.dash-showcase .sv-big {
-  background: #fff;
-  color: #2B3A55;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  min-height: 0;
-  padding: 28px;
-}
-.dash-showcase .sv-big .sv-lbl { color: #6b7a94; font-size: 13px; font-weight: 600; }
-.dash-showcase .sv-big .sv-num { font-size: 40px; line-height: 1.15; margin-top: 6px; color: #2B3A55; letter-spacing: -.5px; white-space: nowrap; }
-
 /* Günlük üretim kutuları */
 .dash-showcase .sv-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
 .dash-showcase .sv-box {
@@ -283,8 +271,6 @@
 @media (max-width: 1023px) {
   .dash-showcase .sv-row2 { grid-template-columns: 1fr; gap: 20px; }
   .dash-showcase .sv-an { grid-template-columns: 1fr; gap: 20px; }
-  .dash-showcase .sv-big { min-height: 0; }
-  .dash-showcase .sv-big .sv-num { font-size: 30px; }
 }
 
 @media (max-width: 767px) {
@@ -301,7 +287,6 @@
   .dash-showcase .sv-pc .sv-fn { min-height: 0; }
   .dash-showcase .sv-box { padding: 14px; }
   .dash-showcase .sv-box .sv-num { font-size: 24px; }
-  .dash-showcase .sv-big .sv-num { font-size: 24px; }
   .dash-showcase .sv-rname, .dash-showcase .sv-rname-sm { width: 96px; font-size: 13px; }
   .dash-showcase .sv-hr, .dash-showcase .sv-rank { gap: 10px; }
   .dash-showcase .sv-hr .sv-lbl, .dash-showcase .sv-rank .sv-lbl { width: 84px; font-size: 11px; }

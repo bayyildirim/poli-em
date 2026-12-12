@@ -1697,13 +1697,16 @@ Deno.serve(async (req) => {
     }
 
     // Poliçe yerine TEKLİF yüklenen belgeleri işaretle:
-    // metinde "TEKLİF" geçiyor ama "POLİÇE NO" etiketi yoksa ve belge zeyil değilse tekliftir.
+    // Yalnızca başlıkta/açıklamada teklif ifadesi varsa VE belgede poliçe numarası yoksa tekliftir.
+    // (Poliçe/kitapçık metinlerinde geçen "teklif" kelimesi yanlış işaretlemeye yol açıyordu.)
     if (pdfText) {
       const upTeklif = String(pdfText).toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
-      const hasTeklifWord = /TEKLIF/.test(upTeklif);
-      const hasPoliceNoLabel = /POLICE\s*(NO|NUMARASI)/.test(upTeklif);
+      const titleNorm = foldTr(`${extractedData.description || ''} ${extractedData.police_zeyil_adi || ''}`);
+      const hasTeklifHeading = /TEKLIF\s*(FORMU|NO|NUMARASI|BELGESI|SARTLARI)/.test(upTeklif) || titleNorm.includes('teklif');
+      const hasPoliceNoLabel = /POLICE\s*(NO|NUMARASI)/.test(upTeklif) || /POLICY\s*(NO|NUMBER)/.test(upTeklif);
       const hasZeyilWord = /ZEYIL|ZEYLNAME|EK\s*BELGE/.test(upTeklif);
-      if (hasTeklifWord && !hasPoliceNoLabel && !hasZeyilWord) {
+      const hasPoliceNoValue = !isEmptyVal(extractedData.police_no) || !isEmptyVal(extractedData.dask_police_no);
+      if (hasTeklifHeading && !hasPoliceNoLabel && !hasPoliceNoValue && !hasZeyilWord) {
         extractedData._is_teklif = true;
       } else if (extractedData._is_teklif) {
         delete extractedData._is_teklif;

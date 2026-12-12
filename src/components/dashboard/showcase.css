@@ -27,17 +27,16 @@
 
 /* Wrap */
 .dash-showcase .sv-wrap {
-  padding: 0 64px;
-  margin-top: -46px;
+  padding: 16px 28px 48px;
   position: relative;
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 /* Başlık + filtreler */
-.dash-showcase .sv-top { display: flex; justify-content: flex-end; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.dash-showcase .sv-top { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dash-showcase h1 { font-size: 30px; font-weight: 700; line-height: 1.2; margin: 0; }
 .dash-showcase .sv-sub { font-size: 14px; color: #6b7a94; margin-top: 4px; }
 .dash-showcase .sv-fl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -88,41 +87,100 @@
 /* Kartlar */
 .dash-showcase .sv-card {
   background: #fff;
-  border-radius: 18px;
-  box-shadow: 0 4px 16px rgba(43, 58, 85, .05);
-  padding: 20px 22px;
+  border-radius: 14px;
+  border: 1px solid #f2e4de;
+  box-shadow: 0 2px 10px rgba(43, 58, 85, .04);
+  padding: 14px 18px;
 }
-.dash-showcase h2 { font-size: 17px; font-weight: 700; line-height: 1.25; margin: 0; }
-.dash-showcase h3 { font-size: 15px; font-weight: 700; line-height: 1.25; margin: 0; }
-.dash-showcase .sv-lbl { font-size: 12px; font-weight: 500; color: #6b7a94; }
+.dash-showcase h2 { font-size: 15px; font-weight: 700; line-height: 1.25; margin: 0; }
+.dash-showcase h3 { font-size: 14px; font-weight: 700; line-height: 1.25; margin: 0; }
+.dash-showcase .sv-lbl { font-size: 11.5px; font-weight: 500; color: #6b7a94; }
 .dash-showcase .sv-num { font-weight: 800; font-variant-numeric: tabular-nums; }
 
-.dash-showcase .sv-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
-.dash-showcase .sv-row2 h2 { font-size: 20px; }
-/* Günlük üretim kutuları */
-.dash-showcase .sv-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+/* Tek şerit kompakt KPI bandı */
+.dash-showcase .sv-kpi-strip {
+  background: #fff;
+  border-radius: 14px;
+  border: 1px solid #f2e4de;
+  box-shadow: 0 2px 10px rgba(43, 58, 85, .04);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  overflow: hidden;
+}
+.dash-showcase .sv-kpi-strip.sv-kpi-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.dash-showcase .sv-kpi-cell {
+  padding: 12px 16px;
+  border-right: 1px solid #f3e6e0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  transition: background .15s;
+}
+.dash-showcase .sv-kpi-cell:last-child { border-right: none; }
+.dash-showcase .sv-kpi-cell[style*="pointer"]:hover { background: #FFF8F5; }
+.dash-showcase .sv-kpi-cell .sv-num { font-size: 19px; line-height: 1.2; color: #2B3A55; }
+.dash-showcase .sv-kpi-sub { font-size: 10.5px; color: #7e8ca4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Kompakt Günlük Üretim */
+.dash-showcase .sv-daily { padding: 12px 18px; }
+.dash-showcase .sv-daily-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dash-showcase .sv-daily-metrics {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: #FFF6F2;
+  border: 1px solid #f3d9cf;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.dash-showcase .sv-daily-metrics:hover { background: #FFEFE8; border-color: #f0bfb0; }
+.dash-showcase .sv-daily-stat { display: inline-flex; align-items: center; gap: 6px; }
+.dash-showcase .sv-daily-stat .sv-num { font-size: 16px; color: #2B3A55; }
+.dash-showcase .sv-daily-sep { width: 1px; height: 18px; background: #e8cfc5; }
+
+.dash-showcase .sv-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.dash-showcase .sv-row2 h2 { font-size: 15px; }
+
+/* Yardımcı kutu stilleri (diğer kartlar için) */
 .dash-showcase .sv-box {
   background: #FAFBFC;
-  border-radius: 12px;
-  padding: 12px 14px;
+  border-radius: 10px;
+  padding: 10px 12px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
-.dash-showcase .sv-box .sv-num { font-size: 24px; margin-top: 4px; color: #2B3A55; white-space: nowrap; }
-.dash-showcase .sv-ic {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: #FFF1EA;
+.dash-showcase .sv-box .sv-num { font-size: 20px; margin-top: 2px; color: #2B3A55; white-space: nowrap; }
+.dash-showcase .sv-chipbar {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #f2e2dc;
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex: none;
+  gap: 6px;
+  flex-wrap: wrap;
 }
-.dash-showcase .sv-chipbar { margin-top: 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.dash-showcase .sv-chip { padding: 4px 10px; border-radius: 999px; background: #F4F6F9; font-size: 11px; font-weight: 500; color: #4A5875; }
+.dash-showcase .sv-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #F4F6F9;
+  font-size: 11px;
+  font-weight: 500;
+  color: #4A5875;
+}
+.dash-showcase .sv-chip b { font-weight: 700; color: #2B3A55; }
 
 /* Yeni eklenen poliçeler şeridi */
 .dash-showcase .sv-strip { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 8px; margin-top: 10px; }
@@ -263,25 +321,26 @@
 
 /* Duyarlı */
 @media (max-width: 1279px) {
-  .dash-showcase .sv-wrap { padding: 0 32px; margin-top: -34px; }
-  .dash-showcase .sv-kp { grid-template-columns: repeat(3, 1fr); }
-  .dash-showcase .sv-g4 { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .dash-showcase .sv-wrap { padding: 14px 20px 40px; }
+  .dash-showcase .sv-kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dash-showcase .sv-kpi-strip .sv-kpi-cell { border-bottom: 1px solid #f3e6e0; }
+  .dash-showcase .sv-kpi-strip.sv-kpi-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 1023px) {
-  .dash-showcase .sv-row2 { grid-template-columns: 1fr; gap: 14px; }
-  .dash-showcase .sv-an { grid-template-columns: 1fr; gap: 14px; }
+  .dash-showcase .sv-row2 { grid-template-columns: 1fr; gap: 12px; }
+  .dash-showcase .sv-an { grid-template-columns: 1fr; gap: 12px; }
 }
 
 @media (max-width: 767px) {
-  .dash-showcase .sv-hero { height: 96px; }
-  .dash-showcase .sv-wrap { padding: 0 14px; margin-top: -32px; gap: 14px; }
-  .dash-showcase h1 { font-size: 20px; }
-  .dash-showcase h2 { font-size: 15px; }
-  .dash-showcase .sv-card { padding: 16px; border-radius: 14px; }
-  .dash-showcase .sv-mini { padding: 14px; border-radius: 14px; }
-  .dash-showcase .sv-kp { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-  .dash-showcase .sv-kp .sv-mini .sv-num { font-size: 19px; }
+  .dash-showcase .sv-wrap { padding: 12px 12px 40px; gap: 10px; }
+  .dash-showcase h1 { font-size: 18px; }
+  .dash-showcase h2 { font-size: 14px; }
+  .dash-showcase .sv-card { padding: 12px 14px; border-radius: 12px; }
+  .dash-showcase .sv-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-showcase .sv-kpi-cell { padding: 10px 12px; }
+  .dash-showcase .sv-kpi-cell .sv-num { font-size: 17px; }
+  .dash-showcase .sv-daily-metrics { width: 100%; justify-content: space-between; }
   .dash-showcase .sv-g4 { grid-template-columns: 1fr; }
   .dash-showcase .sv-pc { flex: 0 0 280px; padding: 16px; }
   .dash-showcase .sv-pc .sv-fn { min-height: 0; }

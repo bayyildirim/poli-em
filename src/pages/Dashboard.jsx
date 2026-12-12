@@ -660,9 +660,6 @@ export default function Dashboard() {
   return (
     <PullToRefresh onRefresh={handlePullRefresh}>
     <div className="dash-showcase">
-      <div className="sv-hero">
-        <img src="https://media.base44.com/images/public/69c2ce2cf8e636f77b0b3d3d/8df54522209b7ef2d6fcd549554361ce_generated_5727883d.jpg" alt="" />
-      </div>
       <div className="sv-wrap">
       <DashboardHeroControls
         hideNumbers={hideNumbers}
@@ -1165,10 +1162,7 @@ export default function Dashboard() {
       {/* Şube Detay Tablosu */}
       {showTotals && (
       <div className="sv-card sv-a sv-d7">
-        <div className="sv-illu">
-          <h2>Şube Detay Tablosu</h2>
-          <img src="https://media.base44.com/images/public/69c2ce2cf8e636f77b0b3d3d/ac6469d0657f83906abb3195b3f3608c_generated_5f31985a.jpg" alt="" />
-        </div>
+        <h2>Şube Detay Tablosu</h2>
         <div style={{ overflowX: 'auto' }}>
           <table className="sv-tbl">
             <thead>

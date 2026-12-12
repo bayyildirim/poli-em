@@ -67,53 +67,41 @@ export default function DailyProductionCard({ records, getPrimTRY, formatPrim, m
   const dailyUrl = `/policies?datePreset=today&startDate=${todayStr}&endDate=${todayStr}&dateField=tanzim`;
 
   return (
-    <div className="sv-card sv-a sv-d3">
-      <h2>Günlük Üretim</h2>
+    <div className="sv-card sv-daily sv-a sv-d2">
+      <div className="sv-daily-head">
+        <h2>Günlük Üretim</h2>
+        {loading ? (
+          <Loader2 className="h-4 w-4 animate-spin" style={{ color: '#FF7A59' }} />
+        ) : (
+          <div className="sv-daily-metrics" onClick={() => navigate(dailyUrl)} role="button" tabIndex={0}>
+            <div className="sv-daily-stat">
+              <FileText className="h-3.5 w-3.5" style={{ color: '#FF7A59' }} />
+              <span className="sv-lbl">Poliçe</span>
+              <span className="sv-num">{mask(stats.total.toLocaleString('tr-TR'))}</span>
+            </div>
+            <span className="sv-daily-sep" />
+            <div className="sv-daily-stat">
+              <TrendingUp className="h-3.5 w-3.5" style={{ color: '#FF7A59' }} />
+              <span className="sv-lbl">Prim</span>
+              <span className="sv-num">{mask(formatPrim(stats.prim))}</span>
+            </div>
+          </div>
+        )}
+      </div>
 
-      {loading ? (
-        <div className="sv-boxes">
-          <div className="sv-box" style={{ alignItems: 'center', justifyContent: 'center', minHeight: 110 }}>
-            <Loader2 className="h-6 w-6 animate-spin" style={{ color: '#FF7A59' }} />
-          </div>
-          <div className="sv-box" style={{ alignItems: 'center', justifyContent: 'center', minHeight: 110 }}>
-            <Loader2 className="h-6 w-6 animate-spin" style={{ color: '#FF7A59' }} />
-          </div>
+      {!loading && stats.types.length > 0 && (
+        <div className="sv-chipbar">
+          <span className="sv-lbl">Branş:</span>
+          {stats.types.map(t => (
+            <span
+              key={t.name}
+              className="sv-chip"
+              title={`Poliçe: ${t.police.count} • Zeyil: ${t.zeyil.count} • İptal: ${t.iptal.count}`}
+            >
+              {t.name} · <b>{mask(formatPrim(t.prim))}</b>
+            </span>
+          ))}
         </div>
-      ) : (
-        <>
-          <div className="sv-boxes">
-            <div className="sv-box" style={{ cursor: 'pointer' }} onClick={() => navigate(dailyUrl)}>
-              <div>
-                <div className="sv-lbl">Toplam Poliçe</div>
-                <div className="sv-num">{mask(stats.total.toLocaleString('tr-TR'))}</div>
-              </div>
-              <div className="sv-ic"><FileText className="h-[18px] w-[18px]" style={{ color: '#FF7A59' }} /></div>
-            </div>
-
-            <div className="sv-box" style={{ cursor: 'pointer' }} onClick={() => navigate(dailyUrl)}>
-              <div>
-                <div className="sv-lbl">Toplam Prim</div>
-                <div className="sv-num">{mask(formatPrim(stats.prim))}</div>
-              </div>
-              <div className="sv-ic"><TrendingUp className="h-[18px] w-[18px]" style={{ color: '#FF7A59' }} /></div>
-            </div>
-          </div>
-
-          {stats.types.length > 0 && (
-            <div className="sv-chipbar">
-              <span className="sv-lbl">Branş Bazlı</span>
-              {stats.types.map(t => (
-                <span
-                  key={t.name}
-                  className="sv-chip"
-                  title={`Poliçe: ${t.police.count} • Zeyil: ${t.zeyil.count} • İptal: ${t.iptal.count}`}
-                >
-                  {t.name} · {mask(formatPrim(t.prim))}
-                </span>
-              ))}
-            </div>
-          )}
-        </>
       )}
     </div>
   );

@@ -69,29 +69,19 @@ export default function ProductionSummaryCards({ records, getPrimTRY, formatPrim
     { label: 'Yıllık Üretim — Toplam Prim', value: mask(formatPrim(stats.yearly.prim)), period: 'yearly' },
   ];
 
-  if (loading) {
-    return (
-      <div className="sv-g4">
-        {cards.map(card => (
-          <div key={card.label} className="sv-mini" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 96 }}>
-            <Loader2 className="h-5 w-5 animate-spin" style={{ color: '#FF7A59' }} />
-          </div>
-        ))}
-      </div>
-    );
-  }
-
   return (
-    <div className="sv-g4 sv-a sv-d6">
+    <div className="sv-kpi-strip sv-kpi-4 sv-a sv-d6">
       {cards.map(card => (
         <div
           key={card.label}
-          className="sv-mini"
+          className="sv-kpi-cell"
           style={{ cursor: 'pointer' }}
-          onClick={() => navigate(`/policies${getDateParams(card.period)}`)}
+          onClick={() => !loading && navigate(`/policies${getDateParams(card.period)}`)}
         >
           <div className="sv-lbl">{card.label}</div>
-          <div className="sv-num">{card.value}</div>
+          <div className="sv-num">
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" style={{ color: '#FF7A59' }} /> : card.value}
+          </div>
         </div>
       ))}
     </div>

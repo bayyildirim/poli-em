@@ -304,3 +304,85 @@
     @apply border-r-0;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────
+   Uygulama geneli tasarım dili (yalnızca açık tema)
+   Krem zemin · lacivert metin · mercan vurgu · yumuşak krem kenarlık
+   ───────────────────────────────────────────────────────────── */
+@layer components {
+  :root:not(.dark) main {
+    background-color: #FFF6F2;
+  }
+  :root:not(.dark) main h1 {
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  /* Sabit gri metinler → lacivert / soluk lacivert */
+  :root:not(.dark) .text-slate-900,
+  :root:not(.dark) .text-slate-800,
+  :root:not(.dark) .text-slate-700,
+  :root:not(.dark) .text-gray-900,
+  :root:not(.dark) .text-gray-800,
+  :root:not(.dark) .text-gray-700 {
+    color: #2B3A55 !important;
+  }
+  :root:not(.dark) .text-slate-600,
+  :root:not(.dark) .text-slate-500,
+  :root:not(.dark) .text-slate-400,
+  :root:not(.dark) .text-gray-600,
+  :root:not(.dark) .text-gray-500,
+  :root:not(.dark) .text-gray-400 {
+    color: #6b7a94 !important;
+  }
+
+  /* Sabit gri zeminler → krem tonlar */
+  :root:not(.dark) .bg-slate-50,
+  :root:not(.dark) .bg-slate-100,
+  :root:not(.dark) .bg-gray-50,
+  :root:not(.dark) .bg-gray-100 {
+    background-color: #FFF6F2 !important;
+  }
+
+  /* Sabit gri kenarlıklar → yumuşak krem */
+  :root:not(.dark) .border-slate-100,
+  :root:not(.dark) .border-slate-200,
+  :root:not(.dark) .border-slate-300,
+  :root:not(.dark) .border-slate-400,
+  :root:not(.dark) .border-gray-200,
+  :root:not(.dark) .border-gray-300 {
+    border-color: #f2e4de !important;
+  }
+  :root:not(.dark) .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+  :root:not(.dark) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #f3d9cf !important;
+    border-style: dashed;
+  }
+
+  /* Tablo başlıkları */
+  :root:not(.dark) table > thead {
+    background-color: #FFF6F2 !important;
+  }
+
+  /* Filtre ve form kontrolleri — pill */
+  @media (min-width: 768px) {
+    :root:not(.dark) button[role="combobox"] {
+      height: 34px;
+      border-radius: 999px;
+      border-color: #f3d9cf;
+      background-color: #fff;
+      font-size: 12px;
+      font-weight: 500;
+    }
+  }
+  :root:not(.dark) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  :root:not(.dark) textarea {
+    border-color: #f3d9cf;
+    background-color: #fff;
+  }
+
+  /* Diyaloglar */
+  :root:not(.dark) [role="dialog"] {
+    border-radius: 14px;
+  }
+}

@@ -577,6 +577,8 @@ export default function CommissionReconciliation() {
                 bankTransactions={bankTransactions}
                 allFiles={allFiles}
                 offsetByName={offsetByName}
+                weeklyCompanies={weeklyByName}
+                periods={periods}
                 formatTL={formatTL}
               />
             </>

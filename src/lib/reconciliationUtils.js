@@ -102,6 +102,15 @@ export const isInWeeklyPaymentWindow = (transactionDate, period) => {
   return d >= `${period}-01` && d <= firstTuesdayOfNextMonth(period);
 };
 
+// Haftalık ödeyenlerde bir banka hareketinin ait olduğu komisyon dönemi (ödeme penceresine göre).
+// Verilen dönem listesinde pencereye giren ilk (en eski) dönemi döner.
+export const weeklyCommissionPeriodForDate = (transactionDate, periods = []) => {
+  const d = String(transactionDate || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+  const matches = (periods || []).filter(p => isInWeeklyPaymentWindow(d, p)).sort();
+  return matches.length > 0 ? matches[0] : null;
+};
+
 // Komisyon dönemi + ay farkı → banka tahsilat dönemi
 export const bankPeriodForOffset = (commissionPeriod, offset) => shiftPeriod(commissionPeriod, Number(offset) || 0);
 

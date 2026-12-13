@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { ExternalLink, FileSpreadsheet, Landmark, Loader2, Receipt } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { bankPeriodForOffset, commissionPeriodForOffset, paymentOffsetMonths, periodLabel, toAmount } from '@/lib/reconciliationUtils';
+import { bankPeriodForOffset, commissionPeriodForOffset, foldTr, paymentOffsetMonths, periodLabel, toAmount, weeklyCommissionPeriodForDate } from '@/lib/reconciliationUtils';
 import { toast } from 'sonner';
 
 const TYPE_TITLES = {
@@ -24,6 +24,8 @@ export default function ReconciliationDetailDialog({
   bankTransactions = [],
   allFiles = [],
   offsetByName = {},
+  weeklyCompanies = new Set(),
+  periods = [],
   formatTL,
 }) {
   const [openingUri, setOpeningUri] = useState(null);
@@ -66,6 +68,9 @@ export default function ReconciliationDetailDialog({
       .filter(t => t.amount > 0 && t.matched && t.company_name && matchName(t.company_name))
       .sort((a, b) => String(b.transaction_date || b.period || '').localeCompare(String(a.transaction_date || a.period || '')));
 
+    // Haftalık ödeyen şirket (örn. Allianz): ödemeler haftalık, komisyon listesi aylık
+    const isWeekly = Boolean(companyName) && weeklyCompanies.has(foldTr(companyName));
+
     const relatedFiles = allFiles.filter(f => f.status !== 'failed' && matchName(f.company_name));
     const fileMap = new Map();
     allFiles.forEach(f => {
@@ -93,10 +98,26 @@ export default function ReconciliationDetailDialog({
     belgeRecords.forEach(r => { ensureMonth(r.period).belge += toAmount(r.amount); });
     extraRecords.forEach(r => { ensureMonth(r.period).extra += toAmount(r.amount); });
     programRecords.forEach(r => { ensureMonth(r.period).program += toAmount(r.amount); });
+    const bankCommissionPeriodById = {};
     bankaRecords.forEach(t => {
-      const offset = paymentOffsetMonths(t.company_name, offsetByName);
-      ensureMonth(commissionPeriodForOffset(t.period, offset)).banka += toAmount(t.amount);
+      const period = isWeekly
+        ? (weeklyCommissionPeriodForDate(t.transaction_date, periods)
+          || commissionPeriodForOffset(t.period, paymentOffsetMonths(t.company_name, offsetByName)))
+        : commissionPeriodForOffset(t.period, paymentOffsetMonths(t.company_name, offsetByName));
+      bankCommissionPeriodById[t.id] = period;
+      ensureMonth(period).banka += toAmount(t.amount);
     });
+
+    // Haftalık ödeme dökümü: her ödeme günü (Salı) ve toplamı
+    const weeklyMap = new Map();
+    bankaRecords.forEach(t => {
+      const key = String(t.transaction_date || t.period || '').slice(0, 10);
+      if (!weeklyMap.has(key)) weeklyMap.set(key, { date: key, total: 0, count: 0 });
+      const g = weeklyMap.get(key);
+      g.total += toAmount(t.amount);
+      g.count += 1;
+    });
+    const weeklyGroups = [...weeklyMap.values()].sort((a, b) => b.date.localeCompare(a.date));
 
     const monthlyBreakdown = [...monthMap.values()].sort((a, b) => b.period.localeCompare(a.period));
 
@@ -116,6 +137,9 @@ export default function ReconciliationDetailDialog({
       relatedFiles,
       fileMap,
       monthlyBreakdown,
+      bankCommissionPeriodById,
+      weeklyGroups,
+      isWeekly,
       totalBelge,
       totalExtra,
       totalProgram,
@@ -124,7 +148,7 @@ export default function ReconciliationDetailDialog({
       showProgram,
       showBanka,
     };
-  }, [selection, commissionRecords, extraCommissionRecords, bankTransactions, allFiles, offsetByName]);
+  }, [selection, commissionRecords, extraCommissionRecords, bankTransactions, allFiles, offsetByName, weeklyCompanies, periods]);
 
   if (!selection || !data) return null;
 
@@ -194,6 +218,7 @@ export default function ReconciliationDetailDialog({
                       {data.showBanka && (
                         <th className="text-left px-2.5 py-1.5">
                           {(() => {
+                            if (data.isWeekly) return 'Tahsilat Dönemi (Haftalık)';
                             const o = paymentOffsetMonths(selection.companyName, offsetByName);
                             return o === 0 ? 'Tahsilat Ayı (Aynı Ay)' : `Tahsilat Ayı (+${o} Ay)`;
                           })()}
@@ -215,7 +240,9 @@ export default function ReconciliationDetailDialog({
                           <td className="px-2.5 py-1.5 font-semibold">{periodLabel(m.period)}</td>
                           {data.showBanka && (
                             <td className="px-2.5 py-1.5 text-muted-foreground">
-                              {periodLabel(bankPeriodForOffset(m.period, paymentOffsetMonths(selection.companyName, offsetByName)))}
+                              {data.isWeekly
+                                ? `${periodLabel(m.period)} (haftalık)`
+                                : periodLabel(bankPeriodForOffset(m.period, paymentOffsetMonths(selection.companyName, offsetByName)))}
                             </td>
                           )}
                           {data.showBelge && <td className="px-2.5 py-1.5 text-right tabular-nums">{formatTL(m.belge)}</td>}
@@ -377,6 +404,23 @@ export default function ReconciliationDetailDialog({
                 <Landmark className="w-3.5 h-3.5" />
                 Banka Tahsilat Hareketleri ({data.bankaRecords.length})
               </h4>
+              {data.isWeekly && (
+                <div className="rounded-md border border-amber-500/40 bg-amber-500/5 px-2.5 py-2 text-[11px] text-muted-foreground leading-relaxed">
+                  Bu şirket haftalık ödüyor (cumartesi dahil üretim sonraki Salı). Program komisyon listesi aylık toplam olduğu için haftalık üretimle birebir eşleşmez; haftalık yatan ödemelerin toplamı aylık program/belge komisyonuyla karşılaştırılır.
+                </div>
+              )}
+              {data.isWeekly && data.weeklyGroups.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {data.weeklyGroups.map(g => (
+                    <div key={g.date} className="rounded-md border border-emerald-500/30 bg-emerald-500/5 px-2 py-1 text-[11px]">
+                      <span className="font-semibold">{g.date.slice(8, 10)}.{g.date.slice(5, 7)}</span>
+                      <span className="mx-1 text-muted-foreground">·</span>
+                      <span className="font-bold tabular-nums text-emerald-700">{formatTL(g.total)}</span>
+                      <span className="ml-1 text-muted-foreground">({g.count})</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {data.bankaRecords.length === 0 ? (
                 <p className="text-xs text-muted-foreground py-3 text-center border rounded-md bg-muted/20">
                   Bu seçim için banka tahsilat hareketi bulunamadı.
@@ -398,7 +442,7 @@ export default function ReconciliationDetailDialog({
                       {data.bankaRecords.map(t => (
                         <tr key={t.id} className="hover:bg-muted/30">
                           <td className="px-2 py-1.5 whitespace-nowrap font-medium">{t.transaction_date || '-'}</td>
-                          <td className="px-2 py-1.5 whitespace-nowrap">{periodLabel(commissionPeriodForOffset(t.period, paymentOffsetMonths(t.company_name, offsetByName)))}</td>
+                          <td className="px-2 py-1.5 whitespace-nowrap">{periodLabel(data.bankCommissionPeriodById[t.id] || t.period)}</td>
                           {!selection.companyName && <td className="px-2 py-1.5 font-semibold">{t.company_name}</td>}
                           <td className="px-2 py-1.5">{t.description || '-'}</td>
                           <td className="px-2 py-1.5 text-muted-foreground truncate max-w-[160px]" title={t.file_name}>{t.file_name || '-'}</td>

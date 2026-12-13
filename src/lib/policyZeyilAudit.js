@@ -9,7 +9,11 @@ export function findSuspiciousZeyilRecords(records = []) {
     const selected = normalizeAuditText(extracted.police_zeyil_adi || '');
     const description = normalizeAuditText(extracted.description || '');
 
-    return selected === 'police' && description.includes('zeyil');
+    // Sadece belge başlığı zeyil olanları işaretle: açıklama "…ZEYİLNAMESİ" / "…ZEYİL" olarak bitmeli.
+    // Böylece metin içinde geçen standart "zeyilname ile ek prim talep etme hakkı" cümlesi yanlış alarm üretmez.
+    const looksLikeZeyilTitle = /zeyilnamesi$/.test(description) || /zeyil$/.test(description);
+
+    return selected === 'police' && looksLikeZeyilTitle;
   }).map((record) => ({
     id: record.id,
     file_name: record?.data?.file_name || record?.file_name || '-',

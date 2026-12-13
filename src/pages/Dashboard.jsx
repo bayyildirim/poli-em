@@ -15,6 +15,7 @@ import DashboardHeroControls from '@/components/dashboard/DashboardHeroControls'
 import DashboardHeroStats from '@/components/dashboard/DashboardHeroStats';
 import WatcherStatusCard from '@/components/dashboard/WatcherStatusCard';
 import BilgilendirmeMetniAlert from '@/components/dashboard/BilgilendirmeMetniAlert';
+import BranchDetailTableCard from '@/components/dashboard/BranchDetailTableCard';
 import TeklifBelgesiAlert from '@/components/dashboard/TeklifBelgesiAlert';
 import OrphanRecordsAlert from '@/components/dashboard/OrphanRecordsAlert';
 import BranchRankBars from '@/components/dashboard/BranchRankBars';
@@ -1234,53 +1235,13 @@ export default function Dashboard() {
 
       {/* Şube Detay Tablosu */}
       {showTotals && (
-      <div className="sv-card sv-a sv-d7">
-        <h2>Şube Detay Tablosu</h2>
-        <div style={{ overflowX: 'auto' }}>
-          <table className="sv-tbl">
-            <thead>
-              <tr>
-                <th>Şube</th>
-                <th>Top.</th>
-                <th>Ok</th>
-                <th>Bek.</th>
-                <th>Hata</th>
-                <th>Mük.</th>
-                <th>Brüt Prim</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan={7} style={{ textAlign: 'center', padding: '32px 0' }}><Loader2 className="h-6 w-6 animate-spin" style={{ color: '#FF7A59', margin: '0 auto' }} /></td></tr>
-              ) : branchTableStats.map(branch => (
-                <tr key={branch.id}>
-                  <td>{branch.name}</td>
-                  <td>{mask(branch.total.toLocaleString('tr-TR'))}</td>
-                  <td>{mask(branch.completed.toLocaleString('tr-TR'))}</td>
-                  <td>{mask(branch.pending.toLocaleString('tr-TR'))}</td>
-                  <td>{mask(branch.failed.toLocaleString('tr-TR'))}</td>
-                  <td>{mask(branch.duplicate.toLocaleString('tr-TR'))}</td>
-                  <td>{mask(formatPrim(branch.prim))}</td>
-                </tr>
-              ))}
-              <tr>
-                <td style={{ color: '#FF7A59' }}>Toplam</td>
-                <td>{mask(allStatusTotals.total.toLocaleString('tr-TR'))}</td>
-                <td>{mask(allStatusTotals.completed.toLocaleString('tr-TR'))}</td>
-                <td>{mask(allStatusTotals.pending.toLocaleString('tr-TR'))}</td>
-                <td>{mask(allStatusTotals.failed.toLocaleString('tr-TR'))}</td>
-                <td>{mask(allStatusTotals.duplicate.toLocaleString('tr-TR'))}</td>
-                <td>{mask(formatPrim(branchTableStats.reduce((s, b) => s + b.prim, 0)))}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        {!loading && branchTableStats.length > 0 && (
-          <div style={{ marginTop: 20 }}>
-            <BranchRankBars items={branchTableStats} mask={mask} formatPrim={formatPrim} showRank />
-          </div>
-        )}
-      </div>
+        <BranchDetailTableCard
+          loading={loading}
+          branchTableStats={branchTableStats}
+          allStatusTotals={allStatusTotals}
+          mask={mask}
+          formatPrim={formatPrim}
+        />
       )}
 
       {/* Poliçe Detay Modal */}

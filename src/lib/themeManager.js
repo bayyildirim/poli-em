@@ -164,6 +164,41 @@ export const THEME_PRESETS = {
     },
   },
 
+  // ——— Varsayılan: dashboard tasarım dili ———
+  coral: {
+    label: 'Mercan Krem (Varsayılan)',
+    light: true,
+    swatch: '#FF7A59',
+    vars: {
+      '--background': '18 100% 97%',
+      '--foreground': '219 33% 25%',
+      '--card': '0 0% 100%',
+      '--card-foreground': '219 33% 25%',
+      '--popover': '0 0% 100%',
+      '--popover-foreground': '219 33% 25%',
+      '--primary': '12 100% 67%',
+      '--primary-foreground': '0 0% 100%',
+      '--secondary': '18 100% 95%',
+      '--secondary-foreground': '219 33% 25%',
+      '--muted': '18 70% 95%',
+      '--muted-foreground': '218 16% 50%',
+      '--accent': '17 100% 94%',
+      '--accent-foreground': '13 69% 48%',
+      '--border': '18 43% 91%',
+      '--input': '17 60% 88%',
+      '--ring': '12 100% 67%',
+      '--sidebar-background': '0 0% 100%',
+      '--sidebar-foreground': '219 22% 40%',
+      '--sidebar-primary': '12 100% 67%',
+      '--sidebar-primary-foreground': '0 0% 100%',
+      '--sidebar-accent': '17 100% 95%',
+      '--sidebar-accent-foreground': '13 69% 45%',
+      '--sidebar-border': '18 43% 91%',
+      '--sidebar-ring': '12 100% 67%',
+    },
+    body: { color: '#FFF6F2', glow1: 'transparent', glow2: 'transparent', glow3: 'transparent', cardBg: '#ffffff' },
+  },
+
   // ——— Açık (Light) temalar ———
   lightBlue: {
     label: 'Açık Mavi',
@@ -530,14 +565,16 @@ export const THEME_PRESETS = {
   },
 };
 
-const THEME_KEY = 'app_theme_preset';
+const THEME_KEY = 'app_theme_preset_v2';
+const DEFAULT_THEME = 'coral';
 let styleEl = null;
 
 // Seçilen temayı DOM'a (CSS değişkenleri + body/cam stilleri) anlık uygular.
 export function applyTheme(presetKey) {
-  const preset = THEME_PRESETS[presetKey] || THEME_PRESETS.purple;
+  const preset = THEME_PRESETS[presetKey] || THEME_PRESETS[DEFAULT_THEME];
   const root = document.documentElement;
   const b = preset.body;
+  root.classList.toggle('theme-coral', preset === THEME_PRESETS.coral);
 
   Object.entries(preset.vars).forEach(([k, v]) => root.style.setProperty(k, v));
 
@@ -563,7 +600,7 @@ export function applyTheme(presetKey) {
       /* Kart yüzeyi saf beyaz değil — temanın primary rengiyle hafif tonlanır ki
          arka planla uyumlu, hafif renkli dursun. */
       :root:not(.dark) .bg-card {
-        background-color: color-mix(in srgb, hsl(${primary}) 7%, #ffffff) !important;
+        background-color: ${b.cardBg || `color-mix(in srgb, hsl(${primary}) 7%, #ffffff)`} !important;
       }
       /* Açık temada koyu-tema için yazılmış soluk gri yazıları okunur koyu tonlara çevir.
          Sidebar koyu kaldığı için onun içindeki yazılara dokunma. */
@@ -625,9 +662,7 @@ export function applyTheme(presetKey) {
 // Açılışta kayıtlı temayı yükle (önce localStorage, sonra DB).
 export async function loadSavedTheme() {
   const local = localStorage.getItem(THEME_KEY);
-  if (local && THEME_PRESETS[local]) {
-    applyTheme(local);
-  }
+  applyTheme(local && THEME_PRESETS[local] ? local : DEFAULT_THEME);
   try {
     const rows = await base44.entities.AppSettings.filter({ key: THEME_KEY });
     const saved = rows?.[0]?.value;
@@ -637,7 +672,7 @@ export async function loadSavedTheme() {
       return saved;
     }
   } catch (_) {}
-  return local && THEME_PRESETS[local] ? local : 'purple';
+  return local && THEME_PRESETS[local] ? local : DEFAULT_THEME;
 }
 
 // Temayı hem DB'ye hem localStorage'a kaydet ve anında uygula.
@@ -655,5 +690,5 @@ export async function saveTheme(presetKey) {
 }
 
 export function getCurrentTheme() {
-  return localStorage.getItem(THEME_KEY) || 'purple';
+  return localStorage.getItem(THEME_KEY) || DEFAULT_THEME;
 }

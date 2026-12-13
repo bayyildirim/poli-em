@@ -6,40 +6,41 @@
 @tailwind utilities;
 
 @layer base {
+  /* Varsayılan tema: "Mercan Krem" — dashboard tasarım dili */
   :root {
-    --background: 215 28% 95%;
-    --foreground: 222 33% 20%;
-    --card: 152 30% 94%;
-    --card-foreground: 222 33% 20%;
-    --popover: 215 30% 99%;
-    --popover-foreground: 222 33% 20%;
-    --primary: 217 91% 55%;
+    --background: 18 100% 97%;
+    --foreground: 219 33% 25%;
+    --card: 0 0% 100%;
+    --card-foreground: 219 33% 25%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 219 33% 25%;
+    --primary: 12 100% 67%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 215 25% 92%;
-    --secondary-foreground: 222 33% 22%;
-    --muted: 215 25% 92%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 217 90% 95%;
-    --accent-foreground: 217 80% 38%;
-    --destructive: 0 84% 60%;
+    --secondary: 18 100% 95%;
+    --secondary-foreground: 219 33% 25%;
+    --muted: 18 70% 95%;
+    --muted-foreground: 218 16% 50%;
+    --accent: 17 100% 94%;
+    --accent-foreground: 13 69% 48%;
+    --destructive: 0 72% 58%;
     --destructive-foreground: 0 0% 98%;
-    --border: 215 20% 86%;
-    --input: 215 20% 86%;
-    --ring: 217 91% 55%;
-    --radius: 0.75rem;
-    --success: 142 71% 45%;
+    --border: 18 43% 91%;
+    --input: 17 60% 88%;
+    --ring: 12 100% 67%;
+    --radius: 0.875rem;
+    --success: 152 55% 42%;
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
-    --sidebar-background: 222 33% 17%;
-    --sidebar-foreground: 215 20% 82%;
-    --sidebar-primary: 217 91% 60%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 219 22% 40%;
+    --sidebar-primary: 12 100% 67%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222 28% 24%;
-    --sidebar-accent-foreground: 215 20% 92%;
-    --sidebar-border: 222 28% 24%;
-    --sidebar-ring: 217 91% 60%;
-    --font-inter: 'Inter', sans-serif;
+    --sidebar-accent: 17 100% 95%;
+    --sidebar-accent-foreground: 13 69% 45%;
+    --sidebar-border: 18 43% 91%;
+    --sidebar-ring: 12 100% 67%;
+    --font-inter: 'Nunito', 'Inter', system-ui, sans-serif;
   }
 
   .dark {
@@ -88,7 +89,7 @@
 @layer components {
   /* Theme gradient used for accent bars & dividers across the whole app */
   :root {
-    --theme-gradient: linear-gradient(90deg, hsl(152 71% 45%), hsl(217 91% 55%));
+    --theme-gradient: linear-gradient(90deg, #FF7A59, #FFB08F);
   }
   .dark {
     --theme-gradient: linear-gradient(90deg, hsl(270 91% 65%), hsl(330 80% 60%));
@@ -99,15 +100,17 @@
     background: var(--theme-gradient) !important;
   }
 
-  /* Gradient top accent bar on every Card */
+  /* Kartlar: 14px köşe, ince kenarlık, yumuşak gölge */
   .app-card {
     position: relative;
-    border: 2px solid hsl(var(--primary) / 0.45);
+    border: 1px solid hsl(var(--border));
+    border-radius: 14px;
+    box-shadow: 0 2px 10px rgba(43, 58, 85, .04);
   }
   .dark .app-card {
     border-color: rgba(168, 85, 247, 0.22);
   }
-  .app-card::before {
+  .dark .app-card::before {
     content: "";
     position: absolute;
     top: 0;
@@ -120,27 +123,86 @@
     z-index: 1;
   }
 
-  /* Tablo dış çerçevesi belirgin olsun */
-  table {
-    border: 3px solid hsl(var(--primary) / 0.6) !important;
+  /* Tablolar: yumuşak başlık, ince noktalı satır ayırıcıları, hafif sütun çizgileri */
+  :where(table:not([role="grid"])) {
+    border: none !important;
   }
-
-  /* Tables: kalın tema renkli grid çizgileri */
-  table thead tr {
-    border-bottom: 5px solid hsl(var(--primary)) !important;
+  :where(table:not([role="grid"])) thead tr {
+    border-bottom: 1px solid hsl(var(--border)) !important;
   }
-  table tbody tr {
-    border-bottom: 3px solid hsl(var(--primary) / 0.6) !important;
+  :where(table:not([role="grid"])) thead th {
+    background-color: hsl(var(--background));
+    color: hsl(var(--muted-foreground));
+  }
+  :where(table:not([role="grid"])) tbody tr {
+    border-bottom: 1px dashed hsl(var(--input)) !important;
     border-top: none !important;
   }
-  /* Vertical column separators */
-  table thead th,
-  table tbody td {
-    border-right: 3px solid hsl(var(--primary) / 0.6) !important;
+  :where(table:not([role="grid"])) tbody tr:last-child {
+    border-bottom: none !important;
   }
-  table thead th:last-child,
-  table tbody td:last-child {
+  :where(table:not([role="grid"])) thead th,
+  :where(table:not([role="grid"])) tbody td {
+    border-right: 1px solid hsl(var(--border) / 0.7) !important;
+  }
+  :where(table:not([role="grid"])) thead th:last-child,
+  :where(table:not([role="grid"])) tbody td:last-child {
     border-right: none !important;
+  }
+
+  /* Turuncu aksan çizgili uyarı kartı (tüm sayfalarda kullanılabilir) */
+  .ui-alert-card {
+    position: relative;
+    overflow: hidden;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--input));
+    border-radius: 14px;
+    box-shadow: 0 2px 10px rgba(43, 58, 85, .04);
+    padding: 12px 16px 12px 18px;
+  }
+  .ui-alert-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: linear-gradient(180deg, #FF7A59, #FFB08F);
+  }
+
+  /* Mercan Krem temasında sabit gri tonları tasarım diline çek */
+  :root.theme-coral main h1 {
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  :root.theme-coral .text-slate-900,
+  :root.theme-coral .text-slate-800,
+  :root.theme-coral .text-slate-700,
+  :root.theme-coral .text-gray-900,
+  :root.theme-coral .text-gray-800,
+  :root.theme-coral .text-gray-700 {
+    color: #2B3A55 !important;
+  }
+  :root.theme-coral .text-slate-600,
+  :root.theme-coral .text-slate-500,
+  :root.theme-coral .text-slate-400,
+  :root.theme-coral .text-gray-600,
+  :root.theme-coral .text-gray-500,
+  :root.theme-coral .text-gray-400 {
+    color: #6b7a94 !important;
+  }
+  :root.theme-coral .bg-slate-50,
+  :root.theme-coral .bg-slate-100,
+  :root.theme-coral .bg-gray-50,
+  :root.theme-coral .bg-gray-100 {
+    background-color: #FFF6F2 !important;
+  }
+  :root.theme-coral .border-slate-100,
+  :root.theme-coral .border-slate-200,
+  :root.theme-coral .border-slate-300,
+  :root.theme-coral .border-gray-200,
+  :root.theme-coral .border-gray-300 {
+    border-color: #f2e4de !important;
   }
 
   /* Frosted glass surfaces — applied to cards/panels automatically in dark mode */
@@ -220,10 +282,10 @@
 @layer components {
   .policies-table th,
   .policies-table td {
-    border-right: 3px solid hsl(var(--primary) / 0.6) !important;
+    border-right: 1px solid hsl(var(--border) / 0.7) !important;
   }
   .policies-table tbody tr {
-    border-bottom: 3px solid hsl(var(--primary) / 0.6) !important;
+    border-bottom: 1px dashed hsl(var(--input)) !important;
   }
   
   .policies-table td,

@@ -4,7 +4,10 @@ import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, FileSpreadsheet, Loader2 } from 'lucide-react';
-import { commissionPeriodForBank, foldTr, periodLabel, toAmount } from '@/lib/reconciliationUtils';
+import { commissionPeriodForBank, foldTr, isExtraCommissionRow, periodLabel, toAmount } from '@/lib/reconciliationUtils';
+
+// Satır sırası: standart belge → ek komisyon → program listesi
+const rowGroup = (r) => (r.source === 'program' ? 2 : isExtraCommissionRow(r) ? 1 : 0);
 
 const formatTL = (value) =>
   `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0)} ₺`;
@@ -41,19 +44,21 @@ export default function PaymentBreakdownDialog({ payment, onBack, onClose }) {
     const list = primary.length > 0 ? primary : matched;
     return {
       shownPeriod: list[0]?.period || commissionPeriod,
-      rows: list.sort((a, b) => String(a.source || '').localeCompare(String(b.source || ''))
-        || toAmount(b.amount) - toAmount(a.amount)),
+      rows: list.sort((a, b) => rowGroup(a) - rowGroup(b) || toAmount(b.amount) - toAmount(a.amount)),
     };
   }, [records, companyName, commissionPeriod]);
 
-  // Program listesi tek satırlık "Tüm Ürünler" toplamı olabildiği için belge ile birlikte toplanmaz
+  // Program listesi tek satırlık "Tüm Ürünler" toplamı; ek komisyonlar ise belge toplamından ayrı izleniyor
   const belgeRows = rows.filter(r => r.source !== 'program');
+  const extraRows = belgeRows.filter(isExtraCommissionRow);
+  const standardBelgeRows = belgeRows.filter(r => !isExtraCommissionRow(r));
   const programRows = rows.filter(r => r.source === 'program');
-  const belgeTotal = belgeRows.reduce((sum, r) => sum + toAmount(r.amount), 0);
+  const belgeTotal = standardBelgeRows.reduce((sum, r) => sum + toAmount(r.amount), 0);
+  const extraTotal = extraRows.reduce((sum, r) => sum + toAmount(r.amount), 0);
   const programTotal = programRows.reduce((sum, r) => sum + toAmount(r.amount), 0);
   const paymentAmount = toAmount(payment?.amount);
   // Belge yoksa (bazı dönemlerde sadece program listesi var) karşılaştırma program toplamına göre yapılır
-  const hasBelge = belgeRows.length > 0;
+  const hasBelge = standardBelgeRows.length > 0;
   const baseline = hasBelge ? belgeTotal : programTotal;
   const diff = paymentAmount - baseline;
 
@@ -121,8 +126,17 @@ export default function PaymentBreakdownDialog({ payment, onBack, onClose }) {
               <tfoot>
                 {hasBelge && (
                   <tr className="font-bold bg-muted/40">
-                    <td colSpan={3} className="px-2.5 py-2">BELGE KOMİSYON TOPLAMI ({belgeRows.length} satır)</td>
+                    <td colSpan={3} className="px-2.5 py-2">BELGE KOMİSYON TOPLAMI ({standardBelgeRows.length} satır)</td>
                     <td className="px-2.5 py-2 text-right tabular-nums whitespace-nowrap">{formatTL(belgeTotal)}</td>
+                  </tr>
+                )}
+                {extraRows.length > 0 && (
+                  <tr className="bg-muted/20">
+                    <td colSpan={3} className="px-2.5 py-2">
+                      EK KOMİSYON TOPLAMI ({extraRows.length} satır)
+                      <span className="ml-1 text-[10px] font-normal text-muted-foreground">belge toplamına dahil değil</span>
+                    </td>
+                    <td className="px-2.5 py-2 text-right tabular-nums font-semibold whitespace-nowrap">{formatTL(extraTotal)}</td>
                   </tr>
                 )}
                 {programRows.length > 0 && (

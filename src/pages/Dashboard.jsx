@@ -14,9 +14,6 @@ import DailyProductionCard from '@/components/dashboard/DailyProductionCard';
 import DashboardHeroControls from '@/components/dashboard/DashboardHeroControls';
 import DashboardHeroStats from '@/components/dashboard/DashboardHeroStats';
 import WatcherStatusCard from '@/components/dashboard/WatcherStatusCard';
-import NotificationEmailSetting from '@/components/settings/NotificationEmailSetting';
-import LLMUsageCard from '@/components/dashboard/LLMUsageCard';
-import StatusChangeAnalytics from '@/components/dashboard/StatusChangeAnalytics';
 import BilgilendirmeMetniAlert from '@/components/dashboard/BilgilendirmeMetniAlert';
 import TeklifBelgesiAlert from '@/components/dashboard/TeklifBelgesiAlert';
 import OrphanRecordsAlert from '@/components/dashboard/OrphanRecordsAlert';
@@ -445,7 +442,10 @@ export default function Dashboard() {
   const getRecordDate = getRecordDateObj;
 
   const completedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'completed'), [filteredRecords]);
-  const pendingRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status !== 'completed' && r.extraction_status !== 'failed'), [filteredRecords]);
+  const pendingRecords = useMemo(
+    () => filteredRecords.filter(r => r.extraction_status !== 'completed' && r.extraction_status !== 'failed' && r.extraction_status !== 'duplicate'),
+    [filteredRecords]
+  );
   const failedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'failed'), [filteredRecords]);
   const duplicateRecordCount = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'duplicate').length, [filteredRecords]);
   const normalRecordCount = filteredRecords.length - duplicateRecordCount;
@@ -470,14 +470,19 @@ export default function Dashboard() {
   }, [records]);
 
   const allStatusTotals = useMemo(() => {
-    let completed = 0, pending = 0, failed = 0;
+    let total = 0, completed = 0, pending = 0, failed = 0, duplicate = 0;
     for (let i = 0; i < records.length; i++) {
       const s = records[i].extraction_status;
+      if (s === 'duplicate') {
+        duplicate++;
+        continue;
+      }
+      total++;
       if (s === 'completed') completed++;
       else if (s === 'failed') failed++;
-      else if (s === 'pending' || s === 'processing' || s === 'pending_template' || s === 'pending_type') pending++;
+      else pending++;
     }
-    return { completed, pending, failed };
+    return { total, completed, pending, failed, duplicate };
   }, [records]);
 
   // Branch production stats (always shows all branches)
@@ -607,9 +612,14 @@ export default function Dashboard() {
   const branchTableStats = useMemo(() => {
     return branches.map(b => {
       const branchRecords = recordsByBranch.get(b.id) || [];
-      let completedCount = 0, pending = 0, failed = 0, prim = 0;
+      let total = 0, completedCount = 0, pending = 0, failed = 0, duplicate = 0, prim = 0;
       for (let i = 0; i < branchRecords.length; i++) {
         const r = branchRecords[i];
+        if (r.extraction_status === 'duplicate') {
+          duplicate++;
+          continue;
+        }
+        total++;
         if (r.extraction_status === 'completed') {
           completedCount++;
           prim += getPrimTRY(r);
@@ -623,10 +633,11 @@ export default function Dashboard() {
       return {
         id: b.id,
         name: b.name,
-        total: branchRecords.length,
+        total,
         completed: completedCount,
         pending,
         failed,
+        duplicate,
         prim
       };
     }).sort((a, b) => b.prim - a.prim);
@@ -1234,12 +1245,13 @@ export default function Dashboard() {
                 <th>Ok</th>
                 <th>Bek.</th>
                 <th>Hata</th>
+                <th>Mük.</th>
                 <th>Brüt Prim</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={6} style={{ textAlign: 'center', padding: '32px 0' }}><Loader2 className="h-6 w-6 animate-spin" style={{ color: '#FF7A59', margin: '0 auto' }} /></td></tr>
+                <tr><td colSpan={7} style={{ textAlign: 'center', padding: '32px 0' }}><Loader2 className="h-6 w-6 animate-spin" style={{ color: '#FF7A59', margin: '0 auto' }} /></td></tr>
               ) : branchTableStats.map(branch => (
                 <tr key={branch.id}>
                   <td>{branch.name}</td>
@@ -1247,16 +1259,18 @@ export default function Dashboard() {
                   <td>{mask(branch.completed.toLocaleString('tr-TR'))}</td>
                   <td>{mask(branch.pending.toLocaleString('tr-TR'))}</td>
                   <td>{mask(branch.failed.toLocaleString('tr-TR'))}</td>
+                  <td>{mask(branch.duplicate.toLocaleString('tr-TR'))}</td>
                   <td>{mask(formatPrim(branch.prim))}</td>
                 </tr>
               ))}
               <tr>
                 <td style={{ color: '#FF7A59' }}>Toplam</td>
-                <td>{mask(records.length.toLocaleString('tr-TR'))}</td>
+                <td>{mask(allStatusTotals.total.toLocaleString('tr-TR'))}</td>
                 <td>{mask(allStatusTotals.completed.toLocaleString('tr-TR'))}</td>
                 <td>{mask(allStatusTotals.pending.toLocaleString('tr-TR'))}</td>
                 <td>{mask(allStatusTotals.failed.toLocaleString('tr-TR'))}</td>
-                <td>{mask(formatPrim(totalPremium))}</td>
+                <td>{mask(allStatusTotals.duplicate.toLocaleString('tr-TR'))}</td>
+                <td>{mask(formatPrim(branchTableStats.reduce((s, b) => s + b.prim, 0)))}</td>
               </tr>
             </tbody>
           </table>
@@ -1268,20 +1282,6 @@ export default function Dashboard() {
         )}
       </div>
       )}
-
-
-      <div className="sv-an">
-        {/* İşlem Analizi */}
-        {showTotals && <StatusChangeAnalytics mask={mask} />}
-
-        {/* LLM Kredi Kullanımı */}
-        {user?.role === 'admin' && (
-          <LLMUsageCard records={records} loading={loading} mask={mask} />
-        )}
-      </div>
-
-      {/* Email Bildirim Ayarı */}
-      {showTotals && <NotificationEmailSetting />}
 
       {/* Poliçe Detay Modal */}
       {showPolicyModal && selectedRecord && (

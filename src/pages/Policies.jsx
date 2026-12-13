@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo, useDeferredValue } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -70,11 +70,11 @@ export default function Policies() {
     'erkan@tsy.com.tr': 'Erkan',
     'azra@tsy.com.tr': 'Azra',
   };
-  const userNameByEmail = (() => {
+  const userNameByEmail = useMemo(() => {
     const map = { ...STATIC_NAME_BY_EMAIL };
     allUsers.forEach(u => { if (u.email) map[u.email.toLowerCase()] = u.full_name || u.email; });
     return map;
-  })();
+  }, [allUsers]);
   const { data: companies = [] } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list(null, 1000) });
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list(null, 1000) });
   const { data: records = [], isLoading: recordsLoading, isFetching: recordsFetching, error: recordsError } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
@@ -130,6 +130,7 @@ export default function Policies() {
   const initialFilters = getInitialFilters();
 
   const [search, setSearch] = useState(initialFilters.search);
+  const deferredSearch = useDeferredValue(search);
   const [filterBranch, setFilterBranch] = useState(initialFilters.branch);
   const [filterCompany, setFilterCompany] = useState(initialFilters.company);
   const [filterType, setFilterType] = useState(initialFilters.type);
@@ -643,7 +644,7 @@ export default function Policies() {
     }
   };
 
-  const availableZeyilNos = (() => {
+  const availableZeyilNos = useMemo(() => {
     const nos = new Set();
     records.forEach(r => {
       const val = r.extracted_data?.zeyil_no;
@@ -656,10 +657,10 @@ export default function Policies() {
       if (!isNaN(na) && !isNaN(nb)) return na - nb;
       return a.localeCompare(b, 'tr');
     });
-  })();
+  }, [records]);
 
   // Klasör listesi sadece ay bilgisiyle gösterilir (OCAK, ŞUBAT, ...)
-  const availableFolders = (() => {
+  const availableFolders = useMemo(() => {
     const folders = new Set();
     records.forEach(r => {
       if (r.folder_path) folders.add(folderMonth(r.folder_path, r.file_name));
@@ -671,18 +672,21 @@ export default function Policies() {
       if (ib >= 0) return 1;
       return a.localeCompare(b, 'tr');
     });
-  })();
+  }, [records]);
 
-  const availableUploaders = (() => {
+  const availableUploaders = useMemo(() => {
     const emails = new Set();
     records.forEach(r => { if (r.uploaded_by) emails.add(String(r.uploaded_by).toLowerCase()); });
     return Array.from(emails)
       .map(email => ({ email, name: userNameByEmail[email] || email }))
       .sort((a, b) => a.name.localeCompare(b.name, 'tr'));
-  })();
+  }, [records, userNameByEmail]);
 
-  const suspiciousZeyilRecords = findSuspiciousZeyilRecords(records);
-  const suspiciousZeyilIds = new Set(suspiciousZeyilRecords.map(record => record.id));
+  const suspiciousZeyilRecords = useMemo(() => findSuspiciousZeyilRecords(records), [records]);
+  const suspiciousZeyilIds = useMemo(
+    () => new Set(suspiciousZeyilRecords.map(record => record.id)),
+    [suspiciousZeyilRecords]
+  );
 
   const MONTHS_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
@@ -726,14 +730,14 @@ export default function Policies() {
 
   const getRecordDate = getRecordDateObj;
 
-  const availableYears = (() => {
+  const availableYears = useMemo(() => {
     const years = new Set();
     records.forEach(r => {
       const d = getRecordDate(r);
       if (d) years.add(d.getFullYear());
     });
     return Array.from(years).sort((a, b) => b - a);
-  })();
+  }, [records, getRecordDate]);
 
 
 
@@ -779,7 +783,7 @@ export default function Policies() {
     const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
     return m ? parseInt(m[1], 10) * 10000 + parseInt(m[2], 10) * 100 + parseInt(m[3], 10) : 0;
   };
-  const rowSortKeyCache = new Map();
+  const rowSortKeyCache = useMemo(() => new Map(), [records]);
   const getRowSortKey = (record) => {
     let key = rowSortKeyCache.get(record.id);
     if (!key) {
@@ -796,7 +800,7 @@ export default function Policies() {
   };
 
   // Build a set of matching policy_type_ids AND policy_type_names for the type filter
-  const matchingTypeFilter = (() => {
+  const matchingTypeFilter = useMemo(() => {
     if (filterType === 'all') return null;
     if (filterType === '__empty__') return { ids: new Set(), names: new Set(), isEmpty: true };
     if (filterType.startsWith('group:')) {
@@ -821,23 +825,27 @@ export default function Policies() {
       return { ids, names, isEmpty: false };
     }
     return { ids: new Set([filterType]), names: new Set(), isEmpty: false };
-  })();
+  }, [filterType, typeGroups, policyTypes]);
 
   // Non-admin/non-MERKEZ kullanıcılar yalnızca izinli şubelerini (kendi + ek şubeler) görebilir
-  const allowedBranchIds = (() => {
+  const allowedBranchIds = useMemo(() => {
     const isAdminOrMerkez = user?.role === 'admin' || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ';
     if (isAdminOrMerkez) return null; // null = sınır yok
     const userBranchId = user?.branch_id || user?.data?.branch_id;
     const extraIds = user?.extra_branch_ids || user?.data?.extra_branch_ids || [];
     return new Set([userBranchId, ...extraIds].filter(Boolean));
-  })();
+  }, [user]);
 
-  const recordsWithoutStatusFilter = records.filter(r => {
+  const recordsWithoutStatusFilter = useMemo(() => {
+    const trimmedSearch = deferredSearch.trim();
+    const searchQuery = trimmedSearch ? trimmedSearch.toLocaleLowerCase('tr-TR') : '';
+    const todayStr = filterNewOnly ? getTodayStr() : '';
+
+    return records.filter(r => {
       // İzin sınırı: yetkili olmayan kullanıcılar yalnızca izinli şubelerini görür
       if (allowedBranchIds && !allowedBranchIds.has(r.branch_id)) return false;
       // Arama filtresi
-      if (search.trim()) {
-        const q = search.trim().toLocaleLowerCase('tr-TR');
+      if (searchQuery) {
         const ed = r.extracted_data || {};
         const searchFields = [
           r.file_name, r.branch_name, r.company_name, r.policy_type_name,
@@ -850,7 +858,7 @@ export default function Policies() {
           ed.description,
           ed.tanzim_tarihi, ed.başlangıç_tarihi, ed.baslangic_tarihi,
         ];
-        const match = searchFields.some(f => f && String(f).toLocaleLowerCase('tr-TR').includes(q));
+        const match = searchFields.some(f => f && String(f).toLocaleLowerCase('tr-TR').includes(searchQuery));
         if (!match) return false;
       }
       if (filterBranch === '__empty__' && r.branch_id) return false;
@@ -931,7 +939,7 @@ export default function Policies() {
       if (filterNewOnly) {
         if (!r.created_date) return false;
         const createdDay = new Date(r.created_date).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
-        if (createdDay !== getTodayStr()) return false;
+        if (createdDay !== todayStr) return false;
       }
       // Tarih aralığı filtresi dateField'e göre çalışır; tanzim tarihi henüz çıkarılmamışsa
       // (bekleyen kayıtlar) eklenme tarihine düşülür — filtreden kaybolmasın
@@ -955,63 +963,74 @@ export default function Policies() {
         if (filterEndDate && localDateStr > filterEndDate) return false;
       }
       return true;
-  });
-
-  const allFilteredAndSorted = recordsWithoutStatusFilter
-    .filter(r => {
-      if (filterStatus === 'all' && r.extraction_status === 'duplicate') return false;
-      if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
-      if (filterStatus === 'incomplete' && r.extraction_status === 'duplicate') return false;
-      if (filterStatus === 'retryable') {
-        if (processingIds.has(r.id)) return false;
-        if (['failed', 'processing'].includes(r.extraction_status)) { /* keep */ }
-        else if (r.extraction_status === 'completed' && hasEmptyColumns(r)) { /* keep */ }
-        else return false;
-      }
-      if (filterStatus !== 'all' && filterStatus !== 'incomplete' && filterStatus !== 'retryable' && r.extraction_status !== filterStatus) return false;
-      return true;
-    })
-    .sort((a, b) => {
-      if (sortField === 'row_number') {
-        const ka = getRowSortKey(a);
-        const kb = getRowSortKey(b);
-        for (let i = 0; i < ka.length; i++) {
-          if (ka[i] !== kb[i]) {
-            const diff = ka[i] - kb[i];
-            return sortDir === 'asc' ? diff : -diff;
-          }
-        }
-        return 0;
-      }
-      let av = getSortValue(a, sortField);
-      let bv = getSortValue(b, sortField);
-      
-      // Null/empty values always go to the end regardless of sort direction
-      const aNull = av === null || av === undefined || av === '';
-      const bNull = bv === null || bv === undefined || bv === '';
-      if (aNull && bNull) return 0;
-      if (aNull) return 1;
-      if (bNull) return -1;
-      
-      // Handle numeric sorting
-      if (typeof av === 'number' && typeof bv === 'number') {
-        return sortDir === 'asc' ? av - bv : bv - av;
-      }
-      
-      // Mixed: number vs string — treat both as strings
-      if (typeof av === 'string') av = av.toLowerCase();
-      if (typeof bv === 'string') bv = bv.toLowerCase();
-      av = String(av);
-      bv = String(bv);
-      if (av < bv) return sortDir === 'asc' ? -1 : 1;
-      if (av > bv) return sortDir === 'asc' ? 1 : -1;
-      return 0;
     });
+  }, [
+    records, allowedBranchIds, deferredSearch, filterBranch, filterCompany, filterFolder,
+    matchingTypeFilter, filterDocumentType, filterZeyil, filterZeyilNo, filterDescription,
+    filterUploader, filterAudit, suspiciousZeyilIds, filterYear, filterMonth, filterNewOnly,
+    filterStartDate, filterEndDate, filterDateField,
+  ]);
+
+  const allFilteredAndSorted = useMemo(() => {
+    return recordsWithoutStatusFilter
+      .filter(r => {
+        if (filterStatus === 'all' && r.extraction_status === 'duplicate') return false;
+        if (filterStatus === 'incomplete' && r.extraction_status === 'completed') return false;
+        if (filterStatus === 'incomplete' && r.extraction_status === 'duplicate') return false;
+        if (filterStatus === 'retryable') {
+          if (processingIds.has(r.id)) return false;
+          if (['failed', 'processing'].includes(r.extraction_status)) { /* keep */ }
+          else if (r.extraction_status === 'completed' && hasEmptyColumns(r)) { /* keep */ }
+          else return false;
+        }
+        if (filterStatus !== 'all' && filterStatus !== 'incomplete' && filterStatus !== 'retryable' && r.extraction_status !== filterStatus) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortField === 'row_number') {
+          const ka = getRowSortKey(a);
+          const kb = getRowSortKey(b);
+          for (let i = 0; i < ka.length; i++) {
+            if (ka[i] !== kb[i]) {
+              const diff = ka[i] - kb[i];
+              return sortDir === 'asc' ? diff : -diff;
+            }
+          }
+          return 0;
+        }
+        let av = getSortValue(a, sortField);
+        let bv = getSortValue(b, sortField);
+        
+        // Null/empty values always go to the end regardless of sort direction
+        const aNull = av === null || av === undefined || av === '';
+        const bNull = bv === null || bv === undefined || bv === '';
+        if (aNull && bNull) return 0;
+        if (aNull) return 1;
+        if (bNull) return -1;
+        
+        // Handle numeric sorting
+        if (typeof av === 'number' && typeof bv === 'number') {
+          return sortDir === 'asc' ? av - bv : bv - av;
+        }
+        
+        // Mixed: number vs string — treat both as strings
+        if (typeof av === 'string') av = av.toLowerCase();
+        if (typeof bv === 'string') bv = bv.toLowerCase();
+        av = String(av);
+        bv = String(bv);
+        if (av < bv) return sortDir === 'asc' ? -1 : 1;
+        if (av > bv) return sortDir === 'asc' ? 1 : -1;
+        return 0;
+      });
+  }, [recordsWithoutStatusFilter, filterStatus, processingIds, policyTypes, visibleColumns, sortField, sortDir, rowSortKeyCache]);
 
   const totalPages = Math.max(1, Math.ceil(allFilteredAndSorted.length / pageSize));
   const startIndex = (currentPage - 1) * pageSize;
   const endIndex = startIndex + pageSize;
-  const filteredAndSorted = allFilteredAndSorted.slice(startIndex, endIndex);
+  const filteredAndSorted = useMemo(
+    () => allFilteredAndSorted.slice(startIndex, endIndex),
+    [allFilteredAndSorted, startIndex, endIndex]
+  );
 
   // Dosya adının başındaki numaramızı çıkar (örn: "044-MAKMÜLE...", "055Z-DİLAN..." -> 44, 55)
   const getFileNumber = (fileName) => {
@@ -1021,7 +1040,7 @@ export default function Policies() {
 
   // Sıra numarası: dosya adı bizim numaralandırma sistemimize uyuyorsa onu kullan,
   // uymuyorsa şube + tanzim ayı bazlı otomatik sayaç (en eski = 1)
-  const branchRowNumberMap = (() => {
+  const branchRowNumberMap = useMemo(() => {
     const map = {};
     const counters = {};
     const getTanzimMonthKey = (rec) => {
@@ -1054,7 +1073,7 @@ export default function Policies() {
       map[rec.id] = fileNum != null ? fileNum : counters[key];
     }
     return map;
-  })();
+  }, [allFilteredAndSorted]);
 
   // Filtreler değiştiğinde URL ve localStorage güncelle
   useEffect(() => {
@@ -1195,25 +1214,25 @@ export default function Policies() {
     return 'text-slate-700';
   };
 
-  // Prim toplamları: ek şubeli kullanıcı yalnızca kendi (birincil) şubesinin primini görür
-  const totalsRecords = totalsBranchScopeId
-    ? allFilteredAndSorted.filter(r => r.branch_id === totalsBranchScopeId)
-    : allFilteredAndSorted;
-
-  // Calculate positive premiums (non-cancelled) — filtered
-  const totalPositivePremium = totalsRecords.reduce((sum, r) => {
-    const primTRY = getPrimTRY(r);
-    return primTRY > 0 ? sum + primTRY : sum;
-  }, 0);
-
-  // Calculate cancelled premiums (negative) — filtered
-  const totalCancelledPremium = totalsRecords.reduce((sum, r) => {
-    const primTRY = getPrimTRY(r);
-    return primTRY < 0 ? sum + Math.abs(primTRY) : sum;
-  }, 0);
-
-  // Brüt prim = positive premiums - cancelled premiums
-  const totalBrutPremium = totalPositivePremium - totalCancelledPremium;
+  // Prim toplamları: tek geçişte hesapla (ek şubeli kullanıcı yalnızca birincil şubesinin primini görür)
+  const { totalsRecords, totalPositivePremium, totalCancelledPremium, totalBrutPremium } = useMemo(() => {
+    const scoped = totalsBranchScopeId
+      ? allFilteredAndSorted.filter(r => r.branch_id === totalsBranchScopeId)
+      : allFilteredAndSorted;
+    let pos = 0;
+    let neg = 0;
+    for (let i = 0; i < scoped.length; i++) {
+      const primTRY = getPrimTRY(scoped[i]);
+      if (primTRY > 0) pos += primTRY;
+      else if (primTRY < 0) neg += Math.abs(primTRY);
+    }
+    return {
+      totalsRecords: scoped,
+      totalPositivePremium: pos,
+      totalCancelledPremium: neg,
+      totalBrutPremium: pos - neg,
+    };
+  }, [allFilteredAndSorted, totalsBranchScopeId]);
 
   const formatDateTR = (dateStr) => {
     if (!dateStr) return '-';
@@ -1238,22 +1257,34 @@ export default function Policies() {
     return `${formatWholeNumber(prim)} TL`;
   };
 
-  const statusCounts = {
-    completed: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'completed').length,
-    pending: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'pending').length,
-    processing: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'processing').length,
-    failed: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'failed').length,
+  const statusCounts = useMemo(() => {
+    const counts = {
+      completed: 0,
+      pending: 0,
+      processing: 0,
+      failed: 0,
+      pending_type: 0,
+      pending_save: 0,
+      incomplete_data: 0,
+      duplicate: 0,
+      incomplete: 0,
+    };
+    for (let i = 0; i < recordsWithoutStatusFilter.length; i++) {
+      const s = recordsWithoutStatusFilter[i].extraction_status;
+      if (s in counts) counts[s]++;
+      if (s !== 'completed' && s !== 'duplicate') counts.incomplete++;
+    }
+    return counts;
+  }, [recordsWithoutStatusFilter]);
 
-    pending_type: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'pending_type').length,
-    pending_save: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'pending_save').length,
-    incomplete_data: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'incomplete_data').length,
-    duplicate: recordsWithoutStatusFilter.filter(r => r.extraction_status === 'duplicate').length,
-    incomplete: recordsWithoutStatusFilter.filter(r => r.extraction_status !== 'completed' && r.extraction_status !== 'duplicate').length,
-  };
-
-  const pendingDuplicateCount = getPendingDuplicates(
+  const pendingDuplicateCount = useMemo(() => getPendingDuplicates(
     allowedBranchIds ? records.filter(r => allowedBranchIds.has(r.branch_id)) : records
-  ).length;
+  ).length, [records, allowedBranchIds]);
+
+  const pageRetryableCount = useMemo(
+    () => getRetryableRecords().length,
+    [filteredAndSorted, processingIds, policyTypes, visibleColumns]
+  );
 
   const handlePullRefresh = async () => {
     await loadData();
@@ -1789,7 +1820,7 @@ export default function Policies() {
                </SelectContent>
              </Select>
             {(user?.role === 'admin' || user?.role === 'operator') && (() => {
-              const retryableCount = selectedIds.size > 0 ? selectedIds.size : getRetryableRecords().length;
+              const retryableCount = selectedIds.size > 0 ? selectedIds.size : pageRetryableCount;
               const usingSelection = selectedIds.size > 0;
               return (
                 <>

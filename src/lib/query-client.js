@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { indexedQueryPersister } from '@/components/data/indexedQueryPersister';
-import { isReadVolumeError, stripHeavyFields } from '@/components/data/policyCacheData';
+import { isReadVolumeError, stripHeavyFields, hasPolicyRecordsSynced } from '@/components/data/policyCacheData';
 
 export const queryClientInstance = new QueryClient({
 	defaultOptions: {
@@ -17,8 +17,11 @@ export const queryClientInstance = new QueryClient({
 	},
 });
 
-// Kapalıyken kaçırılan olayları, sayfa açılışında hafif karşılaştırmayla yakala.
-queryClientInstance.setQueryDefaults(['policyRecords'], { refetchOnMount: 'always' });
+// Kapalıyken kaçırılan olayları oturum başına yalnızca ilk ekran açılışında yakala;
+// sonraki sayfa geçişlerinde canlı abonelik (usePolicyRecordsSync) veriyi güncel tutar.
+queryClientInstance.setQueryDefaults(['policyRecords'], {
+  refetchOnMount: () => (hasPolicyRecordsSynced() ? false : 'always'),
+});
 
 // localStorage kapasitesini büyütmek tarayıcı kotasını değiştirmez.
 // Büyük poliçe önbelleğini IndexedDB'de tut; geri yüklemeyi Provider yönetir.

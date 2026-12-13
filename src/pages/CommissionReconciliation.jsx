@@ -76,17 +76,15 @@ export default function CommissionReconciliation() {
   });
   const { data: allFiles = [] } = useQuery({
     queryKey: ['reconciliationFiles'],
-    queryFn: () => base44.entities.ReconciliationFile.filter({ status: 'ok' }, '-period', 500),
-    staleTime: 0,
-    refetchOnMount: 'always',
+    queryFn: () => base44.entities.ReconciliationFile.filter({}, '-period', 500),
+    staleTime: 5 * 60 * 1000,
   });
   const { data: commissionRecords = [], isLoading: loadingCommissions } = useQuery({
     queryKey: ['commissionRecords', showAll ? 'all' : periodKey],
     queryFn: () => showAll
       ? base44.entities.CommissionRecord.filter({}, '-created_date', 5000)
       : base44.entities.CommissionRecord.filter({ period: { $in: periods } }, '-created_date', periods.length * 500),
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 5 * 60 * 1000,
   });
   // Şirket bazlı para yatma kuralı: şirket kaydındaki ay farkı (boşsa Türkiye Sigorta 0, diğerleri 1)
   const offsetByName = useMemo(() => {
@@ -130,13 +128,13 @@ export default function CommissionReconciliation() {
     queryFn: () => showAll
       ? base44.entities.BankTransaction.filter({}, '-transaction_date', 5000)
       : base44.entities.BankTransaction.filter({ period: { $in: [...periods, ...bankTargetPeriods] } }, '-transaction_date', periods.length * 1000),
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 5 * 60 * 1000,
   });
 
   const availablePeriods = useMemo(() => {
     const set = new Set();
     allFiles.forEach(f => {
+      if (f.status === 'failed') return;
       if (!f.period || !/^\d{4}-\d{2}$/.test(f.period)) return;
       if (f.source === 'banka') return;
       set.add(f.period);

@@ -53,8 +53,7 @@ export default function SingleSourceUploadPage({
   const { data: archiveFiles = [] } = useQuery({
     queryKey: ['reconciliationFiles'],
     queryFn: () => base44.entities.ReconciliationFile.filter({}, '-period', 500),
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 5 * 60 * 1000,
   });
 
   const warnings = useMemo(() => {

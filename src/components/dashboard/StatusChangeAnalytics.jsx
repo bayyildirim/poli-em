@@ -41,7 +41,8 @@ export default function StatusChangeAnalytics({ mask }) {
   const { data: logs = [], isLoading, refetch } = useQuery({
     queryKey: ['statusChangeLogs'],
     queryFn: () => base44.entities.StatusChangeLog.list('-created_date', 500),
-    refetchInterval: 60000,
+    staleTime: 60000,
+    refetchInterval: 180000,
   });
 
   const filteredLogs = useMemo(() => {

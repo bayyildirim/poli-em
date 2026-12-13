@@ -1,8 +1,9 @@
 import { base44 } from '@/api/base44Client';
 import { queryClientInstance } from '@/lib/query-client';
-import { isReadVolumeError, stripHeavyFields } from '@/components/data/policyCacheData';
+import { isReadVolumeError, stripHeavyFields, markPolicyRecordsSynced } from '@/components/data/policyCacheData';
 
 const BATCH_SIZE = 5000;
+const PARALLEL_BATCHES = 4;
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -37,31 +38,73 @@ async function withRetry(fn, label, maxRetries = 4) {
 // Tarih karşılaştırmalı sunucu filtreleri kullanılmaz; değişiklik yerelde bulunur.
 async function syncPolicyRecords() {
   const cached = queryClientInstance.getQueryData(['policyRecords']);
+  const fields = Array.isArray(cached) ? ['id', 'updated_date'] : undefined;
   const previous = new Map((cached || []).map(r => [r.id, r]));
   const rows = new Map();
-  let skip = 0;
-  while (true) {
-    const batch = await withRetry(() => base44.entities.PolicyRecord.list(
-      'id', BATCH_SIZE, skip, Array.isArray(cached) ? ['id', 'updated_date'] : undefined
-    ), `batch@${skip}`);
-    batch.forEach(r => rows.set(r.id, r));
-    skip += batch.length;
-    if (batch.length < BATCH_SIZE) break;
+
+  const fetchBatch = (skipOffset) => withRetry(
+    () => base44.entities.PolicyRecord.list('id', BATCH_SIZE, skipOffset, fields),
+    `batch@${skipOffset}`
+  );
+
+  // Toplam sayıyı ve ilk 5.000 kaydı paralel çek; kalan sayfaları paralel gruplar halinde indir
+  const [totalCount, firstBatch] = await Promise.all([
+    withRetry(() => base44.entities.PolicyRecord.count({}), 'count'),
+    fetchBatch(0),
+  ]);
+  firstBatch.forEach(r => rows.set(r.id, r));
+
+  let nextSkip = firstBatch.length;
+  let lastBatchLen = firstBatch.length;
+
+  if (firstBatch.length === BATCH_SIZE && totalCount > BATCH_SIZE) {
+    const offsets = [];
+    for (let s = BATCH_SIZE; s < totalCount; s += BATCH_SIZE) offsets.push(s);
+    for (let i = 0; i < offsets.length; i += PARALLEL_BATCHES) {
+      const group = offsets.slice(i, i + PARALLEL_BATCHES);
+      const results = await Promise.all(group.map(fetchBatch));
+      results.forEach(batch => batch.forEach(r => rows.set(r.id, r)));
+      const lastInGroup = results[results.length - 1] || [];
+      lastBatchLen = lastInGroup.length;
+      nextSkip = group[group.length - 1] + lastInGroup.length;
+    }
   }
-  if (!Array.isArray(cached)) return [...rows.values()].map(stripHeavyFields)
-    .sort((a, b) => String(b.created_date).localeCompare(String(a.created_date)));
+
+  // Tarama sırasında yeni kayıt eklendiyse kuyruk sonunu tamamla
+  while (lastBatchLen === BATCH_SIZE) {
+    const tail = await fetchBatch(nextSkip);
+    tail.forEach(r => rows.set(r.id, r));
+    nextSkip += tail.length;
+    lastBatchLen = tail.length;
+  }
+
+  if (!Array.isArray(cached)) {
+    markPolicyRecordsSynced();
+    return [...rows.values()].map(stripHeavyFields)
+      .sort((a, b) => String(b.created_date).localeCompare(String(a.created_date)));
+  }
+
   const changedIds = [...rows.values()].filter(r =>
     !previous.has(r.id) || !r.updated_date || previous.get(r.id).updated_date !== r.updated_date
   ).map(r => r.id);
   const merged = new Map([...previous].filter(([id]) => rows.has(id)));
-  for (let i = 0; i < changedIds.length; i += 200) {
-    const ids = changedIds.slice(i, i + 200);
-    const batch = await withRetry(() => base44.entities.PolicyRecord.filter(
-      { id: { $in: ids } }, 'id', ids.length
-    ), `changed@${i}`);
-    ids.forEach(id => merged.delete(id));
-    batch.forEach(r => merged.set(r.id, stripHeavyFields(r)));
+
+  const idChunks = [];
+  for (let i = 0; i < changedIds.length; i += 200) idChunks.push(changedIds.slice(i, i + 200));
+  for (let i = 0; i < idChunks.length; i += PARALLEL_BATCHES) {
+    const group = idChunks.slice(i, i + PARALLEL_BATCHES);
+    const batches = await Promise.all(
+      group.map((ids, idx) => withRetry(
+        () => base44.entities.PolicyRecord.filter({ id: { $in: ids } }, 'id', ids.length),
+        `changed@${i + idx}`
+      ))
+    );
+    group.forEach((ids, idx) => {
+      ids.forEach(id => merged.delete(id));
+      batches[idx].forEach(r => merged.set(r.id, stripHeavyFields(r)));
+    });
   }
+
   // Okuma sırasında gelen canlı güncellemeleri ve silmeleri kaybetme.
   const latest = queryClientInstance.getQueryData(['policyRecords']);
   if (Array.isArray(latest) && latest !== cached) {
@@ -72,6 +115,7 @@ async function syncPolicyRecords() {
         merged.set(id, stripHeavyFields(r));
     });
   }
+  markPolicyRecordsSynced();
   return [...merged.values()].sort((a, b) => String(b.created_date).localeCompare(String(a.created_date)));
 }
 

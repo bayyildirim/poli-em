@@ -429,10 +429,35 @@ export default function Dashboard() {
     return completedRecords.reduce((sum, r) => sum + getPrimTRY(r), 0);
   }, [completedRecords]);
 
+  // Kayıtları şube bazında tek geçişte indeksle (22 şube × 18 bin kayıt taramasını önler)
+  const recordsByBranch = useMemo(() => {
+    const map = new Map();
+    for (let i = 0; i < records.length; i++) {
+      const r = records[i];
+      const bid = r.branch_id;
+      if (!bid) continue;
+      let arr = map.get(bid);
+      if (!arr) { arr = []; map.set(bid, arr); }
+      arr.push(r);
+    }
+    return map;
+  }, [records]);
+
+  const allStatusTotals = useMemo(() => {
+    let completed = 0, pending = 0, failed = 0;
+    for (let i = 0; i < records.length; i++) {
+      const s = records[i].extraction_status;
+      if (s === 'completed') completed++;
+      else if (s === 'failed') failed++;
+      else if (s === 'pending' || s === 'processing' || s === 'pending_template' || s === 'pending_type') pending++;
+    }
+    return { completed, pending, failed };
+  }, [records]);
+
   // Branch production stats (always shows all branches)
   const branchStats = useMemo(() => {
     return branches.map(b => {
-      const branchRecords = records.filter(r => r.branch_id === b.id && r.extraction_status === 'completed');
+      const branchRecords = (recordsByBranch.get(b.id) || []).filter(r => r.extraction_status === 'completed');
       return {
         name: b.name,
         count: branchRecords.length,
@@ -440,7 +465,7 @@ export default function Dashboard() {
         id: b.id
       };
     }).sort((a, b) => b.prim - a.prim);
-  }, [branches, records]);
+  }, [branches, recordsByBranch]);
 
   // Branch production chart filters
   const [branchChartYear, setBranchChartYear] = useState('all');
@@ -449,8 +474,8 @@ export default function Dashboard() {
   // Filtered branch stats for the "Şube Bazlı Üretim" chart
   const filteredBranchStats = useMemo(() => {
     return branches.map(b => {
-      const branchRecords = records.filter(r => {
-        if (r.branch_id !== b.id || r.extraction_status !== 'completed') return false;
+      const branchRecords = (recordsByBranch.get(b.id) || []).filter(r => {
+        if (r.extraction_status !== 'completed') return false;
         if (branchChartYear !== 'all' || branchChartMonth !== 'all') {
           const d = getRecordDate(r);
           if (!d) return false;
@@ -466,7 +491,7 @@ export default function Dashboard() {
         id: b.id
       };
     }).sort((a, b) => b.prim - a.prim);
-  }, [branches, records, branchChartYear, branchChartMonth]);
+  }, [branches, recordsByBranch, branchChartYear, branchChartMonth]);
 
   // Monthly branch production chart data
   const currentYear = new Date().getFullYear();
@@ -555,22 +580,31 @@ export default function Dashboard() {
 
   const branchTableStats = useMemo(() => {
     return branches.map(b => {
-      const branchRecords = records.filter(r => r.branch_id === b.id);
-      const completed = branchRecords.filter(r => r.extraction_status === 'completed');
-      const pending = branchRecords.filter(r => r.extraction_status !== 'completed' && r.extraction_status !== 'failed').length;
-      const failed = branchRecords.filter(r => r.extraction_status === 'failed').length;
+      const branchRecords = recordsByBranch.get(b.id) || [];
+      let completedCount = 0, pending = 0, failed = 0, prim = 0;
+      for (let i = 0; i < branchRecords.length; i++) {
+        const r = branchRecords[i];
+        if (r.extraction_status === 'completed') {
+          completedCount++;
+          prim += getPrimTRY(r);
+        } else if (r.extraction_status === 'failed') {
+          failed++;
+        } else {
+          pending++;
+        }
+      }
 
       return {
         id: b.id,
         name: b.name,
         total: branchRecords.length,
-        completed: completed.length,
+        completed: completedCount,
         pending,
         failed,
-        prim: completed.reduce((s, r) => s + getPrimTRY(r), 0)
+        prim
       };
     }).sort((a, b) => b.prim - a.prim);
-  }, [branches, records]);
+  }, [branches, recordsByBranch]);
 
 
 
@@ -1191,9 +1225,9 @@ export default function Dashboard() {
               <tr>
                 <td style={{ color: '#FF7A59' }}>Toplam</td>
                 <td>{mask(records.length.toLocaleString('tr-TR'))}</td>
-                <td>{mask(records.filter(r => r.extraction_status === 'completed').length.toLocaleString('tr-TR'))}</td>
-                <td>{mask(records.filter(r => ['pending','processing','pending_template','pending_type'].includes(r.extraction_status)).length.toLocaleString('tr-TR'))}</td>
-                <td>{mask(records.filter(r => r.extraction_status === 'failed').length.toLocaleString('tr-TR'))}</td>
+                <td>{mask(allStatusTotals.completed.toLocaleString('tr-TR'))}</td>
+                <td>{mask(allStatusTotals.pending.toLocaleString('tr-TR'))}</td>
+                <td>{mask(allStatusTotals.failed.toLocaleString('tr-TR'))}</td>
                 <td>{mask(formatPrim(totalPremium))}</td>
               </tr>
             </tbody>

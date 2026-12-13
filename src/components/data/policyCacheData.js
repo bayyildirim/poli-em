@@ -8,3 +8,11 @@ export function isReadVolumeError(error) {
   const text = `${error?.message || ''} ${error?.response?.data?.error || ''}`.toLowerCase();
   return text.includes('read traffic volume') || text.includes('read volume');
 }
+
+let syncedThisSession = false;
+export function hasPolicyRecordsSynced() {
+  return syncedThisSession;
+}
+export function markPolicyRecordsSynced() {
+  syncedThisSession = true;
+}

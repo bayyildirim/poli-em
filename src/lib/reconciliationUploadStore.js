@@ -210,7 +210,8 @@ const runCompanyBatch = async ({ batchId, batchTitle, rawFiles, fallbackPeriod, 
             });
             setResult(source, `${batchTitle}: ${subLine}`);
 
-            queryClientInstance.invalidateQueries({ queryKey: [source === 'banka' ? 'bankTransactions' : 'commissionRecords', effectivePeriod] });
+            queryClientInstance.invalidateQueries({ queryKey: ['bankTransactions'] });
+            queryClientInstance.invalidateQueries({ queryKey: ['commissionRecords'] });
             queryClientInstance.invalidateQueries({ queryKey: ['reconciliationFiles'] });
             queryClientInstance.invalidateQueries({ queryKey: ['allCommissionRecordsForArchive'] });
             queryClientInstance.invalidateQueries({ queryKey: ['allBankTransactionsForArchive'] });

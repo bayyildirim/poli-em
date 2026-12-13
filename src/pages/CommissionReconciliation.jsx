@@ -14,6 +14,7 @@ import {
   isSameMonthPayer,
   nextPeriod,
   periodLabel,
+  prevPeriod,
   toAmount,
 } from '@/lib/reconciliationUtils';
 import { Coins, FileSpreadsheet, Landmark, Loader2, Scale, Upload } from 'lucide-react';
@@ -125,6 +126,15 @@ export default function CommissionReconciliation() {
     return rawBankTransactions.filter(t => commPeriodSet.has(commissionPeriodForBank(t.period, t.company_name)));
   }, [rawBankTransactions, showAll, availablePeriods, periods]);
 
+  // Program komisyonu her zaman bir sonraki ayın banka tahsilatıyla eşleşir (şirket istisnası uygulanmaz)
+  const programBankTransactions = useMemo(() => {
+    if (showAll) {
+      const commPeriodSet = new Set(availablePeriods);
+      return rawBankTransactions.filter(t => commPeriodSet.has(prevPeriod(t.period)));
+    }
+    return rawBankTransactions.filter(t => periods.includes(prevPeriod(t.period)));
+  }, [rawBankTransactions, periods, showAll, availablePeriods]);
+
   const years = useMemo(() => {
     const thisYear = Number(currentPeriod().slice(0, 4));
     return [thisYear, thisYear - 1, thisYear - 2, thisYear - 3];
@@ -144,7 +154,7 @@ export default function CommissionReconciliation() {
     const map = new Map();
     const ensure = (name, companyId) => {
       const key = name || 'Tanımsız';
-      if (!map.has(key)) map.set(key, { name: key, companyId: companyId || null, belge: 0, extra: 0, program: 0, banka: 0 });
+      if (!map.has(key)) map.set(key, { name: key, companyId: companyId || null, belge: 0, extra: 0, program: 0, banka: 0, programBanka: 0 });
       const row = map.get(key);
       if (!row.companyId && companyId) row.companyId = companyId;
       return row;
@@ -190,8 +200,12 @@ export default function CommissionReconciliation() {
       ensure(t.company_name, t.company_id).banka += toAmount(t.amount);
     });
 
+    programBankTransactions.filter(t => t.amount > 0 && t.matched && t.company_name && !isNonCommissionOrPension(t)).forEach(t => {
+      ensure(t.company_name, t.company_id).programBanka += toAmount(t.amount);
+    });
+
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
-  }, [standardCommissionRecords, extraCommissionRecords, bankTransactions, allFiles, showAll, periods]);
+  }, [standardCommissionRecords, extraCommissionRecords, bankTransactions, programBankTransactions, allFiles, showAll, periods]);
 
   // Ekstre dosyası → banka adı eşleşmesi (ReconciliationFile üzerinde saklanır)
   const bankNameByFile = useMemo(() => {
@@ -269,6 +283,7 @@ export default function CommissionReconciliation() {
       belge: filteredRows.reduce((sum, r) => sum + r.belge, 0),
       extra: filteredRows.reduce((sum, r) => sum + (r.extra || 0), 0),
       program: filteredRows.reduce((sum, r) => sum + r.program, 0),
+      programBanka: filteredRows.reduce((sum, r) => sum + (r.programBanka || 0), 0),
       banka: filteredRows.reduce((sum, r) => sum + r.banka, 0),
       belgeCount: standardCommissionRecords.filter(c => c.source !== 'program' && !/UN[İI]CO/i.test(c.company_name || '') && matchCompany(c.company_name)).length,
       programCount: standardCommissionRecords.filter(c => c.source === 'program' && !/UN[İI]CO/i.test(c.company_name || '') && matchCompany(c.company_name)).length,
@@ -426,10 +441,10 @@ export default function CommissionReconciliation() {
               </div>
               <div className="text-xs font-semibold px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20">
                 {showAll
-                  ? 'Banka Tahsilatı: +1 Sonraki Ay (Türkiye Sigorta: Aynı Ay)'
+                  ? 'Banka Tahsilatı: +1 Sonraki Ay (Türkiye Sigorta: Aynı Ay) • Program Komisyonu: +1 Ay'
                   : isSameMonthPayer(selectedCompany)
-                    ? `Komisyon: ${periodText} ↔ Banka Tahsilatı: ${periodText} (Aynı Ay)`
-                    : `Komisyon: ${periodText} ↔ Banka Tahsilatı: ${bankTargetText} (+1 Ay • Türkiye Sigorta: ${periodText})`}
+                    ? `Komisyon: ${periodText} ↔ Banka Tahsilatı: ${periodText} (Aynı Ay) • Program: +1 Ay`
+                    : `Komisyon: ${periodText} ↔ Banka Tahsilatı: ${bankTargetText} (+1 Ay • Türkiye Sigorta: ${periodText}) • Program: +1 Ay`}
               </div>
             </div>
           )}

@@ -26,6 +26,15 @@
     "payment_offset_months": {
       "type": "number",
       "description": "Komisyonun ka\u00e7 ay sonra bankaya yatt\u0131\u011f\u0131 (0 = ayn\u0131 ay, 1 = sonraki ay). Bo\u015fsa varsay\u0131lan: T\u00fcrkiye Sigorta 0, di\u011ferleri 1"
+    },
+    "payment_schedule": {
+      "type": "string",
+      "enum": [
+        "monthly",
+        "weekly_tuesday"
+      ],
+      "default": "monthly",
+      "description": "\u00d6deme d\u00fczeni: monthly = ayl\u0131k (ay fark\u0131 kural\u0131), weekly_tuesday = haftal\u0131k (cumartesi dahil \u00fcretim sonraki sal\u0131 \u00f6denir)"
     }
   },
   "required": [

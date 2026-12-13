@@ -85,6 +85,23 @@ export const paymentOffsetMonths = (companyName, offsetByName = {}) => {
   return isSameMonthPayer(companyName) ? 0 : 1;
 };
 
+// Haftalık ödeyen şirketlerde (örn. Allianz) cumartesi dahil üretim, sonraki salı ödenir.
+// Dönem sonu: sonraki ayın ilk salısı (o ayın son haftasının ödemesi).
+export const firstTuesdayOfNextMonth = (period) => {
+  const next = shiftPeriod(period, 1);
+  const [y, m] = String(next).split('-').map(Number);
+  if (!y || !m) return next;
+  const add = (2 - new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 7) % 7;
+  return `${next}-${String(1 + add).padStart(2, '0')}`;
+};
+
+// Banka hareketi haftalık ödeme penceresinde mi? (dönem başından sonraki ayın ilk salısına kadar)
+export const isInWeeklyPaymentWindow = (transactionDate, period) => {
+  const d = String(transactionDate || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !/^\d{4}-\d{2}$/.test(String(period || ''))) return false;
+  return d >= `${period}-01` && d <= firstTuesdayOfNextMonth(period);
+};
+
 // Komisyon dönemi + ay farkı → banka tahsilat dönemi
 export const bankPeriodForOffset = (commissionPeriod, offset) => shiftPeriod(commissionPeriod, Number(offset) || 0);
 

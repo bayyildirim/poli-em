@@ -26,15 +26,25 @@ export default function PaymentRuleSettings({ companies = [], period }) {
     }
   });
 
-  const handleChange = async (company, value) => {
+  const saveCompany = async (company, data, message) => {
     setSavingId(company.id);
-    await base44.entities.Company.update(company.id, {
-      payment_offset_months: value === 'default' ? null : Number(value),
-    });
+    await base44.entities.Company.update(company.id, data);
     await queryClient.invalidateQueries({ queryKey: ['companies'] });
     setSavingId(null);
-    toast.success(`${company.name} kuralı güncellendi`);
+    toast.success(`${company.name} ${message}`);
   };
+
+  const handleOffset = (company, value) => saveCompany(
+    company,
+    { payment_offset_months: value === 'default' ? null : Number(value) },
+    'kuralı güncellendi',
+  );
+
+  const handleSchedule = (company, value) => saveCompany(
+    company,
+    { payment_schedule: value },
+    value === 'weekly_tuesday' ? 'haftalık (Salı) ödemeye alındı' : 'aylık ödemeye alındı',
+  );
 
   const sorted = [...companies].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'tr'));
 
@@ -60,6 +70,8 @@ export default function PaymentRuleSettings({ companies = [], period }) {
           const hasValue = stored !== null && stored !== undefined && stored !== '';
           const value = hasValue ? String(Number(stored)) : 'default';
           const effective = paymentOffsetMonths(c.name, offsetByName);
+          const isWeekly = c.payment_schedule === 'weekly_tuesday';
+          const schedule = isWeekly ? 'weekly_tuesday' : 'monthly';
           return (
             <div key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
               <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -71,7 +83,17 @@ export default function PaymentRuleSettings({ companies = [], period }) {
               </div>
 
               <div className="flex items-center gap-2">
-                <Select value={value} onValueChange={(v) => handleChange(c, v)} disabled={!isAdmin || savingId === c.id}>
+                <Select value={schedule} onValueChange={(v) => handleSchedule(c, v)} disabled={!isAdmin || savingId === c.id}>
+                  <SelectTrigger className="h-8 w-[150px] text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="monthly">Aylık</SelectItem>
+                    <SelectItem value="weekly_tuesday">Haftalık (Salı)</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={value} onValueChange={(v) => handleOffset(c, v)} disabled={!isAdmin || savingId === c.id || isWeekly}>
                   <SelectTrigger className="h-8 w-[150px] text-xs">
                     <SelectValue />
                   </SelectTrigger>
@@ -86,7 +108,9 @@ export default function PaymentRuleSettings({ companies = [], period }) {
               </div>
 
               <div className="text-xs text-muted-foreground whitespace-nowrap">
-                {periodLabel(period)} komisyonu → <span className="font-semibold text-foreground">{periodLabel(shiftPeriod(period, effective))}</span> banka
+                {isWeekly
+                  ? 'Haftalık: cumartesi dahil üretim sonraki Salı ödenir'
+                  : `${periodLabel(period)} komisyonu → ${periodLabel(shiftPeriod(period, effective))} banka`}
               </div>
             </div>
           );

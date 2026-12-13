@@ -10,6 +10,7 @@ import {
   defaultReconciliationPeriod,
   foldTr,
   isExtraCommissionRow,
+  isInWeeklyPaymentWindow,
   paymentOffsetMonths,
   periodLabel,
   shiftPeriod,
@@ -99,6 +100,15 @@ export default function CommissionReconciliation() {
     return map;
   }, [companies]);
   const offsetFor = (companyName) => paymentOffsetMonths(companyName, offsetByName);
+  // Haftalık (salı) ödeyen şirketler: cumartesi dahil üretim sonraki salı ödenir
+  const weeklyByName = useMemo(() => {
+    const set = new Set();
+    companies.forEach(c => {
+      if (c.name && c.payment_schedule === 'weekly_tuesday') set.add(foldTr(c.name));
+    });
+    return set;
+  }, [companies]);
+  const isWeeklyPayer = (companyName) => weeklyByName.has(foldTr(companyName || ''));
   const maxOffset = useMemo(() => {
     const vals = companies
       .map(c => Number(c.payment_offset_months))
@@ -109,9 +119,11 @@ export default function CommissionReconciliation() {
     const out = new Set();
     periods.forEach(p => {
       for (let i = 1; i <= maxOffset; i++) out.add(shiftPeriod(p, i));
+      // Haftalık ödeyenlerde dönem sonu ödemesi sonraki ayın ilk salısına kayar
+      if (weeklyByName.size > 0) out.add(shiftPeriod(p, 1));
     });
     return [...out].sort();
-  }, [periods, maxOffset]);
+  }, [periods, maxOffset, weeklyByName]);
 
   const { data: rawBankTransactions = [], isLoading: loadingBank } = useQuery({
     queryKey: ['bankTransactions', showAll ? 'all' : `${periodKey}_${bankTargetPeriods.join(',')}`],
@@ -139,13 +151,17 @@ export default function CommissionReconciliation() {
 
   // Seçili komisyon dönemlerine karşılık gelen banka hareketleri (şirket bazlı para yatma kuralı)
   const bankTransactions = useMemo(() => {
-    if (!showAll) {
-      return rawBankTransactions.filter(t => periods.includes(commissionPeriodForOffset(t.period, offsetFor(t.company_name))));
-    }
-    if (availablePeriods.length === 0) return rawBankTransactions;
-    const commPeriodSet = new Set(availablePeriods);
-    return rawBankTransactions.filter(t => commPeriodSet.has(commissionPeriodForOffset(t.period, offsetFor(t.company_name))));
-  }, [rawBankTransactions, showAll, availablePeriods, periods, offsetByName]);
+    const targetPeriods = showAll ? availablePeriods : periods;
+    if (targetPeriods.length === 0) return rawBankTransactions;
+    const periodSet = new Set(targetPeriods);
+    return rawBankTransactions.filter(t => {
+      // Haftalık ödeyenler: dönem başından sonraki ayın ilk salısına kadar yatan ödemeler
+      if (isWeeklyPayer(t.company_name)) {
+        return targetPeriods.some(p => isInWeeklyPaymentWindow(t.transaction_date, p));
+      }
+      return periodSet.has(commissionPeriodForOffset(t.period, offsetFor(t.company_name)));
+    });
+  }, [rawBankTransactions, showAll, availablePeriods, periods, offsetByName, weeklyByName]);
 
   const years = useMemo(() => {
     const thisYear = Number(currentPeriod().slice(0, 4));
@@ -452,10 +468,12 @@ export default function CommissionReconciliation() {
               </div>
               <div className="text-xs font-semibold px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20">
                 {showAll
-                  ? 'Banka Tahsilatı: şirket bazlı yatma kuralı (varsayılan +1 Ay)'
+                  ? 'Banka Tahsilatı: şirket bazlı yatma kuralı'
                   : selectedCompany === 'all'
-                    ? `Komisyon: ${periodText} ↔ Banka Tahsilatı: şirket bazlı (varsayılan +1 Ay)`
-                    : `Komisyon: ${periodText} ↔ Banka Tahsilatı: ${periods.map(p => periodLabel(shiftPeriod(p, offsetFor(selectedCompany)))).join(' + ')} (${offsetFor(selectedCompany) === 0 ? 'Aynı Ay' : `+${offsetFor(selectedCompany)} Ay`})`}
+                    ? `Komisyon: ${periodText} ↔ Banka Tahsilatı: şirket bazlı (aylık / haftalık)`
+                    : isWeeklyPayer(selectedCompany)
+                      ? `Komisyon: ${periodText} ↔ Banka Tahsilatı: haftalık (her Salı, son ödeme sonraki ayın ilk Salı'sı)`
+                      : `Komisyon: ${periodText} ↔ Banka Tahsilatı: ${periods.map(p => periodLabel(shiftPeriod(p, offsetFor(selectedCompany)))).join(' + ')} (${offsetFor(selectedCompany) === 0 ? 'Aynı Ay' : `+${offsetFor(selectedCompany)} Ay`})`}
               </div>
             </div>
           )}

@@ -22,6 +22,10 @@
       "type": "boolean",
       "default": true,
       "description": "T\u00fcm kullan\u0131c\u0131lara g\u00f6r\u00fcns\u00fcn m\u00fc (false ise sadece admin g\u00f6r\u00fcr)"
+    },
+    "payment_offset_months": {
+      "type": "number",
+      "description": "Komisyonun ka\u00e7 ay sonra bankaya yatt\u0131\u011f\u0131 (0 = ayn\u0131 ay, 1 = sonraki ay). Bo\u015fsa varsay\u0131lan: T\u00fcrkiye Sigorta 0, di\u011ferleri 1"
     }
   },
   "required": [

@@ -415,8 +415,13 @@ export default function Companies() {
   const openCompanyModal = (company = null) => {
     setEditingCompany(company);
     setForm(company
-      ? { name: company.name, code: company.code, logo_url: company.logo_url || '' }
-      : { name: '', code: '', logo_url: '' });
+      ? {
+          name: company.name,
+          code: company.code,
+          logo_url: company.logo_url || '',
+          payment_offset_months: company.payment_offset_months ?? '',
+        }
+      : { name: '', code: '', logo_url: '', payment_offset_months: '' });
     setShowCompanyModal(true);
   };
 
@@ -493,11 +498,17 @@ export default function Companies() {
 
   const saveCompany = async () => {
     if (!form.name) return toast.error('Şirket adı gerekli');
+    const payload = {
+      ...form,
+      payment_offset_months: form.payment_offset_months === '' || form.payment_offset_months == null
+        ? null
+        : Number(form.payment_offset_months),
+    };
     if (editingCompany) {
-      await base44.entities.Company.update(editingCompany.id, form);
+      await base44.entities.Company.update(editingCompany.id, payload);
       toast.success('Şirket güncellendi');
     } else {
-      await base44.entities.Company.create(form);
+      await base44.entities.Company.create(payload);
       toast.success('Şirket eklendi');
     }
     setShowCompanyModal(false);
@@ -1032,6 +1043,21 @@ export default function Companies() {
                   <CompanyLogo name={form.name} url={form.logo_url} className="max-h-14 max-w-full" />
                 </div>
               )}
+            </div>
+            <div>
+              <Label>Para Yatma Kuralı (kaç ay sonra)</Label>
+              <Input
+                type="number"
+                min={0}
+                max={6}
+                className="mt-1"
+                value={form.payment_offset_months ?? ''}
+                onChange={e => setForm(f => ({ ...f, payment_offset_months: e.target.value }))}
+                placeholder="1"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                0 = aynı ay (örn. Türkiye Sigorta), 1 = sonraki ay. Komisyon ile banka tahsilatı bu kurala göre eşleşir. Boş bırakılırsa Türkiye Sigorta 0, diğerleri 1 ay kabul edilir.
+              </p>
             </div>
           </div>
           <DialogFooter>

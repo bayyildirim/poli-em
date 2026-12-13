@@ -4,17 +4,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import {
-  bankPeriodForCommission,
   bankSourceLabel,
-  commissionPeriodForBank,
+  commissionPeriodForOffset,
   currentPeriod,
   defaultReconciliationPeriod,
   foldTr,
   isExtraCommissionRow,
-  isSameMonthPayer,
-  nextPeriod,
+  paymentOffsetMonths,
   periodLabel,
-  prevPeriod,
+  shiftPeriod,
   toAmount,
 } from '@/lib/reconciliationUtils';
 import { Coins, FileSpreadsheet, Landmark, Loader2, Scale, Upload } from 'lucide-react';
@@ -89,8 +87,31 @@ export default function CommissionReconciliation() {
     staleTime: 0,
     refetchOnMount: 'always',
   });
-  const bankTargetPeriods = useMemo(() => periods.map(p => nextPeriod(p)), [periods]);
-  const bankTargetText = bankTargetPeriods.map(periodLabel).join(' + ');
+  // Şirket bazlı para yatma kuralı: şirket kaydındaki ay farkı (boşsa Türkiye Sigorta 0, diğerleri 1)
+  const offsetByName = useMemo(() => {
+    const map = {};
+    companies.forEach(c => {
+      if (!c.name) return;
+      if (c.payment_offset_months === null || c.payment_offset_months === undefined || c.payment_offset_months === '') return;
+      const n = Number(c.payment_offset_months);
+      if (Number.isFinite(n)) map[foldTr(c.name)] = n;
+    });
+    return map;
+  }, [companies]);
+  const offsetFor = (companyName) => paymentOffsetMonths(companyName, offsetByName);
+  const maxOffset = useMemo(() => {
+    const vals = companies
+      .map(c => Number(c.payment_offset_months))
+      .filter(v => Number.isFinite(v) && v >= 0 && v <= 6);
+    return Math.max(1, ...vals);
+  }, [companies]);
+  const bankTargetPeriods = useMemo(() => {
+    const out = new Set();
+    periods.forEach(p => {
+      for (let i = 1; i <= maxOffset; i++) out.add(shiftPeriod(p, i));
+    });
+    return [...out].sort();
+  }, [periods, maxOffset]);
 
   const { data: rawBankTransactions = [], isLoading: loadingBank } = useQuery({
     queryKey: ['bankTransactions', showAll ? 'all' : `${periodKey}_${bankTargetPeriods.join(',')}`],
@@ -116,24 +137,15 @@ export default function CommissionReconciliation() {
     return [...set].sort((a, b) => b.localeCompare(a));
   }, [allFiles]);
 
-  // Seçili komisyon dönemlerine karşılık gelen banka hareketleri (Türkiye Sigorta aynı ay, diğer şirketler +1 sonraki ay)
+  // Seçili komisyon dönemlerine karşılık gelen banka hareketleri (şirket bazlı para yatma kuralı)
   const bankTransactions = useMemo(() => {
     if (!showAll) {
-      return rawBankTransactions.filter(t => periods.includes(commissionPeriodForBank(t.period, t.company_name)));
+      return rawBankTransactions.filter(t => periods.includes(commissionPeriodForOffset(t.period, offsetFor(t.company_name))));
     }
     if (availablePeriods.length === 0) return rawBankTransactions;
     const commPeriodSet = new Set(availablePeriods);
-    return rawBankTransactions.filter(t => commPeriodSet.has(commissionPeriodForBank(t.period, t.company_name)));
-  }, [rawBankTransactions, showAll, availablePeriods, periods]);
-
-  // Program komisyonu her zaman bir sonraki ayın banka tahsilatıyla eşleşir (şirket istisnası uygulanmaz)
-  const programBankTransactions = useMemo(() => {
-    if (showAll) {
-      const commPeriodSet = new Set(availablePeriods);
-      return rawBankTransactions.filter(t => commPeriodSet.has(prevPeriod(t.period)));
-    }
-    return rawBankTransactions.filter(t => periods.includes(prevPeriod(t.period)));
-  }, [rawBankTransactions, periods, showAll, availablePeriods]);
+    return rawBankTransactions.filter(t => commPeriodSet.has(commissionPeriodForOffset(t.period, offsetFor(t.company_name))));
+  }, [rawBankTransactions, showAll, availablePeriods, periods, offsetByName]);
 
   const years = useMemo(() => {
     const thisYear = Number(currentPeriod().slice(0, 4));
@@ -154,7 +166,7 @@ export default function CommissionReconciliation() {
     const map = new Map();
     const ensure = (name, companyId) => {
       const key = name || 'Tanımsız';
-      if (!map.has(key)) map.set(key, { name: key, companyId: companyId || null, belge: 0, extra: 0, program: 0, banka: 0, programBanka: 0 });
+      if (!map.has(key)) map.set(key, { name: key, companyId: companyId || null, belge: 0, extra: 0, program: 0, banka: 0 });
       const row = map.get(key);
       if (!row.companyId && companyId) row.companyId = companyId;
       return row;
@@ -200,12 +212,8 @@ export default function CommissionReconciliation() {
       ensure(t.company_name, t.company_id).banka += toAmount(t.amount);
     });
 
-    programBankTransactions.filter(t => t.amount > 0 && t.matched && t.company_name && !isNonCommissionOrPension(t)).forEach(t => {
-      ensure(t.company_name, t.company_id).programBanka += toAmount(t.amount);
-    });
-
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
-  }, [standardCommissionRecords, extraCommissionRecords, bankTransactions, programBankTransactions, allFiles, showAll, periods]);
+  }, [standardCommissionRecords, extraCommissionRecords, bankTransactions, allFiles, showAll, periods]);
 
   // Ekstre dosyası → banka adı eşleşmesi (ReconciliationFile üzerinde saklanır)
   const bankNameByFile = useMemo(() => {
@@ -283,7 +291,6 @@ export default function CommissionReconciliation() {
       belge: filteredRows.reduce((sum, r) => sum + r.belge, 0),
       extra: filteredRows.reduce((sum, r) => sum + (r.extra || 0), 0),
       program: filteredRows.reduce((sum, r) => sum + r.program, 0),
-      programBanka: filteredRows.reduce((sum, r) => sum + (r.programBanka || 0), 0),
       banka: filteredRows.reduce((sum, r) => sum + r.banka, 0),
       belgeCount: standardCommissionRecords.filter(c => c.source !== 'program' && !/UN[İI]CO/i.test(c.company_name || '') && matchCompany(c.company_name)).length,
       programCount: standardCommissionRecords.filter(c => c.source === 'program' && !/UN[İI]CO/i.test(c.company_name || '') && matchCompany(c.company_name)).length,
@@ -441,10 +448,10 @@ export default function CommissionReconciliation() {
               </div>
               <div className="text-xs font-semibold px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20">
                 {showAll
-                  ? 'Banka Tahsilatı: +1 Sonraki Ay (Türkiye Sigorta: Aynı Ay) • Program Komisyonu: +1 Ay'
-                  : isSameMonthPayer(selectedCompany)
-                    ? `Komisyon: ${periodText} ↔ Banka Tahsilatı: ${periodText} (Aynı Ay) • Program: +1 Ay`
-                    : `Komisyon: ${periodText} ↔ Banka Tahsilatı: ${bankTargetText} (+1 Ay • Türkiye Sigorta: ${periodText}) • Program: +1 Ay`}
+                  ? 'Banka Tahsilatı: şirket bazlı yatma kuralı (varsayılan +1 Ay)'
+                  : selectedCompany === 'all'
+                    ? `Komisyon: ${periodText} ↔ Banka Tahsilatı: şirket bazlı (varsayılan +1 Ay)`
+                    : `Komisyon: ${periodText} ↔ Banka Tahsilatı: ${periods.map(p => periodLabel(shiftPeriod(p, offsetFor(selectedCompany)))).join(' + ')} (${offsetFor(selectedCompany) === 0 ? 'Aynı Ay' : `+${offsetFor(selectedCompany)} Ay`})`}
               </div>
             </div>
           )}
@@ -485,12 +492,14 @@ export default function CommissionReconciliation() {
                 formatTL={formatTL}
                 onSelectType={(type) => {
                   const targetComp = selectedCompany === 'all' ? null : selectedCompany;
-                  const bankPer = periods.map(p => periodLabel(bankPeriodForCommission(p, targetComp))).join(' + ');
+                  const bankPer = targetComp
+                    ? periods.map(p => periodLabel(shiftPeriod(p, offsetFor(targetComp)))).join(' + ')
+                    : 'şirket bazlı';
                   setDetailSelection({
                     companyName: targetComp,
                     type,
                     periodText: showAll
-                      ? 'Tüm Aylar (Banka +1 Ay • Türkiye Sigorta: Aynı Ay)'
+                      ? 'Tüm Aylar (Banka: şirket bazlı yatma kuralı)'
                       : `Komisyon: ${periodText} | Banka: ${bankPer}`,
                   });
                 }}
@@ -507,12 +516,14 @@ export default function CommissionReconciliation() {
                 onAssignCompany={handleAssignCompany}
                 onSelectCell={(sel) => {
                   const targetComp = sel.companyName ?? (selectedCompany === 'all' ? null : selectedCompany);
-                  const bankPer = periods.map(p => periodLabel(bankPeriodForCommission(p, targetComp))).join(' + ');
+                  const bankPer = targetComp
+                    ? periods.map(p => periodLabel(shiftPeriod(p, offsetFor(targetComp)))).join(' + ')
+                    : 'şirket bazlı';
                   setDetailSelection({
                     companyName: targetComp,
                     type: sel.type,
                     periodText: showAll
-                      ? 'Tüm Aylar (Banka +1 Ay • Türkiye Sigorta: Aynı Ay)'
+                      ? 'Tüm Aylar (Banka: şirket bazlı yatma kuralı)'
                       : `Komisyon: ${periodText} | Banka: ${bankPer}`,
                   });
                 }}
@@ -543,6 +554,7 @@ export default function CommissionReconciliation() {
                 extraCommissionRecords={extraCommissionRecords}
                 bankTransactions={bankTransactions}
                 allFiles={allFiles}
+                offsetByName={offsetByName}
                 formatTL={formatTL}
               />
             </>

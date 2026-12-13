@@ -63,6 +63,34 @@ export const isSameMonthPayer = (companyName) => {
   return f.includes('TURKIYE');
 };
 
+// Dönemi (YYYY-MM) ay bazında kaydırır: + ileri, - geri.
+export const shiftPeriod = (period, months = 0) => {
+  const m = String(period || '').match(/^(\d{4})-(\d{2})$/);
+  if (!m || !months) return period;
+  const total = Number(m[1]) * 12 + (Number(m[2]) - 1) + Number(months);
+  const year = Math.floor(total / 12);
+  const month = ((total % 12) + 12) % 12;
+  return `${year}-${String(month + 1).padStart(2, '0')}`;
+};
+
+// Şirketin komisyonu kaç ay sonra bankaya yatıyor? (0 = aynı ay)
+// Şirket kaydında tanımlıysa o kullanılır; tanımsızsa Türkiye Sigorta 0, diğerleri 1.
+export const paymentOffsetMonths = (companyName, offsetByName = {}) => {
+  const key = foldTr(companyName || '');
+  const configured = key ? offsetByName[key] : undefined;
+  if (configured !== undefined && configured !== null && configured !== '') {
+    const n = Number(configured);
+    if (Number.isFinite(n)) return n;
+  }
+  return isSameMonthPayer(companyName) ? 0 : 1;
+};
+
+// Komisyon dönemi + ay farkı → banka tahsilat dönemi
+export const bankPeriodForOffset = (commissionPeriod, offset) => shiftPeriod(commissionPeriod, Number(offset) || 0);
+
+// Banka tahsilat dönemi - ay farkı → ait olduğu komisyon dönemi
+export const commissionPeriodForOffset = (bankPeriod, offset) => shiftPeriod(bankPeriod, -(Number(offset) || 0));
+
 // Verilen komisyon döneminin (YYYY-MM) şirket bazında banka tahsilat ayını döner.
 export const bankPeriodForCommission = (commissionPeriod, companyName) => (
   isSameMonthPayer(companyName) ? commissionPeriod : nextPeriod(commissionPeriod)

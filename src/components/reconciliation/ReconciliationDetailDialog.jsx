@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { ExternalLink, FileSpreadsheet, Landmark, Loader2, Receipt } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { bankPeriodForCommission, commissionPeriodForBank, isSameMonthPayer, periodLabel, toAmount } from '@/lib/reconciliationUtils';
+import { bankPeriodForOffset, commissionPeriodForOffset, paymentOffsetMonths, periodLabel, toAmount } from '@/lib/reconciliationUtils';
 import { toast } from 'sonner';
 
 const TYPE_TITLES = {
@@ -23,6 +23,7 @@ export default function ReconciliationDetailDialog({
   extraCommissionRecords = [],
   bankTransactions = [],
   allFiles = [],
+  offsetByName = {},
   formatTL,
 }) {
   const [openingUri, setOpeningUri] = useState(null);
@@ -92,7 +93,10 @@ export default function ReconciliationDetailDialog({
     belgeRecords.forEach(r => { ensureMonth(r.period).belge += toAmount(r.amount); });
     extraRecords.forEach(r => { ensureMonth(r.period).extra += toAmount(r.amount); });
     programRecords.forEach(r => { ensureMonth(r.period).program += toAmount(r.amount); });
-    bankaRecords.forEach(t => { ensureMonth(commissionPeriodForBank(t.period, t.company_name)).banka += toAmount(t.amount); });
+    bankaRecords.forEach(t => {
+      const offset = paymentOffsetMonths(t.company_name, offsetByName);
+      ensureMonth(commissionPeriodForOffset(t.period, offset)).banka += toAmount(t.amount);
+    });
 
     const monthlyBreakdown = [...monthMap.values()].sort((a, b) => b.period.localeCompare(a.period));
 
@@ -120,7 +124,7 @@ export default function ReconciliationDetailDialog({
       showProgram,
       showBanka,
     };
-  }, [selection, commissionRecords, extraCommissionRecords, bankTransactions, allFiles]);
+  }, [selection, commissionRecords, extraCommissionRecords, bankTransactions, allFiles, offsetByName]);
 
   if (!selection || !data) return null;
 
@@ -189,7 +193,10 @@ export default function ReconciliationDetailDialog({
                       <th className="text-left px-2.5 py-1.5">Komisyon Dönemi</th>
                       {data.showBanka && (
                         <th className="text-left px-2.5 py-1.5">
-                          {isSameMonthPayer(selection.companyName) ? 'Tahsilat Ayı (Aynı Ay)' : 'Tahsilat Ayı (+1 Ay)'}
+                          {(() => {
+                            const o = paymentOffsetMonths(selection.companyName, offsetByName);
+                            return o === 0 ? 'Tahsilat Ayı (Aynı Ay)' : `Tahsilat Ayı (+${o} Ay)`;
+                          })()}
                         </th>
                       )}
                       {data.showBelge && <th className="text-right px-2.5 py-1.5">Belge Komisyonu</th>}
@@ -208,7 +215,7 @@ export default function ReconciliationDetailDialog({
                           <td className="px-2.5 py-1.5 font-semibold">{periodLabel(m.period)}</td>
                           {data.showBanka && (
                             <td className="px-2.5 py-1.5 text-muted-foreground">
-                              {periodLabel(bankPeriodForCommission(m.period, selection.companyName))}
+                              {periodLabel(bankPeriodForOffset(m.period, paymentOffsetMonths(selection.companyName, offsetByName)))}
                             </td>
                           )}
                           {data.showBelge && <td className="px-2.5 py-1.5 text-right tabular-nums">{formatTL(m.belge)}</td>}
@@ -391,7 +398,7 @@ export default function ReconciliationDetailDialog({
                       {data.bankaRecords.map(t => (
                         <tr key={t.id} className="hover:bg-muted/30">
                           <td className="px-2 py-1.5 whitespace-nowrap font-medium">{t.transaction_date || '-'}</td>
-                          <td className="px-2 py-1.5 whitespace-nowrap">{periodLabel(commissionPeriodForBank(t.period, t.company_name))}</td>
+                          <td className="px-2 py-1.5 whitespace-nowrap">{periodLabel(commissionPeriodForOffset(t.period, paymentOffsetMonths(t.company_name, offsetByName)))}</td>
                           {!selection.companyName && <td className="px-2 py-1.5 font-semibold">{t.company_name}</td>}
                           <td className="px-2 py-1.5">{t.description || '-'}</td>
                           <td className="px-2 py-1.5 text-muted-foreground truncate max-w-[160px]" title={t.file_name}>{t.file_name || '-'}</td>

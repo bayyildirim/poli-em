@@ -2,20 +2,19 @@ import { QueryClient } from '@tanstack/react-query';
 import { indexedQueryPersister } from '@/components/data/indexedQueryPersister';
 import { isReadVolumeError, stripHeavyFields, hasPolicyRecordsSynced } from '@/components/data/policyCacheData';
 
-export const queryClientInstance = new QueryClient({
-	defaultOptions: {
-		queries: {
-			refetchOnWindowFocus: false,
-			retry: (count, error) => !isReadVolumeError(error) && count < 1,
-			// Poliçe kayıtları canlı abonelik (usePolicyRecordsSync) ile anında güncellendiği
-			// için sık yeniden çekmeye gerek yok. Kısa staleTime, 11 bin kaydın gün içinde
-			// onlarca kez baştan okunmasına ve hesabın okuma hacmi kotasının dolmasına
-			// yol açıyordu — 12 saate çıkarıldı, veri tazeliği abonelikten geliyor.
-			staleTime: 1000 * 60 * 60 * 12,
-			gcTime: 1000 * 60 * 60 * 12,
+// Kod düzenlemeleri (HMR) sırasında bellekteki 18 bin kaydın sıfırlanmasını önlemek için tekil örnek korunur
+export const queryClientInstance =
+	globalThis.__POLICEM_QUERY_CLIENT__ ||
+	(globalThis.__POLICEM_QUERY_CLIENT__ = new QueryClient({
+		defaultOptions: {
+			queries: {
+				refetchOnWindowFocus: false,
+				retry: (count, error) => !isReadVolumeError(error) && count < 1,
+				staleTime: 1000 * 60 * 60 * 12,
+				gcTime: 1000 * 60 * 60 * 12,
+			},
 		},
-	},
-});
+	}));
 
 // Kapalıyken kaçırılan olayları oturum başına yalnızca ilk ekran açılışında yakala;
 // sonraki sayfa geçişlerinde canlı abonelik (usePolicyRecordsSync) veriyi güncel tutar.

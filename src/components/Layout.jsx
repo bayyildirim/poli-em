@@ -2,6 +2,7 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { loadQuotasFromDB } from '@/components/quota/CompanyTrafficQuota';
 import {
   LayoutDashboard,
@@ -82,7 +83,8 @@ const navItems = [
 ];
 
 export default function Layout() {
-  const [user, setUser] = useState(null);
+  const { user: authUser } = useAuth();
+  const [user, setUser] = useState(() => authUser || null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -90,23 +92,19 @@ export default function Layout() {
   // Uygulama genelinde gerçek zamanlı kayıt senkronizasyonu — tüm sayfalar otomatik güncellenir
   usePolicyRecordsSync();
 
-
-
   useEffect(() => {
+    if (authUser) {
+      setUser(authUser);
+      queryClient.prefetchQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
+      queryClient.prefetchQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
+      queryClient.prefetchQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
+      queryClient.prefetchQuery({ queryKey: ['trafficQuotas'], queryFn: () => loadQuotasFromDB() });
+      return;
+    }
     base44.auth.me().then((u) => {
-      setUser(u);
-      // Tüm sayfaların paylaştığı temel verileri arka planda önceden yükle (prefetch)
-      // Böylece kullanıcı hangi sayfaya geçerse geçsin veriler anında hazır olur
-      if (u) {
-        // Hafif tanımlama verilerini önce çek
-        queryClient.prefetchQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
-        queryClient.prefetchQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
-        queryClient.prefetchQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
-        queryClient.prefetchQuery({ queryKey: ['trafficQuotas'], queryFn: () => loadQuotasFromDB() });
-        // Poliçeler yalnızca ihtiyaç duyan ekran tarafından yüklenir.
-      }
+      if (u) setUser(u);
     }).catch(() => {});
-  }, []);
+  }, [authUser, queryClient]);
 
   const handleLogout = () => {
     base44.auth.logout('/');

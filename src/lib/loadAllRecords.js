@@ -1,9 +1,9 @@
 import { base44 } from '@/api/base44Client';
 import { queryClientInstance } from '@/lib/query-client';
-import { isReadVolumeError, stripHeavyFields, markPolicyRecordsSynced } from '@/components/data/policyCacheData';
+import { isReadVolumeError, stripHeavyFields, markPolicyRecordsSynced, POLICY_LIST_FIELDS } from '@/components/data/policyCacheData';
 
 const BATCH_SIZE = 5000;
-const PARALLEL_BATCHES = 4;
+const PARALLEL_BATCHES = 3;
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -38,7 +38,8 @@ async function withRetry(fn, label, maxRetries = 4) {
 // Tarih karşılaştırmalı sunucu filtreleri kullanılmaz; değişiklik yerelde bulunur.
 async function syncPolicyRecords() {
   const cached = queryClientInstance.getQueryData(['policyRecords']);
-  const fields = Array.isArray(cached) ? ['id', 'updated_date'] : undefined;
+  const hasCachedList = Array.isArray(cached) && cached.length > 0;
+  const fields = hasCachedList ? ['id', 'updated_date'] : POLICY_LIST_FIELDS;
   const previous = new Map((cached || []).map(r => [r.id, r]));
   const rows = new Map();
 
@@ -78,7 +79,7 @@ async function syncPolicyRecords() {
     lastBatchLen = tail.length;
   }
 
-  if (!Array.isArray(cached)) {
+  if (!hasCachedList) {
     markPolicyRecordsSynced();
     return [...rows.values()].map(stripHeavyFields)
       .sort((a, b) => String(b.created_date).localeCompare(String(a.created_date)));
@@ -95,7 +96,7 @@ async function syncPolicyRecords() {
     const group = idChunks.slice(i, i + PARALLEL_BATCHES);
     const batches = await Promise.all(
       group.map((ids, idx) => withRetry(
-        () => base44.entities.PolicyRecord.filter({ id: { $in: ids } }, 'id', ids.length),
+        () => base44.entities.PolicyRecord.filter({ id: { $in: ids } }, 'id', ids.length, 0, POLICY_LIST_FIELDS),
         `changed@${i + idx}`
       ))
     );

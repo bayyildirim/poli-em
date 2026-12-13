@@ -24,6 +24,8 @@ import BranchRankBars from '@/components/dashboard/BranchRankBars';
 import '@/components/dashboard/showcase.css';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
+import PolicyReadStatus from '@/components/policies/PolicyReadStatus';
+import { useAuth } from '@/lib/AuthContext';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
 import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 import { canSeeTotals } from '@/lib/permissions';
@@ -62,12 +64,21 @@ const getMainPolicyTypeName = (typeName = '') => {
   return normalizedTypeName || 'Tanımsız';
 };
 
+const getLockedBranchForUser = (u) => {
+  if (!u || u.role === 'admin') return null;
+  const userBranch = u.branch_name || u.data?.branch_name || '';
+  const userBranchId = u.branch_id || u.data?.branch_id;
+  return userBranch !== 'MERKEZ' && userBranchId ? userBranchId : null;
+};
+
 export default function Dashboard() {
   const queryClient = useQueryClient();
-  const [user, setUser] = useState(null);
-  const [userLoaded, setUserLoaded] = useState(false);
-  const [branchLocked, setBranchLocked] = useState(false);
-  const [selectedBranch, setSelectedBranch] = useState('all');
+  const { user: authUser } = useAuth();
+  const initialLockedBranch = getLockedBranchForUser(authUser);
+  const [user, setUser] = useState(() => authUser || null);
+  const [userLoaded, setUserLoaded] = useState(() => Boolean(authUser));
+  const [branchLocked, setBranchLocked] = useState(() => Boolean(initialLockedBranch));
+  const [selectedBranch, setSelectedBranch] = useState(() => initialLockedBranch || 'all');
   const [filterYear, setFilterYear] = useState('all');
   const [filterMonth, setFilterMonth] = useState('all');
 
@@ -278,7 +289,10 @@ export default function Dashboard() {
   const { data: allBranches = [], isLoading: loadingBranches } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list() });
   const { data: companies = [], isLoading: loadingCompanies } = useQuery({ queryKey: ['companies'], queryFn: () => base44.entities.Company.list() });
   const { data: policyTypes = [] } = useQuery({ queryKey: ['policyTypes'], queryFn: () => base44.entities.PolicyType.list() });
-  const { data: allRecords = [], isLoading: loadingRecords } = useQuery({ queryKey: ['policyRecords'], queryFn: () => loadAllPolicyRecords() });
+  const { data: allRecords = [], isLoading: loadingRecords, isFetching: fetchingRecords, error: recordsError } = useQuery({
+    queryKey: ['policyRecords'],
+    queryFn: () => loadAllPolicyRecords(),
+  });
 
   // Şube kilidi varsa, tüm hesaplamalar sadece kullanıcının şubesini görür
   const lockedBranchId = branchLocked ? selectedBranch : null;
@@ -294,30 +308,42 @@ export default function Dashboard() {
     [allRecords, lockedBranchId, userLoaded]
   );
 
-  // Kullanıcı yüklenene kadar yükleme durumunda kal — yoksa kısa süre tüm şubelerin verileri görünür
-  const loading = loadingBranches || loadingCompanies || loadingRecords || !userLoaded;
+  // Önbellekte veri varken asla tüm ekranı spinner'a düşürme
+  const loading =
+    (loadingBranches && allBranches.length === 0) ||
+    (loadingCompanies && companies.length === 0) ||
+    (loadingRecords && allRecords.length === 0) ||
+    !userLoaded;
 
-  // Admin olmayan kullanıcıları kendi şubelerine kilitle (MERKEZ hariç)
+  // AuthContext'ten hazır gelen kullanıcıyı anında uygula; yalnızca eksikse sunucudan çek
   useEffect(() => {
+    if (authUser) {
+      setUser(authUser);
+      const locked = getLockedBranchForUser(authUser);
+      if (locked) {
+        setSelectedBranch(locked);
+        setChartBranch(locked);
+        setBranchLocked(true);
+      }
+      setUserLoaded(true);
+      return;
+    }
     let cancelled = false;
     base44.auth.me().then(u => {
       if (cancelled) return;
       if (u) {
         setUser(u);
-        if (u.role !== 'admin') {
-          const userBranch = u.branch_name || u.data?.branch_name || '';
-          const userBranchId = u.branch_id || u.data?.branch_id;
-          if (userBranch !== 'MERKEZ' && userBranchId) {
-            setSelectedBranch(userBranchId);
-            setChartBranch(userBranchId);
-            setBranchLocked(true);
-          }
+        const locked = getLockedBranchForUser(u);
+        if (locked) {
+          setSelectedBranch(locked);
+          setChartBranch(locked);
+          setBranchLocked(true);
         }
       }
       setUserLoaded(true);
     }).catch(() => { setUserLoaded(true); });
     return () => { cancelled = true; };
-  }, []);
+  }, [authUser]);
 
   // Track type groups from localStorage with sync
   const [typeGroupsStr, setTypeGroupsStr] = useState(() => {
@@ -496,7 +522,7 @@ export default function Dashboard() {
   // Monthly branch production chart data
   const currentYear = new Date().getFullYear();
   const [chartYear, setChartYear] = useState(String(currentYear));
-  const [chartBranch, setChartBranch] = useState('all');
+  const [chartBranch, setChartBranch] = useState(() => initialLockedBranch || 'all');
   const [chartMonth, setChartMonth] = useState('all');
   const MONTHS_FULL = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
@@ -710,6 +736,8 @@ export default function Dashboard() {
         months={MONTHS_FULL}
         onReset={() => { setFilterYear('all'); setFilterMonth('all'); if (!branchLocked) setSelectedBranch('all'); }}
       />
+
+      <PolicyReadStatus error={recordsError} isFetching={fetchingRecords} hasRecords={allRecords.length > 0} />
 
       {showTotals && (
         <DashboardHeroStats

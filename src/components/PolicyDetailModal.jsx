@@ -151,6 +151,8 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
 
 
 
+  // Liste önbelleği ağır metin alanlarını (_ai_insights, ozel_sartlar vb.) taşımadığı için,
+  // detay modalı açıldığında kaydın tam halini sunucudan çekip birleştirir (kaydetmede veri kaybını önler)
   useEffect(() => {
     setRecord(initialRecord);
     setZeyilValue(initialRecord.zeyil_type || '');
@@ -158,7 +160,20 @@ export default function PolicyDetailModal({ record: initialRecord, policyTypes, 
     if (!editingField) {
       setFieldValues(initialRecord.extracted_data || {});
     }
-  }, [initialRecord]);
+    let cancelled = false;
+    if (initialRecord?.id) {
+      entityAPI.filter({ id: initialRecord.id }, null, 1).then(rows => {
+        const full = rows?.[0];
+        if (cancelled || !full) return;
+        setRecord(prev => ({
+          ...prev,
+          ...full,
+          extracted_data: { ...(full.extracted_data || {}), ...(prev?.extracted_data || {}) },
+        }));
+      }).catch(() => {});
+    }
+    return () => { cancelled = true; };
+  }, [initialRecord?.id]);
 
   useEffect(() => {
     if (!editingField) {

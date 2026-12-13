@@ -25,6 +25,7 @@ import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 import { folderMonth, MONTHS_TR as MONTHS_TR_UPPER } from '@/lib/folderMonth';
 import { getRecordMonthKey } from '@/lib/policyMonthSort';
 import { getTotalsBranchScopeId } from '@/lib/permissions';
+import { useAuth } from '@/lib/AuthContext';
 import MobilePolicyCard from '@/components/policies/MobilePolicyCard';
 import MobilePolicySearch from '@/components/policies/MobilePolicySearch';
 import DuplicateCleanupModal from '@/components/policies/DuplicateCleanupModal';
@@ -59,9 +60,14 @@ export default function Policies() {
     return new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(value);
   };
   const queryClient = useQueryClient();
+  const { user: authUser } = useAuth();
   const isRetryingRef = useRef(false);
   const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: () => base44.entities.Branch.list(null, 1000) });
-  const { data: allUsers = [] } = useQuery({ queryKey: ['allUsers'], queryFn: () => base44.entities.User.list(null, 1000) });
+  const { data: allUsers = [] } = useQuery({
+    queryKey: ['allUsers'],
+    queryFn: () => base44.entities.User.list(null, 1000),
+    enabled: authUser?.role === 'admin',
+  });
   // Bilinen yükleyiciler için statik isim eşlemesi — admin olmayanlar User listesini çekemediğinden
   // (yalnızca admin tüm kullanıcıları görebilir) e-posta yerine isim göstermek için kullanılır.
   const STATIC_NAME_BY_EMAIL = {
@@ -84,8 +90,8 @@ export default function Policies() {
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: true,
   });
-  const [user, setUser] = useState(null);
-  const [userLoaded, setUserLoaded] = useState(false);
+  const [user, setUser] = useState(() => authUser || null);
+  const [userLoaded, setUserLoaded] = useState(() => Boolean(authUser));
   const totalsBranchScopeId = getTotalsBranchScopeId(user);
   // Admin her zaman yükleyebilir; kullanıcılar sadece ayar açıksa
   const userUploadEnabled = (uploadSetting?.[0]?.value ?? 'true') !== 'false';
@@ -199,16 +205,12 @@ export default function Policies() {
     await queryClient.invalidateQueries({ queryKey: ['policyRecords'] });
   };
 
-  // Kullanıcıyı bir kez yükle (şube filtresi + non-admin kısıtı için)
+  // Kullanıcıyı AuthContext'ten anında uygula; yalnızca eksikse sunucudan çek
   useEffect(() => {
-    let cancelled = false;
-    base44.auth.me().then(u => {
-      if (cancelled) return;
+    const applyUser = (u) => {
       if (u) {
         setUser(u);
         if (u.role !== 'admin') {
-          // Admin olmayan kullanıcılarda sayfa her zaman sıfırlanmış filtrelerle açılır
-          // (URL paramı yoksa kaydedilmiş filtreleri yok say)
           const hasUrlParams = new URLSearchParams(window.location.search).toString().length > 0;
           if (!hasUrlParams) {
             setSearch('');
@@ -234,17 +236,22 @@ export default function Policies() {
           const userBranch = u.branch_name || u.data?.branch_name || '';
           const userBranchId = u.branch_id || u.data?.branch_id;
           const extraIds = u.extra_branch_ids || u.data?.extra_branch_ids || [];
-          // MERKEZ veya ek şubesi olanlar: birden fazla şubeyi görebildiği için filtreyi "all" bırak.
-          // Sadece tek şubeli kullanıcılarda filtreyi kendi şubesine sabitle.
           if (userBranch !== 'MERKEZ' && extraIds.length === 0 && userBranchId && !hasUrlParams) {
             setFilterBranch(userBranchId);
           }
         }
       }
       setUserLoaded(true);
-    }).catch(() => { setUserLoaded(true); });
+    };
+
+    if (authUser) {
+      applyUser(authUser);
+      return;
+    }
+    let cancelled = false;
+    base44.auth.me().then(u => { if (!cancelled) applyUser(u); }).catch(() => { if (!cancelled) setUserLoaded(true); });
     return () => { cancelled = true; };
-  }, []);
+  }, [authUser]);
 
   useEffect(() => {
     const fetchMainTypes = async () => {

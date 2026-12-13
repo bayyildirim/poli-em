@@ -31,11 +31,19 @@ export const indexedQueryPersister = {
     }, 1000);
   },
   async restoreClient() {
-    const saved = await access('readonly', store => store.get('queries'))
-      .catch(error => { console.warn('Yerel önbellek açılamadı:', error); return undefined; });
+    const timeout = new Promise(resolve => setTimeout(() => resolve(undefined), 1500));
+    const saved = await Promise.race([
+      access('readonly', store => store.get('queries'))
+        .catch(error => { console.warn('Yerel önbellek açılamadı:', error); return undefined; }),
+      timeout,
+    ]);
     if (saved) return saved;
-    const legacy = window.localStorage.getItem(LEGACY_KEY);
-    return legacy ? JSON.parse(legacy) : undefined;
+    try {
+      const legacy = window.localStorage.getItem(LEGACY_KEY);
+      return legacy ? JSON.parse(legacy) : undefined;
+    } catch {
+      return undefined;
+    }
   },
   async removeClient() {
     clearTimeout(timer);

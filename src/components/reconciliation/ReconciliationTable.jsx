@@ -1,5 +1,6 @@
+import { useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
-import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, XCircle } from 'lucide-react';
 
 const tolerance = (belge) => Math.max(1, belge * 0.005);
 
@@ -32,6 +33,33 @@ const programBankStatus = (row) => {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
+const SORT_ACCESSORS = {
+  belge: (r) => r.belge || 0,
+  program: (r) => r.program || 0,
+  diff_program: (r) => (r.belge || 0) - (r.program || 0),
+  extra: (r) => r.extra || 0,
+  banka: (r) => r.banka || 0,
+  diff_banka: (r) => (r.banka || 0) - ((r.belge || 0) + (r.extra || 0)),
+};
+
+function SortHeader({ colKey, label, sort, onSort, title }) {
+  const active = sort.key === colKey;
+  const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown;
+  return (
+    <th className="text-right px-2 py-2">
+      <button
+        type="button"
+        onClick={() => onSort(colKey)}
+        title={title || `${label} sütununa göre sırala`}
+        className={`ml-auto inline-flex items-center gap-1 uppercase transition-colors hover:text-primary ${active ? 'text-primary' : ''}`}
+      >
+        {label}
+        <Icon className="w-3 h-3" />
+      </button>
+    </th>
+  );
+}
+
 export default function ReconciliationTable({
   rows,
   bankDetailsByCompany = {},
@@ -44,9 +72,23 @@ export default function ReconciliationTable({
   onAssignCompany,
   onSelectCell,
 }) {
+  const [sort, setSort] = useState({ key: null, dir: 'desc' });
+
   const openDetail = (companyName, type) => {
     if (onSelectCell) onSelectCell({ companyName, type });
   };
+
+  const toggleSort = (key) => {
+    setSort(prev => prev.key === key
+      ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
+      : { key, dir: 'desc' });
+  };
+
+  const sortedRows = useMemo(() => {
+    const accessor = SORT_ACCESSORS[sort.key];
+    if (!accessor) return rows;
+    return [...rows].sort((a, b) => (sort.dir === 'asc' ? accessor(a) - accessor(b) : accessor(b) - accessor(a)));
+  }, [rows, sort]);
 
   return (
     <Card className="border border-border shadow-sm">
@@ -68,7 +110,18 @@ export default function ReconciliationTable({
               </Select>
             )}
           </div>
-          <span className="text-[11px] text-muted-foreground">Detayları görmek için tablodaki değerlere tıklayın</span>
+          <span className="text-[11px] text-muted-foreground">
+            Detaylar için değerlere, sıralamak için sütun başlıklarına tıklayın
+            {sort.key && (
+              <button
+                type="button"
+                onClick={() => setSort({ key: null, dir: 'desc' })}
+                className="ml-2 underline hover:text-primary"
+              >
+                sıralamayı kaldır
+              </button>
+            )}
+          </span>
         </div>
 
         {rows.length === 0 ? (
@@ -81,17 +134,17 @@ export default function ReconciliationTable({
               <thead>
                 <tr className="text-xs uppercase text-muted-foreground">
                   <th className="text-left px-2 py-2">Şirket</th>
-                  <th className="text-right px-2 py-2">Belge Komisyonu</th>
-                  <th className="text-right px-2 py-2">Program Komisyonu</th>
-                  <th className="text-right px-2 py-2">Fark (Belge - Program)</th>
-                  <th className="text-right px-2 py-2">Ek Komisyon</th>
-                  <th className="text-right px-2 py-2">Banka Tahsilatı</th>
-                  <th className="text-right px-2 py-2">Fark (Banka - Belge+Ek)</th>
+                  <SortHeader colKey="belge" label="Belge Komisyonu" sort={sort} onSort={toggleSort} />
+                  <SortHeader colKey="program" label="Program Komisyonu" sort={sort} onSort={toggleSort} />
+                  <SortHeader colKey="diff_program" label="Fark (Belge - Program)" sort={sort} onSort={toggleSort} />
+                  <SortHeader colKey="extra" label="Ek Komisyon" sort={sort} onSort={toggleSort} />
+                  <SortHeader colKey="banka" label="Banka Tahsilatı" sort={sort} onSort={toggleSort} />
+                  <SortHeader colKey="diff_banka" label="Fark (Banka - Belge+Ek)" sort={sort} onSort={toggleSort} />
                   <th className="text-center px-2 py-2">Durum</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map(row => {
+                {sortedRows.map(row => {
                   const extra = row.extra || 0;
                   const totalBelgeAll = row.belge + extra;
                   const doc = docStatus(row);

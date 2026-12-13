@@ -32,7 +32,7 @@ export default function ThemeSettings() {
               key={key}
               onClick={() => handleSelect(key)}
               className={`relative text-left rounded-2xl p-5 bg-card transition-all hover:scale-[1.02] ${
-                isActive ? 'ring-2 ring-primary' : 'ring-1 ring-white/10'
+                isActive ? 'ring-2 ring-primary' : 'ring-1 ring-border'
               }`}
             >
               {isActive && (

@@ -1359,8 +1359,8 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     out.description = 'ZORUNLU DEPREM SİGORTASI POLİÇESİ';
   }
   const subject = grab(text, [/(?:ZEYL|ZEYİL|ZEYIL)[ \t]*KONUSU[ \t:]*([^\n]+)/])
-    || grab(up.slice(0, 1800), [
-      /(?:^|\n)[ \t]*((?:FIYAT\s*DEG\.?\s*(?:IPTAL|TAHAKKUK)\s*ZEYLI|KISMI\s*IPTAL|REFERANS\s*DUZELTME\s*IADE|MEBDEINDEN\s*IPTAL|BASLANGICINDAN\s*IPTAL|SATISTAN\s*IPTAL|MUKERRER\s*POLICE\s*NEDENI\s*ILE\s*IPTAL))[ \t]*(?:\n|$)/
+    || grab(text.slice(0, 1800), [
+      /(?:^|\n)[ \t]*((?:F[İI]YAT\s*DE[ĞG]\.?\s*(?:[İI]PTAL|TAHAKKUK)\s*ZEYL?[İI]|KISM[İI]\s*[İI]PTAL|REFERANS\s*D[ÜU]ZELTME\s*[İI]ADE|MEBDE[İI]NDEN\s*[İI]PTAL|BA[ŞS]LANGI[ÇC](?:INDAN|TAN)\s*[İI]PTAL|SATI[ŞS]TAN\s*[İI]PTAL|M[ÜU]KERRER\s*POL[İI][ÇC]E\s*NEDEN[İI]\s*[İI]LE\s*[İI]PTAL))[ \t]*(?:\n|$)/i
     ]);
   if (subject) out.zeyil_konusu = subject;
   // Hepiyi, Sompo ve Türkiye: etiket satırını izleyen tablo değerlerini kolon sırasıyla oku.
@@ -1784,13 +1784,13 @@ Deno.serve(async (req) => {
     delete extractedData._duplicate_of;
     delete extractedData._duplicate_police_no;
 
-    const fullText = [extractedData.police_zeyil_adi, extractedData.zeyil_konusu, extractedData.description]
-      .filter(Boolean).join(' ').toLocaleLowerCase('tr-TR');
-    const isRefundDoc = !fullText.includes('tahakkuk') && (
-                         fullText.includes('iade') || fullText.includes('iptal') || 
-                         fullText.includes('devir') || fullText.includes('fesih') || 
-                         fullText.includes('tenzil') || fullText.includes('satis') ||
-                         fullText.includes('satış') || fullText.includes('pirimsiz'));
+    const fullFold = foldTr([extractedData.police_zeyil_adi, extractedData.zeyil_konusu, extractedData.description]
+      .filter(Boolean).join(' '));
+    const isRefundDoc = !fullFold.includes('TAHAKKUK') && (
+                         fullFold.includes('IADE') || fullFold.includes('IPTAL') || 
+                         fullFold.includes('DEVIR') || fullFold.includes('FESIH') || 
+                         fullFold.includes('TENZIL') || fullFold.includes('SATIS') ||
+                         fullFold.includes('PIRIMSIZ'));
     
     const _primKeys = ['brüt_prim', 'brut_prim', 'prim', 'prim_tutarı', 'prim_tutari', 'net_prim', 'zeyil_prim', 'zeyil_poliçe_primi', 'zeyil_police_primi', 'toplam_prim'];
     let _primVal = null;

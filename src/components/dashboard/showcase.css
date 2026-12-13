@@ -264,6 +264,8 @@
   background: #FFF6F2;
   border: none !important;
 }
+.dash-showcase .sv-tbl th.text-right { text-align: right; }
+.dash-showcase .sv-tbl th.text-center { text-align: center; }
 .dash-showcase .sv-tbl th:first-child { border-radius: 14px 0 0 14px; }
 .dash-showcase .sv-tbl th:last-child { border-radius: 0 14px 14px 0; }
 .dash-showcase .sv-tbl td {

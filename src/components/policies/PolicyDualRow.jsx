@@ -220,7 +220,7 @@ export default function PolicyDualRow({
             <StatusIcon className={`w-3 h-3 ${status.spin ? 'animate-spin' : ''}`} />
             {status.label}
           </div>
-          {r.extracted_data?._is_teklif && (
+          {r.extracted_data?._is_teklif && !r.extracted_data?.police_no && !r.extracted_data?.dask_police_no && (
             <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] md:text-[10px] font-semibold tracking-wide bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300" title="Bu belge poliçe değil, teklif olarak yüklenmiş">
               TEKLİF
             </div>

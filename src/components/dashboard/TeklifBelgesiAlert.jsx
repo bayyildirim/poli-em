@@ -7,7 +7,10 @@ import { AlertTriangle, Eye, ChevronDown, ChevronRight } from 'lucide-react';
 export default function TeklifBelgesiAlert({ records, onView }) {
   const [expanded, setExpanded] = useState(true);
 
-  const teklifRecords = (records || []).filter(r => r.extracted_data?._is_teklif);
+  // Poliçe numarası olan kayıtlar gerçek poliçedir; teklif olarak gösterilmez.
+  const teklifRecords = (records || []).filter(
+    r => r.extracted_data?._is_teklif && !r.extracted_data?.police_no && !r.extracted_data?.dask_police_no
+  );
 
   if (teklifRecords.length === 0) return null;
 

@@ -1351,8 +1351,10 @@ Sadece JSON döndür.`,
                     const currentExtractedValue = String(record.extracted_data?.police_zeyil_adi || '').trim();
                     const newData = {
                       ...record.extracted_data,
+                      document_type: newDocumentType,
+                      zeyil_type: nextZeyilType,
                       police_zeyil_adi: newDocumentType === 'Zeyil'
-                        ? (nextZeyilType || (currentExtractedValue && currentExtractedValue.toLocaleLowerCase('tr-TR') !== 'poliçe' ? currentExtractedValue : ''))
+                        ? (currentExtractedValue && currentExtractedValue.toLocaleLowerCase('tr-TR') !== 'poliçe' ? currentExtractedValue : 'Zeyil')
                         : (newDocumentType === 'Poliçe' ? 'Poliçe' : '')
                     };
                     // Kullanıcı manuel değiştirdi, otomatik atama işaretini kaldır
@@ -1421,10 +1423,18 @@ Sadece JSON döndür.`,
                     onValueChange={async (value) => {
                       setSavingZeyil(true);
                       try {
+                        const curPza = String(record.extracted_data?.police_zeyil_adi || '').trim();
+                        const syncedData = {
+                          ...record.extracted_data,
+                          document_type: 'Zeyil',
+                          zeyil_type: value || null,
+                          police_zeyil_adi: (!curPza || curPza.toLocaleLowerCase('tr-TR') === 'poliçe') ? 'Zeyil' : curPza
+                        };
                         if (canPersistTemplateChanges) {
-                          await entityAPI.update(record.id, { zeyil_type: value || null });
+                          await entityAPI.update(record.id, { extracted_data: syncedData, document_type: 'Zeyil', zeyil_type: value || null });
                         }
-                        setRecord(prev => ({ ...prev, zeyil_type: value || null }));
+                        setRecord(prev => ({ ...prev, extracted_data: syncedData, document_type: 'Zeyil', zeyil_type: value || null }));
+                        setFieldValues(prev => ({ ...prev, police_zeyil_adi: syncedData.police_zeyil_adi }));
                         toast.success('Zeyil türü güncellendi');
                         if (onRefresh) onRefresh();
                       } catch (e) {

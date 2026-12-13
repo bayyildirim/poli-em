@@ -655,6 +655,11 @@ function matchCompanyInText(text, companies) {
     const koru = (companies || []).find(c => foldTr(c.name).includes('KORU'));
     if (koru) return koru;
   }
+  // Zurich Sigorta belgelerinde şirket unvanı son sayfada, önceki sigorta şirketi ilk sayfada yer alır.
+  if (/ZURICH\s*SIGORTA\s*A\.?\s*S\.?\s*ACENTESI/.test(fullUp) || /\bSERI\s*NO\s*:\s*K50_\d+/.test(fullUp)) {
+    const zurich = (companies || []).find(c => foldTr(c.name).includes('ZURICH'));
+    if (zurich) return zurich;
+  }
   // Logosu görsel olan belgelerde şirketin kendi alan adı güvenilir bir ipucudur.
   const domainMatches = (companies || []).filter(c => {
     const first = foldTr(c.name).split(/[^A-Z0-9]+/)[0];
@@ -1300,8 +1305,10 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
   const hepiyiRow = up.match(/MUSTERI\s*NO\.?\s*ACENTE\s*NO\s*POLICE\s*NO[^\n]*\n\s*\d+\s+\d+\s+\d+\s+(\d{1,3})\b/);
   const ankaraRow = up.match(/URUN\s*KODU\s*POLICE\s*NO\s*YENILEME\s*NO\s*ZEYIL\s*NO[^\n]*\n\s*\d+\s+\d+\s+\d+\s+(\d{1,3})\b/);
-  const zeyilNo = out.zeyil_no ?? hepiyiRow?.[1] ?? ankaraRow?.[1] ?? zeyilLabelRow?.[1] ?? slashRow?.[3] ?? grab(up, [
+  const upNoPrevZeyil = up.replace(/ONCEKI\s*POLICE\s*NO[\s\S]{0,120}?EK\s*NO[^\n]*/g, '');
+  const zeyilNo = out.zeyil_no ?? hepiyiRow?.[1] ?? ankaraRow?.[1] ?? zeyilLabelRow?.[1] ?? slashRow?.[3] ?? grab(upNoPrevZeyil, [
     /(?:ZEYIL|ZEYL|EK\s*BELGE|EK\s*ZEYIL)\s*NO[ \t:]*(\d{1,3})\b/,
+    /EK\s*NO\s*(?:\([^)\n]*\))?\s*(?:\/\s*YENILEME\s*NO)?[ \t:]*(\d{1,3})\b/,
     /EK\s*\/\s*YENILEME\s*NO[ \t:]*(\d{1,3})\s*\/\s*\d+/,
   ]);
   // "Poliçe/Zeyil No: X/N" varsa eğik çizgiden SONRAKİ değer kesin zeyil no'dur
@@ -1309,12 +1316,17 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
     ? parseInt(policeZeyilSplit[2], 10)
     : (zeyilNo != null ? parseInt(zeyilNo, 10) : null);
   const upFile = foldTr(fileName);
-  const hasZeyilWord = /\b(ZEYIL|ZEYL|ZEYILNAME|IPTAL|IADE|FESIH|TENZIL)\b/.test(upFile) ||
-    /\bZEYILNAME\b|\bZEYIL\b(?!\s*NO)/.test(up.slice(0, 1500));
+  const upDesc = foldTr(out.description || '');
+  const titleIsZeyil = /(?:ZEYILNAMESI|ZEYLNAMESI|ZEYILNAME|ZEYLNAME|EK\s*BELGESI|EKBELGESI|ZEYILI|ZEYLI|ZEYIL)$/.test(upDesc);
+  const hasZeyilWord = titleIsZeyil ||
+    /\b(?:ZEYIL|ZEYL|IPTAL|IADE|FESIH|TENZIL)/.test(upFile) ||
+    /\b(?:ZEYILNAME|ZEYLNAME)\w*|\bZEYIL(?!\s*NO)\w*/.test(up.slice(0, 1500));
   if (zeyilNoNum != null && zeyilNoNum > 0) {
     out.zeyil_no = zeyilNoNum;
     out.police_zeyil_adi = 'Zeyil';
-  } else if (zeyilNoNum === 0) {
+  } else if (titleIsZeyil) {
+    out.police_zeyil_adi = 'Zeyil';
+  } else if (zeyilNoNum === 0 && !hasZeyilWord) {
     out.zeyil_no = 0;
     out.police_zeyil_adi = 'Poliçe';
   } else if (hasZeyilWord && (zeyilNoNum == null)) {
@@ -1346,7 +1358,10 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
   } else if (!isEmptyVal(out.dask_police_no) && (isEmptyVal(out.description) || /^SOMPO\s+S[İI]GORTA$/i.test(out.description))) {
     out.description = 'ZORUNLU DEPREM SİGORTASI POLİÇESİ';
   }
-  const subject = grab(text, [/(?:ZEYL|ZEYİL|ZEYIL)[ \t]*KONUSU[ \t:]*([^\n]+)/]);
+  const subject = grab(text, [/(?:ZEYL|ZEYİL|ZEYIL)[ \t]*KONUSU[ \t:]*([^\n]+)/])
+    || grab(up.slice(0, 1800), [
+      /(?:^|\n)[ \t]*((?:FIYAT\s*DEG\.?\s*(?:IPTAL|TAHAKKUK)\s*ZEYLI|KISMI\s*IPTAL|REFERANS\s*DUZELTME\s*IADE|MEBDEINDEN\s*IPTAL|BASLANGICINDAN\s*IPTAL|SATISTAN\s*IPTAL|MUKERRER\s*POLICE\s*NEDENI\s*ILE\s*IPTAL))[ \t]*(?:\n|$)/
+    ]);
   if (subject) out.zeyil_konusu = subject;
   // Hepiyi, Sompo ve Türkiye: etiket satırını izleyen tablo değerlerini kolon sırasıyla oku.
   const table = up.match(/MUSTERI\s*NO\.?\s*ACENTE\s*NO\s*POLICE\s*NO([^\n]*)\n(?:[ \t-]*\n)?([^\n]+)/);
@@ -1669,13 +1684,19 @@ Deno.serve(async (req) => {
     }
 
     if (pdfText) {
-      const upText = String(pdfText).toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
+      const upText = foldTr(pdfText);
+      const upCurrentOnly = upText.replace(/ONCEKI\s*POLICE[\s\S]{0,120}?(?:ZEYIL|EK)[^\n]*/g, '');
+      const upTitle = foldTr(extractedData.description || '');
+      const titleEndsWithZeyil = /(?:ZEYILNAMESI|ZEYLNAMESI|ZEYILNAME|ZEYLNAME|EK\s*BELGESI|EKBELGESI|ZEYILI|ZEYLI|ZEYIL)$/.test(upTitle);
       const isZeyilNoZero = (extractedData.zeyil_no == null || Number(extractedData.zeyil_no) === 0) && (
-        /ZEYIL\s*NO[^0-9\-]{0,15}0(?![0-9])/.test(upText) ||
+        /ZEYIL\s*NO[^0-9\-]{0,15}0(?![0-9])/.test(upCurrentOnly) ||
         /\/0(?![0-9])/.test(String(extractedData.police_no || ''))
       );
-      const hasCancelWord = /\b(IPTAL|IADE|FESIH|TENZIL|ZEYILNAME)\b/.test(upText);
-      if (isZeyilNoZero && !hasCancelWord) {
+      const hasCancelOrZeyilWord = titleEndsWithZeyil || /\b(?:IPTAL|IADE|FESIH|TENZIL|ZEYILNAME|ZEYLNAME)/.test(upCurrentOnly.slice(0, 2000));
+      if (titleEndsWithZeyil && !(extractedData._manual_fields || []).includes('police_zeyil_adi')) {
+        extractedData.police_zeyil_adi = 'Zeyil';
+        extractedData.document_type = 'Zeyil';
+      } else if (isZeyilNoZero && !hasCancelOrZeyilWord) {
         extractedData.police_zeyil_adi = 'Poliçe';
         extractedData.document_type = 'Poliçe';
         extractedData.zeyil_no = null;
@@ -1765,10 +1786,11 @@ Deno.serve(async (req) => {
 
     const fullText = [extractedData.police_zeyil_adi, extractedData.zeyil_konusu, extractedData.description]
       .filter(Boolean).join(' ').toLocaleLowerCase('tr-TR');
-    const isRefundDoc = fullText.includes('iade') || fullText.includes('iptal') || 
+    const isRefundDoc = !fullText.includes('tahakkuk') && (
+                         fullText.includes('iade') || fullText.includes('iptal') || 
                          fullText.includes('devir') || fullText.includes('fesih') || 
                          fullText.includes('tenzil') || fullText.includes('satis') ||
-                         fullText.includes('satış') || fullText.includes('pirimsiz');
+                         fullText.includes('satış') || fullText.includes('pirimsiz'));
     
     const _primKeys = ['brüt_prim', 'brut_prim', 'prim', 'prim_tutarı', 'prim_tutari', 'net_prim', 'zeyil_prim', 'zeyil_poliçe_primi', 'zeyil_police_primi', 'toplam_prim'];
     let _primVal = null;
@@ -1803,6 +1825,12 @@ Deno.serve(async (req) => {
       zeyilResult.zeyil_type = extractedData.brüt_prim === 0 ? 'zero' : extractedData.brüt_prim < 0 ? 'minus' : 'plus';
     }
 
+    if (zeyilResult.document_type === 'Zeyil') {
+      const curPzaNorm = normalizeText(extractedData.police_zeyil_adi || '');
+      if (!curPzaNorm || isDefinitelyPolice(curPzaNorm)) {
+        extractedData.police_zeyil_adi = 'Zeyil';
+      }
+    }
     extractedData.document_type = zeyilResult.document_type;
     extractedData.zeyil_type = zeyilResult.zeyil_type;
 

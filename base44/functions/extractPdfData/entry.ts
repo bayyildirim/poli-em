@@ -267,7 +267,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'description', label: 'AÇIKLAMA', type: 'text', extraction_hint: 'Belgenin EN ÜSTÜNDEKİ başlığı (örn: "SOMPO SİGORTA TRAFİK SİGORTA POLİÇESİ", "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK SİGORTASI POLİÇESİ"). Teminat/açıklama PARAGRAFLARINI yazma: "…beyanına istinaden işbu poliçede belirtilen…", "…tarafından…", genel şartlar ve teminat listeleri AÇIKLAMA değildir.', is_required: true },
   { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Belgenin düzenleme / düzenlenme / tanzim tarihi (YYYY-MM-DD). İptal/fesih/iade ek belgelerinde poliçe başlangıç veya iptal yürürlük tarihini DEĞİL, mutlaka "Düzenlenme Tarihi ve Saati / Düzenleme Tarihi / Tanzim Tarihi" alanındaki tarihi al.', is_required: true },
   { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Kapsam başlangıç tarihi (YYYY-MM-DD)', is_required: true },
-  { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı ad-soyad veya ünvanı. SADECE SİGORTALI bölümündeki "ADI/ÜNVANI" veya "ADI SOYADI/ÜNVANI" değerini al. "TEK.PER.ADI SOYADI", "Teknik Personel Adı Soyadı", "Düzenleyen Personel Ad Soyad" ve "Acente Ünvanı" (örn: SELİM YILDIRIM, NAGİHAN YILDIRIM, TSY SİGORTA) acente/personel bilgisidir — ASLA sigortalı olarak yazma. YILDIZLI/MASKELİ adlar (örn: İ*******N, A*****Y) GEÇERLİDİR — yıldızlarıyla AYNEN yaz, ASLA null yapma.', is_required: true },
+  { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı ad-soyad veya ünvanı. SADECE SİGORTALI bölümündeki "ADI/ÜNVANI" veya "ADI SOYADI/ÜNVANI" değerini al. Belgede hem "SİGORTA ETTİREN" hem "SİGORTALI" bölümü varsa MUTLAKA "SİGORTALI" bölümünü kullan (ikisi farklı kişi/kurum olabilir); "SİGORTALI" bölümü yoksa "SİGORTA ETTİREN" bölümünü kullan. "TEK.PER.ADI SOYADI", "Teknik Personel Adı Soyadı", "Düzenleyen Personel Ad Soyad" ve "Acente Ünvanı" (örn: SELİM YILDIRIM, NAGİHAN YILDIRIM, TSY SİGORTA) acente/personel bilgisidir — ASLA sigortalı olarak yazma. YILDIZLI/MASKELİ adlar (örn: İ*******N, A*****Y) GEÇERLİDİR — yıldızlarıyla AYNEN yaz, ASLA null yapma.', is_required: true },
   { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe no (rakam+çizgi, sıfırları koru). DASK\'ta "Sigorta Şirketi Poliçe No" al, boşsa null ver. Hayat/Sertifika belgelerinde "Sertifika Numarası" al ("Aracı Sicil No", "Müşteri İletişim Merkezi" veya "Telefon No" ASLA alma).', is_required: true },
   { key: 'dask_police_no', label: 'DASK POLİÇE NO', type: 'text', extraction_hint: 'Sadece DASK (Zorunlu Deprem) poliçelerinde: "DASK Poliçe No" alanının değeri. Diğer poliçe türlerinde null.', is_required: false },
   { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123). RİZİKO/ARAÇ satırına bak.', is_required: false },
@@ -825,10 +825,24 @@ function stripNonInsuredNameLines(rawText) {
     .replace(/S[ıiİI]gorta[ \t]+[ŞS][ıiİI]rket[ıiİI][ \t]+[ÜUüu]nvan[ıiİI]?[ \t]*:?[ \t]*[^\n]+/gi, '');
 }
 
+function sigortaliNameBlock(text) {
+  // Belgede ayrı bir "SİGORTALI BİLGİLERİ" bölümü varsa ad YALNIZCA o bölümden okunur.
+  // SİGORTA ETTİREN ile SİGORTALI farklı kişi/kurum olabilir; esas olan SİGORTALI bölümüdür.
+  const src = String(text || '');
+  const m = src.match(/(?:^|\n)[ \t]*(?:S[İI]GORTALI)[ \t]+B[İI]LG[İI]LER[İI]?/i);
+  if (!m) return null;
+  const tail = src.slice(m.index);
+  const afterHeader = tail.slice(m[0].length);
+  const cut = afterHeader.search(/(?:^|\n)[ \t]*(?:S[İI]GORTALI[ \t]+YER|S[İI]GORTACI|S[İI]GORTA[ \t]+ETT|TEM[İI]NAT|PR[İI]M|[ÖO]ZEL[ \t]+[ŞS]ART|[İI]ND[İI]R[İI]M|B[İI]LG[İI]LEND)/i);
+  const block = cut > 0 ? tail.slice(0, m[0].length + cut) : tail.slice(0, 800);
+  return block.length > m[0].length ? block : null;
+}
+
 function regexInsuredName(text, fileName, companies, policyTypes) {
   // Etiketli tam ad, dosya adından türetilen kısaltmadan önce gelir.
   // "TEK.PER.ADI SOYADI" / "Düzenleyen (Teknik) Personel Ad(ı) Soyad(ı)" / "Acente Ad/Ünvan" sigortalı sayılmaz.
-  const cleanedForName = stripNonInsuredNameLines(text);
+  const fullForName = stripNonInsuredNameLines(text);
+  const cleanedForName = sigortaliNameBlock(fullForName) || fullForName;
   const labeled = grab(cleanedForName, [
     /(?:INSURED[ \t]*\/[ \t]*)?(?:Kat[ıiİI]l[ıiİI]mc[ıiİI]|S[ıiİI]gortal[ıiİI]|S[ıiİI]gorta[ \t]+Ett[ıiİI]ren)[ \t]+Ad[ıiİI]?(?:[ \t]*\/?[ \t]*Soyad[ıiİI]?)?(?:[ \t]*\/[ \t]*(?:[ÜUüu]nvan[ıiİI]?|UNV\.?))?(?:[ \t]*:[ \t]*|[ \t]{1,})([^\n]+)/i,
     /(?:INSURED[ \t]*\/[ \t]*)?(?:Kat[ıiİI]l[ıiİI]mc[ıiİI]|S[ıiİI]gortal[ıiİI]|S[ıiİI]gorta[ \t]+Ett[ıiİI]ren)[ \t]*:[ \t]*([^\n]+)/i,
@@ -866,14 +880,14 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
   const words = String(fileName || '').replace(/\.pdf$/i, '')
     .split(/[^A-Za-zÇĞİıÖŞÜçğöşü]+/)
     .filter(w => w.length > 1 && !stop.has(foldTr(w)));
-  const tf = foldTr(cleanedForName);
+  const tf = foldTr(fullForName);
   if (words.length >= 2) {
     for (let len = Math.min(3, words.length); len >= 2; len--) {
       const cand = words.slice(0, len).join(' ');
       if (tf.includes(foldTr(cand))) return cand.toLocaleUpperCase('tr-TR');
     }
   }
-  const byLabel = clean(grab(cleanedForName, [
+  const byLabel = clean(grab(fullForName, [
     /Ad\s*\/\s*Soyad\s*[:\n]\s*:?\s*([^\n:]+)/i,
     /Ad[ıi]\s*Soyad[ıi]\s*(?:\/\s*[ÜU]nvan[ıi])?\s*[:\n]\s*:?\s*([^\n:]+)/i,
     /Sigortal[ıi]\s*(?:Ad[ıi])?\s*[:\n]\s*:?\s*([^\n:]+)/i,
@@ -1666,22 +1680,27 @@ Deno.serve(async (req) => {
         .trim();
     }
     if (isEmptyVal(extractedData.adi_soyadi) && pdfText) {
-      const text = stripNonInsuredNameLines(pdfText);
-      let sigortaliVal = null;
-      const m1 = text.match(/ADI\s*SOYADI[^\n:]*:\s*([^\n]+)/i);
-      if (m1 && m1[1]) {
-        let val = m1[1].trim();
-        const cutMatch = val.match(/\s+(?:ADRES|TCK|VERGİ|SİGORTA|POLİÇE|TANZİM|BAŞLANGIÇ|BRÜT|NET|ÖDENECEK|ODENECEK|TUTAR)\b/i);
-        if (cutMatch) val = val.substring(0, cutMatch.index).trim();
-        if (val.length >= 2 && !/^(null|boş|yok|-|_+)$/i.test(val)) sigortaliVal = val;
-      }
-      if (!sigortaliVal) {
-        const m2 = text.match(/:\s*([^:\n]+?)(?:\s*:[^:\n]*?)?\s*ADI\s*SOYADI/i);
-        if (m2 && m2[1]) {
-          let val = m2[1].trim();
-          if (val.length >= 2 && !/^(null|boş|yok|-|_+)$/i.test(val)) sigortaliVal = val;
+      const cleanedPdfText = stripNonInsuredNameLines(pdfText);
+      const pickNameFrom = (src: string | null) => {
+        if (!src) return null;
+        let val: string | null = null;
+        const m1 = src.match(/ADI\s*SOYADI[^\n:]*:\s*([^\n]+)/i);
+        if (m1 && m1[1]) {
+          val = m1[1].trim();
+          const cutMatch = val.match(/\s+(?:ADRES|TCK|VERGİ|SİGORTA|POLİÇE|TANZİM|BAŞLANGIÇ|BRÜT|NET|ÖDENECEK|ODENECEK|TUTAR)\b/i);
+          if (cutMatch) val = val.substring(0, cutMatch.index).trim();
+          if (!(val.length >= 2 && !/^(null|boş|yok|-|_+)$/i.test(val))) val = null;
         }
-      }
+        if (!val) {
+          const m2 = src.match(/:\s*([^:\n]+?)(?:\s*:[^:\n]*?)?\s*ADI\s*SOYADI/i);
+          if (m2 && m2[1]) {
+            val = m2[1].trim();
+            if (!(val.length >= 2 && !/^(null|boş|yok|-|_+)$/i.test(val))) val = null;
+          }
+        }
+        return val;
+      };
+      const sigortaliVal = pickNameFrom(sigortaliNameBlock(cleanedPdfText)) || pickNameFrom(cleanedPdfText);
       if (sigortaliVal) {
         extractedData.adi_soyadi = decodeHtmlEntities(sigortaliVal);
         const afSig = Array.isArray(extractedData._auto_filled) ? extractedData._auto_filled : [];

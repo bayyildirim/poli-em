@@ -15,7 +15,7 @@ import {
   shiftPeriod,
   toAmount,
 } from '@/lib/reconciliationUtils';
-import { Coins, FileSpreadsheet, Landmark, Loader2, Scale, Upload } from 'lucide-react';
+import { CalendarDays, Coins, FileSpreadsheet, Landmark, Loader2, Scale, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import PeriodSelector from '@/components/reconciliation/PeriodSelector';
 import ReconciliationSummary from '@/components/reconciliation/ReconciliationSummary';
@@ -24,12 +24,14 @@ import ExtraCommissionTable from '@/components/reconciliation/ExtraCommissionTab
 import ReconciliationDetailDialog from '@/components/reconciliation/ReconciliationDetailDialog';
 import UnmatchedBankList from '@/components/reconciliation/UnmatchedBankList';
 import SingleSourceUploadPage from '@/components/reconciliation/SingleSourceUploadPage';
+import PaymentRuleSettings from '@/components/reconciliation/PaymentRuleSettings';
 
 const TABS = [
   { key: 'mutabakat', label: 'Mutabakat Tablosu', icon: Scale },
   { key: 'belge', label: 'Şirket Komisyon Belgeleri', icon: FileSpreadsheet },
   { key: 'program', label: 'Program Üretim & Komisyonu', icon: Coins },
   { key: 'banka', label: 'Banka Hesap Hareketleri', icon: Landmark },
+  { key: 'kurallar', label: 'Ödeme Kuralları', icon: CalendarDays },
 ];
 
 const isNonCommissionOrPension = (t) => {
@@ -414,6 +416,10 @@ export default function CommissionReconciliation() {
           description="Aylık banka hesap hareketlerini yükleyin ve kontrol edin"
           icon={Landmark}
         />
+      )}
+
+      {activeTab === 'kurallar' && (
+        <PaymentRuleSettings companies={companies} period={primaryPeriod} />
       )}
 
       {activeTab === 'mutabakat' && (

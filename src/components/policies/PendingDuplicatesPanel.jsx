@@ -124,7 +124,7 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
           Aşağıdaki dosyalar farklı isimde olsa da aynı poliçe numarasına sahip başka bir kayıtla eşleşiyor.
           Kontrol edip mükerrer olduğundan eminseniz silebilirsiniz.
         </p>
-        <div className="space-y-2 max-h-64 overflow-y-auto">
+        <div className="space-y-2 max-h-[72vh] overflow-y-auto pr-1">
           {pending.map((r) => {
             const original = findOriginal(r);
             return (

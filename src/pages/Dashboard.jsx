@@ -25,6 +25,7 @@ import PolicyDetailModal from '@/components/PolicyDetailModal';
 import PolicyReadStatus from '@/components/policies/PolicyReadStatus';
 import { useAuth } from '@/lib/AuthContext';
 import { loadAllPolicyRecords } from '@/lib/loadAllRecords';
+import { getPendingDuplicates } from '@/lib/pendingDuplicates';
 import { getPrimTRY, getRecordDateObj } from '@/lib/utils';
 import { canSeeTotals } from '@/lib/permissions';
 
@@ -448,8 +449,13 @@ export default function Dashboard() {
     [filteredRecords]
   );
   const failedRecords = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'failed'), [filteredRecords]);
-  const duplicateRecordCount = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'duplicate').length, [filteredRecords]);
-  const normalRecordCount = filteredRecords.length - duplicateRecordCount;
+  const legacyDuplicateCount = useMemo(() => filteredRecords.filter(r => r.extraction_status === 'duplicate').length, [filteredRecords]);
+  const normalRecordCount = filteredRecords.length - legacyDuplicateCount;
+  const activeDuplicateIds = useMemo(() => new Set(getPendingDuplicates(allRecords).map(r => r.id)), [allRecords]);
+  const duplicateRecordCount = useMemo(
+    () => filteredRecords.reduce((sum, r) => sum + (activeDuplicateIds.has(r.id) ? 1 : 0), 0),
+    [filteredRecords, activeDuplicateIds]
+  );
   
   // Calculate total premium from filtered completed records (TRY equivalent)
   const totalPremium = useMemo(() => {
@@ -759,7 +765,6 @@ export default function Dashboard() {
           totalPremium={totalPremium}
           normalCount={normalRecordCount}
           duplicateCount={duplicateRecordCount}
-          totalCount={filteredRecords.length}
           completedCount={completedRecords.length}
           pendingCount={pendingRecords.length}
           failedCount={failedRecords.length}

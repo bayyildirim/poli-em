@@ -1,11 +1,11 @@
 import { Loader2 } from 'lucide-react';
 
-export default function DashboardHeroStats({ loading, mask, formatPrim, totalPremium, normalCount, duplicateCount, totalCount, completedCount, pendingCount, failedCount }) {
+export default function DashboardHeroStats({ loading, mask, formatPrim, totalPremium, normalCount, duplicateCount, completedCount, pendingCount, failedCount }) {
   const items = [
     {
       label: 'Toplam Poliçe',
       value: mask(normalCount.toLocaleString('tr-TR')),
-      sub: `Mükerrer: ${mask(duplicateCount.toLocaleString('tr-TR'))} · Top: ${mask(totalCount.toLocaleString('tr-TR'))}`,
+      sub: `Mükerrer: ${mask(duplicateCount.toLocaleString('tr-TR'))}`,
     },
     {
       label: 'Tamamlanan',

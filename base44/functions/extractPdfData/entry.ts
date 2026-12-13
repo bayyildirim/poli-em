@@ -267,7 +267,7 @@ const STANDARD_EXTRACTION_FIELDS = [
   { key: 'description', label: 'AÇIKLAMA', type: 'text', extraction_hint: 'Belgenin EN ÜSTÜNDEKİ başlığı (örn: "SOMPO SİGORTA TRAFİK SİGORTA POLİÇESİ", "KARAYOLLARI MOTORLU ARAÇLAR ZORUNLU MALİ SORUMLULUK SİGORTASI POLİÇESİ"). Teminat/açıklama PARAGRAFLARINI yazma: "…beyanına istinaden işbu poliçede belirtilen…", "…tarafından…", genel şartlar ve teminat listeleri AÇIKLAMA değildir.', is_required: true },
   { key: 'tanzim_tarihi', label: 'TANZİM', type: 'date', extraction_hint: 'Belgenin düzenleme / düzenlenme / tanzim tarihi (YYYY-MM-DD). İptal/fesih/iade ek belgelerinde poliçe başlangıç veya iptal yürürlük tarihini DEĞİL, mutlaka "Düzenlenme Tarihi ve Saati / Düzenleme Tarihi / Tanzim Tarihi" alanındaki tarihi al.', is_required: true },
   { key: 'baslangic_tarihi', label: 'BAŞLANGIÇ', type: 'date', extraction_hint: 'Kapsam başlangıç tarihi (YYYY-MM-DD)', is_required: true },
-  { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı ad-soyad. "ADI SOYADI/ÜNVANI" satırına bak. YILDIZLI/MASKELİ adlar (örn: İ*******N, A*****Y) GEÇERLİDİR — yıldızlarıyla AYNEN yaz, ASLA null yapma.', is_required: true },
+  { key: 'adi_soyadi', label: 'SİGORTALI', type: 'text', extraction_hint: 'Sigortalı ad-soyad veya ünvanı. SADECE SİGORTALI bölümündeki "ADI/ÜNVANI" veya "ADI SOYADI/ÜNVANI" değerini al. "TEK.PER.ADI SOYADI", "Teknik Personel Adı Soyadı", "Düzenleyen Personel Ad Soyad" ve "Acente Ünvanı" (örn: SELİM YILDIRIM, NAGİHAN YILDIRIM, TSY SİGORTA) acente/personel bilgisidir — ASLA sigortalı olarak yazma. YILDIZLI/MASKELİ adlar (örn: İ*******N, A*****Y) GEÇERLİDİR — yıldızlarıyla AYNEN yaz, ASLA null yapma.', is_required: true },
   { key: 'police_no', label: 'POLİÇE NO', type: 'text', extraction_hint: 'Poliçe no (rakam+çizgi, sıfırları koru). DASK\'ta "Sigorta Şirketi Poliçe No" al, boşsa null ver. Hayat/Sertifika belgelerinde "Sertifika Numarası" al ("Aracı Sicil No", "Müşteri İletişim Merkezi" veya "Telefon No" ASLA alma).', is_required: true },
   { key: 'dask_police_no', label: 'DASK POLİÇE NO', type: 'text', extraction_hint: 'Sadece DASK (Zorunlu Deprem) poliçelerinde: "DASK Poliçe No" alanının değeri. Diğer poliçe türlerinde null.', is_required: false },
   { key: 'plaka', label: 'PLAKA', type: 'text', extraction_hint: 'Araç plakası (örn: 34ABC123). RİZİKO/ARAÇ satırına bak.', is_required: false },
@@ -815,33 +815,42 @@ const grab = (text, patterns) => {
   return null;
 };
 
+const NON_INSURED_NAME_VALUE_RE = /^(?:ADRES|S[İI]GORTA|S[İI]GORTA[ \t]+ETT[İI]REN|POL[İI][ÇC]E|B[İI]LG[İI]LER[İI]|TCKN|VKN|D[ÜU]ZENLEME|AD[ \t]+SOYAD|OLAN[ \t]+ARACI|TSY[ \t]+S[İI]GORTA)\b/i;
+
+function stripNonInsuredNameLines(rawText) {
+  return String(rawText || '')
+    .replace(/(?:D[ÜUüu]zenleyen|Tanzim[ \t]+Eden)[^\n]*?(?:Personel|Pers\.?|Kullan[ıiİI]c[ıiİI])?[^\n:]*?Ad[ıiİI]?(?:[ \t/]+Soyad[ıiİI]?)?[ \t]*:?[ \t]*[^\n]+/gi, '')
+    .replace(/[ \t]*(?:TEK\.?[ \t]*PERS?\.?|PERS\.?|TEKN[İI]K[ \t]+PERSONEL)[ \t.]*AD[İIıi]?(?:[ \t/]+SOYAD[İIıi]?)?[ \t]*:?[ \t]*[^\n]+/gi, '')
+    .replace(/Acente[ \t]+(?:Ad[ıiİI]?[ \t]*\/?[ \t]*)?[ÜUüu]nvan[ıiİI]?[ \t]*:?[ \t]*[^\n]+/gi, '')
+    .replace(/S[ıiİI]gorta[ \t]+[ŞS][ıiİI]rket[ıiİI][ \t]+[ÜUüu]nvan[ıiİI]?[ \t]*:?[ \t]*[^\n]+/gi, '');
+}
+
 function regexInsuredName(text, fileName, companies, policyTypes) {
   // Etiketli tam ad, dosya adından türetilen kısaltmadan önce gelir.
-  // "TEK.PER.ADI SOYADI" / "Düzenleyen Teknik Personel Adı Soyadı" teknik personeldir; sigortalı sayılmaz.
-  const cleanedForName = String(text || '')
-    .replace(/D[ÜUüu]zenleyen[^\n]*?Ad[ıiİI][ \t]+Soyad[ıiİI][ \t]*:?[ \t]*[^\n]+/gi, '')
-    .replace(/(?:TEK\.?[ \t]*PERS?\.?|PERS\.?|TEKN[İI]K[ \t]+PERSONEL)[ \t]*AD[İIıi][ \t]+SOYAD[İIıi][ \t]*:?[ \t]*[^\n]+/gi, '');
+  // "TEK.PER.ADI SOYADI" / "Düzenleyen (Teknik) Personel Ad(ı) Soyad(ı)" / "Acente Ad/Ünvan" sigortalı sayılmaz.
+  const cleanedForName = stripNonInsuredNameLines(text);
   const labeled = grab(cleanedForName, [
-    /(?<![A-Za-z.])[ \t]*Ad[ \t]*[ıiİI]?[ \t]*\/?[ \t]*Soyad[ \t]*[ıiİI]?[ \t]*(?:\/[ \t]*[ÜU]nvan[ \t]*[ıiİI]?)?[ \t]*:[ \t]+([^\n]+)/i,
-    /(?<![A-Za-z.])[ \t]*Ad[ \t]*[ıiİI]?[ \t]+Soyad[ \t]*[ıiİI]?[ \t]*\/[ \t]*[ÜU]nvan[ \t]*[ıiİI]?[ \t]*:?[ \t]+([^\n]+)/i,
-    /(?:INSURED[ \t]*\/[ \t]*)?(?:Kat[ıiİI]l[ıiİI]mc[ıiİI]|S[ıiİI]gortal[ıiİI]|S[ıiİI]gorta[ \t]+Ett[ıiİI]ren)(?:[ \t]+Ad[ıiİI]?(?:[ \t]+Soyad[ıiİI]?)?)?[ \t]*(?:\/[ \t]*(?:[ÜU]nvan[ıiİI]?|UNV\.?))?[ \t]*:[ \t]*([^\n]+)/i,
-    /S[ıiİI]gortal[ıiİI][ \t]+Ad[ıiİI]?[ \t]+Soyad[ıiİI]?[ \t]*\/[ \t]*[ÜU]nvan[ıiİI]?[ \t]*:?[ \t]+([^\n]+)/i,
+    /(?:INSURED[ \t]*\/[ \t]*)?(?:Kat[ıiİI]l[ıiİI]mc[ıiİI]|S[ıiİI]gortal[ıiİI]|S[ıiİI]gorta[ \t]+Ett[ıiİI]ren)[ \t]+Ad[ıiİI]?(?:[ \t]*\/?[ \t]*Soyad[ıiİI]?)?(?:[ \t]*\/[ \t]*(?:[ÜUüu]nvan[ıiİI]?|UNV\.?))?(?:[ \t]*:[ \t]*|[ \t]{1,})([^\n]+)/i,
+    /(?:INSURED[ \t]*\/[ \t]*)?(?:Kat[ıiİI]l[ıiİI]mc[ıiİI]|S[ıiİI]gortal[ıiİI]|S[ıiİI]gorta[ \t]+Ett[ıiİI]ren)[ \t]*:[ \t]*([^\n]+)/i,
+    /(?<![A-Za-z.])[ \t]*Ad[ \t]*[ıiİI]?[ \t]*\/?[ \t]*Soyad[ \t]*[ıiİI]?[ \t]*(?:\/[ \t]*[ÜUüu]nvan[ \t]*[ıiİI]?)?[ \t]*:[ \t]*([^\n]+)/i,
+    /(?<![A-Za-z.])[ \t]*Ad[ \t]*[ıiİI]?[ \t]+Soyad[ \t]*[ıiİI]?[ \t]*\/[ \t]*[ÜUüu]nvan[ \t]*[ıiİI]?[ \t]*:?[ \t]+([^\n]+)/i,
+    /(?<![A-Za-z.])[ \t]*Ad[ıiİI][ \t]*\/[ \t]*[ÜUüu]nvan[ıiİI]?[ \t]*:[ \t]*([^\n]+)/i,
     /(?:Policy[ \t]+Holder[ \t]+Name|Assured's[ \t]+Name)[ \t:]+([^\n]+)/i,
   ]);
   if (labeled) {
     const name = fixBrokenTurkishWords(labeled)
-      .replace(/^\s*\/?\s*(?:[ÜU]nvan[ıi]?|Soyad[ıi]?)\s*:?\s*/i, '')
-      .split(/[ \t]+(?:AD[İI]?[ \t/]*SOYAD[İI]?|T\.?C\.?[ \t]*K[İI]ML[İI]K|TCKN|TCK|VKN|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI]|[ÖO]DENECEK|TRAF[İI]K[ \t]+FONU|GARANT[İI][ \t]+FONU|NET[ \t]+PR[İI]M|BR[ÜU]T[ \t]+PR[İI]M|TOPLAM[ \t]+PR[İI]M|G[İI]DER[ \t]+VERG[İI]S[İI]|TUTAR[I]?)(?:[ \t/:]|$)/i)[0]
+      .replace(/^\s*\/?\s*(?:[ÜUüu]nvan[ıiİI]?|Soyad[ıiİI]?)\s*:?\s*/i, '')
+      .split(/[ \t]+(?:AD[İIıi]?[ \t]*\/[ \t]*[ÜUüu]NVAN[İIıi]?|AD[İIıi]?[ \t/]+SOYAD[İIıi]?|T\.?C\.?[ \t]*K[İI]ML[İI]K|TCKN|TCK|VKN|TC K[İI]ML[İI]K|ADRES[İI]?|VERG[İI]|M[ÜU][ŞS]TER[İI]|D[ÜU]ZENLEME|[ÖO]NCEK[İI]|S[İI]GORTA[ \t]+ETT[İI]REN|TELEFON|GSM|E-POSTA|[ÖO]DENECEK|TRAF[İI]K[ \t]+FONU|GARANT[İI][ \t]+FONU|NET[ \t]+PR[İI]M|BR[ÜU]T[ \t]+PR[İI]M|TOPLAM[ \t]+PR[İI]M|G[İI]DER[ \t]+VERG[İI]S[İI]|TUTAR[I]?)(?:[ \t/:]|$)/i)[0]
       .replace(/[ \t]+-?\d[\d.,]*[ \t]*(?:TL|TRY|USD|EUR|GBP|₺|€|\$).*$/i, '')
       .trim()
       .replace(/^:\s*/, '');
-    if (name.length >= 3 && name.length <= 160 && /[A-Za-zÇĞİıÖŞÜçğöşü]/.test(name) && !/^(?:ADRES|S[İI]GORTA|POL[İI]ÇE|B[İI]LG[İI]LER[İI]|TCKN|VKN)\b/i.test(name)) return name;
+    if (name.length >= 3 && name.length <= 160 && /[A-Za-zÇĞİıÖŞÜçğöşü]/.test(name) && !NON_INSURED_NAME_VALUE_RE.test(name)) return name;
   }
-  const BAD = /(B[İI]LG[İI]LER|ADRES|TCK|VERG[İI]|UNVAN|ÜNVAN|S[İI]GORTA|POL[İI]Ç|TESL[İI]M|K[İI]ML[İI]K|DOĞUM|TARAF)/i;
+  const BAD = /(B[İI]LG[İI]LER|ADRES|TCK|VERG[İI]|UNVAN|ÜNVAN|S[İI]GORTA|POL[İI]Ç|TESL[İI]M|K[İI]ML[İI]K|DOĞUM|TARAF|DÜZENLEME|SÜRÜCÜNÜN|SURUCUNUN)/i;
   const clean = (v) => {
     if (!v) return null;
     const n = String(v).trim().replace(/\s{2,}/g, ' ');
-    if (n.length < 5 || n.length > 60 || /\d/.test(n) || BAD.test(n) || !/\s/.test(n)) return null;
+    if (n.length < 5 || n.length > 60 || /\d/.test(n) || BAD.test(n) || NON_INSURED_NAME_VALUE_RE.test(n) || !/\s/.test(n)) return null;
     if (/[a-zçğıöşü]/.test(n) || /[.,;]/.test(n) || n.split(/\s+/).length > 4) return null;
     return n;
   };
@@ -856,14 +865,14 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
   const words = String(fileName || '').replace(/\.pdf$/i, '')
     .split(/[^A-Za-zÇĞİıÖŞÜçğöşü]+/)
     .filter(w => w.length > 1 && !stop.has(foldTr(w)));
-  const tf = foldTr(text);
+  const tf = foldTr(cleanedForName);
   if (words.length >= 2) {
     for (let len = Math.min(3, words.length); len >= 2; len--) {
       const cand = words.slice(0, len).join(' ');
       if (tf.includes(foldTr(cand))) return cand.toLocaleUpperCase('tr-TR');
     }
   }
-  const byLabel = clean(grab(text, [
+  const byLabel = clean(grab(cleanedForName, [
     /Ad\s*\/\s*Soyad\s*[:\n]\s*:?\s*([^\n:]+)/i,
     /Ad[ıi]\s*Soyad[ıi]\s*(?:\/\s*[ÜU]nvan[ıi])?\s*[:\n]\s*:?\s*([^\n:]+)/i,
     /Sigortal[ıi]\s*(?:Ad[ıi])?\s*[:\n]\s*:?\s*([^\n:]+)/i,
@@ -875,6 +884,7 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
 function applyCustomPatterns(text, patterns, companyId, policyTypeName) {
   const out = {};
   if (!text || !Array.isArray(patterns)) return out;
+  const cleanedForName = stripNonInsuredNameLines(text);
   const relevant = patterns
     .filter(p => p.is_active !== false && p.pattern && p.field_key)
     .filter(p => !p.company_id || p.company_id === companyId)
@@ -883,7 +893,8 @@ function applyCustomPatterns(text, patterns, companyId, policyTypeName) {
   for (const p of relevant) {
     if (!isEmptyVal(out[p.field_key])) continue;
     try {
-      const m = text.match(new RegExp(p.pattern, p.flags || 'i'));
+      const sourceText = p.field_key === 'adi_soyadi' ? cleanedForName : text;
+      const m = sourceText.match(new RegExp(p.pattern, p.flags || 'i'));
       const raw = m?.[p.group ?? 1];
       if (isEmptyVal(raw)) continue;
       if (p.value_type === 'date') {
@@ -1407,7 +1418,7 @@ function regexExtractFields(text, fileName, companies, policyTypes) {
 
 // --- ANA HANDLER ---
 
-const FN_VERSION = 'extractPdfData-v18-cancel-issue-date';
+const FN_VERSION = 'extractPdfData-v19-fix-insured-name';
 
 Deno.serve(async (req) => {
   let body = {};
@@ -1633,10 +1644,17 @@ Deno.serve(async (req) => {
         .split(/\s+(?:[ÖO]DENECEK|TRAF[İI]K\s*FONU|GARANT[İI]\s*FONU|NET\s*PR[İI]M|BR[ÜU]T\s*PR[İI]M|TOPLAM\s*PR[İI]M|G[İI]DER\s*VERG[İI]S[İI]|TUTAR[I]?|T\.?C\.?\s*K[İI]ML[İI]K|TCKN|VKN|TC\s*K[İI]ML[İI]K|VERG[İI]\s*DA[İI]RES[İI]|S[İI]GORTALI\s*NO)(?:[\s/:]|$)/i)[0]
         .replace(/\s+-?\d[\d.,]*\s*(?:TL|TRY|USD|EUR|GBP|₺|€|\$).*$/i, '')
         .trim();
-      if (/^NAG[İI]HAN\s+YILDIRIM$/i.test(extractedData.adi_soyadi) && pdfText && !/S[İI]GORTALI[^:\n]*:\s*NAG[İI]HAN\s+YILDIRIM/i.test(pdfText)) {
-        const realInsured = regexInsuredName(pdfText, record.file_name, [], []);
-        if (realInsured && !/^NAG[İI]HAN\s+YILDIRIM$/i.test(realInsured)) {
-          extractedData.adi_soyadi = realInsured;
+      const STAFF_OR_BAD_NAME_RE = /^(?:SEL[İI]M\s+YILDIRIM|NAG[İI]HAN\s+YILDIRIM|HAKAN\s+BURAK\s+DEN[İI]ZHAN|TSY\s+S[İI]GORTA.*|S[İI]GORTA\s+ETT[İI]REN|D[ÜU]ZENLEME\s+TAR[İI]H[İI]|AD\s+SOYAD|OLAN\s+ARACI.*)$/i;
+      if (STAFF_OR_BAD_NAME_RE.test(extractedData.adi_soyadi) && pdfText) {
+        const strippedPdf = stripNonInsuredNameLines(pdfText);
+        const curFold = foldTr(extractedData.adi_soyadi);
+        const fileFold = foldTr(record.file_name || '');
+        const genuinelyInsured = foldTr(strippedPdf).includes(curFold) || fileFold.includes(curFold.split(/\s+/)[0] || '___');
+        if (!genuinelyInsured || NON_INSURED_NAME_VALUE_RE.test(extractedData.adi_soyadi)) {
+          const realInsured = regexInsuredName(pdfText, record.file_name, [], []);
+          if (realInsured && foldTr(realInsured) !== curFold) {
+            extractedData.adi_soyadi = realInsured;
+          }
         }
       }
     }
@@ -1647,7 +1665,7 @@ Deno.serve(async (req) => {
         .trim();
     }
     if (isEmptyVal(extractedData.adi_soyadi) && pdfText) {
-      const text = String(pdfText);
+      const text = stripNonInsuredNameLines(pdfText);
       let sigortaliVal = null;
       const m1 = text.match(/ADI\s*SOYADI[^\n:]*:\s*([^\n]+)/i);
       if (m1 && m1[1]) {

@@ -46,9 +46,13 @@ export default function PaymentBreakdownDialog({ payment, onBack, onClose }) {
     };
   }, [records, companyName, commissionPeriod]);
 
-  const commissionTotal = rows.reduce((sum, r) => sum + toAmount(r.amount), 0);
+  // Program listesi tek satırlık "Tüm Ürünler" toplamı olabildiği için belge ile birlikte toplanmaz
+  const belgeRows = rows.filter(r => r.source !== 'program');
+  const programRows = rows.filter(r => r.source === 'program');
+  const belgeTotal = belgeRows.reduce((sum, r) => sum + toAmount(r.amount), 0);
+  const programTotal = programRows.reduce((sum, r) => sum + toAmount(r.amount), 0);
   const paymentAmount = toAmount(payment?.amount);
-  const diff = paymentAmount - commissionTotal;
+  const diff = paymentAmount - belgeTotal;
 
   return (
     <Dialog open={Boolean(payment)} onOpenChange={(open) => !open && onClose()}>
@@ -113,15 +117,24 @@ export default function PaymentBreakdownDialog({ payment, onBack, onClose }) {
               </tbody>
               <tfoot>
                 <tr className="font-bold bg-muted/40">
-                  <td colSpan={3} className="px-2.5 py-2">KOMİSYON TOPLAMI ({rows.length} satır)</td>
-                  <td className="px-2.5 py-2 text-right tabular-nums whitespace-nowrap">{formatTL(commissionTotal)}</td>
+                  <td colSpan={3} className="px-2.5 py-2">BELGE KOMİSYON TOPLAMI ({belgeRows.length} satır)</td>
+                  <td className="px-2.5 py-2 text-right tabular-nums whitespace-nowrap">{formatTL(belgeTotal)}</td>
                 </tr>
+                {programRows.length > 0 && (
+                  <tr className="bg-muted/20">
+                    <td colSpan={3} className="px-2.5 py-2">
+                      PROGRAM LİSTESİ TOPLAMI ({programRows.length} satır)
+                      <span className="ml-1 text-[10px] font-normal text-muted-foreground">ayrı ölçüm, belgeye eklenmez</span>
+                    </td>
+                    <td className="px-2.5 py-2 text-right tabular-nums font-semibold whitespace-nowrap">{formatTL(programTotal)}</td>
+                  </tr>
+                )}
                 <tr className="bg-muted/20">
                   <td colSpan={3} className="px-2.5 py-2">BANKA ÖDEMESİ</td>
                   <td className="px-2.5 py-2 text-right tabular-nums font-semibold whitespace-nowrap">{formatTL(paymentAmount)}</td>
                 </tr>
                 <tr className="bg-muted/20">
-                  <td colSpan={3} className="px-2.5 py-2">FARK (Ödeme − Komisyon)</td>
+                  <td colSpan={3} className="px-2.5 py-2">FARK (Ödeme − Belge)</td>
                   <td className={`px-2.5 py-2 text-right tabular-nums font-semibold whitespace-nowrap ${Math.abs(diff) > 1 ? 'text-red-600' : 'text-emerald-600'}`}>
                     {formatTL(diff)}
                   </td>

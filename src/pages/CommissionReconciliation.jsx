@@ -54,16 +54,14 @@ export default function CommissionReconciliation() {
   const periodKey = periods.join(',');
   const primaryPeriod = periods[periods.length - 1];
   const periodText = periods.map(periodLabel).join(' + ');
-  // Çoklu seçim: tıklanan dönem seçime eklenir, tekrar tıklanınca çıkarılır (en az bir dönem seçili kalır)
+  // Tek dönem seçimi: tıklanan dönem seçili dönemin yerine geçer
   const selectPeriod = (p) => {
     setShowAll(false);
-    setPeriods(prev => (prev.includes(p)
-      ? (prev.length > 1 ? prev.filter(x => x !== p) : prev)
-      : [...prev, p].sort((a, b) => a.localeCompare(b))));
+    setPeriods([p]);
   };
   const addPeriod = (p) => {
     setShowAll(false);
-    setPeriods(prev => (prev.includes(p) ? prev : [...prev, p].sort((a, b) => a.localeCompare(b))));
+    setPeriods([p]);
   };
 
   const { data: companies = [] } = useQuery({
@@ -420,12 +418,12 @@ export default function CommissionReconciliation() {
 
       {activeTab === 'mutabakat' && (
         <>
-          <PeriodSelector period={primaryPeriod} onChange={addPeriod} years={years} selectedPeriods={periods} />
+          <PeriodSelector period={primaryPeriod} onChange={addPeriod} years={years} />
 
           {availablePeriods.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-semibold text-muted-foreground mr-1">Komisyon Dönemi (çoklu seçim):</span>
+                <span className="text-xs font-semibold text-muted-foreground mr-1">Komisyon Dönemi:</span>
                 <Button
                   size="sm"
                   variant={showAll ? 'default' : 'outline'}

@@ -38,6 +38,7 @@ import ExcelExportButton from '@/components/policies/ExcelExportButton';
 import { DEFAULT_COLUMN_GROUPS, DEFAULT_VISIBLE_COLUMNS } from '@/lib/policiesConfig';
 import '@/components/policies/compactFilters.css';
 import '@/components/policies/mobilePolicyPage.css';
+import '@/components/policies/policiesSkin.css';
 
 const STATUS_CONFIG = {
   completed: { label: 'Ok', icon: CheckCircle, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-100 dark:bg-green-500/15' },
@@ -1398,7 +1399,7 @@ export default function Policies() {
       )}
 
       {pendingDuplicateCount > 0 && (
-        <Card className="border border-amber-200 dark:border-amber-500/30 bg-muted/40 shadow-sm">
+        <Card className="pol-alert border border-amber-200 dark:border-amber-500/30">
           <CardContent className="p-3 md:p-4 flex items-center justify-between gap-3 flex-wrap">
             <p className="text-xs md:text-sm font-medium text-foreground">
               {pendingDuplicateCount} olası mükerrer kayıt onayınızı bekliyor.
@@ -1411,7 +1412,7 @@ export default function Policies() {
       )}
 
       {suspiciousZeyilRecords.length > 0 && (
-        <Card className="border border-amber-200 dark:border-amber-500/30 bg-muted/40 dark:bg-amber-500/10 shadow-sm">
+        <Card className="pol-alert border border-amber-200 dark:border-amber-500/30">
           <CardContent className="p-4">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div>
@@ -1449,7 +1450,7 @@ export default function Policies() {
       )}
 
       {/* Total Premium */}
-      <Card className="policy-summary border-0 shadow-sm bg-gradient-to-r from-primary/5 to-primary/10">
+      <Card className="policy-summary pol-card border-0">
         <CardContent className="p-4">
           <div className="grid grid-cols-2 gap-3 md:flex md:items-center md:justify-between">
             <div className="col-span-2 pb-3 border-b border-border md:col-span-1 md:pb-0 md:border-0">
@@ -1478,27 +1479,26 @@ export default function Policies() {
 
           <div className="grid grid-cols-4 gap-1.5 md:flex md:flex-wrap md:gap-4 mt-3 pt-3 md:mt-4 md:pt-4 border-t border-border">
             {[
-              { status: 'completed', label: 'Ok', count: statusCounts.completed, icon: CheckCircle, bg: 'bg-green-100/50', activeBg: 'bg-green-200 ring-2 ring-green-400', text: 'text-green-700' },
-              { status: 'pending', label: 'Bek', count: statusCounts.pending, icon: Clock, bg: 'bg-amber-100/50', activeBg: 'bg-amber-200 ring-2 ring-amber-400', text: 'text-amber-600' },
-              { status: 'processing', label: 'İşl', count: statusCounts.processing, icon: Loader2, bg: 'bg-blue-100/50', activeBg: 'bg-blue-200 ring-2 ring-blue-400', text: 'text-blue-600', spin: true },
-              { status: 'failed', label: 'Hata', count: statusCounts.failed, icon: AlertCircle, bg: 'bg-red-100/50', activeBg: 'bg-red-200 ring-2 ring-red-400', text: 'text-red-600' },
-
-              { status: 'pending_type', label: 'Tür', count: statusCounts.pending_type, icon: Clock, bg: 'bg-purple-100/50', activeBg: 'bg-purple-200 ring-2 ring-purple-400', text: 'text-purple-600' },
-              { status: 'pending_save', label: 'Kayıt', count: statusCounts.pending_save, icon: Clock, bg: 'bg-teal-100/50', activeBg: 'bg-teal-200 ring-2 ring-teal-400', text: 'text-teal-600' },
-              { status: 'incomplete_data', label: 'Veri Eksik', count: statusCounts.incomplete_data, icon: AlertCircle, bg: 'bg-orange-100/50', activeBg: 'bg-orange-200 ring-2 ring-orange-400', text: 'text-orange-600' },
-              { status: 'incomplete', label: 'Eksik', count: statusCounts.incomplete, icon: AlertCircle, bg: 'bg-muted/40', activeBg: 'bg-slate-200 ring-2 ring-slate-400', text: 'text-slate-700' },
+              { status: 'completed', label: 'Ok', count: statusCounts.completed, dot: 'bg-emerald-500' },
+              { status: 'pending', label: 'Bek', count: statusCounts.pending, dot: 'bg-amber-500' },
+              { status: 'processing', label: 'İşl', count: statusCounts.processing, dot: 'bg-blue-500' },
+              { status: 'failed', label: 'Hata', count: statusCounts.failed, dot: 'bg-red-500' },
+              { status: 'pending_type', label: 'Tür', count: statusCounts.pending_type, dot: 'bg-purple-500' },
+              { status: 'pending_save', label: 'Kayıt', count: statusCounts.pending_save, dot: 'bg-teal-500' },
+              { status: 'incomplete_data', label: 'Veri Eksik', count: statusCounts.incomplete_data, dot: 'bg-orange-500' },
+              { status: 'incomplete', label: 'Eksik', count: statusCounts.incomplete, dot: 'bg-slate-400' },
             ].map((item) => {
-              const Icon = item.icon;
               const isActive = filterStatus === item.status;
               return (
                 <button
                   key={item.status}
                   type="button"
                   onClick={() => setFilterStatus(isActive ? 'all' : item.status)}
-                  className={`flex flex-col items-center justify-center min-w-0 min-h-11 px-1 py-1 md:flex-row md:gap-1 md:min-h-0 md:px-2.5 md:py-1 rounded-md cursor-pointer transition-all ${isActive ? item.activeBg : item.bg} ${item.text}`}
+                  className={`pol-status-chip flex items-center justify-center gap-1.5 min-w-0 px-2.5 py-1.5 md:py-1 ${isActive ? 'is-active' : ''}`}
                 >
-                  <span className="text-xs md:text-sm font-semibold tabular-nums md:order-2">{loading ? '-' : item.count}</span>
-                  <span className="text-[10px] md:text-sm font-medium truncate max-w-full md:order-1">{item.label}<span className="hidden md:inline">:</span></span>
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${item.dot}`} />
+                  <span className="text-[11px] md:text-xs font-semibold tabular-nums">{loading ? '-' : item.count}</span>
+                  <span className="text-[11px] md:text-xs font-medium truncate">{item.label}</span>
                 </button>
               );
             })}
@@ -1520,7 +1520,7 @@ export default function Policies() {
       </Card>
 
       {/* Filters & Column Manager */}
-      <Card className="border border-border shadow-sm bg-muted/30">
+      <Card className="pol-card border border-border">
         <CardContent className="p-2 md:p-4">
           <div className="policy-compact-filters grid grid-cols-2 gap-1.5 md:flex md:flex-wrap md:gap-3 md:items-end">
             <div className="hidden md:block relative md:col-span-1 md:flex-1 md:min-w-48">
@@ -1857,7 +1857,7 @@ export default function Policies() {
             )}
 
       {/* Table */}
-      <Card className="border border-border shadow-sm overflow-hidden flex flex-col bg-muted/30">
+      <Card className="pol-card border border-border overflow-hidden flex flex-col">
         {/* Pagination (Top) */}
         <PaginationBar currentPage={currentPage} totalPages={totalPages} totalCount={allFilteredAndSorted.length} startIndex={startIndex} endIndex={endIndex} onPageChange={setCurrentPage} />
 
@@ -1902,7 +1902,7 @@ export default function Policies() {
         </div>
 
         {/* Desktop table view */}
-        <div className="hidden md:block overflow-x-auto rounded-md border border-slate-300 dark:border-white/10">
+        <div className="hidden md:block overflow-x-auto pol-table-wrap">
           <table className="w-full text-[10px] md:text-[11px] lg:text-xs policies-table">
             <thead className="bg-muted backdrop-blur-md border-b-2 border-slate-300 dark:border-white/10 sticky top-0 z-10">
               <tr className="uppercase tracking-wider text-[8px] md:text-[10px] text-slate-600 dark:text-slate-300 font-semibold">

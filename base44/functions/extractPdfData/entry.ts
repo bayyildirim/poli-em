@@ -815,7 +815,7 @@ const grab = (text, patterns) => {
   return null;
 };
 
-const NON_INSURED_NAME_VALUE_RE = /^(?:ADRES|S[İI]GORTA|S[İI]GORTA[ \t]+ETT[İI]REN|POL[İI][ÇC]E|B[İI]LG[İI]LER[İI]|TCKN|VKN|D[ÜU]ZENLEME|AD[ \t]+SOYAD|OLAN[ \t]+ARACI|TSY[ \t]+S[İI]GORTA)\b/i;
+const NON_INSURED_NAME_VALUE_RE = /^(?:ADRES|S[İI]GORTA(?![ \t]+ARAC)|S[İI]GORTA[ \t]+ETT[İI]REN|POL[İI][ÇC]E|B[İI]LG[İI]LER[İI]|TCKN|VKN|D[ÜU]ZENLEME|AD[ \t]+SOYAD|OLAN[ \t]+ARACI)\b/i;
 
 function stripNonInsuredNameLines(rawText) {
   return String(rawText || '')
@@ -844,7 +844,8 @@ function regexInsuredName(text, fileName, companies, policyTypes) {
       .replace(/[ \t]+-?\d[\d.,]*[ \t]*(?:TL|TRY|USD|EUR|GBP|₺|€|\$).*$/i, '')
       .trim()
       .replace(/^:\s*/, '');
-    if (name.length >= 3 && name.length <= 160 && /[A-Za-zÇĞİıÖŞÜçğöşü]/.test(name) && !NON_INSURED_NAME_VALUE_RE.test(name)) return name;
+    const isOwnAgencyName = /^TSY[ \t]+S[İI]GORTA\b/i.test(name) && !/\bTSY\b/.test(foldTr(fileName));
+    if (name.length >= 3 && name.length <= 160 && /[A-Za-zÇĞİıÖŞÜçğöşü]/.test(name) && !NON_INSURED_NAME_VALUE_RE.test(name) && !isOwnAgencyName) return name;
   }
   const BAD = /(B[İI]LG[İI]LER|ADRES|TCK|VERG[İI]|UNVAN|ÜNVAN|S[İI]GORTA|POL[İI]Ç|TESL[İI]M|K[İI]ML[İI]K|DOĞUM|TARAF|DÜZENLEME|SÜRÜCÜNÜN|SURUCUNUN)/i;
   const clean = (v) => {

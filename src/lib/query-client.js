@@ -22,6 +22,13 @@ queryClientInstance.setQueryDefaults(['policyRecords'], {
   refetchOnMount: () => (hasPolicyRecordsSynced() ? false : 'always'),
 });
 
+if (globalThis.__POLICEM_SYNC_REV__ !== '2026-12-13-insured-fix') {
+  globalThis.__POLICEM_SYNC_REV__ = '2026-12-13-insured-fix';
+  if (queryClientInstance.getQueryData(['policyRecords'])) {
+    queryClientInstance.invalidateQueries({ queryKey: ['policyRecords'] });
+  }
+}
+
 // localStorage kapasitesini büyütmek tarayıcı kotasını değiştirmez.
 // Büyük poliçe önbelleğini IndexedDB'de tut; geri yüklemeyi Provider yönetir.
 export const queryPersistenceOptions = {

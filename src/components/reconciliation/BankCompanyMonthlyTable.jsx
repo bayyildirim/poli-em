@@ -4,7 +4,8 @@ import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { MONTHS } from '@/lib/reconciliationUtils';
-import { Landmark, Loader2 } from 'lucide-react';
+import { ChevronRight, Landmark, Loader2 } from 'lucide-react';
+import PaymentBreakdownDialog from '@/components/reconciliation/PaymentBreakdownDialog';
 
 const formatTL = (value) =>
   `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0)} ₺`;
@@ -15,6 +16,7 @@ const formatShort = (value) => new Intl.NumberFormat('tr-TR', { maximumFractionD
 export default function BankCompanyMonthlyTable({ selectedYear }) {
   const activeYear = String(selectedYear || new Date().getFullYear());
   const [selectedDetail, setSelectedDetail] = useState(null);
+  const [selectedPayment, setSelectedPayment] = useState(null);
 
   const { data: bankTransactions = [], isLoading } = useQuery({
     queryKey: ['bankTransactionsForMatrix', activeYear],
@@ -244,11 +246,17 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
                   <th className="text-left px-2.5 py-2">Açıklama</th>
                   <th className="text-left px-2.5 py-2 whitespace-nowrap">Kaynak Dosya</th>
                   <th className="text-right px-2.5 py-2 whitespace-nowrap">Tutar</th>
+                  <th className="w-6" />
                 </tr>
               </thead>
               <tbody>
                 {detailRecords.map((rec, idx) => (
-                  <tr key={rec.id || idx} className="hover:bg-muted/20">
+                  <tr
+                    key={rec.id || idx}
+                    onClick={() => setSelectedPayment(rec)}
+                    className="cursor-pointer hover:bg-primary/10"
+                    title="Poliçe / komisyon kırılımını görüntüle"
+                  >
                     <td className="px-2.5 py-2 whitespace-nowrap tabular-nums font-medium">
                       {rec.transaction_date || rec.period || '-'}
                     </td>
@@ -262,12 +270,15 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
                     <td className="px-2.5 py-2 text-right whitespace-nowrap tabular-nums font-bold text-emerald-700">
                       {formatTL(rec.amount)}
                     </td>
+                    <td className="px-1 py-2 text-muted-foreground">
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr className="font-bold bg-muted/40">
-                  <td colSpan={selectedDetail?.company ? 3 : 4} className="px-2.5 py-2">
+                  <td colSpan={selectedDetail?.company ? 4 : 5} className="px-2.5 py-2">
                     TOPLAM ({detailRecords.length} ödeme)
                   </td>
                   <td className="px-2.5 py-2 text-right tabular-nums text-primary whitespace-nowrap">
@@ -279,6 +290,12 @@ export default function BankCompanyMonthlyTable({ selectedYear }) {
           </div>
         </DialogContent>
       </Dialog>
+
+      <PaymentBreakdownDialog
+        payment={selectedPayment}
+        onBack={() => setSelectedPayment(null)}
+        onClose={() => setSelectedPayment(null)}
+      />
     </Card>
   );
 }

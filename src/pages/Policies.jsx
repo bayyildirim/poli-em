@@ -356,31 +356,20 @@ export default function Policies() {
     }
   };
 
-  // Check if a record has missing data based on its PolicyType's extraction_fields
-  // Falls back to visible column groups if no PolicyType match found
-  const hasEmptyColumns = (record) => {
-    if (!record.extracted_data) return true;
-    const data = record.extracted_data;
-    
-    // Find the record's PolicyType and check its extraction_fields
-    const pt = record.policy_type_id ? policyTypes.find(p => p.id === record.policy_type_id) : null;
-    if (pt && Array.isArray(pt.extraction_fields) && pt.extraction_fields.length > 0) {
-      for (const field of pt.extraction_fields) {
-        const val = data[field.key];
-        if (val == null || val === '' || val === 'NULL') return true;
-      }
-      return false;
-    }
+  // Bir kaydın "gerçekten eksik" sayılması için boş olmaması gereken ÇEKİRDEK alanlar.
+  // İsteğe bağlı alanlar (plaka, DASK no, zeyil no/konusu vb.) bu sayıma katılmaz.
+  const isBlankVal = (v) => v == null || String(v).trim() === '' || String(v).trim().toUpperCase() === 'NULL';
 
-    // Fallback: check visible column groups
-    const objectCols = visibleColumns.filter(col => typeof col === 'object');
-    for (const group of objectCols) {
-      if (!group.subColumns || group.subColumns.length === 0) continue;
-      const values = group.subColumns
-        .map(sc => data[sc])
-        .filter(v => v != null && v !== '' && v !== 'NULL');
-      if (values.length === 0) return true;
-    }
+  const hasEmptyColumns = (record) => {
+    const data = record.extracted_data;
+    if (!data) return true;
+    const core = ['police_zeyil_adi', 'description', 'tanzim_tarihi', 'baslangic_tarihi', 'adi_soyadi', 'brüt_prim', 'para_birimi'];
+    if (core.some(k => isBlankVal(data[k]))) return true;
+    // DASK poliçelerinde poliçe no, DASK no alanında tutulur
+    if (isBlankVal(data.police_no) && isBlankVal(data.dask_police_no)) return true;
+    // Döviz poliçesinde kur zorunludur (TL'de kur kontrol edilmez)
+    const cur = String(data.para_birimi || '').toUpperCase();
+    if (['USD', 'EUR', 'GBP'].includes(cur) && isBlankVal(data.kur)) return true;
     return false;
   };
 
@@ -1837,7 +1826,7 @@ export default function Policies() {
                   onClick={handleBulkRetry}
                   disabled={bulkRetrying || retryableCount === 0}
                   className="col-span-2 w-full md:w-auto h-auto min-h-8 whitespace-normal gap-1.5 text-xs"
-                  title={retryableCount === 0 ? 'Yeniden çalıştırılacak kayıt yok' : `${retryableCount} kayıt yeniden çalıştırılacak`}
+                  title={retryableCount === 0 ? 'Zorunlu alanı eksik kayıt yok' : `${retryableCount} kayıtta zorunlu alan eksik`}
                 >
                   <RefreshCw className={`w-4 h-4 ${bulkRetrying ? 'animate-spin' : ''}`} />
                   {bulkRetrying ? 'Toplu Yeniden Çalıştırılıyor...' : `${usingSelection ? 'Seçilenleri Yeniden Çalıştır' : 'Toplu Yeniden Çalıştır'}${retryableCount > 0 ? ` (${retryableCount})` : ''}`}

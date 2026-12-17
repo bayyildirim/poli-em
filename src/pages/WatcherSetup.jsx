@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Download, Copy, Check, Terminal, FolderOpen, Key, Link, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
+import { Download, Copy, Check, Terminal, FolderOpen, Key, Link, AlertCircle, RefreshCw, Loader2, Package } from 'lucide-react';
 import { getWatcherScriptContent, WATCHER_VERSION } from '@/lib/watcherScript';
 import { applyWatcherStartupPatch } from '@/lib/watcherStartupPatch';
+import { buildWatcherPackageFiles } from '@/lib/watcherPackage';
+import { createZipBlob } from '@/lib/zipBuilder';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -114,10 +116,8 @@ export default function WatcherSetup() {
     return () => { mounted = false; };
   }, []);
 
-  const downloadScript = async () => {
-    const fileName = getSafeWatcherFileName();
-
-    // Ajan anahtarı indirilen dosyaya gömülür; ayrıca token dosyası gerekmez.
+  // İndirilecek watcher.py metnini hazırlar: ajan anahtarı gömülü, sürüm yerleşik.
+  const buildReadyScript = async () => {
     let token = agentToken;
     if (!token) {
       try {
@@ -130,12 +130,12 @@ export default function WatcherSetup() {
     }
     if (!token) {
       toast.error('Ajan anahtarı alınamadı. Sayfayı yenileyip tekrar deneyin.');
-      return;
+      return null;
     }
-    
+
     // 1) Script içeriğini al (placeholder'lı hali)
     let text = getWatcherScriptContent();
-    
+
     // 2) Backend'e gönderip hash değişmişse versiyonu otomatik artır
     let version = watcherVersion;
     try {
@@ -149,12 +149,35 @@ export default function WatcherSetup() {
     } catch (e) {
       console.warn('Versiyon kontrolü yapılamadı, mevcut versiyon kullanılıyor:', e);
     }
-    
+
     // 3) Placeholder'ı gerçek versiyonla değiştir, ajan anahtarını dosyaya göm
     text = text.replaceAll('__WATCHER_VERSION__', version);
     text = applyWatcherStartupPatch(text);
     text = text.replaceAll('"YONETICI_TOKENI"', JSON.stringify(token));
-    
+    return { text, version };
+  };
+
+  const downloadPackage = async () => {
+    const ready = await buildReadyScript();
+    if (!ready) return;
+    const blob = createZipBlob(buildWatcherPackageFiles({ scriptText: ready.text, version: ready.version }));
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `PoliceVeri-Watcher-Kurulum-${ready.version}.zip`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success(`Kurulum paketi indirildi (${ready.version})`);
+  };
+
+  const downloadScript = async () => {
+    const fileName = getSafeWatcherFileName();
+    const ready = await buildReadyScript();
+    if (!ready) return;
+    const { text, version } = ready;
+
     const blob = new Blob([text], { type: 'text/x-python' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -213,6 +236,27 @@ PUSH_URL = "https://pdf-pulse-track.base44.app/api/functions/pushPdf"`;
           </div>
         </div>
       </div>
+
+      <Card className="border-0 shadow-sm bg-gradient-to-r from-primary/5 to-primary/10">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Package className="w-4 h-4 text-primary" />
+            Yeni bilgisayar kurulum paketi
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Yeni bir bilgisayarda hiçbir şey kurmadan başlamak için tek ZIP indirin. İçinde watcher betiği (ajan anahtarı gömülü), Python kütüphane listesi, kurulum / başlatma / açılışa ekleme / durdurma dosyaları ve kısa kullanım notu var.
+          </p>
+          <Button onClick={downloadPackage} className="gap-2">
+            <Package className="w-4 h-4" />
+            Kurulum paketini indir (ZIP)
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            ZIP'i bir klasöre çıkarıp önce <code className="bg-muted px-1 rounded">KURULUM.bat</code> (Python ve kütüphaneleri kurar), sonra <code className="bg-muted px-1 rounded">BASLAT.bat</code> dosyasına çift tıklayın.
+          </p>
+        </CardContent>
+      </Card>
 
       {isAdmin && <WorkingModeCard />}
 

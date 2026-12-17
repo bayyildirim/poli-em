@@ -18,39 +18,62 @@ echo ============================================================
 echo.
 
 set "PYCMD="
-where python >nul 2>nul && set "PYCMD=python"
-if not defined PYCMD ( where py >nul 2>nul && set "PYCMD=py" )
 
+REM 1) py baslaticisi (varsa en guvenilir yol)
+py -3 -c "import sys" >nul 2>nul
+if not errorlevel 1 set "PYCMD=py -3"
+
+REM 2) python komutu: Windows'un Microsoft Store taklidi de "python" adini tasir.
+REM    Bu yuzden sadece varligina degil, gercekten calistigina bakilir.
+if not defined PYCMD (
+  python -c "import sys" >nul 2>nul
+  if not errorlevel 1 set "PYCMD=python"
+)
+
+REM 3) Bilinen kurulum klasorleri
+if not defined PYCMD (
+  for %%P in (
+    "%LOCALAPPDATA%\\Programs\\Python\\Python313\\python.exe"
+    "%LOCALAPPDATA%\\Programs\\Python\\Python312\\python.exe"
+    "%LOCALAPPDATA%\\Programs\\Python\\Python311\\python.exe"
+    "C:\\Program Files\\Python312\\python.exe"
+    "C:\\Python312\\python.exe"
+  ) do (
+    if not defined PYCMD if exist %%P set "PYCMD=%%~P"
+  )
+)
+
+REM 4) Hicbiri calismiyorsa winget ile kur
 if not defined PYCMD (
   echo [BILGI] Python bulunamadi, otomatik kurulum deneniyor...
   where winget >nul 2>nul
-  if errorlevel 1 (
-    echo [HATA] winget bulunamadi. https://www.python.org/downloads/ adresinden
-    echo        Python 3.12 kurun ve "Add Python to PATH" secenegini isaretleyin.
-    pause
-    exit /b 1
-  )
+  if errorlevel 1 goto nopython
   winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements
-  set "PATH=%LOCALAPPDATA%\\Programs\\Python\\Python312;%LOCALAPPDATA%\\Programs\\Python\\Python312\\Scripts;%PATH%"
-  where python >nul 2>nul && set "PYCMD=python"
-  if not defined PYCMD ( where py >nul 2>nul && set "PYCMD=py" )
+  if exist "%LOCALAPPDATA%\\Programs\\Python\\Python312\\python.exe" set "PYCMD=%LOCALAPPDATA%\\Programs\\Python\\Python312\\python.exe"
 )
-
-if not defined PYCMD (
-  echo [HATA] Python kurulamadi. https://www.python.org/downloads/ adresinden
-  echo        Python 3.12 kurup bu dosyayi tekrar calistirin.
-  pause
-  exit /b 1
-)
+if not defined PYCMD goto nopython
 echo [OK] Python bulundu: %PYCMD%
+goto pythonok
 
+:nopython
+echo [HATA] Python bulunamadi veya kurulamadi.
+echo        1) https://www.python.org/downloads/ adresinden Python 3.12 indirin
+echo        2) Kurulumda "Add python.exe to PATH" secenegini ISARETLEYIN
+echo        3) Bu dosyayi tekrar calistirin
+pause
+exit /b 1
+
+:pythonok
 if not exist ".venv\\Scripts\\python.exe" (
   echo [1/3] Sanal ortam olusturuluyor...
   %PYCMD% -m venv .venv
 )
 set "VPY=.venv\\Scripts\\python.exe"
 if not exist "%VPY%" (
-  echo [HATA] Sanal ortam kurulamadi.
+  echo [HATA] Sanal ortam olusturulamadi.
+  echo        Denenen komut: %PYCMD% -m venv .venv
+  echo        Python kurulumu eksik olabilir; yukaridaki adimlari uygulayip
+  echo        bu dosyayi tekrar calistirin.
   pause
   exit /b 1
 )
@@ -163,8 +186,10 @@ DURDURMA
   DURDUR.bat dosyasina cift tiklayin.
 
 SORUN GIDERME
-  - "Python bulunamadi" hatasi: https://www.python.org/downloads/ adresinden
-    Python 3.12 kurun, kurulumda "Add Python to PATH" secenegini isaretleyin.
+  - "Python bulunamadi" / "Sanal ortam kurulamadi" hatasi: bilgisayarda
+    Microsoft Store'un bos "python" kisayolu olabilir. https://www.python.org/downloads/
+    adresinden Python 3.12 kurun, kurulumda "Add python.exe to PATH" secenegini
+    isaretleyin ve KURULUM.bat dosyasini tekrar calistirin.
   - Konsol penceresi hemen kapaniyorsa: BASLAT.bat yerine KURULUM.bat'i
     tekrar calistirip hata mesajini okuyun.
   - Ayrintili hata kaydi: paket klasorundeki watcher_crash.log dosyasi.

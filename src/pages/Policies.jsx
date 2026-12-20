@@ -35,6 +35,7 @@ import PolicyDualRow from '@/components/policies/PolicyDualRow';
 import { getPendingDuplicates } from '@/lib/pendingDuplicates';
 import BulkDownloadButton from '@/components/policies/BulkDownloadButton';
 import ExcelExportButton from '@/components/policies/ExcelExportButton';
+import PolicyFiltersCard from '@/components/policies/filters/PolicyFiltersCard';
 
 import { DEFAULT_COLUMN_GROUPS, DEFAULT_VISIBLE_COLUMNS } from '@/lib/policiesConfig';
 import '@/components/policies/compactFilters.css';
@@ -1547,307 +1548,78 @@ export default function Policies() {
         </CardContent>
       </Card>
 
-      {/* Filters & Column Manager */}
-      <Card className="pol-card border border-border">
-        <CardContent className="p-2 md:p-4">
-          <div className="policy-compact-filters grid grid-cols-2 gap-1.5 md:flex md:flex-wrap md:gap-3 md:items-end">
-            <div className="hidden md:block relative md:col-span-1 md:flex-1 md:min-w-48">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 md:w-4 md:h-4 text-muted-foreground" />
-              <Input
-                placeholder="Ara..."
-                className="pl-8 md:pl-9 h-8 md:h-9 text-xs md:text-sm w-full"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-              />
-            </div>
-            <Select value={filterYear} onValueChange={setFilterYear}>
-             <SelectTrigger className="w-full md:w-28 h-8 md:h-9 text-xs md:text-sm">
-               <SelectValue placeholder="Yıl" />
-             </SelectTrigger>
-             <SelectContent>
-               <SelectItem value="all">Tüm Yıllar</SelectItem>
-               {availableYears.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
-             </SelectContent>
-            </Select>
-            <Select value={filterMonth} onValueChange={setFilterMonth}>
-             <SelectTrigger className="w-full md:w-32 h-8 md:h-9 text-xs md:text-sm">
-               <SelectValue placeholder="Ay" />
-             </SelectTrigger>
-             <SelectContent>
-               <SelectItem value="all">Tüm Aylar</SelectItem>
-               {MONTHS_TR.map((m, i) => <SelectItem key={i} value={String(i)}>{m}</SelectItem>)}
-             </SelectContent>
-            </Select>
-            <Select value={filterDateField} onValueChange={setFilterDateField}>
-               <SelectTrigger className="w-full md:w-36 h-8 md:h-9 text-xs md:text-sm">
-                 <SelectValue />
-               </SelectTrigger>
-               <SelectContent>
-                 <SelectItem value="created">Eklenme Tarihi</SelectItem>
-                 <SelectItem value="tanzim">Tanzim Tarihi</SelectItem>
-               </SelectContent>
-             </Select>
-            <Select value={filterDatePreset} onValueChange={(val) => {
-               setFilterDatePreset(val);
-               const [start, end] = getDateRange(val);
-               applyDateRange(start, end);
-             }}>
-               <SelectTrigger className="w-full md:w-40 h-8 md:h-9 text-xs md:text-sm">
-                 <SelectValue placeholder="Tarih Aralığı" />
-               </SelectTrigger>
-               <SelectContent>
-                 <SelectItem value="all">Tüm Tarihler</SelectItem>
-                 <SelectItem value="today">Bugün</SelectItem>
-                 <SelectItem value="week">Son 7 Gün</SelectItem>
-                 <SelectItem value="month">Bu Ay</SelectItem>
-                 <SelectItem value="lastMonth">Geçen Ay</SelectItem>
-                 {filterDatePreset === 'custom' && <SelectItem value="custom">Özel Aralık</SelectItem>}
-               </SelectContent>
-             </Select>
-            <Button
-              variant={filterNewOnly ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setFilterNewOnly(v => !v)}
-              className="w-full md:w-auto gap-1 text-xs h-8 md:h-9"
-              title="Sadece bugün eklenen kayıtları göster"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Yeni Eklenen
-            </Button>
-            <Select value={filterBranch} onValueChange={setFilterBranch}>
-              <SelectTrigger className="w-full md:w-40 h-8 md:h-9 text-xs md:text-sm">
-                <SelectValue placeholder="Şube" />
-              </SelectTrigger>
-              <SelectContent>
-                {(() => {
-                  const isAdminOrMerkez = user?.role === 'admin' || (user?.branch_name || user?.data?.branch_name) === 'MERKEZ';
-                  const userBranchId = user?.branch_id || user?.data?.branch_id;
-                  const extraIds = user?.extra_branch_ids || user?.data?.extra_branch_ids || [];
-                  const allowedIds = new Set([userBranchId, ...extraIds].filter(Boolean));
-                  const showAll = isAdminOrMerkez || extraIds.length > 0;
-                  return (
-                    <>
-                      {showAll && (
-                        <>
-                          <SelectItem value="all">Tüm Şubeler</SelectItem>
-                          {isAdminOrMerkez && <SelectItem value="__empty__">Boş Olanlar</SelectItem>}
-                        </>
-                      )}
-                      {branches
-                        .filter(b => isAdminOrMerkez ? true : allowedIds.has(b.id))
-                        .slice()
-                        .sort((a, b) => {
-                          const rank = (name) => {
-                            const n = String(name || '').toLocaleUpperCase('tr-TR');
-                            if (n === 'MERKEZ') return 0;
-                            if (n.startsWith('TSY')) return 1;
-                            if (n.includes('ŞUBE')) return 2;
-                            return 3;
-                          };
-                          const ra = rank(a.name), rb = rank(b.name);
-                          if (ra !== rb) return ra - rb;
-                          return String(a.name || '').localeCompare(String(b.name || ''), 'tr');
-                        })
-                        .map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-                    </>
-                  );
-                })()}
-                </SelectContent>
-                </Select>
-                <Select value={filterFolder} onValueChange={setFilterFolder}>
-                <SelectTrigger className="w-full md:w-44 h-8 md:h-9 text-xs md:text-sm">
-                 <SelectValue placeholder="Klasör" />
-                </SelectTrigger>
-                <SelectContent>
-                 <SelectItem value="all">Tüm Klasörler</SelectItem>
-                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
-                {availableFolders.map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Select value={filterCompany} onValueChange={setFilterCompany}>
-              <SelectTrigger className="w-full md:w-44 h-8 md:h-9 text-xs md:text-sm">
-                <SelectValue placeholder="Şirket" />
-              </SelectTrigger>
-              <SelectContent>
-              <SelectItem value="all">Tüm Şirketler</SelectItem>
-              <SelectItem value="__empty__">Boş Olanlar</SelectItem>
-              {companies.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'tr')).map(c => (
-                <SelectItem key={c.id} value={c.id}>
-                  <div className="flex items-center gap-2">
-                    <div className="w-5 h-5 rounded-lg bg-primary/5 flex items-center justify-center border border-primary/10 overflow-hidden shrink-0">
-                      <CompanyLogo name={c.name} className="w-4 h-4" />
-                    </div>
-                    <span>{c.name}</span>
-                  </div>
-                </SelectItem>
-              ))}
-              </SelectContent>
-            </Select>
-            <Select value={filterType} onValueChange={setFilterType}>
-              <SelectTrigger className="w-full md:w-44 h-8 md:h-9 text-xs md:text-sm">
-                <SelectValue placeholder="Ana Tür" />
-              </SelectTrigger>
-              <SelectContent className="max-h-[28rem]">
-                <SelectItem value="all">Tüm Ana Türler</SelectItem>
-                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
-                {/* Global Main Types */}
-                {globalMainTypes.length > 0 && (
-                  <>
-                    {globalMainTypes.map(name => (
-                      <SelectItem key={`global:${name}`} value={`group:${name}`}>
-                        {name}
-                      </SelectItem>
-                    ))}
-                    <hr className="my-1" />
-                  </>
-                )}
-                {/* Individual Types */}
-                {policyTypes
-                  .reduce((acc, pt) => {
-                    if (!acc.find(p => p.name === pt.name)) acc.push(pt);
-                    return acc;
-                  }, [])
-                  .map(pt => (
-                  <SelectItem key={pt.id} value={`name:${pt.name}`}>
-                    {pt.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={filterDocumentType} onValueChange={setFilterDocumentType}>
-              <SelectTrigger className="w-full md:w-36 h-8 md:h-9 text-xs md:text-sm">
-                <SelectValue placeholder="Poliçe" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tüm Belgeler</SelectItem>
-                <SelectItem value="Poliçe">Poliçe</SelectItem>
-                <SelectItem value="Zeyil">Zeyil</SelectItem>
-                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={filterZeyil} onValueChange={setFilterZeyil}>
-              <SelectTrigger className="w-full md:w-44 h-8 md:h-9 text-xs md:text-sm">
-                <SelectValue placeholder="Zeyil" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tüm Zeyiller</SelectItem>
-                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
-                <SelectItem value="__undefined__">⚠️ Tanımsız Zeyiller</SelectItem>
-                <SelectItem value="plus">Artı Primli</SelectItem>
-                <SelectItem value="minus">Eksi Primli</SelectItem>
-                <SelectItem value="zero">Pirimsiz</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={filterZeyilNo} onValueChange={setFilterZeyilNo}>
-              <SelectTrigger className="w-full md:w-32 h-8 md:h-9 text-xs md:text-sm">
-                <SelectValue placeholder="Z.No" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tüm Z.No</SelectItem>
-                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
-                {availableZeyilNos.map(n => <SelectItem key={n} value={n}>{n}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Select value={filterDescription} onValueChange={setFilterDescription}>
-              <SelectTrigger className="w-full md:w-36 h-8 md:h-9 text-xs md:text-sm">
-                <SelectValue placeholder="Açıklama" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tüm Açıklamalar</SelectItem>
-                <SelectItem value="__filled__">Dolu Olanlar</SelectItem>
-                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={filterUploader} onValueChange={setFilterUploader}>
-              <SelectTrigger className="w-full md:w-44 h-8 md:h-9 text-xs md:text-sm">
-                <SelectValue placeholder="Ekleyen Kişi" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tüm Ekleyenler</SelectItem>
-                <SelectItem value="__empty__">Boş Olanlar</SelectItem>
-                {availableUploaders.map(u => <SelectItem key={u.email} value={u.email}>{u.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setSearch('');
-                setFilterBranch('all');
-                setFilterCompany('all');
-                setFilterType('all');
-                setFilterStatus('all');
-                setFilterYear('all');
-                setFilterMonth('all');
-                setFilterDocumentType('all');
-                setFilterZeyil('all');
-                setFilterAudit('all');
-                setFilterStartDate('');
-                setFilterEndDate('');
-                setFilterFolder('all');
-                setFilterZeyilNo('all');
-                setFilterDescription('all');
-                setFilterUploader('all');
-                setFilterNewOnly(false);
-                setFilterDateField('tanzim');
-                setFilterDatePreset('all');
-              }}
-              className="w-full md:w-auto gap-1 text-xs h-8 md:h-9"
-              title="Tüm filtreleri sıfırla"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Sıfırla
-            </Button>
-            <Select value={filterStatus} onValueChange={setFilterStatus}>
-               <SelectTrigger className="w-full md:w-40 h-8 md:h-9 text-xs md:text-sm">
-                 <SelectValue placeholder="Durum" />
-               </SelectTrigger>
-               <SelectContent>
-                 <SelectItem value="all">Tüm Durumlar</SelectItem>
-                 <SelectItem value="incomplete">Tamamlanmayanlar</SelectItem>
-                 <SelectItem value="retryable">Yeniden Çalıştırılabilir</SelectItem>
-                 <SelectItem value="completed">Ok</SelectItem>
-                 <SelectItem value="pending">Bekliyor</SelectItem>
-                 <SelectItem value="pending_type">Tür Bek</SelectItem>
-                 <SelectItem value="pending_save">Kaydedilecek</SelectItem>
-                 <SelectItem value="incomplete_data">Veri Eksik</SelectItem>
-                 <SelectItem value="processing">İşleniyor</SelectItem>
-                 <SelectItem value="failed">Hatalı</SelectItem>
-                 <SelectItem value="duplicate">Mükerrer</SelectItem>
-               </SelectContent>
-             </Select>
-            {(user?.role === 'admin' || user?.role === 'operator') && (() => {
-              const retryableCount = selectedIds.size > 0 ? selectedIds.size : pageRetryableCount;
-              const usingSelection = selectedIds.size > 0;
-              return (
-                <>
-                  <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleBulkRetry}
-                  disabled={bulkRetrying || retryableCount === 0}
-                  className="col-span-2 w-full md:w-auto h-auto min-h-8 whitespace-normal gap-1.5 text-xs"
-                  title={retryableCount === 0 ? 'Zorunlu alanı eksik kayıt yok' : `${retryableCount} kayıtta zorunlu alan eksik`}
-                >
-                  <RefreshCw className={`w-4 h-4 ${bulkRetrying ? 'animate-spin' : ''}`} />
-                  {bulkRetrying ? 'Toplu Yeniden Çalıştırılıyor...' : `${usingSelection ? 'Seçilenleri Yeniden Çalıştır' : 'Toplu Yeniden Çalıştır'}${retryableCount > 0 ? ` (${retryableCount})` : ''}`}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleStopAll}
-                  disabled={stopping}
-                  className="w-full md:w-auto h-8 gap-1.5 text-xs border-destructive/30 text-destructive hover:bg-destructive/10"
-                >
-                  <StopCircle className={`w-4 h-4 ${stopping ? 'animate-spin' : ''}`} />
-                  {stopping ? 'Durduruluyor...' : 'Durdur'}
-                </Button>
-              </>
-              );
-            })()}
-            </div>
-            </CardContent>
-            </Card>
+      {/* Filters */}
+      <PolicyFiltersCard
+        user={user}
+        v={{
+          search, year: filterYear, month: filterMonth, dateField: filterDateField, datePreset: filterDatePreset,
+          newOnly: filterNewOnly, branch: filterBranch, folder: filterFolder, company: filterCompany,
+          uploader: filterUploader, type: filterType, documentType: filterDocumentType, zeyil: filterZeyil,
+          zeyilNo: filterZeyilNo, description: filterDescription, status: filterStatus,
+        }}
+        set={{
+          search: setSearch, year: setFilterYear, month: setFilterMonth, dateField: setFilterDateField,
+          newOnly: setFilterNewOnly, branch: setFilterBranch, folder: setFilterFolder, company: setFilterCompany,
+          uploader: setFilterUploader, type: setFilterType, documentType: setFilterDocumentType, zeyil: setFilterZeyil,
+          zeyilNo: setFilterZeyilNo, description: setFilterDescription, status: setFilterStatus,
+        }}
+        onDatePreset={(val) => {
+          setFilterDatePreset(val);
+          const [start, end] = getDateRange(val);
+          applyDateRange(start, end);
+        }}
+        onReset={() => {
+          setSearch('');
+          setFilterBranch('all');
+          setFilterCompany('all');
+          setFilterType('all');
+          setFilterStatus('all');
+          setFilterYear('all');
+          setFilterMonth('all');
+          setFilterDocumentType('all');
+          setFilterZeyil('all');
+          setFilterAudit('all');
+          setFilterStartDate('');
+          setFilterEndDate('');
+          setFilterFolder('all');
+          setFilterZeyilNo('all');
+          setFilterDescription('all');
+          setFilterUploader('all');
+          setFilterNewOnly(false);
+          setFilterDateField('tanzim');
+          setFilterDatePreset('all');
+        }}
+        options={{ availableYears, branches, availableFolders, companies, globalMainTypes, policyTypes, availableZeyilNos, availableUploaders }}
+        actions={(user?.role === 'admin' || user?.role === 'operator') ? (() => {
+          const retryableCount = selectedIds.size > 0 ? selectedIds.size : pageRetryableCount;
+          const usingSelection = selectedIds.size > 0;
+          return (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleBulkRetry}
+                disabled={bulkRetrying || retryableCount === 0}
+                className="h-8 md:h-9 gap-1.5 text-xs"
+                title={retryableCount === 0 ? 'Zorunlu alanı eksik kayıt yok' : `${retryableCount} kayıtta zorunlu alan eksik`}
+              >
+                <RefreshCw className={`w-4 h-4 ${bulkRetrying ? 'animate-spin' : ''}`} />
+                {bulkRetrying ? 'Çalıştırılıyor...' : `${usingSelection ? 'Seçilenleri Yeniden Çalıştır' : 'Toplu Yeniden Çalıştır'}${retryableCount > 0 ? ` (${retryableCount})` : ''}`}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleStopAll}
+                disabled={stopping}
+                className="h-8 md:h-9 gap-1.5 text-xs border-destructive/30 text-destructive hover:bg-destructive/10"
+              >
+                <StopCircle className={`w-4 h-4 ${stopping ? 'animate-spin' : ''}`} />
+                {stopping ? 'Durduruluyor...' : 'Durdur'}
+              </Button>
+            </>
+          );
+        })() : null}
+      />
 
             {/* Training Modal */}
             {showTraining && (

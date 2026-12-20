@@ -13,7 +13,7 @@ import { getPendingDuplicates, findOriginalForDuplicate } from '@/lib/pendingDup
  * Aynı poliçe no ile mükerrer olarak tespit edilmiş ama henüz silinmemiş kayıtları gösterir.
  * Kullanıcı her birini açıp kontrol edebilir veya onaylayarak silebilir.
  */
-export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
+export default function PendingDuplicatesPanel({ records, onView, onDelete, filter }) {
   const [confirmRecord, setConfirmRecord] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [confirmBulk, setConfirmBulk] = useState(false);
@@ -25,8 +25,15 @@ export default function PendingDuplicatesPanel({ records, onView, onDelete }) {
   const byId = new Map(records.map(r => [r.id, r]));
   const findOriginal = (r) => findOriginalForDuplicate(r, records, byId);
 
-  const pending = getPendingDuplicates(records);
-  if (pending.length === 0) return null;
+  const allPending = getPendingDuplicates(records);
+  const pending = filter ? allPending.filter(filter) : allPending;
+  if (pending.length === 0) {
+    return filter && allPending.length > 0 ? (
+      <Card className="app-card bg-card">
+        <CardContent className="py-12 text-center text-sm text-muted-foreground">Filtrelere uyan mükerrer kayıt yok.</CardContent>
+      </Card>
+    ) : null;
+  }
 
   const allSelected = pending.length > 0 && selectedIds.size === pending.length;
   const toggleAll = () => {

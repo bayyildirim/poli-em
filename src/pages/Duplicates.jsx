@@ -10,6 +10,7 @@ import { getPendingDuplicates } from '@/lib/pendingDuplicates';
 import PolicyDetailModal from '@/components/PolicyDetailModal';
 import PendingDuplicatesPanel from '@/components/policies/PendingDuplicatesPanel';
 import { useNavigate } from 'react-router-dom';
+import DuplicateFilters from '@/components/duplicates/DuplicateFilters';
 
 export default function Duplicates() {
   const navigate = useNavigate();
@@ -25,6 +26,19 @@ export default function Duplicates() {
   };
 
   const pendingDuplicates = useMemo(() => getPendingDuplicates(allRecords), [allRecords]);
+  const [branch, setBranch] = useState('all');
+  const [company, setCompany] = useState('all');
+  const [search, setSearch] = useState('');
+  const q = search.trim().toLocaleLowerCase('tr-TR');
+  const filterFn = (r) => {
+    if (branch !== 'all' && (r.branch_name || 'Şubesiz') !== branch) return false;
+    if (company !== 'all' && r.company_name !== company) return false;
+    if (q) {
+      const pno = r.extracted_data?._duplicate_police_no || r.extracted_data?.police_no || '';
+      if (![r.file_name, pno].some(v => String(v || '').toLocaleLowerCase('tr-TR').includes(q))) return false;
+    }
+    return true;
+  };
 
   return (
     <div className="p-4 md:p-6 space-y-4 max-w-full">
@@ -67,7 +81,16 @@ export default function Duplicates() {
           </CardContent>
         </Card>
       ) : (
+        <>
+        <DuplicateFilters
+          pending={pendingDuplicates}
+          branch={branch} setBranch={setBranch}
+          company={company} setCompany={setCompany}
+          search={search} setSearch={setSearch}
+        />
         <PendingDuplicatesPanel
+          key={`${branch}|${company}|${q}`}
+          filter={filterFn}
           records={allRecords}
           onView={setSelectedRecord}
           onDelete={async (rec) => {
@@ -76,6 +99,7 @@ export default function Duplicates() {
             toast.success('Mükerrer kayıt silindi');
           }}
         />
+        </>
       )}
 
       {selectedRecord && (

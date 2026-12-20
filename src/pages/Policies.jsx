@@ -1514,6 +1514,7 @@ export default function Policies() {
               { status: 'pending_save', label: 'Kayıt', count: statusCounts.pending_save, dot: 'bg-teal-500' },
               { status: 'incomplete_data', label: 'Veri Eksik', count: statusCounts.incomplete_data, dot: 'bg-orange-500' },
               { status: 'incomplete', label: 'Eksik', count: statusCounts.incomplete, dot: 'bg-slate-400' },
+              { status: 'duplicate', label: 'Mükerrer', count: statusCounts.duplicate, dot: 'bg-rose-500' },
             ].map((item) => {
               const isActive = filterStatus === item.status;
               return (
